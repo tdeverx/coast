@@ -6,7 +6,7 @@
   import { untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Button, Cell, Divider, Rating } from 'coastal';
+  import { Button, Cell, Divider, Rating, written } from 'coastal';
   import Reactions from './Reactions.svelte';
   import { asker } from '../../ask.svelte';
   import { entryOf, making } from '../../lists/making.svelte';
@@ -42,7 +42,7 @@
 
   let ask = $state.raw<Wonder>();
   const open = (what: Wonder) => { ask = what; };
-  const day = (date?: Date) => date?.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const day = (date?: Date) => date && written(date, { day: 'numeric', month: 'short' });
   /** Says what Coast answered. Nothing is said where Coast says nothing. */
   const run = async (task: Promise<Done>) => { const done = await task; if (done.ok) { if (done.said) told.say({ icon: 'check', title: done.said, line: name }); } else if (done.why) told.failed(name, new Error(done.why)); return done.ok; };
   const sure = (title: string, message: string, yes: string, task: () => unknown, danger = false) => { asker.now = { title, message, yes, danger, run: () => void task() }; };

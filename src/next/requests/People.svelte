@@ -3,7 +3,8 @@
   import { Button, Card, Empty, Heads, Rows, Section, Stack, Text, Waiting } from 'coastal';
   import { shownOf } from '../titles';
   import type { Requests } from './requests.svelte';
-  import { many, watchedSaid, whatOf } from './words';
+  import { many } from '../when';
+  import { watchedSaid, whatOf } from './words';
   let { requests, go }: { requests: Requests; go: (to: string) => void } = $props();
   $effect(() => { void requests.readWaits(); });
   const people = $derived(requests.waits?.people ?? []), may = $derived(!!requests.waits?.may);

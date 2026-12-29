@@ -7,7 +7,8 @@
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
-  import { clock, type One } from '../for-you/cards';
+  import { clock } from '../when';
+  import { type One } from '../for-you/cards';
   import Places from '../for-you/Places.svelte';
   import ListOf from '../library/ListOf.svelte';
   import Mine from '../lists/Mine.svelte';

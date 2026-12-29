@@ -9,7 +9,6 @@ export type Part = { id: string; name: string; list: WorldTitle[] };
 export type Join = { id: string; name: string; strand: string; list: WorldTitle[] };
 export type State = 'seen' | 'ready' | 'away' | 'soon';
 
-export const plural = (count: number, one: string) => `${count.toLocaleString('en-GB')} ${count === 1 ? one : `${one}s`}`;
 export const hours = (list: readonly WorldTitle[]) => list.reduce((sum, { minutes }) => sum + minutes, 0) / 60;
 export const stateOf = (title: Pick<WorldTitle, 'seen' | 'have' | 'out'>, today: string): State => (title.seen ? 'seen' : title.have ? 'ready' : title.out && title.out > today ? 'soon' : 'away');
 export const yearOf = ({ out }: Pick<WorldTitle, 'out'>) => out?.slice(0, 4);

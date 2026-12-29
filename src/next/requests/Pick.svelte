@@ -7,7 +7,8 @@
   import type { Requests } from './requests.svelte';
   import Seasons from './Seasons.svelte';
   import Where from './Where.svelte';
-  import { many, openSeasons, startOf } from './words';
+  import { many } from '../when';
+  import { openSeasons, startOf } from './words';
   let { id, change, requests, onsent }: { /** Of the title. */ id: string; /** The request that becomes another one. */ change?: RequestEntry; requests: Requests; onsent: () => void } = $props();
   let about = $state.raw<RequestAbout>(), servers = $state.raw<RequestDestination[]>([]), failed = $state(false), busy = $state(false);
   // svelte-ignore state_referenced_locally

@@ -28,10 +28,11 @@ import { friendsOf } from './friends';
 import { picturedTop } from './gallery';
 import { gallery } from './gallery.svelte';
 import { movieLine, reachedIn, setLine, showLine, wholeLine } from './lines';
-import { day, episodeNote, noteOf, placeOf, screened, standsOn, type Detail } from './pages';
+import { episodeNote, noteOf, placeOf, screened, standsOn, type Detail } from './pages';
 import { afterOf, lookNote, momentOf, placeAt, rowsOf, setsOf, type Row, type Scene } from './scenes';
 import { allOf, counted, reached } from './seasons';
 import { coast, type Source } from './source';
+import { day } from '../when';
 
 /** What is kept of it for whoever comes back. */
 type Had = { detail?: Detail; at?: { id: string; season?: number; episode?: string }; episodes?: MediaView[]; reading?: ReadingDetailData };

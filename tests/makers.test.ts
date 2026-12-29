@@ -4,6 +4,9 @@ import type { Airing } from '../src/lib/recommendations/your-rows';
 import type { ShelfItem } from '../src/lib/ui/shelves/types';
 import type { MediaView } from '../src/lib/ui/types';
 import { creditsOf, daysOf, decadeOf, everythingOf, factsOf, inOf, linksOf, roleOf, said, week } from '../src/next/makers/makers';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 const asked = (answer: unknown) => { const urls: URL[] = []; return { urls, tmdb: new TmdbAdapter(async (path) => { urls.push(new URL(path, 'https://fixture')); return answer; }) }; };
 const item = (more: Partial<ShelfItem> = {}) => ({ id: 'a', title: 'Low Tide', kind: 'movie', genres: [], year: 1999, ...more }) as unknown as ShelfItem;

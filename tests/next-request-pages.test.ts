@@ -2,6 +2,9 @@ import { expect, test } from 'bun:test';
 import type { RequestDestination } from '../src/lib/media/requests';
 import type { RequestAbout, RequestEntry } from '../src/lib/media/request-pages';
 import { answersOf, bumpOf, clearOf, everyone, groupsOf, lineOf, openSeasons, placeOf, roomSaid, said, seasonLine, stageOf, stateOf, stepsOf, untilOf, watchedSaid, when } from '../src/next/requests/words';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 const now = new Date(2026, 5, 10, 18, 0), at = (...time: [number, number, number, number]) => new Date(2026, ...time).toISOString();
 const ask = (more: Partial<RequestEntry> = {}) => ({ id: 'one', item: { id: 'm', title: 'Winterkeep', kind: 'show' }, state: 'pending', seasons: [1], is4k: false, asked: at(5, 10, 14, 2), follows: false, sent: true, ...more }) as RequestEntry;

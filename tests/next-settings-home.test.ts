@@ -8,6 +8,9 @@ import { names } from '../src/next/settings/yours/names';
 import { cameTo, left, mayAsk, says } from '../src/next/settings/yours/sending';
 import { built, titleOf } from '../src/next/settings/yours/tabs';
 import * as v from 'valibot';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 const profile = (more: Partial<Profile> = {}): Profile => ({ id: 'one', name: 'Robin', locked: false, libraries: [], maximumRating: 'none', hideUnrated: false, access: initialManagedAccess(), ...more });
 const paused = (one: Profile, more: object): Profile => ({ ...one, access: { ...one.access!, ...more } });

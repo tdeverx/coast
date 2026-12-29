@@ -2,9 +2,11 @@
 import { isOf, type Of } from '../narrow';
 import type { Coming } from '#lib/recommendations/your-rows.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
-import { clock, dateOf, minuteOf, type Channel } from '../for-you/cards';
+import { dateOf, minuteOf, type Channel } from '../for-you/cards';
 import { picturesOf } from '../pictures';
 import { shownOf, type Shown } from '../titles';
+import { clock, month, weekday } from '../when';
+import { writtenFrom } from 'coastal/plain';
 
 /** by hand: when a day begins for whoever is still up, when an evening does, where what has no hour stands, and how much of one show counts on a day it has several parts */
 const MORNING = 5, DUSK = 17 * 60, DINNER = 20 * 60, SEVERAL = 120;
@@ -46,12 +48,12 @@ const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 export const cardOn = ({ item, hour, line }: Out, day = ''): Shown => { const when = [day, hour === undefined ? '' : clock(hour)].filter(Boolean).join(' '); const shown = shownOf(item, true); return { ...shown, facts: { ...shown.facts, comes: undefined }, line: when ? `${when}, ${small(line)}` : line }; };
 
 /** What a day is called: tonight, tomorrow, by its weekday, and further away with its date. */
-export const dayName = (first: Date, day: number) => (day === 0 ? 'Tonight' : day === 1 ? 'Tomorrow' : dayAt(first, day).toLocaleDateString('en-GB', { weekday: 'long', ...(day > 6 && { day: 'numeric' }) }));
+export const dayName = (first: Date, day: number) => (day === 0 ? 'Tonight' : day === 1 ? 'Tomorrow' : `${weekday(dayAt(first, day))}${day > 6 ? ` ${dayAt(first, day).getDate()}` : ''}`);
 /** What a week is called: `4 to 10 January`. */
 export function weekName(first: Date, week: number): string {
   if (week < 2) return week ? 'Next week' : 'Your week';
-  const from = dayAt(first, week * 7), to = dayAt(first, week * 7 + 6), year = to.getFullYear() !== first.getFullYear() ? ` ${to.getFullYear()}` : '', month = (date: Date) => date.toLocaleDateString('en-GB', { month: 'long' });
-  return `${from.getDate()}${from.getMonth() === to.getMonth() ? '' : ` ${month(from)}`} to ${to.getDate()} ${month(to)}${week > 8 ? year : ''}`; // by hand: nearer than this nobody asks which year
+  const from = dayAt(first, week * 7), to = dayAt(first, week * 7 + 6), year = week > 8 && to.getFullYear() !== first.getFullYear(); // by hand: nearer than this nobody asks which year
+  return `${writtenFrom(from, to, { day: 'numeric', month: 'long' })}${year ? ` ${to.getFullYear()}` : ''}`;
 }
 /** Only the movies, or only the shows of it. */
 export const only = (days: Map<number, Out[]>, of: Of) => (of ? new Map([...days].map(([day, all]) => [day, all.filter(({ item }) => isOf(item.kind, of))] as const).filter(([, all]) => all.length)) : days);
@@ -82,5 +84,5 @@ export function monthIn(first: Date, week: number): { name: string; day: number 
   const day = week === 0 ? 0 : Array.from({ length: 7 }, (_, i) => week * 7 + i).find((one) => dayAt(first, one).getDate() === 1);
   if (day === undefined) return undefined;
   const date = dayAt(first, day);
-  return { name: date.toLocaleDateString('en-GB', { month: 'long', ...(date.getFullYear() !== first.getFullYear() && { year: 'numeric' }) }), day };
+  return { name: month(date, first), day };
 }

@@ -9,6 +9,7 @@ import type { WorkSocial } from '#lib/ui/social-enrichment.js';
 import { long, type Facts, type Made } from './card/badges';
 import { passed } from './page/kept';
 import { seasonName } from './title/pages';
+import { many } from './when';
 
 export type Shown = {
   id: string; name: string; tall: string; wide: string;
@@ -94,7 +95,7 @@ export function workHero(item: MediaCardPresentation, more: Partial<Featured> = 
 
 /** What the whole screen says of the one that comes next. `left` is how long until it starts by itself, in seconds. */
 export const upNextOf = (next: MediaView, left?: number): Featured => ({
-  ...heroOf(next, { note: left === undefined ? undefined : left < 1 ? 'Starts now' : `Starts in ${Math.ceil(left)} ${Math.ceil(left) === 1 ? 'second' : 'seconds'}` }),
+  ...heroOf(next, { note: left === undefined ? undefined : left < 1 ? 'Starts now' : `Starts in ${many(Math.ceil(left), 'second')}` }),
   ...(next.kind === 'episode' && { path: next.showTitle, facts: [next.seasonNumber === undefined ? '' : seasonName(next.seasonNumber), next.episodeNumber === undefined ? '' : `Episode ${next.episodeNumber}`, next.runtimeMinutes ? long(next.runtimeMinutes) : ''].filter(Boolean) }),
 });
 

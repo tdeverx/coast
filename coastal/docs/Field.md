@@ -48,7 +48,7 @@ A form is a `Cells` with one of these in each line. The label is the cell's, wha
 
 - **Good or wrong.** `state` puts a sign at the end. Pressing it shows `message` and `rules`. What the browser itself finds wrong shows there too, once someone is finished with the field.
 - **Looking something up.** With `state="busy"` the light passes through the label of its line. Someone can go on writing meanwhile.
-- **Dates.** Typed in words, `24 December 2026`, or as `2026-12-24`. Up and down move the day, month or year the cursor is in. On a touch screen there are two buttons for that. A date is only handed on once it is one.
+- **Dates.** Written the way of whoever's browser it is, `24 December 2026` and `20:30` or `December 24, 2026` and `8:30 PM`. Any of those can be typed, and `2026-12-24` too. Up and down move the day, month or year the cursor is in. On a touch screen there are two buttons for that. A date is only handed on once it is one.
 - **First.** What is opened to write in, like a search, takes the keyboard at once with `first`. Only one in a page, and not under a finger.
 - **Password** can be shown. **Only to read** can be copied. **File** has a button and shows the names.
 

@@ -2,6 +2,8 @@
 import type { CardBadge, Corners, Face, IconName } from 'coastal';
 import type { CardFacts } from '#lib/card-facts.js';
 import type { CardBadgeId, CardKind } from '#lib/card-places.js';
+import { many, time, weekday } from '../when';
+import { written } from 'coastal/plain';
 
 /** What is different for you, or now. Everything that is always true of a title is on its page, or in the line under the card. */
 export type Facts = {
@@ -118,16 +120,13 @@ const and = (names: string[]) => (names.length < 2 ? names.join('') : `${names.s
 /** It is in the library: it is out, and not something that still has to come. */
 export const hereOf = ({ request, comes }: Facts, now = new Date()) => (!request || request === 'ready') && !(comes && comes > now);
 
-/** Made once: `toLocaleTimeString` makes one anew for each card. */
-const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
-const time = (date: Date) => clock.format(date);
 const hour = (date: Date) => date.getHours() + date.getMinutes() / 60;
 /** Midnights in between. */
 const nights = (from: Date, to: Date) => Math.round((new Date(to).setHours(0, 0, 0, 0) - new Date(from).setHours(0, 0, 0, 0)) / DAY);
-const month = (date: Date, now: Date) => (Math.abs(+date - +now) < YEAR - 30 * DAY ? date.toLocaleDateString('en-GB', { month: 'long' }) : String(date.getFullYear()));
-const dayOf = (date: Date, now: Date) => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: Math.abs(+date - +now) < YEAR ? undefined : 'numeric' });
+const month = (date: Date, now: Date) => (Math.abs(+date - +now) < YEAR - 30 * DAY ? written(date, { month: 'long' }) : String(date.getFullYear()));
+const dayOf = (date: Date, now: Date) => written(date, { day: 'numeric', month: 'short', year: Math.abs(+date - +now) < YEAR ? undefined : 'numeric' });
 /** The day when it is near enough to be named by its weekday, else the date. */
-const planOf = (at: Date, now: Date) => { const away = nights(now, at); return `${away < 1 ? 'Today' : away === 1 ? 'Tomorrow' : away < WEEK ? at.toLocaleDateString('en-GB', { weekday: 'long' }) : dayOf(at, now)} ${time(at)}`; };
+const planOf = (at: Date, now: Date) => { const away = nights(now, at); return `${away < 1 ? 'Today' : away === 1 ? 'Tomorrow' : away < WEEK ? weekday(at) : dayOf(at, now)} ${time(at)}`; };
 const back = (at: Date, now: Date) => `Back ${nights(now, at) < 31 ? dayOf(at, now) : `in ${month(at, now)}`}`;
 
 /** Everything there is to say about it, whether or not it has a corner. `coloured` says which of them someone wants in colour. */
@@ -151,7 +150,7 @@ export function badgesOf({ rating, match = 0, friends, friendly, left, share = 0
     playing && { id: 'playing', sign: { as: 'sound' }, label: 'Playing', lit: true, bare: 'tight' },
     ahead && { id: 'ahead', icon: 'rising', label: `${ahead.name} +${ahead.by}` },
     plan && plan > now && { id: 'planned', sign: { as: 'clock', value: hour(plan) }, label: planOf(plan, now) },
-    !!notes && { id: 'notes', sign: { as: 'fill', icon: 'chat', value: 1 }, label: notes === 1 ? '1 note' : `${notes} notes` },
+    !!notes && { id: 'notes', sign: { as: 'fill', icon: 'chat', value: 1 }, label: many(notes, 'note') },
     !!wanted && { id: 'wanted', sign: { as: 'fill', icon: 'bookmark', value: 1 }, label: wanted === 1 ? '1 wants this' : `${wanted} want this` },
     !!party && { id: 'join', icon: 'party', label: `Join ${party}` },
     popular && { id: 'popular', icon: 'fire', label: 'Popular', bare: 'tight' },

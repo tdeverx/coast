@@ -1,9 +1,8 @@
 // What a card of the history says: what of it that was, and when. No looks in here.
 import type { Past, PastKind } from '#lib/history-shelf.js';
 import { long } from '../card/badges';
-import { day } from '../title/pages';
+import { day, many as things } from '../when';
 
-const things = (many: number, one: string) => `${many.toLocaleString('en-GB')} ${one}${many === 1 ? '' : 's'}`;
 /** Which episodes, how many songs or how long. Nothing for what is one thing, like a movie. */
 export function whatOf({ many = 1, season, from, to, minutes, done }: Past, kind: PastKind | undefined): string | undefined {
   if (kind === 'show') {

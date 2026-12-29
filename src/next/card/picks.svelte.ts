@@ -6,6 +6,7 @@ import { told } from '../notes/told';
 import type { Facts } from './badges';
 import { changed } from './menu/changed.svelte';
 import { MOST, type Target } from './picked';
+import { many } from '../when';
 
 /** What a card shows of it. */
 const shows = (what: Relationship, on: boolean): Facts => (what === 'watchlist' ? { saved: on } : {});
@@ -43,7 +44,7 @@ class Picks {
       } });
       if (sending.signal.aborted) return;
       this.stop();
-      told.say({ icon: 'check', title: `${count} ${count === 1 ? 'title' : 'titles'} updated` });
+      told.say({ icon: 'check', title: `${many(count, 'title')} updated` });
     } catch (cause) {
       if (sending.signal.aborted) return;
       this.busy = false;

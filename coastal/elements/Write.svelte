@@ -9,7 +9,7 @@
   import { useLink } from '../materials/linked.svelte';
   import Swap from '../materials/Swap.svelte';
   import Button from './Button.svelte';
-  import { reactions as usual, type Reaction } from './chat';
+  import { reactions as usual, sent, type Reaction } from './chat';
   import Plane from '../materials/Plane.svelte';
   import { resized } from '../materials/resized';
   import Surface from './Surface.svelte';
@@ -62,7 +62,7 @@
       if (!sending) oncancel();
       return;
     }
-    if (event.key !== 'Enter' || event.shiftKey) return;
+    if (!sent(event)) return;
     event.preventDefault();
     void send();
   }
@@ -80,7 +80,7 @@
   <div class="in">
     {#if oncancel}<div class="end"><Button bare icon="close" label={editing ? 'Cancel edit' : 'Cancel reply'} onclick={() => { if (!sending) oncancel?.(); }} /></div>{/if}
     <div class="line"><Swap id={view} what={view} fit>{#snippet children(view)}
-      {#if view === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
+      {#if view === 'write'}<div class="write" data-ends><textarea data-line rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
       {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<Button bare material="none" {sign} {label} onclick={() => feel(sign)} />{/each}</div>{/if}
     {/snippet}</Swap></div>
     {#if onreact || sends}<div class="end"><Button bare icon={picking ? 'chat' : sends ? editing ? 'check' : 'send' : 'smile'} label={picking ? 'Write' : sends ? editing ? 'Save' : 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} /></div>{/if}
@@ -98,5 +98,4 @@
   .write, .pick { display: flex; align-items: center; min-height: var(--size-control); }
   .pick { justify-content: space-between; }
   .end { --outer-height: var(--size-control); }
-  textarea { flex: 1; min-width: 0; max-height: var(--width-least); margin-block: 0; padding: 0; border: 0; outline: none; background: none; color: inherit; font: var(--text-body); appearance: none; resize: none; field-sizing: content; overscroll-behavior: contain; scrollbar-width: none; }
 </style>

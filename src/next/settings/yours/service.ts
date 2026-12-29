@@ -5,6 +5,7 @@ import { initialTraktSync, traktPreferences, type TraktSync } from '#lib/provide
 import { displayLabel } from '#lib/ui/labels.js';
 import type { Choice, Setting, Value } from '../kinds';
 import { logins, type Service } from '../services';
+import { fullDay, many } from '../../when';
 
 /** What Coast keeps for one account elsewhere. */
 export type Kept = Record<string, unknown>;
@@ -103,7 +104,6 @@ export function synced(setting: Setting, value: Value, kept: Kept): TraktSync {
 
 /** What Coast found out before it sends all someone ever watched. */
 export type Preview = { id: string; destination: string; eligible: number; existing: number; undated: number; conflicts: number; waiting: number };
-const many = (count: number, one: string, more = `${one}s`) => `${count.toLocaleString('en')} ${count === 1 ? one : more}`;
 export const previewed = (provider: string, { eligible, existing, undated, conflicts, waiting }: Preview) => [
   ...(provider === 'trakt' ? [`Coast looks through ${many(eligible, 'play')} from everywhere you watched.`, existing && `${many(existing, 'play is', 'plays are')} there already.`, undated && `${many(undated, 'play has', 'plays have')} no date and stay${undated === 1 ? 's' : ''} here.`, 'Turn on several plays in Trakt first, or a new watch can replace an older one.']
     : [`Coast looks through ${many(eligible, 'title')} and only fills in what Jellyfin does not know. The date of every single watch stays here.`, waiting && `${many(waiting, 'title waits until it is', 'titles wait until they are')} there.`]),
@@ -129,7 +129,7 @@ function says(value: Record<string, unknown>, action: string, count?: number) {
   if ('positionSeconds' in value) { const at = Number(value.positionSeconds); return `${Math.floor(at / 60)}m ${Math.floor(at % 60)}s`; }
   if ('items' in value || count !== undefined) return `${value.name}, ${many(count ?? (Array.isArray(value.items) ? value.items.length : 0), 'title')}`;
   if (action === 'trackingStatus') return value.value ? 'paused or dropped' : 'active';
-  if (action === 'rewatch') return typeof value.value === 'string' ? new Date(value.value).toLocaleDateString() : 'not again';
+  if (action === 'rewatch') return typeof value.value === 'string' ? fullDay(value.value) : 'not again';
   return value.value === true ? 'yes' : value.value === false ? 'no' : value.value === null || value.value === undefined ? 'nothing' : String(value.value);
 }
 /** What it is about, and what both of them say. */

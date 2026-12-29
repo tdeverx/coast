@@ -2,6 +2,7 @@
 import { letterOf, type Kept, type ShelfAnswer, type ShelfTitle } from '#lib/screen-pages.js';
 import type { Watched as Kind } from '../for-you/spread';
 import type { Choice, Setting } from '../narrow';
+import { written } from 'coastal/plain';
 
 /** A title of a list or a genre too, where there is more to know of it. */
 export type Shelved = ShelfTitle & { kind?: string; /** What it is, where its `id` is that of its place in a list or of one time it was seen. */ work?: string; /** Which one it is in the list, from 1. */ place?: number; /** It was not the first time. */ again?: boolean };
@@ -108,7 +109,7 @@ function markOf(one: Shelved, order: Order, kind: Held, now: Date): Omit<Lot, 'i
   if (order === 'title' || order === 'back') { const mark = letterOf(one); return { key: mark, mark, short: mark }; }
   if (order === 'added' || order === 'old') {
     if (!one.added) return { key: NONE, mark: NONE, says: 'No day', short: NONE };
-    const date = new Date(one.added), month = date.toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3), year = String(date.getFullYear());
+    const date = new Date(one.added), month = written(date, { month: 'short' }).slice(0, 3), year = String(date.getFullYear());
     return { key: `${year} ${date.getMonth()}`, mark: month, says: date.getFullYear() === now.getFullYear() ? undefined : year, short: month };
   }
   if (order === 'year') { if (!one.year) return { key: NONE, mark: NONE, says: 'No year', short: NONE }; const decade = Math.floor(one.year / 10) * 10, mark = decade < 1930 ? `${decade}s` : `${String(decade).slice(2)}s`; return { key: String(decade), mark, short: mark }; } // by hand: from here on two digits can mean another century

@@ -6,6 +6,9 @@ import { badges, badgesOf, hereOf, kinds, standard, type BadgeId } from '../src/
 import { asked, hrefOf, keyOf, named, ordersOf, partOf, partsOf, pathOf, typeOf, viewOf, viewsOf } from '../src/next/progress/views';
 import { factsOf, shownOf } from '../src/next/titles';
 import type { MediaView } from '../src/lib/ui/types';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 const now = new Date(2026, 5, 1), says = (facts: Parameters<typeof badgesOf>[0]) => badgesOf(facts, now).map(({ label }) => label);
 const view = (more: Partial<MediaView>): MediaView => ({ id: 'a', kind: 'movie', title: 'A film', available: true, progress: 0, duration: 0, watched: false, playCount: 0, watchlist: false, favourite: false, collected: false, dropped: false, rating: null, ...more });

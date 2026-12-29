@@ -8,6 +8,9 @@ import { laterOf } from '../src/next/library/later';
 import { outlookOf } from '../src/next/upcoming/outlook';
 import { changed, isOf, wordsOf } from '../src/next/narrow';
 import { answer, lotsOf, marksOf, plain, settingsOf } from '../src/next/library/sentence';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 const item = (id: string, more: Partial<MediaView> = {}) => ({ id, kind: 'movie', title: id, ...more }) as MediaView, first = new Date(2026, 0, 10);
 test('a day begins in the morning, so whoever is still up is on the evening before', () => {

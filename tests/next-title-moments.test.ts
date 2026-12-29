@@ -3,6 +3,9 @@ import { friendsOf } from '../src/next/title/friends';
 import type { Detail } from '../src/next/title/pages';
 import { afterOf, lookNote, momentOf, placeAt, rowsOf, sceneAt, setsOf, type Scene } from '../src/next/title/scenes';
 import { allOf, counted, episodeAt, partsOf, reached } from '../src/next/title/seasons';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 type View = Detail['item'];
 const view = (more: Partial<View>): View => ({ id: 'a', title: 'A', kind: 'movie', available: true, watched: false, watchlist: false, favourite: false, collected: false, dropped: false, rating: null, progress: 0, duration: 0, playCount: 0, ...more });

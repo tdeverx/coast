@@ -3,6 +3,7 @@ import type { CastMember, CatalogueFacts } from '#lib/providers/contracts.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { factsOf } from '../titles';
 import { long } from '../card/badges';
+import { day } from '../when';
 
 /** What `media/{id}` answers for something that is watched. */
 export type Detail = {
@@ -25,7 +26,6 @@ export const seasonName = (number: number) => (number === 0 ? 'Specials' : `Seas
 /** Where an episode is, as words. With one season the season goes unsaid. */
 export const placeOf = ({ seasonNumber, episodeNumber }: Pick<MediaView, 'seasonNumber' | 'episodeNumber'>, many: boolean) =>
   [many && seasonNumber !== undefined && seasonNumber !== null ? seasonName(seasonNumber) : undefined, episodeNumber !== undefined && episodeNumber !== null ? `${many ? 'episode' : 'Episode'} ${episodeNumber}` : undefined].filter(Boolean).join(', ');
-export const day = (date: Date, now = new Date()) => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
 
 /** One line beside the buttons: where you are, or else what there is to know before you press. */
 export function noteOf({ item, next, seasons }: Pick<Detail, 'item' | 'next' | 'seasons'>, now = new Date()): string | undefined {

@@ -4,7 +4,7 @@ import * as v from 'valibot';
 import { emptyInviteDefaults, inviteBatchLimit, type InviteDefaults, type InviteServer } from '#lib/auth/invites.js';
 import { jellyfinHasFamilyLimits } from '#lib/auth/jellyfin-preset.js';
 import { passwordRequirements, usernameRequirements } from '#lib/auth/registration.js';
-import { day } from '../title/pages';
+import { day, many } from '../when';
 
 /** Which Jellyfin account comes with it: none, one Coast makes and looks after, or their choice of that or one they have. */
 export type Account = InviteDefaults['account'];
@@ -47,7 +47,7 @@ export const usedOf = ({ claimCount, maxUses }: Pick<Invite, 'claimCount' | 'max
 export const about = (one: Invite, now?: Date) => [one.presetName ?? 'No group', one.hasSetupFailure ? 'setup failed' : one.status === 'active' ? `until ${until(one, now)}` : statusLabel(one).toLowerCase()].join(', ');
 /** What to call the day it ends. One that was used up or taken back stopped before it. */
 export const ends = ({ status }: Pick<Invite, 'status'>) => (status === 'active' ? 'Works until' : status === 'expired' ? 'Worked until' : 'Was good until');
-export const memberFor = (days: number | null) => (days === null ? 'No end' : days === 1 ? '1 day' : `${days} days`);
+export const memberFor = (days: number | null) => (days === null ? 'No end' : many(days, 'day'));
 
 export type Which = { status: (typeof statuses)[number]['value']; /** The username of whoever sent it. */ by: string; group: string; soon: boolean };
 export const everything: Which = { status: 'all', by: '', group: '', soon: false };

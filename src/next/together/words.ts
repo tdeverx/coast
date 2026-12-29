@@ -1,6 +1,7 @@
 import type { ChatLine, Face } from 'coastal';
 import type { Speaker, Word, WordPlace } from '#lib/social/words.js';
 import { emojis, reactionLabels } from '#lib/social/model.js';
+import { many } from '../when';
 
 export const reactions = emojis.map(sign => ({ sign, label: reactionLabels[sign] }));
 export const face = (speaker: Speaker): Face => ({ name: speaker.username, art: speaker.avatar ?? undefined });
@@ -23,7 +24,7 @@ export function placeOf(place: WordPlace) {
   return [part, label].filter(Boolean).join(' · ');
 }
 
-export const waitingFor = (count: number) => `${count} ${count === 1 ? 'comment waits' : 'comments wait'} further on`;
+export const waitingFor = (count: number) => `${many(count, 'comment waits', 'comments wait')} further on`;
 
 export function lineOf(word: Word): ChatLine {
   return {

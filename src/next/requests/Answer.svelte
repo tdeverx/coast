@@ -7,7 +7,8 @@
   import { shownOf } from '../titles';
   import type { Requests } from './requests.svelte';
   import Seasons from './Seasons.svelte';
-  import { everyone, many, roomSaid, watchedSaid, when } from './words';
+  import { many } from '../when';
+  import { everyone, roomSaid, watchedSaid, when } from './words';
   let { id, requests, go, onanswered }: { id: string; requests: Requests; go: (to: string) => void; onanswered: () => void } = $props();
   let one = $state.raw<RequestEntry>(), gone = $state(false), about = $state.raw<RequestAbout>(), servers = $state.raw<RequestDestination[]>([]), room = $state.raw<RequestRoom>({}), picks = $state<number[]>([]), busy = $state(false);
   $effect(() => {

@@ -5,7 +5,7 @@ import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { Airing } from '#lib/recommendations/your-rows.js';
 import { channelsOf } from '../for-you/cards';
 import type { List } from '../library/lists';
-import { day } from '../title/pages';
+import { day, fullDay, weekday } from '../when';
 import { shownOf, type Shown } from '../titles';
 
 export const personHref = (id: number) => `/people/${id}`;
@@ -30,7 +30,7 @@ export const decadeOf = ({ year }: Pick<ShelfItem, 'year'>) => (year ? Math.floo
 export const said = (decade: number) => `${String(decade).slice(2)}s`;
 
 const does: Record<string, string> = { Acting: 'Actor', Directing: 'Director', Writing: 'Writer', Production: 'Producer', Camera: 'Cinematographer', Editing: 'Editor' };
-const born = (date: string) => { const at = new Date(`${date.slice(0, 10)}T12:00:00`); return Number.isNaN(at.getTime()) ? date : at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); };
+const born = (date: string) => { const at = new Date(`${date.slice(0, 10)}T12:00:00`); return Number.isNaN(at.getTime()) ? date : fullDay(at); };
 /** What they do, when they lived and where they are from. */
 export const factsOf = ({ department, birthday, deathday, birthplace }: Pick<PersonDetails, 'department' | 'birthday' | 'deathday' | 'birthplace'>) =>
   [department && (does[department] ?? department), birthday && (deathday ? `${birthday.slice(0, 4)} to ${deathday.slice(0, 4)}` : `Born ${born(birthday)}`), birthplace].filter((fact): fact is string => !!fact);
@@ -51,6 +51,6 @@ export function daysOf(airing: Airing[], now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   return channelsOf(airing, ({ at }) => {
     const on = new Date(at), away = Math.round((new Date(on.getFullYear(), on.getMonth(), on.getDate()).getTime() - today) / 86400000);
-    return away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : away < 7 ? on.toLocaleDateString('en-GB', { weekday: 'long' }) : day(on, now);
+    return away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : away < 7 ? weekday(on) : day(on, now);
   }, 'all');
 }
