@@ -321,7 +321,7 @@ export class Kettle {
 }
 /** A poster with its name on it. */
 async function printed({ id, name, tall }: Watch) {
-  const picture = new Image(); picture.src = tall; await picture.decode(); const W = 720, H = 1080, { canvas, on } = canvasOf(W, H), next = chance(`poster ${id}`), face = ['Anton', 'Limelight', 'Yeseva One', 'Fraunces'][Math.floor(next() * 4)]!; on.drawImage(picture, 0, 0, W, H);
+  const picture = new Image(); picture.crossOrigin = 'anonymous'; picture.src = tall; await picture.decode(); const W = 720, H = 1080, { canvas, on } = canvasOf(W, H), next = chance(`poster ${id}`), face = ['Anton', 'Limelight', 'Yeseva One', 'Fraunces'][Math.floor(next() * 4)]!; on.drawImage(picture, 0, 0, W, H);
   const shade = on.createLinearGradient(0, H * 0.6, 0, H); shade.addColorStop(0, 'rgba(8,6,14,0)'); shade.addColorStop(1, 'rgba(8,6,14,0.82)'); on.fillStyle = shade; on.fillRect(0, H * 0.6, W, H * 0.4);
   const lines = name.toUpperCase().split(' '); on.font = `100px "${face}"`; const size = Math.min(132, 100 * W * 0.84 / Math.max(...lines.map((line) => on.measureText(line).width))); on.font = `${size}px "${face}"`; on.textAlign = 'center'; on.fillStyle = '#fbf4e6'; lines.forEach((line, i) => on.fillText(line, W / 2, H - 62 - (lines.length - 1 - i) * size * 1.02)); return canvas;
 }
