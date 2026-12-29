@@ -6,7 +6,7 @@ import {mediaViewsForIds} from '../src/lib/server/queries/media';
 import {continuationIds} from '../src/lib/server/queries/continuations';
 import {handler} from '../src/lib/server/api/index.server';
 import {progressExperimentData} from '../src/lib/server/queries/progress-experiment';
-import {playbackContinuation} from '../src/lib/playback/continuation.server';
+import {playbackContinuation,playbackQueue} from '../src/lib/playback/continuation.server';
 import {setRewatch} from '../src/lib/core/tracking/rewatch.server';
 const run=process.env.COAST_DB_TEST==='1'?test:test.skip;
 afterAll(async()=>{if(process.env.COAST_DB_TEST==='1')await closeDb();});
@@ -63,6 +63,17 @@ run('rewatching E2 offers watched E3 at the playback endpoint while Progress sta
  expect(await progress()).toEqual([seven]);
  expect(await snapshot(f.user)).toEqual(before);
 },4));
+run('the queue of an episode is its whole show in order, without specials, what has not aired and what someone dropped',async()=>fixture(async f=>{
+ const db=getDb(),[first,second,last,nextSeason,special]=f.ids;
+ await db.insert(s.trackingState).values({userId:f.user,mediaId:first,watched:true,lastWatchedAt:new Date('2020-01-01')});
+ const before=await snapshot(f.user),order=async(id:string)=>(await playbackQueue(f.user,(await f.item(id))[0])).map(item=>item.id);
+ expect(await order(second)).toEqual([first,second,last,nextSeason]);
+ expect(await order(special)).toEqual([special]);
+ expect(await snapshot(f.user)).toEqual(before);
+ await db.insert(s.trackingState).values({userId:f.user,mediaId:last,dropped:true});
+ await db.update(s.media).set({releaseDate:'2999-01-01'}).where(eq(s.media.id,nextSeason));
+ expect(await order(second)).toEqual([first,second]);
+}));
 run('post-play never skips an unavailable next episode for a later playable episode',async()=>fixture(async f=>{
  const [current,missing,later]=f.ids;await f.available(later);
  const [item]=await f.item(current),before=await snapshot(f.user);

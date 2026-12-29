@@ -82,6 +82,14 @@ function closeLeft(userId:string,except:string,left:Left){
   closeOthers(userId,except);
   leftOtherParties(userId,except);
 }
+/** What a queue may hold next to what is on: songs beside a song, movies and episodes beside either. */
+const queued={audio:['track'],video:['movie','episode']} as const;
+async function requireQueue(sql:ReturnType<typeof getSql>,mediaType:string,queue:string[]){
+  if(!queue.length)return;
+  const kinds=[...queued[mediaType==='audio'?'audio':'video']];
+  const [invalid]=await sql`SELECT count(*)::int AS count FROM unnest(${getSql().array(queue,'TEXT')}::uuid[]) q(id) LEFT JOIN works w ON w.id=q.id WHERE w.kind IS NULL OR NOT w.kind=ANY(${getSql().array(kinds,'TEXT')}::text[])`;
+  if(invalid.count)throw new AppError(400,mediaType==='audio'?'Choose music tracks for the shared queue.':'Choose movies and episodes for the shared queue.');
+}
 export async function createRoom(userId:string,input:unknown){
   await enabled(userId);
   const data=v.parse(v.object({playbackId:v.optional(uuid),readingSessionId:v.optional(uuid),positionSeconds:v.optional(position,0),paused:v.optional(v.boolean(),true),queue:v.optional(v.pipe(v.array(uuid),v.maxLength(200)),[]),queueIndex:v.optional(v.pipe(v.number(),v.integer(),v.minValue(0),v.maxValue(199)),0)}),input);
@@ -89,9 +97,9 @@ export async function createRoom(userId:string,input:unknown){
   const reading=data.readingSessionId?await ownedReadingSession(userId,data.readingSessionId):null;
   const p=data.playbackId?await playback(userId,data.playbackId):null;
   if(p&&!(p.duration_seconds>0))throw new AppError(409,'This source has no duration and cannot be synchronized.');
-  const queue=p?.media_type==='audio'?data.queue:[];
-  if(queue.length && queue[data.queueIndex]!==p?.media_id)throw new AppError(400,'The current track must belong to the shared queue.');
-  if(queue.length){const [invalid]=await getSql()`SELECT count(*)::int AS count FROM unnest(${getSql().array(queue,'TEXT')}::uuid[]) q(id) LEFT JOIN works w ON w.id=q.id WHERE w.kind IS DISTINCT FROM 'track'`;if(invalid.count)throw new AppError(400,'Choose music tracks for the shared queue.');}
+  const queue=p?data.queue:[];
+  if(queue.length && queue[data.queueIndex]!==p?.media_id)throw new AppError(400,'What plays must belong to the shared queue.');
+  if(p)await requireQueue(getSql(),p.media_type,queue);
   const id=crypto.randomUUID();let left:Left={ended:[],handed:[]};
   await getSql().begin(async sql=>{
     await requirePartyUse(sql,userId,reading?.workId??p?.media_id??null,reading?'reading':p?.media_type??'video');
@@ -229,10 +237,11 @@ export async function commandRoom(userId:string,id:string,input:unknown){
   const p=data.action==='item'&&data.playbackId?await playback(userId,data.playbackId):null;
   if(data.action==='item'&&!p&&!reading)throw new AppError(400,'Prepare the next item first.');
   if(!room.media_id&&['play','pause','seek'].includes(data.action))throw new AppError(409,'Choose something to play first.');
-  const queue=p?.media_type==='audio'?(data.queue??(room.media_type==='audio'&&room.queue.includes(p.media_id)?room.queue:[p.media_id])):[];
-  const queueIndex=p?.media_type==='audio'?(data.queueIndex??Math.max(0,queue.indexOf(p.media_id))):0;
-  if(p&&(!(p.duration_seconds>0)||p.media_type==='audio'&&queue.length>0&&queue[queueIndex]!==p.media_id))throw new AppError(409,'Choose a compatible item in this shared queue.');
-  if(p&&p.media_type==='audio'){const [invalid]=await getSql()`SELECT count(*)::int AS count FROM unnest(${getSql().array(queue,'TEXT')}::uuid[]) q(id) LEFT JOIN works w ON w.id=q.id WHERE w.kind IS DISTINCT FROM 'track'`;if(invalid.count)throw new AppError(400,'Choose music tracks for the shared queue.');}
+  // Without one of its own, what comes next keeps the queue it is in. A movie or an episode that is in none starts without.
+  const queue:string[]=p?data.queue??(room.media_type===p.media_type&&room.queue.includes(p.media_id)?room.queue:p.media_type==='audio'?[p.media_id]:[]):[];
+  const queueIndex=p?.media_type==='audio'?(data.queueIndex??Math.max(0,queue.indexOf(p.media_id))):Math.max(0,queue.indexOf(p?.media_id));
+  if(p&&(!(p.duration_seconds>0)||queue.length>0&&queue[queueIndex]!==p.media_id))throw new AppError(409,'Choose a compatible item in this shared queue.');
+  if(p)await requireQueue(getSql(),p.media_type,queue);
   // The row as this command left it; nothing when it changed nothing.
   let changed:Record<string,any>|undefined;
   await getSql().begin(async sql=>{
@@ -259,7 +268,7 @@ export async function commandRoom(userId:string,id:string,input:unknown){
     if(data.policy!==undefined&&data.action!=='policy'||data.positionSeconds!==undefined&&data.action!=='seek')throw new AppError(400,'Use the matching playback action.');
     if(data.action==='policy'&&!data.policy)throw new AppError(400,'Choose a buffering policy.');
     if(data.action==='seek'&&data.positionSeconds===undefined)throw new AppError(400,'Choose a playback position.');
-    if(p?.media_type==='audio'&&data.queue&&r.host_id!==userId&&r.settings.queue!=='everyone'&&JSON.stringify(data.queue)!==JSON.stringify(r.queue))throw new AppError(403,'Only the host can change this queue.');
+    if(p&&data.queue&&r.host_id!==userId&&r.settings.queue!=='everyone'&&JSON.stringify(data.queue)!==JSON.stringify(r.queue))throw new AppError(403,'Only the host can change this queue.');
     if(r.media_type==='reading'&&['play','pause','seek'].includes(data.action))throw new AppError(400,'Reading parties synchronize locations, not playback seconds.');
     if(data.location!==undefined&&data.action!=='location')throw new AppError(400,'Use the reading location action.');
     if(data.action==='location'){
@@ -284,9 +293,10 @@ export async function commandRoom(userId:string,id:string,input:unknown){
       [changed]=await sql`UPDATE synced_rooms SET settings=settings||${data.settings}::jsonb,revision=revision+1 WHERE id=${id} RETURNING *`;return;
     }
     if(data.action==='queue'){
-      if(r.media_type!=='audio'||!data.queue||data.queueIndex===undefined||data.queue[data.queueIndex]!==r.media_id)throw new AppError(400,'Keep the playing track in the music queue.');
-      const [invalid]=await sql`SELECT 1 FROM unnest(${sql.array(data.queue,'TEXT')}::uuid[]) q(id) LEFT JOIN works w ON w.id=q.id WHERE w.kind IS DISTINCT FROM 'track' LIMIT 1`;
-      if(invalid)throw new AppError(400,'Choose music tracks for the shared queue.');
+      if(!['audio','video'].includes(r.media_type)||!data.queue||data.queueIndex===undefined||data.queue[data.queueIndex]!==r.media_id)throw new AppError(400,r.media_type==='audio'?'Keep the playing track in the music queue.':'Keep what plays in the queue.');
+      // A movie or an episode is in it once, so its place is known without counting.
+      if(r.media_type==='video'&&new Set(data.queue).size!==data.queue.length)throw new AppError(400,'That is in the queue already.');
+      await requireQueue(sql,r.media_type,data.queue);
       [changed]=await sql`UPDATE synced_rooms SET queue=${data.queue}::jsonb,queue_index=${data.queueIndex},revision=revision+1 WHERE id=${id} RETURNING *`;return;
     }
     if(data.action==='kick'||data.action==='promote'){
@@ -312,7 +322,7 @@ export async function commandRoom(userId:string,id:string,input:unknown){
     if(reading){pos=0;await sql`UPDATE synced_participants SET ready=FALSE,unavailable=FALSE,playback_id=NULL,reading_session_id=NULL,buffering=joined WHERE room_id=${id}`;await sql`UPDATE synced_participants SET reading_session_id=${reading.id},joined=joined OR ${restoreReadingHost},buffering=FALSE WHERE room_id=${id} AND user_id=${userId}`;}
     if(p){pos=0;await sql`UPDATE synced_participants SET ready=FALSE,unavailable=FALSE WHERE room_id=${id}`;await sql`UPDATE synced_participants SET playback_id=NULL,reading_session_id=NULL,buffering=TRUE WHERE room_id=${id} AND user_id<>${userId} AND joined`;await sql`UPDATE synced_participants SET playback_id=${p.id},reading_session_id=NULL WHERE room_id=${id} AND user_id=${userId}`;}
     [changed]=await sql`UPDATE synced_rooms SET position_seconds=${pos},paused=${reading||data.action==='pause'||data.action==='stop'?true:data.action==='play'||p?false:r.paused},buffering_policy=${data.policy||r.buffering_policy},
-      reading=${data.action==='stop'||p?null:reading?reading.location:r.reading}::jsonb,reading_format=${data.action==='stop'||p?null:reading?reading.format:r.reading_format},media_type=${reading?'reading':p?.media_type??r.media_type},queue=${reading?[]:p?(p.media_type==='audio'?queue:[]):r.queue}::jsonb,queue_index=${reading?0:p?queueIndex:r.queue_index},media_id=${data.action==='stop'?null:reading?.workId??p?.media_id??r.media_id},edition=${reading?.edition??(p?p.edition||'':r.edition)},duration_seconds=${reading?0:p?.duration_seconds??r.duration_seconds},updated_at=${now},revision=revision+1,ended_at=${data.action==='end'?now:null} WHERE id=${id} RETURNING *`;
+      reading=${data.action==='stop'||p?null:reading?reading.location:r.reading}::jsonb,reading_format=${data.action==='stop'||p?null:reading?reading.format:r.reading_format},media_type=${reading?'reading':p?.media_type??r.media_type},queue=${reading?[]:p?queue:r.queue}::jsonb,queue_index=${reading?0:p?queueIndex:r.queue_index},media_id=${data.action==='stop'?null:reading?.workId??p?.media_id??r.media_id},edition=${reading?.edition??(p?p.edition||'':r.edition)},duration_seconds=${reading?0:p?.duration_seconds??r.duration_seconds},updated_at=${now},revision=revision+1,ended_at=${data.action==='end'?now:null} WHERE id=${id} RETURNING *`;
   });
   if(changed){
     if(data.action==='kick'){closePerson(data.userId!,id,'kicked');leftParty(data.userId!,id);wentOut(id,data.userId!);}

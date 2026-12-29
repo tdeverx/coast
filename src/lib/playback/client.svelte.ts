@@ -199,7 +199,7 @@ export async function playMedia(
     player.browsing = false;
     player.controlsVisible = true;
     setPlaybackMuted(false);
-    if(syncSwitch)await syncedCommand('item',{playbackId:session.id,queueIndex:Math.max(0,player.audioIndex),...(session.mediaType==='audio'?{queue:player.audioQueue.map(item=>item.id)}:{})});
+    if(syncSwitch)await syncedCommand('item',{playbackId:session.id,...(session.mediaType==='audio'?{queueIndex:Math.max(0,player.audioIndex),queue:player.audioQueue.map(item=>item.id)}:{})});
   } catch (error) {
     if(!current())return;
     if (!prepared) {preparationFailed(attempt,false);failed=true;}

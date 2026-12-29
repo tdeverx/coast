@@ -107,7 +107,7 @@ export async function startSynced(){
   if(syncedPlayer.busy)return;
   const epoch=++generation;
   syncedPlayer.busy=true;syncedPlayer.notice='';
-  try{const room=await api<RoomState>('synced',{playbackId:reader.session?undefined:player.session?.id,readingSessionId:reader.session?.id,paused:player.paused,positionSeconds:playbackSnapshot()?.positionSeconds||0,queue:player.audioQueue.map(p=>p.id).slice(0,200),queueIndex:Math.max(0,player.audioIndex)});if(epoch!==generation)return;syncedPlayer.room=room;remember(syncedPlayer.room.id);followLine();lastResponse=Date.now();offset=Date.parse(syncedPlayer.room.serverTime)-Date.now();align();}
+  try{const room=await api<RoomState>('synced',{playbackId:reader.session?undefined:player.session?.id,readingSessionId:reader.session?.id,paused:player.paused,positionSeconds:playbackSnapshot()?.positionSeconds||0,...(player.session?.mediaType==='audio'?{queue:player.audioQueue.map(p=>p.id).slice(0,200),queueIndex:Math.max(0,player.audioIndex)}:{})});if(epoch!==generation)return;syncedPlayer.room=room;remember(syncedPlayer.room.id);followLine();lastResponse=Date.now();offset=Date.parse(syncedPlayer.room.serverTime)-Date.now();align();}
   catch(cause){if(epoch===generation)syncedPlayer.notice=message(cause);}finally{syncedPlayer.busy=false;}
 }
 async function attachPrepared(id:string,playbackId:string,reading=false){
