@@ -60,8 +60,9 @@ test('what is switched off is not offered, and the rest follows the classic menu
   const admin = canOf({ user: { role: 'admin' }, capabilities: {}, experiments: null, experimentalParties: true, playbackSharing: true });
   expect(admin).toMatchObject({ admin: true, plan: false, parties: false, links: true, request: true });
   expect(canOf({ user: { role: 'user', access: { libraryOnly: true } }, capabilities: {} })).toMatchObject({ play: true, request: true, subtitles: false, all: false, keep: false, rate: false, lists: false, trailers: false });
-  const home = { user: { role: 'user', access: { libraryOnly: true } }, capabilities: {}, homeParts: { later: true, ratings: false, lists: true, trailers: true, friends: true, discover: false } };
-  expect(canOf(home)).toMatchObject({ all: false, keep: true, rate: false, lists: true, trailers: true });
+  const home = { user: { role: 'user', access: { libraryOnly: true } }, capabilities: {}, homeParts: { later: true, ratings: false, lists: true, trailers: true, taste: true, friends: true, discover: false } };
+  expect(canOf(home)).toMatchObject({ all: false, keep: true, rate: false, lists: true, trailers: true, suggest: false });
+  expect([canOf({ ...home, capabilities: { personalisation: true } }).suggest, canOf({ ...home, capabilities: { personalisation: true }, homeParts: { ...home.homeParts, taste: false } }).suggest]).toEqual([true, false]);
   expect(Object.values(canOf(home, true)).some(Boolean)).toBe(false);
 });
 

@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import { requireEnabledCategory } from '#lib/server/experimental.js';
 import { requireFeature } from '#lib/server/features.js';
+import { homeLimit } from '#lib/server/auth/home-limits.server.js';
 import type { TasteScoreMode } from './taste-cache.server';
 
 export type TasteGroup = 'collection' | 'reading-group';
@@ -21,6 +22,7 @@ export async function collectionTaste(userId: string, id: string, group: TasteGr
   requireEnabledCategory(config, group === 'reading-group' ? 'comic' : 'screen');
   const inspect = mode === 'recalculate';
 
+  const limit = await homeLimit(userId, sql`title.id`);
   const members = group === 'reading-group' ? sql`
     select w.id, w.release_date, ${inspect ? sql`w.title` : sql`null::text as title`}
     from reading_groups g join reading_group_members m on m.group_id=g.id
@@ -35,7 +37,7 @@ export async function collectionTaste(userId: string, id: string, group: TasteGr
     )
     select distinct title.id, title.release_date, ${inspect ? sql`title.title` : sql`null::text as title`} from nodes n
     left join episodes e on e.media_id=n.id left join seasons s on s.media_id=n.id
-    join media title on title.id=coalesce(e.show_id,s.show_id,n.id) and title.kind in ('movie','show')
+    join media title on title.id=coalesce(e.show_id,s.show_id,n.id) and title.kind in ('movie','show') ${limit ? sql`and ${limit}` : sql``}
   `;
   // Sample across the release order, including both ends. UNION above visits each node
   // once even for cyclic or diamond-shaped collections. Each show gets one vote.

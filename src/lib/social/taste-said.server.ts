@@ -1,8 +1,11 @@
-import {getSql} from '#lib/server/db/index.js';
+import {createHash} from 'node:crypto';
+import {sql as query} from 'drizzle-orm';
+import {getDb,getSql} from '#lib/server/db/index.js';
 import {trackReadQuery} from '#lib/server/db/read-cancellation.js';
 import {AppError} from '#lib/server/security/errors.js';
 import {requireFeature,getFeatureConfig} from '#lib/server/features.js';
 import {categoryEnabled} from '#lib/experimental.js';
+import {homeLimit,visibleTitles} from '#lib/server/auth/home-limits.server.js';
 import {workCardsById} from '#lib/collection/query.server.js';
 import type {ShelfItem} from '#lib/ui/shelves/types.js';
 import {BoundedStore} from './taste-store';
@@ -69,18 +72,21 @@ export async function personTaste(userId:string):Promise<Person>{
   (select concat(count(*),max(updated_at),count(*) filter(where sure)) from taste_statements where user_id=${userId}),
   (select concat(count(*),max(created_at)) from not_interested where user_id=${userId}),
   (select concat(count(*),max(updated_at)) from ratings where user_id=${userId})) as stamp`);
+ // What a managed profile rated before its limits changed counts for nothing while it is out of its sight, and no reason names it.
+ const {homeOwnerId}=await getFeatureConfig(userId),seen=homeOwnerId?await visibleTitles(userId,Array.from(await trackReadQuery(()=>sql<{id:string}[]>`select media_id as id from ratings where user_id=${userId} order by media_id`),({id})=>id)):undefined;
+ const stamp=seen?mark!.stamp+':'+createHash('sha256').update(seen.join()).digest('hex'):mark!.stamp;
  const had=people.get(userId);
- if(had?.stamp===mark!.stamp&&Date.now()-had.at<FRESH)return had;
+ if(had?.stamp===stamp&&Date.now()-had.at<FRESH)return had;
  const [statements,refused,rated]=await Promise.all([
   trackReadQuery(()=>sql<Statement[]>`select trait,name,how,sure from taste_statements where user_id=${userId} order by updated_at desc,trait`),
   trackReadQuery(()=>sql<{id:string}[]>`select work_id as id from not_interested where user_id=${userId}`),
   trackReadQuery(()=>sql<{id:string;title:string;stars:number}[]>`select w.id,coalesce(m.title,g.title,a.title,b.title) as title,r.value as stars from ratings r join works w on w.id=r.media_id
    left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
-   where r.user_id=${userId} and w.kind in ('movie','show','album','artist','game','book','comic') and coalesce(m.title,g.title,a.title,b.title) is not null order by r.updated_at desc limit ${RATED}`),
+   where r.user_id=${userId} and w.kind in ('movie','show','album','artist','game','book','comic') and coalesce(m.title,g.title,a.title,b.title) is not null and (${!seen} or r.media_id=any(${list(seen??[])}::uuid[])) order by r.updated_at desc limit ${RATED}`),
  ]);
  const traits=await workTraits(rated.map(({id})=>id)),all=Array.from(rated,({id,title,stars}):Rated=>({id,title,stars:Number(stars),traits:traits.get(id)??[]}));
  const said=Array.from(statements,one=>({trait:one.trait,name:one.name,how:Number(one.how) as Said,sure:one.sure})),called=new Map(said.map(({trait,name})=>[trait,name]));
- const person:Person={stamp:mark!.stamp,at:Date.now(),bytes:2000+all.reduce((sum,{traits})=>sum+250+traits.length*20,0),statements:said,refused:new Set(Array.from(refused,({id})=>id)),rated:all,
+ const person:Person={stamp,at:Date.now(),bytes:2000+all.reduce((sum,{traits})=>sum+250+traits.length*20,0),statements:said,refused:new Set(Array.from(refused,({id})=>id)),rated:all,
   taste:tasteOf(said,all,trait=>topicOf.get(trait)?.name??called.get(trait)??nameOf(trait))};
  people.set(userId,person);
  return person;
@@ -100,6 +106,9 @@ const workOf=(item:unknown)=>{const one=item as {id?:string;workId?:string|null;
 /** Takes out what someone turned down or hates, wherever Coast suggests something by itself. `genre`: what the row is about, so that alone hides nothing. */
 export async function suggested<T>(userId:string|null,items:T[],genre?:string|null):Promise<T[]>{
  if(!userId||!items.length)return items;
+ const {homeOwnerId,homeParts}=await getFeatureConfig(userId);
+ // Where a home took taste away, there is no way left to take anything back, so it holds nothing back either.
+ if(homeOwnerId&&!homeParts?.taste)return items;
  const {statements,refused,taste}=await personTaste(userId);
  if(!statements.length&&!refused.size)return items;
  const counts=statements.length>0&&(await getFeatureConfig(userId)).features.personalisation;
@@ -109,13 +118,14 @@ export async function suggested<T>(userId:string|null,items:T[],genre?:string|nu
 /** What a row about one genre is about. */
 export const about=(genre?:string|null)=>new Set(genre?traitsOf({genres:[genre]}):[]);
 
-/** Titles that stand for what there is to pick from: what they have first, then whatever Coast knows. */
+/** Titles that stand for what there is to pick from: what they have first, then whatever Coast knows. For a managed profile only what it may see, so no genre, studio or person is there because of another title. */
 async function sampleOf(userId:string){
- const config=await getFeatureConfig(userId),sql=getSql(),kinds=['movie','show','album','game','book','comic'].filter(kind=>categoryEnabled(config,kind==='movie'||kind==='show'?'screen':kind==='album'?'music':kind as 'game'|'book'|'comic'));
- const rows=await trackReadQuery(()=>sql<{id:string;here:boolean}[]>`with mine as (select distinct coalesce(e.show_id,av.media_id) as id from availability av left join episodes e on e.media_id=av.media_id where av.user_id=${userId} and av.state='available')
+ const config=await getFeatureConfig(userId),limit=await homeLimit(userId,query`w.id`),kinds=['movie','show','album','game','book','comic'].filter(kind=>categoryEnabled(config,kind==='movie'||kind==='show'?'screen':kind==='album'?'music':kind as 'game'|'book'|'comic'));
+ const rows=await getDb().execute<{id:string;here:boolean}>(query`with mine as (select distinct coalesce(e.show_id,av.media_id) as id from availability av left join episodes e on e.media_id=av.media_id where av.user_id=${userId} and av.state='available')
   select w.id,mine.id is not null as here from works w left join mine on mine.id=w.id
   left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
-  where w.kind=any(${sql.array(kinds,'TEXT')}::text[]) and not coalesce(m.catalogue_excluded,false) and (a.id is not null or coalesce(m.poster_path,g.poster_path,b.cover_url) is not null)
+  where w.kind=any(${`{${kinds.join(',')}}`}::text[]) and not coalesce(m.catalogue_excluded,false) and (a.id is not null or coalesce(m.poster_path,g.poster_path,b.cover_url) is not null)
+  ${limit?query`and ${limit}`:query``}
   order by here desc,w.id limit ${SAMPLE}`);
  return Array.from(rows,({id})=>id);
 }
@@ -195,7 +205,7 @@ export async function refuse(userId:string,workId:string,on:boolean){
 /** Everything someone turned down, the latest first. */
 export async function refusals(userId:string):Promise<TasteRefused>{
  await requireFeature(userId,'personalisation');
- const rows=await trackReadQuery(()=>getSql()<{id:string}[]>`select work_id as id from not_interested where user_id=${userId} order by created_at desc,work_id`),ids=Array.from(rows,({id})=>id);
+ const rows=await trackReadQuery(()=>getSql()<{id:string}[]>`select work_id as id from not_interested where user_id=${userId} order by created_at desc,work_id`),ids=await visibleTitles(userId,Array.from(rows,({id})=>id));
  // by hand: as many as one looks through to take one back
  const latest=ids.slice(0,40),cards=await workCardsById(userId,userId,latest);
  return {ids,items:latest.flatMap(id=>(cards.get(id) as ShelfItem|undefined)??[])};
@@ -209,8 +219,8 @@ export async function tasteOffers(userId:string,workId:string):Promise<TasteOffe
  if(!own.length)return [];
  const scored=await getSql()<{id:string;score:number}[]>`select s.work_id as id,s.score from user_taste_scores s where s.user_id=${userId} and s.score>50 and s.work_id<>${workId}
   and not exists(select 1 from tracking_state t where t.media_id=s.work_id and t.user_id=${userId} and (t.watched or t.dropped)) order by s.score desc,s.work_id limit 2000`;
- const traits=await workTraits(Array.from(scored,({id})=>id)),now=tasteOf(statements,rated,nameOf);
- const open=Array.from(scored,({id,score})=>({id,score:Number(score),traits:traits.get(id)??[]})).filter(one=>!refused.has(one.id)&&now.suggests(now.matchOf(one,one.score)));
+ const seen=new Set(await visibleTitles(userId,Array.from(scored,({id})=>id))),traits=await workTraits([...seen]),now=tasteOf(statements,rated,nameOf);
+ const open=Array.from(scored.filter(({id})=>seen.has(id)),({id,score})=>({id,score:Number(score),traits:traits.get(id)??[]})).filter(one=>!refused.has(one.id)&&now.suggests(now.matchOf(one,one.score)));
  return own.map(trait=>{
   const then=tasteOf([...statements.filter(one=>one.trait!==trait),{trait,name:nameOf(trait),how:-1,sure:false}],rated,nameOf);
   return {trait,name:nameOf(trait),word:wordOf(trait,nameOf(trait)),gone:open.filter(one=>one.traits.includes(trait)&&!then.suggests(then.matchOf(one,one.score))).length};

@@ -2,7 +2,8 @@ import {sql} from 'drizzle-orm';
 import {getDb,getSql} from '#lib/server/db/index.js';
 import {trackReadQuery} from '#lib/server/db/read-cancellation.js';
 import {AppError} from '#lib/server/security/errors.js';
-import {requireFeature,type FeatureConfig} from '#lib/server/features.js';
+import {getFeatureConfig,requireFeature,type FeatureConfig} from '#lib/server/features.js';
+import {visibleTitles} from '#lib/server/auth/home-limits.server.js';
 import {maxTasteBatchSize} from './card-taste';
 import {personalMatchVersion,tasteRevisionSql,targetFeatures} from './taste-cache.server';
 import {tasteRootJoin} from './taste-root.server';
@@ -109,6 +110,11 @@ export async function selectedItemMatches(userId:string,workIds:readonly string[
     const match=matches.get(id)!;
     if(score!==match.score)Object.assign(match,{learned:match.score,score,...(match.score===null&&{reason:'From what you said'})});
     match.reasons=reasons;
+  }
+  // The parts of the number name and count what a model learned from. Once any of that is out of a managed profile's sight, it gets the number alone.
+  if(inspect&&matches.size&&(verified??await getFeatureConfig(userId)).homeOwnerId){
+    const learned=Array.from(await trackReadQuery(()=>getSql()<{root:string}[]>`select distinct root from user_taste_match_members where user_id=${userId}`),({root})=>root);
+    if((await visibleTitles(userId,learned)).length<learned.length)for(const match of matches.values())match.signals=[];
   }
   return matches;
 }

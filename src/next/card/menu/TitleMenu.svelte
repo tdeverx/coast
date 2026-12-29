@@ -246,7 +246,7 @@
   {#snippet stars()}<Cell only label="Your rating"><Rating value={active.rating ?? 0} disabled={it.working} onchange={(rating) => it.rate(rating || null)} /></Cell>{/snippet}
   {#snippet keeps()}<Cell icon="bookmark" label="Keep for later" pressed={active.watchlist} disabled={it.busy} onclick={() => it.keep('watchlist')} />{/snippet}
   {#snippet rated()}<Opens onopen={it.open} onclose={it.close} />{@render stars()}{/snippet}
-  {#snippet taste()}<Opens onopen={it.open} onclose={it.close} /><InMenu {about} match={now.match} only />{@render stars()}{/snippet}
+  {#snippet taste()}<Opens onopen={it.open} onclose={it.close} /><InMenu {about} match={now.match} only />{#if can.rate}{@render stars()}{/if}{/snippet}
   {#snippet seenBy()}
     {#if can.social}<SeenBy id={title.thing?.workId ?? title.id} kind={title.kind} faces={now.friends} /><Divider /><Cell icon="user" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
   {/snippet}
@@ -280,6 +280,7 @@
       {#if can.rate}{@render stars()}<Divider />{/if}
       {@render asks()}
       {#if can.lists}<Cell icon="list" label="Lists" disabled={it.loading} menu={lists} />{/if}
+      {#if can.suggest}<InMenu {about} match={now.match} />{/if}
       {#if can.keep}<Divider /><Cell only label="Keep">{@render marks()}</Cell>{/if}
     {:else}
     {@render stars()}
@@ -313,7 +314,7 @@
   {/snippet}
 
   {@render children(can.use ? menu : undefined,
-    can.use ? { ...(can.rate ? { rating: rated } : {}), ...(can.keep || can.lists ? { saved: kept } : {}), ...(can.all ? { match: taste, friends: seenBy, planned: ahead, ahead: seenBy, wanted: seenBy, popular: seenBy, soon: ahead, back: ahead, comes: ahead, watched: behindYou } : {}), left: plays, behind: plays, seen: plays, new: plays, ends: plays, stopped: plays, playing: plays, finale: plays, subtitles: plays, notes: plays, gaps: can.request ? requests : undefined, request: now.request === 'ready' ? plays : can.request ? requests : undefined } : {},
+    can.use ? { ...(can.rate ? { rating: rated } : {}), ...(can.keep || can.lists ? { saved: kept } : {}), ...(can.suggest || can.all ? { match: taste } : {}), ...(can.all ? { friends: seenBy, planned: ahead, ahead: seenBy, wanted: seenBy, popular: seenBy, soon: ahead, back: ahead, comes: ahead, watched: behindYou } : {}), left: plays, behind: plays, seen: plays, new: plays, ends: plays, stopped: plays, playing: plays, finale: plays, subtitles: plays, notes: plays, gaps: can.request ? requests : undefined, request: now.request === 'ready' ? plays : can.request ? requests : undefined } : {},
     can.use && can.request && ['film', 'series'].includes(title.kind) && !now.request ? wants : undefined, can.all || can.keep || can.rate ? it : undefined, can.use && can.social ? () => open('recommend') : undefined)}
   {#if ask}<TitleAsk {it} {ask} {subs} onclose={() => (ask = undefined)} />{/if}
 {:else}{@render children(undefined, {}, undefined, undefined, undefined)}{/if}

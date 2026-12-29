@@ -5,6 +5,7 @@ import { mediaDetailTarget } from '#lib/media/detail-target.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
 import { requireFeature } from '#lib/server/features.js';
+import { visibleTitles } from '#lib/server/auth/home-limits.server.js';
 import { maxTasteBatchSize, type CardTasteResponse } from '#lib/social/card-taste.js';
 import { tasteDimensions, tasteMedia } from '#lib/social/taste-profile.js';
 import type { TasteScoreMode } from '#lib/social/taste-cache.server.js';
@@ -25,9 +26,9 @@ async function cardTasteConfig(uid:string) {
 }
 
 async function cardTasteResponse({ uid, url, request }: ApiContext) {
- const ids = v.parse(cardTasteIds, url.searchParams.get('ids')?.split(','));
+ const asked = v.parse(cardTasteIds, url.searchParams.get('ids')?.split(','));
  return withReadCancellation(request.signal, async () => {
-   const config = await cardTasteConfig(uid);
+   const config = await cardTasteConfig(uid), ids = await visibleTitles(uid, asked);
    const {selectedItemMatches}=await import('#lib/social/taste-personal-match.server.js');
    const matches=await selectedItemMatches(uid,ids,false,config);
    const {shortReason}=await import('#lib/social/taste-said.server.js');
