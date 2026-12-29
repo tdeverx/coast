@@ -14,7 +14,7 @@ import { nearLiveSql } from '#lib/social/near-live.server.js';
 import { friendOpenSql } from '#lib/social/status.server.js';
 import type { ToastNotification } from '#lib/ui/controls/notification-toasts.js';
 
-const socialKinds = ['friend-near','friend-request','friend-accepted','recommendation','reaction','synced-invite'];
+const socialKinds = ['friend-near','friend-request','friend-accepted','recommendation','reaction','word-reply','synced-invite'];
 function notificationActors(userId: string, ids: string[]) {
  const db = getSql();
  return ids.length ? db<{id:string;username:string;avatar:string|null}[]>`select u.id,u.username,case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar from users u where u.id in ${db(ids)} and not u.disabled` : [];
@@ -77,7 +77,7 @@ function visible(user:SessionUser,filters:NotificationFilters=defaultNotificatio
  ), visible as (
  select n.*,w.category
  from context n left join lateral(select id,category from works where id=n.work_id offset 0) w on true
- where (${filters.segment}='all' or case when n.kind in ('friend-near','friend-request','friend-accepted','recommendation','reaction','synced-invite') then 'social' when n.kind in ('request','availability') then 'requests' else 'system' end=${filters.segment})
+ where (${filters.segment}='all' or case when n.kind in ${getSql()(socialKinds)} then 'social' when n.kind in ('request','availability') then 'requests' else 'system' end=${filters.segment})
  and (${filters.kind}='all' or n.kind=${filters.kind}) and (${!filters.unread} or n.read_at is null)
  and (${filters.category}='all' or w.category=${filters.category} or (${filters.category}='reading' and w.category in ('book','comic')))
  and (w.id is null or coast_category_enabled(${userId}::uuid,w.category))
@@ -137,7 +137,7 @@ async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>
  return rows.map(row=>{
   const card=cards.get(row.work_id),assessment=assessments.find(a=>a.id===row.work_id),actor=socialKinds.includes(row.kind)?actors.find(actor=>actor.id===row.data?.actorId):null;
   const parent=parents.find(parent=>parent.id===row.work_id);
-  const specific=['recommendation','reaction','synced-invite'].includes(row.kind);
+  const specific=['recommendation','reaction','word-reply','synced-invite'].includes(row.kind);
   const artworkCard=!specific&&parent?.root_id?cards.get(parent.root_id)??card:card;
   const task=row.provider_kind?serviceTasks(row.provider_kind).find(task=>task.kinds.includes(row.job_kind)):null;
   const destination=row.kind==='external-action'&&row.data?.destination==='/settings/jobs'&&user.role!=='admin'
@@ -152,6 +152,9 @@ async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>
    sourceLabel:row.service_name?`${row.service_name}${task?' · '+task.title:''}`:null,
    destination:jobDestination??notificationDestination(row.kind,destination)??(row.kind==='availability'?href:null),requestState:row.request_state??null,sessionState:row.session_state??null,
    actions:row.kind==='friend-request'?['accept','decline']:row.kind==='recommendation'?['save','dismiss']:row.kind==='synced-invite'?['decline']:[],subjectId:row.data?.subjectId??null,
+   ...row.kind === 'word-reply' && {
+     reviewId: row.data.reviewId, replyTo: row.data.reviewId === row.data.targetId ? 'review' as const : 'comment' as const,
+   },
    near:row.kind==='friend-near'?{step:row.data?.step==='behind'?'behind':'same',open:open.has(`${row.data?.actorId} ${row.work_id}`),show:cards.get(row.data?.subjectId)?.title??''}:null,
    episodes:row.kind==='new-week'?(row.data?.workIds??[]).flatMap((id:string)=>episodes.get(id)??[]):null,
    automation:automation(row)};

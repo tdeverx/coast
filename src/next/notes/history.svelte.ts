@@ -19,6 +19,8 @@ export type Ways = {
   news: () => { unread: number; asks: number };
   /** Goes to an address of Coast's, as the server names it. */
   go: (href: string) => void;
+  /** Open a conversation from Activity or the pill. */
+  ontalk?: (topic: NonNullable<Told['talk']>) => void;
   /** Joins a party. The note says you are in once this is done, and stays as it is for `false`. Without it the page of the party opens. */
   onjoin?: (party: string) => unknown;
   /** Plays a title. Without it that is not offered. */
@@ -391,8 +393,9 @@ export class History {
     this.#saying = [id, ...this.#saying.filter((other) => other !== id)];
   }
   #moment(group: Group): Moment {
-    const { id, at, told: { words, waits, answers, open } } = group;
-    return { at, waits, note: { ...words, id, stays: waits ? undefined : lasts.read, open: open ? () => this.ways.go(open) : undefined, actions: answers?.map((answer) => this.#action(group, answer)) } };
+    const { id, at, told: { words, waits, answers, open, talk } } = group;
+    const press = talk && this.ways.ontalk ? () => this.ways.ontalk?.(talk) : open ? () => this.ways.go(open) : undefined;
+    return { at, waits, note: { ...words, id, stays: waits ? undefined : lasts.read, open: press, actions: answers?.map((answer) => this.#action(group, answer)) } };
   }
   /** What is in one notice about several, each with its own answers. */
   #parts({ id, at, told: { holds, side } }: Group): Moment[] | undefined {

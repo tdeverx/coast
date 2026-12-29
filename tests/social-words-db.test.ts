@@ -3,6 +3,7 @@ import { rate } from '../src/lib/core/ratings/service.server';
 import { setRewatch } from '../src/lib/core/tracking/rewatch.server';
 import { contentRevision } from '../src/lib/server/content-revision.server';
 import { getSql } from '../src/lib/server/db';
+import { notificationInbox, notificationToasts, notificationUnread } from '../src/lib/server/notifications/inbox';
 import { react } from '../src/lib/social/service.server';
 import { conversation, wordCards } from '../src/lib/social/words.server';
 import { writeWord } from '../src/lib/social/write.server';
@@ -267,4 +268,61 @@ run('the next page never contributes a visible or waiting card to this one', asy
   const second = await wordCards(reader, { ownerId: speaker, page: 2 });
   expect(second.words.map(w => w.body)).toEqual(['Line 62']);
   expect(second).toMatchObject({ waiting: { [other]: 1 }, more: false });
+});
+
+const person = (id: string) => ({ id, username: id, role: 'user' as const, email: null, settings: {} });
+const replies = async (id: string) => (await notificationInbox(person(id), { segment: 'social' })).items
+  .filter(item => item.kind === 'word-reply' && item.media?.id === other);
+
+run('only the person answered hears about a reply, without the words, while both people still have access', async () => {
+  const db = getSql();
+  const say = (who: string, body: string, parentId?: string) => writeWord(who, { kind: 'comment', workId: other, body, parentId });
+  const root = await say(author, 'The question');
+  const before = await notificationUnread(person(author));
+  await say(author, 'My own answer', root.id);
+  expect(await replies(author)).toHaveLength(0);
+  const answer = await say(reader, 'Never quote this', root.id);
+  expect(await replies(author)).toMatchObject([{ actor: { id: reader }, subjectId: answer.id, body: null }]);
+  expect(await notificationUnread(person(author))).toBe(before + 1);
+  expect(await replies(third)).toHaveLength(0);
+  const toasts = await notificationToasts(person(author), true);
+  expect(toasts.some(item => item.kind === 'word-reply' && item.media?.id === other)).toBe(true);
+  for (const notices of [toasts, await replies(author), await db`select * from notifications where user_id = ${author}`]) {
+    expect(JSON.stringify(notices)).not.toContain('Never quote this');
+    expect(JSON.stringify(notices)).not.toContain('The question');
+  }
+  const next = await say(author, 'Answer one particular reply', answer.id);
+  expect((await replies(reader)).map(item => item.subjectId)).toEqual([next.id]);
+  await db`update users set settings = '{"social":{"audience":"private"}}' where id = ${reader}`;
+  expect(await replies(author)).toHaveLength(0);
+  expect(await replies(reader)).toHaveLength(0);
+  await db`update users set settings = '{}' where id = ${reader}`;
+  await db`update friendships set state = 'removed' where requested_by = ${reader}`;
+  expect(await replies(author)).toHaveLength(0);
+  expect((await notificationToasts(person(author), true)).some(item => item.kind === 'word-reply' && item.media?.id === other)).toBe(false);
+  await db`update friendships set state = 'accepted' where requested_by = ${reader}`;
+  expect(await replies(author)).toHaveLength(1);
+  expect((await remove(reader, answer.id)).ok).toBe(true);
+  expect(await replies(author)).toHaveLength(0);
+  expect(await replies(reader)).toHaveLength(0);
+  expect(await notificationUnread(person(author))).toBe(before);
+  await db`update users set settings = '{"social":{"notifications":{"reaction":false}}}' where id = ${author}`;
+  await say(reader, 'Quiet please', root.id);
+  expect(await replies(author)).toHaveLength(0);
+  await db`update users set settings = '{"notices":{"how":{"reactions":"keep"}}}' where id = ${author}`;
+  await say(reader, 'Only in Activity', root.id);
+  expect(await replies(author)).toMatchObject([{ said: true }]);
+  expect((await remove(author, root.id)).ok).toBe(true);
+  expect(await replies(author)).toHaveLength(0);
+  await db`update users set settings = '{}' where id = ${author}`;
+});
+
+run('a notice from a review goes back to that review and disappears with its stars', async () => {
+  const db = getSql();
+  await db`insert into tracking_state(user_id, media_id, watched) values (${reader}, ${other}, true), (${author}, ${other}, true)`;
+  const saved = await writeWord(author, { kind: 'review', workId: other, stars: 3, body: 'My conclusion' });
+  const answer = await writeWord(reader, { kind: 'comment', workId: other, body: 'My answer', parentId: saved.id });
+  expect(await replies(author)).toMatchObject([{ subjectId: answer.id, reviewId: saved.id, replyTo: 'review', body: null }]);
+  await rate(author, { mediaId: other, value: null });
+  expect(await replies(author)).toHaveLength(0);
 });

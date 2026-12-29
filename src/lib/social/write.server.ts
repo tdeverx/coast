@@ -4,6 +4,7 @@ import { ratingValueSchema } from '#lib/core/ratings/service.server.js';
 import { getDb } from '#lib/server/db/index.js';
 import { socialWords } from '#lib/server/db/schema.js';
 import { requireFeatureInTransaction } from '#lib/server/features.js';
+import { notify } from '#lib/server/notifications/index.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { rateWithExports } from '#lib/sync/changes.server.js';
 import { conversationTitle, requireReadableWord } from './word-access.server';
@@ -66,6 +67,18 @@ export async function writeWord(userId: string, raw: unknown) {
       const [saved] = await tx.insert(socialWords)
         .values({ userId, workId, kind: 'comment', body: input.body, parentId: parent.rootId })
         .returning({ id: socialWords.id });
+      // The thread stays flat. Only the person whose line was selected gets the notice.
+      if (parent.authorId !== userId) {
+        await notify({
+          userId: parent.authorId, kind: 'word-reply', sourceKey: `word-reply:${saved.id}`,
+          title: `A friend answered your ${parent.kind}`,
+          data: {
+            actorId: userId, workId, subjectId: saved.id, targetId: input.parentId,
+            reviewId: parent.rootKind === 'review' ? parent.rootId : undefined,
+            destination: '/for-you?view=friends',
+          },
+        }, tx);
+      }
       return saved;
     }
 

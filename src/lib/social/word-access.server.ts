@@ -64,9 +64,11 @@ export function wordAccess(viewer: string, where: SQL, titleId?: string, page?: 
 /** The same gate applies to replying and reacting. Lock the target through the write. */
 export async function requireReadableWord(db: Store, viewer: string, id: string) {
   const root = sql`w.id = (select coalesce(parent_id, id) from social_words where id = ${id})`;
-  const [target] = await db.execute<{ workId: string; rootId: string }>(sql`
+  const [target] = await db.execute<{
+    workId: string; rootId: string; authorId: string; kind: 'comment' | 'review'; rootKind: 'comment' | 'review';
+  }>(sql`
     with ${wordAccess(viewer, root)}
-    select a.work_id as "workId", a.id as "rootId"
+    select a.work_id as "workId", a.id as "rootId", l.user_id as "authorId", l.kind, a.kind as "rootKind"
     from allowed a join social_words l on coalesce(l.parent_id, l.id) = a.id and l.work_id = a.work_id
     where l.id = ${id} and a.reached and (l.kind = 'review' or l.body is not null)
       and (l.id = a.id or social_word_visible(l.user_id, ${viewer}, 'comment', a.category))
