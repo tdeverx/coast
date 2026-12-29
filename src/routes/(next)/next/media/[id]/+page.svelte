@@ -6,4 +6,4 @@
 </script>
 
 <svelte:head><title>{name ? `${name} · Coast` : 'Coast'}</title></svelte:head>
-{#key page.params.id}<Sheet fill={titled(page.params.id ?? '')} onname={(now) => (name = now)} />{/key}
+{#key page.params.id}<Sheet fill={titled(page.params.id ?? '', undefined, page.url.searchParams.get('at') ?? undefined)} onname={(now) => (name = now)} />{/key}

@@ -52,7 +52,7 @@
     {#each one.cards as it, i (it.key ?? `${it.title.id} ${i}`)}{#if it.place === undefined}{@render card(it, one)}{:else}<Rank place={it.place} label={it.label} art={it.title.wide || it.title.tall}>{@render card(it, one)}</Rank>{/if}{/each}
   </Section>
 {:else if one.as === 'episodes'}{@const { onopened } = one}
-  <Episodes bind:this={parts} all={one.all} from={one.at} chosen={one.here} bind:opened={() => one.opened, onopened} onlook={one.onlook} onnear={near} />
+  <Episodes bind:this={parts} all={one.all} from={one.at} bind:opened={() => one.opened, onopened} onlook={one.onlook} onnear={near} />
 {:else if one.as === 'best'}
   <Section title={one.name} size="large" high={4} onnear={near}>
     <Rank as="step" spans><Title title={one.titles[0]!} large {known} /></Rank>

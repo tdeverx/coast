@@ -83,17 +83,17 @@ export const heroOf = (item: MediaView, more: Pick<Featured, 'note' | 'trailer'>
   ...more,
 });
 
-/** An episode: over its name its show, its season and its place in that. `to`: where the season is, and what its own place does, once that is known. */
-export function episodeHero(item: MediaView, more: Pick<Featured, 'note'> = {}, leads = false, to: { season?: string; place?: () => void } = {}): Featured {
+/** An episode: over its name its show, its season and its place in that. Its place leads to where it is in the row of its show. `to`: where the season is, once that is known. */
+export function episodeHero(item: MediaView, more: Pick<Featured, 'note'> = {}, leads = false, to: { season?: string } = {}): Featured {
   const out = item.releaseDate ?? item.firstAiredAt, { seasonNumber: season, episodeNumber: number } = item;
   const path: Fact[] = [
     ...(item.showTitle ? [{ label: item.showTitle, href: item.showId ? `/media/${item.showId}` : undefined }] : []),
     ...(season === undefined || season === null ? [] : [{ label: seasonName(season).toLowerCase(), href: to.season && `/media/${to.season}` }]),
-    ...(number === undefined || number === null ? [] : [{ label: `episode ${number}`, onclick: to.place }]),
+    ...(number === undefined || number === null ? [] : [{ label: `episode ${number}`, href: item.showId ? `/media/${item.showId}?at=${item.id}` : undefined }]),
   ];
   return {
     id: item.id, name: item.title, art: picturesOf(item, true, 'whole'), story: item.overview ?? undefined,
-    path: path.map((one, i) => ({ ...one, label: i ? one.label : one.label.charAt(0).toUpperCase() + one.label.slice(1) })).map((one) => (leads && (one.href || one.onclick) ? one : one.label)),
+    path: path.map((one, i) => ({ ...one, label: i ? one.label : one.label.charAt(0).toUpperCase() + one.label.slice(1) })).map((one) => (leads && one.href ? one : one.label)),
     facts: [out ? day(new Date(out)) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : ''].filter(Boolean), ...more,
   };
 }
