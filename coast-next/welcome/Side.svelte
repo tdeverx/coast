@@ -1,4 +1,4 @@
-<!-- The sidebar after you were away: it opens with the greeting, and once that is skipped it is what it always is, what is going on and your friends, with what came in lately, what is yours, your week and what friends pass on between those. Whoever looks after the server has the same, with the way Backstage saying who uses the line. -->
+<!-- The sidebar after you were away: it opens with the greeting, and once that is skipped it is what it always is, what is going on and your friends, in the order of what changes most: what came in lately, with what cannot wait at the top of it, your week, your friends and what they pass on, what is yours and what you are connected to. Whoever looks after the server has the same, with the way Backstage under what came in, which says who uses the line. What waits for an answer there stands in there. -->
 <script lang="ts">
   import { Cell, Cells, Page, Rows, Section, Stack, Swap, type NoteContent } from '../../coastal';
   import { useLink } from '../../coastal/materials/linked.svelte';
@@ -27,16 +27,20 @@
   const recent = 3; // by hand: enough to see what is new, the rest is in Activity
   const news = $derived(hub.history.own.filter(({ note }) => note.id !== 'party' && !(note.id === 'bea' && welcome.answers.friend !== undefined)).toSorted((a, b) => b.at - a.at));
   const activity = () => { if (hub.place !== 'activity') hub.go('activity'); };
-  const lately = $derived([...news.slice(0, recent).map(({ note }): NoteContent => ({ ...note, open: activity })), { id: 'activity', icon: 'bell', title: 'All activity', line: `${news.length - recent} more`, open: activity } as NoteContent]);
   const ways = $derived([
     { name: 'Later', count: welcome.later.length, art: film('amber-route').wide, onclick: () => welcome.into('later') },
     { name: 'Lists', count: welcome.lists.length, art: film('glasshouse-nine').wide, onclick: () => welcome.into('lists') },
     { name: 'Requests', count: welcome.asked.length, art: film('winterkeep').wide, onclick: () => welcome.into('requests') },
   ]);
-  /** The way Backstage stands where it always does, with who uses the line on it. */
-  const server = $derived(hub.pinned.find(({ id }) => id === 'server')), parties = $derived(hub.pinned.filter(({ id }) => id !== 'server'));
-  /** What you asked for has its own way in under Yours. */
-  const rest = $derived(hub.rows.filter(({ id }) => hub.running.people.me.role === 'owner' || id !== 'requests'));
+  /** The way Backstage, with who uses the line on it and all that waits in there. */
+  const owner = $derived(hub.running.people.me.role === 'owner');
+  const server = $derived.by(() => { const note = hub.pinned.find(({ id }) => id === 'server'); return note && { ...note, news: hub.behind + (owner ? hub.running.open : 0) }; }), parties = $derived(hub.pinned.filter(({ id }) => id !== 'server'));
+  /** Requests are answered Backstage, and what you asked for has its own way in under Yours. What is left of those rows is what Coast wants to know. */
+  const urgent = $derived(owner ? [] : hub.rows.filter(({ id }) => id !== 'requests' && !id.startsWith('mine-')));
+  /** What cannot wait stands at the top of it, for as long as it does: parties, what Coast wants to know before it takes something away, and who waits for a yes or a no. */
+  const asks = ({ note }: (typeof news)[number]) => !!note.actions?.some(({ tone }) => tone === 'danger');
+  const pinned = $derived([...parties, ...urgent, ...news.filter(asks).map(({ note }): NoteContent => ({ ...note, open: activity }))]), rest = $derived(news.filter((one) => !asks(one)));
+  const lately = $derived([...pinned, ...rest.slice(0, recent).map(({ note }): NoteContent => ({ ...note, open: activity })), { id: 'activity', icon: 'bell', title: 'All activity', line: `${Math.max(0, rest.length - recent)} more`, open: activity } as NoteContent]);
   const unused = $derived(hub.mine.invites.filter(({ used }) => !used).length);
   let day = $state<string>();
   const most = Math.max(...week.map(({ minutes }) => minutes)), all = week.reduce((sum, { minutes }) => sum + minutes, 0);
@@ -45,18 +49,23 @@
 
 <div bind:this={element}><Swap fit="high" id={welcome.greets ? `greeting ${welcome.times}` : 'sidebar'} what={{ greets: welcome.greets }}>{#snippet children({ greets })}{#if greets}<Briefing {welcome} {hub} />{:else}<Arrives>
   <Stack>
-    <Rows label="What’s going on" notes={parties} />{#if server}<Entry {welcome} note={server} />{/if}<Rows label="Requests" notes={rest} />
     <Rows named label="Recent" notes={lately} />
-    <Near><Yours title="Yours" {ways} /></Near>
+    {#if server}<Entry {welcome} note={server} />{/if}
     <Near><Widget title="Your week" number={time(one?.minutes ?? all)} word={one?.day ?? 'This week'}>
       <Bars label="Your week" bars={week.map(({ day, title, minutes }) => ({ id: day, label: `${day}, ${time(minutes)}, mostly ${film(title).name}`, short: day[0], art: film(title).tall, much: minutes / most }))} onpoint={(id) => { day = id; }} />
     </Widget></Near>
-    <Near><Part title="From friends"><Page><Section title="From friends" alone>{#each passed as { title, by, facts } (title)}<Title title={{ ...film(title), facts }} caption owner={hub.admin} more={{ by: face(by) }} onplay={() => hub.shows?.(title)} />{/each}</Section></Page></Part></Near>
     {#if hub.settings.now.social}<Near><Rows named label="Friends" notes={hub.friends.rows} /></Near>{/if}
-    <Near><Cells title="Look after">
+    <Near><Part title="From friends"><div class="cards"><Page><Section title="From friends" alone>{#each passed as { title, by, facts } (title)}<Title title={{ ...film(title), facts }} caption owner={hub.admin} more={{ by: face(by) }} onplay={() => hub.shows?.(title)} />{/each}</Section></Page></div></Part></Near>
+    <Near><Yours title="Yours" {ways} /></Near>
+    <Near><Cells title="Connections">
       <Cell icon="refresh" label="Services" value={hub.mine.differs.length ? `${hub.mine.differs.length} don’t match` : 'All match'} opens onclick={() => hub.into(['services'])} />
       <Cell icon="ticket" label="Your invites" value={`${unused} unused`} opens onclick={() => hub.into(['account'])} />
       <Cell icon="share" label="Your shared links" value={`${hub.mine.links.length} open`} opens onclick={() => hub.into(['playback'])} />
     </Cells></Near>
   </Stack>
 </Arrives>{/if}{/snippet}</Swap></div>
+
+<style>
+  /* As high as every card on a page, where a side would have them smaller. */
+  .cards { --outer-card: var(--size-card); }
+</style>

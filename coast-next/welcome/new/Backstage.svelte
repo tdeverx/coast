@@ -1,4 +1,4 @@
-<!-- Concept piece: what stands first on the page of Backstage in the sidebar. Who watches, and what the server needs. -->
+<!-- Concept piece: what stands on the page of Backstage in the sidebar, under what waits for an answer. Who watches, and what the server needs. -->
 <script lang="ts">
   import { Cell, Cells, Rows, Stack, type NoteContent } from '../../../coastal';
   import { from } from '../../for-you/media';

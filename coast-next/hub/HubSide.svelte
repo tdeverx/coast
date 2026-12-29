@@ -22,7 +22,7 @@
     foot?: { shown: boolean; content: Snippet };
     /** A page the hub does not know itself, and the way out of it. It is there while the hub is on its own rows. */
     also?: { page?: SidePage; out: () => void };
-    /** What stands first on the page of Backstage. */
+    /** What stands on the page of Backstage, under what waits for an answer. */
     backstage?: Snippet;
   } = $props();
   // What someone chose for a slow device reaches every blur in the kit. Until then there is none. On Automatic a device held in the hand fades what scrolls away and keeps every blur that stands, and so does one that struggles.
