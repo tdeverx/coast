@@ -36,6 +36,7 @@ export function wordAccess(viewer: string, where: SQL, title?: WordTitle, page?:
   const titles = title ?? sql`select distinct work_id as id, medium as kind from roots`;
   const candidates = sql`
     select w.id, w.user_id, w.work_id, w.kind, w.place_id, w.at, w.finished, w.created_at,
+      coalesce(w.edited_at, w.created_at) at time zone 'UTC' as said_at,
       t.category, t.kind as medium, r.value as stars, w.kind = 'comment' and w.body is null as erased
     from social_words w join works t on t.id = w.work_id
     left join ratings r on w.kind = 'review' and r.media_id = w.work_id and r.user_id = w.user_id

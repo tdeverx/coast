@@ -9,6 +9,8 @@
   const active = $derived(hub.going.inside);
   let busy = $state(false);
   async function start() {
+    // The same questions as every other way to a party. Without them it starts empty, and whoever is in one goes to that.
+    if (!active && hub.planning.can) return hub.planning.begin();
     if (busy) return;
     busy = true;
     try {

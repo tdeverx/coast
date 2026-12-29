@@ -23,12 +23,12 @@ const states: Record<string, string> = { Available: 'Ready to watch', Pending: '
 /** As many requests as stand in the hub. The rest are behind the row that leads to all of them. */
 const few = 3;
 
-/** Into a party you are asked to, from wherever that was pressed. */
+/** Into a party you are asked to, from wherever that was pressed. False when that did not work, which it says itself. */
 export async function intoParty(id: string) {
   // Pressed by hand, so the film may start with its sound.
   beginPlaybackGesture('video');
   plays.with?.soon?.();
-  try { await joinSynced(await api<RoomState>(`synced/${id}`, undefined, 'GET')); } catch (cause) { told.failed('Joining', cause); }
+  try { await joinSynced(await api<RoomState>(`synced/${id}`, undefined, 'GET')); } catch (cause) { told.failed('Joining', cause); return false; }
 }
 
 export class Going {
@@ -123,16 +123,17 @@ export class Going {
     const all = this.#members(room), others = all.filter(({ userId }) => userId !== this.me()), here = others.filter(({ joined }) => joined), open = this.see && (() => this.see!(room.id));
     const title = room.playingItem ? shownOf(room.playingItem, true).name : 'A party', art = room.backgroundArtwork ?? (room.playingItem ? shownOf(room.playingItem).wide : undefined);
     if (!room.joined) return { id: `party-${room.id}`, title, line: `${room.host} saved you a seat`, art, faces: [{ name: room.host, art: others.find(({ userId }) => userId === room.hostId)?.avatar ?? undefined }], open,
-      actions: [{ text: 'Join', tone: 'success', run: () => void this.#join(room) }, { text: `Decline ${room.host}’s invite`, icon: 'close', tone: 'danger', run: this.#say(`synced/${room.id}/decline`) }] };
+      actions: [{ text: 'Join', tone: 'success', run: () => void this.join(room.id) }, { text: `Decline ${room.host}’s invite`, icon: 'close', tone: 'danger', run: this.#say(`synced/${room.id}/decline`) }] };
     const leave: NoteAction = { text: 'Leave', icon: 'logout', tone: 'danger', run: () => void this.#leave(room) };
     return { id: `party-${room.id}`, title, line: here.length ? `With ${and(here.map(({ username }) => username))}` : others.length ? `Waiting for ${and(others.map(({ username }) => username))}` : 'Only you so far', art, faces: [...all.filter(({ userId }) => userId === this.me()), ...here].map(face), big: 'tall', open,
       // In it, but its film is not playing in this browser: after a reload, in another browser, or once it was stopped here. The same way in as an invite.
-      ...(this.#plays(room) ? { actions: [...(open ? [{ text: 'See more', run: open }] : []), leave] } : { actions: [{ text: 'Join', tone: 'success' as const, run: () => void this.#join(room) }, leave] }) };
+      ...(this.#plays(room) ? { actions: [...(open ? [{ text: 'See more', run: open }] : []), leave] } : { actions: [{ text: 'Join', tone: 'success' as const, run: () => void this.join(room.id) }, leave] }) };
   }
   /** Into a party: its film starts here, at the place the others are. */
-  #join = async (room: Room) => {
-    await intoParty(room.id);
+  join = async (id: string) => {
+    const came = await intoParty(id);
     void this.read();
+    return came;
   };
   /** Out of it. The one that plays here goes through the player, which then knows. */
   #leave = async (room: Room) => {

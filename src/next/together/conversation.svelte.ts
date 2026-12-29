@@ -8,6 +8,7 @@ import { changed } from '../card/menu/changed.svelte';
 import { told } from '../notes/told';
 import type { Talk } from './model';
 import { preview } from './title.svelte';
+import { askUnrate } from './unrate';
 
 /** Kept only while the side is open. Every refresh uses this reader's current access and progress. */
 export function conversation(topic: Talk) {
@@ -86,9 +87,13 @@ export function conversation(topic: Talk) {
     }
   }
 
-  function rate(value: number, body?: string) {
+  function rate(value: number, body?: string, sure = false): false | Promise<boolean> {
     const workId = data?.workId;
     if (!workId) return false;
+    if (!value && review?.body && !sure) {
+      askUnrate(() => rate(0, undefined, true));
+      return false;
+    }
     return save('Your review', async () => {
       if (value) await change('social/words', { kind: 'review', workId, stars: value, body } satisfies WordInput);
       else await change('ratings', { mediaId: workId, value: null });

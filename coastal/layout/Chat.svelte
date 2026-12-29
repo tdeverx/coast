@@ -373,8 +373,6 @@
   /* The button at the end stands over this. */
   .rest { padding-inline-end: calc(var(--size-control) - var(--space-tight)); }
   .write, .pick { padding-inline-end: calc(var(--ends) + var(--space-nest)); }
-  [data-at='left'] .rest { padding-inline: calc(var(--size-control) - var(--space-tight)) 0; }
-  [data-at='left'] :is(.write, .pick) { padding-inline: calc(var(--ends) + var(--space-nest)) 0; }
   .pick { justify-content: space-between; }
   /* Six of them take all of it, so there the way back is through the line. */
   .held .pick { --ends: var(--size-control); }
@@ -383,16 +381,12 @@
   /* Among all of the controls they stand as far apart as those do. */
   .end { --apart: 0; --between: var(--space-gap); --wider: calc(var(--apart) * (var(--between) - var(--space-tight))); display: flex; gap: var(--space-tight); }
   .end > :global(:not(:first-child, .leave)) { margin-inline-start: var(--wider); }
-  [data-at='left'] .end > :global(:not(:first-child, .leave)) { margin-inline: 0 var(--wider); }
   /* The way out, at the very end, only while the controls are all there. It has no room until then, so the others stand where they always do. */
   .leave { --out: 0; flex: none; display: flex; justify-content: end; width: calc(max(0, var(--out)) * (var(--outer-height) + var(--space-tight) + var(--wider))); margin-inline-start: calc(-1 * var(--space-tight)); }
-  [data-at='left'] .leave { justify-content: start; margin-inline: 0 calc(-1 * var(--space-tight)); }
   .leave > div { opacity: 0; visibility: hidden; }
   /* The button stands at the edge the pill does, under the pictures. */
-  [data-at='left'] .end { flex-direction: row-reverse; right: auto; left: calc(-1 * var(--less)); }
   /* At the other end, in the room the controls leave for it. */
   .play { right: auto; left: calc(-1 * var(--less)); opacity: 0; visibility: hidden; }
-  [data-at='left'] .play { left: auto; right: calc(-1 * var(--less)); }
   .home, .one { position: relative; display: grid; justify-items: inherit; }
   /* Both start out in the pill, and come up out of its top. */
   .sheet { --sheet: 0px; position: relative; width: var(--broad); height: var(--sheet); }

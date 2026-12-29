@@ -11,6 +11,8 @@ import type { Relationship } from '#lib/ui/relationships.js';
 import { any, books, games, music, type Ask, type Session } from './catalogue-asks';
 import { heard, offersOf, paged, type Thing, type Viewer } from './catalogue-offers';
 import { editionsOf, gameOf, nowOf, pagesOf, pastOfListen, pastOfReading, pastOfSession, readingStateOf, statusOf, type GameDetail, type ListenRow, type Past, type ReadingRow, type RoundRow, type RoundRows, type RoundState, type SessionRow, type Reading } from './catalogue-shape';
+import { told } from '../../notes/told';
+import { mayUnrate } from '../../together/unrate';
 import { changed } from './changed.svelte';
 
 /** How something ended. `said` is empty where the classic menu says nothing; `why` is empty when it was only too soon to ask.
@@ -183,8 +185,14 @@ export class Catalogue {
   read = () => this.can.read && this.#ways.onplay?.(this.#thing, { read: true });
 
   // Any of them.
-  /** Half stars, 0.5 to 5. Nothing, or 0, takes it away. */
-  rate = (stars?: number) => this.#plain((work) => any.rate(work, stars || null));
+  /** Half stars, 0.5 to 5. Nothing, or 0, takes it away, which asks first where the words of a review would go too. */
+  rate = async (stars?: number, sure = false): Promise<Done> => {
+    if (!stars && !sure && this.#work) {
+      const again = async () => { const done = await this.rate(0, true); if (!done.ok && done.why) told.failed('Your rating', new Error(done.why)); };
+      try { if (!await mayUnrate(this.#work, again, this.#thing.kind === 'game')) return { ok: false, why: '' }; } catch (cause) { return { ok: false, why: message(cause) }; }
+    }
+    return this.#plain((work) => any.rate(work, stars || null));
+  };
   /** The same one again takes it away. */
   react = (emoji: string) => this.#plain((work) => any.react(work, this.#reaction === emoji ? null : emoji), { after: () => { this.#reaction = this.#reaction === emoji ? undefined : emoji; } });
   #keep = (what: Relationship, on: boolean) => this.#plain((work) => any.keep(work, what, on));
