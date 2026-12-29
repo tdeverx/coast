@@ -18,6 +18,15 @@ const lists: Record<What, { at: number; all: Item[]; more: Item[] }> = {
 };
 const lines = ['You said it only lit when someone was coming home.', 'Then someone is.', 'There’s no boat out there. I’d have heard it.', 'Listen again.'];
 export const languages = ['Off', 'English', 'English, sounds too', 'Norwegian', 'French'];
+type Found = { id: string; name: string; line: string; exact?: boolean; forced?: boolean };
+/** by hand: made up, as OpenSubtitles would name them */
+const finds: Record<string, Found[]> = {
+  English: [{ id: 'e1', name: '2160p.WEB', line: 'SRT, Exact match, 12,480 downloads', exact: true }, { id: 'e2', name: '1080p.BluRay', line: 'SRT, SDH, 8,112 downloads' }, { id: 'e3', name: '1080p.WEB', line: 'ASS, 3,954 downloads' }, { id: 'e4', name: 'Forced', line: 'SRT, Forced, 610 downloads', forced: true }],
+  Spanish: [{ id: 's1', name: '2160p.WEB', line: 'SRT, Exact match, 4,205 downloads', exact: true }, { id: 's2', name: '1080p.BluRay', line: 'SRT, 1,377 downloads' }],
+  German: [{ id: 'g1', name: '1080p.WEB', line: 'SRT, 2,048 downloads' }],
+  Danish: [],
+};
+export const findable = Object.keys(finds);
 export const tracks = ['English 5.1', 'Norwegian 5.1', 'Commentary'];
 export const sizes = ['Automatic', '2160p', '1080p', '720p', '480p'];
 export const behinds: { value: Wording['on']; label: string }[] = [{ value: 'none', label: 'Nothing' }, { value: 'shadow', label: 'Shadow' }, { value: 'dark', label: 'Dark' }, { value: 'clear', label: 'Primary' }, { value: 'glass', label: 'Secondary' }];
@@ -37,14 +46,26 @@ export class Demo {
   sharp = $state(sizes[0]!);
   look = $state.raw<Wording>({ size: wording.start, tint: 'light', on: 'none' });
   late = $state(0);
+  /** What there is to choose, the ones that were found and fetched too. */
+  tongues = $state.raw(languages);
+  tongue = $state('English');
+  /** Looking takes a moment, as it does for real. */
+  looking = $state(false);
+  getting = $state<string>();
+  got = $state.raw<string[]>([]);
+  #waits: ReturnType<typeof setTimeout>[] = [];
   #still = new URLSearchParams(location.search).has('hold');
 
   constructor() {
     this.start('movie');
     const timer = setInterval(() => { if (this.paused || this.#still) return; if (this.at >= this.length) this.skip(); else this.at += 1; }, 1000);
-    $effect(() => () => clearInterval(timer));
+    $effect(() => () => { clearInterval(timer); this.#waits.forEach(clearTimeout); });
   }
   start = (what: What) => { const { at, all, more } = lists[what]; this.what = what; this.items = all; this.more = more; this.on = at; this.at = what === 'music' ? 62 : 1240; this.paused = false; };
+  finds = (tongue: string) => { const { title, name, line } = this.now; return (finds[tongue] ?? []).map((one) => ({ ...one, name: `${title ?? name}.${title ? `S02E0${this.on + 1}` : line.slice(-4)}.${one.name}`.replaceAll(' ', '.') })); };
+  readonly found = $derived(this.looking ? [] : this.finds(this.tongue));
+  search = () => { this.looking = true; this.#waits.push(setTimeout(() => { this.looking = false; }, 1100)); };
+  fetch = (id: string, tongue = this.tongue) => { if (this.getting) return; this.getting = id; this.#waits.push(setTimeout(() => { const name = `${tongue}, found`; this.getting = undefined; this.got = [...this.got, id]; if (!this.tongues.includes(name)) this.tongues = [...this.tongues, name]; this.language = name; }, 1300)); };
   readonly now = $derived(this.items[this.on]!);
   readonly length = $derived(Math.round((this.now?.minutes ?? 1) * 60));
   readonly song = $derived(this.what === 'music');

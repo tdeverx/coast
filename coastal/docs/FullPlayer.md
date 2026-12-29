@@ -25,6 +25,7 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `hands` | `Hands` | required | Its controls stand in the pill of a `Chat`. Hand the same ones to that, in its `player`. |
 | `under` | `number` | `0` | How high what is said above the controls is, in px, like a `Caption`. The blur reaches under it, and the subtitles make way. |
 | `covered` | `boolean` | `false` | Something else has the screen for a moment, like the side. It plays on, and its controls and keys wait. |
+| `beside` | `boolean` | `false` | A side stands over its right for something that is seen on it, like how its subtitles look. They stand in the middle of what that leaves. |
 | `quiet` | `boolean` | `false` | Someone is busy with something else over it, like writing to friends. The controls stay away whatever the pointer does, and come back when it is asked for again. Its keys still work. |
 | `fresh` | `boolean` | `false` | It was just started, or is being stopped: it comes up over the page, and goes down again. Without it, it grows out of the small player and goes back into it. |
 | `reel` | `HTMLVideoElement` |  | The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. |

@@ -131,6 +131,8 @@
     // To its other place it goes through the pill.
     untrack(() => aid.set(now !== undefined && next && now !== next.beside ? undefined : next));
   });
+  /** A panel stands over what chose it. */
+  const spotted: Attachment<HTMLElement> = (node) => node.style.setProperty('--spot', `${(sheet.what?.choices && hands?.spot) || 0}px`);
   const aided: Attachment<HTMLElement> = (node) => resized(() => { wide = node.offsetWidth; node.closest<HTMLElement>('.one')?.style.setProperty('--its', `${wide}px`); }, node);
   let tallest = $state(0), size = $state({ wide: 0, high: 0 });
   const sized: Attachment<HTMLElement> = (node) => resized(() => { tallest = node.offsetHeight; }, node), broad: Attachment<HTMLElement> = (node) => resized(() => { size = { wide: node.offsetWidth, high: node.offsetHeight }; }, node);
@@ -287,7 +289,7 @@
       </div>
       <div class="foot">
         <div class="home" bind:this={home} {@attach pressing} {@attach high}>
-          {#if sheet.what}<div class="sheet" class:panel={sheet.what.as === 'panel'} inert={!sheet.out} {@attach follow('--sheet', () => (sheet.out ? tallest : 0), 'push', 'px')}><div class="up" {@attach sized}><Surface material="glass" size="panel" nest={sheet.what.as === 'panel' ? 'tight' : false} connected={!sheet.out} onjoin={sheet.joined}>
+          {#if sheet.what}<div class="sheet" class:panel={sheet.what.as === 'panel'} inert={!sheet.out} {@attach spotted} {@attach follow('--sheet', () => (sheet.out ? tallest : 0), 'push', 'px')}><div class="up" {@attach sized}><Surface material="glass" size="panel" nest={sheet.what.as === 'panel' ? 'tight' : false} connected={!sheet.out} onjoin={sheet.joined}>
             <Swap fit="high" id={sheet.what.id} what={sheet.what}>{#snippet children(page)}<div class="page" role="group" aria-label={page.label}>{@render page.content?.()}</div>{/snippet}</Swap>
           </Surface></div></div>{/if}
           <div class="way" {@attach follow('--way', () => (ahead.out && feed.rows.length ? size.high : 0), 'push', 'px')}>{#if ahead.what}<div class="ahead" aria-hidden="true" inert {@attach broad} {@attach placed}><Surface material="glass" size="panel" nest fit connected={!ahead.out} onjoin={ahead.joined}>
@@ -391,8 +393,8 @@
   .play { right: auto; left: calc(-1 * var(--less)); opacity: 0; visibility: hidden; }
   .home, .one { position: relative; display: grid; justify-items: inherit; }
   /* Both start out in the pill, and come up out of its top. */
-  .sheet { --sheet: 0px; position: relative; width: var(--broad); height: var(--sheet); }
-  .panel { width: min(var(--size-panel), var(--broad)); }
+  .sheet { --sheet: 0px; --spot: 0px; position: relative; width: var(--broad); height: var(--sheet); }
+  .panel { --wide-as: min(var(--size-panel), var(--broad)); width: var(--wide-as); margin-inline-start: clamp(0px, var(--spot) - var(--wide-as) / 2, var(--broad) - var(--wide-as)); }
   .line-up { width: calc(var(--broad) - 2 * var(--space-nest)); min-height: var(--size-control); }
   .line-up.social { --clear: calc(var(--ends) + var(--space-nest)); }
   .up { position: absolute; inset: 0 0 auto; padding-block-end: var(--space-gap); }
