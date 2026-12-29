@@ -70,14 +70,14 @@ function visible(user:SessionUser,filters:NotificationFilters=defaultNotificatio
  left join social_recommendations recommendation on n.kind='recommendation' and recommendation.id::text=n.data->>'subjectId' and recommendation.recipient_id=n.user_id
  left join synced_rooms room on n.kind='synced-invite' and room.id::text=n.data->>'subjectId'
  left join lateral(select media_id,state from media_requests r where r.user_id=n.user_id and n.kind='request' and (r.id::text=n.data->>'subjectId' or n.source_key like 'seerr:'||r.instance_id||':'||r.external_id||':%') order by updated_at desc limit 1) request on true
- where n.user_id=${userId} and (not ${user.access?.libraryOnly===true} or n.kind in ('membership-expiry','action-feedback','sign-in')) and n.kind<>'friend-request' and n.dismissed_at is null and coast_notification_visible(${userId}::uuid,n.kind,n.data,n.source_key)
+ where n.user_id=${userId} and (not ${user.access?.libraryOnly===true} or n.kind in ('membership-expiry','action-feedback','sign-in','request')) and n.kind<>'friend-request' and n.dismissed_at is null and coast_notification_visible(${userId}::uuid,n.kind,n.data,n.source_key)
  and (${user.role==='admin'} or (n.source_key is null or n.source_key not like 'job-attention:%' and n.source_key not like 'admin-attention:%'))
  and (job.id is null or job.state not in ('cancelled','succeeded') or ${getSql().unsafe(causeOpenSql('n','job'))})
  and (n.kind<>'friend-near' or ${getSql().unsafe(nearLiveSql('n'))})
  ), visible as (
  select n.*,w.category
  from context n left join lateral(select id,category from works where id=n.work_id offset 0) w on true
- where (${filters.segment}='all' or case when n.kind in ${getSql()(socialKinds)} then 'social' when n.kind in ('request','request-bump','request-remove','availability') then 'requests' else 'system' end=${filters.segment})
+ where (${filters.segment}='all' or case when n.kind in ${getSql()(socialKinds)} then 'social' when n.kind in ('request','request-bump','request-remove','home-request','availability','report','report-told') then 'requests' else 'system' end=${filters.segment})
  and (${filters.kind}='all' or n.kind=${filters.kind}) and (${!filters.unread} or n.read_at is null)
  and (${filters.category}='all' or w.category=${filters.category} or (${filters.category}='reading' and w.category in ('book','comic')))
  and (w.id is null or coast_category_enabled(${userId}::uuid,w.category))

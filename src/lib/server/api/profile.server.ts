@@ -5,6 +5,7 @@ import { mediaDetailTarget } from '#lib/media/detail-target.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
 import { requireFeature } from '#lib/server/features.js';
+import { visibleTitles } from '#lib/server/auth/home-limits.server.js';
 import { maxTasteBatchSize, type CardTasteResponse } from '#lib/social/card-taste.js';
 import { tasteDimensions, tasteMedia } from '#lib/social/taste-profile.js';
 import type { TasteScoreMode } from '#lib/social/taste-cache.server.js';
@@ -14,6 +15,9 @@ import { uuid, type ApiContext } from './context.server';
 
 const cardTasteIds = v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.minLength(1), v.maxLength(maxTasteBatchSize));
 
+const tasteSaid = v.object({ trait: v.pipe(v.string(), v.maxLength(200)), name: v.optional(v.pipe(v.string(), v.maxLength(200))), how: v.nullable(v.union([v.picklist([-2, -1, 1, 2]), v.literal('sure')])) });
+const turnedDown = v.object({ workId: v.pipe(v.string(), v.uuid()), on: v.boolean() });
+
 async function cardTasteConfig(uid:string) {
  const config=await requireFeature(uid,'personalisation');
  if (!config.experimentalCardTasteScores)
@@ -22,18 +26,23 @@ async function cardTasteConfig(uid:string) {
 }
 
 async function cardTasteResponse({ uid, url, request }: ApiContext) {
- const ids = v.parse(cardTasteIds, url.searchParams.get('ids')?.split(','));
+ const asked = v.parse(cardTasteIds, url.searchParams.get('ids')?.split(','));
  return withReadCancellation(request.signal, async () => {
-   const config = await cardTasteConfig(uid);
+   const config = await cardTasteConfig(uid), ids = await visibleTitles(uid, asked);
    const {selectedItemMatches}=await import('#lib/social/taste-personal-match.server.js');
    const matches=await selectedItemMatches(uid,ids,false,config);
-   const scores:CardTasteResponse['scores']={};
+   const {shortReason}=await import('#lib/social/taste-said.server.js');
+   const scores:CardTasteResponse['scores']={},whys:Record<string,string>={};
    const pending:string[]=[];
    for(const [id,match] of matches) {
-     if(match.score!==null)scores[id]=match.score;
+     if(match.score!==null){
+      scores[id]=match.score;
+      const why=shortReason(match.score,match.reasons??[]);
+      if(why)whys[id]=why;
+     }
      if(match.pending)pending.push(id);
    }
-   return Response.json({ scores, ...(pending.length ? {pending} : {}) }, { headers: { 'Cache-Control': 'private, no-store' } });
+   return Response.json({ scores, ...(Object.keys(whys).length && { whys }), ...(pending.length ? {pending} : {}) }, { headers: { 'Cache-Control': 'private, no-store' } });
  });
 }
 
@@ -68,6 +77,25 @@ export async function handleProfile(context: ApiContext): Promise<Response | und
    return Response.json(await historyShelf(uid, url.searchParams.get('username') ?? '', url.searchParams.get('zone'), context.request.signal), { headers: { 'Cache-Control': 'private, no-store' } });
  }
  let result: unknown;
+ // What someone says about their own taste. Only ever about whoever is signed in.
+ if (path[0] === 'profile' && path[1] === 'taste' && path.length <= 3) {
+   const said = await import('#lib/social/taste-said.server.js'), kept = { headers: { 'Cache-Control': 'private, no-store' } };
+   if (method === 'GET' && path.length === 2) return Response.json(await withReadCancellation(context.request.signal, () => said.tastePage(uid)), kept);
+   if (method === 'GET' && path[2] === 'find') return Response.json({ found: await withReadCancellation(context.request.signal, () => said.findTaste(uid, v.parse(v.pipe(v.string(), v.maxLength(100)), url.searchParams.get('query') ?? ''))) }, kept);
+   if (method === 'GET' && path[2] === 'not') return Response.json(await withReadCancellation(context.request.signal, () => said.refusals(uid)), kept);
+   if (method === 'GET' && path[2] === 'less') return Response.json({ offers: await withReadCancellation(context.request.signal, () => said.tasteOffers(uid, uuid(url.searchParams.get('workId')))) }, kept);
+   if (method === 'POST' && path.length === 2) {
+     const { trait, how, name } = v.parse(tasteSaid, body);
+     if (how === 'sure') await said.keepTaste(uid, trait); else await said.sayTaste(uid, trait, how, name);
+     return Response.json({ ok: true }, kept);
+   }
+   if (method === 'POST' && path[2] === 'not') {
+     const { workId, on } = v.parse(turnedDown, body);
+     await said.refuse(uid, workId, on);
+     return Response.json({ ok: true }, kept);
+   }
+   return undefined;
+ }
  if(path[0]==='profile' && path[1]==='taste-signals' && path.length===2 && method==='GET') {
    const medium=v.parse(v.picklist(tasteMedia.map(item=>item.value)),url.searchParams.get('medium'));
    const dimension=v.parse(v.picklist([...tasteDimensions,'creators']),url.searchParams.get('dimension')??'genres');

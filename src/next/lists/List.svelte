@@ -28,7 +28,7 @@
   const top = $derived<Featured | undefined>(list && (front || cards.has(fronts)) ? { id: list.id, name: list.name, art: front && picturesOf(front, true, 'whole'), story: list.description, facts: factsOf(list.many, list.seen) } : undefined);
 
   const able = $derived(order.filter(({ here }) => here)), next = $derived(able.find(({ seen }) => seen !== 2) ?? able[0]);
-  const play = () => { if (list?.playlist) void plays.sequence({ kind: 'playlist', id }); else if (next) void plays.media(next.work!); };
+  const play = () => { if (list?.playlist && can.all) void plays.sequence({ kind: 'playlist', id }); else if (next) void plays.media(next.work!); };
   const any = () => { const one = able[Math.floor(Math.random() * able.length)]; if (one) void plays.media(one.work!); };
 </script>
 

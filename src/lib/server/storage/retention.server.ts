@@ -17,6 +17,9 @@ export async function pruneTransientRecords() {
     const rooms = await tx.execute(sql`with old as materialized (select id,media_id,created_at from synced_rooms where ended_at < now()-interval '7 days' order by ended_at limit 500 for update skip locked),
       nights as (insert into party_nights(room_id,user_id,media_id,started_at) select old.id,p.user_id,old.media_id,old.created_at from old join synced_participants p on p.room_id=old.id and p.heartbeat_at is not null where old.media_id is not null on conflict do nothing)
       delete from synced_rooms where id in (select id from old) returning id`);
+    // What was said in the party of a shared link goes with the link, once nobody can still be finishing the film.
+    const said = await tx.execute(sql`delete from synced_messages where number in (select m.number from synced_messages m join share_viewers v on v.id=m.viewer_id join playback_shares s on s.id=v.share_id
+      where s.revoked_at is not null or s.expires_at < now()-interval '24 hours' order by m.number limit 500 for update of m skip locked) returning number`);
     const diagnostics = await tx.execute(sql`delete from diagnostics where id in (select id from diagnostics where created_at < now()-interval '7 days' order by created_at limit 500 for update skip locked) returning id`);
     // Recoverable imports retain their snapshot and cursor together. Expire only
     // terminal observations; account effects and history remain permanent.
@@ -39,6 +42,6 @@ export async function pruneTransientRecords() {
     const commands=await tx.execute(sql`update task_control_commands set target_ids=null,outcomes=null,compacted_at=now()
       where id in (select id from task_control_commands where status<>'incomplete' and compacted_at is null and updated_at < now()-interval '30 days'
         order by updated_at,id limit 500 for update skip locked) returning id`);
-    return { busy: false, removed: sessions.length + challenges.length + previews.length + invites.length + rooms.length + diagnostics.length + staging.length + snapshots.length + reading.length, expired: expired.length, compacted:commands.length, more: [sessions, previews, invites, expired, rooms, diagnostics, staging, snapshots,reading,commands].some(rows => rows.length === 500) };
+    return { busy: false, removed: sessions.length + challenges.length + previews.length + invites.length + rooms.length + said.length + diagnostics.length + staging.length + snapshots.length + reading.length, expired: expired.length, compacted:commands.length, more: [sessions, previews, invites, expired, rooms, said, diagnostics, staging, snapshots,reading,commands].some(rows => rows.length === 500) };
   });
 }

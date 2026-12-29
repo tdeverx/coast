@@ -12,6 +12,7 @@ import type { Fixed } from '../for-you/spread';
 import type { Visit } from '../for-you/visit.svelte';
 import type { List } from '../library/lists';
 import type { Filter } from '../progress/views';
+import { because } from '../title/pages';
 import type { Said as Friend } from '../title/friends';
 import type { Clips, Picture, Sort, Uses } from '../title/gallery';
 import type { Said as Review } from '../title/about';
@@ -60,7 +61,7 @@ export type Spec = {
   ask?: () => void | Promise<unknown>;
 } & (
   /** Titles side by side. `guide`: the parts of one thing, where what you have seen is worth knowing whichever badges you picked. `onpick`: a press brings one up to the top in place of opening its page. */
-  | (Named & { as: 'cards'; cards: One[]; at?: number; large?: boolean; still?: boolean; guide?: boolean; caption?: boolean; here?: string; onpick?: (id: string) => void; onlook?: (id: string) => void; waits?: boolean })
+  | (Named & { as: 'cards'; cards: One[]; /** Coast picked them for someone, so each says why it is there. */ why?: boolean; at?: number; large?: boolean; still?: boolean; guide?: boolean; caption?: boolean; here?: string; onpick?: (id: string) => void; onlook?: (id: string) => void; waits?: boolean })
   | { as: 'episodes'; all: Episode[] | 'failed' | undefined; at: number; here?: string; opened?: string; onopened: (id: string | undefined) => void; onpick: (id: string) => void; onlook: (id: string) => void }
   | (Named & { as: 'best'; titles: Shown[] })
   | (Named & { as: 'people'; people: Person[] })
@@ -96,6 +97,8 @@ export type Sheet = {
   readonly waits?: { stage: 'loading' | 'gone' | 'failed'; what: string; again: () => void };
   /** What the top says. More than one take turns, and without any the page begins with its first row. */
   readonly top?: Featured[];
+  /** The title the top is about, by its id. How well it fits whoever looks, and why, then stands with what is always true of it. */
+  readonly fits?: string;
   /** Which of them is up. */
   onturn?: (at: number) => void;
   /** Something plays over it, so it rests. */
@@ -128,6 +131,11 @@ export type Hands = {
   show: (key: string, at: number) => void;
 };
 export type Fill = (hands: Hands) => Sheet;
+
+/** How well a title fits someone, said as one of its facts: after what it is and its year, so it is there on a narrow screen too. Pressed, it says why. The reason stands beside the buttons where nothing else does. */
+export const topFits = (top: Featured, score: number, why?: string, onclick?: () => void): Featured => ({ ...top, facts: [...(top.facts ?? []).slice(0, 2), onclick ? { label: `${score}% match`, onclick } : `${score}% match`, ...(top.facts ?? []).slice(2)], note: because(why, top.note) });
+/** The same with everything there is to know about it. */
+export const aboutFits = (one: Spec, score: number, why?: string): Spec => (one.as === 'about' ? { ...one, details: [{ icon: 'sparkle', label: 'Match', value: `${score}%`, line: why }, ...(one.details ?? [])] } : one);
 
 /** Rows that ask for themselves once they are there. */
 export const loads = ({ as }: Spec) => as === 'list' || as === 'progress' || as === 'places' || as === 'visit';

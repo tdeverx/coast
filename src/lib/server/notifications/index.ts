@@ -205,7 +205,7 @@ export async function inbox(actor: SessionUser | null, limit = 50, filters:{kind
       createdAt: notifications.createdAt,
     })
     .from(notifications)
-    .where(and(eq(notifications.userId, user.id),user.access?.libraryOnly?sql`${notifications.kind} in ('membership-expiry','action-feedback','sign-in')`:undefined,sql`${notifications.kind}<>'friend-request'`, isNull(notifications.dismissedAt),sql`coast_notification_visible(${user.id}::uuid,${notifications.kind},${notifications.data},${notifications.sourceKey})`,
+    .where(and(eq(notifications.userId, user.id),user.access?.libraryOnly?sql`${notifications.kind} in ('membership-expiry','action-feedback','sign-in','request')`:undefined,sql`${notifications.kind}<>'friend-request'`, isNull(notifications.dismissedAt),sql`coast_notification_visible(${user.id}::uuid,${notifications.kind},${notifications.data},${notifications.sourceKey})`,
       sql`(${notifications.kind}<>'friend-near' or ${sql.raw(nearLiveSql('notifications'))})`,
       user.role!=='admin'?sql`(${notifications.sourceKey} is null or ${notifications.sourceKey} not like 'job-attention:%'
         and ${notifications.sourceKey} not like 'admin-attention:%')`:undefined,
@@ -229,7 +229,7 @@ export async function hideNotificationToasts(actor: SessionUser | null, input: u
   const { ids, includePersistent } = v.parse(v.strictObject({ids: v.pipe(v.array(v.pipe(v.string(),v.uuid())), v.minLength(1), v.maxLength(200)),includePersistent:v.optional(v.boolean(),false)}), input);
   const rows = await notificationQuery<{id: string}>(database ?? getSql(), sql`WITH owned AS MATERIALIZED (
       SELECT id FROM notifications WHERE user_id = ${user.id}::uuid
-        AND (not ${user.access?.libraryOnly===true} or kind in ('membership-expiry','action-feedback','sign-in'))
+        AND (not ${user.access?.libraryOnly===true} or kind in ('membership-expiry','action-feedback','sign-in','request'))
         AND id IN (${sql.join([...new Set(ids)].map(id => sql`${id}::uuid`), sql`, `)})
     ), hidden AS (
       UPDATE notifications n SET toast_hidden_at = NOW() FROM owned

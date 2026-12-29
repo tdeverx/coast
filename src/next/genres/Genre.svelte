@@ -4,7 +4,7 @@
   import { page } from '$app/state';
   import { Button, Hero, Page } from 'coastal';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
-  import { Known } from '../card/known.svelte';
+  import { Known, fits } from '../card/known.svelte';
   import Grid from '../library/Grid.svelte';
   import { partsIn, settingsOf } from '../library/sentence';
   import { genreOf } from '../library/shelf.svelte';
@@ -12,7 +12,7 @@
   let { name }: { name: string } = $props();
   const bar = useBar();
   const may = $derived(page.data.capabilities);
-  const known = new Known(() => ({ friends: !!may.social, taste: !!page.data.experimentalCardTasteScores && !!page.data.tastePublication, scope: contentRevisionKey(page.data, ['social']) }));
+  const known = new Known(() => ({ friends: !!may.social, taste: fits(page.data), scope: contentRevisionKey(page.data, ['social']) }));
   $effect(() => known.stop);
   const shelf = untrack(() => genreOf(name, page.data.user?.id ?? '')), revision = $derived(contentRevisionKey(page.data, ['tracking']));
   $effect(() => { void revision; untrack(() => void shelf.load()); });

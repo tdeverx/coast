@@ -2,7 +2,8 @@ import {sql} from 'drizzle-orm';
 import {getDb,getSql} from '#lib/server/db/index.js';
 import {trackReadQuery} from '#lib/server/db/read-cancellation.js';
 import {AppError} from '#lib/server/security/errors.js';
-import {requireFeature,type FeatureConfig} from '#lib/server/features.js';
+import {getFeatureConfig,requireFeature,type FeatureConfig} from '#lib/server/features.js';
+import {visibleTitles} from '#lib/server/auth/home-limits.server.js';
 import {maxTasteBatchSize} from './card-taste';
 import {personalMatchVersion,tasteRevisionSql,targetFeatures} from './taste-cache.server';
 import {tasteRootJoin} from './taste-root.server';
@@ -16,6 +17,8 @@ import type {SelectedRule} from './taste-selected';
 import type {TasteV2Result} from './taste-v2';
 import {compactTraits,TraitNames} from './taste-compact';
 import {BoundedStore} from './taste-store';
+import type {Reason} from './taste-said';
+import {withSaid} from './taste-said.server';
 
 type Stored={stamp:string;model:PersonalTasteProfile;families:MatchEvidence['families'];reference:ReturnType<typeof buildSelectedReference>|null;
   residuals?:ReadonlyMap<string,number>;known:boolean;bytes:number};
@@ -23,7 +26,9 @@ type Key={medium:TasteMedium;fold:number};
 type StoredRow=Key&{stamp:string;model:PersonalTasteProfile|null;evidence:MatchEvidence|null};
 type Target={id:string;kind:string;root:string;medium:TasteMedium;fold:number|null;region:string;stamp:string|null};
 export type PersonalItemMatch={root:string;withheld:boolean;pending:boolean;score:number|null;confidence:number;
-  native:number|null;rule:SelectedRule|null;reason:string;signals:TasteV2Result['signals'];base?:number};
+  native:number|null;rule:SelectedRule|null;reason:string;signals:TasteV2Result['signals'];base?:number;
+  /** What Coast learned by itself, before what they said counted. Only there when that changed it. */
+  learned?:number|null;reasons?:Reason[]};
 
 // A person's models are kept as numbers while that person looks at cards, and given back after
 // that. The database keeps the whole publication: names of films behind a trait come from there.
@@ -97,7 +102,23 @@ export async function personalModel(userId:string,medium:TasteMedium){
   return (await references(userId,[{medium,fold:-1}],true)).get(referenceKey({medium,fold:-1}))?.model??null;
 }
 
+/** How well titles fit someone: what Coast learned, and on top of that what they said themselves, with why. */
 export async function selectedItemMatches(userId:string,workIds:readonly string[],inspect=false,verified?:FeatureConfig){
+  const matches=await learnedItemMatches(userId,workIds,inspect,verified);
+  const told=await withSaid(userId,Array.from(matches,([id,{root,score}])=>({id,root,score})));
+  for(const [id,{score,reasons}] of told){
+    const match=matches.get(id)!;
+    if(score!==match.score)Object.assign(match,{learned:match.score,score,...(match.score===null&&{reason:'From what you said'})});
+    match.reasons=reasons;
+  }
+  // The parts of the number name and count what a model learned from. Once any of that is out of a managed profile's sight, it gets the number alone.
+  if(inspect&&matches.size&&(verified??await getFeatureConfig(userId)).homeOwnerId){
+    const learned=Array.from(await trackReadQuery(()=>getSql()<{root:string}[]>`select distinct root from user_taste_match_members where user_id=${userId}`),({root})=>root);
+    if((await visibleTitles(userId,learned)).length<learned.length)for(const match of matches.values())match.signals=[];
+  }
+  return matches;
+}
+async function learnedItemMatches(userId:string,workIds:readonly string[],inspect:boolean,verified?:FeatureConfig){
   const result=new Map<string,PersonalItemMatch>();
   if(!workIds.length)return result;
   if(workIds.length>maxTasteBatchSize)throw new AppError(400,`Choose up to ${maxTasteBatchSize} titles.`);

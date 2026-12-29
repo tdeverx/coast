@@ -8,8 +8,14 @@ export type Layer={finish:string;relief:string;depth:number};
 export type StoredWatch={id:string;country:string;title:string;dates:string[];added:number;logo:string;scene:string|null};
 export type Week={days:{key:string;weekday:string;date:string;title:string|null}[];range:string;count:number};
 export type Design={front:Art;scene:Art;sceneItem:{id:string;title:string;year:string};title:string;year:string;medium:string;issueNumber:string;edition?:string;rimMetal:string;iridescence:string;filmArea:string;cardFinish:string;alternate?:Art;milestone:string;ticketShape:string;ticket?:Ticket;admission?:Stamp|null;week?:Week|null;travel?:object|null;arcadeStrip:{serial:number;title:string;art:Art}[]};
-export type AwardView={destroy():void;setMotion(value:boolean):void;reset():void;flip():void;showFace(i:number):void;illuminate(degrees:number):void;refresh(updates:{index:number;map:HTMLCanvasElement;height:HTMLCanvasElement;mask?:HTMLCanvasElement|null}[]):void;setMint(bases:Maps[]):void;setFinish(target:string,mode:string,matte:number,shiny:number):void;setWear(levels:number[]):void;setStyle(form:string,design:Design):void};
-export function coinView(stage:HTMLElement,bases:Maps[]):AwardView;
+export type AwardView={destroy():void;setMotion(value:boolean):void;reset():void;flip():void;showFace(i:number):void;illuminate(degrees:number):void;refresh(updates:{index:number;map:HTMLCanvasElement;height:HTMLCanvasElement;mask?:HTMLCanvasElement|null}[]):void;setMint(bases:Maps[]):void;setFinish(target:string,mode:string,matte:number,shiny:number):void;setWear(levels:number[]):void;setStyle(form:string,design:Design):void;live?:Live};
+export type Look={light:string;moves:string;turn:number;height:number;strength:number;warmth:number;stars:number;glitter:number;dust:number;sweep:boolean;colour:string};
+export type Live={setLook(look:Partial<Look>):void;arrive(art:HTMLCanvasElement,held?:()=>void):void;leave(place:()=>DOMRect,gone?:()=>void):boolean;stay():void;burst():void;onside?:(face:number)=>void;readonly state:{yaw:number;pitch:number;yawSpeed:number;curl:number;bend:number[];face:number;stage:string|null}};
+/** Takes over how an award moves and is lit. */
+export type Extend=(award:never)=>Live;
+export const live:Extend;
+export const lights:Named,lightMoves:Record<string,string>,sparkColours:Record<string,string>,startLook:Look;
+export function coinView(stage:HTMLElement,bases:Maps[],extend?:Extend):AwardView;
 type Die={lettering:Uint8Array;marks:Uint8Array};
 export function strike(inscription:Inscription):Die[];
 export function bakeMaps(art:Art|null,index:number,dies:Die[]):Maps;

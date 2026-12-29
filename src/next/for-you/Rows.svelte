@@ -5,6 +5,7 @@
   import type { Known } from '../card/known.svelte';
   import NoneLike from '../library/NoneLike.svelte';
   import { isOf } from '../narrow';
+  import { taste } from '../taste/taste.svelte';
   import type { Shown } from '../titles';
   import { ENOUGH } from './cards';
   import Own from './Own.svelte';
@@ -30,6 +31,7 @@
   /** by hand: how many rows without anything that fits it goes on past before that is all */
   const FAR = 24;
   $effect(() => { const now = kind; untrack(() => visit.only(now)); });
+  $effect(() => { const now = taste.revision; untrack(() => void visit.taste(now)); });
   $effect(() => () => { visit.left = Date.now(); });
   let grown = $state(0);
   const many = $derived(rows.length), far = $derived(!!keeps && visit.items.length - grown >= FAR);

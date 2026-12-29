@@ -3,7 +3,7 @@
   import type { Snippet } from 'svelte';
   import Text from '../elements/Text.svelte';
   import Swap from '../materials/Swap.svelte';
-  let { id, name, line, at, rest, over = false, children }: {
+  let { id, name, line, at, rest, ends, over = false, children }: {
     /** Another one comes into focus in its place. */
     id: string;
     name: string;
@@ -13,6 +13,8 @@
     at: string;
     /** And what is left. */
     rest: string;
+    /** And when that is over. The first thing to go where there is little room. */
+    ends?: string;
     /** It stands over the buttons, as on a phone, and not between them. */
     over?: boolean;
     /** The line: a `Scrubber`, `tall`. */
@@ -23,7 +25,7 @@
 <div class="along" class:over>
   <div class="lead">
     <div class="names"><Swap fit="high" {id} what={{ name, line }}>{#snippet children(what)}<div class="name"><Text as="h2" lines={1}>{what.name}</Text>{#if what.line}<Text role="small" quiet lines={1}>{what.line}</Text>{/if}</div>{/snippet}</Swap></div>
-    <Text counts>{at}</Text><Text quiet counts>{rest}</Text>
+    <Text counts>{at}</Text><Text quiet counts>{rest}</Text>{#if ends}<Text quiet counts>{ends}</Text>{/if}
   </div>
   {@render children?.()}
 </div>

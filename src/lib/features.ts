@@ -27,6 +27,12 @@ export const featureDefinitions = [
 export type Feature = typeof featureDefinitions[number][0];
 /** Features with routes that keep the managed home's library boundary in force. */
 export const homeProfileFeatures = ['screen','playback','cardLayouts','requests'] as const satisfies readonly Feature[];
+/** What the owner of a home gives a managed profile in the new interface, one by one. All of it stays within what the profile may see. */
+export const homeParts = ['later','ratings','lists','trailers','taste','friends','discover'] as const;
+export type HomePart = typeof homeParts[number];
+export type HomeParts = Record<HomePart, boolean>;
+/** Everything but Discover is there until the owner says otherwise. */
+export const homePartsOf = (said?: Partial<HomeParts> | null) => Object.fromEntries(homeParts.map(part => [part, said?.[part] ?? part !== 'discover'])) as HomeParts;
 export type PersonalFeature = Feature;
 export type FeaturePermissions = Partial<Record<Feature, boolean>>;
 export type FeatureChoices = Partial<Record<PersonalFeature, boolean>>;

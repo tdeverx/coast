@@ -99,6 +99,7 @@ export function printAttendance(g,trim,stamp,{design,title,details,admission,dat
 
 export function tearTicket(model,design,shape,start){
   const {width:w,height:h=640,tearY}=design;
+  model.userData.seam={w,h,tearY};
   const finalX=tearY?0:model.scale.x*192;
   const finalY=tearY?-model.scale.y*(h-tearY)*.5:0;
   // Reopening a redeemed ticket only needs the retained print and its final position.

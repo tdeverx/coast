@@ -107,7 +107,7 @@
     const screen = corner || low ? node.closest<HTMLElement>('[data-layer]') ?? node : node;
     return resized(() => { small = screen.clientWidth < 2 * parseFloat(getComputedStyle(node).getPropertyValue('--size-panel')); }, screen);
   };
-  /** How wide it is at rest, which counts on while it says something else. */
+  /** How wide it is at rest, which counts on while it says something else. Not the one that leaves: a film turns it round and straight back, and it would stay as wide as it never got. */
   const resting = (node: HTMLElement) => {
     const read = () => {
       if (!node.offsetWidth) return;
@@ -194,7 +194,7 @@
         <Surface material="glass" size="panel" shape="pill" nest holds connected={gone} label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} expanded={pressed} onclick={said.front?.open ?? onclick}>
           <div role="status">
             <Swap id={said.key ?? (stands ? 'upright' : 'rest')} what={said.front ? { note: said.front, more: more(0) } : stands ? 'upright' : 'rest'} fit stands={low ? 'right' : undefined}>
-              {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" class:upright={what === 'upright'} data-ends aria-hidden="true" {@attach resting}>{#if you}<span class="you" class:away={aside.away || left} bind:this={home}><Swap fit id={you.name} what={you}>{#snippet children(you)}<Avatar {...you} />{/snippet}</Swap></span>{/if}{@render rest?.(what === 'upright')}</div>{:else}{@render says(what.note, what.more)}{/if}{/snippet}
+              {#snippet children(what, here)}{#if typeof what === 'string'}<div class="rest" class:upright={what === 'upright'} data-ends aria-hidden="true" {@attach here && resting}>{#if you}<span class="you" class:away={aside.away || left} bind:this={home}><Swap fit id={you.name} what={you}>{#snippet children(you)}<Avatar {...you} />{/snippet}</Swap></span>{/if}{@render rest?.(what === 'upright')}</div>{:else}{@render says(what.note, what.more)}{/if}{/snippet}
             </Swap>
           </div>
         </Surface>

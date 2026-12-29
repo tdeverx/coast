@@ -93,6 +93,8 @@ export const styleFiles = [
   'src/lib/server/api/words.server.ts',
   'tests/word-places-db.test.ts',
   'tests/social-words-db.test.ts',
+  'src/lib/reports/model.ts',
+  'src/next/reports/telling.ts',
   'tests/source-style.test.ts',
   'tests/sequence-transaction-db.test.ts',
 ];

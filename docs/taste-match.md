@@ -4,7 +4,7 @@ A viewer opens the card for a film they have never seen. Coast should answer **�
 
 This is the product target for comparing methods. The [research record](audits/2026-11-23-taste-measurement/README.md) tracks what currently meets it, where it falls short, and which trade-offs we would accept.
 
-Coast fits a personal model for each enabled medium in the Taste profiles job. Cards, the item dialog and the admin inspector share the same dynamic score. The profile Taste tab shows the preferences behind it. Friend comparisons fit the same kinds of affinities using only the history and ratings each person shares. The existing For You row generator still selects and orders titles separately. [Held-out evaluation](audits/2026-11-23-taste-v2/README.md) · [Friend comparisons](audits/2026-11-23-taste-v2/social.md) · [For You score distribution](audits/2026-11-23-taste-raw-start/browse-dispersion.md)
+Coast fits a personal model for each enabled medium in the Taste profiles job. Cards, the item dialog and the admin inspector share the same dynamic score. The profile Taste tab shows the preferences behind it. Friend comparisons fit the same kinds of affinities using only the history and ratings each person shares. The row generator still selects and orders titles separately, apart from what the viewer said: that decides which genres have a row and which titles are left out. [Held-out evaluation](audits/2026-11-23-taste-v2/README.md) · [Friend comparisons](audits/2026-11-23-taste-v2/social.md) · [For You score distribution](audits/2026-11-23-taste-raw-start/browse-dispersion.md)
 
 The movie and show scorer retains the calibrated personal estimate unless the viewer's other rated works support an adjustment. It compares verified creative teams, tests personal agreement with sufficiently supported TMDB ratings, and checks combinations of company, people, credits and story. For the last two rules the closest liked comparison limits the penalty. A tie keeps the personal estimate. An unseen title uses the full profile. A known title uses a model trained with its family held out, so its own rating cannot supply its prediction. [Creative teams](audits/2026-11-23-taste-raw-start/README.md) · [Personalised reception](audits/2026-11-23-taste-raw-start/positive-evidence.md) · [Similarity cap](audits/2026-11-23-taste-raw-start/margin.md) · [Highly rated titles](audits/2026-11-23-taste-raw-start/favourite-tail.md)
 
@@ -20,7 +20,7 @@ The movie and show scorer retains the calibrated personal estimate unless the vi
 | Evidence | What Coast should learn |
 | --- | --- |
 | The viewer’s own ratings | Apply the rating to features of that title. A strong opinion carries more influence than a middling one. Several independent titles provide more support than one. Keep the absolute meaning of the stars across the viewer’s lifetime. A rating’s age alone gives no reason to lower its value. |
-| What the viewer actually said | Five stars explicitly endorses that title. A preference for its director, genre or studio is an inference. Describe it as such. If Coast ever lets the viewer confirm a trait directly, distinguish a lasting preference from a one-off request such as “a less violent film tonight”. |
+| What the viewer actually said | Five stars explicitly endorses that title. A preference for its director, genre or studio is an inference. Describe it as such. A trait the viewer says they love or dislike is a lasting preference, see [What the viewer says](#what-the-viewer-says). A one-off request such as “a less violent film tonight” would be something else. |
 | Viewing and deliberate choices | A verified watch shows the viewer chose the title. Repeated voluntary returns, revisiting a series or collection, a favourite and explicit drops can reveal stronger preferences. Learn separately how well each signal predicts enjoyment. A convincing return pattern can carry real weight for someone who never rates. |
 | Conflicting actions | Preserve both sides. A person can rewatch a three-star title or pause something they love. An explicit drop plus a poor rating is strong counterevidence. A pause, an unfinished ongoing show, a watchlist entry or falling behind has a different meaning. |
 | Title characteristics | Start with genres and meaningful tags. Use verified cast, writers, directors, show creators, studios, networks and franchise identity when the viewer’s history supports them. Treat decade, certificate, language and country as supporting context. Let real predictive evidence by medium determine influence and uncertainty. |
@@ -30,6 +30,21 @@ The movie and show scorer retains the calibrated personal estimate unless the vi
 Count a canonical movie or show once as an opinion. Keep independently meaningful episode, season or rewatch evidence attached to that work. Imports that describe the same watch must not manufacture enthusiasm. Preserve the distinction between a date-of-release mark and a known viewing session when interpreting prompt viewing or binges.
 
 The core profile must work with nobody else’s ratings and with provider audience scores absent. A provider average is a separate optional input to test for incremental value. Any social comparison is a separately identifiable feature with its own permissions. A small private server needs the same personal scoring contract as a larger one.
+
+## What the viewer says
+
+Someone can say outright that they love, like, dislike or hate a genre, a theme, a studio or a person. It is kept per person in `taste_statements`, only they see it, and it is never on their profile. The rules are in `src/lib/social/taste-said.ts`; the weights in it are a first choice and were tried on made-up people only.
+
+- What they said is laid over the learned match when it is shown. The learned profile stays as it is, and with nothing said the number is the learned one.
+- Something narrow counts for more than something wide: a genre, then a theme, then a studio, then a person.
+- **Exceptions.** Someone who dislikes anime and rates three Studio Ghibli films high keeps Studio Ghibli. An exception takes two rated titles or more, or their own word. One high rating is none.
+- **Hate** keeps titles out of what Coast suggests, unless an exception holds. They stay in the library and in search.
+- High ratings from three makers or more against something they said make Coast ask “Still true?”. It counts for less until they answer, and Coast never changes it by itself.
+- **Not interested** takes one title out of every suggestion, for that person only. It says nothing about its genre until they say why. Undoing it brings the title back.
+- With statements alone and no ratings there is a match for every title they touch. Without either there is none.
+- **Managed profiles** have all of this when the owner of their home gives it to them, and only titles they may see count for what is offered, matched and said. See `docs/homes.md`.
+
+Cards that Coast picked for someone say one short reason once the match is 60% or more. A title's page says the match and that reason for every kind of media with a match, and pressing the match opens the same page as “Why this one”. “Why this one” in a title's menu lists what speaks for it and against it, and each line can be corrected there.
 
 ## Cases every candidate should face
 

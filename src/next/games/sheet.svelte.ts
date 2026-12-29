@@ -8,7 +8,6 @@ import type { GameAnswer, Prize } from '#lib/games/pages.js';
 import { change } from '#lib/ui/client.js';
 import { Asked } from '../makers/asked.svelte';
 import { told } from '../notes/told';
-import { sameStory } from '../page/same.svelte';
 import { discussions } from '../together/title.svelte';
 import type { Acts, Fill, Line, Spec } from '../page/sheet';
 import { under } from '../page/under';
@@ -37,7 +36,6 @@ export const played = (id: string, all = false): Fill => (hands) => {
     try { await change(`games/${id}/achievements/${one.id}`, { unlocked: !one.done }); } catch (cause) { told.failed(one.name, cause); } finally { busy = false; }
   }
   const line = (one: Prize, more: Partial<Line>): Line => ({ icon: one.done ? 'trophy' : 'key', label: one.name, line: one.line, value: wonAt(one), ...more });
-  const same = sameStory(hands, () => game && { id, kind: 'game', title: game.name });
   const talks = discussions(hands, () => game?.card);
   const rows = $derived.by((): Spec[] => {
     if (!game) return [];
@@ -56,7 +54,6 @@ export const played = (id: string, all = false): Fill => (hands) => {
       ...talks.rows,
       { key: 'friends', as: 'friends', ask: () => { known.show([id]); }, friends: friendsOf(known.social[id], !game.finished), art },
       pictures.row,
-      same.row,
       { key: 'about', as: 'about', id, story: game.story, details: game.facts.map(({ label, value }) => ({ label, line: value, long: true })) },
       { key: 'alike', name: 'More like it', as: 'cards', cards: game.alike.map((one) => ({ title: shownOf(one) })) },
       under(hands, 'game', id, game.alike.length ? undefined : game.card),
@@ -74,6 +71,7 @@ export const played = (id: string, all = false): Fill => (hands) => {
     get name() { return game && (all ? `Achievements in ${game.name}` : game.name); }, lives: 'game',
     get waits() { return game ? undefined : { stage: asked.stage === 'ready' ? 'loading' as const : asked.stage, what: 'game', again: () => void asked.load() }; },
     get top() { if (!game) return undefined; const own = gameHero(game); return [prize ? { ...own, id: prize.id, logo: undefined, name: prize.name, path: game.name, facts: [], story: prize.line, note: wonAt(prize) ?? 'Still to get' } : picture ? picturedTop(own, picture) : own]; },
+    get fits() { return game && !all && !prize && !picture ? id : undefined; },
     acts, get rows() { return rows; },
     // The same bar as every page has: how far someone is, in hours, of how long it takes most people. Coast starts no games, so it has no button.
     along: () => { if (!game) return undefined; const most = Math.max(game.takes ?? 0, game.minutes) / 60; return wholeLine({ id, name: game.name, one: 'hour', at: game.finished ? most : game.minutes / 60, length: most }); },

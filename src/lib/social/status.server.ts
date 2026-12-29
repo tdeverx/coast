@@ -1,4 +1,4 @@
-import { requireFeature } from '#lib/server/features.js';
+import { getFeatureConfig, requireFeature } from '#lib/server/features.js';
 import * as v from 'valibot';
 import { getSql } from '#lib/server/db/index.js';
 import { audiences } from './model';
@@ -35,18 +35,21 @@ export async function endBusy(userId?: string) {
  where settings->>'activityStatus'='busy' and (settings#>>'{busy,until}')::timestamptz<=now() ${userId?db`and id=${userId}`:db``}`;
 }
 async function ownStatus(userId: string) {
- const [row] = await getSql()`select coalesce(u.settings->>'activityStatus','automatic') as preference,coast_feature_enabled(u.id,'presence') as enabled,u.settings,up.heartbeat_at,up.active_at
+ const [row] = await getSql()`select coalesce(u.settings->>'activityStatus','automatic') as preference,coast_feature_enabled(u.id,'presence') or coast_home_social(u.id) as enabled,u.settings,up.heartbeat_at,up.active_at
  from users u left join user_presence up on up.user_id=u.id where u.id=${userId}`;
  const preference = row.preference as StatusPreference;
  return { preference, quiet:(row.settings?.busy??null) as Busy|null, sharePresence:(row.settings?.social?.sections?.presence??row.settings?.social?.audience??'friends')!=='private', status: row.enabled ? activityStatus(preference,row.heartbeat_at ? new Date(row.heartbeat_at).getTime() : null,row.active_at ? new Date(row.active_at).getTime() : null,Date.now()) : 'offline' as const };
 }
 export async function heartbeat(userId: string, raw: unknown) {
- await requireFeature(userId,'presence');
+ const config=await getFeatureConfig(userId);
+ // A managed profile is only seen by its friends at home.
+ if(!config.homeParts?.friends)await requireFeature(userId,'presence');
  const {active} = v.parse(v.object({active:v.boolean()}),raw);
  await endBusy(userId);
- await getSql()`insert into user_presence(user_id,heartbeat_at,active_at) select ${userId}::uuid,now(),case when ${active} then now() end where coast_feature_enabled(${userId}::uuid,'presence')
+ const seen=getSql()`(coast_feature_enabled(${userId}::uuid,'presence') or coast_home_social(${userId}::uuid))`;
+ await getSql()`insert into user_presence(user_id,heartbeat_at,active_at) select ${userId}::uuid,now(),case when ${active} then now() end where ${seen}
  on conflict(user_id) do update set heartbeat_at=now(),active_at=case when ${active} then now() else user_presence.active_at end
- where coast_feature_enabled(${userId}::uuid,'presence') and (user_presence.heartbeat_at<now()-interval '10 seconds' or (${active} and (user_presence.active_at is null or user_presence.active_at<now()-interval '10 seconds')))`;
+ where ${seen} and (user_presence.heartbeat_at<now()-interval '10 seconds' or (${active} and (user_presence.active_at is null or user_presence.active_at<now()-interval '10 seconds')))`;
  return ownStatus(userId);
 }
 export async function setStatus(userId: string, raw: unknown) {

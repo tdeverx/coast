@@ -1,4 +1,5 @@
 // Every automation, what waits because of one, and how everyone stands, as Coast keeps them. What is changed shows at once, is sent one after the other, and is then read again.
+import { startGround, type Ground } from 'coastal/studio';
 import { api, ApiError, message } from '#lib/ui/client.js';
 import type { starters } from '#lib/automations/ready.js';
 import { again as copied, type Step } from '#lib/automations/steps.js';
@@ -10,7 +11,12 @@ const base = 'admin/automations';
 /** The server said no, and would say it again. */
 const refused = (cause: unknown) => cause instanceof ApiError && cause.status >= 400 && cause.status < 500;
 
+/** An automation stands on the dots of a canvas until someone picks something else. */
+export const startsOn: Ground = { ...startGround, on: 'dots' };
+
 export class Kept {
+  /** What every automation stands on, the next time too. */
+  ground = $state.raw<Ground>(startsOn);
   stage = $state<'loading' | 'ready' | 'failed' | 'closed'>('loading');
   #view = $state.raw<View>();
   /** What was changed and is not saved yet, by automation. */

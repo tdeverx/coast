@@ -23,5 +23,17 @@ export function lately(at: string | Date, now = new Date()): string {
   const date = new Date(at), ago = Math.round((midnight(now) - midnight(date)) / 86400000);
   return ago <= 0 ? 'today' : ago === 1 ? 'yesterday' : `on ${ago < 7 ? weekday(date) : day(date, now)}`;
 }
+/** by hand: hours in which a time alone can only be the next one, so past midnight it still says enough */
+const SOON = 12;
+/** When something ends that starts or goes on now, `minutes` long: `at 23:40`, `tomorrow at 14:10`, `on Thursday at 14:20`, or `on 12 January` past the week. */
+export function ends(minutes: number, now = new Date()): string {
+  const end = new Date(+now + minutes * 60_000), away = Math.round((midnight(end) - midnight(now)) / 86400000);
+  if (minutes < SOON * 60 || !away) return `at ${time(end)}`;
+  return away === 1 ? `tomorrow at ${time(end)}` : away < 7 ? `on ${weekday(end)} at ${time(end)}` : `on ${day(end, now)}`;
+}
+/** A moment that is worked out again and again goes on being the one it was, until it is really another. by hand: milliseconds, so a minute never goes back and forth */
+export const steady = (before: number | undefined, now: number) => (before !== undefined && Math.abs(now - before) < 20_000 ? before : now);
+/** The same alone, as what something is set to: `23:40`, `Tomorrow at 14:10`. */
+export const endsAlone = (minutes: number, now = new Date()) => { const said = ends(minutes, now).replace(/^(at|on) /, ''); return said[0]!.toUpperCase() + said.slice(1); };
 /** `1 song`, `12 songs`. */
 export const many = (count: number, one: string, more = `${one}s`) => `${count.toLocaleString('en-GB')} ${count === 1 ? one : more}`;

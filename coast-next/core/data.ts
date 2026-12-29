@@ -1,5 +1,5 @@
 // What the pages are filled with: the library the build was handed, and dates that are made up around today. No looks in here.
-import { byName } from '../../src/lib/screen-pages';
+import { inOrder } from '../../src/lib/screen-pages';
 import type { Shelved } from '../../src/next/library/sentence';
 import * as pool from '../row-styles/pool';
 import type { Title } from '../search/brain/library';
@@ -9,10 +9,10 @@ import { backOf } from './media';
 const some = (seed: number, most: number) => { const x = Math.sin(seed * 12.9898) * 43758.5453; return Math.floor((x - Math.floor(x)) * most); };
 export const genres = [...new Set(pool.screen.flatMap(({ genres }) => genres))].sort();
 const DAY = 86_400_000;
-export const shelved: Shelved[] = pool.screen.map((title, i): Shelved => ({
+export const shelved: Shelved[] = inOrder(pool.screen.map((title, i): Shelved => ({
   id: title.id, name: title.name, kind: title.kind, genres: title.genres.map((name) => genres.indexOf(name)), seen: some(i + 5, 3) as 0 | 1 | 2, year: title.year ?? undefined, minutes: title.minutes ?? undefined,
   added: new Date(Date.UTC(2026, 11, 20) - some(i + 3, 400) * DAY).toISOString(), stars: some(i + 1, 3) ? undefined : 1 + some(i + 2, 5),
-})).sort(byName);
+})));
 const byId = new Map(pool.screen.map((title) => [title.id, title]));
 export const titleOf = (id: string) => byId.get(id);
 

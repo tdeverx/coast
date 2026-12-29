@@ -21,6 +21,9 @@ export const SeerrPermission = {
   REQUEST_VIEW: 16384,
   REQUEST_MOVIE: 262144,
   REQUEST_TV: 524288,
+  MANAGE_ISSUES: 1048576,
+  VIEW_ISSUES: 2097152,
+  CREATE_ISSUES: 4194304,
 } as const;
 export function seerrAllows(permissions: number, permission: number) {
   return !!(permissions & SeerrPermission.ADMIN) || !!(permissions & permission);
@@ -136,6 +139,23 @@ export function seerrSeasonCoverage(status?: number): 'Available' | RequestSeaso
 export function requestClaimsQuality(request: SeerrRequest, is4k: boolean) {
   return request.is4k === is4k && request.status !== 3 && request.status !== 5;
 }
+const issueUserSchema = v.object({ id: v.number(), displayName: v.nullish(v.string()), username: v.nullish(v.string()), jellyfinUsername: v.nullish(v.string()) });
+const issueSchema = v.object({
+  id: v.number(),
+  issueType: v.number(),
+  status: v.number(),
+  updatedAt: v.string(),
+  media: v.nullish(v.object({ id: v.number() })),
+  modifiedBy: v.nullish(issueUserSchema),
+  comments: v.optional(v.array(v.object({ id: v.number(), message: v.string(), createdAt: v.string(), user: v.nullish(issueUserSchema) })), []),
+});
+export type SeerrIssue = v.InferOutput<typeof issueSchema>;
+export type SeerrIssueUser = v.InferOutput<typeof issueUserSchema>;
+/** The four kinds and the two states of an issue, as Seerr counts them. */
+export const seerrIssueKind = { video: 1, audio: 2, subtitles: 3, other: 4 } as const;
+export const seerrIssueOpen = 1;
+export type SeerrIssueScope = { mediaId: number; kind: number; message: string; season: number; episode: number };
+
 const searchSchema = v.object({
   results: v.array(
     v.object({
@@ -357,6 +377,11 @@ export class SeerrAdapter {
         ),
         mediaInfo: v.optional(
           v.object({
+            id: v.optional(v.number()),
+            // Where it is in Radarr or Sonarr, and in Jellyfin.
+            serviceUrl: v.nullish(v.string()),
+            serviceUrl4k: v.nullish(v.string()),
+            mediaUrl: v.nullish(v.string()),
             status: v.number(),
             status4k: v.optional(v.number()),
             requests: v.optional(v.array(requestSchema), []),
@@ -465,6 +490,32 @@ export class SeerrAdapter {
       const seasons = request.seasons.map((season) => season.seasonNumber).filter((season) => left.delete(season));
       return seasons.length ? [{ request, seasons }] : [];
     }).slice(0, scope.kind === 'movie' ? 1 : undefined);
+  }
+  /** Reports a problem. Seerr has no key against doubles, so one of this account that says the very same is taken for it. */
+  async report(scope: SeerrIssueScope, me: number) {
+    const { results } = v.parse(v.object({ results: v.array(issueSchema) }), await this.call(`/issue?${new URLSearchParams({ take: '20', skip: '0', sort: 'added', filter: 'all', createdBy: String(me) })}`));
+    const same = results.find((one) => one.media?.id === scope.mediaId && one.issueType === scope.kind && one.comments.some(({ message }) => message === scope.message));
+    return same ?? v.parse(issueSchema, await this.call('/issue', {
+      method: 'POST',
+      body: JSON.stringify({ issueType: scope.kind, message: scope.message, mediaId: scope.mediaId, problemSeason: scope.season, problemEpisode: scope.episode }),
+    }));
+  }
+  /** The issues that changed last, first. Who wrote which comment only comes with one by itself. */
+  async issues(skip: number, take: number) {
+    return v.parse(v.object({ results: v.array(issueSchema) }), await this.call(`/issue?${new URLSearchParams({ take: String(take), skip: String(skip), sort: 'modified', filter: 'all' })}`)).results;
+  }
+  async issue(id: number) {
+    return v.parse(issueSchema, await this.call(`/issue/${id}`));
+  }
+  async comment(id: number, message: string) {
+    return v.parse(issueSchema, await this.call(`/issue/${id}/comment`, { method: 'POST', body: JSON.stringify({ message }) }));
+  }
+  async settle(id: number, open: boolean) {
+    return v.parse(issueSchema, await this.call(`/issue/${id}/${open ? 'open' : 'resolved'}`, { method: 'POST' }));
+  }
+  /** Takes a movie away for good, files and all. Radarr forgets it too, so that it can be asked for again. */
+  async removeMovie(mediaId: number, is4k: boolean) {
+    await this.call(`/media/${mediaId}/file?is4k=${is4k}`, { method: 'DELETE' });
   }
   async requestDetails(requestId: number) {
     return v.parse(requestSchema, await this.call(`/request/${requestId}`));

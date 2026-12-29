@@ -2,6 +2,8 @@ import type { PartyItem, PartyLineClosed, PartyMessage, PartyMessages, PartyTime
 
 type Source = Pick<EventSource, 'addEventListener' | 'close'>;
 export type PartyLineOptions = {
+  /** Where its messages and events are. The party of a shared link has a place of its own. */
+  base?: string;
   /** The newest message number this browser already has. Without it, the line starts with the latest messages. */
   after?: number;
   /** Go to this position when `seek` is set, also when the jump is small. */
@@ -29,6 +31,10 @@ export type PartyLine = {
   close(): void;
 };
 
+/** What a browser keeps of what was said. */
+const keptMessages = 300;
+export const withMessage = (all: PartyMessage[], next: PartyMessage) => all.some(({ id }) => id === next.id) ? all : [...all, next].slice(-keptMessages);
+
 /** The server pings every 25 seconds, so this long without a word means the connection is dead. */
 const silenceMs = 60_000;
 export function retryDelay(attempt: number, random = Math.random()) {
@@ -41,7 +47,7 @@ async function readPage(url: string): Promise<PartyMessages> {
 }
 
 export function openPartyLine(roomId: string, options: PartyLineOptions = {}): PartyLine {
-  const base = `/api/v1/synced/${encodeURIComponent(roomId)}`;
+  const base = options.base ?? `/api/v1/synced/${encodeURIComponent(roomId)}`;
   const open = options.open ?? (url => new EventSource(url)), read = options.read ?? readPage;
   let last = options.after, up = false, over = false, attempt = 0, revision = 0, item = '';
   let source: Source | undefined, retry: ReturnType<typeof setTimeout> | undefined, silence: ReturnType<typeof setTimeout> | undefined;

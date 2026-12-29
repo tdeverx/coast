@@ -32,6 +32,7 @@ export const lines: Line[] = [
   { id: 'services/facts', part: 'library', label: 'Where facts come from', icon: 'info', with: 'Facts and artwork', also: 'server' },
   { id: 'services/worlds', part: 'library', label: 'Worlds', icon: 'orbit', with: 'Facts and artwork', also: 'server', says: 'worlds' },
   { id: 'server/pictures', part: 'library', label: 'Artwork kept here', icon: 'image', with: 'Facts and artwork', says: 'keep-size' },
+  { id: 'server/awards', part: 'library', label: 'Award studio', icon: 'trophy', with: 'Facts and artwork', line: 'Eight awards in 3D, on a canvas' },
   { id: 'automations/waiting', part: 'library', label: 'Requests on hold', icon: 'hourglass', with: 'Requests' },
   { id: 'server/plays', part: 'playing', label: 'Playback', icon: 'hd', says: 'bitrate' },
   { id: 'server/vr', part: 'playing', label: 'VRChat', icon: 'gamepad' },
@@ -84,6 +85,7 @@ export function addressOf(path: string[]): string {
   if (rest.length) return adminAreas.includes(area as AdminArea) ? [area, ...rest].join('/') : '';
   return { services: 'library', server: 'upkeep', automations: 'automations' }[area] ?? (isPart(area) || area === 'activity' ? area : '');
 }
-/** The one thing in Backstage that is a page: the canvas of an automation. */
+/** What in Backstage is a page: the canvas of an automation, and that of the awards. */
 export const canvasOf = (id: string) => `/backstage/automations/${encodeURIComponent(id)}`;
-export const isCanvas = (path: string[]) => path[0] === 'automations' && !!path[1] && !lineOf(`automations/${path[1]}`);
+export const AWARDS = 'server/awards';
+export const isCanvas = (path: string[]) => path.join('/') === AWARDS || (path[0] === 'automations' && !!path[1] && !lineOf(`automations/${path[1]}`));

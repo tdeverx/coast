@@ -4,12 +4,12 @@ import * as v from 'valibot';
 /** Said and kept, only kept, or neither. */
 export const hows = ['say', 'keep', 'off'] as const;
 export type How = (typeof hows)[number];
-export const noticeKinds = ['reactions', 'tips', 'friends', 'plans', 'near', 'requests', 'new', 'episodes', 'sync', 'notices'] as const;
+export const noticeKinds = ['reactions', 'tips', 'friends', 'plans', 'near', 'requests', 'reports', 'new', 'episodes', 'sync', 'notices'] as const;
 export type NoticeKind = (typeof noticeKinds)[number];
 /** What is kept for the notices of the server. Everything that is not in here, like an invite for right now, trouble or a new sign-in, is always said. */
 const kinds: Record<string, NoticeKind> = {
   reaction: 'reactions', 'word-reply': 'reactions', recommendation: 'tips', 'friend-accepted': 'friends', 'profile-ask': 'friends', planning: 'plans', 'friend-near': 'near',
-  request: 'requests', 'request-bump': 'requests', 'request-remove': 'requests', availability: 'new', 'new-week': 'episodes', sync: 'sync', administrator: 'notices',
+  request: 'requests', 'request-bump': 'requests', 'request-remove': 'requests', 'home-request': 'requests', report: 'reports', 'report-told': 'reports', availability: 'new', 'new-week': 'episodes', sync: 'sync', administrator: 'notices',
 };
 export const noticeKindOf = (kind: string): NoticeKind | undefined => kinds[kind];
 /** The classic interface has a switch for these, under the name the server gives them. Off there is off here. */
@@ -26,7 +26,8 @@ type Settings = { notices?: NoticeSettings; social?: { notifications?: Partial<R
 
 /** What someone chose for a kind. Until then everything is said. */
 export function howOf({ notices, social }: Settings, kind: NoticeKind): How {
-  const now = notices?.how?.[kind] ?? 'say', name = switched[kind];
+  // What someone set for requests before there were reports counts for those too.
+  const now = notices?.how?.[kind] ?? (kind === 'reports' ? notices?.how?.requests : undefined) ?? 'say', name = switched[kind];
   if (!name) return now;
   if (social?.notifications?.[name] === false) return 'off';
   // Switched on again in the classic interface.
@@ -43,7 +44,7 @@ export function heard(settings: Settings, name: string, actor?: string): How {
 /** The ready sets. */
 export const sets = {
   everything: () => 'say',
-  calm: (kind) => (['plans', 'near', 'requests', 'friends'].includes(kind) ? 'say' : 'keep'),
+  calm: (kind) => (['plans', 'near', 'requests', 'reports', 'friends'].includes(kind) ? 'say' : 'keep'),
   silent: () => 'keep',
 } satisfies Record<string, (kind: NoticeKind) => How>;
 export type NoticeSet = keyof typeof sets;

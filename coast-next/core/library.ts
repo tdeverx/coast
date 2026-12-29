@@ -1,6 +1,6 @@
 // The one library: everything there is of every type, and what a part of it can be taken from. No looks in here.
 import type { IconName } from '../../coastal';
-import { byName } from '../../src/lib/screen-pages';
+import { inOrder } from '../../src/lib/screen-pages';
 import type { Choice } from '../../src/next/narrow';
 import type { Held, Shelved } from '../../src/next/library/sentence';
 import type { Yours } from '../card/yours.svelte';
@@ -31,15 +31,15 @@ const kinds = Object.keys(works) as Kind[], keyOf = (kind: Kind, id: string) => 
 const own: Partial<Record<Kind, { id: string; genre?: string }[]>> = { book: books, comic: runs, game: games };
 export const genres = [...new Set([...pool.screen.flatMap(({ genres }) => genres), ...Object.values(own).flatMap((list) => list.map(({ id }) => genreOf(list, id)))])].sort();
 /** An album has no genre here. */
-export const all: Shelved[] = [
+export const all: Shelved[] = inOrder([
   ...screen.filter(({ id }) => isHere('screen', id)).map((one) => ({ ...one, genres: titleOf(one.id)!.genres.map((name) => genres.indexOf(name)) })),
   ...kinds.flatMap((kind) => shelvedOf(kind).filter(({ id }) => isHere(kind, id)).map((one) => ({ ...one, id: keyOf(kind, one.id), genres: own[kind] ? [genres.indexOf(genreOf(own[kind], one.id))] : [] }))),
-].sort(byName);
+]);
 
 type Person = { name: string; line?: string; art?: string };
 const castOf = (id: string): Person[] => pool.castOf(id).map(({ name, as, art }) => ({ name, line: as, art })), crewOf = (): Person[] => pool.some(4, 6).map(({ name, art }) => ({ name, line: 'Crew', art }));
 const everyone = [...new Map([...castOf('avengers-age-of-ultron'), ...castOf('lanterns'), ...crewOf()].map((one) => [one.name, one])).values()];
-const asShelf = (list: Person[]): Shelved[] => list.map(({ name }): Shelved => ({ id: `person:${name}`, name, kind: 'person', genres: [], seen: 0, added: '' })).sort(byName);
+const asShelf = (list: Person[]): Shelved[] => inOrder(list.map(({ name }): Shelved => ({ id: `person:${name}`, name, kind: 'person', genres: [], seen: 0, added: '' })));
 
 /** `short` is how it reads in the sentence. */
 const views: (Choice<View> & { short: string })[] = [{ value: 'continue', label: 'Continue', short: 'in progress' }, { value: 'next', label: 'Next', short: 'up next' }, { value: 'paused', label: 'Paused', short: 'paused' }, { value: 'later', label: 'Later', short: 'saved for later' }, { value: 'favourites', label: 'Favourites', short: 'in your favourites' }];

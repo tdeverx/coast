@@ -1,4 +1,4 @@
-<!-- Looking for subtitles that are not there yet, as the lines of a menu: every language, and the best few that were found in it. The menu of a title and the one of what plays show the same. -->
+<!-- Looking for subtitles that are not there yet, as the lines of a menu: every language, and the best few that were found in it. What plays looks for them in the side instead, see `FindSubtitles`. -->
 <script lang="ts">
   import { Cell, Divider } from 'coastal';
   import Opens from '../menu/Opens.svelte';

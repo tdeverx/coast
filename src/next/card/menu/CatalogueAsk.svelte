@@ -103,4 +103,4 @@
 {:else if ask === 'link'}<AskLink {...rest} target="website" onsaid={said} />
 {:else if ask === 'past'}<AskHistory {...rest} round={at.round} onsaid={(text) => { said(text); void it.load(); }} />
 {:else if ask === 'metadata'}<AskMetadata {...rest} />
-{:else if ask === 'taste'}<AskTaste {...rest} rating={at.rating} admin />{/if}
+{:else if ask === 'taste'}<AskTaste {...rest} rating={at.rating} />{/if}

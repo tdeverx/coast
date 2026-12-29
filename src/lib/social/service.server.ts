@@ -15,30 +15,45 @@ import {friendLastActiveSql,friendOpenSql,friendStatusSql} from './status.server
 import {categoryEnabled} from '#lib/experimental.js';
 import {enabledCategories} from '#lib/server/experimental.js';
 const uuid=v.pipe(v.string(),v.uuid());
-export async function incomingFriendRequests(userId:string){
- const [row]=await getSql()`select count(*)::int as count from friendships f join users u on u.id=f.requested_by where coast_feature_enabled(u.id,'social') and coast_feature_enabled(${userId}::uuid,'social') and f.state='pending' and f.requested_by<>${userId}::uuid and (${userId}::uuid=f.user_a or ${userId}::uuid=f.user_b) and not u.disabled`;
+/** Someone of the same home, where one of the two has no account. Everywhere else such a profile isn't there. */
+const atHome=(userId:string)=>getSql()`coast_home_friends(u.id,${userId}::uuid)`;
+/** A profile has no username of its own to go by, and at home people go by the name they have there. */
+const homeName=()=>getSql()`coalesce(nullif(u.settings->>'homeNickname',''),nullif(u.settings#>>'{profile,displayName}',''),u.username)`;
+/** `home`: also those a managed profile is friends with. Only the new interface knows them. */
+export async function incomingFriendRequests(userId:string,home=false){
+ const [row]=await getSql()`select count(*)::int as count from friendships f join users u on u.id=f.requested_by where (coast_feature_enabled(u.id,'social') and coast_feature_enabled(${userId}::uuid,'social') or ${home} and ${atHome(userId)}) and f.state='pending' and f.requested_by<>${userId}::uuid and (${userId}::uuid=f.user_a or ${userId}::uuid=f.user_b) and not u.disabled`;
  return Number(row.count);
 }
-export async function friends(userId:string,page=1,state:'all'|'accepted'|'pending'='all',userIds?:string[]):Promise<import('./model').FriendEntry[]> {
- return await getSql()`select f.id,f.state,f.requested_by as "requestedBy",f.created_at as "createdAt",u.id as "userId",u.username,
- case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar, (coast_feature_enabled(u.id,'personalisation') and coast_feature_enabled(${userId}::uuid,'personalisation') and social_visible(u.id,${userId}::uuid,'insights')) as "canCompare", ${friendStatusSql(userId)} as "activityStatus", (f.state='accepted' and ${friendOpenSql(userId)}) as open,
+export async function friends(userId:string,page=1,state:'all'|'accepted'|'pending'='all',userIds?:string[],home=false):Promise<import('./model').FriendEntry[]> {
+ return await getSql()`select f.id,f.state,f.requested_by as "requestedBy",f.created_at as "createdAt",u.id as "userId",near.home,case when near.home then ${homeName()} else u.username end as username,
+ case when near.home or social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar, (not near.home and coast_feature_enabled(u.id,'personalisation') and coast_feature_enabled(${userId}::uuid,'personalisation') and social_visible(u.id,${userId}::uuid,'insights')) as "canCompare", ${friendStatusSql(userId)} as "activityStatus", (f.state='accepted' and ${friendOpenSql(userId)}) as open,
  ${friendLastActiveSql(userId)} as "lastActiveAt",
- case when social_visible(u.id,${userId}::uuid,'details') then case when u.settings->'profile'->>'backgroundMediaId' is null or u.settings->'profile'->>'backgroundMode'='activity' then
+ case when not near.home and social_visible(u.id,${userId}::uuid,'details') then case when u.settings->'profile'->>'backgroundMediaId' is null or u.settings->'profile'->>'backgroundMode'='activity' then
  (select a.work_id::text from social_activity a join works w on w.id=a.work_id where a.user_id=u.id and a.date_known and a.event_kind in ('watch','listen','play','played','session','reading-reading','reading-completed') and a.occurred_at<=now() and social_visible(u.id,${userId}::uuid,a.section,w.category) order by a.occurred_at desc,a.id desc limit 1)
  else (select w.id::text from works w where w.id = (u.settings->'profile'->>'backgroundMediaId')::uuid
    and social_visible(u.id, ${userId}, 'details', w.category)
    and (u.settings->'profile'->'top' is null or social_visible(u.id, ${userId}, 'favourites', w.category)))
  end end as "backgroundWorkId"
  from friendships f join users u on u.id=case when f.user_a=${userId}::uuid then f.user_b else f.user_a end left join user_presence up on up.user_id=u.id
- where (f.user_a=${userId}::uuid or f.user_b=${userId}::uuid) and coast_feature_enabled(u.id,'social') and coast_feature_enabled(${userId}::uuid,'social') and not u.disabled and f.state in ('pending','accepted') and (${state}='all' or f.state=${state}) and (${userIds===undefined} or u.id=any(${getSql().array(userIds??[],'TEXT')}::uuid[])) order by f.state desc,u.username,f.id limit 61 offset ${(page-1)*60}`;
+ cross join lateral (select ${home} and ${atHome(userId)} as home) near
+ where (f.user_a=${userId}::uuid or f.user_b=${userId}::uuid) and (near.home or coast_feature_enabled(u.id,'social') and coast_feature_enabled(${userId}::uuid,'social')) and not u.disabled and f.state in ('pending','accepted') and (${state}='all' or f.state=${state}) and (${userIds===undefined} or u.id=any(${getSql().array(userIds??[],'TEXT')}::uuid[])) order by f.state desc,username,f.id limit 61 offset ${(page-1)*60}`;
+}
+/** Whoever someone can ask because they live together: a managed profile, or for one of those everyone else there. */
+export async function homePeople(userId:string):Promise<import('./model').HomePerson[]> {
+ return getSql()`select u.id as "userId",${homeName()} as name,u.settings->'profile'->>'avatar' as avatar from users u
+  where u.id in (select owner_id from home_profiles where member_id=${userId} union all select member_id from home_profiles where owner_id=coalesce((select owner_id from home_profiles where member_id=${userId}),${userId}))
+   and not u.disabled and ${atHome(userId)} and not exists(select 1 from friendships f where f.user_a=least(u.id,${userId}::uuid) and f.user_b=greatest(u.id,${userId}::uuid) and f.state in ('pending','accepted'))
+  order by name,u.id`;
 }
 export async function requestFriend(userId:string,raw:unknown) {
- await requireFeature(userId,'social');
- const input=v.parse(v.object({username:v.pipe(v.string(),v.trim(),v.minLength(1),v.maxLength(100))}),raw);
+ // Someone at home is asked by who they are, anyone else by their username.
+ const input=v.parse(v.union([v.object({userId:uuid}),v.object({username:v.pipe(v.string(),v.trim(),v.minLength(1),v.maxLength(100))})]),raw);
+ if('username' in input)await requireFeature(userId,'social');
  return getSql().begin(async db=>{
-  await requireFeature(userId,'social',db);
-  const [other]=await db`select id,username from users where lower(username)=lower(${input.username}) and not disabled and coast_feature_enabled(id,'social')`;
-  if(!other)throw new AppError(404,'Username not found.');
+  if('username' in input)await requireFeature(userId,'social',db);
+  else await lockFeaturePolicyInTransaction(db,userId);
+  const [other]='userId' in input?await db`select id,username from users where id=${input.userId} and not disabled and coast_home_friends(id,${userId}::uuid)`:await db`select id,username from users where lower(username)=lower(${input.username}) and not disabled and coast_feature_enabled(id,'social')`;
+  if(!other)throw new AppError(404,'username' in input?'Username not found.':'They are not in your home.');
   if(other.id===userId)throw new AppError(400,'Choose another user.');
   const [a,b]=[userId,String(other.id)].sort();
   await db`select pg_advisory_xact_lock(hashtextextended(${a+':'+b},0))`;
@@ -63,8 +78,10 @@ export async function changeFriend(userId:string,id:string,raw:unknown) {
   await db`update friendships set state=${target},updated_at=now() where id=${id}`;
   const recipient=f.requested_by===f.user_a?f.user_b:f.user_a;
   await resolveNotification(recipient,'friend-request:'+id,db);
-  if(action==='accept'){await requireFeature(userId,'social',db);await requireFeature(f.requested_by,'social',db);}
-  if(action==='accept')await notify({userId:f.requested_by,kind:'friend-accepted',title:'Friend request accepted',sourceKey:'friend-accepted:'+id,data:{actorId:userId,subjectId:id,destination:'/for-you?friends=true'}},db);
+  const [near]=action==='accept'?await db`select coast_home_friends(${f.user_a},${f.user_b}) as home`:[];
+  if(action==='accept'&&!near?.home){await requireFeature(userId,'social',db);await requireFeature(f.requested_by,'social',db);}
+  // At home it is only in the list: the note is about someone with a page of their own.
+  if(action==='accept'&&!near?.home)await notify({userId:f.requested_by,kind:'friend-accepted',title:'Friend request accepted',sourceKey:'friend-accepted:'+id,data:{actorId:userId,subjectId:id,destination:'/for-you?friends=true'}},db);
   return {state:target};
  });
 }

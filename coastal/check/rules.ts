@@ -90,7 +90,7 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     // In a row the one that opens lies over its neighbours. That stays inside the row, and is worked out in this one place.
     if (prop === 'z-index' && value === 'calc(var(--near, 0) * 100)' && file.endsWith('layout/Section.svelte')) return;
     // The one in the hand lies over those it goes past. That stays inside the list.
-    if (prop === 'z-index' && value === '1' && file.endsWith('elements/Lineup.svelte')) return;
+    if (prop === 'z-index' && value === '1' && /elements\/(Lineup|Lane)\.svelte$/.test(file)) return;
     // Two pages in one layer, of which one lies over the other until it has made way.
     if (prop === 'z-index' && value === '1' && file.endsWith('layout/Pages.svelte')) return;
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);

@@ -14,7 +14,9 @@ import { libraryData } from '#lib/server/queries/library.js';
 import { hasPermittedMediaSource, mediaViewsForIds } from '#lib/server/queries/media.js';
 import { titlesOf, worldLogos, worldsFor } from '#lib/server/queries/worlds.js';
 import { browseSources } from './browse-sources.server';
+import { suggested } from '#lib/social/taste-said.server.js';
 import { interestWorks } from './interests.server';
+import { saidGenres } from './said-genres.server';
 import type { MakerKind } from '#lib/media/makers.js';
 import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowMedium, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
 
@@ -53,7 +55,7 @@ export async function yourRows(userId: string, row: string, url: URL, signal: Ab
       case 'network': return ofMaker(userId, 'networks', v.parse(nameSchema, url.searchParams.get('name')));
       case 'studio': return ofMaker(userId, 'studios', v.parse(nameSchema, url.searchParams.get('name')));
       case 'in-time': return inTime(userId, v.parse(minutesSchema, Number(url.searchParams.get('minutes'))), v.parse(seedSchema, url.searchParams.get('seed') ?? userId));
-      case 'tonight': return tonight(userId, v.parse(momentSchema, url.searchParams.get('from')), v.parse(momentSchema, url.searchParams.get('to')));
+      case 'tonight': return tonight(userId, v.parse(momentSchema, url.searchParams.get('from')), v.parse(momentSchema, url.searchParams.get('to')), { mine: url.searchParams.has('mine') });
       case 'coming': return coming(userId, v.parse(momentSchema, url.searchParams.get('from')), v.parse(momentSchema, url.searchParams.get('to')));
       case 'worlds': return planetWorlds(userId);
       case 'world': return ofWorld(userId, v.parse(nameSchema, url.searchParams.get('id')));
@@ -92,6 +94,8 @@ async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
   const others = OTHERS.filter(medium => categoryEnabled(config, medium)).map(medium => ({ medium, works: all.filter(work => work.category === medium && work.weight > 0 && work.kind !== 'track' && (medium !== 'reading' || categoryEnabled(config, work.kind))).sort((a, b) => strength(b) - strength(a) || a.id.localeCompare(b.id)) }));
   const genres = new Map<string, number>();
   for (const work of interests) for (const genre of new Set(work.genres)) if (genre.trim()) genres.set(genre, (genres.get(genre) ?? 0) + strength(work));
+  const { unwanted, wanted } = personal ? await saidGenres(userId) : { unwanted: () => false, wanted: [] };
+  for (const { category, genre, how } of wanted) if (category === 'screen') genres.set(genre, Math.max(0, genres.get(genre) ?? 0) + 5 * how);
   const chosen = new Map(liked.slice(0, SEEDS).map(work => [work.id, work]));
   const cards = await mediaViewsForIds(userId, [...chosen.keys()]);
   const theirs = await workCardsById(userId, userId, others.flatMap(({ works }) => works.slice(0, SEEDS).map(({ id }) => id)));
@@ -106,7 +110,7 @@ async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
     social: config.features.social,
     // Its name is cut out of its wide picture, so one without that cannot stand in a title.
     seeds: cards.filter(item => item.backdrop).map(item => ({ item, liked: chosen.get(item.id)!.positive })),
-    genres: [...genres].filter(([, score]) => score >= ENOUGH).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([genre]) => genre),
+    genres: [...genres].filter(([genre, score]) => score >= ENOUGH && !unwanted(genre)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([genre]) => genre),
     popular: screen && sources.screen,
     stars: Array.from(given, row => Number(row.value)),
     years: decades.length >= ENOUGH,
@@ -299,11 +303,11 @@ async function inTime(userId: string, minutes: number, seed: string): Promise<It
     where ${and(eq(s.media.kind, 'movie'), eq(s.media.catalogueExcluded, false), hasPermittedMediaSource(userId))} and ${s.media.runtimeMinutes} between 40 and ${minutes}
       and not coalesce(t.watched,false) and not coalesce(t.dropped,false)
     order by (${s.media.runtimeMinutes}>=${minutes}-45) desc,md5(${seed}||${s.media.id}::text),${s.media.id} limit ${IN_TIME}`);
-  return { items: await mediaViewsForIds(userId, Array.from(rows, row => row.id)) };
+  return { items: await suggested(userId, await mediaViewsForIds(userId, Array.from(rows, row => row.id))) };
 }
 
-/** What is on television between two moments, as far as its hour is known. Trakt's calendar names it. */
-export async function tonight(userId: string, from: string, to: string, network?: string): Promise<TonightAnswer> {
+/** What is on television between two moments, as far as its hour is known. Trakt's calendar names it. `mine`: only the shows you follow. */
+export async function tonight(userId: string, from: string, to: string, { network, mine = false }: { network?: string; mine?: boolean } = {}): Promise<TonightAnswer> {
   const rows = Array.from(await getDb().execute<{ id: string; at: Date | string; network: string }>(sql`
     with airing as materialized (
       select snapshot.media_id as id,min((snapshot.raw->>'firstAiredAt')::timestamptz) as at from metadata_snapshots snapshot
@@ -311,7 +315,8 @@ export async function tonight(userId: string, from: string, to: string, network?
       group by snapshot.media_id
     ), named as (
       select airing.id,airing.at,${networkOf(sql`e.show_id`)} as network from airing join episodes e on e.media_id=airing.id join media m on m.id=e.show_id and not m.catalogue_excluded
-      where airing.at>=${from}::timestamptz and airing.at<${to}::timestamptz
+      left join tracking_state t on t.media_id=e.show_id and t.user_id=${userId}
+      where airing.at>=${from}::timestamptz and airing.at<${to}::timestamptz and ${mine ? follows(userId, sql`e.show_id`) : sql`true`}
     ) select * from named where network is not null and (${network ?? null}::text is null or network=${network ?? null}) order by at,network,id limit ${AIRING * Math.min(FORTNIGHT, Math.max(1, Math.ceil((Date.parse(to) - Date.parse(from)) / DAY)))}`));
   const cards = new Map((await mediaViewsForIds(userId, rows.map(row => row.id))).map(item => [item.id, item]));
   return { airing: rows.flatMap(({ id, at, network }) => { const item = cards.get(id); return item ? [{ network, at: new Date(at).toISOString(), item }] : []; }) };

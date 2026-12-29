@@ -141,7 +141,7 @@ export const homeProfiles = pgTable('home_profiles', {
   libraries: jsonb('libraries').$type<string[]>().notNull().default([]),
   maximumRating: integer('maximum_rating'),
   hideUnrated: boolean('hide_unrated').notNull().default(false),
-  policy: jsonb('policy').$type<Pick<import('../../auth/home-profile').ManagedProfileAccess,'jellyfin'|'jellyfinTimeZone'>>().notNull().default({jellyfin:{}}),
+  policy: jsonb('policy').$type<Pick<import('../../auth/home-profile').ManagedProfileAccess,'jellyfin'|'jellyfinTimeZone'|'parts'>>().notNull().default({jellyfin:{}}),
   adminSuspended: boolean('admin_suspended').notNull().default(false),
   claimHash: text('claim_hash'),
   claimExpiresAt: timestamp('claim_expires_at', { withTimezone: true }),
@@ -1213,14 +1213,80 @@ export const mediaRequests = pgTable(
     // It may go once it is watched, and when admins were told so.
     removeWatched: boolean('remove_watched').notNull().default(false),
     removeToldAt: timestamp('remove_told_at', { withTimezone: true }),
+    // A managed profile asked for it, and the owner of its home hasn't said yes. Until then nothing sends it and no admin is asked.
+    homeWaits: boolean('home_waits').notNull().default(false),
+    // Which owner said yes to that. An owner who answers requests in Seerr too isn't asked there again.
+    homeYesBy: uuid('home_yes_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     index('requests_user_idx').on(t.userId, t.createdAt),
+    index('requests_home_waits_idx').on(t.userId).where(sql`${t.homeWaits}`),
     index('requests_destination_idx').on(t.mediaId, t.instanceId),
   ]
 );
+
+/** Something wrong with a title. One row per problem, however many people have it. */
+export const titleReports = pgTable('title_reports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** The movie, the show, the book, the album, the song or the game itself. */
+  workId: uuid('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+  /** The season or the episode of the show it is about. The numbers stay when that row goes. */
+  partId: uuid('part_id').references(() => media.id, { onDelete: 'set null' }),
+  season: integer('season'),
+  episode: integer('episode'),
+  /** Who told it first. */
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  about: text('about').$type<import('../../reports/model').AboutId>().notNull(),
+  sign: text('sign').notNull(),
+  /** Seconds into it, when it was caught while it played. */
+  moment: integer('moment'),
+  device: text('device'),
+  delivery: text('delivery').$type<'direct' | 'hls' | 'transcode'>(),
+  stage: text('stage').$type<import('../../reports/model').Stage>().notNull().default('told'),
+  reason: text('reason'),
+  stageAt: timestamp('stage_at', { withTimezone: true }).notNull().defaultNow(),
+  stageBy: uuid('stage_by').references(() => users.id, { onDelete: 'set null' }),
+  /** Its issue in Seerr, whether that was open when both last agreed, and Seerr's own time of its last change. */
+  seerrInstanceId: uuid('seerr_instance_id').references(() => providerInstances.id, { onDelete: 'set null' }),
+  seerrIssueId: integer('seerr_issue_id'),
+  seerrOpen: boolean('seerr_open'),
+  seerrUpdated: text('seerr_updated'),
+  /** Seerr has no place for it, or somebody removed it there, so it is only here from now on. */
+  seerrOff: boolean('seerr_off').notNull().default(false),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, t => [
+  index('title_reports_work_idx').on(t.workId, t.createdAt),
+  index('title_reports_open_idx').on(t.createdAt).where(sql`${t.stage} in ('told','looking')`),
+  uniqueIndex('title_reports_seerr_unique').on(t.seerrInstanceId, t.seerrIssueId).where(sql`${t.seerrIssueId} is not null`),
+  check('title_reports_about', sql`${t.about} in ('picture','sound','subtitles','pages','lyrics','other')`),
+  check('title_reports_stage', sql`${t.stage} in ('told','looking','fixed','good','no')`),
+  check('title_reports_moment', sql`${t.moment} >= 0`),
+  check('title_reports_reason', sql`char_length(${t.reason}) between 1 and 2000`),
+]);
+/** Everyone who has it. They hear how it goes on. */
+export const titleReportPeople = pgTable('title_report_people', {
+  reportId: uuid('report_id').notNull().references(() => titleReports.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+}, t => [primaryKey({ columns: [t.reportId, t.userId] }), index('title_report_people_user_idx').on(t.userId)]);
+/** What was said about it, here or in Seerr. */
+export const titleReportWords = pgTable('title_report_words', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  reportId: uuid('report_id').notNull().references(() => titleReports.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  /** Someone in Seerr who has no account here. */
+  name: text('name'),
+  body: text('body').notNull(),
+  seerrCommentId: integer('seerr_comment_id'),
+  createdAt: createdAt(),
+}, t => [
+  index('title_report_words_report_idx').on(t.reportId, t.createdAt, t.id),
+  uniqueIndex('title_report_words_seerr_unique').on(t.reportId, t.seerrCommentId).where(sql`${t.seerrCommentId} is not null`),
+  check('title_report_words_body', sql`char_length(${t.body}) between 1 and 2000 and btrim(${t.body}) <> ''`),
+]);
 
 /** Shows whose seasons ask for themselves: every new one (`new`), or the next one as someone gets near it (`auto`). */
 export const requestFollows = pgTable(
@@ -1879,6 +1945,8 @@ export const syncedMessages = pgTable('synced_messages', {
   number: bigint('number', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
   roomId: uuid('room_id').notNull(),
   senderId: uuid('sender_id').references(() => users.id, { onDelete: 'set null' }),
+  /** Said in the party of a shared link, whose id is the room then. These are deleted once the link is over. */
+  viewerId: uuid('viewer_id').references((): AnyPgColumn => shareViewers.id, { onDelete: 'cascade' }),
   kind: text('kind').$type<'message' | 'reaction'>().notNull(),
   body: text('body').notNull(),
   target: bigint('target', { mode: 'number' }).references((): AnyPgColumn => syncedMessages.number, { onDelete: 'set null' }),
@@ -1891,6 +1959,7 @@ export const syncedMessages = pgTable('synced_messages', {
 }, t => [
   index('synced_messages_room_idx').on(t.roomId, t.number),
   index('synced_messages_sender_idx').on(t.senderId),
+  index('synced_messages_viewer_idx').on(t.viewerId).where(sql`${t.viewerId} is not null`),
   index('synced_messages_target_idx').on(t.target).where(sql`${t.target} is not null`),
   check('synced_messages_kind_check', sql`${t.kind} in ('message','reaction')`),
 ]);
@@ -2083,6 +2152,8 @@ export const shareViewers = pgTable('share_viewers',{
  /** Who opened it, as far as they say so. Someone signed in to this Coast is known by their account. */
  userId:uuid('user_id').references(()=>users.id,{onDelete:'set null'}),name:text('name'),picture:text('picture'),
  comingAt:timestamp('coming_at',{withTimezone:true}),hereAt:timestamp('here_at',{withTimezone:true}),
+ /** The host took them out of the party, for good. */
+ removedAt:timestamp('removed_at',{withTimezone:true}),
  /** What they thought of it, sent once. */
  stars:real('stars'),felt:text('felt'),words:text('words'),answeredAt:timestamp('answered_at',{withTimezone:true}),
 },t=>[index('share_viewers_active_idx').on(t.lastSeenAt),uniqueIndex('share_viewers_fingerprint_idx').on(t.shareId,t.fingerprint)]);
@@ -2179,6 +2250,16 @@ export const userTasteScores=pgTable('user_taste_scores',{
  score:real('score'),confidence:real('confidence').notNull(),revision:text('revision').notNull(),
  breakdown:jsonb('breakdown').$type<ReturnType<typeof import('#lib/social/taste-profile.js').scoreTaste>>().notNull(),updatedAt:updatedAt(),
 },t=>[primaryKey({columns:[t.userId,t.workId]}),index('user_taste_scores_rank_idx').on(t.userId,t.score,t.workId)]);
+
+/** What someone says about their own taste: love, like, dislike or hate for a genre, a theme, a studio or a person. Only they see it. */
+export const tasteStatements=pgTable('taste_statements',{
+ userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),trait:text('trait').notNull(),name:text('name').notNull(),
+ how:smallint('how').notNull(),/** Their ratings say otherwise, they were asked, and it is still true. */sure:boolean('sure').notNull().default(false),updatedAt:updatedAt(),
+},t=>[primaryKey({columns:[t.userId,t.trait]}),check('taste_statements_how',sql`${t.how} in (-2,-1,1,2)`)]);
+/** Titles someone does not want suggested. It says nothing about their taste. */
+export const notInterested=pgTable('not_interested',{
+ userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),createdAt:createdAt(),
+},t=>[primaryKey({columns:[t.userId,t.workId]}),index('not_interested_work_idx').on(t.workId)]);
 
 export const serverStreamScans=pgTable('server_stream_scans',{
  instanceId:uuid('instance_id').primaryKey().references(()=>providerInstances.id,{onDelete:'cascade'}),

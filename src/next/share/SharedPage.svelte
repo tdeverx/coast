@@ -6,15 +6,18 @@
   import { onMount, untrack } from 'svelte';
   import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
-  import { Avatar, Button, Caption, Edge, Frame, Hero, Page, Pill, Reel, Stage, lasts, screen, softer, theme, watchDevice, type Featured, type NoteContent } from 'coastal';
+  import { Avatar, Button, Caption, Edge, Frame, Hero, Page, Pill, Reel, Side, Stage, lasts, screen, softer, theme, watchDevice, type Featured, type NoteContent } from 'coastal';
+  import type { Beside } from 'coastal/studio';
   import type { VideoCrop } from '#lib/playback/crop.js';
   import type { MediaInsights } from '#lib/media/details.js';
   import { reader } from '#lib/reading/client.svelte.js';
   import { actionFeedback } from '#lib/ui/action-feedback.svelte.js';
   import { partOf } from '../card/film';
+  import Asking from '../Asking.svelte';
   import Lost from '../Lost.svelte';
   import { told } from '../notes/told';
   import { softerOf } from '../pictures';
+  import Tells from '../player/Beside.svelte';
   import { Playback } from '../player/playback.svelte';
   import { Talk } from '../player/talk.svelte';
   import Whole from '../player/Whole.svelte';
@@ -39,12 +42,13 @@
   // What opens it stands in the address only until it was read. Loaded again before it was opened, it must not fall back to another link this browser once had.
   const said = new URLSearchParams(location.hash.slice(1)), token = said.get('invite') ?? undefined, me = page.data.user, own = page.url.searchParams.get('id') ?? undefined;
   const missing = !token && (said.has('invite') || location.hash === '#invitation');
-  const playback = new Playback(), talk = new Talk(() => undefined), reading = new Reading(() => 'middle');
+  const playback = new Playback(), reading = new Reading(() => 'middle');
   const link = new SharedLink({ token, id: own, me: me ? { art: me.settings.profile?.avatar ?? undefined } : undefined }, {
     play: (work) => playback.media(work, { fromStart: true }),
     own: (work) => { leaveSent(work); location.replace(`/media/${work}`); },
     claimed: () => replaceState(location.pathname + location.search, page.state),
   });
+  const talk = new Talk(link.place);
   onMount(() => {
     if (said.has('invite')) replaceState(`${location.pathname}${location.search}#invitation`, page.state);
     return link.begin(missing);
@@ -115,6 +119,8 @@
   let joins = $state(true);
   const begins = $derived<NoteContent[]>(joins && up && party && !link.open && !link.host && link.coming && link.starts && card ? [{ id: 'begins', title: link.runs ? `${sender?.name ?? 'The host'} has started` : link.here ? 'Everyone is ready' : 'It’s time', line: callOf(card), faces: link.people.filter((one) => !one.you), actions: [{ text: 'Join', tone: 'success', run: play }] }] : []);
   $effect(() => { document.title = card ? `${callOf(card)} · Coast` : 'Coast'; });
+  /** The subtitles of what plays, while someone sets them. */
+  let says = $state.raw<Beside>();
   let saying = $state.raw<NoteContent>(), stands = $state(0);
 </script>
 
@@ -130,15 +136,15 @@
 {/snippet}
 {#snippet content()}{#if link.ready && card?.kind === 'movie'}<Sheet fill={titled(card.id, yours)} />{:else}<Page {hero} />{/if}{/snippet}
 
-{#snippet film()}<Whole {playback} {talk} part="stage" under={saying ? stands : 0} />{/snippet}
+{#snippet film()}<Whole {playback} {talk} part="stage" covered={!!says && screen.narrow} beside={!!says && !screen.narrow} under={saying ? stands : 0} />{/snippet}
 {#snippet book()}<Book {reading} />{/snippet}
 {#snippet end()}<Stage art={card && (card.backdrop ?? coverOf(card))} label="How was it?" open={link.asks} onclose={link.leave} ongone={() => (ends = false)}>{#if card}<LinkEnd {link} onplay={play} />{/if}</Stage>{/snippet}
-{#snippet side()}{#if link.card && link.shared}<LinkSide {link} shown={up} {does} onplay={play} onsign={me ? undefined : sign} />{/if}{/snippet}
-{#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!saying && !playback.controls} {stands} art={saying?.art} /><Edge at="right" shade shown={up && link.open} />{/snippet}
+{#snippet side()}{#if link.card && link.shared}<LinkSide {link} shown={up} {does} onplay={play} onsign={me ? undefined : sign} />{/if}<Tells {playback} onbeside={(beside) => (says = beside)} />{#if playback.there}<Side label="Subtitles" open={!!says} onclose={says && screen.narrow ? says.gone : undefined} page={says} deeper={says?.further} preview={says?.preview} back={says?.further?.back ?? says?.gone}>{#snippet children()}{/snippet}</Side>{/if}<Asking />{/snippet}
+{#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!saying && !playback.controls} {stands} art={saying?.art} /><Edge at="right" shade shown={!!says || (up && link.open)} />{/snippet}
 {#snippet pill()}{#if link.card && link.shared}<Pill notes={arrived} onleave={() => (news = false)} label={link.open ? 'Close' : sender ? `From ${sender.name}` : 'About this link'} pressed={link.open} onclick={() => { news = false; link.open = !link.open; }} shown={up}>
   {#if link.open}<Button bare material="none" icon="close" label="Close" />{:else if sender}<Avatar {...sender} />{:else}<Button bare material="none" icon="link" label="About this link" />{/if}
 </Pill>{/if}{/snippet}
-{#snippet held()}<Whole {playback} {reading} {talk} part="pill" />{/snippet}
+{#snippet held()}<Whole {playback} {reading} {talk} you={link.people.find((one) => one.you) ?? link.you} part="pill" covered={!!says && screen.narrow} beside={!!says && !screen.narrow} aside={!!says || (up && link.open)} above={!over && saying ? stands : 0} shown={!link.asks} />{/snippet}
 {#snippet toast()}<Caption notes={[...begins, ...notes]} above={reading.open ? reading.hands.high : playback.stands} aside={link.open && !screen.narrow} waits={playback.hands.shows} onleave={(one) => { if (one.id === 'begins') joins = false; else leave(one); }} bind:saying bind:stands />{/snippet}
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}

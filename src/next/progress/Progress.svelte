@@ -4,10 +4,12 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { page } from '$app/state';
   import { Button, Empty, Section, Segmented, Waiting } from 'coastal';
   import type { ProgressExperimentContent } from '#lib/progress-experiment.js';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import type { Known } from '../card/known.svelte';
+  import { canOf } from '../card/menu/can';
   import Title from '../card/Title.svelte';
   import { Row } from '../rows.svelte';
   import { shownOf } from '../titles';
@@ -30,7 +32,7 @@
     onfilled?: (filled: boolean) => void;
   } = $props();
   const personal = new Parts();
-  const views = $derived(viewsOf(!!username, filter.type));
+  const views = $derived(viewsOf(!!username, filter.type, !!username || canOf(page.data).keep));
   const parts = $derived(username ? personal : partsFor(who, filter.type));
   const filtered = $derived(!!onclear && (filter.here || filter.type !== 'all'));
   const shown = $derived(keyOf(parts.view, filter));

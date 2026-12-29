@@ -1,5 +1,5 @@
 // A title as Coast's server gives it, turned into what a card and the hero show. No looks in here.
-import type { Face, Featured } from 'coastal';
+import type { Face, Fact, Featured } from 'coastal';
 import { isWide, picturesOf } from './pictures';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { Thing } from './card/menu/catalogue-offers';
@@ -75,10 +75,11 @@ export function shownOf(item: ShelfItem, episode = false): Shown {
 }
 
 const kinds: Record<string, string> = { movie: 'Movie', show: 'Show', collection: 'Collection' };
-/** What the hero shows of it. Only what there is. */
-export const heroOf = (item: MediaView, more: Pick<Featured, 'note' | 'trailer'> = {}): Featured => ({
+export const genreHref = (name: string) => `/genres/${encodeURIComponent(name)}`;
+/** What the hero shows of it. Only what there is. `leads`: what it is and its genres go to their own pages, for whoever may open those. */
+export const heroOf = (item: MediaView, more: Pick<Featured, 'note' | 'trailer'> = {}, leads = false): Featured => ({
   id: item.id, name: nameOf(item), logo: item.logo ?? undefined, art: picturesOf(item, true, 'whole'), story: item.overview ?? undefined,
-  facts: [kinds[item.kind] ?? '', item.year ? String(item.year) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : '', item.certification ?? '', ...(item.genres ?? [])].filter(Boolean),
+  facts: [leads && (item.kind === 'movie' || item.kind === 'show') ? { label: kinds[item.kind]!, href: `/discover?kind=${item.kind}` } : kinds[item.kind] ?? '', item.year ? String(item.year) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : '', item.certification ?? '', ...(item.genres ?? []).map((name): string | Fact => (leads ? { label: name, href: genreHref(name) } : name))].filter(Boolean),
   ...more,
 });
 

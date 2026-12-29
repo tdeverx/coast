@@ -15,13 +15,14 @@ One thing to look at and set up: it stands in the middle of the room that is lef
 | `ground` | `Ground` | `startGround` | What it stands on: that picture, or a pattern, the dots of a canvas or nothing in its place. `Background` is how someone picks it. |
 | `full` | `boolean` | `false` | As high as the screen, for when nothing comes under it. Without this the page goes on below, and it lets on that there is more. |
 | `fill` | `boolean` | `false` | The thing takes all of it, from edge to edge and under the side too, like a canvas. It says itself what stands where, and the page scrolls when it is higher than the screen. |
+| `low` | `boolean` | `false` | The thing stands at the foot, where it is when it is used, like subtitles. |
 | `wide` | `boolean` | `false` | The thing is a line, and gets the width of one. |
 | `width` | `number` |  | This many px wide instead, or as wide as there is room. |
 | `options` | `Snippet<[id: string]>` |  | What it can be set to: `Cells`, in groups. Hears for which `id`, since those of the one before are in sight until they have gone. |
 | `words` | `Snippet` |  | What there is to say about it, along the foot. |
 | `docs` | `Snippet` |  | What is written about it, as long as it needs to be: one `Stack`. It gets a segment on top of the options, to swap between it and the thing. |
 | `reading` | `boolean` | `$bindable(false)` | The docs are in the place of the thing. |
-| `children` | `Snippet<[small: boolean]>` | required | The thing itself, and only one. Hears whether it stands above its options. |
+| `children` | `Snippet<[small: boolean, moves: (lies: Lies) => void]>` | required | The thing itself, and only one. Hears whether it stands above its options. A canvas that moves, like a `Flow`, says where it lies with `moves`, so what it stands on goes along, and draws its dots itself. |
 
 <!-- /options -->
 
@@ -48,6 +49,7 @@ For anything someone sets up while they look at it: a card and what stands on it
 - `docs` puts a segment on top of the options, Preview or Docs, and what is written takes the place of the thing. Leave it out when there is nothing to read, and there is no segment. Where the side covers the page the docs stand in the side, under that segment.
 - With other `options`, or none, only the side changes. `id` says when it is about something else.
 - `full` for a page of its own. Without it, put it in the `hero` of a [Page](Page.md), with sections under it.
-- `fill` hands the whole of it to the thing, also what is under the side. That is for a canvas, like a [Flow](Flow.md), which keeps what it is about in sight itself.
+- `fill` hands the whole of it to the thing, also what is under the side. That is for a canvas, like a [Flow](Flow.md), which keeps what it is about in sight itself. Its second word, `moves`, is for the `onmove` of a `Flow`, so a pattern goes along with it. The `Flow` draws its own dots, so give it `dots={ground.on === 'dots'}`.
+- Something that is drawn by a renderer of its own, like a thing in 3D, stands in a [Stand](Stand.md) there. It makes room for the side, and can leave for the whole screen.
 - What it stands on is its `ground`: its picture (`art`), a pattern, the dots of a canvas, or nothing. [Background](Background.md) is how people pick that, so put it with the options and nobody makes another. Glass shows little on black.
 - The thing is alive, so give it what it answers with everywhere else, like the `action` and `menu` of a [Card](Card.md). What someone does with it there stays there.

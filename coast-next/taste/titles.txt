@@ -1,0 +1,99 @@
+# Real movies, so a made-up person's taste can be checked against something everyone knows. Written by hand, not from anybody's library.
+# name|year|genres|tags|studio|director
+Spirited Away|2001|Animation,Family,Fantasy|anime,witch,magic,coming of age|Studio Ghibli|Hayao Miyazaki
+My Neighbor Totoro|1988|Animation,Family,Fantasy|anime,friendship,countryside,sibling relationship|Studio Ghibli|Hayao Miyazaki
+Princess Mononoke|1997|Animation,Adventure,Fantasy|anime,nature,war,monster|Studio Ghibli|Hayao Miyazaki
+Howl's Moving Castle|2004|Animation,Fantasy,Adventure|anime,witch,magic,romance|Studio Ghibli|Hayao Miyazaki
+Kiki's Delivery Service|1989|Animation,Family,Fantasy|anime,witch,magic,coming of age|Studio Ghibli|Hayao Miyazaki
+Castle in the Sky|1986|Animation,Adventure,Fantasy|anime,magic,friendship|Studio Ghibli|Hayao Miyazaki
+Grave of the Fireflies|1988|Animation,Drama,War|anime,world war ii,sibling relationship,grief|Studio Ghibli|Isao Takahata
+Ponyo|2008|Animation,Family,Fantasy|anime,sea,friendship,magic|Studio Ghibli|Hayao Miyazaki
+The Boy and the Heron|2023|Animation,Fantasy,Drama|anime,grief,magic,world war ii|Studio Ghibli|Hayao Miyazaki
+Akira|1988|Animation,Science Fiction,Action|anime,cyberpunk,dystopia,super power|TMS|Katsuhiro Otomo
+Ghost in the Shell|1995|Animation,Science Fiction,Action|anime,cyberpunk,artificial intelligence,detective|Production I.G|Mamoru Oshii
+Your Name|2016|Animation,Romance,Drama|anime,romance,high school,time travel|CoMix Wave|Makoto Shinkai
+Weathering with You|2019|Animation,Romance,Drama|anime,romance,high school,big city|CoMix Wave|Makoto Shinkai
+Suzume|2022|Animation,Adventure,Drama|anime,road trip,high school,grief|CoMix Wave|Makoto Shinkai
+Perfect Blue|1997|Animation,Thriller,Horror|anime,psychological,murder,fame|Madhouse|Satoshi Kon
+A Silent Voice|2016|Animation,Drama,Romance|anime,high school,bullying,friendship|Kyoto Animation|Naoko Yamada
+Jujutsu Kaisen 0|2021|Animation,Action,Fantasy|anime,super power,curse,high school|MAPPA|Sunghoo Park
+Demon Slayer: Mugen Train|2020|Animation,Action,Fantasy|anime,demon,sword,supernatural|Ufotable|Haruo Sotozaki
+Dragon Ball Super: Broly|2018|Animation,Action,Fantasy|anime,super power,martial arts,alien|Toei Animation|Tatsuya Nagamine
+One Piece Film: Red|2022|Animation,Action,Adventure|anime,pirate,singing,super power|Toei Animation|Goro Taniguchi
+Toy Story|1995|Animation,Family,Comedy|toys,friendship,pixar|Pixar|John Lasseter
+Inside Out|2015|Animation,Family,Comedy|coming of age,family,pixar|Pixar|Pete Docter
+Coco|2017|Animation,Family,Fantasy|music,family,pixar|Pixar|Lee Unkrich
+WALL-E|2008|Animation,Family,Science Fiction|robot,space,dystopia,pixar|Pixar|Andrew Stanton
+Up|2009|Animation,Family,Comedy|friendship,grief,dog,pixar|Pixar|Pete Docter
+Shrek|2001|Animation,Family,Comedy|fairy tale,magic,romance|DreamWorks|Andrew Adamson
+How to Train Your Dragon|2010|Animation,Family,Fantasy|dragon,friendship,coming of age|DreamWorks|Dean DeBlois
+Paddington 2|2017|Family,Comedy|friendship,family,big city|StudioCanal|Paul King
+Knives Out|2019|Comedy,Crime,Mystery|murder mystery,detective,family|T-Street|Rian Johnson
+Glass Onion|2022|Comedy,Crime,Mystery|murder mystery,detective,island|T-Street|Rian Johnson
+Se7en|1995|Crime,Mystery,Thriller|serial killer,detective,murder|New Line|David Fincher
+Zodiac|2007|Crime,Drama,Mystery|serial killer,detective,based on true story|Paramount|David Fincher
+Gone Girl|2014|Mystery,Thriller,Drama|murder,psychological,marriage|20th Century Studios|David Fincher
+Prisoners|2013|Drama,Thriller,Crime|kidnapping,detective,family|Alcon|Denis Villeneuve
+Heat|1995|Crime,Drama,Action|heist,police,big city|Warner Bros.|Michael Mann
+The Departed|2006|Crime,Drama,Thriller|gangster,police,betrayal|Warner Bros.|Martin Scorsese
+Goodfellas|1990|Crime,Drama|gangster,based on true story,betrayal|Warner Bros.|Martin Scorsese
+Arrival|2016|Science Fiction,Drama,Mystery|alien,time travel,grief|FilmNation|Denis Villeneuve
+Blade Runner 2049|2017|Science Fiction,Drama|cyberpunk,artificial intelligence,dystopia|Alcon|Denis Villeneuve
+Dune|2021|Science Fiction,Adventure|space,desert,politics|Legendary|Denis Villeneuve
+Dune: Part Two|2024|Science Fiction,Adventure|space,desert,war,politics|Legendary|Denis Villeneuve
+Interstellar|2014|Science Fiction,Drama,Adventure|space,time travel,family|Legendary|Christopher Nolan
+Inception|2010|Science Fiction,Action,Adventure|dreams,heist,psychological|Legendary|Christopher Nolan
+Oppenheimer|2023|Drama,History|world war ii,biography,politics|Syncopy|Christopher Nolan
+The Martian|2015|Science Fiction,Drama,Adventure|space,survival,astronaut|20th Century Studios|Ridley Scott
+Alien|1979|Science Fiction,Horror|alien,space,survival,monster|20th Century Studios|Ridley Scott
+Ex Machina|2015|Science Fiction,Drama,Thriller|artificial intelligence,robot,psychological|A24|Alex Garland
+The Matrix|1999|Science Fiction,Action|artificial intelligence,dystopia,martial arts|Warner Bros.|Lana Wachowski
+Mad Max: Fury Road|2015|Science Fiction,Action,Adventure|post-apocalyptic,desert,chase|Warner Bros.|George Miller
+Hereditary|2018|Horror,Mystery,Drama|cult,grief,family,supernatural|A24|Ari Aster
+Midsommar|2019|Horror,Drama,Mystery|cult,grief,small town|A24|Ari Aster
+The Witch|2015|Horror,Drama,Mystery|witch,family,historical|A24|Robert Eggers
+The Lighthouse|2019|Horror,Drama,Mystery|sea,psychological,historical|A24|Robert Eggers
+Talk to Me|2022|Horror,Thriller|supernatural,grief,teenager|A24|Danny Philippou
+X|2022|Horror,Thriller|slasher,farm,filmmaking|A24|Ti West
+Saw|2004|Horror,Mystery,Crime|torture,gore,serial killer|Lionsgate|James Wan
+Saw II|2005|Horror,Crime,Thriller|torture,gore,serial killer|Lionsgate|Darren Lynn Bousman
+Halloween|1978|Horror,Thriller|slasher,halloween,small town|Compass|John Carpenter
+Scream|1996|Horror,Mystery,Crime|slasher,high school,murder mystery|Dimension|Wes Craven
+The Conjuring|2013|Horror,Thriller,Mystery|supernatural,demon,based on true story|New Line|James Wan
+Insidious|2010|Horror,Thriller|supernatural,demon,family|Blumhouse|James Wan
+Get Out|2017|Horror,Mystery,Thriller|racism,psychological,family|Blumhouse|Jordan Peele
+Us|2019|Horror,Mystery,Thriller|psychological,family,beach|Monkeypaw|Jordan Peele
+Nope|2022|Horror,Science Fiction,Mystery|alien,filmmaking,sibling relationship|Monkeypaw|Jordan Peele
+A Quiet Place|2018|Horror,Science Fiction,Drama|alien,family,survival,monster|Paramount|John Krasinski
+Iron Man|2008|Action,Science Fiction,Adventure|superhero,marvel cinematic universe (mcu)|Marvel Studios|Jon Favreau
+The Avengers|2012|Action,Science Fiction,Adventure|superhero,alien,marvel cinematic universe (mcu)|Marvel Studios|Joss Whedon
+Black Panther|2018|Action,Science Fiction,Adventure|superhero,royalty,marvel cinematic universe (mcu)|Marvel Studios|Ryan Coogler
+Thor: Ragnarok|2017|Action,Science Fiction,Comedy|superhero,space,marvel cinematic universe (mcu)|Marvel Studios|Taika Waititi
+Guardians of the Galaxy|2014|Action,Science Fiction,Adventure|superhero,space,marvel cinematic universe (mcu)|Marvel Studios|James Gunn
+The Dark Knight|2008|Action,Crime,Drama|superhero,vigilante,big city|Legendary|Christopher Nolan
+Batman Begins|2005|Action,Crime,Drama|superhero,vigilante,big city|Legendary|Christopher Nolan
+The Batman|2022|Crime,Mystery,Thriller|superhero,detective,serial killer|DC|Matt Reeves
+Spider-Man: Into the Spider-Verse|2018|Animation,Action,Adventure|superhero,coming of age,big city|Sony Pictures Animation|Bob Persichetti
+Suicide Squad|2016|Action,Adventure,Fantasy|superhero,villain,mercenary|DC|David Ayer
+Morbius|2022|Action,Science Fiction,Fantasy|superhero,vampire,villain|Columbia|Daniel Espinosa
+John Wick|2014|Action,Thriller|revenge,assassin,dog|Thunder Road|Chad Stahelski
+Top Gun: Maverick|2022|Action,Drama|military,friendship|Paramount|Joseph Kosinski
+1917|2019|War,Drama,Action|war,survival,friendship|DreamWorks|Sam Mendes
+Saving Private Ryan|1998|War,Drama,History|world war ii,war,military|DreamWorks|Steven Spielberg
+When Harry Met Sally...|1989|Comedy,Romance,Drama|romance,friendship,big city|Castle Rock|Rob Reiner
+Notting Hill|1999|Comedy,Romance,Drama|romance,fame,big city|Working Title|Roger Michell
+Crazy Rich Asians|2018|Comedy,Romance,Drama|romance,family,wedding|Warner Bros.|Jon M. Chu
+Pride & Prejudice|2005|Drama,Romance|romance,historical,family|Working Title|Joe Wright
+Little Women|2019|Drama,Romance,History|romance,historical,sibling relationship,coming of age|Columbia|Greta Gerwig
+Lady Bird|2017|Drama,Comedy|coming of age,high school,family|A24|Greta Gerwig
+Barbie|2023|Comedy,Adventure,Fantasy|toys,female protagonist,satire|Warner Bros.|Greta Gerwig
+La La Land|2016|Comedy,Drama,Romance|romance,musical,fame|Summit|Damien Chazelle
+Whiplash|2014|Drama,Music|music,fame,psychological|Blumhouse|Damien Chazelle
+The Greatest Showman|2017|Drama,Music|musical,family,fame|20th Century Studios|Michael Gracey
+Moonlight|2016|Drama|coming of age,romance,family|A24|Barry Jenkins
+Past Lives|2023|Drama,Romance|romance,marriage,big city|A24|Celine Song
+Everything Everywhere All at Once|2022|Science Fiction,Action,Comedy|family,martial arts,absurd|A24|Daniel Kwan
+Parasite|2019|Comedy,Thriller,Drama|family,satire,murder|Barunson|Bong Joon-ho
+The Grand Budapest Hotel|2014|Comedy,Drama|hotel,friendship,absurd|Fox Searchlight|Wes Anderson
+Superbad|2007|Comedy|high school,friendship,teenager|Columbia|Greg Mottola
+Bridesmaids|2011|Comedy,Romance|wedding,friendship,romance|Universal|Paul Feig

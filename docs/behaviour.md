@@ -63,6 +63,25 @@ Both go through the same queue, quota and automations as any other request. A sh
 
 Whoever asks can say that a title may go once it is watched, for the seasons they pick and for the ones that ask by themselves. It is off until someone turns it on. Coast never removes anything itself: once everyone who asked for it has watched it, admins who answer requests get one note that it can be removed, looked at every quarter of an hour. What someone had seen before they asked doesn't count, a season has to be watched in full with every episode out, and it waits while anybody else is in the middle of it, until they haven't gone on for 14 days.
 
+### What a home profile asks for
+
+A managed profile in a home on new Coast can ask for movies and shows within its age limit. Its request waits in Coast until the owner of the home says yes. Until then nothing is sent to Seerr, no automation sees it, and admins neither see it nor can answer it. The owner hears of it, finds it on top of their own sidebar, and can approve it, change the seasons or say no with a reason. After the yes it goes on like any other request, so an admin may still have to answer it. An owner who answers requests in Seerr says yes once. A season that asks by itself waits for the owner too, and the limit is looked at again at the yes and right before anything is sent. What a profile can see is in [homes.md](homes.md#what-a-managed-profile-sees-in-new-coast).
+
+### Something is wrong with a title
+
+Everyone with an account can report a problem with a movie, show, season, episode, book, comic, album, artist, song or game, from its menu under **Report a problem**, and with the flag in the full screen player. In the player the picture stops and the report keeps that moment, which can be moved 10 seconds back or 30 forward. In a party it plays on. Pressing what they noticed sends it, their own words are optional, and it can be undone for a few seconds.
+
+- Coast keeps every report. The very same problem told by a second person joins the first, which is what **Me too** does as well. Others who have it are only named to people who may see their activity. Everybody sees how many there are.
+- A report is told, being looked at, fixed, and good again, or can't be fixed, with a reason. When it is fixed everyone who has it is asked, and can watch from right before the moment. The first who says it is good closes it, and anybody who has it can still say it is wrong, which opens it again.
+- What is written in a report is read by everyone who has it and by those who look after it. Notes about it follow **Your reports** under Notifications, which starts with what was chosen for requests.
+- Admins who may see requests see the reports, and those who may change requests answer them. They stand under Now in Backstage, one row for each problem, the ones most people have first. Beside a report stand its file, subtitles, device and moment, the ways to fix it from there, and ready answers.
+- **Get another copy** is for movies, needs a Seerr account that may manage requests, and asks first. It deletes the movie's files for everyone and asks for it again. Coast refuses before anything is deleted while an older request for it is still open.
+- **Find other subtitles** puts the chosen ones in and tells everyone it is fixed.
+
+For movies and shows Coast also keeps an issue in Seerr in step, if Seerr knows the title and the person who told it has a Seerr account that may report. New words, fixed and open again go both ways. Being looked at, can't be fixed, the moment and who else has it are only in Coast; Seerr gets them as words, or as solved. Nobody gets a Seerr account because of a report. Issues that were made in Seerr itself don't come to Coast. An edited or deleted comment in Seerr doesn't change what Coast has.
+
+A managed home profile can't report yet. The classic interface shows the notes, but has no page for reports.
+
 ### A quota people earn
 
 The automation "Quota they earn" moves what someone may ask for in Seerr by one, once a week. It is off until an admin turns it on, and starts by only writing what it would do. Watched most of what they asked for gives one more, most of it left unwatched takes one away, anything in between changes nothing. The movie limit and the season limit both move by one, each stays between the floor and the ceiling of its step, and the number of days Seerr counts over never changes.

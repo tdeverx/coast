@@ -7,6 +7,7 @@ import { getDb } from '../db';
 import { withReadCancellation } from '../db/read-cancellation';
 import * as s from '../db/schema';
 import { enabledCategories } from '../experimental';
+import { homeLimit } from '../auth/home-limits.server';
 import { getFeatureConfig } from '../features';
 import { libraryGenres, libraryScreenSource } from './library';
 import { entryCards } from './lists';
@@ -34,14 +35,14 @@ const from = (userId: string, config: Config, where: SQL) => sql`from ${s.listIt
 
 /** One list and everything in it, with only what it takes to choose, to sort and to group. */
 export async function wholeList(userId: string, id: string, signal?: AbortSignal): Promise<ListAnswer> {
-  const list = await getListHeader(userId, id), config = await getFeatureConfig(userId);
+  const list = await getListHeader(userId, id), config = await getFeatureConfig(userId), limit = await homeLimit(userId, sql`${s.works.id}`);
   return withReadCancellation(signal, async () => {
     type Placed = Found & { work: string; kind: string; chapter: string | null };
     const rows = Array.from(await getDb().execute(sql`select ${s.listItems.id} as id,${s.works.id} as work,${s.works.kind} as kind,coalesce(${s.media.title},${s.games.title},${s.musicWorks.title},${s.readingWorks.title}) as name,
       coalesce(${s.media.year},extract(year from ${s.games.releaseDate})::int,${s.musicWorks.year},${s.readingWorks.publishedYear}) as year,coalesce(${minutes},round(${s.musicWorks.durationSeconds}/60)::int) as minutes,
       ${s.listItems.addedAt} as added,rated.value as stars,${seen(userId)} as seen,case when ${s.media.id} is null then ${away(userId)} else ${restOf} end as rest,${keptOf(userId, sql`${s.works.id}`)} as kept,case when ${s.media.id} is not null then ${libraryScreenSource(userId, 'all', true)} end as here,${s.listItems.chapter} as chapter,
       coalesce(case when ${s.media.id} is not null then ${libraryGenres(config)} end,${s.games.genres},${s.musicWorks.genres}) as genres
-      ${from(userId, config, eq(s.listItems.listId, id))} order by ${s.listItems.position},${s.listItems.addedAt},${s.listItems.id}`), (row) => row as Placed);
+      ${from(userId, config, and(eq(s.listItems.listId, id), limit)!)} order by ${s.listItems.position},${s.listItems.addedAt},${s.listItems.id}`), (row) => row as Placed);
     const { genres, at } = genresOf(rows);
     const titles = rows.map(({ work, kind, chapter, ...row }): ListEntry => ({ ...titleOf(row), work, kind, chapter: chapter ?? undefined, genres: at(row.genres) }));
     return { list: { ...headOf(list), many: titles.length, seen: titles.filter((one) => one.seen === 2).length, chapters: list.chapters }, titles, genres };
@@ -51,11 +52,11 @@ const headOf = ({ id, name, description, playlist, layout }: Pick<typeof s.lists
 
 /** Every list someone made with the start of each. One with nothing in it is there too. */
 export async function listRows(userId: string, signal?: AbortSignal): Promise<ListsAnswer> {
-  const config = await getFeatureConfig(userId);
+  const config = await getFeatureConfig(userId), limit = await homeLimit(userId, sql`${s.works.id}`);
   return withReadCancellation(signal, async () => {
     const db = getDb(), lists = await db.select().from(s.lists).where(eq(s.lists.userId, userId));
     const rows = await db.execute<{ list: string; many: number; seen: number; ids: string[] }>(sql`
-      with entries as (select ${s.listItems.listId} as list,${s.listItems.id} as id,${seen(userId)} as seen,row_number() over (partition by ${s.listItems.listId} order by ${s.listItems.position},${s.listItems.addedAt},${s.listItems.id}) as place ${from(userId, config, sql`true`)})
+      with entries as (select ${s.listItems.listId} as list,${s.listItems.id} as id,${seen(userId)} as seen,row_number() over (partition by ${s.listItems.listId} order by ${s.listItems.position},${s.listItems.addedAt},${s.listItems.id}) as place ${from(userId, config, limit ?? sql`true`)})
       select list,count(*)::int as many,count(*) filter (where seen=2)::int as seen,array_agg(id order by place) filter (where place<=${START}) as ids from entries group by list`);
     const by = new Map(Array.from(rows, (row) => [row.list, row]));
     return { lists: lists.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || a.id.localeCompare(b.id)).map((list) => { const { many = 0, seen = 0, ids = [] } = by.get(list.id) ?? {}; return { ...headOf(list), many, seen, ids }; }) };

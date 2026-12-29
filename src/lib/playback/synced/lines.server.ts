@@ -15,6 +15,8 @@ type Line = {
   held: PartyMessage[] | null;
   closed: PartyLineClosed | 'restart' | null;
   controller: ReadableStreamDefaultController<Uint8Array> | null;
+  /** It only carries what is said, as in the party of a shared link, whose page asks for the film itself. */
+  talk: boolean;
 };
 type Room = {
   lines: Set<Line>;
@@ -106,12 +108,12 @@ function ping() {
 }
 
 /** Take a place before reading the room, so nothing sent while it is read is missed. */
-export function reserveLine(userId: string, roomId: string): Line {
+export function reserveLine(userId: string, roomId: string, talk = false): Line {
   let room = state.rooms.get(roomId);
   if (room && [...room.lines].filter(line => line.userId === userId).length >= maxLinesPerPerson)
     throw new AppError(429, 'This party is open in too many tabs.', 'too_many_lines');
   if (!room) state.rooms.set(roomId, room = { lines: new Set(), timeline: null, item: null, seek: 0, newest: 0, unstored: new Set() });
-  const line: Line = { roomId, userId, openedAt: Date.now(), seenAt: Date.now(), held: [], closed: null, controller: null };
+  const line: Line = { roomId, userId, openedAt: Date.now(), seenAt: Date.now(), held: [], closed: null, controller: null, talk };
   room.lines.add(line);
   // The timer outlives the request that started it and must not keep that request's settings.
   state.ping ??= withoutRequestConfig(() => {
@@ -128,7 +130,7 @@ export function releaseLine(line: Line) {
 /** Turn a reserved place into the answer: what is on, the missed messages, then everything as it happens. */
 export function openLine(line: Line, missed: PartyMessages, signal?: AbortSignal): Response {
   const room = state.rooms.get(line.roomId);
-  if (line.closed || signal?.aborted || !room?.timeline || !room.item) {
+  if (line.closed || signal?.aborted || !room || !line.talk && (!room.timeline || !room.item)) {
     releaseLine(line);
     throw new AppError(409, 'This party changed while the line was opening. Try again.');
   }
@@ -136,8 +138,10 @@ export function openLine(line: Line, missed: PartyMessages, signal?: AbortSignal
     start(controller) {
       line.controller = controller;
       room.newest = Math.max(room.newest, missed.last);
-      write(line, 'item', { ...room.item, revision: room.timeline!.revision });
-      write(line, 'timeline', { ...room.timeline, serverTime: new Date().toISOString(), start: true });
+      if (!line.talk) {
+        write(line, 'item', { ...room.item, revision: room.timeline!.revision });
+        write(line, 'timeline', { ...room.timeline, serverTime: new Date().toISOString(), start: true });
+      }
       write(line, 'messages', missed, missed.last);
       const held = line.held ?? [];
       line.held = null;

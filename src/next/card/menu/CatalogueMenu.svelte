@@ -7,12 +7,15 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Button, Cell, Divider, Rating, written } from 'coastal';
+  import InMenu from '../../taste/InMenu.svelte';
   import Reactions from './Reactions.svelte';
   import { asker } from '../../ask.svelte';
   import { entryOf, making } from '../../lists/making.svelte';
   import { told } from '../../notes/told';
+  import { telling } from '../../reports/telling';
   import { plays } from '../../plays.svelte';
   import type { BadgeId } from '../badges';
+  import { canOf } from './can';
   import { Catalogue, type Done } from './catalogue.svelte';
   import type { Thing } from './catalogue-offers';
   import { readingSays, roundSays } from './catalogue-shape';
@@ -20,8 +23,10 @@
   import Opens from './Opens.svelte';
   import SeenBy from './SeenBy.svelte';
   import { wordsOf } from './said';
-  let { thing, entry, onpick, children }: {
+  let { thing, match, entry, onpick, children }: {
     thing: Thing;
+    /** How well it fits someone's taste, once that is known. */
+    match?: number;
     /** It stands in a list someone ordered themselves, so it can be moved and taken out there. */
     entry?: { first?: boolean; last?: boolean; onmove: (by: -1 | 1) => void; onremove: () => void };
     /** Starts picking several, with this one. Only where the cards round it can be picked too. */
@@ -40,6 +45,9 @@
   const game = $derived(kind === 'game'), reads = $derived(kind === 'book' || kind === 'comic');
   const now = $derived(it.now), can = $derived(it.can), round = $derived(now.rounds.find(({ id }) => id === now.round));
 
+  const about = $derived(thing.workId ? { id: thing.workId, name: thing.name, kind: thing.kind } : undefined), suggest = $derived(canOf(page.data).suggest);
+  /** Not a whole artist or a series of comics, which have nothing of their own to be wrong. */
+  const reports = $derived(!!thing.workId && kind !== 'artist' && kind !== 'volume' && canOf(page.data).report);
   let ask = $state.raw<Wonder>();
   const open = (what: Wonder) => { ask = what; };
   const day = (date?: Date) => date && written(date, { day: 'numeric', month: 'short' });
@@ -166,6 +174,7 @@
 <!-- Behind the badges. -->
 {#snippet stars()}<Cell only label="Your rating"><Rating value={now.rating ?? 0} disabled={it.busy} onchange={(rating) => run(it.rate(rating))} /></Cell>{/snippet}
 {#snippet rated()}<Opens onopen={it.open} onclose={it.stop} />{@render stars()}{/snippet}
+{#snippet fits()}<Opens onopen={it.open} onclose={it.stop} />{#if about}<InMenu {about} {match} only />{/if}{@render stars()}{/snippet}
 {#snippet kept()}<Opens onopen={it.open} onclose={it.stop} /><Cell icon="bookmark" label="Keep for later" pressed={now.saved} disabled={it.busy} onclick={() => run(it.save())} />{#if can.lists}<Cell icon="list" label="Lists" menu={lists} />{/if}{/snippet}
 {#snippet far()}<Opens onopen={it.open} onclose={it.stop} />{@render starts()}{@render tracking()}{/snippet}
 
@@ -188,6 +197,7 @@
     {#if can.again || can.endAgain}<Cell icon="replay" label={can.endAgain ? say.again : say.start} value={now.again ? `Since ${day(now.again)}` : undefined} menu={agains} />{/if}
     {#if can.react}<Cell icon="smile" label="Reaction" value={now.reaction} menu={reactions} />{/if}
     <Cell icon="sliders" label="Manage" menu={manage} />
+    {#if about && suggest}<InMenu {about} {match} />{/if}
     {#if can.keep}
       <Divider />
       <Cell only label="Keep">
@@ -197,8 +207,9 @@
         {#if can.background}<Button bare material="none" icon="image" label="Set as profile background" pressed={it.behind} whenOn={{ icon: 'check', label: 'Your profile background' }} disabled={it.busy} onclick={() => run(it.background())} />{/if}
       </Cell>
     {/if}
-    {#if can.link || can.recommend || can.plan || can.admin}<Divider />{/if}
+    {#if can.link || can.recommend || can.plan || reports || can.admin}<Divider />{/if}
     {#if can.link || can.recommend || can.plan}<Cell icon="share" label="Share" menu={share} />{/if}
+    {#if reports}<Cell icon="flag" label="Report a problem" opens onclick={() => telling.open(thing.workId!)} />{/if}
     {#if can.admin && (it.refreshes || can.metadata || can.taste)}<Cell icon="shield" label="Admin" menu={admin} />{/if}
   {/if}
 {/snippet}
@@ -216,5 +227,5 @@
 {/snippet}
 
 {#snippet seenBy()}{#if thing.workId}<SeenBy id={thing.workId} {kind} />{/if}{#if can.recommend}<Divider /><Cell icon="user" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}{/snippet}
-{@render children(can.use ? menu : undefined, can.use && kind !== 'volume' && thing.workId ? { rating: rated, saved: kept, friends: seenBy, page: far, trophies: far, nearly: far, playing: far, repeat: far, unheard: far } : {}, undefined, undefined, it, can.recommend ? () => open('recommend') : undefined)}
+{@render children(can.use ? menu : undefined, can.use && kind !== 'volume' && thing.workId ? { rating: rated, match: fits, saved: kept, friends: seenBy, page: far, trophies: far, nearly: far, playing: far, repeat: far, unheard: far } : {}, undefined, undefined, it, can.recommend ? () => open('recommend') : undefined)}
 {#if ask}<CatalogueAsk {it} {ask} onclose={() => { ask = undefined; }} />{/if}

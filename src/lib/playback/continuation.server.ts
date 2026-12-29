@@ -56,3 +56,32 @@ export async function playbackContinuation(userId:string,item:MediaView,sequence
   }
   return candidate;
 }
+
+/** How many of what came before and of what comes after stand in the queue. */
+const QUEUE_BEFORE=20,QUEUE_AFTER=130;
+/** Everything that comes one after the other round what plays: the list or the collection it plays from, or the episodes of its show. Nothing is left out for being seen, and nothing that has not aired yet is in it. */
+export async function playbackQueue(userId:string,item:MediaView,sequence?:SequenceContext|null):Promise<MediaView[]> {
+  if(sequence){
+    const entries=(await sequenceEntries(userId,sequence)).filter(entry=>!entry.dropped||entry.entryId===sequence.entryId);
+    const at=entries.findIndex(entry=>entry.entryId===sequence.entryId&&entry.mediaId===item.id);
+    if(at<0)return [item];
+    const near=entries.slice(Math.max(0,at-QUEUE_BEFORE),at+1+QUEUE_AFTER),views=new Map((await mediaViewsForIds(userId,near.map(entry=>entry.mediaId))).map(view=>[view.id,view]));
+    return near.flatMap(entry=>{const view=views.get(entry.mediaId);return view?[applySequenceEntry(view,entry,sequence)]:[];});
+  }
+  if(item.kind!=='episode'||!item.showId||!item.seasonNumber)return [item];
+  const config=await getFeatureConfig(userId),aired=episodeHasAiredForProgress(sql`e.media_id`,config.metadataSource,{releaseDate:sql`e.release_date`,showId:sql`e.show_id`});
+  const rows=await getDb().execute<{id:string}>(sql`
+    with others as (
+      select candidate.media_id,candidate.show_id,candidate.season_number,candidate.episode_number,m.release_date,
+        (candidate.season_number,candidate.episode_number)<(playing.season_number,playing.episode_number) as before
+      from episodes playing join episodes candidate on candidate.show_id=playing.show_id and not candidate.is_special and candidate.season_number>0 and candidate.media_id<>playing.media_id
+      join media m on m.id=candidate.media_id and not m.catalogue_excluded
+      where playing.media_id=${item.id} and not playing.is_special
+        and not exists(select 1 from tracking_state t where t.user_id=${userId} and t.media_id=candidate.media_id and t.dropped)
+    ), near as (
+      (select * from others where before order by season_number desc,episode_number desc,media_id desc limit ${QUEUE_BEFORE})
+      union all (select * from others where not before order by season_number,episode_number,media_id limit ${QUEUE_AFTER})
+    ) select e.media_id as id from near e where ${aired} order by e.season_number,e.episode_number,e.media_id`);
+  const views=await mediaViewsForIds(userId,[...Array.from(rows,({id})=>id),item.id]);
+  return views.sort((one,other)=>(one.seasonNumber??0)-(other.seasonNumber??0)||(one.episodeNumber??0)-(other.episodeNumber??0));
+}

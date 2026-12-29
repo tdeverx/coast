@@ -187,7 +187,7 @@ export class History {
     const { signal } = this.#going;
     this.busy = true; this.#tried = Date.now();
     try {
-      const [result, friends] = await Promise.all([this.#page(), this.#asking > 0 ? api<FriendEntry[]>('social/friends?state=pending', undefined, 'GET', { signal }) : []]);
+      const [result, friends] = await Promise.all([this.#page(), this.#asking > 0 ? api<FriendEntry[]>('social/friends?state=pending&home=true', undefined, 'GET', { signal }) : []]);
       if (signal.aborted) return;
       const from = this.#from, known = new Set([...this.#entries.map(({ id }) => id), ...this.#asks.map(({ id }) => id)]);
       // Whoever you asked yourself is in there too.

@@ -3,7 +3,7 @@ import type { ReadingSessionView } from '#lib/reading/model.js';
 import {api,message,ApiError,isFeatureDisabled} from '#lib/ui/client.js';
 import {player,playMedia,playbackSnapshot,alignPlayback,stopPlayback} from '#lib/playback/client.svelte.js';
 import {timelinePosition,canControl,compatibleSource,inSyncSeconds,tooFarSeconds,type RoomState,type PartySettings,type PartyTimeline,type PartyMessage,type PartyMessages} from './model';
-import {openPartyLine,type PartyLine} from './line';
+import {openPartyLine,withMessage,type PartyLine} from './line';
 export const syncedPlayer=$state({room:null as RoomState|null,userId:'',busy:false,notice:'',changing:false,joining:false,unavailableMediaId:null as string|null});
 let unavailableSource:string|null=null;
 function sourceKey(room:RoomState){return JSON.stringify([room.mediaId,room.mediaType,room.edition,room.durationSeconds,room.readingFormat??null]);}
@@ -11,7 +11,6 @@ function clearUnavailable(){unavailableSource=null;syncedPlayer.unavailableMedia
 let offset=0,lastResponse=0,polling=false,generation=0;
 /** The party's open line: timelines the moment they change, and its messages. The heartbeat stays for presence, buffering and the clock. */
 export const partyLine=$state({up:false,messages:[] as PartyMessage[]});
-const keptMessages=300;
 let line:PartyLine|null=null,lineRoom='';
 function followLine(){
   const id=syncedPlayer.room?.id??'';
@@ -27,7 +26,7 @@ function followLine(){
     onclosed:()=>{if(lineRoom===id)void pollSynced();}
   });
 }
-function keepMessage(next:PartyMessage){if(!partyLine.messages.some(message=>message.id===next.id))partyLine.messages=[...partyLine.messages,next].slice(-keptMessages);}
+function keepMessage(next:PartyMessage){partyLine.messages=withMessage(partyLine.messages,next);}
 /** Says something in the party, or feels something: about what is on, or about a message. It is there at once for whoever said it. */
 export async function sayInParty(input:{text:string}|{emoji:string;target?:string}){
   const r=syncedPlayer.room;if(!r)return;
@@ -108,7 +107,7 @@ export async function startSynced(){
   if(syncedPlayer.busy)return;
   const epoch=++generation;
   syncedPlayer.busy=true;syncedPlayer.notice='';
-  try{const room=await api<RoomState>('synced',{playbackId:reader.session?undefined:player.session?.id,readingSessionId:reader.session?.id,paused:player.paused,positionSeconds:playbackSnapshot()?.positionSeconds||0,queue:player.audioQueue.map(p=>p.id).slice(0,200),queueIndex:Math.max(0,player.audioIndex)});if(epoch!==generation)return;syncedPlayer.room=room;remember(syncedPlayer.room.id);followLine();lastResponse=Date.now();offset=Date.parse(syncedPlayer.room.serverTime)-Date.now();align();}
+  try{const room=await api<RoomState>('synced',{playbackId:reader.session?undefined:player.session?.id,readingSessionId:reader.session?.id,paused:player.paused,positionSeconds:playbackSnapshot()?.positionSeconds||0,...(player.session?.mediaType==='audio'?{queue:player.audioQueue.map(p=>p.id).slice(0,200),queueIndex:Math.max(0,player.audioIndex)}:{})});if(epoch!==generation)return;syncedPlayer.room=room;remember(syncedPlayer.room.id);followLine();lastResponse=Date.now();offset=Date.parse(syncedPlayer.room.serverTime)-Date.now();align();}
   catch(cause){if(epoch===generation)syncedPlayer.notice=message(cause);}finally{syncedPlayer.busy=false;}
 }
 async function attachPrepared(id:string,playbackId:string,reading=false){
@@ -188,10 +187,11 @@ async function sendCommand(action:PartyAction,extra:Record<string,unknown>={}){
         offset=Date.parse(next.serverTime)-Date.now();lastResponse=Date.now();align();return;
       }catch(cause){
         // Item changes must survive a heartbeat revision race, but recheck authority before retrying.
-        if(!['item','location'].includes(action)||!(cause instanceof ApiError)||cause.status!==409||attempt===2)throw cause;
+        if(!['item','location','queue'].includes(action)||!(cause instanceof ApiError)||cause.status!==409||attempt===2)throw cause;
         const latest=await api<RoomState>(`synced/${r.id}`,undefined,'GET');
         if(epoch!==generation||syncedPlayer.room?.id!==r.id)return;
-        if(latest.ended||!canControl(latest,syncedPlayer.userId))throw cause;
+        // Another order goes on only over the one it was made from.
+        if(latest.ended||(action==='queue'?latest.mediaId!==r.mediaId||JSON.stringify(latest.queue)!==JSON.stringify(r.queue):!canControl(latest,syncedPlayer.userId)))throw cause;
         syncedPlayer.room=latest;revision=latest.revision;
       }
     }

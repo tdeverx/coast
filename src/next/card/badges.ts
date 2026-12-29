@@ -101,7 +101,7 @@ export const standard: Record<Kind, Corners> = {
 };
 
 /** A match under this says little, so it is not said. From the other one on it is one for you. */
-const MATCH = { some: 60, yours: 80 };
+export const MATCH = { some: 60, yours: 80 };
 /** Within a year the day and the month say enough. */
 const DAY = 24 * 60 * 60_000, YEAR = 360 * DAY, WEEK = 7;
 /** So few to go is nearly all. */

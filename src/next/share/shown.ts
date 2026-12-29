@@ -42,11 +42,12 @@ export const coverOf = (card: Card) => card.cover ?? card.poster ?? card.backdro
 /** As the player names it. */
 export const callOf = (card: Card) => (card.kind === 'episode' && card.showTitle ? `${card.showTitle}, ${card.title}` : card.title);
 
-export type Trouble = 'closed' | 'wrong' | 'full' | 'failed';
-/** What went wrong with the link, by what the server answers. */
-export const troubleOf = (status: number | undefined): Trouble => (status === 410 ? 'closed' : status === 400 || status === 401 || status === 403 || status === 404 ? 'wrong' : status === 429 ? 'full' : 'failed');
+export type Trouble = 'closed' | 'out' | 'wrong' | 'full' | 'failed';
+/** What went wrong with the link, by what the server answers. `code` tells apart what has the same status. */
+export const troubleOf = (status: number | undefined, code?: string): Trouble => (code === 'removed' ? 'out' : status === 410 ? 'closed' : status === 400 || status === 401 || status === 403 || status === 404 ? 'wrong' : status === 429 ? 'full' : 'failed');
 const skies: Record<Trouble, { name: string; sky: SkyName; story: string }> = {
   closed: { name: 'This link has closed', sky: 'dusk', story: 'Links only stay open for a while. Whoever sent it can make you a new one.' },
+  out: { name: 'You’re not in this party', sky: 'dusk', story: 'The host took you out of it.' },
   wrong: { name: 'This page isn’t here', sky: 'fog', story: 'Part of the link may be missing. Open it again from the message it came in.' },
   full: { name: 'It’s full right now', sky: 'night', story: 'Everyone this link has room for is watching. Try again when someone leaves.' },
   failed: { name: 'No answer', sky: 'overcast', story: 'The server it is on didn’t answer. Your link is fine.' },

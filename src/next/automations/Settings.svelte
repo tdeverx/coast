@@ -2,10 +2,11 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Cell, Cells, Field, Picker, Stack, Switch } from 'coastal';
+  import { Background } from 'coastal/studio';
   import type { How } from '#lib/automations/ready.js';
   import { find, flat, type Step } from '#lib/automations/steps.js';
   import { asker } from '../ask.svelte';
-  import type { Kept } from './kept.svelte';
+  import { startsOn, type Kept } from './kept.svelte';
   import LeaveOut from './LeaveOut.svelte';
   import OptionLine from './OptionLine.svelte';
   import Watching from './Watching.svelte';
@@ -54,6 +55,8 @@
     {:else}<Cell icon="history" label={runs ? 'Nothing yet' : 'Looking'} busy={!runs} />{/each}
     {#if !every && (runs?.length ?? 0) > 8}<Cell icon="down" label="Show more" onclick={() => (every = true)} />{/if}
   </Cells>
+  <!-- An automation has no picture of its own. -->
+  {#if there}<Cells title="Canvas"><Background bind:ground={kept.ground} start={startsOn} arts={[]} /></Cells>{/if}
   <Cells label="More">
     {#if task && !still}<Cell icon="refresh" label="Run now" disabled={one.missing} onclick={() => void kept.now(one)} />{/if}
     <Cell icon="copy" label="Make a copy" onclick={() => void copy()} />

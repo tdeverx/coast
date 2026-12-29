@@ -4,6 +4,8 @@
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
+  import { page } from '$app/state';
+  import { canOf } from '../card/menu/can';
   import { Button, Card, Cutout, Deck, Empty, Guide, Heads, Hero, Rank, Rating, Section, Stack, Stub, Swap, Text, Waiting, World } from 'coastal';
   import { makerHref } from '#lib/media/makers.js';
   import { getProviderGenre } from '#lib/recommendations/row-catalog.js';
@@ -15,6 +17,7 @@
   import { and, doingsOf, minuteOf, untilOf, type One } from './cards';
   import type { DynamicMedium } from '#lib/recommendations/model.js';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
+  import { explains, suggests, taste } from '../taste/taste.svelte';
   import { aboutOf, makes, type Kind } from './spread';
   import type { Line } from './visit.svelte';
   import { clock } from '../when';
@@ -28,7 +31,7 @@
     onretry: () => void;
   } = $props();
   const own = $derived(line.own), ends = $derived(line.ends), chooses = $derived(line.chooses), choice = $derived(line.choice), filled = $derived(line.filled);
-  const all = $derived(line.all), cards = $derived((all?.cards ?? []).filter(({ title }) => !keeps || keeps(title))), at = $derived(keeps ? 0 : all?.at ?? 0);
+  const all = $derived(line.all), cards = $derived((all?.cards ?? []).filter(({ title }) => (!keeps || keeps(title)) && !(suggests.has(own.row) && taste.isNot(title.thing?.workId ?? title.id)))), at = $derived(keeps ? 0 : all?.at ?? 0);
   $effect(() => known?.show(cards.map(({ title }) => title.id)));
 
   /** The one pointed at. It stays after the pointer has left, so it can get to the name in the title and press that. Where there is nothing to press, the title goes back. */
@@ -82,8 +85,8 @@
       case 'collection': case 'collections': return 'Collections';
     }
   });
-  /** Only movies and shows have a page for each genre, and only words that lead somewhere are cut out. */
-  const leads = $derived(own.row !== 'genre' || !own.kind || own.kind === 'movie' || own.kind === 'show');
+  /** Only movies and shows have a page for each genre, and only words that lead somewhere are cut out. A profile that only gets what its home allows has neither. */
+  const leads = $derived(canOf(page.data).all && (own.row !== 'genre' || !own.kind || own.kind === 'movie' || own.kind === 'show'));
   const says = $derived(own.row === 'loved' ? (cards.length ? lovedSays : undefined) : own.row === 'like' || own.row === 'because' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' || own.row === 'by' ? (cards.length && leads ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
   /** People stand in circles. */
   const circles = $derived(own.row === 'music' && own.of === 'artists');
@@ -100,12 +103,12 @@
 {#snippet starsSay()}<Text role="title">You gave these</Text><Rating label="Which rating" bind:value={() => Number(choice), (value) => { if (value) line.choose(value); }} />{/snippet}
 {#snippet timeSays()}<Text role="title">Over by</Text><Button icon="clock" label={clock(Number(choice))} onclick={later} />{/snippet}
 
-{#snippet waiting()}<Waiting shape={own.row === 'tonight' || makes(own) ? 'wide' : aboutOf(own).includes('album') ? 'square' : 'poster'} caption />{/snippet}
+{#snippet waiting()}<Waiting shape={makes(own) ? 'wall' : own.row === 'tonight' ? 'wide' : aboutOf(own).includes('album') ? 'square' : 'poster'} caption />{/snippet}
 {#snippet nothing()}
   {#if filled === 'failed'}<Empty caption sky="fog" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={onretry} /></Empty>
   {:else}<Empty caption sky="clear" title={own.row === 'in-time' ? 'Nothing is over by then' : 'Nothing with this many stars'} />{/if}
 {/snippet}
-{#snippet one(it: One)}<Title title={it.title} caption still={own.row === 'miss' || line.large} large={line.large} {known} onpoint={point(it)} />{/snippet}
+{#snippet one(it: One)}<Title title={it.title} caption still={own.row === 'miss' || line.large} large={line.large} why={explains.has(own.row)} {known} onpoint={point(it)} />{/snippet}
 
 {#snippet inside()}<Section title="In this collection" at={all?.at ?? 0}>{#each cards as it (it.title.id)}{@render one(it)}{/each}</Section>{/snippet}
 
@@ -113,7 +116,7 @@
   <Hero place="across" titles={[all?.over ?? { id: 'waits', name: 'A collection', loading: true }]} onopen={all?.over && (({ id }) => open(id))} row={all?.over && inside}>
     {#snippet actions({ id })}<Button material="clear" icon="info" label="Learn more" onclick={() => open(id)} />{/snippet}
   </Hero>
-{:else if filled !== 'none'}
+{:else if filled !== 'none' && !(suggests.has(own.row) && !chooses && all?.cards.length && !cards.length)}
   <Section title={name} {says} {at} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || own.row === 'worlds' || line.large ? 'large' : 'normal'} foot={!!all?.piles && !circles}
     instead={filled === 'failed' ? nothing : !all ? waiting : chooses && choice && !cards.length ? nothing : undefined}>
     {#if all?.piles && makes(own)}

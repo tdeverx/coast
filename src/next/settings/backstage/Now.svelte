@@ -1,4 +1,4 @@
-<!-- What goes on: who watches right now, what happened, and the way to the requests. -->
+<!-- What goes on: who watches right now, what happened, and the way to the requests and the reports. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Badge, Cell, Cells, Stack } from 'coastal';
@@ -33,5 +33,6 @@
     {#if server}<Cell icon="history" label="Watched lately" opens onclick={() => onopen('server/watched')} />{/if}
     <Cell icon="bell" label="Activity" opens onclick={() => onopen('activity')}>{#if told?.news.backstage}<Badge count={told.news.backstage} />{/if}</Cell>
     {#if hub.may().requests && may('requests')}<Cell icon="ticket" label="Requests" value={wanted ? `${wanted} waiting` : undefined} opens onclick={() => hub.ask('people')} />{/if}
+    {#if hub.may().looks}<Cell icon="flag" label="Reports" value={hub.reports.total ? `${hub.reports.total} waiting` : undefined} opens onclick={() => hub.report('waits')} />{/if}
   </Cells>
 </Stack>

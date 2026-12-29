@@ -7,6 +7,7 @@ import { getDb } from '../db';
 import { withReadCancellation } from '../db/read-cancellation';
 import * as s from '../db/schema';
 import { requireFeature } from '../features';
+import { homeLimit } from '../auth/home-limits.server';
 import { libraryGenres, libraryScreenSource, libraryTrackingCondition } from './library';
 import { listCandidateIds } from './lists';
 import { mediaViewsForIds } from './media';
@@ -37,12 +38,12 @@ export async function screenCards(userId: string, ids: string | null, signal?: A
 export async function shelfTitles(userId: string, kind: string | null, signal?: AbortSignal, kept = false): Promise<ShelfAnswer> {
   const which = v.parse(kindSchema, kind), config = await requireFeature(userId, 'screen');
   return withReadCancellation(signal, async () => {
-    const here = libraryScreenSource(userId, 'all', which === 'show'), ids = kept ? await collectionIds(userId, 'screen', [which]) : undefined;
+    const limit = await homeLimit(userId, sql`${s.media.id}`), here = libraryScreenSource(userId, 'all', which === 'show'), ids = kept ? await collectionIds(userId, 'screen', [which]) : undefined;
     return shelfOf(userId, Array.from(await getDb().execute(sql`
       select ${s.media.id} as id,${s.media.title} as name,${s.media.year} as year,${minutes} as minutes,${s.media.createdAt} as added,rated.value as stars,${libraryGenres(config)} as genres,
         ${seenOf(userId)} as seen,${restOf} as rest,${keptOf(userId, sql`${s.media.id}`)} as kept${ids ? sql`,${here} as here` : sql``}
       from ${s.media} left join ${s.trackingState} on ${own(userId)} left join ratings rated on rated.media_id=${s.media.id} and rated.user_id=${userId}
-      where ${and(eq(s.media.kind, which), eq(s.media.catalogueExcluded, false), ids ? among(sql`${s.media.id}`, ids) : here)}`), (row) => row as Found));
+      where ${and(eq(s.media.kind, which), eq(s.media.catalogueExcluded, false), ids ? among(sql`${s.media.id}`, ids) : here, limit)}`), (row) => row as Found));
   });
 }
 
