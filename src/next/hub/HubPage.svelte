@@ -47,5 +47,5 @@
 {:else if id === 'list'}<Beside />
 {:else if party}<Party {hub} {party} {strip} />
 {:else if path[0] === 'person'}<PersonSide id={Number(path[1])} someone={hub.someone} {whole} />
-{:else if id === 'friends'}<Everyone friends={hub.friends} />
-{:else if friend}<One {friend} {whole} friends={hub.friends} going={hub.may().parties ? hub.going : undefined} onplan={hub.planning.can ? () => hub.planning.begin({ friends: [friend.id] }) : undefined} ongone={hub.out} />{/if}
+{:else if id === 'friends'}<Everyone friends={hub.friends} named={hub.may().social} />
+{:else if friend}<One {friend} {whole} friends={hub.friends} going={hub.may().parties && !friend.home ? hub.going : undefined} onplan={hub.planning.can && !friend.home ? () => hub.planning.begin({ friends: [friend.id] }) : undefined} ongone={hub.out} />{/if}

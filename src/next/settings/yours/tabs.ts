@@ -7,7 +7,7 @@ import { packs } from './pictures';
 
 const pages = new Set(['profile', 'security', 'services', 'requests', 'about']);
 /** A tab that is a page of its own is there whatever settings it has: `true`. One that is not built yet, or not for whoever looks, is not there: `false`. A profile in someone's home never signs in, so it has nothing to secure. */
-export const built = (tab: string, managed = false): boolean | undefined => (tab === 'automations' || (tab === 'security' && managed) ? false : pages.has(tab) || undefined);
+export const built = (tab: string, managed = false): boolean | undefined => (tab === 'automations' || (managed && (tab === 'security' || tab === 'services')) ? false : pages.has(tab) || undefined);
 
 /** What stands over a page in the settings, by how you got there. */
 export function titleOf(path: string[]): string {

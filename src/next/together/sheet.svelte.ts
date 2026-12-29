@@ -12,7 +12,7 @@ import { together, type Feed } from './model';
 export const friends: Fill = hands => {
   const hub = useHub();
   const now = Date.now();
-  const circle = $derived(hub.friends.all.map(one => one.id).sort().join());
+  const circle = $derived(hub.friends.accounts.map(one => one.id).sort().join());
   let highlights = $state.raw<Highlights>();
   let words = $state.raw<WordCards[]>([]);
   let events = $state.raw<Feed[]>([]);

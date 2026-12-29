@@ -3,7 +3,7 @@ import type { CastMember, CatalogueFacts } from '#lib/providers/contracts.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { factsOf } from '../titles';
 import { long } from '../card/badges';
-import { day } from '../when';
+import { day, ends } from '../when';
 
 /** What `media/{id}` answers for something that is watched. */
 export type Detail = {
@@ -27,18 +27,26 @@ export const seasonName = (number: number) => (number === 0 ? 'Specials' : `Seas
 export const placeOf = ({ seasonNumber, episodeNumber }: Pick<MediaView, 'seasonNumber' | 'episodeNumber'>, many: boolean) =>
   [many && seasonNumber !== undefined && seasonNumber !== null ? seasonName(seasonNumber) : undefined, episodeNumber !== undefined && episodeNumber !== null ? `${many ? 'episode' : 'Episode'} ${episodeNumber}` : undefined].filter(Boolean).join(', ');
 
-/** One line beside the buttons: where you are, or else what there is to know before you press. */
-export function noteOf({ item, next, seasons }: Pick<Detail, 'item' | 'next' | 'seasons'>, now = new Date()): string | undefined {
+/** When it is over for whoever presses play now, after what else there is to say. Nothing without the right to play, or where it isn't here. */
+function over(said: string | undefined, which: MediaView, now: Date, plays: boolean) {
+  const { takes } = factsOf(which, now);
+  return !plays || !takes ? said : said ? `${said}, over ${ends(takes, now)}` : `Over ${ends(takes, now)}`;
+}
+/** The same line with why it suits someone in front, where it says nothing but when it is over. Whatever else it says comes first. */
+export const because = (why: string | undefined, note?: string) => (!note ? why : why && note.startsWith('Over ') ? `${why}, o${note.slice(1)}` : note);
+/** One line beside the buttons: where you are, or else what there is to know before you press. `plays`: someone may play it, so it says when it is over. */
+export function noteOf({ item, next, seasons }: Pick<Detail, 'item' | 'next' | 'seasons'>, now = new Date(), plays = false): string | undefined {
   const facts = factsOf(item, now), left = (minutes?: number) => (minutes ? `${long(minutes)} left` : undefined);
   if (facts.comes) return `Comes ${day(facts.comes, now)}`;
   if (facts.request === 'asked') return 'You asked for it';
   if (facts.request === 'coming') return 'On its way';
   if (!item.available && !next) return 'Not in your library';
-  if (next && next.id !== item.id) return [placeOf(next, seasons.filter(({ seasonNumber }) => seasonNumber > 0).length > 1), left(factsOf(next, now).left)].filter(Boolean).join(', ') || undefined;
-  return left(facts.left) ?? (item.watched ? (item.kind === 'show' ? 'You are all caught up' : 'You have seen it') : undefined);
+  if (next && next.id !== item.id) return over([placeOf(next, seasons.filter(({ seasonNumber }) => seasonNumber > 0).length > 1), left(factsOf(next, now).left)].filter(Boolean).join(', ') || undefined, next, now, plays);
+  if (item.watched && !facts.left) return item.kind === 'show' ? 'You are all caught up' : 'You have seen it';
+  return over(left(facts.left), item, now, plays);
 }
 /** What an episode says for itself at the top. */
-export function episodeNote(episode: MediaView, now = new Date()) {
+export function episodeNote(episode: MediaView, now = new Date(), plays = false) {
   const facts = factsOf(episode, now);
-  return facts.comes ? 'Still to come' : facts.left ? `${long(facts.left)} left` : episode.watched ? 'You have seen it' : !episode.available ? 'Not in your library' : 'Not seen yet';
+  return facts.comes ? 'Still to come' : facts.left ? over(`${long(facts.left)} left`, episode, now, plays) : episode.watched ? 'You have seen it' : !episode.available ? 'Not in your library' : over('Not seen yet', episode, now, plays);
 }

@@ -4,13 +4,13 @@ import { sql } from 'drizzle-orm';
 import { getConfig, parseConfig, featureSubject, homeFeatureSubject, homeFeatureJoin, type CoastConfig, type FeatureSubject } from './config';
 import { getSql, type Database } from './db';
 import { AppError } from './security/errors';
-import { featureDefinitions, featureGranted, homeProfileFeatures, resolveFeatures, type Feature, type FeatureChoices, type FeatureDecision, type FeatureValues } from '#lib/features.js';
+import { featureDefinitions, featureGranted, homePartsOf, homeProfileFeatures, resolveFeatures, type Feature, type FeatureChoices, type FeatureDecision, type FeatureValues, type HomePart, type HomeParts } from '#lib/features.js';
 
 export const featureChoicesSchema = v.partial(v.strictObject(Object.fromEntries(featureDefinitions.map(([key]) => [key, v.boolean()])) as Record<keyof FeatureChoices, v.BooleanSchema<undefined>>));
 const libraryOnlyFeatures = new Set<Feature>(['sharing','requests','api','personalisation','parties','planning','game','cardTasteScores','richToasts','homeProfiles','browseSidebar','newInterface']);
 
 type Denial = NonNullable<FeatureDecision['reason']> | 'membership' | 'library-only' | 'inactive' | 'household';
-export type FeatureConfig = CoastConfig & { features: FeatureValues; featureDenials: Partial<Record<Feature, Denial>>; libraryOnly?:boolean; managedBitrate?:number; homeOwnerId?:string; homeRequestsGranted?:boolean };
+export type FeatureConfig = CoastConfig & { features: FeatureValues; featureDenials: Partial<Record<Feature, Denial>>; libraryOnly?:boolean; managedBitrate?:number; homeOwnerId?:string; homeRequestsGranted?:boolean; /** Only of a managed profile that has the new interface: what its home gives it there. */ homeParts?:HomeParts };
 export function featureDenialMessage(reason?:Denial) {
   switch(reason) {
     case 'administrator': return 'A Coast admin has disabled this feature.';
@@ -60,18 +60,24 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
   for (const [key] of featureDefinitions) if (user?.access_defaults?.[key as keyof typeof user.access_defaults] === false && !(key==='requests' && user.home_owner_id)) deny(key,'membership');
   if (user?.access_defaults?.libraryOnly)
     for (const key of libraryOnlyFeatures) if (key!=='requests' || !user.home_owner_id) deny(key,'library-only');
-  let homeRequestsGranted=false;
+  let homeRequestsGranted=false, homeParts:HomeParts|undefined;
   if (user?.home_owner_id) {
     const owner = await getFeatureConfig(user.home_owner_id,database);
     homeRequestsGranted=!!user.home_open && !user.disabled && owner.features.homeProfiles && owner.features.requests &&
       user.feature_permissions?.requests===true;
     for (const [key] of featureDefinitions) if (!user.home_open || !owner.features.homeProfiles || !owner.features[key]
       || key==='requests' && !homeRequestsGranted || !homeProfileFeatures.some(feature => feature === key)) deny(key,'household');
+    // Everyone in a home uses the interface its owner chose. There a profile asks for titles, and the owner answers.
+    if (user.home_open && !user.disabled && owner.features.homeProfiles && owner.features.newInterface) {
+      features.newInterface = true; delete featureDenials.newInterface;
+      const said=homePartsOf(user.home_parts);
+      homeParts={...said,friends:said.friends && owner.features.social};
+    }
   }
   if (!features.social) {deny('presence','social');deny('parties','social');}
   if (!features.playback) deny('sharing','playback');
   if (!features.personalisation) deny('cardTasteScores','personalisation');
-  return {...config, allowTranscoding:config.allowTranscoding && user?.home_transcoding !== false, features, featureDenials, libraryOnly:user?.access_defaults?.libraryOnly===true, managedBitrate:user?.managed_bitrate??undefined, homeOwnerId:user?.home_owner_id??undefined, homeRequestsGranted, experimentalMusic:features.music, experimentalGaming:features.game,
+  return {...config, allowTranscoding:config.allowTranscoding && user?.home_transcoding !== false, features, featureDenials, libraryOnly:user?.access_defaults?.libraryOnly===true, managedBitrate:user?.managed_bitrate??undefined, homeOwnerId:user?.home_owner_id??undefined, homeRequestsGranted, homeParts, experimentalMusic:features.music, experimentalGaming:features.game,
     experimentalCardTasteScores:!!userId && features.cardTasteScores, experimentalRichToasts:!!userId && features.richToasts,
     experimentalBooks:features.book, experimentalComics:features.comic, experimentalParties:features.parties,
     experimentalPlanning:features.planning,
@@ -112,6 +118,11 @@ export async function requireFeature(userId: string, feature: Feature, database?
   return config;
 }
 
+/** What a managed profile does beyond its library takes the switch its home has for it. Nothing to ask of anyone else. */
+export async function requireHomePart(userId: string, part: HomePart) {
+  const {homeOwnerId,homeParts}=await getFeatureConfig(userId);
+  if (homeOwnerId && !homeParts?.[part]) throw new AppError(403,featureDenialMessage('household'),'feature_disabled');
+}
 export async function requireFeatureInTransaction(store: Pick<Database, 'execute'>, userId: string, feature: Feature) {
   await lockFeaturePolicyInTransaction(store,userId);
   const [row] = await store.execute<{enabled:boolean}>(sql`select coast_feature_enabled(${userId}::uuid,${feature}) as enabled`);

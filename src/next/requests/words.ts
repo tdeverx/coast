@@ -47,7 +47,7 @@ export function stepsOf(one: RequestEntry, moves?: RequestMoves, now = new Date(
   const at = stageOf(one, moves), { answer } = one;
   return [
     { name: 'You asked', line: when(one.asked, now), icon: 'send' },
-    { name: at < 1 ? 'An answer' : answer?.by ? `${answer.by} said yes` : 'Approved', line: at < 1 ? one.held ? 'Coast holds on to it for now' : undefined : answer && when(answer.at, now), icon: 'check' },
+    { name: at < 1 ? 'An answer' : answer?.by ? `${answer.by} said yes` : 'Approved', line: at < 1 ? one.held === 'home' ? 'Whoever runs your home says yes first' : one.held ? 'Coast holds on to it for now' : undefined : answer && when(answer.at, now), icon: 'check' },
     { name: 'On its way', line: at === 2 ? movesSaid(moves, now) ?? 'Coast is looking for it' : undefined, icon: 'download' },
     { name: 'Ready to watch', line: at === 3 && one.ready ? when(one.ready, now) : undefined, icon: 'play' },
   ];

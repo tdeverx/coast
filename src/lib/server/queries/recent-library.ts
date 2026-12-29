@@ -6,6 +6,7 @@ import {actionCategories} from '#lib/actions.js';
 import {categoryEnabled} from '#lib/experimental.js';
 import {AppError} from '../security/errors';
 import {getFeatureConfig} from '../features';
+import {homeLimit} from '../auth/home-limits.server';
 import {requireEnabledCategory} from '../experimental';
 import {getDb} from '../db';
 import * as s from '../db/schema';
@@ -51,7 +52,7 @@ async function recentLibraryRead(userId:string,raw:unknown,signal?:AbortSignal):
   const allowed=options.action==='watch'?['movie','show']:options.action==='listen'?['album']:options.action==='play'?['game']:options.action==='read'?['book','comic']:kinds;
   if(kinds.some(kind=>!allowed.includes(kind)))throw new AppError(400,'Choose a media type for this action.');
   if(options.kind!=='all')requireEnabledCategory(config,['movie','show'].includes(options.kind)?'screen':options.kind);
-  const where=and(inArray(s.works.kind,kinds as typeof s.works.$inferSelect.kind[]),hasPermittedWorkSource(userId,category));
+  const where=and(inArray(s.works.kind,kinds as typeof s.works.$inferSelect.kind[]),hasPermittedWorkSource(userId,category),await homeLimit(userId,sql`${s.works.id}`));
   const size=options.preview?ROW_BATCH_SIZE:PAGE_SIZE;
   const query=sql`
     with eligible as materialized (

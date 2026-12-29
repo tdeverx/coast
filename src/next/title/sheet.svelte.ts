@@ -9,6 +9,7 @@ import type { ReadingDetailData } from '#lib/reading/presentation.js';
 import { ApiError } from '#lib/ui/client.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { long } from '../card/badges';
+import { minute } from '../card/facts.svelte';
 import { changed } from '../card/menu/changed.svelte';
 import type { Clip } from '../card/trailers';
 import type { Along } from '../foot.svelte';
@@ -24,6 +25,7 @@ import { plays } from '../plays.svelte';
 import { reads } from '../reading/sheet.svelte';
 import { factsOf, heroOf, nameOf, shownOf } from '../titles';
 import { detailsOf, peopleOf, reviewsOf, scoresOf } from './about';
+import { setEnds, showEnds } from './ends';
 import { friendsOf } from './friends';
 import { picturedTop } from './gallery';
 import { gallery } from './gallery.svelte';
@@ -39,6 +41,8 @@ type Had = { detail?: Detail; at?: { id: string; season?: number; episode?: stri
 /** `from`: where it gets what it says, for a page that is not for someone who is signed in. */
 export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   const visits = !!from.visits, { known: others, gone } = hands;
+  /** Everything around it that leads on to more: not for who came by a link, and not for a profile that only gets what its home allows. */
+  const wide = $derived(!visits && hands.can.all);
   /** `gone`: there is no such title, or nothing that is watched or read. */
   let detail = $state.raw<Detail>(), stage = $state<'loading' | 'ready' | 'gone' | 'failed'>('loading');
   /** A book or a comic, which fills the page in its own way. */
@@ -108,7 +112,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   $effect(() => {
     const which = halfwayIn;
     scenes = [];
-    if (!which) return;
+    if (!which || !(wide || visits)) return;
     const going = new AbortController();
     from.scenes(which, going.signal).then((answer) => { if (!going.signal.aborted) scenes = answer; }, () => {});
     return () => going.abort();
@@ -117,10 +121,10 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   // What others know about it, and its trailers, are asked for as their rows come near.
   let tmdb = $state.raw<MediaInsights | null>(), trakt = $state.raw<MediaInsights | null>(), clips = $state.raw<Clip[]>([]), told: Promise<unknown> | undefined;
   const tell = () => {
-    if (!known) return;
+    if (!known || !(wide || visits)) return;
     return told ??= Promise.all([from.insights(known, 'tmdb', gone).then((answer) => { if (!gone.aborted) tmdb = answer; }, () => {}), from.insights(known, 'trakt', gone).then((answer) => { if (!gone.aborted) trakt = answer; }, () => {})]);
   };
-  const roll = () => (known && playable ? from.clips(known).then((all) => { if (!gone.aborted) clips = all; }, () => {}) : undefined);
+  const roll = () => (known && playable && (hands.can.trailers || visits) ? from.clips(known).then((all) => { if (!gone.aborted) clips = all; }, () => {}) : undefined);
 
   const item = $derived(detail?.item), known = $derived(item && (item.kind === 'movie' || item.kind === 'show' || visits) ? item.id : undefined), playable = $derived(!!item?.available && (hands.can.play || visits));
   const seasons = $derived(detail?.seasons ?? []), many = $derived(seasons.filter(({ seasonNumber }) => seasonNumber > 0).length > 1);
@@ -136,10 +140,10 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   const moment = $derived(item?.kind === 'movie' && item.available ? (visits ? 'new' : momentOf(own)) : undefined), here = $derived(item?.progress ?? 0), length = $derived(item?.duration || (item?.runtimeMinutes ?? 0) * 60);
   const halfwayIn = $derived(moment === 'halfway' ? item?.id : undefined);
   /** After a movie your stars stand at the top, so they are not further down as well. */
-  const rates = $derived(hands.can.use && !own.comes && moment !== 'seen');
+  const rates = $derived(hands.can.rate && !own.comes && moment !== 'seen');
   const sets = $derived(item?.kind === 'movie' && !visits ? setsOf(item.id, detail?.collections) : []), set = $derived(sets[0]), after = $derived(moment === 'seen' && set && item ? afterOf(item.id, set.items) : []);
   const videos = $derived(item ? clips.map(({ id, name, picture }) => ({ id, name, art: [`${picture}&size=card`, ...picturedAs(picturesOf(item, true), {})] })) : []);
-  const pictures = gallery(hands, () => (visits ? undefined : item?.id), () => chosen, choose, { ask: roll, get clips() { return { all: videos, onpick: (which: string) => { measure(which); choose(which); }, onlook: measure }; } }), picture = $derived(pictures.of(chosen));
+  const pictures = gallery(hands, () => (wide ? item?.id : undefined), () => chosen, choose, { ask: roll, get clips() { return { all: videos, onpick: (which: string) => { measure(which); choose(which); }, onlook: measure }; } }), picture = $derived(pictures.of(chosen));
   const plain = $derived.by((): Featured | undefined => {
     if (!item) return undefined;
     const one = heroOf(item), [kind, year, ...rest] = one.facts ?? [], count = seasons.filter(({ seasonNumber }) => seasonNumber > 0).length;
@@ -151,13 +155,13 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
     if (clip) return { ...plain, id: `${item.id}-${clip.id}`, art: [clip.picture, ...picturedAs(plain.art, {})], note: clip.name, trailer: { src: clip.url, part: parts[clip.id]?.part, wait: !parts[clip.id] } };
     if (moment === 'halfway' && here) {
       const place = placeAt(nameOf(item), scenes, look ?? here, here, length), art = [place.whole, ...(typeof plain.art === 'string' ? [plain.art] : plain.art ?? [])].filter((src) => src !== undefined);
-      return { ...plain, art, story: look === undefined ? plain.story : undefined, note: look === undefined ? noteOf(detail) : lookNote(place, look, scenes) };
+      return { ...plain, art, story: look === undefined ? plain.story : undefined, note: look === undefined ? noteOf(detail, minute(), hands.can.play) : lookNote(place, look, scenes) };
     }
-    if (!episode) return { ...plain, note: visits ? from.note : moment === 'seen' ? (own.rating ? `You gave it ${own.rating}` : 'What did you think?') : noteOf(detail) };
+    if (!episode) return { ...plain, note: visits ? from.note : moment === 'seen' ? (own.rating ? `You gave it ${own.rating}` : hands.can.rate ? 'What did you think?' : undefined) : noteOf(detail, minute(), hands.can.play) };
     const out = episode.releaseDate ?? episode.firstAiredAt;
     return {
       id: episode.id, name: episode.title, art: picturedAs(episode.backdrop ?? plain.art, episode), path: [episode.showTitle ?? item.title, placeOf(episode, many || visits).toLowerCase()].filter(Boolean).join(', '), story: episode.overview ?? undefined,
-      facts: [out ? day(new Date(out)) : '', episode.runtimeMinutes ? long(episode.runtimeMinutes) : ''].filter(Boolean), note: visits ? undefined : episodeNote(episode),
+      facts: [out ? day(new Date(out)) : '', episode.runtimeMinutes ? long(episode.runtimeMinutes) : ''].filter(Boolean), note: visits ? undefined : episodeNote(episode, minute(), hands.can.play),
     };
   });
   /** What the buttons are about, and what plays: the episode that was chosen, else where you go on, else the title itself. */
@@ -176,16 +180,16 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   const details = $derived.by((): Line[] => {
     if (!detail || !item || !known) return [];
     const [genre] = item.genres ?? [], to: Record<string, (name: string) => string> = { Network: (name) => makerHref('networks', name), Studio: (name) => makerHref('studios', name) };
-    return [...detailsOf(visits ? { ...detail, availability: [] } : detail, tmdb).map(({ value, ...one }) => ({ ...one, value, href: visits ? undefined : to[one.label]?.(value.split(', ')[0]!) })), ...(genre && !visits ? [{ icon: 'layers' as const, label: 'Genre', value: genre, href: `/genres/${encodeURIComponent(genre)}` }] : [])];
+    return [...detailsOf(visits ? { ...detail, availability: [] } : detail, tmdb).map(({ value, ...one }) => ({ ...one, value, href: wide ? to[one.label]?.(value.split(', ')[0]!) : undefined })), ...(genre && !visits ? [{ icon: 'layers' as const, label: 'Genre', value: genre, href: wide ? `/genres/${encodeURIComponent(genre)}` : undefined }] : [])];
   });
   const people = $derived(detail ? peopleOf(detail, tmdb?.crew) : []), story = $derived(episode ? episode.overview : plain?.story);
-  const same = sameStory(hands, () => (visits || item?.kind === 'collection' ? undefined : item));
-  const talks = discussions(hands, () => !visits && (item?.kind === 'movie' || item?.kind === 'show') ? item : undefined);
+  const same = sameStory(hands, () => (!wide || item?.kind === 'collection' ? undefined : item));
+  const talks = discussions(hands, () => wide && (item?.kind === 'movie' || item?.kind === 'show') ? item : undefined);
   const usual = $derived<Record<Row, Spec>>({
     media: pictures.row,
     // Faces of whoever made it come with what others know, unless the title says who that was.
-    cast: { key: 'cast', name: 'Cast and crew', as: 'people', ask: tell, href: visits || !item ? undefined : castHref(item.id), people: people.map(({ id, name, as, art }) => ({ id, name, line: as || undefined, art: art && cardOf(art), href: visits ? undefined : personHref(id), onclick: visits ? undefined : meets({ id, name, art, line: as || undefined }) })) },
-    friends: { key: 'friends', as: 'friends', ask: () => { if (item && !visits) others.show([item.id]); }, friends: item && !visits ? friendsOf(others.social[item.id], item.kind === 'movie' && moment !== 'seen') : [], art: item && picturesOf(item, true)[0] },
+    cast: { key: 'cast', name: 'Cast and crew', as: 'people', ask: tell, href: wide && item ? castHref(item.id) : undefined, people: people.map(({ id, name, as, art }) => ({ id, name, line: as || undefined, art: art && cardOf(art), href: wide ? personHref(id) : undefined, onclick: wide ? meets({ id, name, art, line: as || undefined }) : undefined })) },
+    friends: { key: 'friends', as: 'friends', ask: () => { if (item && wide) others.show([item.id]); }, friends: item && wide ? friendsOf(others.social[item.id], item.kind === 'movie' && moment !== 'seen') : [], art: item && picturesOf(item, true)[0] },
     set: { key: 'sets', name: 'Collections', as: 'decks', decks: sets.map((one) => ({ id: one.id, name: nameOf({ kind: 'collection', title: one.title }), line: `${one.items.length} titles`, arts: one.items.flatMap((title) => picturesOf(title, false).slice(0, 1)).slice(0, 3), href: `/media/${one.id}` })) },
     about: { key: 'about', as: 'about', ask: tell, id: episode?.id ?? item?.id ?? '', story: story ?? undefined, rates: known && item && rates ? { title: shownOf(item), facts: own } : undefined, scores: known ? scoresOf(tmdb, trakt) : [], reviews: known ? reviewsOf(tmdb, trakt) : [], details },
   });
@@ -198,7 +202,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
       ...talks.rows,
       { key: 'after', name: 'What comes next', as: 'cards', large: true, cards: after.map((one) => ({ title: shownOf(one) })) },
       ...(item.kind === 'movie' ? rowsOf[moment ?? 'new'] : ['friends', 'cast', 'media', 'about'] as Row[]).flatMap((which) => (which === 'about' ? [same.row, usual.about] : [usual[which]])),
-      ...(visits ? [] : [under(hands, item.kind === 'show' ? 'show' : 'movie', item.id, item)]),
+      ...(!wide ? [] : [under(hands, item.kind === 'show' ? 'show' : 'movie', item.id, item)]),
     ];
   });
   const along = (): Along | undefined => {
@@ -206,10 +210,10 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
     if (stage !== 'ready' || !item) return undefined;
     const next = hands.can.play ? detail?.next : undefined, what = { id: item.id, name: nameOf(item), onplay: next ? () => start(next) : undefined };
     if (moment === 'halfway' && here && length > here) return movieLine({ ...what, scenes, here, length, look, onlook: (to) => { look = to; chosen = undefined; } });
-    if (line.length > 1) return showLine({ ...what, all: line, at, look: looked, label: next && factsOf(next).left ? 'Resume' : 'Play', onlook: (to) => { watched = line[to]?.item.id; const which = list.findIndex((one) => one.item.id === watched); if (which >= 0) hands.show('episodes', which); } });
+    if (line.length > 1) return { ...showLine({ ...what, all: line, at, look: looked, label: next && factsOf(next).left ? 'Resume' : 'Play', onlook: (to) => { watched = line[to]?.item.id; const which = list.findIndex((one) => one.item.id === watched); if (which >= 0) hands.show('episodes', which); } }), ends: showEnds(line, episode ?? detail?.next ?? undefined, changed.of) };
     // A movie that is not begun, or seen: the same bar, which only says how far someone is.
     if (item.kind === 'movie' && length) return wholeLine({ ...what, one: 'minute', at: item.watched ? length / 60 : here / 60, length: length / 60, play: item.watched ? 'Play again' : 'Play' });
-    if (members.length > 1) return setLine({ ...what, onplay: coming && hands.can.play ? () => start(coming) : undefined, off: !coming?.available, all: members, at: reach, look: inView, label: begun ? 'Resume' : 'Play', onlook: (to) => { watched = members[to]?.id; hands.show('members', to); } });
+    if (members.length > 1) return { ...setLine({ ...what, onplay: coming && hands.can.play ? () => start(coming) : undefined, off: !coming?.available, all: members, at: reach, look: inView, label: begun ? 'Resume' : 'Play', onlook: (to) => { watched = members[to]?.id; hands.show('members', to); } }), ends: setEnds(members, coming, changed.of) };
     return undefined;
   };
   const acts = (at: string): Acts => {
@@ -218,7 +222,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
     const back: Act | undefined = clip || picture || (episode && episode !== item) ? { icon: 'close', label: `Back to ${nameOf(item)}`, onclick: () => { chosen = undefined; } } : look !== undefined ? { icon: 'history', label: 'Back to where you are', onclick: () => { look = undefined; } } : undefined;
     // Someone who came by a link has the link's own buttons.
     if (visits) return { main: from.main, back };
-    return { title: shownOf(about), facts, main, part: !!episode, stars: moment === 'seen' && !clip && !picture, tight: look !== undefined, back };
+    return { title: shownOf(about), facts, main, part: !!episode, stars: !visits && hands.can.rate && moment === 'seen' && !clip && !picture, tight: look !== undefined, back };
   };
   return {
     get name() { return book && reading ? book.name : item && nameOf(item); }, get lives() { return reading?.item.kind ?? item?.kind; },

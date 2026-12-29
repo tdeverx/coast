@@ -63,6 +63,10 @@ Both go through the same queue, quota and automations as any other request. A sh
 
 Whoever asks can say that a title may go once it is watched, for the seasons they pick and for the ones that ask by themselves. It is off until someone turns it on. Coast never removes anything itself: once everyone who asked for it has watched it, admins who answer requests get one note that it can be removed, looked at every quarter of an hour. What someone had seen before they asked doesn't count, a season has to be watched in full with every episode out, and it waits while anybody else is in the middle of it, until they haven't gone on for 14 days.
 
+### What a home profile asks for
+
+A managed profile in a home on new Coast can ask for movies and shows within its age limit. Its request waits in Coast until the owner of the home says yes. Until then nothing is sent to Seerr, no automation sees it, and admins neither see it nor can answer it. The owner hears of it, finds it on top of their own sidebar, and can approve it, change the seasons or say no with a reason. After the yes it goes on like any other request, so an admin may still have to answer it. An owner who answers requests in Seerr says yes once. A season that asks by itself waits for the owner too, and the limit is looked at again at the yes and right before anything is sent. What a profile can see is in [homes.md](homes.md#what-a-managed-profile-sees-in-new-coast).
+
 ### A quota people earn
 
 The automation "Quota they earn" moves what someone may ask for in Seerr by one, once a week. It is off until an admin turns it on, and starts by only writing what it would do. Watched most of what they asked for gives one more, most of it left unwatched takes one away, anything in between changes nothing. The movie limit and the season limit both move by one, each stays between the floor and the ceiling of its step, and the number of days Seerr counts over never changes.

@@ -7,6 +7,7 @@ import { audioLanguage } from '#lib/playback/quality.js';
 import { getDb } from '#lib/server/db/index.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
 import { getFeatureConfig } from '#lib/server/features.js';
+import { visibleTitles } from '#lib/server/auth/home-limits.server.js';
 import { friendDiscovery } from '#lib/social/insights.server.js';
 
 const uuid = v.pipe(v.string(), v.uuid());
@@ -22,7 +23,7 @@ type Row<Value> = { id: string; value: Value };
 /** What the badges someone placed say about these titles. Everything in it is their own, or what a friend shows them. */
 export async function cardFacts(userId: string, url: URL, signal?: AbortSignal): Promise<CardFactsAnswer> {
   const list = (name: string) => [...new Set((url.searchParams.get(name) ?? '').split(',').filter(Boolean))];
-  const ids = v.parse(idsSchema, list('ids')), wants = new Set(v.parse(wantsSchema, list('want')));
+  const ids = await visibleTitles(userId, v.parse(idsSchema, list('ids'))), wants = new Set(v.parse(wantsSchema, list('want')));
   if (!ids.length || !wants.size) return {};
   const config = await getFeatureConfig(userId), { features } = config;
   const all = sql`${`{${ids.join(',')}}`}::uuid[]`, found: CardFactsAnswer = {};

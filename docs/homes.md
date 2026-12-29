@@ -34,6 +34,34 @@ With a yes, in one database transaction:
 
 The new owner must be allowed home profiles by an admin. Jellyfin is told after the transaction. If it is silent then, the answer names the profiles, and saving them again tells it once more. Until then Coast already keeps to the new limits.
 
+## What a managed profile sees in new Coast
+
+A managed profile uses the interface of the owner of its home. In new Coast it has For You with its progress, Movies, Shows, search, the page of each title, Your requests and its own settings. It can play and ask for titles.
+
+The owner decides what else it has, with a switch each under **They can use** on the profile's page:
+
+| Switch | What it opens | At first |
+| --- | --- | --- |
+| Later and likes | Keeping a title for later, the Later page, and liking | On |
+| Ratings | Giving stars | On |
+| Lists | Making lists, changing them and putting titles on them | On |
+| Trailers | Trailers on cards, at the top of a page and on a title's page | On |
+| Friends at home | Being friends with the people of its home, and seeing what they are on | On |
+| Discover | Discover for movies and shows | Off |
+
+Switching one off closes it and keeps what is in it, so it is there again when it is switched back on. Marking as watched, history, the collection, people, genres, comments, parties and sending titles need an account.
+
+**Friends at home** is only for the home: its owner, the linked accounts in it and the other managed profiles. One of them asks and the other accepts, in Friends. Nobody outside the home finds a managed profile, and it finds nobody outside. The owner sees it by the name it has at home, in their friends in the sidebar, and there is no page, party or comparison with it. It needs the owner to have friends switched on themselves. A profile sees that a friend is on something only when it may see that title. When it gets an account, they stay friends as any two accounts are.
+
+The server holds every page and address to the limits of the profile, so a link leads no further than the interface does:
+
+- In the library it sees what its home shares with it: the chosen libraries, up to its age limit, and the allowed or blocked tags.
+- Outside the library a title is there only when its rating is known and within the age limit. One without a rating is there only when the profile doesn't hide unrated titles, and one Coast couldn't look up never is. Tags aren't known outside the library, so a profile with allowed or blocked tags finds and asks for nothing there.
+- This counts everywhere, also in Discover, in Later and in lists. A list doesn't say that something in it is out of sight, and keeps it.
+- Any other title answers as if it didn't exist. A page or address that isn't open to managed profiles leads back to the library.
+
+What it asks for waits for the owner of the home, see [Requests](behaviour.md#what-a-home-profile-asks-for). A home whose owner uses classic Coast keeps what it had: the library, and requests without this step.
+
 ## A managed profile gets an account
 
 The owner makes a link on the profile's page. It works once, for 24 hours, and opens `/home-profiles/claim`, where the person chooses a username, a password and, if they like, an address and a PIN. They stay in the home as a linked profile, with their history, lists and picture.
@@ -58,4 +86,4 @@ Everyone has a picture. New accounts and profiles get one from Coast's packs, an
 
 ## Going back to an older version
 
-Migration 0128 only adds a column and an index, and 0136 only a table. An older version runs on them and knows nothing of open offers and invitations, which then simply end.
+Migration 0128 only adds a column and an index, and 0136 only a table. Migration 0151 only adds two columns and functions, and has `social_visible` count friends at home, but an older version doesn't know that a profile's request waits for the owner of its home, so answer those before going back. An older version runs on them and knows nothing of open offers and invitations, which then simply end.

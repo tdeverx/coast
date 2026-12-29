@@ -13,8 +13,10 @@ export type RequestEntry = {
   /** Who answered in Coast. An answer given in Seerr has only its time. */
   answer?: { at: string; by?: string; reason?: string };
   ready?: string;
-  /** Coast keeps it for now: an automation waits for something. */
+  /** Coast keeps it for now: an automation waits for something, or with `home` the owner of their home has to say yes first. */
   held?: string;
+  /** Whoever looks answers it as the owner of that home. */
+  home?: boolean;
   /** New seasons are asked for by themselves. */
   follows: boolean;
   /** Someone else asked for it in Seerr, and this person wants it too. */

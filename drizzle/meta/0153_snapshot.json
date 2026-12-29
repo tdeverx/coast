@@ -1,6 +1,6 @@
 {
   "id": "2ff47df3-7087-485d-bc73-ea1310ca73c4",
-  "prevId": "f63d8289-7f43-40f4-83fb-726172c98a4f",
+  "prevId": "a85b770e-ef43-4118-bc1b-2f4722fa5dc6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7701,6 +7701,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "home_waits": {
+          "name": "home_waits",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "home_yes_by": {
+          "name": "home_yes_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -7734,6 +7747,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "requests_home_waits_idx": {
+          "name": "requests_home_waits_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"media_requests\".\"home_waits\"",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -7806,6 +7835,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "answered_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "media_requests_home_yes_by_users_id_fk": {
+          "name": "media_requests_home_yes_by_users_id_fk",
+          "tableFrom": "media_requests",
+          "tableTo": "users",
+          "columnsFrom": [
+            "home_yes_by"
           ],
           "columnsTo": [
             "id"
@@ -9173,89 +9215,6 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.not_interested": {
-      "name": "not_interested",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "work_id": {
-          "name": "work_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "not_interested_work_idx": {
-          "name": "not_interested_work_idx",
-          "columns": [
-            {
-              "expression": "work_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "not_interested_user_id_users_id_fk": {
-          "name": "not_interested_user_id_users_id_fk",
-          "tableFrom": "not_interested",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "not_interested_work_id_works_id_fk": {
-          "name": "not_interested_work_id_works_id_fk",
-          "tableFrom": "not_interested",
-          "tableTo": "works",
-          "columnsFrom": [
-            "work_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "not_interested_user_id_work_id_pk": {
-          "name": "not_interested_user_id_work_id_pk",
-          "columns": [
-            "user_id",
-            "work_id"
-          ]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -14555,6 +14514,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "stars": {
           "name": "stars",
           "type": "real",
@@ -16600,6 +16565,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "viewer_id": {
+          "name": "viewer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -16688,6 +16659,22 @@
           "method": "btree",
           "with": {}
         },
+        "synced_messages_viewer_idx": {
+          "name": "synced_messages_viewer_idx",
+          "columns": [
+            {
+              "expression": "viewer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"synced_messages\".\"viewer_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "synced_messages_target_idx": {
           "name": "synced_messages_target_idx",
           "columns": [
@@ -16717,6 +16704,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "synced_messages_viewer_id_share_viewers_id_fk": {
+          "name": "synced_messages_viewer_id_share_viewers_id_fk",
+          "tableFrom": "synced_messages",
+          "tableTo": "share_viewers",
+          "columnsFrom": [
+            "viewer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
         "synced_messages_target_synced_messages_number_fk": {
@@ -17367,84 +17367,6 @@
         "task_control_details": {
           "name": "task_control_details",
           "value": "(\"task_control_commands\".\"compacted_at\" is null and \"task_control_commands\".\"target_ids\" is not null and \"task_control_commands\".\"outcomes\" is not null and cardinality(\"task_control_commands\".\"target_ids\")=\"task_control_commands\".\"total\" and jsonb_typeof(\"task_control_commands\".\"outcomes\")='array' and jsonb_array_length(\"task_control_commands\".\"outcomes\")=\"task_control_commands\".\"updated\"+\"task_control_commands\".\"skipped\") or (\"task_control_commands\".\"compacted_at\" is not null and \"task_control_commands\".\"status\"<>'incomplete' and \"task_control_commands\".\"target_ids\" is null and \"task_control_commands\".\"outcomes\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.taste_statements": {
-      "name": "taste_statements",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "trait": {
-          "name": "trait",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "how": {
-          "name": "how",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sure": {
-          "name": "sure",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "taste_statements_user_id_users_id_fk": {
-          "name": "taste_statements_user_id_users_id_fk",
-          "tableFrom": "taste_statements",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "taste_statements_user_id_trait_pk": {
-          "name": "taste_statements_user_id_trait_pk",
-          "columns": [
-            "user_id",
-            "trait"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "taste_statements_how": {
-          "name": "taste_statements_how",
-          "value": "\"taste_statements\".\"how\" in (-2,-1,1,2)"
         }
       },
       "isRLSEnabled": false
@@ -20446,6 +20368,167 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.not_interested": {
+      "name": "not_interested",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "work_id": {
+          "name": "work_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "not_interested_work_idx": {
+          "name": "not_interested_work_idx",
+          "columns": [
+            {
+              "expression": "work_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "not_interested_user_id_users_id_fk": {
+          "name": "not_interested_user_id_users_id_fk",
+          "tableFrom": "not_interested",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "not_interested_work_id_works_id_fk": {
+          "name": "not_interested_work_id_works_id_fk",
+          "tableFrom": "not_interested",
+          "tableTo": "works",
+          "columnsFrom": [
+            "work_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "not_interested_user_id_work_id_pk": {
+          "name": "not_interested_user_id_work_id_pk",
+          "columns": [
+            "user_id",
+            "work_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.taste_statements": {
+      "name": "taste_statements",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trait": {
+          "name": "trait",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "how": {
+          "name": "how",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sure": {
+          "name": "sure",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "taste_statements_user_id_users_id_fk": {
+          "name": "taste_statements_user_id_users_id_fk",
+          "tableFrom": "taste_statements",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "taste_statements_user_id_trait_pk": {
+          "name": "taste_statements_user_id_trait_pk",
+          "columns": [
+            "user_id",
+            "trait"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "taste_statements_how": {
+          "name": "taste_statements_how",
+          "value": "\"taste_statements\".\"how\" in (-2,-1,1,2)"
+        }
+      },
       "isRLSEnabled": false
     }
   },

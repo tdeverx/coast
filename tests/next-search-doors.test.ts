@@ -5,8 +5,8 @@ import { lines, parts } from '../src/next/settings/backstage/parts';
 import { all, yours } from '../src/next/settings/list';
 import { titleOf } from '../src/next/settings/yours/tabs';
 
-const everything: Has = { social: true, requests: true, planning: true, screen: true, admin: true, managed: false, media: { experimentalBooks: true, experimentalComics: true, experimentalGaming: true } };
-const little: Has = { social: false, requests: false, planning: false, screen: false, admin: false, managed: true, media: {} };
+const everything: Has = { friends: true, lists: true, requests: true, planning: true, screen: true, admin: true, managed: false, media: { experimentalBooks: true, experimentalComics: true, experimentalGaming: true } };
+const little: Has = { friends: false, lists: false, requests: false, planning: false, screen: false, admin: false, managed: true, media: {} };
 const does = new Proxy({} as Does, { get: () => () => {} });
 const ids = (list: { id: string }[]) => list.map(({ id }) => id);
 const doors = [...sides(everything, does), ...pages(everything, does), ...served(does)];
@@ -14,9 +14,9 @@ const finds = (text: string) => doors.filter(({ name, also }) => matches(`${name
 
 describe('what else the search opens', () => {
   test('nobody finds what is not for them', () => {
-    expect(ids(sides(little, does))).toEqual(['activity', 'settings', 'list', 'who', 'leave', 'classic']);
+    expect(ids(sides(little, does))).toEqual(['activity', 'settings', 'who', 'leave', 'classic']);
     expect(ids(sides({ ...everything, admin: false }, does))).not.toContain('asking');
-    expect(ids(pages(little, does)).filter((id) => ['password', 'email', 'passkeys', 'devices', 'keys', 'home'].includes(id))).toEqual([]);
+    expect(ids(pages(little, does)).filter((id) => ['password', 'email', 'passkeys', 'devices', 'keys', 'home', 'links'].includes(id))).toEqual([]);
     expect(ids(pages(little, does))).not.toContain('card-game');
   });
   test('each leads somewhere, and none is there twice', () => {

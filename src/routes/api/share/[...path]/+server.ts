@@ -11,6 +11,7 @@ import { requestDiagnostics } from '#lib/server/diagnostics/request.js';
 import { releaseViewer } from '#lib/sharing/leases.server.js';
 import {externalStream} from '#lib/sharing/external.server.js';
 import { answerShare, meetGuest, senderPicture } from '#lib/sharing/guests.server.js';
+import { linkEvents, readLink, removeFromLink, sayInLink, takeFromLink } from '#lib/sharing/party.server.js';
 import { streamCover } from '#lib/sharing/cover.server.js';
 import {startSharedReading,sharedReadingResource,touchSharedReading,closeSharedReading} from '#lib/sharing/reading.server.js';
 
@@ -48,6 +49,14 @@ const handler: RequestHandler = async ({ request, params, cookies, locals, url }
    const viewer = await shareViewer(token, path[0] === 'answer' ? 'answer' : undefined), input = await readJsonBody(request,65536,false);
    return Response.json(await (path[0] === 'guest' ? meetGuest : answerShare)(viewer, input), { headers });
   }
+  if (path[0] === 'party') {
+   const what = `${request.method} ${path[1]}/${path.length}`;
+   if (what === 'GET events/2') return await linkEvents(token, request);
+   if (what === 'GET messages/2') return Response.json(await readLink(token, url.searchParams.get('after')), { headers });
+   if (what === 'POST messages/2') return Response.json(await sayInLink(token, await readJsonBody(request,65536,false)), { headers });
+   if (what === 'DELETE messages/3') return Response.json(await takeFromLink(token, path[2]), { headers });
+   if (what === 'DELETE people/3') return Response.json(await removeFromLink(token, path[2]), { headers });
+  }
   if (path.length === 1 && path[0] === 'sender' && request.method === 'GET') return await senderPicture(await shareViewer(token, 'page'));
   if (path.length === 1 && path[0] === 'cover' && request.method === 'GET') return await streamCover(await shareViewer(token, 'page'), request);
   if(path[0]==='reading'){
@@ -79,9 +88,10 @@ const handler: RequestHandler = async ({ request, params, cookies, locals, url }
   if (status >= 500) void logDiagnostic('error', 'application.failed', {
     ...requestDiagnostics(url), method: request.method, status, failure, errorCode: diagnosticErrorCode(error),
   });
-  return Response.json({ error: error instanceof AppError ? error.message : status === 400 ? 'Check the supplied fields.' : 'Playback is currently unavailable.' }, { status, headers });
+  return Response.json({ error: error instanceof AppError ? error.message : status === 400 ? 'Check the supplied fields.' : 'Playback is currently unavailable.', ...(error instanceof AppError && error.code === 'removed' ? { code: error.code } : {}) }, { status, headers });
  }
 };
 export const GET = handler;
 export const POST = handler;
 export const HEAD = handler;
+export const DELETE = handler;

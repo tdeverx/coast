@@ -102,9 +102,23 @@ async function requestIdentity(mediaId: string) {
   };
 }
 
-async function managedRequestVisible(userId: string, mediaId: string, db: Pick<Database,'select'> = getDb()) {
-  const [row] = await db.select({ visible:sql<boolean>`coast_managed_work_visible(${userId}::uuid,${mediaId}::uuid)` }).from(media).where(eq(media.id,mediaId));
+/** Classic Coast lets a managed profile ask for more of what is in its library. The new interface also for what its home allows, and there the owner answers first. */
+async function managedRequestVisible(userId: string, mediaId: string, wide: boolean, db: Pick<Database,'select'> = getDb()) {
+  const rule = wide ? sql`coast_home_may_see` : sql`coast_managed_work_visible`;
+  const [row] = await db.select({ visible:sql<boolean>`${rule}(${userId}::uuid,${mediaId}::uuid)` }).from(media).where(eq(media.id,mediaId));
   return row?.visible === true;
+}
+/** Who gets to answer what the managed profiles of a home ask for: its owner, and nobody else. */
+export const homeOwnerOf = (db: Pick<Database,'execute'>, memberId: string) => db.execute<{ id: string; name: string }>(sql`
+  select p.owner_id as id,coalesce(nullif(m.settings#>>'{profile,displayName}',''),m.username) as name from home_profiles p join users m on m.id=p.member_id join users o on o.id=p.owner_id and not o.disabled where p.member_id=${memberId}::uuid`).then(rows => Array.from(rows)[0]);
+/** Tells the owner of a home that one of its profiles wants something. Only the newest note about it stays. */
+export async function askHomeOwner(db: Pick<Database,'execute'|'select'>, request: Pick<RequestRow,'id'|'userId'|'mediaId'>, again = false) {
+  const owner = await homeOwnerOf(db,request.userId);
+  if (!owner) return;
+  const [title] = await db.select({title:media.title}).from(media).where(eq(media.id,request.mediaId)), sourceKey = `home-request:${request.id}`;
+  await db.execute(sql`delete from notifications where user_id=${owner.id}::uuid and source_key=${sourceKey}`);
+  await notifyMany([{userId:owner.id,kind:'home-request',title:`${owner.name} ${again ? 'still wants' : 'wants'} ${title?.title ?? 'a title'}`,body:title?.title,sourceKey,
+    data:{actorId:request.userId,subjectId:request.id,workId:request.mediaId,destination:`/requests?answer=${request.id}`}}],db);
 }
 
 /** Loaded when first needed: automations read requests, so the two can't import each other at the top. */
@@ -114,7 +128,7 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
   const config=await getFeatureConfig(userId);
   signal?.throwIfAborted();
   if (!config.features.requests||!config.features.screen) return [];
-  if (config.homeOwnerId && !await managedRequestVisible(userId,mediaId)) return [];
+  if (config.homeOwnerId && !await managedRequestVisible(userId,mediaId,config.features.newInterface)) return [];
   const mapping = await requestIdentity(mediaId);
   signal?.throwIfAborted();
   if (!mapping) return [];
@@ -326,7 +340,9 @@ export async function requestMedia(userId: string, input: unknown) {
     }),
     input
   );
-  if (config.homeOwnerId && !await managedRequestVisible(userId,data.mediaId))
+  // The owner of a home answers what its managed profiles ask for in the new interface, before anyone else hears of it.
+  const asksOwner = !!config.homeOwnerId && config.features.newInterface;
+  if (config.homeOwnerId && !await managedRequestVisible(userId,data.mediaId,asksOwner))
     throw new AppError(404,'This title is unavailable in your library.');
   const requested = [...new Set(data.seasons)].sort((a, b) => a - b);
   const matchesSelection = (row: {seasons:number[]}) => row.seasons.length === requested.length &&
@@ -373,7 +389,7 @@ export async function requestMedia(userId: string, input: unknown) {
   const asked = await getDb().transaction(async (tx) => {
     await requireFeatureInTransaction(tx,userId,'requests');
     await requireFeatureInTransaction(tx,userId,'screen');
-    if (config.homeOwnerId && !await managedRequestVisible(userId,data.mediaId,tx))
+    if (config.homeOwnerId && !await managedRequestVisible(userId,data.mediaId,asksOwner,tx))
       throw new AppError(404,'This title is unavailable in your library.');
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
     await tx.execute(
@@ -436,8 +452,10 @@ export async function requestMedia(userId: string, input: unknown) {
         serverId,
         removeWatched: data.removeWatched,
         state: 'pending',
+        homeWaits: asksOwner,
       })
       .returning();
+    if (asksOwner) { await askHomeOwner(tx,request); return request; }
     // With an automation for requests on, the request waits here first. What lets it go queues the same job. One that only joins others' takes nothing, so it never waits.
     if (queues && units) await tx.execute(sql`insert into request_holds(request_id,automation_id,why,turn) values(${request.id},'coast','new',clock_timestamp())`);
     else await tx.insert(outboxActions).values({
@@ -776,9 +794,13 @@ export async function manageRequest(
   }
   if(action!=='cancel'&&request.state!=='pending')throw new AppError(409,action==='change'?'This request was answered already.':'Only pending requests can be approved or declined.');
   if (action === 'change' && request.userId !== userId) throw new AppError(403, 'Only whoever asked can change a request.');
+  // The yes was for what it was then.
+  if (action === 'change' && !request.homeWaits && (await getFeatureConfig(userId)).homeOwnerId) throw new AppError(409, 'This request was answered already.');
+  const owns = request.homeWaits && action !== 'cancel' && action !== 'change' && (await homeOwnerOf(getDb(), request.userId))?.id === userId;
   if (request.joined && (action === 'change' || more.seasons)) throw new AppError(409, 'Someone else asked for this, so its seasons can’t be changed here.');
   const scope = action === 'change' || action === 'approve' && more.seasons ? await changedScope(userId, request, action === 'change' ? more : { seasons: more.seasons }) : undefined;
   if (action === 'change' && !scope) return;
+  if (request.homeWaits && action !== 'change') return answerHome(userId, request, action, owns, more.reason, scope?.seasons);
   if (!request.externalId) {
     if (action === 'change') return changeUnsent(userId, request.id, scope!);
     // One that waits its turn here has no job yet, so it is answered where it waits.
@@ -846,13 +868,36 @@ export async function manageRequest(
   });
 }
 
+/** What a managed profile asked for goes nowhere until the owner of its home says yes. From there on it is a request like any other. */
+async function answerHome(userId: string, request: RequestRow, action: 'cancel' | 'approve' | 'decline', owns: boolean, reason?: string, seasons?: number[]) {
+  const own = action === 'cancel' && request.userId === userId;
+  if (!own && !owns) throw new AppError(403, 'Only the owner of this home can answer this request.');
+  if (action === 'approve') {
+    // Before the yes, and again where it is written: the limits may have changed since it was asked.
+    if (!await managedRequestVisible(request.userId, request.mediaId, true)) throw new AppError(409, 'This title is outside what this profile is allowed to see.');
+  }
+  const queues = await (await automationEngine()).gated();
+  const done = await getDb().transaction(async tx => {
+    const [row] = await tx.update(mediaRequests).set({ homeWaits: false, updatedAt: new Date(),
+      ...(action === 'approve' ? { homeYesBy: userId, ...(seasons ? { seasons } : {}) } : own ? { state: 'cancelled' as const } : { state: 'declined' as const, ...answered(userId, reason) }) })
+      .where(and(eq(mediaRequests.id, request.id), eq(mediaRequests.homeWaits, true), eq(mediaRequests.state, 'pending'))).returning();
+    if (!row) throw new AppError(409, 'This request was answered already.');
+    await tx.execute(sql`delete from notifications where source_key=${`home-request:${row.id}`}`);
+    if (action === 'approve') await sendOn(tx, row, queues);
+    else if (!own) await tellAnswer(tx, row, 'declined', reason);
+    return row;
+  });
+  if (action === 'approve' && queues) await automationEngine().then(engine => engine.requested({ request: done.id, person: done.userId, title: done.mediaId, quota: null, units: Math.max(1, done.seasons.length) })).catch(() => {});
+}
+
 /** A request Seerr has not heard of yet simply becomes another one, as long as it is not on its way there. */
 async function changeUnsent(userId: string, requestId: string, scope: NonNullable<Awaited<ReturnType<typeof changedScope>>>) {
   await getDb().transaction(async tx => {
     const [job] = await tx.select({ state: outboxActions.state }).from(outboxActions).where(and(eq(outboxActions.userId, userId), eq(outboxActions.kind, 'seerr.request'),
       sql`${outboxActions.state} in ('pending','running','failed')`, sql`${outboxActions.payload}->>'requestId' = ${requestId}`)).for('update');
     const [held] = await tx.execute(sql`select 1 from request_holds where request_id=${requestId} and released_at is null for update`);
-    if (job ? job.state === 'running' : !held) throw new AppError(409, 'This request is being sent. Try again in a moment.');
+    const [waits] = await tx.execute(sql`select 1 from media_requests where id=${requestId} and home_waits for update`);
+    if (job ? job.state === 'running' : !held && !waits) throw new AppError(409, 'This request is being sent. Try again in a moment.');
     const changed = await tx.update(mediaRequests).set({ ...scope, updatedAt: new Date() })
       .where(and(eq(mediaRequests.id, requestId), eq(mediaRequests.state, 'pending'), sql`${mediaRequests.externalId} is null`)).returning({ id: mediaRequests.id });
     if (!changed.length) throw new AppError(409, 'This request was answered already.');
@@ -875,9 +920,10 @@ export async function executeSeerrRequest(action: OutboxAction, resolveAccount: 
   const [request] = await getDb().select().from(mediaRequests)
     .where(and(eq(mediaRequests.id,requestId),eq(mediaRequests.userId,action.userId)));
   if (!request || request.externalId || request.state === 'cancelled') return;
+  if (request.homeWaits) throw new PermanentActionError('The owner of this home has not said yes.');
   const mapping = await requestIdentity(request.mediaId);
   if (!mapping) throw new PermanentActionError('Choose an individual season to request this anthology.');
-  if (config.homeOwnerId && !await managedRequestVisible(action.userId,request.mediaId))
+  if (config.homeOwnerId && !await managedRequestVisible(action.userId,request.mediaId,config.features.newInterface || !!request.homeYesBy))
     throw new PermanentActionError('This title is unavailable in your library.');
   const { adapter, account, scope, homeQuotaRemaining } = await resolveAccount(action.userId,request.instanceId,queuedSeerrAccount(action));
   if (config.homeOwnerId && (!homeQuotaRemaining || !canRequest(account.permissions,mapping.kind,request.is4k)))
@@ -912,7 +958,13 @@ export async function executeSeerrRequest(action: OutboxAction, resolveAccount: 
       const seasons = [...new Set([...before.flatMap(one => Array.from(one.seasons)),...here(part.seasons)])].sort((a,b) => a-b);
       const next = {externalId,seasons,joined:part.joined,removeWatched:request.removeWatched||before.some(one => one.removeWatched),state:state==='available' ? 'processing' as const : state,updatedAt:new Date()};
       if (!index) await tx.update(mediaRequests).set(next).where(eq(mediaRequests.id,request.id));
-      else await tx.insert(mediaRequests).values({userId:request.userId,mediaId:request.mediaId,instanceId:request.instanceId,serverId:request.serverId,is4k:request.is4k,createdAt:request.createdAt,...next});
+      else await tx.insert(mediaRequests).values({userId:request.userId,mediaId:request.mediaId,instanceId:request.instanceId,serverId:request.serverId,is4k:request.is4k,createdAt:request.createdAt,homeYesBy:request.homeYesBy,...next});
+      // An owner who answers requests in Seerr as well said yes already, so it isn't asked of them a second time.
+      if (request.homeYesBy && !part.joined && state==='pending' && !index) await tx.execute(sql`insert into outbox_actions(user_id,connection_id,kind,payload,created_at)
+        select c.user_id,c.id,'seerr.manage',jsonb_build_object('requestId',${request.id}::text,'action','approve','expectedState','pending'),clock_timestamp() from provider_connections c
+        where c.user_id=${request.homeYesBy}::uuid and c.instance_id=${request.instanceId}::uuid and c.status='connected'
+          and (coalesce((c.settings->>'seerrPermissions')::int,0) & ${SeerrPermission.ADMIN | SeerrPermission.MANAGE_REQUESTS})<>0
+          and coast_feature_enabled(c.user_id,'requests') order by c.created_at limit 1`);
     }
   });
 }
@@ -989,12 +1041,15 @@ export async function executeSeerrManagement(action: OutboxAction, resolveAccoun
 async function askInstead(tx: Pick<Database,'execute'|'update'|'insert'>, id: string) {
   const [mine] = await tx.update(mediaRequests).set({externalId:null,joined:false,state:'pending',observedScanId:null,answeredAt:null,answeredBy:null,updatedAt:new Date()})
     .where(and(eq(mediaRequests.id,id),eq(mediaRequests.joined,true),sql`${mediaRequests.state} in ('pending','approved','processing')`)).returning();
-  if (!mine) return;
-  if (await (await automationEngine()).gated()) await tx.execute(sql`insert into request_holds(request_id,automation_id,why,turn) values(${id},'coast','new',clock_timestamp())
+  if (mine) await sendOn(tx,mine,await (await automationEngine()).gated());
+}
+/** On its way to Seerr, or to the automations for requests first. */
+async function sendOn(tx: Pick<Database,'execute'>, { id, userId, instanceId }: Pick<RequestRow,'id'|'userId'|'instanceId'>, queues: boolean) {
+  if (queues) await tx.execute(sql`insert into request_holds(request_id,automation_id,why,turn) values(${id},'coast','new',clock_timestamp())
     on conflict (request_id) do update set automation_id='coast', why='new', retry_at=now(), released_at=null`);
   else await tx.execute(sql`insert into outbox_actions(user_id,connection_id,kind,payload,created_at)
-    select ${mine.userId}::uuid,id,'seerr.request',jsonb_build_object('requestId',${id}::text),clock_timestamp() from provider_connections
-    where user_id=${mine.userId} and instance_id=${mine.instanceId} and status='connected' order by created_at limit 1`);
+    select ${userId}::uuid,id,'seerr.request',jsonb_build_object('requestId',${id}::text),clock_timestamp() from provider_connections
+    where user_id=${userId} and instance_id=${instanceId} and status='connected' order by created_at limit 1`);
 }
 
 /** How the requests of others that this person joined stand now. Seerr shows them only to whoever may see all, so the server looks itself: a hundred at a time, any of them, so that with more than that each has its turn. */

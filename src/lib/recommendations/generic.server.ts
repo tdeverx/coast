@@ -1,11 +1,12 @@
 import * as v from 'valibot';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { categoryEnabled } from '#lib/experimental.js';
 import { workCards } from '#lib/collection/query.server.js';
 import { getDb, getSql } from '#lib/server/db/index.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
 import { discoveryTitles } from '#lib/discovery.js';
 import { getFeatureConfig } from '#lib/server/features.js';
+import { homeLimit } from '#lib/server/auth/home-limits.server.js';
 import { PAGE_SIZE, pageNumberSchema, pagination } from '#lib/server/queries/pagination.js';
 import { permittedMediaSources } from '#lib/server/queries/media.js';
 import { AppError } from '#lib/server/security/errors.js';
@@ -28,15 +29,16 @@ async function discoveryScope(userId: string | null, url: URL, signal?: AbortSig
   const seed = v.parse(seedSchema, url.searchParams.get('seed') ?? new Date().toISOString().slice(0, 10));
   const config = await getFeatureConfig(userId, getSql());
   signal?.throwIfAborted();
-  if (config.libraryOnly || (!userId && category !== 'screen') || !categoryEnabled(config, category))
+  if (config.libraryOnly && !config.homeParts?.discover || (!userId && category !== 'screen') || !categoryEnabled(config, category))
     throw new AppError(404, 'This discovery medium is unavailable.', 'feature_disabled');
   const kinds = kindsByMedium[category].filter(kind => (kind!=='book' && kind!=='comic') || categoryEnabled(config,kind));
-  return { category, seed, kinds, config };
+  // A managed profile only hears of what its home allows, in what is counted too.
+  return { category, seed, kinds, config, limit: category === 'screen' ? await homeLimit(userId, sql`item.id`) : undefined };
 }
 
 // Discovery ranks catalogue metadata. Account connections only establish
 // availability, never preferences, watch history or relevance.
-function catalogue(category: DynamicMedium, userId: string | null, available: boolean, upcoming = false) {
+function catalogue(category: DynamicMedium, userId: string | null, limit: SQL | undefined, available: boolean, upcoming = false) {
   const source = () => category === 'screen' && userId
     ? sql`select media_id from (${permittedMediaSources(userId)}) permitted`
     : sql`select a.media_id from availability a join provider_connections c on c.id=a.connection_id
@@ -50,14 +52,14 @@ function catalogue(category: DynamicMedium, userId: string | null, available: bo
     : sql`select item.id,item.kind,item.subjects as genres,item.release_date from reading_works item where true`;
   return sql`${titles} and ${upcoming ? sql`item.release_date>current_date and item.release_date<=current_date+90`
     : sql`(item.release_date is null or item.release_date<=current_date)`}
-    ${available || category === 'music' ? sql`and item.id in (${source()})` : sql``}`;
+    ${available || category === 'music' ? sql`and item.id in (${source()})` : sql``} ${limit ? sql`and ${limit}` : sql``}`;
 }
 
 export async function genericFeed(userId: string | null, url: URL, signal?: AbortSignal) {
-  const { category, seed, kinds, config } = await discoveryScope(userId, url, signal);
+  const { category, seed, kinds, config, limit } = await discoveryScope(userId, url, signal);
   const selection = sql.join(kinds.map(kind => sql`(${kind}::text)`), sql`, `);
   const [counts, owned, sources] = await Promise.all([getDb().execute<{kind:DynamicKind;genre:string|null;total:number;upcoming:boolean}>(sql`
-    with catalogue as not materialized (${catalogue(category, userId, false)}), sample as materialized (
+    with catalogue as not materialized (${catalogue(category, userId, limit, false)}), sample as materialized (
       select title.* from (values ${selection}) k(kind)
       cross join lateral (select id,kind,genres from catalogue where kind=k.kind order by release_date desc nulls last,id limit ${samplePerKind}) title
     ), genres as (
@@ -70,7 +72,7 @@ export async function genericFeed(userId: string | null, url: URL, signal?: Abor
     (select kind,genre,total,false from genres order by total desc,kind,genre limit 24)
     union all
     select k.kind,null::text,1,true from (values ${selection}) k(kind)
-      where ${category!=='music'} and exists (select 1 from (${catalogue(category,userId,false,true)}) future where future.kind=k.kind)`),
+      where ${category!=='music'} and exists (select 1 from (${catalogue(category,userId,limit,false,true)}) future where future.kind=k.kind)`),
     libraryKinds(userId), browseSources(category,config.enableTrakt)]);
   signal?.throwIfAborted();
   const rows: (DynamicRow & { weight: number })[] = counts.filter(row=>!row.upcoming).map(({kind,genre,total}) =>
@@ -106,21 +108,21 @@ export async function genericFeed(userId: string | null, url: URL, signal?: Abor
 }
 
 export async function genericRecommendationRows(userId: string | null, feature: 'row' | 'recommendations', url: URL, signal?: AbortSignal) {
-  const { category, seed, kinds } = await discoveryScope(userId, url, signal);
+  const { category, seed, kinds, limit } = await discoveryScope(userId, url, signal);
   const kind = v.parse(v.picklist(dynamicKinds), url.searchParams.get('kind'));
   if (!kinds.includes(kind)) throw new AppError(404, 'This discovery type is unavailable.', 'feature_disabled');
   const genre = feature === 'row' ? v.parse(genreSchema,url.searchParams.get('genre')) : null;
   const number = v.parse(pageNumberSchema,Number(url.searchParams.get('page')??1));
   const available = url.searchParams.get('available')==='true';
-  const {total,items} = await cataloguePage(userId,category,kind,number,seed,genre,available,false,signal);
+  const {total,items} = await cataloguePage(userId,limit,category,kind,number,seed,genre,available,false,signal);
   return {...pagination(total,number),total,items,title:catalogueRowTitle(kind,genre)};
 }
 
-async function cataloguePage(userId: string | null, category: DynamicMedium, kind: DynamicKind, number: number, seed: string,
+async function cataloguePage(userId: string | null, limit: SQL | undefined, category: DynamicMedium, kind: DynamicKind, number: number, seed: string,
   genre: string | null, available: boolean, upcoming: boolean, signal?: AbortSignal) {
   const dateOrder = upcoming ? sql`asc` : sql`desc nulls last`;
   const [row] = await getDb().execute<{total:number;ids:string[]}>(sql`
-    with catalogue as not materialized (${catalogue(category,userId,available,upcoming)}), sample as materialized (
+    with catalogue as not materialized (${catalogue(category,userId,limit,available,upcoming)}), sample as materialized (
       select id,release_date from catalogue where kind=${kind}
       and (${genre}::text is null or ${genre}::text=any(genres))
       order by release_date ${dateOrder},id limit ${samplePerKind}
@@ -135,7 +137,7 @@ async function cataloguePage(userId: string | null, category: DynamicMedium, kin
 }
 
 export async function browseRows(userId: string | null, mode: 'generic' | 'personal', url: URL, signal: AbortSignal) {
-  const {category,kinds,config,seed} = await discoveryScope(userId,url,signal);
+  const {category,kinds,config,seed,limit} = await discoveryScope(userId,url,signal);
   const kind = v.parse(v.picklist(dynamicKinds),url.searchParams.get('kind'));
   const variant = v.parse(v.picklist(browseVariants),url.searchParams.get('variant'));
   const genre = url.searchParams.has('genre') ? v.parse(genreSchema,url.searchParams.get('genre')) : undefined;
@@ -148,7 +150,7 @@ export async function browseRows(userId: string | null, mode: 'generic' | 'perso
     throw new AppError(404,'This discovery row is unavailable.','feature_disabled');
   const title = browseRowTitle(kind,variant,genre);
   if (variant==='library' || variant==='upcoming') {
-    const {total,items} = await withReadCancellation(signal,()=>cataloguePage(userId,category,kind,number,seed,genre??null,variant==='library',variant==='upcoming',signal));
+    const {total,items} = await withReadCancellation(signal,()=>cataloguePage(userId,limit,category,kind,number,seed,genre??null,variant==='library',variant==='upcoming',signal));
     return {...pagination(total,number),total,items,title};
   }
   const sources = await withReadCancellation(signal,()=>browseSources(category,config.enableTrakt));

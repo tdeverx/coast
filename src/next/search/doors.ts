@@ -9,9 +9,11 @@ export type Door = { id: string; name: string; note?: string; icon: IconName; al
 
 /** What whoever looks may see and do, and what the server has. */
 export type Has = {
-  social: boolean; requests: boolean; planning: boolean; screen: boolean; admin: boolean;
+  friends: boolean; requests: boolean; planning: boolean; screen: boolean; admin: boolean;
   /** A profile in someone's home, without an account of its own. */
   managed: boolean;
+  /** Someone in a home may be without lists. */
+  lists: boolean;
   /** The kinds of card, by what is switched on. */
   media: Parameters<typeof kindsOf>[0];
 };
@@ -23,8 +25,8 @@ export const sides = (has: Has, does: Does): Door[] => [
   { id: 'activity', name: 'Activity', icon: 'bell', also: 'notifications notes news what happened', run: does.activity },
   { id: 'settings', name: 'Settings', icon: 'settings', also: 'preferences options', run: does.settings },
   ...(has.screen ? [{ id: 'progress', name: 'Progress', icon: 'play', also: 'continue watching next up paused favourites', to: '/progress' } satisfies Door] : []),
-  { id: 'list', name: 'New list', icon: 'plus', also: 'make create playlist collection', run: does.list },
-  ...(has.social ? [{ id: 'friends', name: 'Add a friend', icon: 'friends', also: 'find people everyone friends list', run: does.friends } satisfies Door] : []),
+  ...(!has.lists ? [] : [{ id: 'list', name: 'New list', icon: 'plus', also: 'make create playlist collection', run: does.list } satisfies Door]),
+  ...(has.friends ? [{ id: 'friends', name: 'Add a friend', icon: 'friends', also: 'find people everyone friends list', run: does.friends } satisfies Door] : []),
   ...(has.planning ? [{ id: 'plan', name: 'Plan a party', icon: 'party', also: 'watch together invite schedule event', run: does.plan } satisfies Door] : []),
   ...(has.requests ? [{ id: 'asked', name: 'Your requests', icon: 'ticket', also: 'asked for seerr wanted', run: does.asked } satisfies Door] : []),
   ...(has.requests && has.admin ? [{ id: 'asking', name: 'Requests', note: 'Backstage', icon: 'ticket', also: 'approve answer waiting seerr people', run: does.asking } satisfies Door] : []),
@@ -49,7 +51,7 @@ export function pages(has: Has, does: Pick<Does, 'card'>): Door[] {
     ]),
     at('theme', 'theme', 'Theme', 'layers', 'colours glass materials look dark'), at('grey', 'grey', deeper.grey!, 'image', 'missing unavailable monochrome grey gray'), at('mix', 'mix', deeper.mix!, 'sliders', 'custom effects weather rain snow'),
     ...kindsOf(has.media).map(({ id, label }): Door => ({ id: `card-${id}`, name: `Cards of ${label.toLowerCase()}`, note: tabOf('cards').label, icon: signs[id], also: 'badges labels corners', run: () => does.card(id) })),
-    { id: 'links', name: 'Links you shared', note: tabOf('links').label, icon: 'link', also: 'sharing share', path: [tabOf('links').id] },
+    ...(has.managed ? [] : [{ id: 'links', name: 'Links you shared', note: tabOf('links').label, icon: 'link', also: 'sharing share', path: [tabOf('links').id] } satisfies Door]),
     under('about', 'credits', 'Credits', 'heart', 'thanks makers licences', 'credits'), under('about', 'version', 'Version', 'info', 'source licence github'), under('about', 'reset', 'Everything as it was at first', 'retry', 'reset defaults start over'),
     { id: 'forget', name: 'Clear saved pictures', note: 'Settings', icon: 'trash', also: 'cache posters storage', path: [] },
   ];

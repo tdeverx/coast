@@ -61,6 +61,7 @@ import { streamComicCover } from '#lib/providers/comic-vine/artwork.server.js';
 import {streamGameLogo} from '#lib/games/artwork.server.js';
 import { isHttpError, type RequestHandler } from '@sveltejs/kit';
 import * as v from 'valibot';
+import { guardManagedAddress, guardManagedBody } from '#lib/server/auth/managed-library.server.js';
 import { getDb, getSql } from '#lib/server/db/index.js';
 import { requireUser, requireAdmin } from '#lib/server/auth/index.js';
 import { works } from '#lib/server/db/schema.js';
@@ -118,6 +119,7 @@ export const handler: RequestHandler = async (event) => {
         (path[1] === 'feed' || path[1] === 'row' || path[1] === 'recommendations' || path[1] === 'browse'))) {
       if (!locals.user && !isPublicReadPath(url.pathname,(await getConfig()).siteAccess)) requireUser(locals.user);
       const viewer = locals.user?.id ?? null;
+      if (locals.user?.access?.libraryOnly) await guardManagedAddress(locals.user.id,path,url.searchParams);
       const feature = path[1];
       // What someone turned down is not suggested anywhere, also not in what is the same for everyone.
       const open = async <T extends object>(answer: T) => 'items' in answer && Array.isArray(answer.items) ? { ...answer, items: await suggested(viewer, answer.items, url.searchParams.get('genre')) } : answer;
@@ -142,6 +144,7 @@ export const handler: RequestHandler = async (event) => {
     }
     const user = requireUser(locals.user),
       uid = user.id;
+    if (user.access?.libraryOnly) await guardManagedAddress(uid, path, url.searchParams, method);
     if (path[0] === 'security') return await handleSecurity(event, path.slice(1));
     const subjectId =
       method === 'GET' &&
@@ -241,7 +244,8 @@ export const handler: RequestHandler = async (event) => {
       const action=path[1], id=path[2], page=v.parse(v.pipe(v.number(),v.integer(),v.minValue(1),v.maxValue(100000)),Number(url.searchParams.get('page')??1));
       if(method==='GET') {
         if(action==='friends'){
-          const roster=await social.friends(uid,page,v.parse(v.picklist(['all','accepted','pending']),url.searchParams.get('state')??'all'));
+          if(url.searchParams.get('state')==='home')return Response.json(await social.homePeople(uid));
+          const roster=await social.friends(uid,page,v.parse(v.picklist(['all','accepted','pending']),url.searchParams.get('state')??'all'),undefined,url.searchParams.get('home')==='true');
           const cards=await workCardsById(uid,uid,[...new Set(roster.flatMap(friend=>friend.backgroundWorkId?[friend.backgroundWorkId]:[]))]);
           return Response.json(roster.map(friend=>{const card=friend.backgroundWorkId?cards.get(friend.backgroundWorkId):undefined;return {...friend,backgroundArtwork:card?.backdrop||card?.poster};}));
         }
@@ -400,6 +404,7 @@ export const handler: RequestHandler = async (event) => {
     if (path[0] === 'artwork' && method === 'GET')
       return await streamArtwork(uid, uuid(path[1]), text(path[2]), text(path[3]), request, user.access?.libraryOnly);
     const body = ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method) ? await readBody(request, path[0]==='profile'&&path.length===1&&method==='POST'?avatarRequestLimit:1_048_576) : {};
+    if (user.access?.libraryOnly) await guardManagedBody(uid, path, body);
     const relationshipWork=path[0]==='collection'&&path.length===2?path[1]:['tracking','ratings','up-next','lists'].includes(path[0])?body.mediaId:undefined;
     if(relationshipWork){const [work]=await getDb().select().from(works).where(eq(works.id,uuid(relationshipWork)));if(!work)throw new AppError(404,'This work was not found.');requireEnabledCategory(await getFeatureConfig(uid),work.category);}
     if(path[0]==='providers' && path[2]==='reconciliation' && method==='POST') return Response.json(await updateJellyfinReconciliation(uid,uuid(path[1]),body));

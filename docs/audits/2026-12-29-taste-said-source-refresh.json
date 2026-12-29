@@ -1,6 +1,6 @@
 {
   "epoch": "taste-said-2026-12-29",
-  "baseline": "475c6af43a776d65f42425da7e3d1116cd41b76d",
+  "baseline": "74fc71c5829023087f355bc36b51c6984dd962a4",
   "blanketAcceptance": false,
   "review": [
     "What someone says they love, like, dislike or hate is laid over the learned match when it is read; the learned profile and its publication stay as they were, and with nothing said the number does not change",
@@ -9,20 +9,20 @@
   ],
   "files": {
     "drizzle/meta/_journal.json": {
-      "previous": "dfb925c52aeeef9bb4109b8bff4df744a4743d9dc0950cebf6ff06111ba3d0fe",
-      "current": "08bfcad6a03f836f58e31357c959965493e938c7de9aa8d89f40b7793a638cea"
+      "previous": "8b824dbe9b109d7b2f870f7937c0c1dcd1e49b9f0d028d0903a7deca023ba972",
+      "current": "03dcb1cd072dcdfa30d419ec856a18c5e60948cb2cc9484733017cd55dd73f4c"
     },
     "src/lib/server/api/index.server.ts": {
-      "previous": "c495b33372f70eca59497c1c44f2da9537f2742446d7f897c710967501319c00",
-      "current": "6c7ec3f0255c3ddef650d325faf4ed5364c5921184a61056c703c6d174740678"
+      "previous": "6e74bbfe17a1e3eddc28d14c26ebfba28a4a6e5ac9c8b3e7b48da3c0cdb02442",
+      "current": "e2ec6464de80fb7b8115936aa42b047c2c8c5cbd68b6b16d259c54079f23409d"
     },
     "src/lib/server/api/profile.server.ts": {
       "previous": "dad6177a8b7ac771f1519e374ef489c6a37da649b525fddf36472866b2712ba3",
       "current": "5b50f9f483139d0b57b0dfa29ab924047e792d6ecdf9afdc20cf7524534dd441"
     },
     "src/lib/server/db/schema.ts": {
-      "previous": "45ed51aec6c481120e10268e1a48fedd043b604c4d47c9ee357ee56dbc2c9338",
-      "current": "b01fb2062f1c6fbf8b1c4dfc30c24545bd15e7b4317fba6be7b00a1fd69425f6"
+      "previous": "48202d4bb7077811787a49876adfd4bf785dccde4d03cd4f1c3c4b72816e4dc1",
+      "current": "095cd005d1c87b585393b1587a198c95f657a916a4715a3a6742a8a45278480a"
     },
     "src/lib/social/card-taste.ts": {
       "previous": "6464a9541b6eb7864e9b9b39f894814b40cd783c62d85f2e4fc3c306eefdbe44",
@@ -37,12 +37,12 @@
       "current": "c1895b0bc59261b39c89799c4b5b862b64dd7b9d494c1ad669e694b577e44cd9"
     },
     "src/routes/(classic)/ui-preview/usage.json": {
-      "previous": "5203f15d65afa34552cabcd15b38544235f251a39c89559f5e2a0a7ca966bb5b",
-      "current": "e89e1fe7e240d1eb0d69ac3eb254fe886518ae34aa79b8f18520331f498513de"
+      "previous": "cd1fbad2ae0007ba87ae545f105224a69492ec98274fc896190790408a56ec6c",
+      "current": "5d6db1455cee80424ee5d08b71a6a2fd0393c15f4017293d10f9518e416875ee"
     },
     "tests/performance-audit-register.test.ts": {
-      "previous": "50697b2bd1f1901bf775fea6987b6324e3cf1f8758567003742bb20cab97970f",
-      "current": "4a119e0a491f7b4faed69506e12ab34b4876b9634388aa312aa7efaea0870a45"
+      "previous": "a1fb828a09c81d47efe0d701d980359fb788cd3097a9f9f8364a0594ae9e3915",
+      "current": "c8e9ffdd2f33ef1ba276c365b2d1bbb7f0e7c337a4b2de0bf6a3fb79ebb0ca54"
     }
   }
 }

@@ -20,7 +20,7 @@
   /** Which lists turned out to have something. */
   let filled = $state<Record<string, boolean>>({});
   const told = (id: string) => (has: boolean) => { filled[id] = has; };
-  const others = $derived(laterOf(bar.places)), screen = $derived(bar.places.some(({ type }) => type === 'movie' || type === 'show'));
+  const others = $derived(page.data.user?.access?.libraryOnly ? [] : laterOf(bar.places)), screen = $derived(bar.places.some(({ type }) => type === 'movie' || type === 'show'));
 </script>
 
 {#if list}<List id={list} {known} {onname} />

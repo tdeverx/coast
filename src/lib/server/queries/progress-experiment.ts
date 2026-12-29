@@ -7,6 +7,7 @@ import {heardAlone} from '#lib/audiobooks/access.server.js';
 import {audiobookCards} from '#lib/audiobooks/query.server.js';
 import {workCards} from '#lib/collection/query.server.js';
 import {getFeatureConfig} from '../features';
+import {homeLimit} from '../auth/home-limits.server';
 import {getDb} from '../db';
 import * as s from '../db/schema';
 import {listCandidateIds,savedProgressPresence} from './lists';
@@ -72,6 +73,7 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
     options.view==='next'?sharedCategory('collection'):undefined,
     options.kind==='all'?undefined:options.kind==='show'?inArray(s.works.kind,['show','season','episode']):eq(s.works.kind,options.kind),
     options.scope==='available'?hasPermittedWorkSource(viewerId,options.category):undefined,
+    await homeLimit(viewerId,sql`${s.works.id}`),
   );
   const found=sql`(select ${s.works.id} as id,null::timestamptz as heard_at from ${s.works} left join ${s.media} on ${s.media.id}=${s.works.id} where ${where}${alone?sql` union all ${alone}`:sql``}) found`;
   const [count]=await getDb().select({total:sql<number>`count(*)::int`}).from(found);

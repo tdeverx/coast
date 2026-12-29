@@ -48,7 +48,7 @@ export const discover = (type: LibraryType, data: () => { heroes: MediaView[]; f
   const top: Pick<Sheet, 'top' | 'acts' | 'waits' | 'covered' | 'onturn'> = type === 'movie' || type === 'show' ? features(hands, () => tops) : works(hands, type);
 
   // The rows and what is in them outlive the page, so whoever opens a title and comes back finds them where they were.
-  const name = `discover ${kind}`, had = untrack(() => visited(hands.me, name)), visit = untrack(() => visitOf(hands.me, hands.personal, name, { kind })), { fresh, friends } = visit;
+  const name = `discover ${kind}`, had = untrack(() => visited(hands.me, name)), visit = untrack(() => visitOf(hands.me, hands.personal, name, { kind, plain: !hands.can.all })), { fresh, friends } = visit;
   /** What plays often stands above all albums. */
   const heard = untrack(() => (kind === 'album' ? visitOf(hands.me, false, 'music', { own: listened }) : undefined));
   $effect(() => { const now = hands.revision; untrack(() => void heard?.refresh(now)); });

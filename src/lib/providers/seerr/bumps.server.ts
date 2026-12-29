@@ -3,24 +3,27 @@
 import { levelOf } from '#lib/auth/admin-areas.js';
 import type { SessionUser } from '#lib/server/auth/index.js';
 import { getConfig } from '#lib/server/config.js';
-import { getSql } from '#lib/server/db/index.js';
+import { getDb, getSql } from '#lib/server/db/index.js';
 import { requireFeature } from '#lib/server/features.js';
 import { notifyMany } from '#lib/server/notifications/index.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { bumpHours } from '#lib/media/request-pages.js';
+import { askHomeOwner } from './requests.server';
 
 export async function bumpRequest(userId: string, id: string) {
   await requireFeature(userId, 'requests');
-  return getSql().begin(async (tx) => {
-    const [row] = await tx<{ mediaId: string; title: string; name: string; state: string }[]>`update media_requests r set bumped_at = now() from media m, users u
+  const home = await getSql().begin(async (tx) => {
+    const [row] = await tx<{ mediaId: string; title: string; name: string; state: string; home: boolean }[]>`update media_requests r set bumped_at = now() from media m, users u
       where r.id = ${id} and r.user_id = ${userId} and m.id = r.media_id and u.id = r.user_id and r.state in ('pending', 'approved', 'processing')
         and greatest(r.created_at, r.bumped_at) <= now() - make_interval(hours => ${bumpHours})
-      returning r.media_id as "mediaId", r.state, m.title, coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as name`;
+      returning r.media_id as "mediaId", r.state, r.home_waits as home, m.title, coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as name`;
     if (!row) {
       const [own] = await tx<{ state: string }[]>`select state from media_requests where id = ${id} and user_id = ${userId}`;
       if (!own) throw new AppError(404, 'This request is no longer there.');
       throw new AppError(409, ['pending', 'approved', 'processing'].includes(own.state) ? 'You can bump a request once every 24 hours.' : 'This request no longer waits.');
     }
+    // Until the owner of their home says yes nobody else hears of it.
+    if (row.home) return row;
     await tx`update request_holds set turn = (select min(h.turn) from request_holds h join media_requests r on r.id = h.request_id where r.user_id = ${userId} and h.released_at is null) - interval '1 millisecond'
       where request_id = ${id} and released_at is null`;
     const admins = await tx<Pick<SessionUser, 'id' | 'role' | 'owner'>[]>`select id, role, owner from users where role = 'admin' and not disabled and coalesce(membership_expires_at > now(), true) and id <> ${userId}`;
@@ -35,6 +38,7 @@ export async function bumpRequest(userId: string, id: string) {
       userId: admin.id, kind: 'request-bump', title: `${row.name} still wants ${row.title}`, body: everyone.length > 1 ? `${everyone.length} people want it` : row.title, sourceKey: key,
       data: { actorId: userId, subjectId: shared, workId: row.mediaId, destination: '/requests' },
     })), tx);
-    return { ok: true };
   });
+  if (home) await askHomeOwner(getDb(), { id, userId, mediaId: home.mediaId }, true);
+  return { ok: true };
 }

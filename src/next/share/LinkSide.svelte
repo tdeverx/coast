@@ -1,6 +1,7 @@
 <!-- The side of a shared link: who sent it and how long it is open, or tonight's ticket and who comes. -->
 <script lang="ts">
-  import { Avatar, Button, Card, Cell, Cells, Crowd, Field, Rows, Side, Stack, Stub, Text, clock } from 'coastal';
+  import { Avatar, Button, Card, Cell, Cells, Crowd, Field, Profile, Rows, Side, Stack, Stub, Text, clock } from 'coastal';
+  import { feltBy } from '../hub/party';
   import Picture from '../settings/yours/Picture.svelte';
   import { packs } from '../settings/yours/pictures';
   import type { SharedLink } from './link.svelte';
@@ -17,17 +18,26 @@
   const card = $derived(link.card!), art = $derived(coverOf(card)), { sender, party } = $derived(link);
   let pack = $state<string>();
   const picking = $derived(link.picking && !!party);
-  const people = $derived(link.people.map(({ id, you, ...one }) => ({ ...one, open: you && !link.host ? () => (link.picking = true) : undefined })));
+  const felt = $derived(feltBy(link.said));
+  const people = $derived(link.people.map(({ id, you, ...one }) => ({ ...one, sign: felt.get(id), open: link.host ? (you ? undefined : () => (link.meeting = id)) : you ? () => (link.picking = true) : undefined })));
+  // On its way out it stays who it was.
+  let last = $state.raw<typeof link.met>();
+  $effect.pre(() => { if (link.met) last = link.met; });
   const says = $derived(link.runs && !link.host ? `${sender?.name ?? 'The host'} has started` : link.here ? 'Everyone is ready' : link.left ? `Starts in ${clock(link.left)}` : 'Any moment now');
 </script>
 
 {#snippet picture()}<Picture name={link.you.name} face={link.art} own={false} wear={link.wear} onopen={(id) => (pack = id)} />{/snippet}
 {#snippet set()}<Picture name={link.you.name} face={link.art} {pack} own={false} wear={link.wear} onopen={() => {}} />{/snippet}
 
-<Side label={sender ? `From ${sender.name}` : 'Shared with you'} open={shown && link.open} onclose={() => (link.open = false)} footed={!picking}
-  page={picking ? { id: 'picture', title: 'Your picture', named: true, content: picture } : undefined}
+{#snippet guest()}{#if last}<Stack>
+  <Profile name={last.name} art={last.art} line={last.line} />
+  <Cells label="In your party"><Cell icon="logout" label="Take out of the party" danger onclick={() => link.takeOut(last!)} /></Cells>
+</Stack>{/if}{/snippet}
+
+<Side label={sender ? `From ${sender.name}` : 'Shared with you'} open={shown && link.open} onclose={() => (link.open = false)} footed={!picking && !link.met}
+  page={picking ? { id: 'picture', title: 'Your picture', named: true, content: picture } : link.met ? { id: link.met.id, title: link.met.name, named: true, content: guest } : undefined}
   deeper={picking && pack ? { id: pack, title: packs.find(({ id }) => id === pack)?.name ?? 'Pictures', content: set } : undefined}
-  back={picking ? () => { if (pack) pack = undefined; else link.picking = false; } : undefined}>
+  back={picking ? () => { if (pack) pack = undefined; else link.picking = false; } : link.met ? () => { link.meeting = undefined; } : undefined}>
   {#snippet foot()}
     {#if party && !link.starts}<Button tinted icon="ticket" label="I’ll be there" pressed={link.coming} whenOn={{ icon: 'check', label: 'You’re in' }} busy={link.busy} onclick={() => void link.come()} />
     {:else}<Button tinted tone={party && link.here ? 'success' : undefined} icon={does.icon} label={does.label} busy={link.busy} onclick={onplay} />{/if}
