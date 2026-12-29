@@ -31,6 +31,8 @@ export class Requests {
   last = $state.raw<Settled>();
   /** What the page with the seasons begins with, when someone chose them before. */
   meant = $state.raw<{ id: string; seasons?: number[]; sharp?: boolean }>();
+  /** The title that shouldn't go to Later with its request. */
+  passes = $state.raw<string>();
   #titles: Record<string, Promise<Choices> | undefined> = {};
   #timer?: ReturnType<typeof setTimeout>;
   #late?: ReturnType<typeof setTimeout>;
@@ -76,21 +78,23 @@ export class Requests {
     all.catch(() => { const { [id]: _, ...rest } = this.#titles; this.#titles = rest; });
     return all;
   };
+  /** For the switch that says whether a title goes to Later with its request. */
+  laterOf = ({ item: { id }, keeps }: RequestAbout) => (keeps ? { on: this.passes !== id, put: (on: boolean) => { this.passes = on ? undefined : id; } } : undefined);
   #forget() { this.#titles = {}; }
 
   /** Asks for it. With `items` for each of those titles, as many as can be. Says whether anything was. */
   send = async (about: RequestAbout, { server, sharp, seasons }: Wish, more: { items?: string[]; follow?: FollowMode } = {}) => {
-    const { item, collection } = about, all = more.items ?? (item.kind === 'show' && !seasons.length ? [] : [item.id]), ids: string[] = [], kept: string[] = [];
+    const { item, collection } = about, all = more.items ?? (item.kind === 'show' && !seasons.length ? [] : [item.id]), ids: string[] = [], kept: string[] = [], later = this.passes !== item.id;
     let cause: unknown;
     for (const mediaId of all) try {
-      const { id } = await change<{ id: string }>('requests', { mediaId, instanceId: server, is4k: sharp, seasons, undo: true });
+      const { id } = await change<{ id: string }>('requests', { mediaId, instanceId: server, is4k: sharp, seasons, undo: true, watchlist: later });
       ids.push(id); changed.set(mediaId, { request: 'asked' });
-      if (!(mediaId === item.id ? item : collection?.items.find((one) => one.id === mediaId))?.watchlist) kept.push(mediaId);
+      if (later && !(mediaId === item.id ? item : collection?.items.find((one) => one.id === mediaId))?.watchlist) kept.push(mediaId);
     } catch (refused) { cause = refused; }
     if (all.length && !ids.length) { told.failed('Your request', cause); return false; }
-    try { if (more.follow) await api('requests/follow', { mediaId: item.id, on: true, mode: more.follow, instanceId: server, is4k: sharp }); }
+    try { if (more.follow) await api('requests/follow', { mediaId: item.id, on: true, mode: more.follow, instanceId: server, is4k: sharp, watchlist: later }); }
     catch (refused) { told.failed('Asking for new seasons', refused); if (!ids.length) return false; }
-    clearTimeout(this.#timer);
+    clearTimeout(this.#timer); this.passes = undefined;
     this.fresh = { ids, ends: ids.length ? back() : undefined, kept, follows: more.follow ? item.id : undefined };
     this.#timer = setTimeout(() => { if (this.fresh) this.fresh = { ...this.fresh, ends: undefined }; }, this.fresh.ends?.over);
     if (more.follow) void this.readFollows();

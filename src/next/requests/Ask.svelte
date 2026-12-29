@@ -52,6 +52,6 @@
     {#if about.follows}<Rows label="Asks by itself" notes={[{ id: 'follows', icon: 'refresh', ...followed[about.follows], actions: [{ text: 'Stop', run: () => { about = { ...about!, follows: undefined }; void requests.unfollow(about.item.id); } }] }]} />{/if}
     {#if notes.length}<Rows label="How much?" {notes} />
     {:else if !mine.length && !about.follows}<Empty icon="info" title="Nothing to ask for" line={servers.length ? 'It is here or on its way already.' : 'There is no server you can ask for this.'} />{/if}
-    {#if on && (answers.length || sharp)}<Where {servers} bind:server bind:sharp {left} message={variant && !variant.queues && left === 0 ? 'No requests left for now.' : undefined} />{/if}
+    {#if on && (answers.length || sharp)}<Where {servers} bind:server bind:sharp later={requests.laterOf(about)} {left} message={variant && !variant.queues && left === 0 ? 'No requests left for now.' : undefined} />{/if}
   {/if}
 </Stack>
