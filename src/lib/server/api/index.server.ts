@@ -18,6 +18,7 @@ import { likeRows, recommendationRows } from '#lib/recommendations/query.server.
 import { cardFacts, cardParents } from '#lib/card-facts.server.js';
 import { makerData } from '#lib/catalogue/makers.server.js';
 import { yourRows } from '#lib/recommendations/your-rows.server.js';
+import { suggested } from '#lib/social/taste-said.server.js';
 import { keptUp } from '#lib/profile/kept.server.js';
 import {playbackBackground} from '#lib/media/artwork.js';
 import { uuid, text } from './context.server';
@@ -118,11 +119,13 @@ export const handler: RequestHandler = async (event) => {
       if (!locals.user && !isPublicReadPath(url.pathname,(await getConfig()).siteAccess)) requireUser(locals.user);
       const viewer = locals.user?.id ?? null;
       const feature = path[1];
-      if (path.length === 1) return Response.json(await discoveryContent(viewer,discoveryParameters(url),request.signal));
-      if (feature === 'browse') return Response.json(await browseRows(viewer,'generic',url,request.signal));
+      // What someone turned down is not suggested anywhere, also not in what is the same for everyone.
+      const open = async <T extends object>(answer: T) => 'items' in answer && Array.isArray(answer.items) ? { ...answer, items: await suggested(viewer, answer.items, url.searchParams.get('genre')) } : answer;
+      if (path.length === 1) return Response.json(await open(await discoveryContent(viewer,discoveryParameters(url),request.signal)));
+      if (feature === 'browse') return Response.json(await open(await browseRows(viewer,'generic',url,request.signal)));
       if (feature === 'feed') return Response.json(await withReadCancellation(request.signal,()=>genericFeed(viewer,url,request.signal)));
       if (feature === 'row' || feature === 'recommendations')
-        return Response.json(await withReadCancellation(request.signal,()=>genericRecommendationRows(viewer,feature,url,request.signal)));
+        return Response.json(await open(await withReadCancellation(request.signal,()=>genericRecommendationRows(viewer,feature,url,request.signal))));
     }
     if(!locals.user && method==='GET' && isPublicReadPath(url.pathname,'public-read-only') && isPublicReadPath(url.pathname,(await getConfig()).siteAccess)) {
       if(path[0]==='artwork'&&path[1]==='tmdb')return await streamTmdbArtwork(path[2],path[3],request);
@@ -188,7 +191,7 @@ export const handler: RequestHandler = async (event) => {
     }
     if(path[0]==='planning'){const answer=await handlePlanning(uid,path,method,url,request);if(answer!==undefined)return Response.json(answer);}
     if(path[0]==='experiments'&&path.length===2&&method==='GET') {
-      if (path[1]==='browse') return Response.json(await browseRows(uid,'personal',url,request.signal));
+      if (path[1]==='browse') { const answer=await browseRows(uid,'personal',url,request.signal); return Response.json({...answer,items:await suggested(uid,answer.items as unknown[],url.searchParams.get('genre'))}); }
       if (path[1]==='rows') return Response.json(await likeRows(uid,url));
       return Response.json(await (path[1]==='feed'?dynamicFeed(uid,url):recommendationRows(uid,path[1],url)));
     }

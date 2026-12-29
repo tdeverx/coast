@@ -2180,6 +2180,16 @@ export const userTasteScores=pgTable('user_taste_scores',{
  breakdown:jsonb('breakdown').$type<ReturnType<typeof import('#lib/social/taste-profile.js').scoreTaste>>().notNull(),updatedAt:updatedAt(),
 },t=>[primaryKey({columns:[t.userId,t.workId]}),index('user_taste_scores_rank_idx').on(t.userId,t.score,t.workId)]);
 
+/** What someone says about their own taste: love, like, dislike or hate for a genre, a theme, a studio or a person. Only they see it. */
+export const tasteStatements=pgTable('taste_statements',{
+ userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),trait:text('trait').notNull(),name:text('name').notNull(),
+ how:smallint('how').notNull(),/** Their ratings say otherwise, they were asked, and it is still true. */sure:boolean('sure').notNull().default(false),updatedAt:updatedAt(),
+},t=>[primaryKey({columns:[t.userId,t.trait]}),check('taste_statements_how',sql`${t.how} in (-2,-1,1,2)`)]);
+/** Titles someone does not want suggested. It says nothing about their taste. */
+export const notInterested=pgTable('not_interested',{
+ userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),createdAt:createdAt(),
+},t=>[primaryKey({columns:[t.userId,t.workId]}),index('not_interested_work_idx').on(t.workId)]);
+
 export const serverStreamScans=pgTable('server_stream_scans',{
  instanceId:uuid('instance_id').primaryKey().references(()=>providerInstances.id,{onDelete:'cascade'}),
  connectionId:uuid('connection_id').references(()=>providerConnections.id,{onDelete:'set null'}),

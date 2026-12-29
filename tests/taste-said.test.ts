@@ -1,0 +1,61 @@
+import {expect,test} from 'bun:test';
+import {tasteOf,traitsOf,wordOf,type Rated,type Said,type Statement,type Trait} from '../src/lib/social/taste-said';
+import {topics} from '../src/lib/social/taste-topics';
+
+const names=new Map<Trait,string>();
+const about=(id:string,studio:string,genres:string[],tags:string[]=[],by?:string)=>({id,title:id,traits:traitsOf({genres,tags,studios:[studio],by:by?[by]:[]},names)});
+const anime=(id:string,studio:string,by?:string)=>about(id,studio,['Animation','Fantasy'],['anime'],by);
+const said=(...all:[Trait,Said,boolean?][]):Statement[]=>all.map(([trait,how,sure=false])=>({trait,name:trait,how,sure}));
+const taste=(statements:Statement[],rated:Rated[])=>tasteOf(statements,rated,trait=>names.get(trait)??trait);
+const ghibli=[['Spirited Away',5],['My Neighbor Totoro',5],['Princess Mononoke',4.5]].map(([id,stars])=>({...anime(id as string,'Studio Ghibli','Hayao Miyazaki'),stars:stars as number}));
+
+test('disliking anime while rating Studio Ghibli high makes Ghibli an exception',()=>{
+ const one=taste(said(['tag:anime',-1]),ghibli);
+ const ponyo=one.matchOf(anime('Ponyo','Studio Ghibli','Hayao Miyazaki'),80),your=one.matchOf(anime('Your Name','CoMix Wave Films'),80);
+ expect(ponyo.score).toBeGreaterThan(75);
+ expect(one.suggests(ponyo)).toBe(true);
+ expect(your.score).toBeLessThan(50);
+ expect(one.suggests(your)).toBe(false);
+ expect(one.exceptions()).toEqual([expect.objectContaining({from:'tag:anime',because:'studio:studio ghibli',many:3})]);
+ expect(one.reasonsOf(anime('Ponyo','Studio Ghibli'),ponyo)[0]).toMatchObject({good:true,short:'You rate Studio Ghibli high',line:'3 rated 4.8, an exception to anime'});
+});
+test('one high rating is no exception, and a title is no reason for itself',()=>{
+ expect(taste(said(['tag:anime',-1]),ghibli.slice(0,1)).exceptions()).toEqual([]);
+ const two=taste(said(['tag:anime',-1]),ghibli.slice(0,2));
+ expect(two.matchOf(ghibli[0]!,80).exception).toBeUndefined();
+ expect(two.matchOf(anime('Ponyo','Studio Ghibli'),80).exception).toBeDefined();
+});
+test('an exception can be said outright, and hate lets nothing else through',()=>{
+ const one=taste(said(['genre:horror',-2],['studio:a24',2]),[]);
+ const witch=one.matchOf(about('The Witch','A24',['Horror']),null),saw=one.matchOf(about('Saw','Lionsgate',['Horror']),90);
+ expect(one.suggests(witch)).toBe(true);
+ expect(witch.score).toBeGreaterThan(75);
+ expect(saw).toMatchObject({hidden:true,against:true});
+ expect(saw.score).toBeLessThan(15);
+});
+test('high ratings from three makers ask whether it is still true, and count for less until then',()=>{
+ const rated=[anime('A','One'),anime('B','Two'),anime('C','Three')].map(one=>({...one,stars:5}));
+ const asked=taste(said(['tag:anime',-1]),rated),sure=taste(said(['tag:anime',-1,true]),rated),other=anime('D','Four');
+ expect(asked.doubts).toEqual([{trait:'tag:anime',how:-1,many:3,stars:5}]);
+ expect(sure.doubts).toEqual([]);
+ expect(sure.matchOf(other,80).score!).toBeLessThan(asked.matchOf(other,80).score!);
+});
+test('without anything said a match stays as it was, and still says what it shares',()=>{
+ const one=taste([],[{...about('Arrival','Paramount',['Science Fiction']),stars:5}]),dune=about('Dune','Legendary',['Science Fiction']);
+ expect(one.matchOf(dune,71)).toMatchObject({score:71,hidden:false});
+ expect(one.matchOf(dune,null).score).toBeNull();
+ expect(one.reasonsOf(dune,one.matchOf(dune,71))).toEqual([{trait:'genre:science fiction',name:'Science fiction',good:true,short:'Science fiction, like Arrival',line:'You gave it 5 stars'}]);
+});
+test('ten small likes are not one love, and what the page is about does not count',()=>{
+ const drama=about('X','Y',['Drama','Romance','History']),likes=taste(said(['genre:drama',1],['genre:romance',1],['genre:history',1]),[]),love=taste(said(['genre:drama',2]),[]);
+ expect(likes.matchOf(drama,50).score!).toBeLessThan(love.matchOf(drama,50).score!);
+ expect(love.matchOf(drama,50,new Set<Trait>(['genre:drama'])).score).toBe(50);
+});
+test('every catalogue calls the same thing by its own word',()=>{
+ expect(traitsOf({genres:['Sci-Fi & Fantasy']})).toEqual(['genre:fantasy','genre:science fiction']);
+ expect(traitsOf({genres:['Shoegaze'],tags:['Marvel Cinematic Universe (MCU)','sequel']})).toEqual(['genre:shoegaze','tag:superheroes']);
+ expect(wordOf('tag:world war ii','World War II')).toBe('World War II');
+ expect(wordOf('genre:horror','Horror')).toBe('horror');
+ expect(new Set(topics.map(({trait})=>trait)).size).toBe(topics.length);
+ for(const {words} of topics)for(const word of words)expect(word).toBe(word.toLowerCase().trim());
+});
