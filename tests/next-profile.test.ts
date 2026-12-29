@@ -30,7 +30,8 @@ test('favourites keep their order and unshared rows disappear without a placehol
   const rows = bestOf(items).filter(there);
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({ as: 'best', name: 'Movies', titles: [{ id: 'east' }, { id: 'west' }] });
-  expect(moreFrom('shore', { both: [], apart: [], fresh: [], upcoming: [] }).filter(there)).toEqual([]);
+  expect(bestOf([film] as never[], [{ ...film, id: 'north' }, film] as never[]).filter(there)[0]).toMatchObject({ titles: [{ id: 'west' }, { id: 'north' }] });
+  expect(moreFrom('shore', { best: [], both: [], apart: [], fresh: [], upcoming: [] }).filter(there)).toEqual([]);
 });
 
 test('profile progress asks for the right person across all media, leaving the Home filter alone', () => {

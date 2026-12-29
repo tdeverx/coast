@@ -59,11 +59,27 @@ function when(item: ShelfItem, now: number) {
   return weeks < 1 ? 'This week' : weeks === 1 ? 'Last week' : `${weeks} weeks ago`;
 }
 
+/** Stars given on the day someone watched it belong to that, so the two are one card. */
+export function starred(items: ShelfItem[]): ShelfItem[] {
+  const of = ({ captionActor: who, captionActivity: did, id }: ShelfItem) => `${who?.username} ${did?.rootId ?? id} ${did?.dateKnown && new Date(did.occurredAt).toDateString()}`;
+  const rated = ({ captionActivity: did }: ShelfItem) => did?.kind === 'rating' && did.dateKnown;
+  const seen = new Set(items.filter(one => !rated(one) && one.captionActivity?.dateKnown && done.has(one.captionActivity.kind)).map(of));
+  const stars = new Map(items.filter(one => rated(one) && seen.has(of(one))).map(one => [of(one), one.captionActivity!.rating]));
+  return items.flatMap(one => {
+    const { captionActivity: did } = one, given = stars.get(of(one));
+    if (given === undefined) return [one];
+    if (rated(one)) return [];
+    if (!did || !done.has(did.kind)) return [one];
+    return [{ ...one, captionSubtitle: `${one.captionSubtitle} · ${given === 1 ? '1 star' : `${given} stars`}`, captionActivity: { ...did, rating: given } }];
+  });
+}
+const done = new Set(['watch', 'reading-completed', 'game-completed', 'played', 'session']);
+
 export type Week = { name: string; items: ShelfItem[] };
 /** What friends did, by how long ago, each event once. */
 export function weeksOf(items: ShelfItem[], now: number): Week[] {
   const events = new Map(items.filter(one => one.captionActor && one.captionActivity).map(one => [one.captionActivity!.id, one]));
-  return [...Map.groupBy(events.values(), one => when(one, now))].map(([name, items]) => ({ name, items }));
+  return [...Map.groupBy(starred([...events.values()]), one => when(one, now))].map(([name, items]) => ({ name, items }));
 }
 
 /** What it was: of an episode which one and its name, of anything else its year. */
@@ -99,13 +115,13 @@ export const weekRow = ({ name, items }: Week, now: number) => didRow(`did ${nam
  * The weeks, the newest first, with something to do between each and the next: a moment out of that week, or a night that has been a while.
  * Then one of the conversations there was no room for above. The last week waits for that until all of it is here, so nothing changes once it was read.
  */
-export function pastRows(weeks: Week[], more: boolean, now: number, around: Around, told: Set<string>, nights: Ask[], rounds: Spec[]): Spec[] {
+export function pastRows(weeks: Week[], more: boolean, now: number, around: Around, told: Set<string>, nights: Ask[], rounds: Spec[], asks: Ask[] = []): Spec[] {
   const left = nights.filter(({ item }) => !told.has(item.id));
   const rows = weeks.flatMap((week, i): Spec[] => {
     const row = weekRow(week, now);
     if (more && i === weeks.length - 1) return [row];
     // Every third one asks for a night, so they are not all about what others did.
-    const ask = i % 3 === 1 && left.length ? left.shift() : momentOf(week.items, around, told) ?? left.shift();
+    const ask = asks.shift() ?? (i % 3 === 1 && left.length ? left.shift() : momentOf(week.items, around, told) ?? left.shift());
     return [row, ...(ask ? [together(`moment ${week.name}`, { as: 'prompt', ask })] : []), ...rounds.splice(0, 1)];
   });
   return more ? rows : [...rows, ...rounds];
@@ -114,7 +130,7 @@ export function pastRows(weeks: Week[], more: boolean, now: number, around: Arou
 export function homeRows(
   said: ReturnType<typeof saidOn>, highlights: Highlights, friends: Known[], me: Face, nights: PlannedParty[], parties: boolean,
   around: Around, told: Set<string>, lately: ShelfItem[],
-): { rows: Spec[]; rounds: Spec[] } {
+): { rows: Spec[]; rounds: Spec[]; asks: Ask[] } {
   const { plan } = around;
   const rows: Spec[] = [];
   const watching = friends.filter(one => one.doing);
@@ -157,15 +173,20 @@ export function homeRows(
     told.add(night.title.id);
     rows.push(together('night', { as: 'prompt', ask: { item: night.title.item!, does: 'plan', with: [friend], note: `${friend.name} sent you this`, story: 'It could be a night together.' } }));
   }
-  const near = nearYou(highlights, around, told);
-  const prompt = (key: string, ask?: Ask) => { if (ask) rows.push(together(key, { as: 'prompt', ask })); };
-  prompt('near', near.shift());
+  const asks = nearYou(highlights, around, told).slice(0, 2);
+  // Two of them never stand on top of each other, so one waits for the next row.
+  const prompt = (key: string) => {
+    const last = rows.at(-1);
+    if (!asks.length || last?.as === 'together' && last.piece.as === 'prompt') return;
+    rows.push(together(key, { as: 'prompt', ask: asks.shift()! }));
+  };
   next();
-  prompt('next', near.shift());
+  prompt('near');
   next();
   if (friends.length) rows.push(people(friends));
   else rows.push(together('empty', { as: 'empty' }));
   // The newest thing to do stands right before the weeks. Only what came first is looked at, so it stays the same while more comes.
-  prompt('moment', momentOf(lately, around, told));
-  return { rows, rounds };
+  if (!asks.length) asks.push(...[momentOf(lately, around, told)].filter(one => !!one));
+  prompt('moment');
+  return { rows, rounds, asks };
 }

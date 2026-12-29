@@ -13,7 +13,7 @@ import { factsOf } from '../lists/words';
 import type { Acts, Fill, Sheet, Spec } from '../page/sheet';
 import { picturesOf } from '../pictures';
 import { nightOf, type One } from '../for-you/cards';
-import { didRow, people, saidOn } from '../together/feed';
+import { didRow, people, saidOn, starred } from '../together/feed';
 import { together, type Feed } from '../together/model';
 import { Editing } from './edit.svelte';
 import { keepsOf, type Keeps } from './kept';
@@ -95,7 +95,7 @@ export const profile = (username: string): Fill => hands => {
       }
       // Each of these only adds a row. What they don't share is refused, and then there is none.
       const maybe = <T>(path: string, take: (value: T) => void) => void get<T>(path).then(value => { if (!signal.aborted) take(value); }, () => {});
-      maybe<Feed>(`social/feed?profileId=${top.id}`, ({ items }) => { did = items.filter(item => item.captionActivity).slice(0, LATELY); });
+      maybe<Feed>(`social/feed?profileId=${top.id}`, ({ items }) => { did = starred(items.filter(item => item.captionActivity)).slice(0, LATELY); });
       maybe<KeptAnswer>(`profile/kept?username=${name}`, ({ kept }) => { keeps = keepsOf(kept); });
       if (hub.planning.can && (top.mine || top.friend)) maybe<NightsAnswer>('for-you/nights', ({ nights }) => {
         been = nights.filter(night => night.with.length && (top.mine || night.with.some(who => who.username === top.username))).map(nightOf);

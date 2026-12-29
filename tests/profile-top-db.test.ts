@@ -65,15 +65,17 @@ run('a comparison needs accepted friendship, shared insights and the matching se
   expect(shared).toMatchObject({
     upcoming: [{ item: { id: second } }], both: [{ id: first }], apart: [{ id: other }], fresh: [{ id: second }],
   });
+  // Their stars put a title in front, and one they gave few to is left out.
+  expect(shared.best.map(item => item.id)).toEqual([first]);
   await expect(profileRows(home, 'fixture-owner')).rejects.toThrow('private');
   await db`insert into tracking_state(user_id, media_id, play_count) values (${friend}, ${second}, 1)`;
   expect((await rows()).fresh).toEqual([]);
   await db`update users set settings = jsonb_set(settings, '{social}', '{
     "sections":{"favourites":"private","collection":"private","ratings":"private"}
   }') where id = ${owner}`;
-  expect(await rows()).toEqual({ upcoming: [], both: [], apart: [], fresh: [] });
+  expect(await rows()).toEqual({ upcoming: [], best: [], both: [], apart: [], fresh: [] });
   await db`update users set settings = jsonb_set(settings, '{social}', '{"categories":{"screen":"private"}}') where id = ${owner}`;
-  expect(await rows()).toEqual({ upcoming: [], both: [], apart: [], fresh: [] });
+  expect(await rows()).toEqual({ upcoming: [], best: [], both: [], apart: [], fresh: [] });
   await db`update users set settings = jsonb_set(settings, '{social}', '{"sections":{"insights":"private"}}') where id = ${owner}`;
   expect(await rows()).toMatchObject({ upcoming: [{ item: { id: second } }], both: [], apart: [], fresh: [] });
   await db`update users set settings = jsonb_set(settings, '{social}', '{"audience":"public"}') where id = ${owner}`;

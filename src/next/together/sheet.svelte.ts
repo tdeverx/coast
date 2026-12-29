@@ -81,7 +81,7 @@ export const friends: Fill = hands => {
     const around = { friends: all, shows, plan }, told = new Set<string>();
     const lately = weeks[0]?.items.slice(0, events[0]?.items.length) ?? [];
     const top = highlights && homeRows(said, highlights, all, me, plan ? hub.planning.parties : [], hub.may().parties, around, told, lately);
-    const past = top ? pastRows(weeks, !!events.at(-1)?.hasMore, now, around, told, nightsOf(highlights!, around, now), top.rounds) : [];
+    const past = top ? pastRows(weeks, !!events.at(-1)?.hasMore, now, around, told, nightsOf(highlights!, around, now), top.rounds, top.asks) : [];
     if (failed || !hub.friends.ready && hub.friends.failed) return [...top?.rows ?? [], ...past, together('retry', { as: 'more', again })];
     if (!top) return [together('loading', { as: 'more' })];
     return [...top.rows, ...past];
