@@ -138,6 +138,8 @@ export interface PlaybackView {
   mediaId: string;
   title: string;
   artwork?: string | null;
+  /** The one that fills a screen until the picture itself is there. `artwork` stands upright. */
+  backdrop?: string | null;
   url: string;
   kind: 'direct' | 'hls';
   startSeconds: number;
