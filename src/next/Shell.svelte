@@ -7,6 +7,7 @@
   import { greyAreaAt, isGreyIn, type GreyArea } from '#lib/media/grey-areas.js';
   import Picking from './card/Picking.svelte';
   import Grown from './card/Grown.svelte';
+  import type { Beside } from 'coastal/studio';
   import { growing } from './card/growing.svelte';
   import type { Kind } from './card/badges';
   import { forgetAll } from './card/trailers';
@@ -52,6 +53,7 @@
   import { making } from './lists/making.svelte';
   import Putting from './lists/Putting.svelte';
   import { leads } from './makers/leads.svelte';
+  import Tells from './player/Beside.svelte';
   import Whole from './player/Whole.svelte';
   import Book from './reading/Book.svelte';
   import { Reading } from './reading/reading.svelte';
@@ -121,7 +123,7 @@
   const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, friends: data.capabilities.social && !restricted || !!data.homeParts?.friends, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen, admin }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
   provideHub(hub);
   /** Only whoever sets up their cards needs it. */
-  const exampleOf = () => import('./card/Example.svelte');
+  const exampleOf = () => import('./card/Example.svelte'), spokenOf = () => import('./player/Spoken.svelte');
   $effect(() => hub.take(user?.settings));
   planning.open = (begins) => hub.planning.begin(begins); planning.going = () => hub.planning.going; planning.see = (id) => hub.plan(`party:${id}`);
   asking.open = (id, more) => { hub.requests.meant = { id, ...more }; hub.ask(...(more?.seasons ? [`ask:${id}`, `pick:${id}`] : [`ask:${id}`])); };
@@ -187,12 +189,16 @@
     who: () => void switching.widen(), leave: () => { hub.open = hub.who = true; }, classic: () => location.assign('/classic'), backstage: () => hub.see(''), served: () => hub.hear('backstage'), card: (kind) => hub.makes?.(kind),
   }, (address) => search.sets!.reaches(['server', ...address.split('/')]));
 
-  /** The kind of card that is being set up, over the page. Its options stand in the hub, and closing that is the way back. */
-  let dressed = $state<Kind>(), dressing = $state(false);
+  /** The kind of card, or how subtitles look, that is being set up, over the page. Its options stand in the hub, and closing that is the way back. */
+  let dressed = $state<Kind | 'subtitles'>(), dressing = $state(false);
   /** Its options are still in the hub while that closes, when the card itself has gone. */
   let worn: Kind = 'film';
-  const wears = () => (worn = dressed ?? worn);
-  hub.makes = (kind) => { dressed = kind; void tick().then(() => (dressing = true)); };
+  const wears = () => (worn = dressed && dressed !== 'subtitles' ? dressed : worn);
+  const dress = (what: Kind | 'subtitles') => { dressed = what; void tick().then(() => (dressing = true)); };
+  hub.makes = dress;
+  const dresses = (beside: Beside | undefined) => { if (beside || dressing) hub.beside = beside; };
+  // What plays is a better example than one that is made up.
+  hub.says = () => { if (playback.whole && !playback.engine.audioMode) playback.tells = 'which'; else dress('subtitles'); };
   $effect(() => { void page.url.pathname; untrack(() => { if (dressing) hub.close(); }); });
 
   // What plays, for every page. Cards, menus and pages start it through `plays`.
@@ -203,6 +209,8 @@
   const sleep = new Sleep(playback, listening);
   /** What someone reads: a book, a comic or a document. */
   const side = () => yours.now('pill-side') as 'middle', reading = new Reading(side);
+  /** Its subtitles are set beside it, so what plays is not covered by the hub. */
+  const aired = $derived(!!playback.tells && hub.open && !hub.place && !screen.narrow);
   /** Something has the whole screen. */
   const full = $derived(playback.whole || listening.whole || reading.open || picking.open);
   // A card only grows on a page that is in view, and its trailer waits for whatever comes over it.
@@ -315,7 +323,7 @@
 
 {#snippet blur()}<Greys on={isGrey('side')}><Edge at="bottom" by="focus" shade shown={!!said && !playback.controls && !listening.controls} {stands} art={said?.art} /><Edge at="right" shade={!listing || screen.narrow} shown={hub.open && !hub.canvas} rail={rail && !hub.canvas && (!full || hub.open)} /></Greys>{/snippet}
 
-{#snippet beside()}<Greys on={isGrey('side')}><HubRail {hub} there={rail && !alone && (!full || hub.open)} /><HubSide {hub} {you} switching={data.canSwitchProfile ? switching : undefined}>{#snippet over()}{#if screen.narrow}<Edge at="bottom" by="focus" shade above shown={!!said && hub.open} {stands} />{/if}{/snippet}</HubSide></Greys>{/snippet}
+{#snippet beside()}<Tells {playback} onbeside={(beside) => { if (beside || hub.beside?.id === 'subtitles') hub.beside = beside; }} /><Greys on={isGrey('side')}><HubRail {hub} there={rail && !alone && (!full || hub.open)} /><HubSide {hub} {you} switching={data.canSwitchProfile ? switching : undefined}>{#snippet over()}{#if screen.narrow}<Edge at="bottom" by="focus" shade above shown={!!said && hub.open} {stands} />{/if}{/snippet}</HubSide></Greys>{/snippet}
 {#snippet pill()}
   <!-- In a party a book can be put away and stay open. -->
   {@const away = reading.there ? undefined : reading.playing}
@@ -326,12 +334,12 @@
 {/snippet}
 
 {#snippet who()}<Stage art={switching.art} open={picking.open} ongone={picking.gone} who={picking.person?.name}>{#if picking.person}<Face {picking} />{/if}</Stage>{/snippet}
-{#snippet stage()}<Whole {playback} {talk} part="stage" covered={hub.open} under={said || (loud.length && playback.hands.shows) ? stands : 0} />{/snippet}
+{#snippet stage()}<Whole {playback} {talk} part="stage" covered={hub.open && !aired} beside={aired} under={said || (loud.length && playback.hands.shows) ? stands : 0} />{/snippet}
 {#snippet ears()}<Listen {listening} {playback} covered={hub.open} under={said ? stands : 0} />{/snippet}
 {#snippet book()}<Book {reading} aside={hub.open && !screen.narrow} covered={hub.open && screen.narrow} />{/snippet}
 {#snippet card()}<Stage open={dressing} ongone={() => (dressed = undefined)} over={dressing ? example : undefined} />{/snippet}
-{#snippet example()}{#if dressed}{#await exampleOf() then { default: Example }}<Example bind:kind={wears, (kind) => (dressed = kind)} friends={hub.friends.all.slice(0, 2).map(({ note }) => note.faces?.[0]).filter((face) => !!face)} open={hub.open} onbeside={(beside) => { if (beside || dressing) hub.beside = beside; }} onclose={() => (dressing = false)} />{/await}{/if}{/snippet}
-{#snippet held()}<Whole {playback} {reading} {listening} {sleep} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" along={goes} covered={hub.open} aside={hub.open} at={side()} above={lifted} shown={!alone} />{/snippet}
+{#snippet example()}{#if dressed === 'subtitles'}{#await spokenOf() then { default: Spoken }}<Spoken bind:look={playback.look} open={hub.open} onbeside={dresses} onclose={() => (dressing = false)} />{/await}{:else if dressed}{#await exampleOf() then { default: Example }}<Example bind:kind={wears, (kind) => (dressed = kind)} friends={hub.friends.all.slice(0, 2).map(({ note }) => note.faces?.[0]).filter((face) => !!face)} open={hub.open} onbeside={dresses} onclose={() => (dressing = false)} />{/await}{/if}{/snippet}
+{#snippet held()}<Whole {playback} {reading} {listening} {sleep} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" along={goes} covered={hub.open && !aired} beside={aired} aside={hub.open} at={side()} above={lifted} shown={!alone} />{/snippet}
 
 {#snippet sfx()}{#if falling}<Weather kind={falling} strength={amount} shown={!!yours.now('weather') && !season?.mix.paused && !full && !hub.canvas} />{/if}{/snippet}
 {#snippet toast()}<Greys on={isGrey('side')}><Caption notes={loud} above={reading.open ? reading.hands.high : playback.whole ? playback.stands : listening.whole ? listening.stands : goes ? goes.hands.high : hub.open && screen.narrow} aside={hub.open && !screen.narrow} waits={goes ? goes.hands.shows : playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /></Greys><Picking /><Putting />{/snippet}

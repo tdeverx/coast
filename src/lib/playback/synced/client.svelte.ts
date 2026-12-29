@@ -187,10 +187,11 @@ async function sendCommand(action:PartyAction,extra:Record<string,unknown>={}){
         offset=Date.parse(next.serverTime)-Date.now();lastResponse=Date.now();align();return;
       }catch(cause){
         // Item changes must survive a heartbeat revision race, but recheck authority before retrying.
-        if(!['item','location'].includes(action)||!(cause instanceof ApiError)||cause.status!==409||attempt===2)throw cause;
+        if(!['item','location','queue'].includes(action)||!(cause instanceof ApiError)||cause.status!==409||attempt===2)throw cause;
         const latest=await api<RoomState>(`synced/${r.id}`,undefined,'GET');
         if(epoch!==generation||syncedPlayer.room?.id!==r.id)return;
-        if(latest.ended||!canControl(latest,syncedPlayer.userId))throw cause;
+        // Another order goes on only over the one it was made from.
+        if(latest.ended||(action==='queue'?latest.mediaId!==r.mediaId||JSON.stringify(latest.queue)!==JSON.stringify(r.queue):!canControl(latest,syncedPlayer.userId)))throw cause;
         syncedPlayer.room=latest;revision=latest.revision;
       }
     }

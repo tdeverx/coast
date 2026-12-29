@@ -81,7 +81,7 @@
   // The controls let go of the line as they go, and by then there may be no player any more. So they keep the last one.
   let latest: Held | undefined;
   const kept = $derived(player ? (latest = player) : latest);
-  const hands = $derived(player?.hands), held = $derived(!!player && (!aside || going));
+  const hands = $derived(player?.hands), held = $derived(!!player && (!aside || going || !!player.beside));
   const all = $derived(held && view === 'rest' && (going || (!!hands?.there && grown)));
   /** One of its pages has the pill to itself. On a phone it needs all of it, so the buttons at the end make way too. */
   const row = $derived(all ? player?.pages?.find((one) => one.row && one.id === hands?.page) : undefined);

@@ -29,7 +29,7 @@
   import Theme from './Theme.svelte';
   import type { Themes } from '../themes.svelte';
   import You from './You.svelte';
-  let { path, user, settings, themes, managed, onopen, onmake }: {
+  let { path, user, settings, themes, managed, onopen, onmake, onsay }: {
     path: string[];
     /** Whose they are. */
     user: SessionUser;
@@ -37,6 +37,8 @@
     onopen: (path: string[]) => void;
     /** Shows a kind of card while it is set up. Without it only its options are shown. */
     onmake?: (kind: Kind) => void;
+    /** Shows how subtitles look while that is set up. */
+    onsay?: () => void;
   } = $props();
   const tab = $derived(yours.find(({ id }) => id === path[0])), in1 = $derived(path[1]);
   const about = $derived(user.settings.profile ?? {});
@@ -74,6 +76,7 @@
         {:else if id === 'titles'}<Cell icon="image" label={deeper.grey} value={!on('missing') ? 'Off' : settings.account.settings.monochromeExcept?.length ? 'In places' : 'On'} opens onclick={() => into('grey')} />
         {:else if id === 'links'}<Links disabled={!on('sharing')} />
         {:else if id === 'cards'}{#each kindsOf(page.data) as { id: kind, label } (kind)}<Cell icon={signs[kind]} {label} opens disabled={!on('badges')} onclick={() => (onmake ? onmake(kind) : into(kind))} />{/each}
+        {:else if id === 'words'}{#if onsay}<Cell icon="uppercase" label="Subtitle look" opens onclick={onsay} />{/if}
         {:else if id === 'taste'}{#if on('personal')}<Cell icon="heart" label="What you love and hate" opens onclick={() => into('taste')} />{/if}
         {:else if id === 'season'}<Cell icon="sliders" label="Your own mix" value={on('mix') ? 'On' : 'Off'} opens disabled={!on('weather')} onclick={() => into('mix')} />{/if}
       </Lines>{/if}
