@@ -34,7 +34,7 @@
 {#snippet settings()}<Yours path={path.slice(1)} user={hub.user()!} settings={hub.settings} themes={hub.themes} managed={hub.settings.account.managed} onopen={(at) => (hub.at = at)} onmake={hub.makes} />{/snippet}
 
 {#if id === 'settings'}<Mini settings={hub.settings} themes={hub.themes} who={hub.user()?.id ?? ''} onopen={(tab) => (hub.at = [tab])} />
-{:else if path[0] === 'settings' && hub.user()}<!-- Pictures stand in sections, which know their own margins. -->{#if path.includes('picture')}{@render settings()}{:else}<Stack>{@render settings()}</Stack>{/if}
+{:else if path[0] === 'settings' && hub.user()}<!-- Pictures stand in sections, which know their own margins. -->{#if path.includes('picture') || (path[2] === 'taste' && path[3])}{@render settings()}{:else}<Stack>{@render settings()}</Stack>{/if}
 {:else if path[0] === 'requests'}<Requests {hub} at={path[1]!} />
 {:else if id === 'backstage'}<Quick {hub} />
 {:else if path[0] === 'backstage' && hub.may().admin}<Deep {hub} at={path.slice(1).join('/')} />

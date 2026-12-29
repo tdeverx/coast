@@ -104,7 +104,7 @@ test('what starts off for a profile starts off here, and languages are said as J
 
 test('a page about you or your home is called after who or what it is about', () => {
   names.set('one', 'Robin');
-  expect([['profile', 'one'], ['profile', 'one', 'jellyfin'], ['profile', 'two'], ['profile', 'picture'], ['profile', 'one', 'picture', 'dp'], ['about', 'credits'], ['profile']].map(titleOf)).toEqual(['Robin', 'Jellyfin', 'Your home', 'Picture', 'Disney+', 'Credits', 'Profile']);
+  expect([['profile', 'one'], ['profile', 'one', 'jellyfin'], ['profile', 'two'], ['profile', 'picture'], ['profile', 'one', 'picture', 'dp'], ['about', 'credits'], ['profile'], ['library', 'taste'], ['library', 'taste', 'studios']].map(titleOf)).toEqual(['Robin', 'Jellyfin', 'Your home', 'Picture', 'Disney+', 'Credits', 'Profile', 'Your taste', 'Studios']);
   expect([['security'], ['security', 'devices'], ['about']].map(titleOf)).toEqual(['Security', 'Devices', 'About']);
 });
 test('a profile that never signs in has no Security', () => {

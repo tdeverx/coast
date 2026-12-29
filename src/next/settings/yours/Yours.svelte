@@ -25,6 +25,7 @@
   import Mails from './Mails.svelte';
   import Security from './Security.svelte';
   import Services from './Services.svelte';
+  import Grid from '../../taste/Grid.svelte';
   import List from '../../taste/List.svelte';
   import Theme from './Theme.svelte';
   import type { Themes } from '../themes.svelte';
@@ -62,7 +63,7 @@
 {:else if path[0] === 'requests'}<Mine />
 {:else if path[0] === 'services'}<Services {settings} path={path.slice(1)} onopen={into} />
 {:else if tab && in1 === 'theme'}<Theme {themes} art={seen()} path={path.slice(2)} onopen={into} />
-{:else if path[0] === 'library' && in1 === 'taste'}<List />
+{:else if path[0] === 'library' && in1 === 'taste'}{#if path[2]}<Grid of={path[2]} />{:else}<List onopen={into} />{/if}
 {:else if tab && in1 && deeper[in1]}<Stack>{#each tab.groups.filter(({ id }) => deeperOf(id) === in1) as { id } (id)}<Lines of={id} {settings} />{/each}</Stack>
 {:else if in1 && kinds.some(({ id }) => id === in1)}<Where kind={in1 as Kind} />
 {:else if tab}

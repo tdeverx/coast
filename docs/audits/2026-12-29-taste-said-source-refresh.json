@@ -43,7 +43,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "cd1fbad2ae0007ba87ae545f105224a69492ec98274fc896190790408a56ec6c",
-      "current": "0b09e7bb57d05fe0fe854f402d6c8e84dad97d9793b27d0b4c94a5a1bdcf6607"
+      "current": "eb477811c4c45bcde583a451f65042b8e34bfcb90396b6a2e51992df3a33a79e"
     },
     "tests/media-details-db.test.ts": {
       "previous": "673227e6cca0e4d1888092ec0a0b478912dcccf481a54d2ce923c17cb039f3d1",

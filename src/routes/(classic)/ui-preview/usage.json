@@ -357,10 +357,11 @@
     "src/next/switching/Answer.svelte": 1,
     "src/next/switching/Face.svelte": 2,
     "src/next/switching/Name.svelte": 1,
-    "src/next/taste/Answers.svelte": 2,
+    "src/next/taste/Answers.svelte": 3,
+    "src/next/taste/Grid.svelte": 1,
     "src/next/taste/InMenu.svelte": 4,
     "src/next/taste/Less.svelte": 1,
-    "src/next/taste/Line.svelte": 4,
+    "src/next/taste/Line.svelte": 3,
     "src/next/taste/List.svelte": 1,
     "src/next/taste/Why.svelte": 1,
     "src/next/title/Ends.svelte": 1,
@@ -831,7 +832,7 @@
     "--white": 58
   },
   "materials": {
-    "clear": 68,
+    "clear": 69,
     "glassDark": 4
   },
   "charts": {
