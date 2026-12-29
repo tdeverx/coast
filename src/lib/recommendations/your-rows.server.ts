@@ -14,7 +14,9 @@ import { libraryData } from '#lib/server/queries/library.js';
 import { hasPermittedMediaSource, mediaViewsForIds } from '#lib/server/queries/media.js';
 import { titlesOf, worldLogos, worldsFor } from '#lib/server/queries/worlds.js';
 import { browseSources } from './browse-sources.server';
+import { suggested } from '#lib/social/taste-said.server.js';
 import { interestWorks } from './interests.server';
+import { saidGenres } from './said-genres.server';
 import type { MakerKind } from '#lib/media/makers.js';
 import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowMedium, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
 
@@ -92,6 +94,8 @@ async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
   const others = OTHERS.filter(medium => categoryEnabled(config, medium)).map(medium => ({ medium, works: all.filter(work => work.category === medium && work.weight > 0 && work.kind !== 'track' && (medium !== 'reading' || categoryEnabled(config, work.kind))).sort((a, b) => strength(b) - strength(a) || a.id.localeCompare(b.id)) }));
   const genres = new Map<string, number>();
   for (const work of interests) for (const genre of new Set(work.genres)) if (genre.trim()) genres.set(genre, (genres.get(genre) ?? 0) + strength(work));
+  const { unwanted, wanted } = personal ? await saidGenres(userId) : { unwanted: () => false, wanted: [] };
+  for (const { category, genre, how } of wanted) if (category === 'screen') genres.set(genre, Math.max(0, genres.get(genre) ?? 0) + 5 * how);
   const chosen = new Map(liked.slice(0, SEEDS).map(work => [work.id, work]));
   const cards = await mediaViewsForIds(userId, [...chosen.keys()]);
   const theirs = await workCardsById(userId, userId, others.flatMap(({ works }) => works.slice(0, SEEDS).map(({ id }) => id)));
@@ -106,7 +110,7 @@ async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
     social: config.features.social,
     // Its name is cut out of its wide picture, so one without that cannot stand in a title.
     seeds: cards.filter(item => item.backdrop).map(item => ({ item, liked: chosen.get(item.id)!.positive })),
-    genres: [...genres].filter(([, score]) => score >= ENOUGH).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([genre]) => genre),
+    genres: [...genres].filter(([genre, score]) => score >= ENOUGH && !unwanted(genre)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([genre]) => genre),
     popular: screen && sources.screen,
     stars: Array.from(given, row => Number(row.value)),
     years: decades.length >= ENOUGH,
@@ -299,7 +303,7 @@ async function inTime(userId: string, minutes: number, seed: string): Promise<It
     where ${and(eq(s.media.kind, 'movie'), eq(s.media.catalogueExcluded, false), hasPermittedMediaSource(userId))} and ${s.media.runtimeMinutes} between 40 and ${minutes}
       and not coalesce(t.watched,false) and not coalesce(t.dropped,false)
     order by (${s.media.runtimeMinutes}>=${minutes}-45) desc,md5(${seed}||${s.media.id}::text),${s.media.id} limit ${IN_TIME}`);
-  return { items: await mediaViewsForIds(userId, Array.from(rows, row => row.id)) };
+  return { items: await suggested(userId, await mediaViewsForIds(userId, Array.from(rows, row => row.id))) };
 }
 
 /** What is on television between two moments, as far as its hour is known. Trakt's calendar names it. */

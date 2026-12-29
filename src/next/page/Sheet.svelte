@@ -8,7 +8,7 @@
   import { page } from '$app/state';
   import { Hero, Lazy, Page, type Featured } from 'coastal';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
-  import { Known } from '../card/known.svelte';
+  import { Known, fits } from '../card/known.svelte';
   import { canOf } from '../card/menu/can';
   import { useAlong } from '../foot.svelte';
   import Lost from '../Lost.svelte';
@@ -16,12 +16,12 @@
   import { earlyActs, earlyHero } from './early';
   import { cardAt } from './kept';
   import Row from './Row.svelte';
-  import { asking, loads, there, type Fill, type Spec } from './sheet';
+  import { aboutFits, asking, loads, there, topFits, type Fill, type Spec } from './sheet';
   import Top from './Top.svelte';
   let { fill, onname }: { fill: Fill; /** Hears what the page is about, for the name of the tab. */ onname?: (name: string) => void } = $props();
   const may = $derived<Partial<NonNullable<typeof page.data.capabilities>>>(page.data.capabilities ?? {}), can = $derived(canOf(page.data)), me = $derived(page.data.user?.id ?? ''), revision = $derived(contentRevisionKey(page.data, ['tracking']));
   // As plain answers: the session check every minute brings new data that says the same, and nothing is asked for again because of it.
-  const personal = $derived(!!may.personalisation), social = $derived(!!may.social), taste = $derived(!!page.data.experimentalCardTasteScores && !!page.data.tastePublication);
+  const personal = $derived(!!may.personalisation), social = $derived(!!may.social), taste = $derived(fits(page.data));
   const known = new Known(() => ({ friends: social, taste, scope: contentRevisionKey(page.data, ['social']) }));
   const socialRevision = $derived(contentRevisionKey(page.data, ['social', 'tracking']));
   $effect(() => known.stop);
@@ -43,20 +43,25 @@
   $effect(() => { const { name } = sheet; if (name) untrack(() => onname?.(name)); });
   useAlong(() => sheet.along?.());
 
+  // How well it fits whoever looks, for the page of any title there is enough known about.
+  const fitting = $derived(taste ? sheet.fits : undefined), score = $derived(fitting && known.matches[fitting]), reason = $derived(fitting && known.whys[fitting] || undefined);
+  $effect(() => (fitting ? known.show([fitting]) : undefined));
+  const all = $derived(score === undefined || score === '' ? sheet.rows : sheet.rows.map((one) => aboutFits(one, score, reason)));
+
   /** What has come near, and whether a row that asks for itself has something. A row that was let in once stays. */
   const near = new SvelteSet<string>(), filled = new SvelteMap<string, boolean>(), asked = new SvelteSet<string>(), open = new SvelteSet<string>();
   const ask = (one?: Spec) => { const going = one?.ask?.(); if (one && going) { open.add(one.key); void going.catch(() => {}).then(() => open.delete(one.key)); } };
   $effect.pre(() => {
-    const now = asking(sheet.rows, (key) => near.has(key), (key) => filled.get(key), (key) => open.has(key)), rows = sheet.rows;
+    const now = asking(all, (key) => near.has(key), (key) => filled.get(key), (key) => open.has(key)), rows = all;
     untrack(() => { for (const key of now) if (!asked.has(key)) { asked.add(key); ask(rows.find((one) => one.key === key)); } });
   });
-  const rows = $derived(sheet.rows.filter((one) => there(one) && (!loads(one) || asked.has(one.key))));
+  const rows = $derived(all.filter((one) => there(one) && (!loads(one) || asked.has(one.key))));
   /** What the card said that someone came by, until Coast has answered. */
-  const card = untrack(() => cardAt(page.url.pathname)), early = $derived(sheet.waits?.stage === 'loading' ? card : undefined), top = $derived(early ? [earlyHero(early)] : sheet.waits ? undefined : sheet.top);
+  const card = untrack(() => cardAt(page.url.pathname)), early = $derived(sheet.waits?.stage === 'loading' ? card : undefined), top = $derived(early ? [earlyHero(early)] : sheet.waits ? undefined : score === undefined || score === '' ? sheet.top : sheet.top?.map((one) => topFits(one, score, reason)));
   const lost = $derived(sheet.waits && sheet.waits.stage !== 'loading' ? sheet.waits : undefined);
 </script>
 
-{#snippet actions({ id }: Featured)}<Top acts={early ? earlyActs(early, { can }) : sheet.acts?.(id) ?? {}} />{/snippet}
+{#snippet actions({ id }: Featured)}<Top acts={early ? earlyActs(early, { can }) : sheet.acts?.(id) ?? {}} match={score === '' ? undefined : score} />{/snippet}
 {#snippet hero()}
   {#if lost}
     <Lost stage={lost.stage} what={lost.what} onretry={lost.again} />

@@ -13,8 +13,8 @@
   import { told } from '../notes/told';
   import { asking } from '../requests/asking';
   import type { Act, Acts } from './sheet';
-  let { acts }: { acts: Acts } = $props();
-  const can = $derived(canOf(page.data)), { main = [], more = [], title, stars, part, back, links = [] } = $derived(acts), facts = $derived(acts.facts ?? title?.facts ?? {});
+  let { acts, match }: { acts: Acts; /** How well it fits whoever looks. The menu has the whole reason. */ match?: number } = $props();
+  const can = $derived(canOf(page.data)), { main = [], more = [], title, stars, part, back, links = [] } = $derived(acts), facts = $derived({ ...(acts.facts ?? title?.facts), match });
   /** Beside the stars, or a moment to play from, a narrow screen has no room for these. They are behind the More button too. */
   const keeps = $derived(!(screen.narrow && (stars || acts.tight)));
   const run = async (task: ReturnType<Catalogue['save']>) => { const done = await task; if (!done.ok && done.why) told.failed(title!.name, new Error(done.why)); return done.ok; };
@@ -48,7 +48,7 @@
   {/key}
 {:else if title?.thing}
   {#key title.id}
-    <CatalogueMenu thing={title.thing}>
+    <CatalogueMenu thing={title.thing} {match}>
       {#snippet children(menu, _behind, _request, _screen, it, send)}
         <!-- The page shows what is so now, so it asks before anyone opens the menu. -->
         <Opens onopen={it.open} onclose={it.stop} />

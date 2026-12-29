@@ -9,7 +9,7 @@
   import { Button, Empty, Page, Section, Segmented, Waiting } from 'coastal';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { ProgressExperimentContent } from '#lib/progress-experiment.js';
-  import { Known } from '../card/known.svelte';
+  import { Known, fits } from '../card/known.svelte';
   import { canOf } from '../card/menu/can';
   import Title from '../card/Title.svelte';
   import NoneLike from '../library/NoneLike.svelte';
@@ -22,7 +22,7 @@
   import { alone, atEpisode, hrefOf, keyOf, lies, named, ordersOf, partOf, partsOf, pathOf, viewOf, viewsOf, type Order, type Type, type View } from './views';
   let { type = 'all' }: { /** All that is watched, or one of the types with a page of their own. */ type?: Type } = $props();
   const me = untrack(() => page.data.user?.id ?? ''), may = $derived(page.data.capabilities);
-  const known = new Known(() => ({ friends: !!may.social, taste: !!page.data.experimentalCardTasteScores && !!page.data.tastePublication, scope: contentRevisionKey(page.data, ['social']) }));
+  const known = new Known(() => ({ friends: !!may.social, taste: fits(page.data), scope: contentRevisionKey(page.data, ['social']) }));
   $effect(() => known.stop);
   const revision = $derived(contentRevisionKey(page.data, ['tracking', 'social']));
 

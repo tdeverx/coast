@@ -17,6 +17,7 @@ import { largeOf } from '../pictures';
 import { plays } from '../plays.svelte';
 import { kindOf } from '../progress/views';
 import { Row } from '../rows.svelte';
+import { taste } from '../taste/taste.svelte';
 import { shownOf, workHero } from '../titles';
 
 /** The top for what is read, heard or played: what you are in the middle of, one after the other, or else the newest. */
@@ -61,11 +62,11 @@ export const discover = (type: LibraryType, data: () => { heroes: MediaView[]; f
   /** Between the rows: what is worth finding out about and does not already stand on top. */
   const worth = $derived([...news, ...shared].filter((item): item is MediaView => !('href' in item) && !!item.backdrop && !item.watched && !picked().some(({ id }) => id === item.id))
     .filter((item, at, all) => all.findIndex(({ id }) => id === item.id) === at).slice(0, 5)); // by hand: one across the page and four beside each other
-  const cards = (items: ShelfItem[]) => items.map((item) => ({ title: shownOf(item) }));
+  const cards = (items: ShelfItem[]) => items.map((item) => ({ title: shownOf(item) })).filter(({ title }) => !taste.isNot(title.thing?.workId ?? title.id));
   /** The rows only this page has. */
-  const fixed = ({ row }: Fixed): Spec | undefined => (row === 'new' ? { key: 'new', name: 'New to you', as: 'cards', cards: cards(news), waits: hands.personal && fresh.busy }
+  const fixed = ({ row }: Fixed): Spec | undefined => (row === 'new' ? { key: 'new', name: 'New to you', as: 'cards', why: true, cards: cards(news), waits: hands.personal && fresh.busy }
     : row === 'across' ? worth[0] && { key: 'across', as: 'across', item: worth[0] }
-    : row === 'friends' ? { key: 'with', name: 'With friends', as: 'cards', cards: cards(shared), waits: hands.social && friends.busy && !friends.answer }
+    : row === 'friends' ? { key: 'with', name: 'With friends', as: 'cards', why: true, cards: cards(shared), waits: hands.social && friends.busy && !friends.answer }
     : { key: 'worth', name: 'Worth a look', as: 'cards', large: true, cards: cards(worth.slice(1)) });
   return {
     get top() { return top.top; }, get waits() { return top.waits; }, get covered() { return top.covered; }, acts: top.acts, onturn: top.onturn,

@@ -2,7 +2,9 @@
 import { api } from '#lib/ui/client.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { RowPlan } from '#lib/recommendations/your-rows.js';
+import { traitsOf } from '#lib/social/taste-said.js';
 import { Row } from '../rows.svelte';
+import { suggests, taste } from '../taste/taste.svelte';
 import { Asks } from './asks';
 import { ENOUGH, doingsOf, endings, type Choice, type Filled } from './cards';
 import { isOf } from '../narrow';
@@ -29,6 +31,8 @@ export class Line {
   choose(which: Choice) { this.choice = which; if (which !== this.#first) this.#chosen = true; void this.load(); }
   /** Asked for once more, without taking away what is there. */
   async again() { try { this.filled = await this.asks.fill(this.own, this.choice, this.round) ?? 'none'; } catch { /* What was there stays. */ } }
+  /** It is about something they don't like after all. */
+  drop() { this.filled = 'none'; }
   #asked?: Promise<Filled | undefined>;
   /** Only asks. What comes back is kept until the row is filled with it. */
   ask = () => (this.#asked ??= this.asks.fill(this.own, this.choice, this.round));
@@ -48,6 +52,8 @@ export class Line {
     } catch { if (which === this.choice) this.filled = 'failed'; }
   }
 }
+/** A row that is only about something they said they don't like. */
+const unwanted = (own: Own) => 'genre' in own && !!own.genre && traitsOf({ genres: [own.genre] }).some((trait) => (taste.how(trait) ?? 0) < 0);
 export type Item = { key: string; one: Fixed; line?: undefined } | { key: string; one: Own; line: Line };
 
 /** What a page of rows is about. Without anything it is all there is, and never ends. */
@@ -127,6 +133,16 @@ export class Visit {
     if (first) return;
     this.asks.forget();
     await Promise.all(this.#items.map(({ line }) => line?.again()));
+  }
+  #tasted?: number;
+  /** Someone said something about their taste, so what Coast picked for them is picked again, from the top down. `revision`: how often they did. */
+  async taste(revision: number) {
+    const had = this.#tasted ?? revision;
+    this.#tasted = revision;
+    if (had === revision) return;
+    this.asks.forget();
+    const lines = this.#items.flatMap(({ line }) => (line && suggests.has(line.own.row) && typeof line.filled === 'object' ? [line] : []));
+    for (let from = 0; from < lines.length && this.#tasted === revision && !this.#gone.signal.aborted; from += AT_ONCE) await Promise.all(lines.slice(from, from + AT_ONCE).map((line) => (unwanted(line.own) ? line.drop() : line.again())));
   }
   /** Something was watched, rated or kept. What is new in what someone likes comes next, and what is there already stays. */
   async learn() {
