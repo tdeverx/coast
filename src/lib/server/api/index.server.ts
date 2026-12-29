@@ -226,7 +226,8 @@ export const handler: RequestHandler = async (event) => {
     }
     if(path[0]==='profile'&&path[1]==='avatars'&&method==='GET')return path[2]?await providerProfileAvatar(uid,uuid(path[2]),request):Response.json(await profileAvatarChoices(uid));
     if (path[0] === 'social' && path[1] === 'words' && (
-      path.length === 2 && (method === 'GET' || method === 'POST') || path.length === 3 && method === 'DELETE'
+      path.length === 2 && (method === 'GET' || method === 'POST') ||
+      path.length === 3 && (method === 'PATCH' || method === 'DELETE')
     )) {
       const { handleWords } = await import('./words.server');
       return await handleWords(uid, request, url.searchParams, path[2]);

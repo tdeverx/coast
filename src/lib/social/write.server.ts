@@ -17,6 +17,17 @@ const inputSchema = v.variant('kind', [
   v.strictObject({ kind: v.literal('review'), workId: id, stars: v.nonNullable(ratingValueSchema), body: v.optional(text) }),
 ]);
 
+/** Only the text can change. Do not move an existing comment to the writer's current place. */
+export function editComment(userId: string, wordId: string, raw: unknown) {
+  const { body } = v.parse(v.strictObject({ body: text }), raw);
+  return getDb().transaction(async (tx) => {
+    await requireFeatureInTransaction(tx, userId, 'social');
+    await requireReadableWord(tx, userId, wordId, 'edit');
+    await tx.execute(sql`update social_words set body = ${body}, edited_at = now() where id = ${wordId}`);
+    return { id: wordId };
+  });
+}
+
 /** Erase the words. Keep a root only for the rating or for other lines at its original place and audience. */
 export function removeWord(userId: string, wordId: string) {
   return getDb().transaction(async (tx) => {

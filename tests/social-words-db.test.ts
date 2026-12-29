@@ -183,11 +183,14 @@ run('moving a rating to a shared game preserves its text until the shared stars 
   expect(await text()).toBeNull();
 });
 
-async function remove(user: string, id: string) {
+const remove = (user: string, id: string) => changeWord(user, id, 'DELETE');
+const edit = (user: string, id: string, body: unknown) => changeWord(user, id, 'PATCH', body);
+
+async function changeWord(user: string, id: string, method: 'DELETE' | 'PATCH', body?: unknown) {
   const { handler } = await import('../src/lib/server/api/index.server');
   const path = 'social/words/' + id;
   const url = new URL('https://example.invalid/api/v1/' + path);
-  const request = new Request(url, { method: 'DELETE' });
+  const request = new Request(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   return handler({ request, url, params: { path },
     locals: { user: { id: user, username: 'critic', role: 'user', settings: {} } } } as Parameters<typeof handler>[0]);
 }
@@ -210,6 +213,7 @@ run('deleting a comment erases only its words and reactions, keeping answers at 
   expect((await read(author)).words.map(word => word.body)).toEqual(['Erase this', 'Keep my answer']);
   expect((await remove(author, root.id)).ok).toBe(true);
   expect(await db`select from social_words where body = 'Erase this'`).toHaveLength(0);
+  expect((await edit(author, root.id, { body: 'Do not revive' })).status).toBe(404);
   expect(await db`select from social_reactions where target_id = ${root.id}`).toHaveLength(0);
   for (const result of [await read(author), await read(reader), await title(author, workId)]) {
     expect(result.words).toHaveLength(1);
@@ -236,10 +240,35 @@ run('an author can erase review text without changing stars or deleting another 
   const saved = await review(author, 4, 'Retire these words');
   const answer = await comment(reader, 'Still here', saved.id);
   expect((await remove(reader, saved.id)).status).toBe(404);
+  expect((await edit(author, saved.id, { body: 'Not a comment' })).status).toBe(404);
   expect((await remove(author, saved.id)).ok).toBe(true);
   const after = await conversation(reader, movie, { view: 'review', reviewId: saved.id });
   expect(after.words[0]).toMatchObject({ body: null, stars: 4, sealed: false });
   expect(after.words.find(word => word.id === answer.id)?.body).toBe('Still here');
+});
+
+run('only the author can change a comment, at its original place, without resending a notification', async () => {
+  const db = getSql();
+  const root = await comment(author, 'The first draft');
+  const reply = await comment(reader, 'Answer to correct', root.id);
+  await feel(reader, root.id, '🔥');
+  const before = (await comments(reader)).words.find(word => word.id === root.id)!;
+  const notices = () => db`select id, created_at from notifications where data->>'subjectId' = ${reply.id}`;
+  const sent = await notices();
+  expect(sent).toHaveLength(1);
+  expect((await edit(reader, root.id, { body: 'Somebody else' })).status).toBe(404);
+  for (const invalid of [{ body: '' }, { body: 'x'.repeat(2001) }, { body: 'Moved', at: 1 }, { body: 'Other', workId: other }]) {
+    expect((await edit(author, root.id, invalid)).status).toBe(400);
+  }
+  expect((await edit(author, root.id, { body: '  Correction  ' })).ok).toBe(true);
+  expect((await edit(reader, reply.id, { body: 'Corrected answer' })).ok).toBe(true);
+  const after = await comments(reader);
+  expect(after.words.find(word => word.id === root.id)).toEqual({ ...before, body: 'Correction' });
+  expect(after.words.find(word => word.id === reply.id)).toMatchObject({ body: 'Corrected answer', parentId: root.id });
+  expect(await notices()).toEqual(sent);
+  await db`update friendships set state = 'removed' where requested_by = ${reader}`;
+  expect((await edit(reader, reply.id, { body: 'Cannot answer now' })).status).toBe(404);
+  await db`update friendships set state = 'accepted' where requested_by = ${reader}`;
 });
 
 run('cascading account or title cleanup also removes reactions to answers without changing viewing history', async () => {

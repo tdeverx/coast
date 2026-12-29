@@ -61,8 +61,8 @@ export function wordAccess(viewer: string, where: SQL, titleId?: string, page?: 
   )`;
 }
 
-/** The same gate applies to replying and reacting. Lock the target through the write. */
-export async function requireReadableWord(db: Store, viewer: string, id: string) {
+/** Answering, reacting and editing all require a readable line. Lock it through the write. */
+export async function requireReadableWord(db: Store, viewer: string, id: string, intent: 'read' | 'edit' = 'read') {
   const root = sql`w.id = (select coalesce(parent_id, id) from social_words where id = ${id})`;
   const [target] = await db.execute<{
     workId: string; rootId: string; authorId: string; kind: 'comment' | 'review'; rootKind: 'comment' | 'review';
@@ -72,7 +72,7 @@ export async function requireReadableWord(db: Store, viewer: string, id: string)
     from allowed a join social_words l on coalesce(l.parent_id, l.id) = a.id and l.work_id = a.work_id
     where l.id = ${id} and a.reached and (l.kind = 'review' or l.body is not null)
       and (l.id = a.id or social_word_visible(l.user_id, ${viewer}, 'comment', a.category))
-    for share of l`);
+    ${intent === 'edit' ? sql`and l.user_id = ${viewer} and l.kind = 'comment' for update of l` : sql`for share of l`}`);
   if (!target) throw new AppError(404, 'This message is unavailable.');
   return target;
 }
