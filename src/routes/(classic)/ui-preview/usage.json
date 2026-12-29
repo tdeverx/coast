@@ -200,6 +200,7 @@
     "src/next/card/asks/AskRecommend.svelte": 2,
     "src/next/card/asks/AskSubtitles.svelte": 2,
     "src/next/card/asks/AskTaste.svelte": 2,
+    "src/next/card/asks/PickFriend.svelte": 2,
     "src/next/card/asks/Tongues.svelte": 2,
     "src/next/card/Example.svelte": 1,
     "src/next/card/Grown.svelte": 1,
@@ -244,8 +245,8 @@
     "src/next/lists/Overview.svelte": 1,
     "src/next/lists/Putting.svelte": 1,
     "src/next/lists/Row.svelte": 2,
+    "src/next/Lost.svelte": 5,
     "src/next/makers/CastPage.svelte": 1,
-    "src/next/makers/Lost.svelte": 1,
     "src/next/makers/MakerGrid.svelte": 2,
     "src/next/makers/PersonGrid.svelte": 1,
     "src/next/makers/PersonSide.svelte": 1,
@@ -253,7 +254,7 @@
     "src/next/page/About.svelte": 1,
     "src/next/page/Row.svelte": 2,
     "src/next/page/Sheet.svelte": 14,
-    "src/next/page/Top.svelte": 5,
+    "src/next/page/Top.svelte": 4,
     "src/next/page/Visits.svelte": 1,
     "src/next/people/Account.svelte": 1,
     "src/next/people/Admins.svelte": 1,
@@ -813,7 +814,7 @@
     "--white": 58
   },
   "materials": {
-    "clear": 64,
+    "clear": 62,
     "glassDark": 4
   },
   "charts": {
