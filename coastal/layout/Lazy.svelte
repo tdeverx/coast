@@ -209,6 +209,9 @@
     if (list.clientWidth !== wide) { wide = list.clientWidth; heights.clear(); like.forget(); }
     void settle();
   };
+  // Every row spans the list. Watch the list itself only while empty, so we hear a change in width
+  // without hearing the height we just gave it from measuring the rows.
+  $effect(() => { if (!rows.length && list) return resized(sized, list); });
   // One for all rows, and not made for each, or every change to the list would attach it anew.
   const row: Attachment<HTMLElement> = (node) => {
     const id = node.dataset.key!;
@@ -229,7 +232,7 @@
     first = parseFloat(style.scrollMarginTop) || 1;
     wide = node.clientWidth;
     // Holding on to what stands under a list that grows, the browser would go down with it, and more would be asked for without end.
-    const still = resized(sized, node, found), free = holds(found, 'overflow-anchor', 'none');
+    const still = resized(sized, found), free = holds(found, 'overflow-anchor', 'none');
     alive = true;
     const quiet = () => { busy = false; look(); }, lets = ({ defaultPrevented }: Event) => { if (!defaultPrevented) aim = undefined; };
     for (const by of ['wheel', 'touchmove', 'keydown'] as const) (found === document.scrollingElement ? document : found).addEventListener(by, lets, { signal, passive: true });
