@@ -112,17 +112,17 @@ export async function react(userId:string,raw:unknown) {
 export async function recommendations(userId:string,page=1,availableOnly=false,inbox=false) {
  const config=await requireFeature(userId,'social');
  const rows=await collectionRead(sql`${collectionCTE(userId,userId,'all','all','all',config.metadataSource)}
- select r.id,r.state,r.sender_id as "senderId",r.recipient_id as "recipientId",r.work_id as "workId",r.created_at as "createdAt",u.username
+ select r.id,r.state,r.sender_id as "senderId",r.recipient_id as "recipientId",r.work_id as "workId",r.created_at as "createdAt",r.note,u.username
  from social_recommendations r join users u on u.id=case when r.sender_id=${userId} then r.recipient_id else r.sender_id end join works w on w.id=r.work_id
  where (r.recipient_id=${userId} or r.sender_id=${userId}) and coast_feature_enabled(u.id,'social') and not u.disabled and ${enabledCategories(sql`w.category`,config)}
  ${inbox ? sql`and r.recipient_id = ${userId} and r.state = 'pending'` : sql``}
  and exists(select 1 from friendships f where f.state='accepted' and f.user_a=least(r.sender_id,r.recipient_id) and f.user_b=greatest(r.sender_id,r.recipient_id))
  and (${!availableOnly} or exists(select 1 from assessments a where a.id=r.work_id and a.availability in ('available','partial')))
  order by r.created_at desc,r.id desc limit 61 offset ${(page-1)*60}`);
- return Array.from(rows).map(r=>({id:String(r.id),state:String(r.state),senderId:String(r.senderId),recipientId:String(r.recipientId),workId:String(r.workId),createdAt:new Date(r.createdAt),username:String(r.username)}));
+ return Array.from(rows).map(r=>({id:String(r.id),state:String(r.state),senderId:String(r.senderId),recipientId:String(r.recipientId),workId:String(r.workId),createdAt:new Date(r.createdAt),username:String(r.username),note:r.note===null?undefined:String(r.note)}));
 }
 export async function recommend(userId:string,raw:unknown) {
- const input=v.parse(v.object({recipientId:uuid,workId:uuid}),raw);
+ const input=v.parse(v.object({recipientId:uuid,workId:uuid,note:v.optional(v.pipe(v.string(),v.trim(),v.maxLength(200)))}),raw),note=input.note||null;
  await requireFriend(userId,input.recipientId);
  return getSql().begin(async db=>{
   const config=await requireFeature(userId,'social',db);
@@ -131,7 +131,7 @@ export async function recommend(userId:string,raw:unknown) {
   const [f]=await db`select id from friendships where state='accepted' and user_a=least(${userId}::uuid,${input.recipientId}::uuid) and user_b=greatest(${userId}::uuid,${input.recipientId}::uuid) for update`;
   if(!f)throw new AppError(403,'This action is available between friends.');
   const [work]=await db`select id,category from works where id=${input.workId}`;if(!work||!categoryEnabled(config,work.category))throw new AppError(404,'Media not found.');
-  const [r]=await db`insert into social_recommendations(sender_id,recipient_id,work_id) values(${userId},${input.recipientId},${input.workId}) on conflict(sender_id,recipient_id,work_id) where state='pending' do update set work_id=excluded.work_id returning id,state`;
+  const [r]=await db`insert into social_recommendations(sender_id,recipient_id,work_id,note) values(${userId},${input.recipientId},${input.workId},${note}) on conflict(sender_id,recipient_id,work_id) where state='pending' do update set note=coalesce(excluded.note,social_recommendations.note) returning id,state`;
   const [sender]=await db<{username:string}[]>`select username from users where id=${userId}`;
   await notify({userId:input.recipientId,kind:'recommendation',title:sender?`${sender.username} sent you a recommendation`:'New recommendation',sourceKey:'recommendation:'+r.id,data:{actorId:userId,subjectId:r.id,workId:input.workId,destination:'/for-you?notifications=true&notificationKind=recommendation',actions:['save','dismiss']}},db);
   return r;

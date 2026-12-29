@@ -68,7 +68,7 @@ export interface MediaView {
   captionSubtitle?: string;
   captionSubtitleHref?: string;
   captionCredits?: {name:string;href?:string}[];
-  captionActivity?: {id:string;occurredAt:string;dateKnown:boolean;kind:string;action?:string;detail?:string;myReaction?:string|null};
+  captionActivity?: {/** The whole title, where the card stands for a part of it. */rootId?:string;episodes?:number;/** The stars given, for a rating. */rating?:number;id:string;occurredAt:string;dateKnown:boolean;kind:string;action?:string;detail?:string;myReaction?:string|null};
   captionActor?: {username:string;avatar?:string|null;status?:import('#lib/social/status.js').ActivityStatus;profileHref?:string|null};
   captionDate?:string;
   captionEpisodeRun?: boolean;

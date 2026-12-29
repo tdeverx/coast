@@ -1,0 +1,2 @@
+ALTER TABLE "social_recommendations" ADD COLUMN "note" text;--> statement-breakpoint
+ALTER TABLE "social_recommendations" ADD CONSTRAINT "social_recommendation_note" CHECK (char_length("social_recommendations"."note") between 1 and 200);

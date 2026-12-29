@@ -33,7 +33,7 @@ Kinds: **screen** = film, series, season, episode, collection. **game**, **readi
 | Watchlist, Collected, Favourite | signed in | Keep row: Keep for later, Add to collection, Like | ✓ |
 | Profile background | signed in | Keep row | ✓ |
 | Website link, VRChat link | sharing on, a film or episode in the library | Share > Create a link | ✓ H.265 only where the server allows it |
-| Recommend | social on | Share > Recommend to a friend | ✓ |
+| Recommend | social on | Share > Send to a friend | ✓ |
 | Plan to watch, as a party | planning on; party with parties on | Share > Plan to watch | ✓ |
 | Feature on For You | admin | Admin | ✓ |
 | Refresh metadata | admin | Admin | ✓ |

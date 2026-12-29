@@ -234,9 +234,12 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
       if (entry.title === 'You and your inviter are now friends') return told({ ...words, title: `You and ${who} are friends`, line: 'You joined with their invite' }, more);
       return told({ ...words, title: `${who} said yes` }, more);
     }
-    case 'recommendation': return told({ faces, icon: 'friends', art, title: `${who} thinks you’d like this`, line: title || undefined }, {
+    case 'recommendation': return told({ faces, icon: 'friends', art, title: entry.note && title ? `${who} sent you ${title}` : `${who} thinks you’d like this`, line: entry.note ? `“${entry.note}”` : title || undefined }, {
       open: media?.href, kin: 'tips', about: title || undefined, from: fromOf(entry, 'tips'),
       answers: subjectId ? [{ text: 'Save', icon: 'bookmark', tone: 'success', does: { send: `social/recommendations/${subjectId}`, body: { action: 'save' } }, then: { faces, art, title: 'Saved for later', line: `${title ? `${title}, ` : ''}from ${who}` } }] : undefined,
+    });
+    case 'profile-ask': return told({ faces, icon: 'eye', title: `${who} would like to see your profile`, line: 'You keep it closed for now' }, {
+      from: { kind: 'friends' }, answers: [{ text: 'Look', icon: 'eye', does: { go: '/settings/privacy' } }],
     });
     // Someone who opened a link you shared. They may have no account, so the server says who it was in its own words.
     case 'shared-link': return told({ faces, icon: 'link', art, title: entry.title, line: entry.body || title || undefined });

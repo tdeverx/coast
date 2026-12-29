@@ -1,15 +1,16 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { workCardsById } from '#lib/collection/query.server.js';
 import { getDb } from '#lib/server/db/index.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
-import { trackingState, works } from '#lib/server/db/schema.js';
+import { ratings, trackingState, works } from '#lib/server/db/schema.js';
 import { enabledCategories } from '#lib/server/experimental.js';
 import { requireFeature } from '#lib/server/features.js';
 import { PAGE_SIZE } from '#lib/server/queries/pagination.js';
 import { profileUser } from '#lib/server/queries/profile-user.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { favouriteOrder, selectedBackground, sharedPicture } from './appearance.server';
-import { firstLook, type ProfileTop } from './top';
+import { askKey, askedAgo } from './ask';
+import { firstLook, shared, type ProfileTop, type Shares } from './top';
 
 /** Both reads resolve the owner in the signed-in account's Social scope. */
 export async function profileFor(viewer: string, username: string) {
@@ -19,56 +20,88 @@ export async function profileFor(viewer: string, username: string) {
   return { config, owner };
 }
 
+/**
+ * Whose eyes a profile is read with. The owner can look at it as a friend does: what is shared is then decided for the friend who sees the most kinds of media,
+ * while everything on the cards stays the owner's. So nothing about that friend is ever in the answer.
+ */
+export async function eyesOf(viewer: string, ownerId: string, asFriend: boolean) {
+  if (!asFriend) return viewer;
+  if (viewer !== ownerId) throw new AppError(404, 'Profile not found.');
+  const [friend] = await getDb().execute<{ id: string }>(sql`
+    select u.id from friendships f join users u on u.id = case when f.user_a = ${viewer} then f.user_b else f.user_a end
+    where f.state = 'accepted' and ${viewer}::uuid in (f.user_a, f.user_b) and not u.disabled and coast_feature_enabled(u.id, 'social')
+    order by (select count(*) from unnest(array['screen','music','game','book','comic']) c where coast_category_enabled(u.id, c)) desc, u.id limit 1`);
+  if (!friend) throw new AppError(404, 'Add a friend first.');
+  return friend.id;
+}
+
 /** Keep one fixed picture. Changing activity never chooses a different title for this page. */
-export function profileTop(viewer: string, username: string, signal?: AbortSignal): Promise<ProfileTop> {
+export function profileTop(viewer: string, username: string, signal?: AbortSignal, asFriend = false): Promise<ProfileTop> {
   return withReadCancellation(signal, async (): Promise<ProfileTop> => {
     const { config, owner } = await profileFor(viewer, username);
-    const mine = owner.id === viewer;
+    const eyes = await eyesOf(viewer, owner.id, asFriend);
+    const mine = owner.id === eyes;
     const profile = owner.settings.profile ?? {};
     const look = profile.top ?? firstLook;
     const db = getDb();
     const [access] = await db.execute<{
-      visible: boolean; friend: boolean; since: Date | null; friends: number | null; now: boolean;
+      visible: boolean; asked: boolean; friend: boolean; since: Date | null; friends: number | null; now: boolean;
     }>(sql`
-      select social_visible(u.id, ${viewer}, 'details') as visible, f.id is not null as friend,
+      select social_visible(u.id, ${eyes}, 'details') as visible, f.id is not null as friend,
+        exists (select from notifications n where n.user_id = u.id and n.source_key = ${askKey(eyes)} and n.created_at > now() - ${askedAgo}::interval) as asked,
         case when ${mine} then u.created_at else f.updated_at end as since,
         case when ${mine && look.friends} then (
           select count(*)::int from friendships p
           where p.state = 'accepted' and u.id in (p.user_a, p.user_b)
             and coast_feature_enabled(case when u.id = p.user_a then p.user_b else p.user_a end, 'social')
         ) end as friends,
-        f.id is not null and social_visible(u.id, ${viewer}, 'presence') as now
+        f.id is not null and social_visible(u.id, ${eyes}, 'presence') as now
       from users u left join friendships f on f.state = 'accepted'
-        and f.user_a = least(u.id, ${viewer}::uuid) and f.user_b = greatest(u.id, ${viewer}::uuid)
+        and f.user_a = least(u.id, ${eyes}::uuid) and f.user_b = greatest(u.id, ${eyes}::uuid)
       where u.id = ${owner.id} and coast_feature_enabled(u.id, 'social')`);
     if (!access || !access.visible && !access.friend) throw new AppError(404, 'Profile not found.');
     const since = look.since && access.since ? new Date(access.since).toISOString() : undefined;
-    if (!access.visible) return { username: owner.username, closed: true, since };
+    if (!access.visible) return { username: owner.username, closed: true, since, asked: !asFriend && access.asked || undefined };
 
     // A hidden favourite cannot come back through a colour, the poster wall or a fixed picture.
     const category = enabledCategories(sql`${works.category}`, config);
     const fixed = profile.backgroundMode !== 'activity' && profile.backgroundMediaId;
     const [chosen, pins] = await Promise.all([
       fixed ? db.select({ id: works.id }).from(works)
-        .where(and(eq(works.id, fixed), category, sharedPicture(owner.id, viewer, profile))) : [],
+        .where(and(eq(works.id, fixed), category, sharedPicture(owner.id, eyes, profile))) : [],
       db.select({ id: works.id }).from(trackingState).innerJoin(works, eq(works.id, trackingState.mediaId))
         .where(and(eq(trackingState.userId, owner.id), eq(trackingState.favourite, true), category,
           sql`${works.category} in (select c from unnest(array['screen','music','game','book','comic']) c
-            where social_visible(${owner.id}, ${viewer}, 'favourites', c)
-              and social_visible(${owner.id}, ${viewer}, 'details', c))`))
+            where social_visible(${owner.id}, ${eyes}, 'favourites', c)
+              and social_visible(${owner.id}, ${eyes}, 'details', c))`))
         .orderBy(...favouriteOrder(profile)).limit(PAGE_SIZE),
     ]);
-    const ids = [...new Set([...chosen, ...pins].map(row => row.id))];
+    // Nothing chosen and nothing marked: what they gave the most stars, the first of those they gave. It stays that until something gets more.
+    const loved = fixed || pins.length ? [] : await db.select({ id: works.id }).from(ratings).innerJoin(works, eq(works.id, ratings.mediaId))
+      .where(and(eq(ratings.userId, owner.id), inArray(works.kind, ['movie', 'show']), category,
+        sql`social_visible(${owner.id}, ${eyes}, 'ratings', 'screen') and social_visible(${owner.id}, ${eyes}, 'details', 'screen')`))
+      .orderBy(desc(ratings.value), asc(ratings.updatedAt), asc(works.id)).limit(1);
+    const ids = [...new Set([...chosen, ...pins, ...loved].map(row => row.id))];
     const cards = await workCardsById(viewer, viewer, ids);
     const favourites = pins.flatMap(({ id }) => cards.get(id) ?? []);
     const picture = chosen[0] ? selectedBackground(cards.get(chosen[0].id) ?? null, profile.backgroundImage)
-      : fixed ? undefined : favourites[0];
+      : fixed ? undefined : favourites[0] ?? (loved[0] && cards.get(loved[0].id));
+    const shares = asFriend ? await sharedWith(owner.id, eyes) : undefined;
     return {
       username: owner.username, id: owner.id, mine, closed: false,
       name: profile.displayName || owner.username, avatar: profile.avatar ?? null, story: profile.bio ?? '',
       as: look.as, picture: picture ?? undefined, since, friends: access.friends ?? undefined,
       now: look.now && access.now, friend: access.friend, canCompare: owner.canCompareTaste,
-      favourites, edit: mine ? look : undefined,
+      favourites, edit: mine ? look : undefined, shares,
     };
   });
+}
+
+async function sharedWith(owner: string, eyes: string): Promise<Shares> {
+  const rows = await getDb().execute<{ part: typeof shared[number]; category: string; seen: boolean }>(sql`
+    select s as part, c as category, social_visible(${owner}, ${eyes}, s, c) and social_visible(${owner}, ${eyes}, 'details', c) as seen from unnest(array[${sql.join(shared.map(one => sql`${one}::text`), sql`, `)}]) s
+    cross join unnest(array['screen','music','game','book','comic']) c
+    where coast_category_enabled(${owner}, c)`);
+  const of = (part: typeof shared[number]) => rows.filter(row => row.part === part && row.seen).map(row => row.category);
+  return { activity: of('activity'), progress: of('progress'), ratings: of('ratings'), insights: of('insights'), whole: rows.every(row => row.part !== 'progress' || row.seen) };
 }

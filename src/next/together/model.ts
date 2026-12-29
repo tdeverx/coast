@@ -1,8 +1,10 @@
-import type { Face } from 'coastal';
+import type { By, Face } from 'coastal';
 import type { PlannedParty } from '#lib/planning/parties.js';
 import type { Word } from '#lib/social/words.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import type { One } from '../for-you/cards';
 import type { Known } from '../hub/friends.svelte';
+import type { Keeps } from '../profile/kept';
 import type { Shown } from '../titles';
 
 /** Every way into the same conversation hands the sidebar a title, never a copy of the words. */
@@ -17,17 +19,30 @@ export const about = (one: Shown): Topic => ({
 });
 export type Said = { title: Shown; word: Word };
 export type Round = { title: Shown; words: Word[]; waiting: number; bare?: boolean };
-export type EventCard = { id: string; title: Shown; who: Face[]; rank?: number };
+export type EventCard = { id: string; title: Shown; /** Whose doing it is, in words under the title. */ by?: By; /** Several of them, on the card itself. */ who?: Face[]; rank?: number; /** The first of a day has that day before it. */ day?: { place: number; label: string } };
+/** Coast asks something of you, between the rows: a title, why it is there, and the one thing to do about it. */
+export type Ask = {
+  item: ShelfItem; note: string; story?: string;
+  does: 'review' | 'comment' | 'plan' | 'react';
+  /** Who a night would be with. */
+  with?: Known[];
+  /** A night with them, but not with this title again. */
+  another?: boolean;
+  /** What a reaction goes to, and the one you gave. */
+  event?: { id: string; felt?: string | null };
+};
 export type Piece =
   | { as: 'comments'; round: Round }
   | { as: 'words'; name: string; said: Said[]; on?: 'person' | 'thing'; review?: Topic; more?: () => void }
-  | { as: 'events'; name: string; items: EventCard[]; wide?: boolean }
+  | { as: 'events'; name: string; items: EventCard[] }
   | { as: 'watching'; people: Known[]; onProfile?: boolean }
   | { as: 'nights'; name: string; nights: PlannedParty[]; plan?: boolean }
+  | { as: 'been'; name: string; nights: One[] }
+  | { as: 'keeps'; name: string; keeps: Keeps[] }
   | { as: 'waiting'; more?: () => void; items: { title: Shown; count: number }[] }
-  | { as: 'prompt'; item: ShelfItem; with?: Known }
+  | { as: 'prompt'; ask: Ask }
   | { as: 'more'; again?: () => void }
   | { as: 'empty' };
 
-export type Feed = { items: ShelfItem[]; hasMore: boolean; next: Record<string, string> | null };
+export type Feed = { items: ShelfItem[]; /** The show of every episode in it. */ shows?: Record<string, ShelfItem>; hasMore: boolean; next: Record<string, string> | null };
 export const together = (key: string, piece: Piece) => ({ key, as: 'together' as const, piece });

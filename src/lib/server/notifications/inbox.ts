@@ -14,7 +14,7 @@ import { nearLiveSql } from '#lib/social/near-live.server.js';
 import { friendOpenSql } from '#lib/social/status.server.js';
 import type { ToastNotification } from '#lib/ui/controls/notification-toasts.js';
 
-const socialKinds = ['friend-near','friend-request','friend-accepted','recommendation','reaction','word-reply','synced-invite'];
+const socialKinds = ['friend-near','profile-ask','friend-request','friend-accepted','recommendation','reaction','word-reply','synced-invite'];
 function notificationActors(userId: string, ids: string[]) {
  const db = getSql();
  return ids.length ? db<{id:string;username:string;avatar:string|null}[]>`select u.id,u.username,case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar from users u where u.id in ${db(ids)} and not u.disabled` : [];
@@ -56,7 +56,7 @@ export function notificationParameters(url:URL){return {...Object.fromEntries(['
 function visible(user:SessionUser,filters:NotificationFilters=defaultNotificationFilters){
  const userId=user.id;
  return getSql()`with context as (
- select n.*,coalesce(case when n.data->>'workId'~'^[0-9a-fA-F-]{36}$' then (n.data->>'workId')::uuid end,
+ select n.*,recommendation.note,coalesce(case when n.data->>'workId'~'^[0-9a-fA-F-]{36}$' then (n.data->>'workId')::uuid end,
  room.media_id,recommendation.work_id,request.media_id,case when job.payload->>'mediaId'~'^[0-9a-fA-F-]{36}$' then (job.payload->>'mediaId')::uuid end,case when n.source_key~'^available:[0-9a-fA-F-]{36}$' then substring(n.source_key from 11)::uuid end) as work_id,
  job.kind as job_kind,provider.id as job_instance,job.connection_id as job_connection,job.payload->'_jobFailure'->>'code' as failure_code,provider.name as service_name,provider.provider as provider_kind,
  request.state as request_state,case when room.id is not null then case when room.ended_at is not null then 'Ended' when room.paused then 'Paused' else 'Playing' end end as session_state
@@ -153,6 +153,7 @@ async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>
    sourceLabel:row.service_name?`${row.service_name}${task?' · '+task.title:''}`:null,
    destination:jobDestination??notificationDestination(row.kind,destination)??(row.kind==='availability'?href:null),requestState:row.request_state??null,sessionState:row.session_state??null,
    actions:row.kind==='friend-request'?['accept','decline']:row.kind==='recommendation'?['save','dismiss']:row.kind==='synced-invite'?['decline']:[],subjectId:row.data?.subjectId??null,
+   ...row.kind === 'recommendation' && row.note && { note: row.note },
    ...row.kind === 'word-reply' && {
      reviewId: row.data.reviewId, replyTo: row.data.reviewId === row.data.targetId ? 'review' as const : 'comment' as const,
    },
