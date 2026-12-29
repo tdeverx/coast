@@ -1879,6 +1879,8 @@ export const syncedMessages = pgTable('synced_messages', {
   number: bigint('number', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
   roomId: uuid('room_id').notNull(),
   senderId: uuid('sender_id').references(() => users.id, { onDelete: 'set null' }),
+  /** Said in the party of a shared link, whose id is the room then. These are deleted once the link is over. */
+  viewerId: uuid('viewer_id').references((): AnyPgColumn => shareViewers.id, { onDelete: 'cascade' }),
   kind: text('kind').$type<'message' | 'reaction'>().notNull(),
   body: text('body').notNull(),
   target: bigint('target', { mode: 'number' }).references((): AnyPgColumn => syncedMessages.number, { onDelete: 'set null' }),
@@ -1891,6 +1893,7 @@ export const syncedMessages = pgTable('synced_messages', {
 }, t => [
   index('synced_messages_room_idx').on(t.roomId, t.number),
   index('synced_messages_sender_idx').on(t.senderId),
+  index('synced_messages_viewer_idx').on(t.viewerId).where(sql`${t.viewerId} is not null`),
   index('synced_messages_target_idx').on(t.target).where(sql`${t.target} is not null`),
   check('synced_messages_kind_check', sql`${t.kind} in ('message','reaction')`),
 ]);
@@ -2083,6 +2086,8 @@ export const shareViewers = pgTable('share_viewers',{
  /** Who opened it, as far as they say so. Someone signed in to this Coast is known by their account. */
  userId:uuid('user_id').references(()=>users.id,{onDelete:'set null'}),name:text('name'),picture:text('picture'),
  comingAt:timestamp('coming_at',{withTimezone:true}),hereAt:timestamp('here_at',{withTimezone:true}),
+ /** The host took them out of the party, for good. */
+ removedAt:timestamp('removed_at',{withTimezone:true}),
  /** What they thought of it, sent once. */
  stars:real('stars'),felt:text('felt'),words:text('words'),answeredAt:timestamp('answered_at',{withTimezone:true}),
 },t=>[index('share_viewers_active_idx').on(t.lastSeenAt),uniqueIndex('share_viewers_fingerprint_idx').on(t.shareId,t.fingerprint)]);

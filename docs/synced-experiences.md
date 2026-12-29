@@ -78,6 +78,19 @@ A play, pause or seek may say which item it was meant for with `expected: {media
 
 Messages are kept in `synced_messages` for good, with the title and the second in the film. They have no reference to the room, which is deleted a week after it ended. They stay without a name when the sender's account is removed. Someone who sets `social.keepPartyMessages` to false is still heard live, but their messages and reactions are not stored, so a browser whose line was down misses them. The host turns chat off, reactions included, with `chat: false` in the party's settings.
 
+### The party of a shared link
+
+A link to watch together that was made in the new interface has the same chat and reactions, for people without an account too. It uses the same messages, the same open line and the same `Talk` and `Chat` in the browser; `src/lib/sharing/party.server.ts` decides who may do what. All of it goes by the cookie of the link, so nobody names a party.
+
+- `GET /api/share/party/events`, `GET` and `POST /api/share/party/messages` work like their counterparts above. The line carries only `messages`, `message`, `removed`, `ping`, `restart` and `closed`, since the page asks for the film itself. Nobody sees the id of an account: the host is `host`, a guest is known by their visit. If the sender isn't named on the link, they are "The host" here too.
+- **Who.** The host, and a guest who said they will be there or pressed Play. Whoever only looks at the page reads nothing. Whoever presses Play counts as coming, so that the others see them.
+- **How long.** As long as the link, or until someone who is finishing the film is done. Taking the link back ends it at once.
+- **How much.** Five in five seconds per person like everywhere, twenty in five seconds for all guests of a link together, and 1,000 stored per guest.
+- `DELETE /api/share/party/messages/{id}` lets the host delete something for everyone.
+- `DELETE /api/share/party/people/{id}` lets the host take a guest out. What they play stops, and every request of theirs answers 410 with `code: "removed"`. The same browser and the same account can't come back in. Someone with another browser and the link can; taking the link back is the only way to stop that.
+
+These messages are in `synced_messages` with `viewer_id` and the link as `room_id`. Unlike those of other parties they are not kept for good: they are deleted once the link was taken back, or 24 hours after it ran out. Links for the classic page have no chat.
+
 ## One transcode for people at the same quality
 
 **On by default.** With `COAST_PARTY_TRANSCODES=own` in the server's environment and a restart, everyone in a party has a transcode of their own again. Only the clock below is always on.

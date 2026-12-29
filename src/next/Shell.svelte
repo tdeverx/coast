@@ -44,7 +44,7 @@
   import Listen from './listening/Listen.svelte';
   import { Listening } from './listening/listening.svelte';
   import { Playback } from './player/playback.svelte';
-  import { Talk } from './player/talk.svelte';
+  import { partyHere, Talk } from './player/talk.svelte';
   import { closeReading, reader } from '#lib/reading/client.svelte.js';
   import { MediaQuery } from 'svelte/reactivity';
   import { making } from './lists/making.svelte';
@@ -213,7 +213,7 @@
   // What is said stands over the bar of a page, as over the controls of a film.
   const lifted = $derived(!playback.whole && !listening.whole && !goes && said && (screen.phone || side() === 'middle') ? stands : 0);
   /** The chat of the party you are in. */
-  const talk = new Talk(() => user?.id, () => levelOf(user, user?.areas ?? openAreas, 'people') === 'change');
+  const talk = new Talk(partyHere(() => user?.id, () => levelOf(user, user?.areas ?? openAreas, 'people') === 'change'));
   $effect(() => { plays.with = playback; plays.ears = listening; return () => { plays.with = plays.ears = undefined; }; });
   let wide = $state(0), over = $state(false);
   // What the shared workings have to say, like progress that could not be saved, is said here as a note, once each.

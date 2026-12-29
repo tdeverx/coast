@@ -1,0 +1,52 @@
+{
+  "epoch": "link-party-2026-12-29",
+  "baseline": "b7105139090b119e5a00cca2b1fb0f2b87194d37",
+  "blanketAcceptance": false,
+  "review": [
+    "Guests of a shared link to watch together get the party's chat and reactions. They go through the link's own route, which checks the link on every request, limits a guest to the party of that link and how much they write, and lets only the host delete a message or take someone out. Messages are deleted with the link. Migration 0152 adds a nullable column to two tables and one partial index, and changes no row.",
+    "Parties of this Coast keep their routes, checks, limits and storage. What they share with a link was moved into functions both call: posting, reading, deleting and the open line. The browser's chat takes the party it talks in from outside, and reads a Coast party as before.",
+    "Tried in Chromium with a host and two guests, one of them at phone size, on a stand-in for Jellyfin, and with two accounts in an ordinary party. The new database suite covers who may do what. Not checked: Safari, Firefox, a real phone, real Jellyfin."
+  ],
+  "files": {
+    "docs/synced-experiences.md": {
+      "previous": "2e6689752168feb13c83b7d8357c2392c503bd75276bdd0af04d9f923c0b13f4",
+      "current": "23ac6a4a82481bc14f838fb6297330044158a3acafb2e0d7364361e260fed219"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "dfb925c52aeeef9bb4109b8bff4df744a4743d9dc0950cebf6ff06111ba3d0fe",
+      "current": "0626f74709f4e0d889824d52db4a60298a6934c0a5e28aea4725e7d79588cf6f"
+    },
+    "src/lib/playback/synced/client.svelte.ts": {
+      "previous": "0dcdee28b9df729044ffdfb1cb29f4fc545f57599d87a6c4b80c58482a55e062",
+      "current": "2e1a550e76843bdba0e579cf351fbebc07c30e98806ef543d37881ba00c57b03"
+    },
+    "src/lib/providers/seerr/requests.server.ts": {
+      "previous": "59d14e040d8ffa4373c96b9da98c645a2501cb048ee0a0281bd044fe315e8c58",
+      "current": "f2c60d0b0c50e158e40cd6f905d3edc9a397cbcdd64f515db6252ee8b4c3617d"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "45ed51aec6c481120e10268e1a48fedd043b604c4d47c9ee357ee56dbc2c9338",
+      "current": "4f4334e3361fb67bb2a76643ee992284d5cd28adee6e361809691363d9058306"
+    },
+    "src/lib/server/storage/retention.server.ts": {
+      "previous": "3670e5bb8949104e78fca414be9ff2fcd50e7f704a27c89306e9ff2cdeaa6dcf",
+      "current": "008ef49dec96cf452fe583035edf8a98f7aece4d5297ab72bfcc39459554c4ac"
+    },
+    "src/lib/sharing/service.server.ts": {
+      "previous": "61bc9ea19eef5c0ff3fed264ed69d757d39c9d2ba29655e24bada4c0c21650ec",
+      "current": "5621b78b5c37e048d6dc8844427715698a60a7958db878c385d8bb66caf347a9"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "5203f15d65afa34552cabcd15b38544235f251a39c89559f5e2a0a7ca966bb5b",
+      "current": "cd1fbad2ae0007ba87ae545f105224a69492ec98274fc896190790408a56ec6c"
+    },
+    "src/routes/api/share/[...path]/+server.ts": {
+      "previous": "cf5d1783e40417557f943c436b363c71b97f2d2b2d71066c7c1ded55eb9e4ad4",
+      "current": "a2ea865b8431a7f3268700e5ea17865e06f8efd8e79580a7505baf04de38ba61"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "50697b2bd1f1901bf775fea6987b6324e3cf1f8758567003742bb20cab97970f",
+      "current": "646a2da4b0826da0f6e292f6753304cce06c25150c948f988cd0c9b716b079be"
+    }
+  }
+}
