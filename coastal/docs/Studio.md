@@ -15,6 +15,7 @@ One thing to look at and set up: it stands in the middle of the room that is lef
 | `ground` | `Ground` | `startGround` | What it stands on: that picture, or a pattern, the dots of a canvas or nothing in its place. `Background` is how someone picks it. |
 | `full` | `boolean` | `false` | As high as the screen, for when nothing comes under it. Without this the page goes on below, and it lets on that there is more. |
 | `fill` | `boolean` | `false` | The thing takes all of it, from edge to edge and under the side too, like a canvas. It says itself what stands where, and the page scrolls when it is higher than the screen. |
+| `low` | `boolean` | `false` | The thing stands at the foot, where it is when it is used, like subtitles. |
 | `wide` | `boolean` | `false` | The thing is a line, and gets the width of one. |
 | `width` | `number` |  | This many px wide instead, or as wide as there is room. |
 | `options` | `Snippet<[id: string]>` |  | What it can be set to: `Cells`, in groups. Hears for which `id`, since those of the one before are in sight until they have gone. |

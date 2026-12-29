@@ -37,7 +37,7 @@
   };
   const inPlace = $derived.by((): SidePage | undefined => { if (!hub.open) return; if (hub.place !== 'party') return hub.under ? pages[hub.under] : beside; const page = pageOf(hub); return page && { ...page, content: drawn }; });
   /** What a line in the sidebar leads to. */
-  const deeper = $derived.by((): SidePage | undefined => { const page = hub.open ? pageOf(hub) : undefined; return page && hub.place !== 'party' && !(page.id in pages) ? { ...page, content: hub.feed ? servers : drawn } : undefined; });
+  const deeper = $derived.by((): SidePage | undefined => { const page = hub.open ? pageOf(hub) : undefined; return page && hub.place !== 'party' && !(page.id in pages) ? { ...page, content: hub.feed ? servers : drawn } : beside?.further; });
   const out = async () => { await fetch('/logout', { method: 'POST' }).catch(() => {}); location.assign('/login'); };
   // Who is in the home is only asked for once someone wants to see it.
   $effect(() => { if (hub.who) void switching?.read(); });
@@ -62,7 +62,7 @@
 {/snippet}
 
 {#snippet finds()}<PlanTop planning={hub.planning} />{/snippet}
-<Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={hub.open && hub.place === 'planning' && hub.at.at(-1) === 'what' ? finds : screen.narrow ? beside?.preview : undefined} {deeper} {over} back={deeper || (hub.open && hub.place === 'party') ? hub.out : hub.return} footed={hub.place === 'planning' || (!!hub.feed && ahead !== undefined)}>
+<Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={hub.open && hub.place === 'planning' && hub.at.at(-1) === 'what' ? finds : screen.narrow ? beside?.preview : undefined} {deeper} {over} back={beside?.further?.back ?? (deeper || (hub.open && hub.place === 'party') ? hub.out : hub.return)} footed={hub.place === 'planning' || (!!hub.feed && ahead !== undefined)}>
   {#snippet foot()}{#if hub.place === 'planning'}<PlanFoot {hub} />{:else}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/if}{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}

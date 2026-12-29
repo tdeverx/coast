@@ -107,7 +107,7 @@ export async function startSynced(){
   if(syncedPlayer.busy)return;
   const epoch=++generation;
   syncedPlayer.busy=true;syncedPlayer.notice='';
-  try{const room=await api<RoomState>('synced',{playbackId:reader.session?undefined:player.session?.id,readingSessionId:reader.session?.id,paused:player.paused,positionSeconds:playbackSnapshot()?.positionSeconds||0,queue:player.audioQueue.map(p=>p.id).slice(0,200),queueIndex:Math.max(0,player.audioIndex)});if(epoch!==generation)return;syncedPlayer.room=room;remember(syncedPlayer.room.id);followLine();lastResponse=Date.now();offset=Date.parse(syncedPlayer.room.serverTime)-Date.now();align();}
+  try{const room=await api<RoomState>('synced',{playbackId:reader.session?undefined:player.session?.id,readingSessionId:reader.session?.id,paused:player.paused,positionSeconds:playbackSnapshot()?.positionSeconds||0,...(player.session?.mediaType==='audio'?{queue:player.audioQueue.map(p=>p.id).slice(0,200),queueIndex:Math.max(0,player.audioIndex)}:{})});if(epoch!==generation)return;syncedPlayer.room=room;remember(syncedPlayer.room.id);followLine();lastResponse=Date.now();offset=Date.parse(syncedPlayer.room.serverTime)-Date.now();align();}
   catch(cause){if(epoch===generation)syncedPlayer.notice=message(cause);}finally{syncedPlayer.busy=false;}
 }
 async function attachPrepared(id:string,playbackId:string,reading=false){
@@ -187,10 +187,11 @@ async function sendCommand(action:PartyAction,extra:Record<string,unknown>={}){
         offset=Date.parse(next.serverTime)-Date.now();lastResponse=Date.now();align();return;
       }catch(cause){
         // Item changes must survive a heartbeat revision race, but recheck authority before retrying.
-        if(!['item','location'].includes(action)||!(cause instanceof ApiError)||cause.status!==409||attempt===2)throw cause;
+        if(!['item','location','queue'].includes(action)||!(cause instanceof ApiError)||cause.status!==409||attempt===2)throw cause;
         const latest=await api<RoomState>(`synced/${r.id}`,undefined,'GET');
         if(epoch!==generation||syncedPlayer.room?.id!==r.id)return;
-        if(latest.ended||!canControl(latest,syncedPlayer.userId))throw cause;
+        // Another order goes on only over the one it was made from.
+        if(latest.ended||(action==='queue'?latest.mediaId!==r.mediaId||JSON.stringify(latest.queue)!==JSON.stringify(r.queue):!canControl(latest,syncedPlayer.userId)))throw cause;
         syncedPlayer.room=latest;revision=latest.revision;
       }
     }

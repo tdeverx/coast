@@ -362,6 +362,25 @@ run('music queue edits preserve playback and enforce queue permissions',async()=
  r=await commandRoom(ids[1],r.id,{action:'queue',queue:[...musicIds].reverse(),queueIndex:1,revision:r.revision});expect(r.queueIndex).toBe(1);expect(r.mediaId).toBe(musicIds[0]);
  await expect(commandRoom(ids[1],r.id,{action:'queue',queue:[musicIds[1]],queueIndex:0,revision:r.revision})).rejects.toThrow('playing track');
 });
+run('a party has a queue of movies and episodes that only who may change it changes',async()=>{
+ let r=await settingsParty();
+ const others=[crypto.randomUUID(),crypto.randomUUID()];
+ for(const id of others)await getSql()`INSERT INTO works (id,category,kind) VALUES (${id},'screen','movie')`;
+ try{
+  const queue=[work,...others],change=(by:number,to:string[],queueIndex=0)=>commandRoom(ids[by],r.id,{action:'queue',queue:to,queueIndex,revision:r.revision});
+  await expect(change(1,queue)).rejects.toThrow('host');
+  await expect(change(0,others)).rejects.toThrow('what plays');
+  await expect(change(0,[work,musicIds[0]])).rejects.toThrow('movies and episodes');
+  await expect(change(0,[work,work])).rejects.toThrow('already');
+  r=await change(0,queue);expect(r.queue).toEqual(queue);expect(r.mediaId).toBe(work);
+  // What plays next from it keeps it, and its place is worked out.
+  r=await change(0,[others[0],work,others[1]],1);
+  r=await commandRoom(ids[0],r.id,{action:'item',playbackId:play[0],revision:r.revision});
+  expect(r.queue).toEqual([others[0],work,others[1]]);expect(r.queueIndex).toBe(1);
+  r=await commandRoom(ids[0],r.id,{action:'settings',settings:{...r.settings,queue:'everyone'},revision:r.revision});
+  r=await change(1,[work]);expect(r.queue).toEqual([work]);
+ }finally{for(const id of others)await getSql()`DELETE FROM works WHERE id=${id}`;}
+});
 
 run('initial imports take priority without overlapping service work',async()=>{
  await getSql()`update outbox_actions set state='cancelled' where state in ('pending','running','failed')`;
