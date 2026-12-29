@@ -28,6 +28,7 @@ export type MediaKind = ScreenKind;
 export type WorkKind = ScreenKind | 'game' | 'artist' | 'album' | 'track' | 'book' | 'audiobook' | 'comic';
 export type JsonObject = Record<string, unknown>;
 export type ProfileSettings = {
+  top?: import('../../profile/top').ProfileLook;
   displayName?: string;
   bio?: string;
   avatar?: string | null;

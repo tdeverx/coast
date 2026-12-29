@@ -24,6 +24,12 @@ The two audio players replace the seek position as they go. Migration 0142 keeps
 
 One review per person and title shares the existing rating. Friends can see the stars straight away. They see any words and answers once they have finished the title. A rating alone does not create a review. Editing a review's stars keeps the words. Saving a review and changing the rating, its history and export intent are one transaction.
 
+## The top of a profile
+
+The owner sets one picture, a poster wall or a colour from a picture. The picture picker uses the owner's enabled favourites in their saved order. A chosen picture keeps its work ID when the order changes. The top of the new profile does not follow recent activity. The owner can also change the introduction and whether to show the date, their friend count and what they are doing now. The last switch cannot override presence privacy.
+
+Pictures selected here respect both the favourites section and the category. Cards use the viewer's own availability. A friend looking at a closed profile can see their existing connection, with no art, introduction or rows. A home member has the same visibility rules as any other account. Managed profiles cannot take part.
+
 ## Website access and profile audience
 
 Administrators can choose an entirely private website, a private website with public profiles only, or public read-only browsing. Public-profile-only access permits shared profile links and their profile sections/images; Discover, Search, media details and the rest of the app require sign-in. The existing authenticated-only behavior is the private mode; enabling public access is an administrator choice. Public read access does not open registration or add user discovery.
