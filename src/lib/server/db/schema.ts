@@ -28,6 +28,7 @@ export type MediaKind = ScreenKind;
 export type WorkKind = ScreenKind | 'game' | 'artist' | 'album' | 'track' | 'book' | 'audiobook' | 'comic';
 export type JsonObject = Record<string, unknown>;
 export type ProfileSettings = {
+  top?: import('../../profile/top').ProfileLook;
   displayName?: string;
   bio?: string;
   avatar?: string | null;
@@ -1514,12 +1515,18 @@ export const audiobookAccess = pgTable('audiobook_access', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   verifiedAt: timestamp('verified_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.connectionId, t.audiobookId] }), index('audiobook_access_user_idx').on(t.userId, t.audiobookId), index('audiobook_access_book_idx').on(t.audiobookId)]);
+/** A seek back must keep the furthest place heard without moving the resume position. */
+const heardBefore = () => ({
+  furthestSeconds: doublePrecision('furthest_seconds').notNull().default(0),
+  heardThrough: boolean('heard_through').notNull().default(false),
+});
 /** The one place someone is in it, in seconds from its very beginning. */
 export const audiobookProgress = pgTable('audiobook_progress', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   audiobookId: uuid('audiobook_id').notNull().references(() => audiobooks.id, { onDelete: 'cascade' }),
   seconds: doublePrecision('seconds').notNull().default(0),
   finishedAt: timestamp('finished_at', { withTimezone: true }),
+  ...heardBefore(),
   updatedAt: updatedAt(),
 }, (t) => [primaryKey({ columns: [t.userId, t.audiobookId] }), index('audiobook_progress_book_idx').on(t.audiobookId), check('audiobook_progress_seconds_check', sql`${t.seconds}>=0`)]);
 /** Verified reader sessions never grant another participant access to the underlying file. */
@@ -1585,6 +1592,7 @@ export const musicProgress = pgTable('music_progress', {
   playCount: integer('play_count').notNull().default(0),
   positionSeconds: real('position_seconds').notNull().default(0),
   durationSeconds: real('duration_seconds'),
+  ...heardBefore(),
   updatedAt: updatedAt(),
 }, (t) => [primaryKey({ columns: [t.userId, t.trackId] })]);
 /** Intent survives unavailable mappings; only confirmed successful delivery clears it. */
@@ -1651,7 +1659,43 @@ export const socialActivity = pgTable('social_activity', {
 export const socialReactions = pgTable('social_reactions', {
   userId: uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
   targetKind: text('target_kind').notNull(), targetId: uuid('target_id').notNull(), emoji:text('emoji').notNull(),updatedAt:updatedAt(),
-},t=>[primaryKey({columns:[t.userId,t.targetKind,t.targetId]}),check('social_reaction_kind',sql`${t.targetKind} in ('work','activity')`),check('social_reaction_emoji',sql`${t.emoji} in ('❤️','😂','😮','😢','🔥')`)]);
+}, t => [
+  primaryKey({ columns: [t.userId, t.targetKind, t.targetId] }),
+  index('social_reactions_target_idx').on(t.targetKind, t.targetId),
+  check('social_reaction_kind', sql`${t.targetKind} in ('work','activity','word')`),
+  check('social_reaction_emoji', sql`${t.emoji} in ('❤️','😂','😮','😢','🔥')`),
+]);
+
+/** One conversation per title. Answers share their parent's place. A review uses the title's existing rating. */
+export const socialWords = pgTable('social_words', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  workId: uuid('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<'comment' | 'review'>().notNull(),
+  parentId: uuid('parent_id').references((): AnyPgColumn => socialWords.id, { onDelete: 'cascade' }),
+  /** The exact episode, track or recording. Keep the marker if it disappears. Clearing it would move spoilers to the start. */
+  placeId: uuid('place_id'),
+  /** Whole seconds, pages or minutes played in that place. */
+  at: integer('at'),
+  finished: boolean('finished').notNull().default(false),
+  body: text('body'),
+  createdAt: createdAt(),
+  editedAt: timestamp('edited_at', { withTimezone: true }),
+}, t => [
+  uniqueIndex('social_words_review_unique').on(t.userId, t.workId).where(sql`${t.kind} = 'review'`),
+  index('social_words_work_idx').on(t.workId, t.kind, t.createdAt, t.id).where(sql`${t.parentId} is null`),
+  index('social_words_user_idx').on(t.userId, t.createdAt, t.id).where(sql`${t.parentId} is null`),
+  index('social_words_parent_idx').on(t.parentId, t.createdAt, t.id).where(sql`${t.parentId} is not null`),
+  check('social_words_kind', sql`${t.kind} in ('comment','review')`),
+  // A root can hold stars alone, or just the place and access rules for surviving answers.
+  check('social_words_body', sql`case when ${t.body} is null then ${t.parentId} is null
+    else char_length(${t.body}) between 1 and 2000 and btrim(${t.body}) <> '' end`),
+  check('social_words_at', sql`${t.at} >= 0 and not ${t.finished} or ${t.at} is null`),
+  check('social_words_reply', sql`${t.parentId} is null or ${t.kind} = 'comment' and ${t.parentId} <> ${t.id}`),
+  check('social_words_whole', sql`(${t.kind} = 'comment' and ${t.parentId} is null)
+    or (${t.placeId} is null and ${t.at} is null and not ${t.finished})`),
+]);
+
 export const socialRecommendations = pgTable('social_recommendations', {
   id:uuid('id').primaryKey().defaultRandom(), senderId:uuid('sender_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
   recipientId:uuid('recipient_id').notNull().references(()=>users.id,{onDelete:'cascade'}),workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),

@@ -7,7 +7,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Button, Cell, Divider, Rating } from 'coastal';
-  import { emojis, reactionLabels } from '#lib/social/model.js';
+  import Reactions from './Reactions.svelte';
   import { asker } from '../../ask.svelte';
   import { entryOf, making } from '../../lists/making.svelte';
   import { told } from '../../notes/told';
@@ -80,9 +80,7 @@
   <Cell icon="calendar" label="Choose a date" opens onclick={() => open('marked')} />
 {/snippet}
 {#snippet reactions()}
-  <Cell only label="Reaction">
-    {#each emojis as sign (sign)}<Button bare material="none" {sign} label={reactionLabels[sign]} pressed={now.reaction === sign} passed={!!now.reaction} disabled={it.busy} onclick={() => run(it.react(sign))} />{/each}
-  </Cell>
+  <Reactions value={now.reaction} disabled={it.busy} onpick={sign => run(it.react(sign))} />
 {/snippet}
 {#snippet agains()}
   {#if can.endAgain}<Cell icon="close" label={say.end} disabled={it.busy} onclick={() => run(it.endAgain())} />

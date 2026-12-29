@@ -4,6 +4,7 @@ import {and,desc,eq,inArray,sql,type SQL} from 'drizzle-orm';
 import {PgDialect} from 'drizzle-orm/pg-core';
 import * as s from '../src/lib/server/db/schema';
 import {profileOptionsSchema,profileSectionData} from '../src/lib/server/queries/profile';
+import * as appearance from '../src/lib/profile/appearance.server';
 import {periodStart} from '../src/lib/profile/period';
 import {pagination,PAGE_SIZE} from '../src/lib/server/queries/pagination';
 import {nextSequenceEntry} from '../src/lib/core/lists/sequence.server';
@@ -107,7 +108,7 @@ test('insight projection reuses identical totals without activating profile card
           return Promise.resolve(Array.from({length:20},()=>({id:crypto.randomUUID()}))).then(resolve);
         }};return query;
     }};
-  const {profileData,profileInsightsData}=compile(profileFunctions,{v,profileOptionsSchema,getDb:()=>db,s,sql,and,desc,eq,inArray,
+  const {profileData,profileInsightsData}=compile(profileFunctions,{...appearance,v,profileOptionsSchema,getDb:()=>db,s,sql,and,desc,eq,inArray,
     profileVisibility:async()=>({details:true,insights:true,activity:true,progress:true,collection:true}),getFeatureConfig:async()=>({}),enabledCategories:()=>sql`true`,
     periodHistory:()=>sql`history`,genreRows:()=>sql`genres`,periodStart,AppError,requireVisible:async()=>{},pagination,PAGE_SIZE,
     workCards:async(_owner:string,_viewer:string|null,ids:string[])=>{hydrated+=ids.length;return ids.map(id=>({id,title:id,kind:'movie'}));},mediaViews:async()=>[],
@@ -151,7 +152,7 @@ test('section projections preserve favourite order/pins without page-only cards'
       }};return query;
   }};
   const reader=profileSource.slice(profileSource.indexOf('async function readProfile('),profileSource.indexOf('export async function profileActivity('));
-  const {profileSectionData:section}=compile(reader,{v,profileOptionsSchema,AppError,sql,and,desc,eq,inArray,s,pagination,PAGE_SIZE,
+  const {profileSectionData:section}=compile(reader,{...appearance,v,profileOptionsSchema,AppError,sql,and,desc,eq,inArray,s,pagination,PAGE_SIZE,
     profileSummary:async(_user:string,input:unknown)=>({options:v.parse(profileOptionsSchema,input),db,config:{},visibility:{details:true,favourites:true},counts:{categories:[]},rated:{count:0,categories:[]},historyEvents:[],historyCounts:[{filtered:0,total:0}],favouriteCount:{count:1},history:sql`history`,dates:sql`true`,favouriteMembership:sql`true`,favouriteFilter:sql`true`,ratingFilter:sql`true`,visibleWork:()=>sql`true`}),
     profileTotals:()=>({}),mediaViews:async()=>[],workCards:async(_owner:string,_viewer:string|null,ids:string[])=>{hydrated.push(ids);return ids.map(id=>({id,title:'Favourite',kind:'movie'}));},
   },'{profileSectionData}');

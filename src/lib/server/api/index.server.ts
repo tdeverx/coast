@@ -227,6 +227,13 @@ export const handler: RequestHandler = async (event) => {
       }
     }
     if(path[0]==='profile'&&path[1]==='avatars'&&method==='GET')return path[2]?await providerProfileAvatar(uid,uuid(path[2]),request):Response.json(await profileAvatarChoices(uid));
+    if (path[0] === 'social' && path[1] === 'words' && (
+      path.length === 2 && (method === 'GET' || method === 'POST') ||
+      path.length === 3 && (method === 'PATCH' || method === 'DELETE')
+    )) {
+      const { handleWords } = await import('./words.server');
+      return await handleWords(uid, request, url.searchParams, path[2]);
+    }
     if(path[0]==='social') {
       const action=path[1], id=path[2], page=v.parse(v.pipe(v.number(),v.integer(),v.minValue(1),v.maxValue(100000)),Number(url.searchParams.get('page')??1));
       if(method==='GET') {
@@ -236,6 +243,10 @@ export const handler: RequestHandler = async (event) => {
           return Response.json(roster.map(friend=>{const card=friend.backgroundWorkId?cards.get(friend.backgroundWorkId):undefined;return {...friend,backgroundArtwork:card?.backdrop||card?.poster};}));
         }
         if(action==='feed')return Response.json(await activityFeed(uid,Object.fromEntries(url.searchParams)));
+        if (action === 'highlights' && path.length === 2) {
+          const { friendHighlights } = await import('#lib/social/highlights.server.js');
+          return Response.json(await friendHighlights(uid, request.signal), { headers: { 'Cache-Control': 'private, no-store' } });
+        }
         if(action==='popular'){
           const category=v.parse(v.picklist(['all','screen','game','music','reading']),url.searchParams.get('category')??'screen');
           const ranked=await friendDiscovery(uid,category),cards=await workCardsById(uid,uid,ranked.map(row=>row.workId));

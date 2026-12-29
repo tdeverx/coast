@@ -93,12 +93,16 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
   signal?.throwIfAborted();
   const presentation = options.view==='continue' || options.view==='next' ? options.view : options.view==='dropped' ? undefined : 'saved';
   const visibleIds=visible.map(row=>row.id);
-  // With only what can be played asked for, all of it can.
   const [cards,playable]=await Promise.all([workCards(userId,viewerId,visibleIds,!saved,presentation),
-    options.scope==='available'?new Set(visibleIds):permittedWorkSources(viewerId,visibleIds,options.category)]);
+    options.scope==='available'||options.category==='reading'?undefined:permittedWorkSources(viewerId,visibleIds,options.category)]);
   let items=cards;
   signal?.throwIfAborted();
-  const readingIds=items.filter(item=>item.kind==='book'||item.kind==='comic').map(item=>item.id);
+  const readingIds:string[]=[];
+  for(const item of items){
+    // readingCards already separates access to the file from access to a recording.
+    if(item.kind==='book'||item.kind==='comic')readingIds.push(item.id);
+    else item.available=playable?.has(('workId' in item?item.workId:undefined)??item.id)??true;
+  }
   if(readingIds.length){
     // Use verified, already-saved containers for this page; never fetch a provider per card.
     const groups=await getDb().selectDistinctOn([s.readingGroupMembers.workId],{workId:s.readingGroupMembers.workId,id:s.readingGroups.id,title:s.readingGroups.title})
@@ -112,7 +116,6 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
       return group?{...item,captionSubtitle:group.title,captionSubtitleHref:`/media/reading-collection/${group.id}`}:item;
     });
   }
-  for(const item of items)item.available=playable.has(('workId' in item?item.workId:undefined)??item.id);
   if(screen||history){
     const screenItems=items.filter((item):item is import('#lib/ui/types.js').MediaView=>!('href' in item));
     decorateProgressCards(screenItems,screen?.sequenceById??new Map(),history?options.view:view);

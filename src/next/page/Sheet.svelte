@@ -6,7 +6,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import { page } from '$app/state';
-  import { Hero, Page, Waiting, type Featured } from 'coastal';
+  import { Hero, Lazy, Page, Waiting, type Featured } from 'coastal';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import { Known } from '../card/known.svelte';
   import { canOf } from '../card/menu/can';
@@ -22,6 +22,7 @@
   // As plain answers: the session check every minute brings new data that says the same, and nothing is asked for again because of it.
   const personal = $derived(!!may.personalisation), social = $derived(!!may.social), taste = $derived(!!page.data.experimentalCardTasteScores && !!page.data.tastePublication);
   const known = new Known(() => ({ friends: social, taste, scope: contentRevisionKey(page.data, ['social']) }));
+  const socialRevision = $derived(contentRevisionKey(page.data, ['social', 'tracking']));
   $effect(() => known.stop);
   const going = new AbortController();
   onDestroy(() => going.abort());
@@ -29,6 +30,7 @@
   let turn = $state(0);
   const drawn: Record<string, Row | undefined> = $state({});
   const sheet = untrack(() => fill({
+    get socialRevision() { return socialRevision; },
     known, gone: going.signal, up: () => whole?.top(), show: (key, at) => drawn[key]?.show(at),
     get can() { return can; }, get me() { return me; }, get personal() { return personal; }, get taste() { return taste; }, get social() { return social; }, get revision() { return revision; },
   }));
@@ -63,6 +65,11 @@
   {:else}<Hero full={!early && !rows.length} titles={top} covered={sheet.covered} hold={sheet.hold} bind:shown={() => turn, (at) => { turn = at; sheet.onturn?.(at); }} {actions} />{/if}
 {/snippet}
 
+{#snippet draw(one: Spec)}<Row {one} {known} bind:this={drawn[one.key]} onnear={() => near.add(one.key)} onfilled={(is) => filled.set(one.key, is)} />{/snippet}
 <Page hero={sheet.waits || top?.length ? hero : undefined} bind:this={whole}>
-  {#each lost ? [] : rows as one (one.key)}<Row {one} {known} bind:this={drawn[one.key]} onnear={() => near.add(one.key)} onfilled={(is) => filled.set(one.key, is)} />{/each}
+  {#if sheet.onend && !lost}
+    <Lazy label={sheet.name ?? 'Rows'} gap="section" items={rows} key={one => one.key} kind={one => one.as === 'together' ? one.piece.as : one.as} onend={sheet.onend} children={draw} />
+  {:else}
+    {#each lost ? [] : rows as one (one.key)}{@render draw(one)}{/each}
+  {/if}
 </Page>

@@ -34,5 +34,6 @@ In the colour of a picture: `<Shimmer on colour={accent}>`.
 - Where the light passes there is 20 points more ink: 80% becomes whole, and busy goes from 40% to 60%. On its own, outside a control, the ink steps back to 80% first.
 - The words under the light never move, only the light does, so the two cannot come apart while the page is busy.
 - It is placed once, as it lights up. A press or the pointer leaving never moves it: it goes on from where it is, or fades there.
+- One sweep takes two seconds, with 30 steps a second. Only a light that wants to shine watches for its place on screen.
 - What loads still says so itself, with `aria-busy`. With reduced motion there is no light at all.
 - Glass over a shimmer shows the ink without the light.

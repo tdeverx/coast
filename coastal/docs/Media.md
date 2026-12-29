@@ -10,6 +10,7 @@ One picture. As a card it is the same height everywhere, and the shape sets the 
 | `name` | `string` | required | Without a picture, a circle shows its first letter. |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | A circle is for a person, or for a picture that stands in for an icon. |
 | `size` | `'card' \| 'control' \| 'fill'` | `'card'` | A card, as high as a control, to stand in a row, or as big as the piece it is in. |
+| `across` | `boolean` | `false` | As wide as what it stands in, whatever its shape. Its height stays. |
 | `large` | `boolean` | `false` | Its letter is as large as the name of a page, for the one face a screen is about. |
 | `icon` | `IconName` |  | What it is, like a film or a book, drawn where no picture is or none loaded. In a circle only without a name, for someone nobody knows yet. |
 | `says` | `string` |  | Words in its place where it has neither a picture nor an icon: a name, or its first letter. |
@@ -60,4 +61,4 @@ A piece that draws its pictures in another way than with an `<img>` puts `data-g
 <Media art={title.art} name={title.name} clear={0.6} />
 ```
 
-In a [Card](Card.md) it goes into `picture`.
+In a [Card](Card.md) it goes into `picture`. With `across` the picture takes its width from its container. Its usual shape sets no minimum width on a narrow screen.

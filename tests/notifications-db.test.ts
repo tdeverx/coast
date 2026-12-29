@@ -115,6 +115,26 @@ run('true counts, deterministic cursors, filters before pagination and ownership
  expect((await notificationInbox(user,{segment:'requests',unread:true})).items).toHaveLength(0);
  await db`delete from notifications where user_id=${user.id}`;
 });
+run('Activity pages mix read history with unread notices on either side of the cursor',async()=>{
+ const db=getSql();
+ try{
+  await db`insert into notifications(user_id,kind,title,created_at,read_at)
+    select ${user.id},'administrator','Notice '||i,now()-i*interval '1 second',case when i not in (1,66,140) then now() end
+    from generate_series(1,143) i`;
+  // More than a page of newer answers that no longer exist must use no room.
+  await db`insert into notifications(user_id,kind,title,data,read_at)
+    select ${user.id},'word-reply','Gone',jsonb_build_object('subjectId',gen_random_uuid()),now()
+    from generate_series(1,65)`;
+  const first=await notificationInbox(user),second=await notificationInbox(user,first.next!);
+  const last=await notificationInbox(user,second.next!),empty=await notificationInbox(user,last.next!);
+  const pages=[first,second,last,empty];
+  expect(pages.map(p=>[p.items.length,p.hasMore,p.unread])).toEqual([[60,true,3],[60,true,3],[23,false,3],[0,false,3]]);
+  expect(pages.flatMap(p=>p.items.map(n=>n.title))).toEqual(Array.from({length:143},(_,i)=>`Notice ${i+1}`));
+  const unread=await notificationInbox(user,{unread:true,...first.next});
+  expect(unread.unread).toBe(3);
+  expect(unread.items.map(n=>n.title)).toEqual(['Notice 66','Notice 140']);
+ }finally{await db`delete from notifications where user_id=${user.id}`;}
+});
 run('reaction notices remain individual and read/dismiss affect only their target',async()=>{
  const db=getSql(),events:string[]=[];
  // Self reactions are valid visible activity, avoiding unrelated friendship dependencies.

@@ -14,6 +14,7 @@ import type { List } from '../library/lists';
 import type { Filter } from '../progress/views';
 import type { Said as Friend } from '../title/friends';
 import type { Said as Review } from '../title/about';
+import type { Piece } from '../together/model';
 import type { One as Episode } from '../title/seasons';
 import type { Shown } from '../titles';
 
@@ -60,6 +61,7 @@ export type Spec = {
   /** Titles side by side. `guide`: the parts of one thing, where what you have seen is worth knowing whichever badges you picked. `onpick`: a press brings one up to the top in place of opening its page. */
   | (Named & { as: 'cards'; cards: One[]; at?: number; large?: boolean; still?: boolean; guide?: boolean; caption?: boolean; here?: string; onpick?: (id: string) => void; onlook?: (id: string) => void; waits?: boolean })
   | { as: 'episodes'; all: Episode[] | 'failed' | undefined; at: number; here?: string; opened?: string; onopened: (id: string | undefined) => void; onpick: (id: string) => void; onlook: (id: string) => void }
+  | (Named & { as: 'best'; titles: Shown[] })
   | (Named & { as: 'people'; people: Person[] })
   | (Named & { as: 'clips'; clips: { id: string; name: string; art: string[] }[]; here?: string; onpick: (id: string) => void; onlook?: (id: string) => void })
   | (Named & { as: 'decks' | 'records'; decks: Pick<Pile, 'id' | 'name' | 'line' | 'arts' | 'href'>[] })
@@ -73,9 +75,10 @@ export type Spec = {
   | (Named & { as: 'mosaic'; art?: string; pieces: { id: string; name: string; line?: string; done?: boolean }[]; here?: string; says?: { name: string; line: string }; onpick: (id: string) => void })
   | (Named & { as: 'guide'; days: Channel[]; start: number; on: Map<string, MediaView> })
   | { as: 'across'; item: MediaView }
+  | { as: 'together'; piece: Piece }
   /** What asks for itself: a list page by page, what someone is in the middle of, the places of the library, and the lists someone made. */
   | { as: 'list'; list: List; shown?: (item: ShelfItem) => Shown; /** What stands before one, when that is another than before the last. */ mark?: (item: ShelfItem) => string | undefined; onfilled?: (items: ShelfItem[]) => void; /** It holds its place while it is asked for. */ waits?: boolean }
-  | { as: 'progress'; filter: Filter; onfilled?: (filled: boolean) => void }
+  | { as: 'progress'; filter: Filter; username?: string; onfilled?: (filled: boolean) => void }
   | { as: 'places' } | { as: 'mine' }
   /** Rows one after the other, for as long as someone scrolls or until they are through. `fixed`: the rows only this page has. `had`: someone comes back to it, so it is there at once and as long as it was. */
   | { as: 'visit'; visit: () => Visit; fixed?: (one: Fixed) => Spec | undefined; had?: boolean }
@@ -99,6 +102,8 @@ export type Sheet = {
   readonly hold?: number;
   acts?: (id: string) => Acts;
   readonly rows: Spec[];
+  /** A long feed keeps only the rows near the screen mounted. */
+  onend?: () => void;
   /** What the bar at the foot goes along. */
   along?: () => Along | undefined;
 };
@@ -112,6 +117,7 @@ export type Hands = {
   readonly personal: boolean; readonly taste: boolean; readonly social: boolean;
   /** Changes when what someone watched, kept or liked has. */
   readonly revision: string;
+  readonly socialRevision: string;
   /** Ends when the page goes. */
   readonly gone: AbortSignal;
   /** Back up to the top. */
@@ -127,6 +133,7 @@ export const loads = ({ as }: Spec) => as === 'list' || as === 'progress' || as 
 export function there(one: Spec): boolean {
   switch (one.as) {
     case 'cards': return !!one.waits || one.cards.length > 0;
+    case 'best': return one.titles.length > 0;
     case 'people': return one.people.length > 0;
     case 'clips': return one.clips.length > 0;
     case 'decks': case 'records': return one.decks.length > 0;

@@ -14,6 +14,26 @@ Recorded 1 October 2026. The user subsequently authorized implementation of this
 - Send a title recommendation to a friend; receive it through the notification system. Include optional available-only recommendations, assessed using the recipient/viewer's own source access. First-pass responses are Save for later and Dismiss, with no notes. Movie-night acceptance/decline and calendar scheduling belong to the roadmap.
 - Extend existing notifications with structured types, destinations, filters, per-type preferences and supported responses for friend requests and recommendations. Responses operate on durable social records rather than treating a notification as the relationship itself. Existing administrator, request, playback and system notifications continue to work.
 
+## Conversations and reviews
+
+Only the writer and accepted friends can read a conversation, including on a public profile. Both accounts need Social and access to the medium. A private profile is owner-only. An administrator role or a shared home grants no additional access. Managed profiles cannot participate. Removing a friend or turning off a section also affects old messages. Messages respect profile details, activity and progress. Reviews respect details and ratings. Reactions have their own visibility check as well as the check on the message.
+
+The server chooses the title and the place of a comment from the writer's own progress. A rewatch moves where you write. It preserves access to comments and reviews you already reached. An episode, track or recording has its own clock. Progress in another episode, another recording or a printed edition cannot substitute. A reply stays with its parent. For an unreached comment the only information returned is a count on its title. No words, message IDs, author, reactions or replies travel with that count.
+
+The two audio players replace the seek position as they go. Migration 0142 keeps the furthest point and completion with that progress row when listening moves back. It starts with the position already on file. Earlier positions that were overwritten before the migration cannot be recovered. Removing the progress row removes its saved limits. For an album the selected release determines which tracks count.
+
+One review per person and title shares the existing rating. Friends can see the stars straight away. They see any words and answers once they have finished the title. Finishing a linked audiobook counts as finishing the book for reviews. Comments still belong to the page or recording where they were written. A rating alone does not create a review. Editing a review's stars keeps the words. Saving a review and changing the rating, its history and export intent are one transaction.
+
+Only the writer can edit or delete a comment. An edit changes the words in place. Deleting a comment removes its words and reactions. If anyone answered, their replies keep the original place and audience. Each reply also respects its own writer's settings. Deleting the text of a review keeps the stars and answers. Removing the stars erases the text too, including during a bulk sync. Rating the title again cannot bring those words back.
+
+Replying to someone else's message notifies the writer of the selected line in Activity, subject to their reaction notification preferences. The notice contains no message text. Coast checks access again when reading the notice and opens the same sidebar conversation as the title, Friends and profile cards.
+
+## The top of a profile
+
+The owner sets one picture, a poster wall or a colour from a picture. The picture picker uses the owner's enabled favourites in their saved order. A chosen picture keeps its work ID when the order changes. The top of the new profile does not follow recent activity. The owner can also change the introduction and whether to show the date, their friend count and what they are doing now. The last switch cannot override presence privacy.
+
+Pictures selected here respect both the favourites section and the category. Cards use the viewer's own availability. Only the owner sees their Friends row. Profiles do not list mutual friends. A closed profile is read-only. A friend looking at it can see their existing connection, with no art, introduction or rows. A home member has the same visibility rules as any other account. Managed profiles cannot take part.
+
 ## Website access and profile audience
 
 Administrators can choose an entirely private website, a private website with public profiles only, or public read-only browsing. Public-profile-only access permits shared profile links and their profile sections/images; Discover, Search, media details and the rest of the app require sign-in. The existing authenticated-only behavior is the private mode; enabling public access is an administrator choice. Public read access does not open registration or add user discovery.
@@ -113,7 +133,7 @@ Validate existing video/audio/reading parties across real devices and authorized
 ### Optional or undecided
 
 - Friends shelf: possible later, excluded now.
-- Comments/reviews, mentions and spoiler protection: revisit later, excluded now.
+- Mentions remain out of scope.
 - Mute/block: may be revisited; excluded now.
 - Ordinary direct messages: undecided.
 - Following, user discovery/search and reporting: excluded from the selected target.

@@ -1,0 +1,19 @@
+{
+  "epoch": "word-revisions-2026-12-29",
+  "baseline": "725c29943d06321755a0eb6846d882ca701e2654",
+  "blanketAcceptance": false,
+  "review": [
+    "0143 routes changes to social_words through Coast’s existing per-user social revision triggers. No rows, earlier migrations or access rules change.",
+    "A comment left a friend’s social revision unchanged on 0142. On 0143 the new database test confirms inserts, edits and deletions refresh a friend’s revision and leave a non-friend’s unchanged. The other conversation and highlights tests passed."
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "c2c87ca409490d1d585e1cbec2bef714445b04542b88e4de32ae03e0167bac85",
+      "current": "32ab3d63bcc12128b83ee9f932a60220e8ab0f28a5cc08eb9a1254b54bccea92"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "62698033e4793532c3d6867cf9a3a8974a8f80e34b6d5f530fe360b64a852818",
+      "current": "4d973df128b52f9a7f8047f4f0ab6aa10029216b957e1e63f6a3379ab46d2631"
+    }
+  }
+}

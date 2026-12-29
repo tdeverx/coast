@@ -1,0 +1,28 @@
+{
+  "epoch": "profile-sheets-2026-12-29",
+  "baseline": "a884da42db5a7d6adcea078c9a0ef735765c6129",
+  "blanketAcceptance": false,
+  "review": [
+    "Build the profile from shared sheets, progress, favourites, words and the owner's lists. A closed profile has no rows. The friends row belongs to its owner only.",
+    "Reuse the existing colour sampler and its pending loads for the fixed colour choice. Keep the bounded artwork action fallback and the independent shimmer colour cache.",
+    "Check generated UI counts, adopted sources, the three profile choices, person-specific progress requests and the absence of unshared rows."
+  ],
+  "files": {
+    "scripts/source-style.ts": {
+      "previous": "a112ac8b7b77daeb28959b7f52acbfec9b8e4a7fb61938eb200f05082d06ce67",
+      "current": "cab7fae957116e63203a32f6e96b901db579d218a97fc46ef920127362532d63"
+    },
+    "src/lib/ui/artwork-colour.ts": {
+      "previous": "a2931d942ac75a0cac1a6078f696cdbb11cbd23abba9925cd9b628c5aa49a2db",
+      "current": "ebc9a8f541b80d5a38c925e5fbe6dc396d37bff794ad356fc5a28b2cfc39cb6a"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "9daebd1ec41316089bd1575c7ad5944feeae7751859ab2df35a3f26c9ba27841",
+      "current": "4a48ab5d4ccdd43d96809a7ed6377bebecccc313dc225b33a6b43b6616713431"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "1a16d3b87ffe32bd36ed7d566acfa3aa552cb99930e5c2f7b4f2146c7fd272e4",
+      "current": "5e81e409acc415b1bec62a93963ea7b81fe27d911f9935a79b9d51cd3676f9df"
+    }
+  }
+}

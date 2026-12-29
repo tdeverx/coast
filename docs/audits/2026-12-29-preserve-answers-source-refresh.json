@@ -1,0 +1,27 @@
+{
+  "epoch": "preserve-answers-2026-12-29",
+  "baseline": "304b21c669dc08abb491f28c58631f6ee8b187a9",
+  "blanketAcceptance": false,
+  "review": [
+    "The authenticated author can remove the words of one comment or review. A review keeps its rating. Only the place and the original audience remain when a deleted comment has answers.",
+    "PostgreSQL 19 verified access, reactions, deletion and place checks across Social, conversations and progress. A 1,200-comment conversation still returned its first page in a median of 18 ms on synthetic data."
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "707261396aa9273c5b8f282badf56a38a15e7cd2371e5c482b9d09907c60863b",
+      "current": "0f19a6e9c3cb8354a0e99febdb9c75e0f0fb99d5acbe595517659fb06b35000d"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "eebc6959242d2f3ae89afac186a4336a25b5beeeb2c26417be3f1cb74616f1ee",
+      "current": "9598dc6f39b28427c538f83990a0d22399ad3ca00bdff9049a955d69c649157b"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "00cd8b8e2c424b46a4c59d4f3366ff017da56c6af3050157f250fa89c41991ee",
+      "current": "5c223d02d23b32f2a4d5aa61be7cba84eb5e4179e18e9e6b3657715870c32874"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "e2ae6f8d0c0a164f26db19eddb14b015c0f288b92c85a06f027c5101020bc39d",
+      "current": "94d913b59c980a665627a113502e08d924d82aea78866a6a4023f7b65f274273"
+    }
+  }
+}

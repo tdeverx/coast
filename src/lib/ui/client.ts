@@ -44,6 +44,39 @@ export async function api<T = unknown>(
 ): Promise<T> {
   return requestApi<T>(fetch, path, body, method, options);
 }
+
+/** Share only an unfinished read for the same viewer, content revision and path.
+ * Closing one surface keeps the request alive for the others. Nothing is cached. */
+export function sharedReads<T>(read: (path: string, signal: AbortSignal) => Promise<T>) {
+  const pending = new Map<string, { result: Promise<T>; controller: AbortController; readers: number }>();
+  return async (path: string, revision: string, signal: AbortSignal) => {
+    signal.throwIfAborted();
+    const key = JSON.stringify([revision, path]);
+    let request = pending.get(key);
+    if (!request) {
+      const controller = new AbortController();
+      const result = read(path, controller.signal).finally(() => {
+        if (pending.get(key)?.controller === controller) pending.delete(key);
+      });
+      request = { result, controller, readers: 0 };
+      pending.set(key, request);
+    }
+    const active = request;
+    active.readers++;
+    return new Promise<T>((resolve, reject) => {
+      const leave = () => {
+        if (--active.readers === 0 && pending.get(key) === active) {
+          pending.delete(key);
+          active.controller.abort();
+        }
+        reject(signal.reason);
+      };
+      signal.addEventListener('abort', leave, { once: true });
+      active.result.then(resolve, reject).finally(() => signal.removeEventListener('abort', leave));
+    });
+  };
+}
+
 function waitForReconnect(signal?:AbortSignal|null) {
   return new Promise<void>(resolve=>{
     const timer=setTimeout(finish,navigator.onLine?350:1200);
@@ -126,7 +159,7 @@ export async function change<T = unknown>(path: string, body?: unknown, method =
   const accepted = actionAttribution(path, body, method);
   const result = await api<T>(path, body, method,options);
   accepted?.(result);
-  await acknowledgeRefresh(() => refreshAfterChange(path));
+  await acknowledgeRefresh(() => refreshAfterChange(path, body));
   return result;
 }
 type ChangeCommand = string | { path: string; body: unknown };
@@ -171,9 +204,10 @@ async function acknowledgeRefresh(refresh: () => Promise<void>) {
       browserDiagnostic('browser.request-failed',{stage:'after-change-refresh',failure:cause instanceof TypeError?'network':'unexpected'});
   }
 }
-export async function refreshAfterChange(path: string) {
+export async function refreshAfterChange(path: string, body?: unknown) {
   const domain = path.split('/')[0];
   const dependencies = /^media\/[0-9a-f-]{36}\/gallery$/.test(path) ? ['session','tracking','social']
+    : path === 'social/words' && body && typeof body === 'object' && 'kind' in body && body.kind === 'review' ? ['tracking', 'social']
     : path === 'settings/card-layout' ? ['session']
     : domain === 'planning' ? ['planning'] : domain === 'social' ? ['social', 'notifications']
     : domain === 'notifications' ? ['notifications']
@@ -182,8 +216,17 @@ export async function refreshAfterChange(path: string) {
     : ['settings', 'profile', 'admin'].includes(domain) ? ['session', 'settings', 'tracking', 'social']
     : ['tracking', 'ratings', 'collection', 'music', 'games', 'game-playthroughs', 'reading', 'lists', 'up-next', 'continue', 'rewatch', 'media'].includes(domain) ? ['tracking', 'social']
     : [];
-  invalidateContentRevision(dependencies.filter((key): key is ContentDomain => ['tracking','social','planning'].includes(key)));
-  await refreshRouteDependencies(dependencies);
+  // The layout already returns the new content revisions. Only force a read
+  // for views whose signature stayed put, including a failed refresh.
+  const before = page.data?.contentRevision;
+  try {
+    await refreshRouteDependencies(dependencies);
+  } finally {
+    const after = page.data?.contentRevision;
+    const domains = dependencies.filter((key): key is ContentDomain =>
+      key === 'tracking' || key === 'social' || key === 'planning');
+    invalidateContentRevision(domains, domains.filter(key => before?.[key] !== after?.[key]));
+  }
 }
 export const message = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong. Please try again.';

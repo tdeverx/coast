@@ -7,7 +7,7 @@
   import { plays } from '../plays.svelte';
   import type { Shown } from '../titles';
   import { facesOf, heroOf } from '../titles';
-  import { untrack, type Snippet } from 'svelte';
+  import { untrack, type ComponentProps, type Snippet } from 'svelte';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import { intoParty } from '../hub/going.svelte';
   import { badges, badgesOf, type BadgeId, type Facts, type Kind } from './badges';
@@ -22,8 +22,10 @@
   import TitleMenu from './menu/TitleMenu.svelte';
   import { picks, targetOf } from './picks.svelte';
   import { places } from './places.svelte';
-  let { title, wide: lies = false, large = false, small = false, aside = false, caption, guide = false, known, here = false, still = false, slim, shows, place, picture, onopen, onpoint }: {
+  let { title, wide: lies = false, large = false, small = false, aside = false, caption, guide = false, known, here = false, still = false, slim, shows, place, picture, more, onopen, onpoint }: {
     title: Shown;
+    /** A card about someone: their face, their words and the one thing to do with them. */
+    more?: Pick<ComponentProps<typeof Card>, 'badges' | 'corners' | 'nest' | 'action'>;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
     /** One of a few worth stopping at: a large card, with its logo and what is always true of it. */
@@ -62,7 +64,7 @@
   const shape = $derived(lies || large ? 'wide' : as ? places.shape(as) : 'poster'), wide = $derived(shape !== 'poster');
   const under = $derived(caption ?? !(lies || large || small || place)), can = $derived(canOf(page.data));
   // What only some badges need is looked up while one of them has a place on this kind of card.
-  const work = $derived(title.thing?.workId ?? title.id), mine = $derived(can.use ? new Set(Object.values(places.now[as ?? 'film']).flatMap((ids) => (ids ?? []) as BadgeId[])) : new Set<BadgeId>());
+  const work = $derived(title.thing?.workId ?? title.id), mine = $derived(can.use && !more?.badges ? new Set(Object.values(places.now[as ?? 'film']).flatMap((ids) => (ids ?? []) as BadgeId[])) : new Set<BadgeId>());
   const asks = $derived([...mine].some(looksUp)), revision = $derived(contentRevisionKey(page.data, ['tracking', 'social', 'planning']));
   $effect(() => (asks ? told.show(work, revision) : undefined));
   $effect(() => { if (mine.has('playing')) playing.look(); });
@@ -125,6 +127,6 @@
       badges={small && !picking ? [] : [...badgesOf(now, mine.has('ends') ? minute() : undefined, places.coloured).filter(({ id }) => id !== 'watched' || !ticks || !it).map((badge) => ({ ...badge, large: badge.id === 'watched', menu: picking ? undefined : behind[badge.id], onclick: badge.id === 'join' && party && !picking ? () => void intoParty(party.id) : undefined })), ...(ticks && it ? [tick(it)] : []), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
       corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} {place} onclick={go}
       out={growing.is(me)} onrest={grows ? rest : undefined} onpoint={point} does={plain && !picking ? does : undefined} aloud={plain && showing?.film ? aloud : undefined} hushed={shows ? !shows.there || !!showing?.clear : own ? own.clear : undefined}
-      trailer={showing?.film && plain ? { ...showing.film, play: (shows ? shows.there && shows.open : rests) && !growing.covered && !showing.over, sound: growing.sound, onplay: showing.starts, onend: showing.ends, onfail: showing.fails } : undefined} />
+      trailer={showing?.film && plain ? { ...showing.film, play: (shows ? shows.there && shows.open : rests) && !growing.covered && !showing.over, sound: growing.sound, onplay: showing.starts, onend: showing.ends, onfail: showing.fails } : undefined} {...(picking ? undefined : more)} />
   {/snippet}
 {#if title.thing}<CatalogueMenu thing={title.thing} {onpick} children={card} />{:else}<TitleMenu {title} {now} {can} {onpick} children={card} />{/if}

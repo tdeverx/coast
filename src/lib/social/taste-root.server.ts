@@ -1,7 +1,5 @@
-import type {getSql} from '#lib/server/db/index.js';
-
-/** Resolve a work aliased as w to the same show or album identity used for personal taste. */
-export function tasteRootJoin(sql: ReturnType<typeof getSql>) {
+/** Resolve a work aliased as w to the same show or album for personal taste and conversations. */
+export function tasteRootJoin<T>(sql: (parts: TemplateStringsArray) => T) {
  return sql`left join episodes episode on episode.media_id=w.id
   left join seasons season on season.media_id=w.id
   left join lateral (

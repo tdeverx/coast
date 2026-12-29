@@ -1,0 +1,33 @@
+{
+  "epoch": "friends-home-2026-12-29",
+  "baseline": "a18d313d28ad388b9995186535192cb376a7d352",
+  "blanketAcceptance": false,
+  "review": [
+    "Reviews share the title rating. Invalidate tracking and social reads only for review writes. Other request domains and their acknowledgement behavior remain unchanged.",
+    "Use the current profile appearance functions when executing the existing isolated projection tests. Keep their bounds and checks for page-only reads.",
+    "Check the third Home choice, the shared sidebar, the newest reached previews across pages, count-only waiting titles and activity pagination with synthetic examples.",
+    "Refresh the generated counts of Next components after adding the sidebar and shared rows. No classic UI behavior changes."
+  ],
+  "files": {
+    "scripts/source-style.ts": {
+      "previous": "0ec60f439f2803030362ba09c5eed86cfab91464c6d35d57a91f2fddd10b18c3",
+      "current": "202085d4b16a1c6c6e81b7b4d9ef38c0a88bb519a5a6acb16a621e33f70d14ca"
+    },
+    "src/lib/ui/client.ts": {
+      "previous": "c7b3b6037e8a2ee92ad198211675abc056a1593f6ccfe4b07da486a3c7146399",
+      "current": "306ee538b2e5eb58e69b06f81940ddb67437f3eb361ccc0ee00a8388fcf8366b"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "af7874b7ec0ca7cab5be5673f70bf8071febf389bb9aa275014ff02b18a4d874",
+      "current": "9daebd1ec41316089bd1575c7ad5944feeae7751859ab2df35a3f26c9ba27841"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "4d973df128b52f9a7f8047f4f0ab6aa10029216b957e1e63f6a3379ab46d2631",
+      "current": "f009c908b150e6a5cfe0f9df3b63804644cb5623eaa17051a2dff97cf11d446b"
+    },
+    "tests/read-projections.test.ts": {
+      "previous": "0f0a06f18f86f0e2c010f1e0ee7c4061e6a21271b94fe29d1f63ac4b58b142da",
+      "current": "ad1cdeda1e6053a71aa013f70ad400a850012fac0f2d299777c1f81fc82fdf3c"
+    }
+  }
+}

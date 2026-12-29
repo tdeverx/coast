@@ -1,0 +1,19 @@
+{
+  "epoch": "comment-edit-2026-12-29",
+  "baseline": "8c5044a4e5974704b3cf7aa1600d61880e743820",
+  "blanketAcceptance": false,
+  "review": [
+    "PATCH accepts only the body of a comment. Visibility and ownership are checked again with the target locked for the change.",
+    "PostgreSQL 19 tests cover editing a reply in place, retaining its notification, reactions and author, and refusing changes to deleted words, reviews or another author’s comment."
+  ],
+  "files": {
+    "src/lib/server/api/index.server.ts": {
+      "previous": "9598dc6f39b28427c538f83990a0d22399ad3ca00bdff9049a955d69c649157b",
+      "current": "360337419387dbf6d69e7bf3b02c5510d5a2458be606e58fcf5f49922221ecfd"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "29107df286c63b647fc933f01853fedaafabd2595ed5d7914f3c97414029cb71",
+      "current": "91ad57e0866190cc09611a8cedd1739893ddbdc492510d66d9e782bd044e7ce1"
+    }
+  }
+}

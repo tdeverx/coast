@@ -10,7 +10,7 @@
   import { softened } from '../materials/softer';
   import { firstOf, missed } from './missing';
   import Text from './Text.svelte';
-  let { art, name, shape = 'poster', size = 'card', large = false, icon, says, clear }: {
+  let { art, name, shape = 'poster', size = 'card', across = false, large = false, icon, says, clear }: {
     /** Its picture, or several to try in turn: the next one is only asked for when the one before did not load. */
     art?: string | string[];
     /** Without a picture, a circle shows its first letter. */
@@ -19,6 +19,8 @@
     shape?: 'poster' | 'wide' | 'square' | 'circle';
     /** A card, as high as a control, to stand in a row, or as big as the piece it is in. */
     size?: 'card' | 'control' | 'fill';
+    /** As wide as what it stands in, whatever its shape. Its height stays. */
+    across?: boolean;
     /** Its letter is as large as the name of a page, for the one face a screen is about. */
     large?: boolean;
     /** What it is, like a film or a book, drawn where no picture is or none loaded. In a circle only without a name, for someone nobody knows yet. */
@@ -38,7 +40,7 @@
 
 {#snippet drawn()}{#key picture}<img data-cover="out" loading="lazy" decoding="async" src={picture} alt={name} draggable="false" onerror={fail} {@attach softened} />{/key}{/snippet}
 
-<div class="media" data-body data-corner={shape === 'circle' ? undefined : ''} data-shape={shape} data-size={size}>
+<div class="media" data-body data-corner={shape === 'circle' ? undefined : ''} data-shape={shape} data-size={size} data-across={across || undefined}>
   {#if picture}{#if clear === undefined}{@render drawn()}{:else}<Clearing {clear}>{@render drawn()}</Clearing>{/if}
   {:else if shape === 'circle' && name}<Text role={large ? 'hero' : size === 'card' ? 'title' : 'body'}>{[...name][0].toLocaleUpperCase()}</Text>
   {:else if icon}<span class="none"><Text quiet><Icon name={icon} size={size === 'control' ? 'normal' : 'large'} /></Text></span>
@@ -46,9 +48,10 @@
 </div>
 
 <style>
-  .media { position: relative; height: var(--outer-card, var(--size-card)); aspect-ratio: var(--shape-poster); --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); background: var(--fill-quiet); overflow: hidden; }
-  [data-shape='wide'] { aspect-ratio: var(--shape-wide); }
-  [data-shape='square'], [data-shape='circle'] { aspect-ratio: var(--shape-square); }
+  .media { position: relative; height: var(--outer-card, var(--size-card)); --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); background: var(--fill-quiet); overflow: hidden; }
+  [data-shape='poster']:not([data-across]) { aspect-ratio: var(--shape-poster); }
+  [data-shape='wide']:not([data-across]) { aspect-ratio: var(--shape-wide); }
+  :is([data-shape='square'], [data-shape='circle']):not([data-across]) { aspect-ratio: var(--shape-square); }
   /* A letter stands on the same quiet disc as an icon in a row beside it. Faces that overlap are cut out round each other, so none shows through the next. */
   [data-shape='circle'] { display: grid; place-items: center; border-radius: var(--radius-round); }
   /* Where the picture would be, in the middle of the quiet fill. */
@@ -56,6 +59,8 @@
   .words { padding: var(--space-gap) 0; text-align: center; overflow-wrap: anywhere; }
   /* Never wider than the page has room for. A large one on a phone keeps its height and shows less of its sides. */
   [data-size='card'] { max-width: var(--width-page); }
+  /* With a height and a width of its own, its shape no longer sets the width. */
+  [data-across] { width: 100%; max-width: none; }
   [data-size='control'] { --side: var(--outer-height, var(--size-control)); height: var(--side); }
   [data-size='fill'] { height: 100%; }
 </style>

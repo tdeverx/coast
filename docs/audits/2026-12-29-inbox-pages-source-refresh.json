@@ -1,0 +1,23 @@
+{
+  "epoch": "inbox-pages-2026-12-29",
+  "baseline": "ef51127a88a8ba2599c6e13d72f2dd29a16678d3",
+  "blanketAcceptance": false,
+  "review": [
+    "Limit read history to a page and one visible lookahead while counting all unread notices in the same permission-filtered snapshot.",
+    "Exercise mixed read and unread pages, unavailable replies, an empty cursor and unread-only filtering against PostgreSQL 19."
+  ],
+  "files": {
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "d7a82407650d2603b103044a0c9ce3e0f709b83d5cb4bd3d7c0d8ab239e646fa",
+      "current": "dea04f4216545ddf09af121514c9bc2739f365af94387a0852f20be8381af9a6"
+    },
+    "tests/notifications-db.test.ts": {
+      "previous": "151cc3fd7d180acb703a294ea775ade0b223afc74736b1ddcccc922602cd1e74",
+      "current": "d26d996b1b60c6c02c773634dd4e70a4abe16d3bcf8cff826586d6165df5941d"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "4b75d452b3869b8ef359eb09da70f9b9e13456cd761608fd1911a7ba924fdbf8",
+      "current": "77b171326e1344a76127d72424c0d560eebf0c8840229978c432684e924f2261"
+    }
+  }
+}
