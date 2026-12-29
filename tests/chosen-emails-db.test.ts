@@ -59,7 +59,7 @@ beforeAll(async () => {
   await db().insert(s.users).values([[owner, 'morgan'], [me, 'rowan'], [ana, 'ana'], [theo, 'theo']].map(([id, username]) => ({ id: id!, username: username!, email: `${username}@watch.example`, role: id === owner ? 'admin' as const : 'user' as const, owner: id === owner, settings: { features: { social: true, planning: true, parties: true, requests: true, newInterface: true }, social: { audience: 'friends' } } as never })));
   await db().insert(s.accountSecurity).values([owner, me].map((userId) => ({ userId: userId!, confirmedEmail: `${userId === me ? 'rowan' : 'morgan'}@watch.example` }))).onConflictDoUpdate({ target: s.accountSecurity.userId, set: { confirmedEmail: sql`excluded.confirmed_email` } });
   const value = { host: '127.0.0.1', port: (server.address() as { port: number }).port, security: 'none', username: '', password: null, from: 'coast@watch.example' };
-  await db().insert(s.systemSettings).values([{ key: 'mail', value }, { key: 'coast', value: { ...await getConfig(), experimentalParties: true, experimentalPlanning: true } }]).onConflictDoUpdate({ target: s.systemSettings.key, set: { value: sql`excluded.value` } });
+  await db().insert(s.systemSettings).values([{ key: 'mail', value }, { key: 'coast', value: { ...await getConfig(), experimentalParties: true, experimentalPlanning: true, experimentalBooks: true } }]).onConflictDoUpdate({ target: s.systemSettings.key, set: { value: sql`excluded.value` } });
   await db().insert(s.providerInstances).values({ id: jellyfin!, provider: 'jellyfin', name: 'Home', baseUrl: 'http://media.example' });
   await db().insert(s.providerConnections).values({ id: link!, userId: me!, instanceId: jellyfin!, status: 'connected' });
   await db().insert(s.media).values([{ id: show!, kind: 'show', title: 'Keepers' }, { id: season!, kind: 'season', title: 'Season 1' }]);
@@ -109,6 +109,19 @@ run('what was settled before it went out isn’t told, and neither is what they 
   await db().update(s.emailSends).set({ nextAt: from(-1) }); await choose(me!, { kinds: ['tips'] });
   expect(await round()).toEqual([]); expect((await db().select().from(s.emailSends))[0]!.state).toBe('dropped');
 });
+run('a party with a book on is told too', async () => {
+  await choose(me!, { kinds: ['parties'] });
+  const [{ id }] = await db().insert(s.works).values({ category: 'book', kind: 'book' }).returning({ id: s.works.id }) as [{ id: string }];
+  await db().insert(s.readingWorks).values({ id, provider: 'openlibrary', externalId: 'low-water', sourceUrl: 'https://books.test', kind: 'book', title: 'Low Water' });
+  const [plan] = await db().insert(s.mediaPlans).values({ userId: ana!, workId: id, startsAt: from(26 * 60), party: true, titles: [id] }).returning();
+  await db().insert(s.mediaPlanGuests).values([{ planId: plan!.id, userId: me! }, { planId: plan!.id, userId: theo! }]);
+  const [asked] = await round(); expect(asked).toStartWith('ana planned a party for '); expect(letters[0]!.text).toContain('Low Water'); expect(letters[0]!.raw).not.toContain('/media/');
+  await db().update(s.mediaPlans).set({ startsAt: from(58), createdAt: from(-300) }).where(eq(s.mediaPlans.id, plan!.id));
+  await db().update(s.mediaPlanGuests).set({ answer: 'yes' }).where(eq(s.mediaPlanGuests.userId, me!));
+  expect(await round()).toEqual(['Low Water starts in 1 hour']);
+  await db().delete(s.mediaPlans);
+});
+
 run('a planned party is told when someone is asked, and an hour before to who comes', async () => {
   await choose(me!, { kinds: ['parties'] });
   const movie = await title('Night Ferry'), [plan] = await db().insert(s.mediaPlans).values({ userId: ana!, workId: movie, startsAt: from(26 * 60), party: true, titles: [movie] }).returning();

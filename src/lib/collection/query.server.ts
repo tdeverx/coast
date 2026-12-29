@@ -481,6 +481,12 @@ async function collectionPage(viewerId: string, raw: unknown={}, username?: stri
   return {ownerId,assessments,total,page,pages,...(interval ? { interval: pageInterval(pages,page,interval.firstPage) } : {}),filters:input,username:owner?.username??null,owner:ownerId===viewerId};
 }
 
+/** Everything of these kinds that is in someone's own Collection, whether it can be played or not. */
+export async function collectionIds(userId: string, category: 'screen' | 'music' | 'reading' | 'game', kinds: string[]): Promise<string[]> {
+  const rows = await collectionRead(sql`${collectionCTE(userId, userId, 'all', 'personal', category, (await getConfig()).metadataSource)}
+    select c.id from collection c where c.id=coast_game_root(c.id) and c.kind in (${sql.join(kinds.map(kind => sql`${kind}`), sql`,`)})`);
+  return Array.from(rows, row => String(row.id));
+}
 /** Public identity consumers retain the exact shared Collection eligibility and paging. */
 export async function collectionSummaries(viewerId: string, raw: unknown={}) {
   const {ownerId,...page}=await collectionPage(viewerId,raw);

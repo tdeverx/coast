@@ -17,12 +17,13 @@ import { largeOf } from '../pictures';
 import { plays } from '../plays.svelte';
 import { kindOf } from '../progress/views';
 import { Row } from '../rows.svelte';
+import { taste } from '../taste/taste.svelte';
 import { shownOf, workHero } from '../titles';
 
 /** The top for what is read, heard or played: what you are in the middle of, one after the other, or else the newest. */
 function works(hands: Hands, type: 'music' | 'book' | 'comic' | 'game'): Pick<Sheet, 'top' | 'acts' | 'waits'> {
   const row = new Row<ProgressExperimentContent>(), shelf = untrack(() => worksOf(type, hands.me) as Shelf<ShelfItem>), going = type === 'music' ? undefined : kindOf[type];
-  $effect(() => { void hands.revision; untrack(() => { if (going) void row.load(`progress/experiment?${new URLSearchParams({ ...going, view: 'continue', page: '1', preview: 'true' })}`, true); }); return row.stop; });
+  $effect(() => { void hands.revision; untrack(() => { if (going) void row.load(`progress/experiment?${new URLSearchParams({ ...going, view: 'continue', page: '1', preview: 'true', heard: 'true' })}`, true); }); return row.stop; });
   const begun = $derived((row.answer?.view === 'continue' ? row.answer.items : []).slice(0, TURNS)), asked = $derived(!going || !!row.answer || !!row.failed);
   // All there is of it is only asked for while nothing is begun.
   $effect(() => { void hands.revision; if (asked && !begun.length) untrack(() => void shelf.load()); });
@@ -47,7 +48,7 @@ export const discover = (type: LibraryType, data: () => { heroes: MediaView[]; f
   const top: Pick<Sheet, 'top' | 'acts' | 'waits' | 'covered' | 'onturn'> = type === 'movie' || type === 'show' ? features(hands, () => tops) : works(hands, type);
 
   // The rows and what is in them outlive the page, so whoever opens a title and comes back finds them where they were.
-  const name = `discover ${kind}`, had = untrack(() => visited(hands.me, name)), visit = untrack(() => visitOf(hands.me, hands.personal, name, { kind })), { fresh, friends } = visit;
+  const name = `discover ${kind}`, had = untrack(() => visited(hands.me, name)), visit = untrack(() => visitOf(hands.me, hands.personal, name, { kind, plain: !hands.can.all })), { fresh, friends } = visit;
   /** What plays often stands above all albums. */
   const heard = untrack(() => (kind === 'album' ? visitOf(hands.me, false, 'music', { own: listened }) : undefined));
   $effect(() => { const now = hands.revision; untrack(() => void heard?.refresh(now)); });
@@ -61,11 +62,11 @@ export const discover = (type: LibraryType, data: () => { heroes: MediaView[]; f
   /** Between the rows: what is worth finding out about and does not already stand on top. */
   const worth = $derived([...news, ...shared].filter((item): item is MediaView => !('href' in item) && !!item.backdrop && !item.watched && !picked().some(({ id }) => id === item.id))
     .filter((item, at, all) => all.findIndex(({ id }) => id === item.id) === at).slice(0, 5)); // by hand: one across the page and four beside each other
-  const cards = (items: ShelfItem[]) => items.map((item) => ({ title: shownOf(item) }));
+  const cards = (items: ShelfItem[]) => items.map((item) => ({ title: shownOf(item) })).filter(({ title }) => !taste.isNot(title.thing?.workId ?? title.id));
   /** The rows only this page has. */
-  const fixed = ({ row }: Fixed): Spec | undefined => (row === 'new' ? { key: 'new', name: 'New to you', as: 'cards', cards: cards(news), waits: hands.personal && fresh.busy }
+  const fixed = ({ row }: Fixed): Spec | undefined => (row === 'new' ? { key: 'new', name: 'New to you', as: 'cards', why: true, cards: cards(news), waits: hands.personal && fresh.busy }
     : row === 'across' ? worth[0] && { key: 'across', as: 'across', item: worth[0] }
-    : row === 'friends' ? { key: 'with', name: 'With friends', as: 'cards', cards: cards(shared), waits: hands.social && friends.busy && !friends.answer }
+    : row === 'friends' ? { key: 'with', name: 'With friends', as: 'cards', why: true, cards: cards(shared), waits: hands.social && friends.busy && !friends.answer }
     : { key: 'worth', name: 'Worth a look', as: 'cards', large: true, cards: cards(worth.slice(1)) });
   return {
     get top() { return top.top; }, get waits() { return top.waits; }, get covered() { return top.covered; }, acts: top.acts, onturn: top.onturn,

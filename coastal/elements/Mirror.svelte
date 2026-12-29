@@ -6,7 +6,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { frames } from '../materials/linked.svelte';
   import { useMaterialScene } from '../materials/liquid-glass/scene-context';
-  import { vouchFor } from '../materials/liquid-glass/vendor/capture/media';
+  import { drew, showsFilm, videoReadable, vouchFor } from '../materials/liquid-glass/vendor/capture/media';
   let { of, whole = false, onshape }: {
     /** The film to show. */
     of?: HTMLVideoElement;
@@ -21,27 +21,37 @@
   const show: Attachment<HTMLCanvasElement> = (canvas) => {
     const film = of, pen = canvas.getContext('2d');
     if (!film || !pen) return;
-    vouchFor(canvas);
-    let last = -1;
+    showsFilm(canvas);
+    let last = -1, shown: CSSNumberish | null = null, fresh = true;
     const draw = () => {
       const { videoWidth: wide, videoHeight: high } = film;
       if (!wide || !high || film.readyState < 2) return;
       // A film can say it is ready and have no picture, like one that came with only its sound. Safari then waits for it for good, and the whole page with it.
       if (!film.getVideoPlaybackQuality().totalVideoFrames) return;
       if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high; onshape?.(wide / high); last = -1; }
-      if (film.currentTime === last) return;
+      // Once for each picture on the screen, or the film could go on between the glass taking it and the screen showing it.
+      const screen = document.timeline.currentTime;
+      // A film that is in sight itself says when it has a new picture. Out of sight a browser says that far too seldom.
+      if (!fresh && film.offsetWidth) return;
+      if (film.currentTime === last || (last >= 0 && screen !== null && screen === shown)) return;
       last = film.currentTime;
-      // A film from somewhere that does not allow it can still be drawn, only not read back.
-      try { pen.drawImage(film, 0, 0, wide, high); seen = true; } catch { /* not yet */ }
+      shown = screen;
+      fresh = !film.requestVideoFrameCallback;
+      // A film from somewhere that does not allow it can still be drawn, only not read back. The glass then finds that out by itself.
+      if (videoReadable(film)) vouchFor(canvas);
+      try { pen.drawImage(film, 0, 0, wide, high); drew(canvas); seen = true; } catch { /* not yet */ }
     };
-    const once = () => { last = -1; draw(); };
+    const once = () => { last = -1; fresh = true; draw(); };
     const gone = () => { seen = false; last = -1; pen.clearRect(0, 0, canvas.width, canvas.height); };
     const stop = new AbortController();
     for (const event of ['loadeddata', 'seeked', 'pause', 'playing']) film.addEventListener(event, once, { signal: stop.signal });
     film.addEventListener('emptied', gone, { signal: stop.signal });
+    let call = 0;
+    const next = () => { call = film.requestVideoFrameCallback?.(() => { fresh = true; next(); }) ?? 0; };
+    next();
     const still = frames(() => { draw(); return true; });
-    const glass = scene?.(), leave = glass?.addSource(canvas);
-    return () => { still(); stop.abort(); leave?.(); };
+    const glass = scene?.(), leave = glass?.addSource(canvas, draw);
+    return () => { still(); stop.abort(); film.cancelVideoFrameCallback?.(call); leave?.(); };
   };
 </script>
 

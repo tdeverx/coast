@@ -8,7 +8,7 @@
   import type { Known } from '../card/known.svelte';
   import { canOf } from '../card/menu/can';
   import Grid from '../library/Grid.svelte';
-  import { kinds, settingsOf } from '../library/sentence';
+  import { partsIn, settingsOf } from '../library/sentence';
   import { listOf } from '../library/shelf.svelte';
   import { isWide, picturesOf } from '../pictures';
   import { plays } from '../plays.svelte';
@@ -28,9 +28,8 @@
   const top = $derived<Featured | undefined>(list && (front || cards.has(fronts)) ? { id: list.id, name: list.name, art: front && picturesOf(front, true, 'whole'), story: list.description, facts: factsOf(list.many, list.seen) } : undefined);
 
   const able = $derived(order.filter(({ here }) => here)), next = $derived(able.find(({ seen }) => seen !== 2) ?? able[0]);
-  const play = () => { if (list?.playlist) void plays.sequence({ kind: 'playlist', id }); else if (next) void plays.media(next.work!); };
+  const play = () => { if (list?.playlist && can.all) void plays.sequence({ kind: 'playlist', id }); else if (next) void plays.media(next.work!); };
   const any = () => { const one = able[Math.floor(Math.random() * able.length)]; if (one) void plays.media(one.work!); };
-  const there = $derived(kinds.filter(({ value }) => order.some(({ kind }) => kind === value)));
 </script>
 
 {#snippet edit()}<Button bare material="none" icon="sliders" label="Change this list" onclick={() => void making.edit(id)} />{/snippet}
@@ -46,5 +45,5 @@
 {/snippet}
 
 <Page {hero}>
-  {#if list && !none}{#if list.layout === 'chapters'}<Chapters {shelf} {known} />{:else}<Grid {shelf} name={list.name} settings={settingsOf(shelf, { genres: shelf.all?.genres, parts: there, own: true })} all="Show all of it" {known} />{/if}{/if}
+  {#if list && !none}{#if list.layout === 'chapters'}<Chapters {shelf} {known} />{:else}<Grid {shelf} name={list.name} settings={settingsOf(shelf, { genres: shelf.all?.genres, parts: partsIn(order), own: true })} all="Show all of it" {known} />{/if}{/if}
 </Page>

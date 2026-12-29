@@ -25,6 +25,8 @@
   import Mails from './Mails.svelte';
   import Security from './Security.svelte';
   import Services from './Services.svelte';
+  import Grid from '../../taste/Grid.svelte';
+  import List from '../../taste/List.svelte';
   import Theme from './Theme.svelte';
   import type { Themes } from '../themes.svelte';
   import You from './You.svelte';
@@ -61,6 +63,7 @@
 {:else if path[0] === 'requests'}<Mine />
 {:else if path[0] === 'services'}<Services {settings} path={path.slice(1)} onopen={into} />
 {:else if tab && in1 === 'theme'}<Theme {themes} art={seen()} path={path.slice(2)} onopen={into} />
+{:else if path[0] === 'library' && in1 === 'taste'}{#if path[2]}<Grid of={path[2]} />{:else}<List onopen={into} />{/if}
 {:else if tab && in1 && deeper[in1]}<Stack>{#each tab.groups.filter(({ id }) => deeperOf(id) === in1) as { id } (id)}<Lines of={id} {settings} />{/each}</Stack>
 {:else if in1 && kinds.some(({ id }) => id === in1)}<Where kind={in1 as Kind} />
 {:else if tab}
@@ -72,6 +75,7 @@
         {:else if id === 'titles'}<Cell icon="image" label={deeper.grey} value={!on('missing') ? 'Off' : settings.account.settings.monochromeExcept?.length ? 'In places' : 'On'} opens onclick={() => into('grey')} />
         {:else if id === 'links'}<Links disabled={!on('sharing')} />
         {:else if id === 'cards'}{#each kindsOf(page.data) as { id: kind, label } (kind)}<Cell icon={signs[kind]} {label} opens disabled={!on('badges')} onclick={() => (onmake ? onmake(kind) : into(kind))} />{/each}
+        {:else if id === 'taste'}{#if on('personal')}<Cell icon="heart" label="What you love and hate" opens onclick={() => into('taste')} />{/if}
         {:else if id === 'season'}<Cell icon="sliders" label="Your own mix" value={on('mix') ? 'On' : 'Off'} opens disabled={!on('weather')} onclick={() => into('mix')} />{/if}
       </Lines>{/if}
     {/each}

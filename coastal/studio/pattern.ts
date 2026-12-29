@@ -1,3 +1,5 @@
+import type { Lies } from '../materials/roam';
+
 /** The colours it can have. Each is a token, so nothing on it is a colour of its own. */
 export const patternColours = ['info', 'success', 'warning', 'danger', 'ink'] as const;
 export const patterns = ['dots', 'grid', 'stripes', 'diagonal', 'waves', 'checks'] as const;
@@ -29,14 +31,15 @@ function mark(ink: CanvasRenderingContext2D, marks: Pattern['marks']) {
   }
 }
 
-/** Something to look at glass on: light from one side, and marks that show how it bends and blurs. As on Coast's own UI reference. */
-export function paint(canvas: HTMLCanvasElement, { colour, marks, wash, apart }: Pattern) {
+/** Something to look at glass on: light from one side, and marks that show how it bends and blurs. As on Coast's own UI reference. On a canvas that moves the marks go along with `lies`, and the light stays. */
+export function paint(canvas: HTMLCanvasElement, { colour, marks, wash, apart }: Pattern, lies: Lies = { x: 0, y: 0, zoom: 1 }) {
   const wide = canvas.clientWidth, high = canvas.clientHeight, on = canvas.getContext('2d', { alpha: false });
   if (!on || !wide || !high) return;
   const dense = Math.min(devicePixelRatio || 1, 2), css = getComputedStyle(canvas), token = (name: string) => css.getPropertyValue(`--${name}`).trim();
-  canvas.width = Math.round(wide * dense);
-  canvas.height = Math.round(high * dense);
-  on.scale(dense, dense);
+  const width = Math.round(wide * dense), height = Math.round(high * dense);
+  if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+  on.setTransform(dense, 0, 0, dense, 0, 0);
+  on.globalAlpha = 1;
   on.fillStyle = token('canvas');
   on.fillRect(0, 0, wide, high);
 
@@ -52,13 +55,16 @@ export function paint(canvas: HTMLCanvasElement, { colour, marks, wash, apart }:
   }
   on.fillRect(0, 0, wide, high);
 
-  const tile = document.createElement('canvas'), side = Math.max(1, Math.round(dense * apart)), ink = tile.getContext('2d')!;
+  // Far off there are fewer marks, or they would run into each other. by hand: the nearest they still read as a pattern
+  let step = apart * lies.zoom;
+  while (step < 12) step *= 2;
+  const tile = document.createElement('canvas'), side = Math.max(1, Math.round(dense * step)), ink = tile.getContext('2d')!;
   tile.width = tile.height = side;
   ink.scale(side, side);
   ink.fillStyle = ink.strokeStyle = token('ink');
   mark(ink, marks);
   const again = on.createPattern(tile, 'repeat')!;
-  again.setTransform(new DOMMatrix().scale(apart / side));
+  again.setTransform(new DOMMatrix().translate(lies.x % step, lies.y % step).scale(step / side));
   on.fillStyle = again;
   on.globalAlpha = marks === 'checks' ? 0.13 : 0.26;
   on.fillRect(0, 0, wide, high);

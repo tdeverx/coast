@@ -12,7 +12,7 @@
   import Badge from '../elements/Badge.svelte';
   import Bubble from '../elements/Bubble.svelte';
   import Button from '../elements/Button.svelte';
-  import { reactions as usual, type ChatLine, type Felt, type Reaction, type Who } from '../elements/chat';
+  import { reactions as usual, sent, type ChatLine, type Felt, type Reaction, type Who } from '../elements/chat';
   import Icon from '../elements/Icon.svelte';
   import Media from '../elements/Media.svelte';
   import { placeIn, skippable } from '../elements/playing';
@@ -245,7 +245,7 @@
   }
   const press = () => (sends ? send() : view === 'pick' ? write() : pick());
   function key(event: KeyboardEvent) {
-    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    if (!sent(event)) return;
     event.preventDefault();
     if (text) send(); else close();
   }
@@ -297,10 +297,10 @@
           {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player && pass(player, aid.what!)} /></div></div>{/if}
           <Surface material="glass" size="panel" shape="pill" nest holds anchored={!!player} connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', feed.unseen && `${feed.unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
           <div class="in">
-            <Swap id={form === 'basic' && past ? 'past' : form} what={{ form, past: form === 'basic' || form === 'all' ? past : undefined }} fit stands={place}>{#snippet children({ form, past })}
+            <Swap id={form === 'basic' && past ? 'past' : form} what={{ form, past: form === 'basic' || form === 'all' ? past : undefined }} fit shareWidth={!!player} stands={place}>{#snippet children({ form, past })}
               {#if form === 'all' || form === 'basic'}{#if player && kept}<Controls player={kept} all={form === 'all'} {past} at={place} social={!alone} {leaves} />{/if}
               {:else if form === 'rest'}<div class="rest" data-ends>{#if feed.unseen}<Badge icon="chat" count={feed.unseen} />{:else}<Icon name="chat" />{/if}</div>
-              {:else if form === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
+              {:else if form === 'write'}<div class="write" data-ends><textarea data-line rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
               {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
             {/snippet}</Swap>
             {#if player && (going ? player.play : player.playing.kind !== 'book')}{@const still = player.playing.kind === 'page' || player.playing.paused}<div class="play" inert={!plays || !!player.host} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays && !player.host, 'push')}><Button bare icon={still ? 'play' : 'pause'} label={still ? player.play ?? 'Play' : 'Pause'} disabled={!!player.host || player.off} onclick={player.onplay} /></div>{/if}
@@ -373,8 +373,6 @@
   /* The button at the end stands over this. */
   .rest { padding-inline-end: calc(var(--size-control) - var(--space-tight)); }
   .write, .pick { padding-inline-end: calc(var(--ends) + var(--space-nest)); }
-  [data-at='left'] .rest { padding-inline: calc(var(--size-control) - var(--space-tight)) 0; }
-  [data-at='left'] :is(.write, .pick) { padding-inline: calc(var(--ends) + var(--space-nest)) 0; }
   .pick { justify-content: space-between; }
   /* Six of them take all of it, so there the way back is through the line. */
   .held .pick { --ends: var(--size-control); }
@@ -383,16 +381,12 @@
   /* Among all of the controls they stand as far apart as those do. */
   .end { --apart: 0; --between: var(--space-gap); --wider: calc(var(--apart) * (var(--between) - var(--space-tight))); display: flex; gap: var(--space-tight); }
   .end > :global(:not(:first-child, .leave)) { margin-inline-start: var(--wider); }
-  [data-at='left'] .end > :global(:not(:first-child, .leave)) { margin-inline: 0 var(--wider); }
   /* The way out, at the very end, only while the controls are all there. It has no room until then, so the others stand where they always do. */
   .leave { --out: 0; flex: none; display: flex; justify-content: end; width: calc(max(0, var(--out)) * (var(--outer-height) + var(--space-tight) + var(--wider))); margin-inline-start: calc(-1 * var(--space-tight)); }
-  [data-at='left'] .leave { justify-content: start; margin-inline: 0 calc(-1 * var(--space-tight)); }
   .leave > div { opacity: 0; visibility: hidden; }
   /* The button stands at the edge the pill does, under the pictures. */
-  [data-at='left'] .end { flex-direction: row-reverse; right: auto; left: calc(-1 * var(--less)); }
   /* At the other end, in the room the controls leave for it. */
   .play { right: auto; left: calc(-1 * var(--less)); opacity: 0; visibility: hidden; }
-  [data-at='left'] .play { left: auto; right: calc(-1 * var(--less)); }
   .home, .one { position: relative; display: grid; justify-items: inherit; }
   /* Both start out in the pill, and come up out of its top. */
   .sheet { --sheet: 0px; position: relative; width: var(--broad); height: var(--sheet); }
@@ -420,6 +414,6 @@
   /* The picture says how wide it is, whatever the part is called. */
   .shot + .when { contain: inline-size; }
   .short { padding-block-end: var(--space-nest); }
-  textarea { flex: 1; min-width: 0; max-height: var(--width-least); margin-block: 0; padding: 0; border: 0; outline: none; background: none; color: inherit; font: var(--text-body); appearance: none; resize: none; field-sizing: content; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
+  textarea { pointer-events: auto; }
   ::placeholder { color: inherit; opacity: 1; }
 </style>

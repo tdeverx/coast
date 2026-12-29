@@ -1,22 +1,37 @@
 import { describe, expect, test } from 'bun:test';
 import { libraryOptionsSchema } from '#lib/server/queries/library.js';
 import { libraryTypeOf, libraryTypeQuery, libraryTypes } from '#lib/library-types.js';
-import { homeOf, pages, placeAt, placesFor, types, type Has } from '../src/next/places';
+import { homeOf, pages, placeAt, placesFor, thingAt, types, type Has } from '../src/next/places';
 import { laterOf } from '../src/next/library/lists';
 import * as v from 'valibot';
 
-const all: Has = { features: {}, planning: true, experimentalMusic: true, experimentalGaming: true, experimentalBooks: true, experimentalComics: true };
-const none: Has = { ...all, planning: false, experimentalMusic: false, experimentalGaming: false, experimentalBooks: false, experimentalComics: false };
+const all: Has = { features: { social: true }, planning: true, experimentalMusic: true, experimentalGaming: true, experimentalBooks: true, experimentalComics: true };
+const none: Has = { features: {}, planning: false, experimentalMusic: false, experimentalGaming: false, experimentalBooks: false, experimentalComics: false };
 const at = (href: string, among = placesFor(all)) => placeAt(new URL(href, 'http://coast'), among)?.id;
 const names = (has: Has) => placesFor(has).map(({ name }) => name);
 
 describe('the places in the menu', () => {
-  test('six for everything, then one for each type', () => {
-    expect(names(all)).toEqual(['For You', 'Later', 'Lists', 'Genres', 'Upcoming', 'Calendar', 'Movies', 'Shows', 'Music', 'Books', 'Comics', 'Games']);
+  test('the shared places, then one for each type', () => {
+    expect(names(all)).toEqual(['For You', 'Friends', 'Later', 'Lists', 'Genres', 'Upcoming', 'Calendar', 'Movies', 'Shows', 'Music', 'Books', 'Comics', 'Games']);
+  });
+  test('the ways to see Home honour Social independently of planning', () => {
+    const way = (has: Has) => thingAt(new URL('/for-you?view=friends', 'http://coast'), placesFor(has));
+    expect(way(all)?.ways.map(one => one.value)).toEqual(['for-you', 'friends', 'upcoming']);
+    expect(way({ ...all, planning: false })?.way).toBe('friends');
+    expect(way({ ...all, features: { social: false } })).toBeUndefined();
   });
   test('what is switched off is not there', () => {
     expect(names(none)).toEqual(['For You', 'Later', 'Lists', 'Genres', 'Movies', 'Shows']);
     expect(names({ ...all, features: { screen: false, planning: false, book: false } as Has['features'] })).toEqual(['For You', 'Later', 'Lists', 'Music', 'Comics', 'Games']);
+  });
+  test('a profile that only gets what its home allows has For You, its library and what that says, and Discover only then', () => {
+    const limited = { ...none, limited: true, features: { social: true }, planning: true };
+    expect(names(limited)).toEqual(['For You', 'Movies', 'Shows']);
+    const parts = { later: true, ratings: true, lists: false, trailers: true, friends: true, discover: true };
+    expect(names({ ...limited, parts })).toEqual(['For You', 'Later', 'Movies', 'Shows']);
+    expect(names({ ...limited, parts: { ...parts, later: false, lists: true } })).toEqual(['For You', 'Lists', 'Movies', 'Shows']);
+    const thing = (has: Has, discovers: boolean) => thingAt(new URL('/library?kind=movie', 'http://coast'), placesFor(has), discovers)?.ways.map(({ value }) => value);
+    expect([thing({ ...limited, parts }, true), thing(limited, false)]).toEqual([['discover', 'library'], ['library']]);
   });
   test('each address leads back to its own place', () => {
     for (const { id, href } of [...pages, ...types]) expect(at(href)).toBe(id);

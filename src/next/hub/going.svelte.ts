@@ -4,15 +4,16 @@ import type { MediaView } from '#lib/ui/types.js';
 import { api } from '#lib/ui/client.js';
 import { beginPlaybackGesture } from '#lib/playback/client.svelte.js';
 import { plays } from '../plays.svelte';
-import { joinSynced, leaveSynced, startSynced, syncedPlayer } from '#lib/playback/synced/client.svelte.js';
+import { joinSynced, leaveSynced, startSynced, syncedCommand, syncedPlayer } from '#lib/playback/synced/client.svelte.js';
 import type { RoomState } from '#lib/playback/synced/model.js';
 import { told } from '../notes/told';
 import { shownOf } from '../titles';
+import { readyNote, unready } from './party';
 
 type Member = { userId: string; username: string; joined: boolean; avatar: string | null };
 /** A party as Coast lists it. */
 export type Room = { id: string; host: string; hostId: string; joined: boolean; paused: boolean; playingItem: MediaView | null; backgroundArtwork?: string; participants?: Member[] };
-type Asked = { total: number; items: MediaView[] };
+type Asked = { total: number; items: MediaView[]; /** What the profiles of their home wait for, for an owner who isn't an admin. */ home?: { total: number; items: MediaView[] } };
 
 const and = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names[0]} and ${names.length - 1} others`);
 const face = ({ username: name, avatar }: Pick<Member, 'username' | 'avatar'>): Face => ({ name, art: avatar ?? undefined });
@@ -23,12 +24,12 @@ const states: Record<string, string> = { Available: 'Ready to watch', Pending: '
 /** As many requests as stand in the hub. The rest are behind the row that leads to all of them. */
 const few = 3;
 
-/** Into a party you are asked to, from wherever that was pressed. */
+/** Into a party you are asked to, from wherever that was pressed. False when that did not work, which it says itself. */
 export async function intoParty(id: string) {
   // Pressed by hand, so the film may start with its sound.
   beginPlaybackGesture('video');
   plays.with?.soon?.();
-  try { await joinSynced(await api<RoomState>(`synced/${id}`, undefined, 'GET')); } catch (cause) { told.failed('Joining', cause); }
+  try { await joinSynced(await api<RoomState>(`synced/${id}`, undefined, 'GET')); } catch (cause) { told.failed('Joining', cause); return false; }
 }
 
 export class Going {
@@ -123,16 +124,17 @@ export class Going {
     const all = this.#members(room), others = all.filter(({ userId }) => userId !== this.me()), here = others.filter(({ joined }) => joined), open = this.see && (() => this.see!(room.id));
     const title = room.playingItem ? shownOf(room.playingItem, true).name : 'A party', art = room.backgroundArtwork ?? (room.playingItem ? shownOf(room.playingItem).wide : undefined);
     if (!room.joined) return { id: `party-${room.id}`, title, line: `${room.host} saved you a seat`, art, faces: [{ name: room.host, art: others.find(({ userId }) => userId === room.hostId)?.avatar ?? undefined }], open,
-      actions: [{ text: 'Join', tone: 'success', run: () => void this.#join(room) }, { text: `Decline ${room.host}’s invite`, icon: 'close', tone: 'danger', run: this.#say(`synced/${room.id}/decline`) }] };
+      actions: [{ text: 'Join', tone: 'success', run: () => void this.join(room.id) }, { text: `Decline ${room.host}’s invite`, icon: 'close', tone: 'danger', run: this.#say(`synced/${room.id}/decline`) }] };
     const leave: NoteAction = { text: 'Leave', icon: 'logout', tone: 'danger', run: () => void this.#leave(room) };
     return { id: `party-${room.id}`, title, line: here.length ? `With ${and(here.map(({ username }) => username))}` : others.length ? `Waiting for ${and(others.map(({ username }) => username))}` : 'Only you so far', art, faces: [...all.filter(({ userId }) => userId === this.me()), ...here].map(face), big: 'tall', open,
       // In it, but its film is not playing in this browser: after a reload, in another browser, or once it was stopped here. The same way in as an invite.
-      ...(this.#plays(room) ? { actions: [...(open ? [{ text: 'See more', run: open }] : []), leave] } : { actions: [{ text: 'Join', tone: 'success' as const, run: () => void this.#join(room) }, leave] }) };
+      ...(this.#plays(room) ? { actions: [...(open ? [{ text: 'See more', run: open }] : []), leave] } : { actions: [{ text: 'Join', tone: 'success' as const, run: () => void this.join(room.id) }, leave] }) };
   }
   /** Into a party: its film starts here, at the place the others are. */
-  #join = async (room: Room) => {
-    await intoParty(room.id);
+  join = async (id: string) => {
+    const came = await intoParty(id);
     void this.read();
+    return came;
   };
   /** Out of it. The one that plays here goes through the player, which then knows. */
   #leave = async (room: Room) => {
@@ -140,6 +142,21 @@ export class Going {
     else await api(`synced/${room.id}/leave`, {}).catch(() => { this.failed = true; });
     void this.read();
   };
+  /** The party you host, for everyone. When that did not go through it plays on, and you are still in it. */
+  end = async () => {
+    const id = syncedPlayer.room?.id;
+    await syncedCommand('end');
+    if (syncedPlayer.room?.id === id && syncedPlayer.room?.ended) await leaveSynced();
+    void this.read();
+  };
+  /** Asked whether you are ready, and put away. The page of the party still has it. */
+  #later = $state<string>();
+  /** The others wait until you say you are ready. By what is on, so the next one asks again. */
+  readonly ready = $derived.by((): NoteContent[] => {
+    const { room, userId } = syncedPlayer, id = `${room?.id} ${room?.mediaId}`;
+    return room?.mediaId && this.#later !== id && unready(room, userId) ? [readyNote(id, () => void syncedCommand('ready', { ready: true }))] : [];
+  });
+  later = () => { const { room } = syncedPlayer; this.#later = `${room?.id} ${room?.mediaId}`; };
   /** They already watch with you. */
   with = (friendId: string) => !!syncedPlayer.room?.participants.some(({ userId, joined }) => userId === friendId && joined);
   /** Straight into what an Open friend watches. Coast makes a party of it, and their film goes on. */
@@ -152,12 +169,17 @@ export class Going {
     } catch (cause) { told.failed('Joining', cause); }
     void this.read();
   };
+  /** The same party whether someone starts by choosing a friend or a title. */
+  start = async () => {
+    if (!syncedPlayer.room) await startSynced();
+    if (!syncedPlayer.room) throw new Error(syncedPlayer.notice || 'Could not create a party.');
+    return syncedPlayer.room;
+  };
   /** Asks a friend to what plays here. Without a party yet, that makes one. */
   invite = async (friendId: string) => {
     try {
-      if (!syncedPlayer.room) await startSynced();
-      if (!syncedPlayer.room) throw new Error(syncedPlayer.notice || 'Could not create a party.');
-      await api(`synced/${syncedPlayer.room.id}/invite`, { friendId });
+      const room = await this.start();
+      await api(`synced/${room.id}/invite`, { friendId });
     } catch (cause) { told.failed('Inviting', cause); }
     void this.read();
   };
@@ -181,11 +203,12 @@ export class Going {
   /** Requests that wait for whoever looks after the server, as many as are known here, and how many there are. */
   readonly wanted = $derived(this.#open.map((item) => this.#wanted(item)));
   readonly total = $derived(Math.max(this.#open.length, this.asked.total - this.asked.items.length + this.#open.length));
-  /** Whoever looks after the server answers requests, everyone else sees what became of their own. Both get the way to the rest. */
+  /** Whoever looks after the server answers requests, everyone else sees what became of their own, after what the profiles of their home ask for. Both get the way to the rest. */
   notes = (): NoteContent[] => {
-    const { requests, admin } = this.can(), { total } = this.asked;
+    const { requests, admin } = this.can(), { total, home } = this.asked;
     if (!requests) return [];
     const shown = this.#open.slice(0, few), rest = total - shown.length;
-    return [...shown.map((item) => (admin ? this.#wanted(item) : this.#own(item))), { id: 'requests', icon: 'ticket', title: admin ? 'Requests' : 'Your requests', line: admin ? (total ? (rest > 0 ? `${rest} more waiting` : undefined) : 'Nothing waits') : total ? (rest > 0 ? `${rest} more` : undefined) : 'Nothing asked for', open: () => this.leads.requests() }];
+    const theirs = (home?.items ?? []).filter(({ entryId }) => entryId && !this.#answered.includes(entryId)).slice(0, few);
+    return [...theirs.map((item) => this.#wanted(item)), ...(home && home.total > theirs.length && theirs.length === few ? [{ id: 'asks', icon: 'ticket' as const, title: 'Requests at home', line: `${home.total - few} more waiting`, open: () => this.leads.requests(['people']) }] : []), ...shown.map((item) => (admin ? this.#wanted(item) : this.#own(item))), { id: 'requests', icon: 'ticket', title: admin ? 'Requests' : 'Your requests', line: admin ? (total ? (rest > 0 ? `${rest} more waiting` : undefined) : 'Nothing waits') : total ? (rest > 0 ? `${rest} more` : undefined) : 'Nothing asked for', open: () => this.leads.requests() }];
   };
 }

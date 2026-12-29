@@ -7,6 +7,7 @@ import * as v from 'valibot';
 import { getDb } from '../db';
 import * as s from '../db/schema';
 import { AppError } from '../security/errors';
+import { homeLimit } from '../auth/home-limits.server';
 import { getLists } from '../../core/lists/service.server';
 import { hasPermittedWorkSource, applySequenceEntry } from './media';
 import { sequenceEntries } from '../../core/lists/sequence.server';
@@ -182,8 +183,9 @@ export async function listCandidateIds(userId:string, options:unknown,viewerId=u
   const config=await getFeatureConfig(viewerId);
   const categoryAllowed=and(enabledCategories(sql`${s.works.category}`,config),selectedCategory(sql`${s.works.category}`,input.category));
   const where=savedListCondition(userId,input,categoryAllowed,input.scope==='available'?hasPermittedWorkSource(viewerId):undefined);
+  const limit=await homeLimit(viewerId,sql`${s.works.id}`);
   const rows=await getDb().select({id:s.works.id}).from(s.trackingState)
-    .innerJoin(s.works,eq(s.works.id,s.trackingState.mediaId)).leftJoin(s.media,eq(s.media.id,s.works.id)).where(where);
+    .innerJoin(s.works,eq(s.works.id,s.trackingState.mediaId)).leftJoin(s.media,eq(s.media.id,s.works.id)).where(and(where,limit));
   return rows.map(row=>row.id);
 }
 

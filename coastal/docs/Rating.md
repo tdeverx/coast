@@ -11,7 +11,7 @@ Stars, by halves. Press the same again to take it back. Stands in a `Cell`, whic
 | `label` | `string` |  | For a screen reader, when it does not stand in a `Cell`. |
 | `disabled` | `boolean` | `false` |  |
 | `name` | `string` |  | Sends it along with a form under this name. |
-| `onchange` | `(value: number) => void` |  |  |
+| `onchange` | `(value: number) => unknown` |  | Return false if it was not kept, or something is asked first. Then the stars are what they were. |
 
 <!-- /options -->
 

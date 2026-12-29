@@ -28,6 +28,7 @@ export type MediaKind = ScreenKind;
 export type WorkKind = ScreenKind | 'game' | 'artist' | 'album' | 'track' | 'book' | 'audiobook' | 'comic';
 export type JsonObject = Record<string, unknown>;
 export type ProfileSettings = {
+  top?: import('../../profile/top').ProfileLook;
   displayName?: string;
   bio?: string;
   avatar?: string | null;
@@ -140,7 +141,7 @@ export const homeProfiles = pgTable('home_profiles', {
   libraries: jsonb('libraries').$type<string[]>().notNull().default([]),
   maximumRating: integer('maximum_rating'),
   hideUnrated: boolean('hide_unrated').notNull().default(false),
-  policy: jsonb('policy').$type<Pick<import('../../auth/home-profile').ManagedProfileAccess,'jellyfin'|'jellyfinTimeZone'>>().notNull().default({jellyfin:{}}),
+  policy: jsonb('policy').$type<Pick<import('../../auth/home-profile').ManagedProfileAccess,'jellyfin'|'jellyfinTimeZone'|'parts'>>().notNull().default({jellyfin:{}}),
   adminSuspended: boolean('admin_suspended').notNull().default(false),
   claimHash: text('claim_hash'),
   claimExpiresAt: timestamp('claim_expires_at', { withTimezone: true }),
@@ -1205,16 +1206,28 @@ export const mediaRequests = pgTable(
     declineReason: text('decline_reason'),
     // When it was counted towards how much its person may ask for. Each request counts once.
     countedAt: timestamp('counted_at', { withTimezone: true }),
+    // Someone else asked for it in Seerr, and this person wants it too. `externalId` is that other request.
+    joined: boolean('joined').notNull().default(false),
+    // When its person last bumped it.
+    bumpedAt: timestamp('bumped_at', { withTimezone: true }),
+    // It may go once it is watched, and when admins were told so.
+    removeWatched: boolean('remove_watched').notNull().default(false),
+    removeToldAt: timestamp('remove_told_at', { withTimezone: true }),
+    // A managed profile asked for it, and the owner of its home hasn't said yes. Until then nothing sends it and no admin is asked.
+    homeWaits: boolean('home_waits').notNull().default(false),
+    // Which owner said yes to that. An owner who answers requests in Seerr too isn't asked there again.
+    homeYesBy: uuid('home_yes_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     index('requests_user_idx').on(t.userId, t.createdAt),
+    index('requests_home_waits_idx').on(t.userId).where(sql`${t.homeWaits}`),
     index('requests_destination_idx').on(t.mediaId, t.instanceId),
   ]
 );
 
-/** Shows someone asked for from now on: a season that is new is asked for by itself. */
+/** Shows whose seasons ask for themselves: every new one (`new`), or the next one as someone gets near it (`auto`). */
 export const requestFollows = pgTable(
   'request_follows',
   {
@@ -1222,6 +1235,13 @@ export const requestFollows = pgTable(
     mediaId: uuid('media_id').notNull().references(() => media.id, { onDelete: 'cascade' }),
     instanceId: uuid('instance_id').notNull().references(() => providerInstances.id, { onDelete: 'cascade' }),
     is4k: boolean('is_4k').notNull().default(false),
+    mode: text('mode').$type<'new' | 'auto'>().notNull().default('new'),
+    // For `new`: the last season that was out when it was turned on. Only what comes after it is new.
+    afterSeason: integer('after_season'),
+    // For `auto`: the season that was last looked for.
+    lookedFor: integer('looked_for'),
+    // What it asks for may go once it is watched.
+    removeWatched: boolean('remove_watched').notNull().default(false),
     checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),
   },
@@ -1514,12 +1534,18 @@ export const audiobookAccess = pgTable('audiobook_access', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   verifiedAt: timestamp('verified_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.connectionId, t.audiobookId] }), index('audiobook_access_user_idx').on(t.userId, t.audiobookId), index('audiobook_access_book_idx').on(t.audiobookId)]);
+/** A seek back must keep the furthest place heard without moving the resume position. */
+const heardBefore = () => ({
+  furthestSeconds: doublePrecision('furthest_seconds').notNull().default(0),
+  heardThrough: boolean('heard_through').notNull().default(false),
+});
 /** The one place someone is in it, in seconds from its very beginning. */
 export const audiobookProgress = pgTable('audiobook_progress', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   audiobookId: uuid('audiobook_id').notNull().references(() => audiobooks.id, { onDelete: 'cascade' }),
   seconds: doublePrecision('seconds').notNull().default(0),
   finishedAt: timestamp('finished_at', { withTimezone: true }),
+  ...heardBefore(),
   updatedAt: updatedAt(),
 }, (t) => [primaryKey({ columns: [t.userId, t.audiobookId] }), index('audiobook_progress_book_idx').on(t.audiobookId), check('audiobook_progress_seconds_check', sql`${t.seconds}>=0`)]);
 /** Verified reader sessions never grant another participant access to the underlying file. */
@@ -1585,6 +1611,7 @@ export const musicProgress = pgTable('music_progress', {
   playCount: integer('play_count').notNull().default(0),
   positionSeconds: real('position_seconds').notNull().default(0),
   durationSeconds: real('duration_seconds'),
+  ...heardBefore(),
   updatedAt: updatedAt(),
 }, (t) => [primaryKey({ columns: [t.userId, t.trackId] })]);
 /** Intent survives unavailable mappings; only confirmed successful delivery clears it. */
@@ -1651,12 +1678,49 @@ export const socialActivity = pgTable('social_activity', {
 export const socialReactions = pgTable('social_reactions', {
   userId: uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
   targetKind: text('target_kind').notNull(), targetId: uuid('target_id').notNull(), emoji:text('emoji').notNull(),updatedAt:updatedAt(),
-},t=>[primaryKey({columns:[t.userId,t.targetKind,t.targetId]}),check('social_reaction_kind',sql`${t.targetKind} in ('work','activity')`),check('social_reaction_emoji',sql`${t.emoji} in ('❤️','😂','😮','😢','🔥')`)]);
+}, t => [
+  primaryKey({ columns: [t.userId, t.targetKind, t.targetId] }),
+  index('social_reactions_target_idx').on(t.targetKind, t.targetId),
+  check('social_reaction_kind', sql`${t.targetKind} in ('work','activity','word')`),
+  check('social_reaction_emoji', sql`${t.emoji} in ('❤️','😂','😮','😢','🔥')`),
+]);
+
+/** One conversation per title. Answers share their parent's place. A review uses the title's existing rating. */
+export const socialWords = pgTable('social_words', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  workId: uuid('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<'comment' | 'review'>().notNull(),
+  parentId: uuid('parent_id').references((): AnyPgColumn => socialWords.id, { onDelete: 'cascade' }),
+  /** The exact episode, track or recording. Keep the marker if it disappears. Clearing it would move spoilers to the start. */
+  placeId: uuid('place_id'),
+  /** Whole seconds, pages or minutes played in that place. */
+  at: integer('at'),
+  finished: boolean('finished').notNull().default(false),
+  body: text('body'),
+  createdAt: createdAt(),
+  editedAt: timestamp('edited_at', { withTimezone: true }),
+}, t => [
+  uniqueIndex('social_words_review_unique').on(t.userId, t.workId).where(sql`${t.kind} = 'review'`),
+  index('social_words_work_idx').on(t.workId, t.kind, t.createdAt, t.id).where(sql`${t.parentId} is null`),
+  index('social_words_user_idx').on(t.userId, t.createdAt, t.id).where(sql`${t.parentId} is null`),
+  index('social_words_parent_idx').on(t.parentId, t.createdAt, t.id).where(sql`${t.parentId} is not null`),
+  check('social_words_kind', sql`${t.kind} in ('comment','review')`),
+  // A root can hold stars alone, or just the place and access rules for surviving answers.
+  check('social_words_body', sql`case when ${t.body} is null then ${t.parentId} is null
+    else char_length(${t.body}) between 1 and 2000 and btrim(${t.body}) <> '' end`),
+  check('social_words_at', sql`${t.at} >= 0 and not ${t.finished} or ${t.at} is null`),
+  check('social_words_reply', sql`${t.parentId} is null or ${t.kind} = 'comment' and ${t.parentId} <> ${t.id}`),
+  check('social_words_whole', sql`(${t.kind} = 'comment' and ${t.parentId} is null)
+    or (${t.placeId} is null and ${t.at} is null and not ${t.finished})`),
+]);
+
 export const socialRecommendations = pgTable('social_recommendations', {
   id:uuid('id').primaryKey().defaultRandom(), senderId:uuid('sender_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
   recipientId:uuid('recipient_id').notNull().references(()=>users.id,{onDelete:'cascade'}),workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),
-  state:text('state').notNull().default('pending'),createdAt:createdAt(),updatedAt:updatedAt(),
-},t=>[uniqueIndex('social_recommendation_pending_unique').on(t.senderId,t.recipientId,t.workId).where(sql`${t.state}='pending'`),check('social_recommendation_state',sql`${t.state} in ('pending','saved','dismissed')`)]);
+  state:text('state').notNull().default('pending'),/** What they say about it, for the one who gets it. */ note:text('note'),createdAt:createdAt(),updatedAt:updatedAt(),
+},t=>[uniqueIndex('social_recommendation_pending_unique').on(t.senderId,t.recipientId,t.workId).where(sql`${t.state}='pending'`),check('social_recommendation_state',sql`${t.state} in ('pending','saved','dismissed')`),
+  check('social_recommendation_note',sql`char_length(${t.note}) between 1 and 200`)]);
 export const socialCheckins = pgTable('social_checkins',{
   id:uuid('id').primaryKey().defaultRandom(),userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
   workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),state:text('state').notNull().default('active'),
@@ -1820,6 +1884,8 @@ export const syncedMessages = pgTable('synced_messages', {
   number: bigint('number', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
   roomId: uuid('room_id').notNull(),
   senderId: uuid('sender_id').references(() => users.id, { onDelete: 'set null' }),
+  /** Said in the party of a shared link, whose id is the room then. These are deleted once the link is over. */
+  viewerId: uuid('viewer_id').references((): AnyPgColumn => shareViewers.id, { onDelete: 'cascade' }),
   kind: text('kind').$type<'message' | 'reaction'>().notNull(),
   body: text('body').notNull(),
   target: bigint('target', { mode: 'number' }).references((): AnyPgColumn => syncedMessages.number, { onDelete: 'set null' }),
@@ -1832,6 +1898,7 @@ export const syncedMessages = pgTable('synced_messages', {
 }, t => [
   index('synced_messages_room_idx').on(t.roomId, t.number),
   index('synced_messages_sender_idx').on(t.senderId),
+  index('synced_messages_viewer_idx').on(t.viewerId).where(sql`${t.viewerId} is not null`),
   index('synced_messages_target_idx').on(t.target).where(sql`${t.target} is not null`),
   check('synced_messages_kind_check', sql`${t.kind} in ('message','reaction')`),
 ]);
@@ -1970,7 +2037,7 @@ export const mediaPlans = pgTable('media_plans',{
  /** Whose picture its ticket has, or its color. */
  look:text('look'),note:text('note'),
  /** What whoever comes may do. */
- lets:jsonb('lets').$type<{bring:boolean;suggest:boolean;control:boolean}>().notNull().default({bring:false,suggest:false,control:false}),
+ lets:jsonb('lets').$type<Pick<import('#lib/planning/parties.js').PartyLets,'bring'|'suggest'|'control'>&Partial<import('#lib/planning/parties.js').PartyRules>>().notNull().default({bring:false,suggest:false,control:false}),
  /** Minutes before it that everyone is reminded. */
  remind:integer('remind').notNull().default(15),
  /** By title, who would like to have it on too. */
@@ -2024,6 +2091,8 @@ export const shareViewers = pgTable('share_viewers',{
  /** Who opened it, as far as they say so. Someone signed in to this Coast is known by their account. */
  userId:uuid('user_id').references(()=>users.id,{onDelete:'set null'}),name:text('name'),picture:text('picture'),
  comingAt:timestamp('coming_at',{withTimezone:true}),hereAt:timestamp('here_at',{withTimezone:true}),
+ /** The host took them out of the party, for good. */
+ removedAt:timestamp('removed_at',{withTimezone:true}),
  /** What they thought of it, sent once. */
  stars:real('stars'),felt:text('felt'),words:text('words'),answeredAt:timestamp('answered_at',{withTimezone:true}),
 },t=>[index('share_viewers_active_idx').on(t.lastSeenAt),uniqueIndex('share_viewers_fingerprint_idx').on(t.shareId,t.fingerprint)]);
@@ -2120,6 +2189,16 @@ export const userTasteScores=pgTable('user_taste_scores',{
  score:real('score'),confidence:real('confidence').notNull(),revision:text('revision').notNull(),
  breakdown:jsonb('breakdown').$type<ReturnType<typeof import('#lib/social/taste-profile.js').scoreTaste>>().notNull(),updatedAt:updatedAt(),
 },t=>[primaryKey({columns:[t.userId,t.workId]}),index('user_taste_scores_rank_idx').on(t.userId,t.score,t.workId)]);
+
+/** What someone says about their own taste: love, like, dislike or hate for a genre, a theme, a studio or a person. Only they see it. */
+export const tasteStatements=pgTable('taste_statements',{
+ userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),trait:text('trait').notNull(),name:text('name').notNull(),
+ how:smallint('how').notNull(),/** Their ratings say otherwise, they were asked, and it is still true. */sure:boolean('sure').notNull().default(false),updatedAt:updatedAt(),
+},t=>[primaryKey({columns:[t.userId,t.trait]}),check('taste_statements_how',sql`${t.how} in (-2,-1,1,2)`)]);
+/** Titles someone does not want suggested. It says nothing about their taste. */
+export const notInterested=pgTable('not_interested',{
+ userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),createdAt:createdAt(),
+},t=>[primaryKey({columns:[t.userId,t.workId]}),index('not_interested_work_idx').on(t.workId)]);
 
 export const serverStreamScans=pgTable('server_stream_scans',{
  instanceId:uuid('instance_id').primaryKey().references(()=>providerInstances.id,{onDelete:'cascade'}),

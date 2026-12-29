@@ -2,9 +2,9 @@
   The search of an app, on the left of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for.
   Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it.
   What is found splits off below it.
-  Away from where you started, a way back splits off on its left, like that of a `Fold`. Open, this takes that in too.
+  Away from where you started, a way back splits off on its left. Open, this takes that in too.
   What stands `aside` is about the page, like a `Segmented` with the ways to see it. Open, this takes all of that in and has its place.
-  What stands before it, like a `Fold`, is one group with it: open it takes that in, and that can open over it.
+  What stands before it is one group with it: open it takes that in.
   It decides nothing: what is found, and what the keys do, is up to the page.
 -->
 <script lang="ts" generics="T extends object">
@@ -19,7 +19,7 @@
   import { resized } from '../materials/resized';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
-  let { open, label, about, said, query, hint, icon, path = [], list, view, active, small = false, room, foot = false, before, away = 'left', onreturn, aside, tools, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
+  let { open, label, about, said, query, hint, icon, path = [], list, view, active, small = false, room, foot = false, before, away = 'left', onreturn, aside, tools, start, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
     open: boolean;
     /** What it does, for a screen reader. */
     label: string;
@@ -58,8 +58,6 @@
     tools?: Snippet;
     /** What stands before it, on its left. Hears whether this takes it in, open or small, and the glass that does. */
     start?: Snippet<[taken: boolean, glass: HTMLElement | undefined]>;
-    /** That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. */
-    over?: boolean;
     input?: HTMLInputElement;
     /** The button it is at rest, to hand the keys back to. */
     element?: HTMLElement;
@@ -119,7 +117,7 @@
   {#if onreturn}<div class="away" bind:offsetWidth={lead} {@attach share('--apart', () => returns)}><div class="back"><Button bare icon="left" points={link.still ? 'left' : away} label={before ? `Back to ${before}` : 'Back'} connected={!returns} from={glass} onclick={onreturn} /></div></div>{/if}
   {#if aside}<div class="aside" {@attach follow('--broad', () => broad, 'push')}><div class="stands" bind:offsetWidth={broad}>{@render aside(open, glass)}</div></div>{/if}
   {#if start}<div class="start" bind:offsetWidth={lead}><div class="lead">{@render start(takes, glass)}</div></div>{/if}
-  <div class="bar"><Surface material="glass" size="panel" shape="pill" nest holds connected={over} {label} expanded={open} bind:element={glass} onclick={() => (open ? input?.focus() : onopen())}>
+  <div class="bar"><Surface material="glass" size="panel" shape="pill" nest holds {label} expanded={open} bind:element={glass} onclick={() => (open ? input?.focus() : onopen())}>
     <div class="in" {@attach share('--line', () => !tiny)} {@attach share('--open', () => open)} {@attach follow('--given', () => (given === undefined ? undefined : given - lead), 'push')} {@attach follow('--hug', () => hug, 'push')} {@attach follow('--more', () => (path.length ? taken : 0), 'push')} {@attach follow('--ends', () => ends || undefined, 'push')}>
       <div class="write" inert={!open} {@attach focus(() => !tiny)} {@attach share('--picked', () => path.length > 0, 'push')}>
         <Swap id={path.map((step) => step.id).join(' ') || 'none'} what={path} fit>{#snippet children(path, now)}<div class="steps" {@attach now && path.length > 0 && measure}>{#each path.slice(-most) as step (step.id)}<span class="step"><Surface material="glass" shape="round" fit label="Back from {step.name}" onclick={() => { onback(); input?.focus(); }}><Text lines={1}>{step.name}</Text></Surface></span>{/each}</div>{/snippet}</Swap>

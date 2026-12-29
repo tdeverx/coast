@@ -3,8 +3,11 @@ import {and, eq, inArray, ne, sql} from 'drizzle-orm';
 import {categoryEnabled} from '#lib/experimental.js';
 import {progressExperimentSchema,progressExperimentTabs,profileProgressExperimentTabs, type ProgressExperimentContent} from '#lib/progress-experiment.js';
 import {progressOptionsSchema} from '#lib/progress.js';
+import {heardAlone} from '#lib/audiobooks/access.server.js';
+import {audiobookCards} from '#lib/audiobooks/query.server.js';
 import {workCards} from '#lib/collection/query.server.js';
 import {getFeatureConfig} from '../features';
+import {homeLimit} from '../auth/home-limits.server';
 import {getDb} from '../db';
 import * as s from '../db/schema';
 import {listCandidateIds,savedProgressPresence} from './lists';
@@ -20,20 +23,20 @@ import {profileProgressPresence,screenProgressHistoryIds} from './profile';
 import {progressOrder} from './progress-order';
 import {pausedProgressPage,pausedProgressPresent} from './paused-progress';
 
-type ReadOptions={preview?:boolean;signal?:AbortSignal;viewerId?:string;segments?:'overview'|'profile'};
+type ReadOptions={preview?:boolean;signal?:AbortSignal;viewerId?:string;segments?:'overview'|'profile';/** Audiobooks that are no book Coast knows too. Only new Coast has a page for those, and only their owner sees them. */heard?:boolean};
 
 /** Shared Progress row: select eligible IDs across enabled media before hydrating one page. */
-export async function progressExperimentData(userId:string, raw:unknown, {preview=false,signal,viewerId=userId,segments}:ReadOptions={}):Promise<ProgressExperimentContent> {
-  return withReadCancellation(signal,()=>progressExperimentRead(userId,raw,{preview,signal,viewerId,segments}));
+export async function progressExperimentData(userId:string, raw:unknown, {preview=false,signal,viewerId=userId,segments,heard=false}:ReadOptions={}):Promise<ProgressExperimentContent> {
+  return withReadCancellation(signal,()=>progressExperimentRead(userId,raw,{preview,signal,viewerId,segments,heard:heard&&userId===viewerId}));
 }
-async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,viewerId,segments}:ReadOptions&{preview:boolean;viewerId:string}):Promise<ProgressExperimentContent>{
+async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,viewerId,segments,heard}:ReadOptions&{preview:boolean;viewerId:string}):Promise<ProgressExperimentContent>{
   signal?.throwIfAborted();
   const requested=v.parse(progressExperimentSchema,raw);
   if(!segments&&requested.view==='paused')return {...requested,...await pausedProgressPage(userId,viewerId,requested,preview,signal)};
   const config=await getFeatureConfig(viewerId);
   signal?.throwIfAborted();
   const planning=segments?createScreenProgressPlanning(userId,viewerId,true):undefined;
-  const availableViews=segments?await progressExperimentPresence(userId,viewerId,requested.category,config,planning!,segments):undefined;
+  const availableViews=segments?await progressExperimentPresence(userId,viewerId,requested.category,config,planning!,segments,heard):undefined;
   signal?.throwIfAborted();
   const options=availableViews?.length&&!availableViews.includes(requested.view)
     ? {...requested,view:availableViews[0],kind:'all' as const,scope:'all' as const,page:1}
@@ -56,7 +59,8 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
   const candidates=saved?await listCandidateIds(userId,{view:options.view,category:options.category??'all',filter:'to-watch',scope:options.scope,kind:options.kind},viewerId)
     : [...new Set([...(screen?.allIds??[]),...screenHistory,...games,...reading])];
   signal?.throwIfAborted();
-  if(!candidates.length)return {...options,...segmentSummary,items:[],total:0,page:1,pages:1};
+  const alone=heard&&options.view==='continue'&&wants('reading')&&options.kind!=='comic'&&categoryEnabled(config,'book')?heardAlone(userId):undefined;
+  if(!candidates.length&&!alone)return {...options,...segmentSummary,items:[],total:0,page:1,pages:1};
   const section=saved?options.view==='favourites'?'favourites':'collection':'progress';
   // The answer is the same for every title of a category, so ask once per category instead of once per title.
   const sharedCategory=(shared:string)=>sql`${s.works.category}=any(array(select category from unnest(array['screen','music','game','book','comic']) category
@@ -69,17 +73,18 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
     options.view==='next'?sharedCategory('collection'):undefined,
     options.kind==='all'?undefined:options.kind==='show'?inArray(s.works.kind,['show','season','episode']):eq(s.works.kind,options.kind),
     options.scope==='available'?hasPermittedWorkSource(viewerId,options.category):undefined,
+    await homeLimit(viewerId,sql`${s.works.id}`),
   );
-  const [count]=await getDb().select({total:sql<number>`count(*)::int`}).from(s.works)
-    .leftJoin(s.media,eq(s.media.id,s.works.id)).where(where);
+  const found=sql`(select ${s.works.id} as id,null::timestamptz as heard_at from ${s.works} left join ${s.media} on ${s.media.id}=${s.works.id} where ${where}${alone?sql` union all ${alone}`:sql``}) found`;
+  const [count]=await getDb().select({total:sql<number>`count(*)::int`}).from(found);
   signal?.throwIfAborted();
   const pageSize=preview?ROW_BATCH_SIZE:PAGE_SIZE;
   const {page,pages}=pagination(count.total,options.page,pageSize);
   if(!count.total)return {...options,...segmentSummary,items:[],total:0,page,pages};
   // Row previews consume twenty cards; expanded pages retain the shared sixty-card boundary.
-  const visible=await getDb().select({id:s.works.id}).from(s.works)
-    .leftJoin(s.media,eq(s.media.id,s.works.id)).where(where)
-    .orderBy(progressOrder(options.order,userId,sql`${s.works.id}`)??(saved
+  const visible=await getDb().select({id:sql<string>`found.id`}).from(found)
+    .leftJoin(s.works,eq(s.works.id,sql`found.id`))
+    .orderBy(progressOrder(options.order,userId,sql`found.id`)??(saved
       ? sql`(select t.updated_at from tracking_state t where t.user_id=${userId} and t.media_id=${s.works.id}) desc nulls last`
       : sql`greatest(
         case ${s.works.category}
@@ -88,17 +93,25 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
           when 'game' then ${gameProgressRecency(userId,sql`${s.works.id}`,options.view)}
           else ${readingProgressRecency(userId,sql`${s.works.id}`,options.view)}
         end,
-        ${options.view==='next'?sql`(select n.created_at from up_next n where n.user_id=${userId} and n.media_id=${s.works.id})`:sql`null::timestamptz`}
-      ) desc nulls last`),s.works.id).limit(pageSize).offset((page-1)*pageSize);
+        ${options.view==='next'?sql`(select n.created_at from up_next n where n.user_id=${userId} and n.media_id=${s.works.id})`:sql`null::timestamptz`},found.heard_at
+      ) desc nulls last`),sql`found.id`).limit(pageSize).offset((page-1)*pageSize);
   signal?.throwIfAborted();
   const presentation = options.view==='continue' || options.view==='next' ? options.view : options.view==='dropped' ? undefined : 'saved';
   const visibleIds=visible.map(row=>row.id);
-  // With only what can be played asked for, all of it can.
   const [cards,playable]=await Promise.all([workCards(userId,viewerId,visibleIds,!saved,presentation),
-    options.scope==='available'?new Set(visibleIds):permittedWorkSources(viewerId,visibleIds,options.category)]);
-  let items=cards;
+    options.scope==='available'||options.category==='reading'?undefined:permittedWorkSources(viewerId,visibleIds,options.category)]);
+  // What is no book Coast knows has a card of its own.
+  const byId=new Map(cards.map(card=>[('workId' in card?card.workId:undefined)??card.id,card]));
+  const audio=alone?await audiobookCards(userId,visibleIds.filter(id=>!byId.has(id))):[];
+  for(const card of audio)byId.set(card.id,card);
+  let items=audio.length?visibleIds.flatMap(id=>byId.get(id)??[]):cards;
   signal?.throwIfAborted();
-  const readingIds=items.filter(item=>item.kind==='book'||item.kind==='comic').map(item=>item.id);
+  const readingIds:string[]=[];
+  for(const item of items){
+    // readingCards already separates access to the file from access to a recording.
+    if(item.kind==='book'||item.kind==='comic')readingIds.push(item.id);
+    else item.available=playable?.has(('workId' in item?item.workId:undefined)??item.id)??true;
+  }
   if(readingIds.length){
     // Use verified, already-saved containers for this page; never fetch a provider per card.
     const groups=await getDb().selectDistinctOn([s.readingGroupMembers.workId],{workId:s.readingGroupMembers.workId,id:s.readingGroups.id,title:s.readingGroups.title})
@@ -112,7 +125,6 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
       return group?{...item,captionSubtitle:group.title,captionSubtitleHref:`/media/reading-collection/${group.id}`}:item;
     });
   }
-  for(const item of items)item.available=playable.has(('workId' in item?item.workId:undefined)??item.id);
   if(screen||history){
     const screenItems=items.filter((item):item is import('#lib/ui/types.js').MediaView=>!('href' in item));
     decorateProgressCards(screenItems,screen?.sequenceById??new Map(),history?options.view:view);
@@ -124,13 +136,13 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
 
 async function progressExperimentPresence(
   userId:string,viewerId:string,category:ProgressExperimentContent['category'],config:Awaited<ReturnType<typeof getFeatureConfig>>,
-  planning:ReturnType<typeof createScreenProgressPlanning>,segments:'overview'|'profile',
+  planning:ReturnType<typeof createScreenProgressPlanning>,segments:'overview'|'profile',heard=false,
 ):Promise<NonNullable<ProgressExperimentContent['availableViews']>> {
   const screen=(!category||category==='screen')&&categoryEnabled(config,'screen');
   const [continuing,next,other,paused,history,saved]=await Promise.all([
     screen?screenProgressPresent(userId,viewerId,'watching',planning):false,
     screen?screenProgressPresent(userId,viewerId,'up-next',planning,true):false,
-    nonScreenProgressPresence(userId,viewerId,category,config,segments==='profile'),
+    nonScreenProgressPresence(userId,viewerId,category,config,segments==='profile',heard),
     pausedProgressPresent(userId,viewerId,category),
     screen&&segments==='profile'?profileProgressPresence(userId,viewerId):undefined,
     savedProgressPresence(userId,viewerId,category??'all',config,segments==='overview'),

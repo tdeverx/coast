@@ -6,6 +6,9 @@ import { badges, badgesOf, hereOf, kinds, standard, type BadgeId } from '../src/
 import { asked, hrefOf, keyOf, named, ordersOf, partOf, partsOf, pathOf, typeOf, viewOf, viewsOf } from '../src/next/progress/views';
 import { factsOf, shownOf } from '../src/next/titles';
 import type { MediaView } from '../src/lib/ui/types';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 const now = new Date(2026, 5, 1), says = (facts: Parameters<typeof badgesOf>[0]) => badgesOf(facts, now).map(({ label }) => label);
 const view = (more: Partial<MediaView>): MediaView => ({ id: 'a', kind: 'movie', title: 'A film', available: true, progress: 0, duration: 0, watched: false, playCount: 0, watchlist: false, favourite: false, collected: false, dropped: false, rating: null, ...more });
@@ -53,6 +56,7 @@ test('several badges are kept per corner in their order, and nothing else', () =
 });
 test('the progress row has the five parts, named as the server names them', () => {
   expect(viewsOf(false)).toEqual(['continue', 'next', 'paused', 'later', 'favourites']);
+  expect(viewsOf(false, 'all', false)).toEqual(['continue', 'next', 'paused']);
   expect(asked('later')).toBe('watchlist');
   expect(viewOf('watchlist')).toBe('later');
   expect(partsOf(viewsOf(false), ['continue', 'later'], 'paused').filter(({ disabled }) => !disabled).map(({ value }) => value)).toEqual(['continue', 'paused', 'later']);
@@ -74,7 +78,7 @@ test('an episode in the progress row is named by its series', () => {
 
 test('the page behind the progress row asks for the part it is on, and a link from the classic interface finds its own', () => {
   const filter = { type: 'series', here: true } as const;
-  expect(pathOf('later', filter, { page: '2', order: 'left' })).toBe('progress/experiment?kind=show&category=screen&view=watchlist&scope=available&page=2&order=left');
+  expect(pathOf('later', filter, { page: '2', order: 'left' })).toBe('progress/experiment?kind=show&category=screen&view=watchlist&scope=available&heard=true&page=2&order=left');
   expect(partOf(`${keyOf('paused', filter)} title`)).toBe('paused');
   expect(['all', 'movie', 'show', 'book'].map(typeOf)).toEqual(['all', 'film', 'series', 'book']);
   expect(['watching', 'up-next', 'next', 'watchlist', 'favourites'].map(named)).toEqual(['continue', 'next', 'next', 'later', 'favourites']);

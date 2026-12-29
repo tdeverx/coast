@@ -7,12 +7,13 @@
   import { homes } from './homes.svelte';
   import { isPin } from './living';
   import { safe } from './safety.svelte';
+  import { written } from 'coastal/plain';
   let { id, user, onback }: { id: string; user: { id: string }; /** It is answered, or no longer there. */ onback: () => void } = $props();
   const asked = $derived(homes.asked.find((one) => one.id === id)), invited = $derived(homes.invited.find((one) => one.id === id));
   let about = $state.raw<HomeInvitation>(), failed = $state(''), pin = $state('');
   const look = async () => { failed = ''; try { about = await homes.invitation(id); } catch (cause) { failed = message(cause); } };
   onMount(() => untrack(() => { if (!invited) return; void safe.read(user.id); void look(); }));
-  const day = (at: string) => new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(at));
+  const day = (at: string) => written(new Date(at), { weekday: 'long', day: 'numeric', month: 'long' });
   const busy = $derived(homes.doing === id || safe.busy === id), good = $derived(!!about && !about.why && (!pin || isPin(pin)));
 </script>
 

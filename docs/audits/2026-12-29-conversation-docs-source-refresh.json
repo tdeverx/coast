@@ -1,0 +1,19 @@
+{
+  "epoch": "conversation-docs-2026-12-29",
+  "baseline": "92f805d180f52ff047bca5754444da23d592dbdc",
+  "blanketAcceptance": false,
+  "review": [
+    "Record who may edit and erase words, what happens to replies and ratings, and how reply notifications respect access.",
+    "Clarify that a closed profile is read-only and that only the owner sees the Friends row. The audit register only appends this record."
+  ],
+  "files": {
+    "docs/social.md": {
+      "previous": "4db49e6d41b81fe86e077eb1213ab6cafe77f4e91e1a21aa5af50aede805270d",
+      "current": "548a1e325cb07384ffa8cfe03513a6a399f9ffc4b0252a8ee394c91d7d9bd44a"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "91d226f8acc471617c1fa94789d537e6469c518c40961fbef1449e8649c387e6",
+      "current": "4b75d452b3869b8ef359eb09da70f9b9e13456cd761608fd1911a7ba924fdbf8"
+    }
+  }
+}

@@ -6,6 +6,9 @@ import { find, flat, lacks, made, put, take } from '../src/lib/automations/steps
 import type Automations from '../src/next/automations/Automations.svelte';
 import type Mine from '../src/next/automations/Mine.svelte';
 import { changed, choicesOf, days, earned, few, fits, fixed, forAdmins, goes, halfway, halted, laid, lineOf, others, said, standsAt, stateOf, takes, type One, was, watchedLine, when, why } from '../src/next/automations/words';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 // What whoever mounts them hands over. Checked with the types.
 const mounted: [ComponentProps<typeof Automations>, ComponentProps<typeof Mine>] = [{ path: ['queue'], onpath: () => {} }, {}];

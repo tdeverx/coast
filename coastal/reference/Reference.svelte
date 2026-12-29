@@ -76,7 +76,7 @@
     </Search>
   {/snippet}</Dock>
 {/snippet}
-{#snippet blur()}<Edge at="right" shade shown={reference.open} />{/snippet}
+{#snippet blur()}<!-- Dots go on under the side, as on any canvas. --><Edge at="right" shade shown={reference.open && !(reference.at?.knobs && !reference.reading && reference.ground.on === 'dots')} />{/snippet}
 {#snippet hub()}
   <Side label="Reference" open={reference.open} onclose={small ? () => (reference.open = false) : undefined} {page} {deeper} back={reference.folder || reference.panel === 'options' ? reference.out : undefined} preview={reference.panel === 'options' && !reference.folder ? reference.beside?.preview : undefined}>
     <Folders {reference} />

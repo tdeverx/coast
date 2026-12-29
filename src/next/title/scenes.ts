@@ -11,12 +11,12 @@ export type { Scene };
 export type Moment = 'new' | 'halfway' | 'seen';
 export const momentOf = ({ watched, left }: Pick<Facts, 'watched' | 'left'>): Moment => (watched ? 'seen' : left ? 'halfway' : 'new');
 
-export type Row = 'friends' | 'cast' | 'trailers' | 'set' | 'about';
+export type Row = 'friends' | 'cast' | 'media' | 'set' | 'about';
 /** What stands under each other. First what helps you choose, then who that was again, and at last what others made of it. */
 export const rowsOf: Record<Moment, Row[]> = {
-  new: ['trailers', 'cast', 'friends', 'set', 'about'],
-  halfway: ['cast', 'friends', 'set', 'trailers', 'about'],
-  seen: ['friends', 'cast', 'trailers', 'set', 'about'],
+  new: ['media', 'cast', 'friends', 'set', 'about'],
+  halfway: ['cast', 'friends', 'set', 'media', 'about'],
+  seen: ['friends', 'cast', 'media', 'set', 'about'],
 };
 
 /** Which scene a second is in. */

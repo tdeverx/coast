@@ -28,6 +28,6 @@
 {#each parts as { id, name, alone, entries, near, there, art } (id)}
   {#snippet says()}<Cutout large text={name} {art} />{/snippet}
   {#snippet end()}<Text quiet counts>{takes(entries)}</Text>{/snippet}
-  <Section title={alone ? 'All of it' : name} says={alone ? undefined : says} {end} steps size="large" instead={!entries.length ? nothing : shelf.cards.has(near) || there.length ? undefined : waiting}
+  <Section title={alone ? 'All of it' : name} says={alone ? undefined : says} {end} size="large" instead={!entries.length ? nothing : shelf.cards.has(near) || there.length ? undefined : waiting}
     onnear={() => { seen = { ...seen, [id]: true }; }} onend={near.length < entries.length && shelf.cards.has(near) ? () => { shown = { ...shown, [id]: near.length + PART }; } : undefined}>{#each there as { id, item } (id)}<Title title={shownOf(item)} large {known} />{/each}</Section>
 {/each}

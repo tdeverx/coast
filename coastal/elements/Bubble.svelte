@@ -15,8 +15,10 @@
   import type { ChatLine, Reaction, Who } from './chat';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { line, you, at = 'left', connected, reactions, onreact, onremove, onjoin, onclick }: {
+  let { line, lines, you, at = 'left', connected, reactions, onreact, onreply, onedit, onremove, onjoin, onclick }: {
     line: ChatLine;
+    /** On a card only, as many lines as fit. Pressing it opens the full message. */
+    lines?: 2 | 3;
     /** You, for the picture beside what you said. */
     you?: Who;
     /** The side the pictures stand at, which is the one the chat stands at. */
@@ -27,6 +29,10 @@
     reactions?: Reaction[];
     /** One of those is pressed. */
     onreact?: (sign: string) => void;
+    /** Offers Reply alongside the reactions. The conversation chooses the line for Write. */
+    onreply?: () => void;
+    /** Offers Edit for a line its author can change. */
+    onedit?: () => void;
     /** Takes it away for good. It stands left of the reactions, for a line that `removes`. The app asks whether they are sure. */
     onremove?: () => void;
     /** It has flowed back, and is out of sight. */
@@ -46,7 +52,26 @@
 
 {#snippet head()}{#if who}<Avatar name={who.name} art={who.art} />{/if}{/snippet}
 {#snippet answers()}<span class="signs" {@attach taken}><Swap id={count && !reactions ? [felt.signs.join(''), count, ...heads.map(({ name }) => name)].join() : 'none'} what={{ felt: count && !reactions ? felt : undefined }} fit>{#snippet children({ felt: what })}{#if what}<span class="felt"><Surface shape="round" size="small" nest="tight" fit>{#each what.signs as sign, i (i)}<Text role="small">{sign}</Text>{/each}{#if what.heads.length}<Heads small faces={what.heads} />{/if}{#if what.count}<Text role="small" counts>{what.count}</Text>{/if}</Surface></span>{/if}{/snippet}</Swap></span>{/snippet}
-{#snippet says()}<Swap id={reactions ? 'pick' : line.writing ? 'dots' : 'words'} what={{ line, reactions }} fit>{#snippet children({ line: what, reactions: all })}{#if all}<span class="pick" role="group" aria-label="React to this">{#if what.removes && onremove}<Button bare icon="trash" tinted danger label="Delete this message" onclick={onremove} />{/if}{#each all as { sign, label } (sign)}<Button bare material="none" {sign} {label} onclick={() => onreact?.(sign)} />{/each}</span>{:else if what.writing}<span class="dots"><Shimmer on><Text role="title">•••</Text></Shimmer></span>{:else}<span class="words"><Text>{what.text}</Text></span>{/if}{/snippet}</Swap>{/snippet}
+{#snippet says()}
+  <Swap id={reactions ? 'pick' : line.writing ? 'dots' : 'words'} what={{ line, reactions }} fit>
+    {#snippet children({ line: what, reactions: all })}
+      {#if all}
+        <span class="pick" role="group" aria-label="React to this">
+          {#if onreply}<Button bare icon="chat" label="Reply" onclick={onreply} />{/if}
+          {#if onedit}<Button bare icon="pencil" label="Edit" onclick={onedit} />{/if}
+          {#if what.removes && onremove}<Button bare icon="trash" tinted danger label="Delete this message" onclick={onremove} />{/if}
+          <span class="feel">
+            {#each all as { sign, label } (sign)}<Button bare material="none" {sign} {label} onclick={() => onreact?.(sign)} />{/each}
+          </span>
+        </span>
+      {:else if what.writing}
+        <span class="dots"><Shimmer on><Text role="title">•••</Text></Shimmer></span>
+      {:else}
+        <span class="words"><Text {lines}>{what.text}</Text></span>
+      {/if}
+    {/snippet}
+  </Swap>
+{/snippet}
 
 <Surface material="glass" nest fit tinted={!line.from} holds {label} busy={line.writing} {connected} expanded={line.writing ? undefined : !!reactions} {onjoin} {onclick}>
   <span class="all" class:headed={!!who} data-at={at} data-ends>
@@ -58,7 +83,9 @@
 
 <style>
   /* As large as fits in the glass as it is, so that it only gets wider. Each reaches half a gap past its own place, so the first and the last do too. */
-  .pick { --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); display: flex; margin-block: calc(-1 * var(--space-tight)); }
+  .pick { --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); margin-block: calc(-1 * var(--space-tight)); }
+  /* Keep the reactions together when the actions and reactions need two lines. */
+  .pick, .feel { display: flex; flex-wrap: wrap; }
   .all { display: flex; align-items: center; gap: var(--space-nest); min-width: 0; }
   /* It is there to be read, so all of the ink stays although it can be pressed. */
   .words, .felt { --share: 100%; }
@@ -66,7 +93,8 @@
   .all { --taken: 0px; --head: 0px; }
   /* A head stands nearer to its side than words do. */
   .headed { --head: calc(var(--outer-height) + var(--space-nest) - var(--outer-ink)); }
-  .words { display: block; max-width: calc(min(var(--width-page), var(--size-panel)) - 2 * var(--space-gap) - var(--head) - var(--taken)); overflow-wrap: anywhere; }
+  .words, .pick { max-width: calc(min(100cqi, var(--width-page), var(--size-panel)) - 2 * var(--space-gap) - var(--head) - var(--taken)); }
+  .words { display: block; overflow-wrap: anywhere; }
   /* As high as the words that come. */
   .dots { display: flex; align-items: center; font: var(--text-body); height: 1lh; }
   /* With nothing in it, it takes no room: what comes brings its own, and what the words kept at their end. */

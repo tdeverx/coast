@@ -1,26 +1,38 @@
 // Which page the hub is on, for the side and for the strip.
 import type { SidePage } from 'coastal';
+import { profilePath } from '#lib/profile/url.js';
 import { titleOf } from '../settings/yours/tabs';
 import { runningOf } from '../settings/backstage/running.svelte';
 import { personHref } from '../makers/makers';
+import { taste } from '../taste/taste.svelte';
 import { making } from '../lists/making.svelte';
+import { talkId } from '../together/model';
 import type { Hub } from './hub.svelte';
 
 /** What a page about requests is called. */
 function askedOf({ requests }: Hub, at: string) {
   const [what, id] = at.split(':'), mine = requests.mine?.find((one) => one.id === id), theirs = requests.waits?.people.flatMap((person) => person.requests).find((one) => one.id === id);
-  return { ask: 'How much?', pick: 'Pick seasons', change: 'Change', list: 'Your requests', one: mine?.item.title ?? 'Your request', people: 'Requests', answer: theirs?.item.title ?? 'Request', why: 'Say why' }[what!] ?? '';
+  return { ask: requests.only === id ? 'Request' : 'How much?', pick: requests.meant?.items ? 'Pick movies' : 'Pick seasons', change: 'Change', list: 'Your requests', one: mine?.item.title ?? 'Your request', people: 'Requests', answer: theirs?.item.title ?? 'Request', why: 'Say why' }[what!] ?? '';
 }
 
 export type HubPageOf = Pick<SidePage, 'id' | 'title' | 'href' | 'named' | 'art' | 'faces' | 'from'>;
 export function pageOf(hub: Hub): HubPageOf | undefined {
-  if (hub.friend) { const friend = hub.friends.of(hub.friend); return { id: `friends/${hub.friend}`, title: friend?.name ?? '', href: friend && `/profile/${encodeURIComponent(friend.name)}`, named: true }; }
+  if (hub.friend) { const friend = hub.friends.of(hub.friend); return { id: `friends/${hub.friend}`, title: friend?.name ?? '', href: friend && !friend.home ? profilePath(friend.name) : undefined, named: true }; }
   switch (hub.place) {
+    case 'top': return hub.editing && hub.may().social ? { id: 'top', title: 'The top of your page' } : undefined;
+    case 'talk': {
+      const topic = hub.topic;
+      if (!topic || !hub.may().social) return;
+      const title = { comments: 'Comments', write: 'Your review', review: 'Review' }[topic.view];
+      return { id: talkId(topic), title, href: topic.title.href };
+    }
     case 'party': { const party = hub.going.page(hub.at[0]!); return party && { id: `party/${party.room.id}`, title: 'Party', named: true, art: party.art, ...hub.going.rowOf(party.room.id) }; }
     case 'person': return hub.someone && { id: `person/${hub.someone.id}`, title: hub.someone.name, href: personHref(hub.someone.id), named: true };
     case 'list': return { id: 'list', title: making.id ? making.name : 'New list', href: making.id && `/lists?view=${making.id}`, named: !!making.id };
     case 'friends': return { id: 'friends', title: 'Friends' };
-    case 'requests': return { id: `requests/${hub.at.at(-1)}`, title: askedOf(hub, hub.at.at(-1)!) };
+    // The page that sends a request has the title's name on top.
+    case 'requests': { const at = hub.at.at(-1)!; return { id: `requests/${at}`, title: askedOf(hub, at), named: at.startsWith('pick:') || at === `ask:${hub.requests.only}` }; }
+    case 'taste': { const { about } = taste, at = hub.at.at(-1)!; return about && { id: `taste/${at}`, title: at.startsWith('less:') ? 'Less like this' : about.name, href: about.href }; }
     case 'planning': return { id: hub.planning.pageOf(hub.at), title: hub.planning.titleOf(hub.at), named: !hub.planning.asks(hub.at) };
     case 'activity': return { id: 'activity', title: 'Activity' };
     case 'backstage': { const at = hub.at.at(-1); return hub.feed ? { id: 'backstage/activity', title: 'Backstage activity' } : at ? { id: `backstage/${at}`, title: runningOf(hub).titleOf(at) } : { id: 'backstage', title: 'Backstage' }; }

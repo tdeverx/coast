@@ -1,0 +1,19 @@
+{
+  "epoch": "audiobook-reviews-2026-12-29",
+  "baseline": "9b75f5e5da9457476a221a797960d4c40e13a3a0",
+  "blanketAcceptance": false,
+  "review": [
+    "A completed linked recording grants access to the book’s review and replies, including after a restart. Keep all comments bound to their original recording or page.",
+    "Reproduced the sealed review after completion on 9b75f5e5. Check pre-completion reads and writes, the profile card, conversation, and independent show and album limits on PostgreSQL 19."
+  ],
+  "files": {
+    "docs/social.md": {
+      "previous": "548a1e325cb07384ffa8cfe03513a6a399f9ffc4b0252a8ee394c91d7d9bd44a",
+      "current": "0328fe90bc29b59abd5a2e74cdd5d014b05979362a73858a7a46d67e09f96097"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "77b171326e1344a76127d72424c0d560eebf0c8840229978c432684e924f2261",
+      "current": "545dd7ecb8ac5cfe6b18222544a96b2355e886d84068bb172c53f271d77cd248"
+    }
+  }
+}

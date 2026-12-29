@@ -24,7 +24,8 @@ Approved, for a watch party and nothing else. Stands round a wide [Card](Card.md
 <Stub day="Fri 25 Dec, 21:10" line="With Ana" art={film.wide} {faces} onclick={open}><Card shape="wide" caption="inside" name={film.name} art={film.wide} {menu} onclick={open} /></Stub>
 ```
 
-- `wide` is for the page of one party.
+- `wide` is for the page of one party. On a phone narrower than a panel it is as wide as the page, and the card gets smaller with it.
+- The ticket keeps room below the stub for the far end to drop when someone points at it. The row needs no extra padding.
 - `faces` are only the others. What someone saw alone gets no ticket.
 - `art` gives it its colour. Without it the paper is plain grey. There is no other colour to pick: a ticket always looks like what is on.
 - It is not glass: a row of tickets would be two pieces of it for each, and glass has no holes.

@@ -6,20 +6,23 @@ import { AppError } from '#lib/server/security/errors.js';
 import { workCards } from '#lib/collection/query.server.js';
 import type { MediaCardDisplay } from '#lib/ui/types.js';
 import { publicSharePath, viewerIdleSeconds } from './policy';
+import { finishing } from './finishing.server';
 import { assertShare } from './service.server';
 import type { ShareTarget } from './vrchat-profile';
 import { featureDenialMessage,getFeatureConfig } from '#lib/server/features.js';
 import { categoryEnabled } from '#lib/experimental.js';
 import type { MediaCategory } from '#lib/media/model.js';
 
+/** Also one that ran out while someone still watches, so that it can be taken back until they are done. */
 function activeLinks(db: ReturnType<typeof getSql>, ownerId: string) {
-  return db`s.owner_id=${ownerId} and s.revoked_at is null and s.expires_at>now()`;
+  return db`s.owner_id=${ownerId} and s.revoked_at is null and (s.expires_at>now() or exists(select 1 from share_viewers v where v.share_id=s.id and ${finishing(db)}))`;
 }
 
 export async function activeShareExpiry(actor: SessionUser | null) {
   const user = requireUser(actor), db = getSql();
   const [row] = await db<{ expires_at: Date | null }[]>`
-    select max(s.expires_at) as expires_at from playback_shares s where ${activeLinks(db, user.id)}
+    select max(greatest(s.expires_at,(select max(p.expires_at) from share_viewers v join playback_sessions p on p.id=v.playback_id
+      where s.expires_at<=now() and v.share_id=s.id and p.state<>'stopped'))) as expires_at from playback_shares s where ${activeLinks(db, user.id)}
   `;
   return row.expires_at?.toISOString() ?? null;
 }
@@ -27,9 +30,9 @@ export async function activeShareExpiry(actor: SessionUser | null) {
 export async function listActiveShares(actor: SessionUser | null) {
   const user = requireUser(actor), db = getSql();
   const rows = await db<{ id:string;workId:string;kind:'movie'|'episode'|'track'|'book'|'comic';category:MediaCategory;
-    target:ShareTarget;title:string;expiresAt:Date;viewers:number;canCopy:boolean;accessible:boolean;together:boolean;codec:string;startsAt:Date|null }[]>`
+    target:ShareTarget;title:string;expiresAt:Date;ended:boolean;viewers:number;canCopy:boolean;accessible:boolean;together:boolean;codec:string;startsAt:Date|null }[]>`
     select s.id,s.work_id as "workId",w.kind,w.category,s.target,s.together,s.video_codec as codec,
-      coalesce(m.title,mw.title,rw.title,'Shared item') as title,s.expires_at as "expiresAt",s.starts_at as "startsAt",
+      coalesce(m.title,mw.title,rw.title,'Shared item') as title,s.expires_at as "expiresAt",s.expires_at<=now() as ended,s.starts_at as "startsAt",
       s.encrypted_token is not null as "canCopy",
       c.status='connected' and c.account_generation=s.account_generation and i.enabled and exists(
         select 1 from availability a join provider_items pi on pi.id=a.provider_item_id
@@ -47,7 +50,7 @@ export async function listActiveShares(actor: SessionUser | null) {
     left join music_works mw on mw.id=s.work_id
     left join reading_works rw on rw.id=s.work_id
     where ${activeLinks(db, user.id)}
-    order by s.created_at desc,s.id desc limit 20
+    order by s.created_at desc,s.id desc limit 40
   `;
   if(!rows.length)return [];
   const [config,items]=await Promise.all([getFeatureConfig(user.id),workCards(user.id,user.id,[...new Set(rows.map(row=>row.workId))])]);
@@ -55,7 +58,8 @@ export async function listActiveShares(actor: SessionUser | null) {
     .map(card => [('workId' in card ? card.workId : undefined) ?? card.id, card]));
   return rows.map(({workId,kind,category,expiresAt,accessible,together,codec,canCopy,startsAt,...link}) => {
     const fallback: MediaCardDisplay = { id: workId, kind, title: link.title, href: null };
-    const unavailable=!config.features.sharing?featureDenialMessage(config.featureDenials.sharing)
+    const unavailable=link.ended?'This link has run out. Whoever is watching can finish.'
+      :!config.features.sharing?featureDenialMessage(config.featureDenials.sharing)
       :!categoryEnabled(config,category)?'This medium is disabled.'
       :!accessible?'The shared Jellyfin source is no longer accessible.'
       :together&&!config.features.parties?'This link requires Parties.'

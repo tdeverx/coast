@@ -1,0 +1,23 @@
+{
+  "epoch": "context-requests-2026-12-29",
+  "baseline": "4c45f6022ee30ee1290d5d78f303f4bb68b9449f",
+  "blanketAcceptance": false,
+  "review": [
+    "How much? only leads on to the page that asks, filled in; Automatic and New seasons are switches there",
+    "Pictures of the choices come from the season, its first episode or the collection, read with the query that was there"
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "33951e05e9367c160429b7fde2a1ca975d4ec6fbcf0abab55fe3b305d9154a89",
+      "current": "953e675bd6165f2ee4606ef614f2e260f75c839da78f1737a8d9a28121f3c1fd"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "ed9e3b078df5b8f7584485ee25b3612b0106aae083f02455861cd5e358636ce3",
+      "current": "ca1417d1b1fdd8c77e59efcef10149279308e7d93e0ea4e3a579fb2cb390c263"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "1ac2b5e62dcb7b6d416cf653b093ebfd1a8898b4fa178cc3509d6bb68a5ee3e4",
+      "current": "4a3256cd1aaa9da26009616d806444c8316a41a6b02eb587086d8e206f57e1f1"
+    }
+  }
+}

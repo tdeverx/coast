@@ -12,6 +12,6 @@ export function handSpeed() {
       return first && last && last.at > first.at ? ((last.to - first.to) / (last.at - first.at)) * 1000 : 0;
     },
     /** Let go: gives the speed it had, and forgets it. Nothing if nobody held it. */
-    letGo() { const had = trail.length ? this.speed() : undefined; trail = []; return had; },
+    letGo(now = performance.now()) { const had = trail.length ? this.speed(now) : undefined; trail = []; return had; },
   };
 }

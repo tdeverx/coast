@@ -28,7 +28,7 @@ const sides = (value: string) => { const parts = postcss.list.space(value); retu
 
 /** The shimmer is hidden from the glass, so nothing has to chase it, and the browser may run it on its own. Only on its tokens. */
 const unseen: Record<string, RegExp> = {
-  'animation': /^[\w-]+ var\(--motion-shimmer\) linear infinite$/,
+  'animation': /^[\w-]+ var\(--motion-shimmer\) (linear|steps\(60\)) infinite$/,
   'transition': /^opacity var\(--motion\)$/,
 };
 
@@ -53,6 +53,8 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     const says = (prop: string, value: RegExp) => rule.nodes.some((one) => one.type === 'decl' && one.prop === prop && value.test(one.value)), line = rule.source!.start!.line;
     if (/data-(tone|tinted|danger)/.test(rule.selector) && /var\(--(success|warning|info|danger)\)/.test(rule.toString())) add(line, `${rule.selector} picks the colour of a tone by hand, use var(--tone)`);
     if (says('position', /^absolute$/) && says('inset', /^0$/) && says('border', /^0$/) && says('cursor', /^pointer$/)) add(line, `${rule.selector} is what a whole piece is pressed by, put data-hit on it`);
+    if (!file.startsWith('tokens/') && says('background', /repeating-radial-gradient/)) add(line, `${rule.selector} draws the grooves of a record, put data-grooves on it`);
+    if (!/^tokens\/|elements\/Field\.svelte$/.test(file) && says('field-sizing', /^content$/)) add(line, `${rule.selector} is a line that grows with what is written, put data-line on it`);
   });
   root.walkDecls((decl): void => {
     const line = decl.source!.start!.line, { prop, value } = decl;
@@ -297,7 +299,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (/^(--soft|mask-image)$/.test(match[2]) && file.endsWith('materials/Soft.svelte')) continue;
       if (match[2] === '--soft' && file.endsWith('materials/Blurred.svelte')) continue;
       // Only the list knows how much room it keeps for what is not there.
-      if (/^--(before|after|whole|tall)$/.test(match[2]) && file.endsWith('layout/Lazy.svelte')) continue;
+      if (/^--own-(before|after|whole|tall)$/.test(match[2]) && file.endsWith('layout/Lazy.svelte')) continue;
       // Every icon has its own place in a circle, from `elements/centre.ts`.
       if (/^--(across|down)$/.test(match[2]) && file.endsWith('elements/Icon.svelte')) continue;
       add(match.index, 'no inline styles, use a token in the style block');

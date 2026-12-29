@@ -32,3 +32,5 @@ A `Hero` has one for its title. On its own it goes over a picture, in something 
 ```
 
 `part` cuts the black bars off, so the film fills its place without being stretched. Without it, or when it cannot be right, the whole video does. While `wait` is on it loads but does not start.
+
+A `Mirror` shows its film, not the video itself. A browser shows a video ahead of a page that is busy, and the glass over it then came after it at every cut.

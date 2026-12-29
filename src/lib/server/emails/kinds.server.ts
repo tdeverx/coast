@@ -6,7 +6,7 @@ import type { AdminArea, AdminAreas } from '#lib/auth/admin-areas.js';
 import { reaches } from '#lib/auth/admin-areas.js';
 import { rightOf, type RightValue } from '#lib/auth/rights.js';
 import { avatarForLetter } from '#lib/core/profile/avatar-letter.server.js';
-import { lasts } from '#lib/planning/parties.js';
+import { lasts, manySays } from '#lib/planning/parties.js';
 import { getDb } from '../db';
 import type { Message } from '../mail/pieces';
 import { causeOpenSql, notificationJobSql } from '../notifications';
@@ -51,11 +51,11 @@ async function partyOf(plan: string, reader: Reader) {
   const [party] = [...await rows<{ host: string; name: string | null; titles: string[]; pause: number; slots: string[]; startsAt: string; look: string | null; answer: string | null }>(sql`select p.user_id as host,p.name,p.titles,p.pause,p.slots,p.starts_at as "startsAt",p.look,g.answer
     from media_plans p left join media_plan_guests g on g.plan_id=p.id and g.user_id=${reader.id}::uuid where p.id=${plan}::uuid and p.state='scheduled' and p.titles<>'[]'::jsonb and (p.user_id=${reader.id}::uuid or g.user_id is not null)`)];
   if (!party) return undefined;
-  const [titles, guests] = [await titlesOf(reader, party.titles, [], ['top', 'ticket']), [...await rows<{ name: string; answer: string }>(sql`select u.username as name,g.answer from media_plan_guests g join users u on u.id=g.user_id where g.plan_id=${plan}::uuid and g.user_id<>${reader.id}::uuid and not u.disabled order by g.created_at,u.username`)]];
+  const [titles, guests] = [await titlesOf(reader, party.titles, [], ['top', 'ticket'], true), [...await rows<{ name: string; answer: string }>(sql`select u.username as name,g.answer from media_plan_guests g join users u on u.id=g.user_id where g.plan_id=${plan}::uuid and g.user_id<>${reader.id}::uuid and not u.disabled order by g.created_at,u.username`)]];
   const [first] = titles;
   // It's all or nothing: without the first title there is nothing to come for.
   if (!first) return undefined;
-  return { ...party, at: new Date(party.startsAt), guests, look: first.title, name: party.name ?? first.title.name, on: party.name ? (titles.length > 1 ? `${titles.length} movies` : first.title.name) : titles.length > 1 ? `And ${titles.length - 1} more` : undefined, long: long(lasts(titles.map(({ item }) => item), party.pause)) };
+  return { ...party, at: new Date(party.startsAt), guests, look: first.title, name: party.name ?? first.title.name, on: party.name ? (titles.length > 1 ? manySays(titles.map(({ item }) => item)) : first.title.name) : titles.length > 1 ? `And ${titles.length - 1} more` : undefined, long: long(lasts(titles.map(({ item }) => item), party.pause)) };
 }
 /** What still needs an admin, by the note there is of it. */
 const openTrouble = () => rows<{ key: string; title: string; body: string | null; at: string }>(sql`
@@ -75,7 +75,7 @@ async function waits(reader: Reader) {
   if (seesArea(reader, 'people')) all.push(...await rows<(typeof all)[number]>(sql`select 'ask:'||a.id as key,coalesce(nullif(u.settings#>>'{profile,displayName}',''),u.username) as who,a.right as what,a.created_at::text as at from access_asks a join users u on u.id=a.user_id and not u.disabled where a.settled_at is null
     union all select 'invite:'||m.id,u.username,'invite',m.created_at::text from member_invite_requests m join users u on u.id=m.user_id and not u.disabled where m.state='pending' order by 4`));
   if (seesArea(reader, 'requests')) all.push(...await rows<(typeof all)[number]>(sql`select 'request:'||q.id as key,coalesce(nullif(u.settings#>>'{profile,displayName}',''),u.username) as who,m.title||case when q.is_4k then ', in 4K' else '' end as what,q.created_at::text as at
-    from media_requests q join users u on u.id=q.user_id and not u.disabled join media m on m.id=q.media_id where q.state='pending' and q.user_id<>${reader.id}::uuid
+    from media_requests q join users u on u.id=q.user_id and not u.disabled join media m on m.id=q.media_id where q.state='pending' and not q.joined and not q.home_waits and q.user_id<>${reader.id}::uuid
       and not exists(select 1 from request_holds h where h.request_id=q.id and h.released_at is null and h.why<>'ask') order by q.created_at limit 200`));
   return all.map((one) => (one.key.startsWith('ask:') ? { ...one, what: rightOf(one.what)?.label ?? 'More access' } : one.what === 'invite' ? { ...one, what: 'An invite for someone' } : one));
 }

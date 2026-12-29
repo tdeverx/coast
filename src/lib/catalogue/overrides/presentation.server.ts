@@ -2,6 +2,7 @@ import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import { userMetadataPreferences,metadataOverrides,metadataLocks } from '#lib/server/db/schema.js';
 import type {ArtworkImages} from '#lib/artwork.js';
+import {comicCoverUrl} from '#lib/reading/cover.js';
 import {gameLogoUrl} from '#lib/games/artwork.js';
 import { PAGE_SIZE } from '#lib/server/queries/pagination.js';
 import type { MediaCardPresentation } from '#lib/ui/types.js';
@@ -34,7 +35,7 @@ export async function personaliseWorkCards<T extends MediaCardPresentation>(view
     const preference = item.workId ? preferences.get(item.workId) : undefined;
     const logo=preference?.artwork?.logo;
     const art=logo&&item.kind==='game'?{...preference?.artwork,logo:gameLogoUrl(logo)!}:preference?.artwork;
-    return preference ? { ...item, title: preference.title ?? item.title, poster: preference.posterPath ?? item.poster,
+    return preference ? { ...item, title: preference.title ?? item.title, poster: comicCoverUrl(preference.posterPath) ?? item.poster,
       backdrop: preference.backdropPath ?? item.backdrop,artwork:{...item.artwork,...art},logo:art?.logo??item.logo } : item;
   });
 }

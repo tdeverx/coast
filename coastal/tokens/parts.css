@@ -17,6 +17,16 @@
 [data-hit] { position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; pointer-events: auto; }
 [data-hit]:not([data-tint]) { background: none; }
 
+/* A record: the disc, its grooves with the light on them, and the round label in the middle with its cover in it. How large it is and how it turns is up to the piece. */
+:where([data-record], [data-grooves], [data-label]) { border-radius: var(--radius-round); }
+:where([data-record]) { background: var(--canvas); }
+:where([data-grooves], [data-label]) { position: absolute; inset: 0; }
+:where([data-grooves]) { background: conic-gradient(var(--fill-quiet), transparent, var(--fill-quiet), transparent, var(--fill-quiet)), repeating-radial-gradient(var(--fill-quiet) 0, transparent var(--size-line), var(--fill-quiet) var(--space-tight)); }
+:where([data-label]) { margin: auto; width: calc(100% / 3); height: calc(100% / 3); overflow: hidden; } /* by hand: the label of a real one */
+
+/* The line of a chat, which grows with what is written in it up to a few lines, and then scrolls. */
+textarea[data-line] { flex: 1; min-width: 0; max-height: var(--width-least); margin-block: 0; padding: 0; border: 0; outline: none; background: none; color: inherit; font: var(--text-body); appearance: none; resize: none; field-sizing: content; overscroll-behavior: contain; scrollbar-width: none; }
+
 /* A picture of something that is not there is in black and white, where the app has `grey` on. Its address says which one it is, and a piece that draws its picture in another way says `data-grey`. The nearest `data-greys` round it decides, and `off` gives the colours back: without `--greys` there is no filter at all, not one that does nothing. What is pointed at has as much of them as `--colours` says, from 0 to 1, see `materials/colours.svelte.ts`. Whatever a piece sets for itself counts first, and takes `--grey` along. */
 :where([data-greys]) { --greys: 1; }
 :where([data-greys='off']) { --greys: initial; }

@@ -3,6 +3,9 @@ import type { NotificationEntry } from '#lib/notifications/model.js';
 import type { FriendEntry } from '#lib/social/model.js';
 import { askOf, names, noteOf, together, type Told } from '../src/next/notes/kinds';
 import { didOf, noteWords } from '../src/next/notes/local';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 const film = { id: 'w1', title: 'Night Ferry', href: '/media/w1', artwork: '/a.jpg', availability: 'available', stale: false, card: {} as never };
 const wren = { username: 'wren', avatar: null, status: 'offline' as const };
@@ -10,6 +13,15 @@ const entry = (kind: string, title: string, more: Partial<NotificationEntry> = {
   id: 'n1', kind, title, body: null, createdAt: '2026-01-02T10:00:00.000Z', readAt: null, locked: false, actor: null, media: null, sourceLabel: null, destination: null, requestState: null, sessionState: null, actions: [], subjectId: 's1', ...more,
 });
 const about = { media: film, actor: wren };
+test('an answer opens its original conversation without quoting any words', () => {
+  const comment = noteOf(entry('word-reply', 'A friend answered your comment', { ...about, body: 'Never a preview' }));
+  expect(comment.words).toMatchObject({ title: 'wren answered your comment', line: film.title });
+  expect(comment.talk).toMatchObject({ view: 'comments', title: { id: film.id } });
+  expect(JSON.stringify(comment)).not.toContain('Never a preview');
+  const review = noteOf(entry('word-reply', 'A friend answered your review', { ...about, reviewId: 'r1', replyTo: 'review' }));
+  expect(review.words.title).toBe('wren answered your review');
+  expect(review.talk).toMatchObject({ view: 'review', reviewId: 'r1', title: { id: film.id } });
+});
 const job = entry('external-action', 'Home · Shared library needs review', { body: 'The service is unavailable.', destination: '/settings/jobs' });
 
 type Row = [what: string, entry: NotificationEntry, title: string, line: string | undefined, is?: Partial<Pick<Told, 'side' | 'waits' | 'caption' | 'out'>>];
@@ -57,6 +69,7 @@ const all: Row[] = [
   ['an invitation into a home', entry('home-invitation', 'Rowan wants you in their home', { subjectId: 'i', body: 'You keep your own account.', destination: '/settings/account?view=profile&home=i' }), 'Rowan wants you in their home', 'You keep your own account.', { waits: true }],
   ['an answer to one', entry('home-invitation', 'Mara is in your home now', { subjectId: null, body: 'They look after their own account.' }), 'Mara is in your home now', 'They look after their own account.'],
   ['someone who asks for access', entry('access-request', 'Ana asks for library access', { body: 'For Kid, who gets their own account.' }), 'Ana asks for library access', 'For Kid, who gets their own account.', { side: 'backstage', waits: true }],
+  ['a profile that asks', entry('home-request', 'Kid wants Night Ferry', { subjectId: 'r', media: film }), 'Kid wants Night Ferry', 'Needs your yes'],
   ['what an admin said', entry('access-answer', 'Kid gets library access', { body: 'It starts with their own account.' }), 'Kid gets library access', 'It starts with their own account.'],
   ['an old failure', entry('action-feedback', 'Could not save.'), 'Could not save.', undefined, { out: true }],
   ['something new', entry('comet', 'A comet passed', { body: 'Look up' }), 'A comet passed', 'Look up'],
@@ -78,7 +91,7 @@ describe('what the server says', () => {
     const { words } = noteOf(entry('planning', 'wren planned a party', { media: film, body: '5 Sept 2026, 20:00 UTC. You’ll get a separate invitation when the party starts.' }));
     const at = new Date('2026-09-05T20:00:00Z');
     expect(words.title).toBe('wren planned a party');
-    expect(words.line).toBe(`Night Ferry, ${at.toLocaleDateString(undefined, { weekday: 'long' })} at ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`);
+    expect(words.line).toBe(`Night Ferry, ${at.toLocaleDateString('en-GB', { weekday: 'long' })} at ${at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`);
   });
   test('a rating someone loved says which', () => {
     const activity = { captionActivity: { id: 'a', occurredAt: '', dateKnown: true, kind: 'rating', detail: '4.5/5' } } as never;
@@ -124,4 +137,17 @@ describe('several that are one', () => {
 test('what only this page knows', () => {
   expect(didOf('saved', { title: 'Night Ferry' })).toMatchObject({ title: 'Saved for later', line: 'Night Ferry' });
   expect(noteWords.failed('Your rating', 'No answer')).toMatchObject({ title: 'Your rating didn’t save', line: 'No answer' });
+});
+
+test('a bump says who still wants it, also for whoever is not their friend, and opens where it is answered', () => {
+  const can = { friends: true, plays: true, runs: true } as never, bump = (more: Partial<NotificationEntry>) => noteOf(entry('request-bump', 'June still wants Night Ferry', { media: film, subjectId: 'r1', ...more }), can);
+  expect(bump({ actor: null })).toMatchObject({ side: 'backstage', open: '/requests?answer=r1', words: { title: 'June still wants Night Ferry' } });
+  expect(bump({ body: 'Night Ferry' })!.words.line).toBe('They bumped their request');
+  expect(bump({ body: '3 people want it' })!.words.line).toBe('3 people want it');
+  expect(bump({ actor: { ...wren, username: 'june' } })!.words.title).toContain('still wants Night Ferry');
+});
+
+test('what may be removed stands Backstage and opens its title', () => {
+  const note = noteOf(entry('request-remove', 'Night Ferry can be removed', { media: film, subjectId: 'r1', body: 'Everyone who asked has watched it' }), { friends: true, plays: true, runs: true } as never)!;
+  expect(note).toMatchObject({ side: 'backstage', open: film!.href, words: { title: 'Night Ferry can be removed', line: 'Everyone who asked has watched it' } });
 });

@@ -1,0 +1,57 @@
+{
+  "epoch": "taste-said-2026-12-29",
+  "baseline": "74fc71c5829023087f355bc36b51c6984dd962a4",
+  "blanketAcceptance": false,
+  "review": [
+    "What someone says they love, like, dislike or hate is laid over the learned match when it is read; the learned profile and its publication stay as they were, and with nothing said the number does not change",
+    "Statements and turned down titles are read and written for the signed-in person only, are never shown on a profile, and go with the account",
+    "A title's details also name its first network or studio, out of the saved row that is read for its cast already, so there is no further read",
+    "Checked with made-up people and titles only; the weights are a first choice"
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "8b824dbe9b109d7b2f870f7937c0c1dcd1e49b9f0d028d0903a7deca023ba972",
+      "current": "03dcb1cd072dcdfa30d419ec856a18c5e60948cb2cc9484733017cd55dd73f4c"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "6e74bbfe17a1e3eddc28d14c26ebfba28a4a6e5ac9c8b3e7b48da3c0cdb02442",
+      "current": "e2ec6464de80fb7b8115936aa42b047c2c8c5cbd68b6b16d259c54079f23409d"
+    },
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "dad6177a8b7ac771f1519e374ef489c6a37da649b525fddf36472866b2712ba3",
+      "current": "5b50f9f483139d0b57b0dfa29ab924047e792d6ecdf9afdc20cf7524534dd441"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "48202d4bb7077811787a49876adfd4bf785dccde4d03cd4f1c3c4b72816e4dc1",
+      "current": "095cd005d1c87b585393b1587a198c95f657a916a4715a3a6742a8a45278480a"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "489b30e30763e6f02ef686d30072496b2ed8c2ec979240a4728f332cefd3a6ff",
+      "current": "c1a9b782dd4b852d63119d2a3fd7b05144443b61f089a26df895dfb5416cb7bd"
+    },
+    "src/lib/social/card-taste.ts": {
+      "previous": "6464a9541b6eb7864e9b9b39f894814b40cd783c62d85f2e4fc3c306eefdbe44",
+      "current": "a951ddf521f3e7df5452bbf91037d388a40dbd8a8d93364bf8488b812bd6e563"
+    },
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "c6d161dddd97a886b3a713d44ba6bb7810e9f915a164f9031e0bee6c2bfc8d56",
+      "current": "0018fafbb2f1f6106da5a2b6fb71b8e8ec76fdad3a6a3cc32b61204abce650e1"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "f3ae30c49953a22e453d423d0ec8cefaad825cd1ad8f2ee97f7d13babc8f3f0d",
+      "current": "c1895b0bc59261b39c89799c4b5b862b64dd7b9d494c1ad669e694b577e44cd9"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "cd1fbad2ae0007ba87ae545f105224a69492ec98274fc896190790408a56ec6c",
+      "current": "eb477811c4c45bcde583a451f65042b8e34bfcb90396b6a2e51992df3a33a79e"
+    },
+    "tests/media-details-db.test.ts": {
+      "previous": "673227e6cca0e4d1888092ec0a0b478912dcccf481a54d2ce923c17cb039f3d1",
+      "current": "d2af456aa21e6ed8d6abfebf42478863112a39652a9ada96da452990af4c75b4"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "a1fb828a09c81d47efe0d701d980359fb788cd3097a9f9f8364a0594ae9e3915",
+      "current": "c8e9ffdd2f33ef1ba276c365b2d1bbb7f0e7c337a4b2de0bf6a3fb79ebb0ca54"
+    }
+  }
+}

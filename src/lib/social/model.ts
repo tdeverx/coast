@@ -51,7 +51,7 @@ export const socialSettingsSchema = v.object({
 });
 export const emojis = ['❤️','😂','😮','😢','🔥'] as const;
 export const reactionLabels:Record<typeof emojis[number],string>={'❤️':'Love','😂':'Laugh','😮':'Surprised','😢':'Sad','🔥':'Fire'};
-export type NotificationData = {actorId?:string; subjectId?:string; destination:string; actions?: ('accept'|'decline'|'save'|'dismiss')[]; workId?:string;workIds?:never;/** How near a friend is to where you are in a show. */step?:'same'|'behind';feedback?:never}
+export type NotificationData = {actorId?:string; subjectId?:string; targetId?:string; reviewId?:string; destination:string; actions?: ('accept'|'decline'|'save'|'dismiss')[]; workId?:string;workIds?:never;/** How near a friend is to where you are in a show. */step?:'same'|'behind';feedback?:never}
  | {workIds:string[];destination:string;actorId?:never;subjectId?:never;actions?:never;workId?:never;step?:never;feedback?:never}
   /** From someone who opened a shared link, who has no account to look up. */
  | {guest:{name:string;picture?:string|null};subjectId:string;workId:string;destination:string;actorId?:never;actions?:never;workIds?:never;step?:never;feedback?:never}
@@ -81,7 +81,11 @@ export function activityDateLabel(date:string,now:number,locale?:string) {
  const [value,unit]=seconds<3600?[Math.floor(seconds/60),'m']:seconds<86400?[Math.floor(seconds/3600),'h']:[Math.floor(seconds/86400),'d'];
  return `${value}${unit} ago`;
 }
+/** Someone in the same home who can be asked. */
+export type HomePerson = {userId:string;name:string;avatar:string|null};
 export type FriendEntry = {
+ /** From the same home, and one of the two has no account. There is no page, party or anything else of friends with them. */
+ home?:boolean;
  id:string;state:'pending'|'accepted';requestedBy:string;userId:string;username:string;
  avatar:string|null;canCompare:boolean;activityStatus:import('./status').ActivityStatus;
  /** They can be joined without an invite. */

@@ -1,10 +1,12 @@
 // What a card is looked at with while someone sets it up: a title of their own, with made-up things to know about it, so every badge can be seen. No looks in here.
-import type { Face } from 'coastal';
+import type { Face, IconName } from 'coastal';
 import type { LibraryType } from '#lib/library-types.js';
 import type { Facts, Kind } from './badges';
 
 /** Which part of the library an example of it comes from. */
 export const homes: Record<Kind, LibraryType> = { film: 'movie', series: 'show', episode: 'show', album: 'music', book: 'book', game: 'game' };
+/** What the one thing to do with it is, as on a real card of its kind. */
+export const does: Partial<Record<Kind, { icon: IconName; label: string }>> = { film: { icon: 'play', label: 'Play' }, episode: { icon: 'play', label: 'Play' }, album: { icon: 'play', label: 'Play' }, book: { icon: 'book', label: 'Read' } };
 /** The first has something to say in every corner. */
 export const samples: { id: string; label: string }[] = [
   { id: 'all', label: 'Everything at once' }, { id: 'new', label: 'New to you' }, { id: 'seen', label: 'Behind you' }, { id: 'asked', label: 'Asked for' }, { id: 'coming', label: 'On its way' }, { id: 'soon', label: 'Not out yet' }, { id: 'bare', label: 'Nothing to say' },

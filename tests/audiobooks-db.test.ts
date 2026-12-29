@@ -12,6 +12,10 @@ import { getConfig } from '../src/lib/server/config';
 import { encryptCredential } from '../src/lib/server/security/credentials';
 import * as transport from '../src/lib/server/security/provider-fetch';
 import { readingProgressIds } from '../src/lib/server/queries/progress';
+import { progressExperimentData } from '../src/lib/server/queries/progress-experiment';
+import { permittedWorkSources } from '../src/lib/server/queries/media';
+import { libraryTypeSummaries } from '../src/lib/server/queries/library-types';
+import { readingCatalogue } from '../src/lib/reading/query.server';
 import { progressOptionsSchema } from '../src/lib/progress';
 import { workShelf, worksCards } from '../src/lib/server/queries/work-shelves.server';
 import { importAudiobooks } from '../src/lib/sync/jellyfin-audiobooks.server';
@@ -32,7 +36,7 @@ const context = async (id: string) => {
 const sync = async (id = mine) => importAudiobooks(await context(id), { access: true, fence: async () => {} });
 beforeAll(async () => {
   if (!on) return;
-  const db = getDb(), value = { ...await getConfig(), experimentalBooks: true }, credentials = await encryptCredential(JSON.stringify({ accessToken: 'made-up' }));
+  const db = getDb(), value = { ...await getConfig(), experimentalBooks: true, experimentalComics: true }, credentials = await encryptCredential(JSON.stringify({ accessToken: 'made-up' }));
   await db.insert(s.systemSettings).values({ key: 'coast', value }).onConflictDoUpdate({ target: s.systemSettings.key, set: { value } });
   await db.insert(s.users).values([{ id: me, username: `hears-${me}` }, { id: other, username: `hears-${other}` }]);
   await db.insert(s.providerInstances).values({ id: instance, provider: 'jellyfin', name: 'Home', baseUrl: 'http://home', credentials: 'x' });
@@ -69,13 +73,56 @@ run('There is one place in all of it, and hearing it is reading it', async () =>
   // It goes on from For You like a book that was opened, also where only what is in the library is shown.
   const going = (scope: 'all' | 'available', who = me) => readingProgressIds(who, v.parse(progressOptionsSchema, { category: 'reading', kind: 'book', view: 'watching', scope }));
   expect([await going('all'), await going('available'), await going('all', other)]).toEqual([[ebook], [ebook], []]);
+  const books = { category: 'reading', kind: 'book', view: 'continue', scope: 'available' };
+  const heard = { total: 1, items: [{ id: ebook, listens: true, available: false }] };
+  expect(await permittedWorkSources(me, [ebook])).toEqual(new Set([ebook]));
+  expect(await permittedWorkSources(other, [ebook])).toEqual(new Set());
+  expect(await progressExperimentData(me, books, { preview: true, segments: 'overview' })).toMatchObject(heard);
+  expect(await progressExperimentData(me, { view: 'continue', scope: 'available' })).toMatchObject(heard);
+  expect(await progressExperimentData(me, { ...books, scope: 'all' })).toMatchObject(heard);
+  await getDb().update(s.providerInstances).set({ enabled: false }).where(eq(s.providerInstances.id, instance));
+  try {
+    expect(await progressExperimentData(me, books)).toMatchObject({ total: 0, items: [] });
+    expect(await permittedWorkSources(me, [ebook], 'reading')).toEqual(new Set());
+  } finally {
+    await getDb().update(s.providerInstances).set({ enabled: true }).where(eq(s.providerInstances.id, instance));
+  }
   await sync();
   expect((await audiobook(me, id)).at).toBe(130);
   expect(await keepPlace(me, id, { seconds: 9999 })).toEqual({ at: 200, finished: true });
   expect(await state()).toBe('completed');
+  expect(await progressExperimentData(me, { ...books, view: 'finished' })).toMatchObject(heard);
   await keepPlace(me, id, { seconds: 10 });
   expect([(await audiobook(me, id)).finished, await state()]).toEqual([false, 'completed']);
   expect(keepPlace(me, id, { seconds: -1 })).rejects.toThrow();
+});
+run('One that is no book Coast knows goes on among the rest, for whoever hears it', async () => {
+  const id = await idOf('Nobody Knows'), low = await idOf('Low Tide'), heard = true, view = 'continue';
+  const titles = async (raw: object, more: object = { heard }) => { const { items, total } = await progressExperimentData(me, { view, ...raw }, more); expect(total).toBe(items.length); return items.map(({ title }) => title); };
+  expect(await titles({})).toEqual([]);
+  expect((await progressExperimentData(me, { view }, { heard, segments: 'overview' })).availableViews).not.toContain('continue');
+  await keepPlace(me, id, { seconds: 20 });
+  // Alone it already fills the part, with a card that leads to its own page.
+  expect(await progressExperimentData(me, { view }, { heard, segments: 'overview', preview: true })).toMatchObject({ availableViews: ['continue'], total: 1, items: [{ id, href: `/audiobooks/${id}`, listens: true, available: true }] });
+  await getDb().update(s.readingProgress).set({ state: 'reading', completedAt: null }).where(eq(s.readingProgress.workId, ebook));
+  await keepPlace(me, low, { seconds: 30 });
+  const reading = { category: 'reading', kind: 'book' };
+  for (const raw of [{}, { scope: 'available' }, reading, { ...reading, scope: 'available' }]) expect(await titles(raw)).toEqual(['Low Tide', 'Nobody Knows']);
+  await keepPlace(me, id, { seconds: 40 });
+  expect([await titles({}), await titles({ order: 'title' }), await titles({ category: 'reading', kind: 'comic' }), await titles({ kind: 'movie' }), await titles({ view: 'next' })]).toEqual([['Nobody Knows', 'Low Tide'], ['Low Tide', 'Nobody Knows'], [], [], []]);
+  // Old Coast has no page for it, so it isn't told. Someone else never sees it, even where they look at this progress.
+  expect(await titles({}, {})).toEqual(['Low Tide']);
+  expect((await progressExperimentData(other, { view }, { heard })).items).toEqual([]);
+  expect((await progressExperimentData(me, { view }, { heard, viewerId: other })).items.map((item) => item.id)).not.toContain(id);
+  await keepPlace(me, id, { seconds: 9999 });
+  expect(await titles({})).toEqual(['Low Tide']);
+});
+run('What there is only to hear counts among the books', async () => {
+  const book = async (who: string) => (await libraryTypeSummaries(who)).find(({ type }) => type === 'book');
+  expect((await workShelf(me, 'book')).titles).toHaveLength(2);
+  expect(await book(me)).toMatchObject({ total: 2, covers: [{ title: 'Nobody Knows' }] });
+  expect((await readingCatalogue(me, { kind: 'book', available: true, personal: false })).items.map(({ id }) => id)).toEqual([ebook]);
+  expect(await book(other)).toMatchObject({ total: 0, covers: [] });
 });
 run('The sound comes in pieces, and only while Jellyfin allows it', async () => {
   const id = await idOf('Low Tide'), sent: [string, string | null][] = [];

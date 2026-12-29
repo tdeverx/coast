@@ -2,11 +2,12 @@
 import { passwordRequirements } from '#lib/auth/registration.js';
 import { apiScopes, type ApiScope } from '#lib/public-api.js';
 import * as v from 'valibot';
+import { day, time } from '../../when';
 
 /** `Until 20:15` today, and the day with it on any other. A key lasts for days, so there the time says nothing. */
 export function until(at: string | Date, { days = false, now = new Date() }: { days?: boolean; now?: Date } = {}) {
-  const end = new Date(at), time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(end), day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', ...(end.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) }).format(end);
-  return `Until ${days ? day : end.toDateString() === now.toDateString() ? time : `${day}, ${time}`}`;
+  const end = new Date(at), date = day(end, now);
+  return `Until ${days ? date : end.toDateString() === now.toDateString() ? time(end) : `${date}, ${time(end)}`}`;
 }
 
 /** A key an app has, as `GET settings/tokens` gives it. */

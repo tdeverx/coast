@@ -1,8 +1,9 @@
 import type { IconName } from 'coastal';
 import type { MediumFeatures } from '#lib/experimental.js';
+import type { HomeParts } from '#lib/features.js';
 import { libraryTypeEnabled, libraryTypeOf, libraryTypes, type LibraryType } from '#lib/library-types.js';
 
-/** A place the menu leads to. Each keeps the address it has in the classic interface. */
+/** A place the search leads to. Each keeps the address it has in the classic interface. */
 export type Place = {
   id: string; href: string; name: string; icon: IconName;
   /** What else the search finds it by. */
@@ -15,6 +16,7 @@ export type Place = {
 /** They are about all types together. */
 export const pages: readonly Place[] = [
   { id: 'for-you', href: '/for-you', name: 'For You', icon: 'sparkle', core: true, also: 'home' },
+  { id: 'friends', href: '/for-you?view=friends', name: 'Friends', icon: 'friends', also: 'home together comments reviews social people' },
   { id: 'later', href: '/lists', name: 'Later', icon: 'bookmark', core: true, also: 'watchlist kept' },
   { id: 'lists', href: '/lists?view=all', name: 'Lists', icon: 'list', also: 'playlist playlists ranked' },
   { id: 'genres', href: '/genres', name: 'Genres', icon: 'layers', also: 'genre mood' },
@@ -22,22 +24,28 @@ export const pages: readonly Place[] = [
   { id: 'calendar', href: '/planning?view=calendar', name: 'Calendar', icon: 'calendar', core: true, also: 'releases month' },
 ];
 const called: Record<LibraryType, Pick<Place, 'name' | 'icon' | 'also'>> = {
-  movie: { name: 'Movies', icon: 'film', also: 'library films' }, show: { name: 'Shows', icon: 'tv', also: 'library series tv' }, music: { name: 'Music', icon: 'music', also: 'library albums' },
+  movie: { name: 'Movies', icon: 'film', also: 'library films' }, show: { name: 'Shows', icon: 'tv', also: 'library series tv' }, music: { name: 'Music', icon: 'music', also: 'library albums artists songs tracks' },
   book: { name: 'Books', icon: 'book', also: 'library' }, comic: { name: 'Comics', icon: 'comic', also: 'library' }, game: { name: 'Games', icon: 'gamepad', also: 'library' },
 };
 export const types: readonly (Place & { type: LibraryType })[] = libraryTypes.map((type) => ({ id: type, type, href: `/library?kind=${type}`, ...called[type] }));
 const all = [...pages, ...types];
 
 /** What of it someone has: a type that is switched off is not there, neither are genres without movies and shows, and neither is what is coming when nobody plans. */
-export type Has = MediumFeatures & { features: { planning?: boolean }; planning?: boolean };
+export type Has = MediumFeatures & { features: { planning?: boolean; social?: boolean }; planning?: boolean; /** A profile that only gets what its home allows has For You, its library, and what `parts` says. */ limited?: boolean; parts?: HomeParts | null };
 export const placesFor = (has: Has): Place[] => [
-  ...pages.filter(({ id }) => (id !== 'upcoming' && id !== 'calendar') || (has.planning && has.features.planning !== false)).filter(({ id }) => id !== 'genres' || libraryTypeEnabled(has, 'movie')),
+  ...pages.filter(({ id }) => {
+    if (has.limited) return id === 'for-you' || (id === 'later' || id === 'lists') && !!has.parts?.[id];
+    if (id === 'friends') return !!has.features.social;
+    if (id === 'upcoming' || id === 'calendar') return has.planning && has.features.planning !== false;
+    return id !== 'genres' || libraryTypeEnabled(has, 'movie');
+  }),
   ...types.filter(({ type }) => libraryTypeEnabled(has, type)),
 ];
 
 type Address = { pathname: string; searchParams: Pick<URLSearchParams, 'get'> };
 /** The place this address is. The library without a type is the first there is, which `placesFor` knows. */
 export function placeAt({ pathname, searchParams }: Address, among: readonly Place[] = all): Place | undefined {
+  if (pathname === '/for-you' && searchParams.get('view') === 'friends') return among.find(({ id }) => id === 'friends');
   if (pathname === '/library' || pathname === '/discover') { const type = libraryTypeOf(searchParams); return (type && among.find((place) => place.type === type)) ?? among.find((place) => place.type); }
   // What they kept, all their lists and each of those have one address. A list on its own is not in the menu.
   if (pathname === '/lists') { const view = searchParams.get('view') ?? 'watchlist', id = { watchlist: 'later', all: 'lists' }[view]; return among.find((place) => place.id === id); }
@@ -57,12 +65,19 @@ export type Way = { value: string; label: string; icon: IconName; href: string }
 const one = /^\/(genres|studios|networks|people)\/([^/]+)$/;
 /**
  * What an address is about, however it is seen: home, a type, or one genre, studio, network or person. Nothing for a page that is one of a kind.
- * `ways`: home is For You or what is upcoming, everything else is Discover or the library. `key` is the same for both ways.
+ * Home has For You, Friends and Upcoming. The other places have Discover and Library.
  */
-export function thingAt({ pathname, searchParams }: Address, among: readonly Place[] = all): { key: string; ways: Way[]; way: string; home?: boolean } | undefined {
-  const home = among.find(({ id }) => id === 'for-you'), next = among.find(({ id }) => id === 'upcoming'), place = placeAt({ pathname, searchParams }, among);
-  if (place && (place === home || place === next)) return { key: 'home', home: true, way: place.id, ways: [home, next].flatMap((one) => (one ? [{ value: one.id, label: one.name, icon: one.icon, href: one.href }] : [])) };
-  const ways = (rows: string, grid: string): Way[] => [{ value: 'discover', label: 'Discover', icon: 'discover', href: rows }, { value: 'library', label: 'Library', icon: 'grid', href: grid }];
+export function thingAt({ pathname, searchParams }: Address, among: readonly Place[] = all, /** Whether whoever looks has Discover. */ discovers = true): { key: string; ways: Way[]; way: string; home?: boolean } | undefined {
+  const place = placeAt({ pathname, searchParams }, among);
+  const home = ['for-you', 'friends', 'upcoming'];
+  if (place && home.includes(place.id)) {
+    const ways = home.flatMap(id => {
+      const one = among.find(item => item.id === id);
+      return one ? [{ value: one.id, label: one.name, icon: one.icon, href: one.href }] : [];
+    });
+    return { key: 'home', home: true, way: place.id, ways };
+  }
+  const ways = (rows: string, grid: string): Way[] => [...(discovers ? [{ value: 'discover', label: 'Discover', icon: 'discover' as const, href: rows }] : []), { value: 'library', label: 'Library', icon: 'grid', href: grid }];
   if ((pathname === '/library' || pathname === '/discover') && place?.type && !searchParams.get('username') && !searchParams.get('of')) return { key: `type ${place.type}`, way: pathname.slice(1), ways: ways(`/discover?kind=${place.type}`, place.href) };
   if (one.test(pathname)) return { key: pathname, way: searchParams.get('view') === 'library' ? 'library' : 'discover', ways: ways(pathname, `${pathname}?view=library`) };
   return undefined;

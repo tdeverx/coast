@@ -1,0 +1,33 @@
+{
+  "epoch": "party-options-2026-12-29",
+  "baseline": "fff2782e80ff50614238d122df18a106a9e99dad",
+  "blanketAcceptance": false,
+  "review": [
+    "What the old interface could set in a party is in the new one, under Advanced: on the party's page and, for the ready check, lagging and the host dropping out, in the planner. They use the commands the server already had. media_plans.lets holds three more keys in its jsonb, so there is no migration, and older plans get what a party does by itself.",
+    "A party can be planned with shows, albums, songs, books and comics besides movies. What can be picked is read with the same permitted sources as everywhere, friends' lists only as far as social_visible lets them be seen, per category. hasPermittedCopy leaves out books that are only here as a recording. When a title doesn't start, nobody is invited.",
+    "Emails about parties name music, books and comics too.",
+    "Checked with database tests, and by hand in the running app with up to three people in one party. Not checked in Safari or on a real phone."
+  ],
+  "files": {
+    "docs/synced-experiences.md": {
+      "previous": "043225c162d3130609c317438e1d393de33dd7614b974467e8a52a40694df9ff",
+      "current": "b9eb92644078121be07ad720ed79ffcca4316683111201b103d1c815cfc79c57"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "5cbe1d336446fbd21d1258d9446440a2098e48b107eed3e1050cf464befb61c5",
+      "current": "f78bbc20974827c2a2a0f71e3db1d0aa5f1d4ddce8731b721f46721d2a75c881"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "07167e491ab90af51de31286f1f5a88dd53d402fd15abf61fa948b9770e9b067",
+      "current": "4a7e0b4865ee83b0d53704f804ce82de86213ce3c37335ecd52b1b79d4524f9e"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "7ae91ea95945a9047f91e777c79c328439dd63a17536e59921e99369784fef91",
+      "current": "0ea401f0fe0fd84eeae94647372aac6f0df5f596eb1dc883fc66da2a350a4f62"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "6251915b9bb6a7efb186e28e0d67d0240641700ec77b2d3427e6508d08b17f84",
+      "current": "91045ab731420b244e538fa173c955c0ac0b704ecfe0d2fa3a6608a07da11aa2"
+    }
+  }
+}

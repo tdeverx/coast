@@ -6,6 +6,7 @@ import {AppError} from '#lib/server/security/errors.js';
 import {browseRowTitle,genreRowTitle,relatedRowTitle,popularRowTitle,recommendationRowTitle} from './row-titles';
 import {genreReason,rankRows} from './row-ranking';
 import {interestWorks} from './interests.server';
+import {saidGenres} from './said-genres.server';
 import type {DynamicRow,DynamicMedium,DynamicKind,GenreReason} from './model';
 import {browseSources,libraryKinds} from './browse-sources.server';
 import {kindsByMedium,providerGenreKey,supportsProviderRow} from './row-catalog';
@@ -18,6 +19,8 @@ export async function dynamicFeed(userId:string,url:URL){
  const enabled=(category:DynamicMedium)=>(!selected||category===selected)&&categoryEnabled(config,category);
  const interests=(await interestWorks(userId,selected)).filter(work=>enabled(work.category)&&(work.kind!=='book'||config.experimentalBooks)&&(work.kind!=='comic'||config.experimentalComics));
  const positives = new Set(interests.filter(work=>work.weight>0).map(work=>work.category));
+ const {unwanted,wanted}=await saidGenres(userId);
+ for(const {category} of wanted)if(enabled(category))positives.add(category);
  const [sources,owned] = positives.size ? await Promise.all([browseSources(selected,config.enableTrakt),libraryKinds(userId)]) : [null,new Set<DynamicKind>()];
  const genres=new Map<string,{category:DynamicMedium;genre:string;score:number;consumed:number;positive:number}>();
  const definitions:(DynamicRow&{weight:number})[]=[];
@@ -34,6 +37,12 @@ export async function dynamicFeed(userId:string,url:URL){
    entry.score+=work.weight*recency;entry.consumed+=Number(work.consumed&&work.weight>0);entry.positive+=Number(work.positive&&work.weight>0);genres.set(key,entry);
   }
   if(work.weight>0&&(work.genres.length||work.category==='reading'))addDefinition({key:`seed:${work.id}`,surface:'seed',category:work.category,workId:work.id,title:relatedRowTitle(work.title,genreReason(Number(work.consumed),Number(work.positive)),seed),weight:Math.min(5,work.weight)*recency*.25});
+ }
+ for(const [key,{genre}] of genres)if(unwanted(genre))genres.delete(key);
+ // by hand: what someone says they love counts as much as two titles they rated high, and what they like as one
+ for(const {category,genre,how} of wanted)if(enabled(category)){
+  const key=`${category}:${genre}`,entry=genres.get(key)??{category,genre,score:0,consumed:0,positive:0};
+  entry.score=Math.max(entry.score,0)+5*how;entry.positive+=1;genres.set(key,entry);
  }
  const kindsFor = (category:DynamicMedium) => kindsByMedium[category].filter(kind=>(kind!=='book'&&kind!=='comic')||categoryEnabled(config,kind));
  function addGenre(category:DynamicMedium,genre:string,weight:number,reason:GenreReason){
@@ -64,7 +73,7 @@ export async function dynamicFeed(userId:string,url:URL){
   if(liked.length){
    const db=getSql();
    const adjacent=await db<{genre:string}[]>`with candidates as(select coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]) as genres from works w left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id where (w.category=${category} or ${category}='reading' and w.kind in ('book','comic')) and (w.kind<>'book' or ${config.experimentalBooks}) and (w.kind<>'comic' or ${config.experimentalComics}) and w.kind in ('movie','show','game','album','book','comic') and coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]) && ${db.array(liked.map(row=>row.genre),'TEXT')}::text[] order by w.id limit 2000) select genre from candidates cross join lateral unnest(genres) genre where length(trim(genre)) between 1 and 100 group by genre order by count(*) desc,genre limit 30`;
-   for(const {genre} of adjacent.filter(g=>!genres.has(`${category}:${g.genre}`)).slice(0,2))addGenre(category,genre,.35,'explore');
+   for(const {genre} of adjacent.filter(g=>!genres.has(`${category}:${g.genre}`)&&!unwanted(g.genre)).slice(0,2))addGenre(category,genre,.35,'explore');
   }
   if(config.features.social&&positives.has(category))addDefinition({key:`popular:${category}`,surface:'popular',category,title:popularRowTitle(category,seed),weight:3});
  }

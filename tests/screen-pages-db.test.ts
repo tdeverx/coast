@@ -47,6 +47,26 @@ run('a show is as long as an episode of it, and seen once all of it is', async (
   await getDb().insert(s.trackingState).values([some.parts[0]!, all.parts[0]!].map((mediaId) => ({ userId: me, mediaId, watched: true, playCount: 1 })));
   expect((await shelfTitles(me, 'show')).titles.map(({ id, minutes, seen }) => [id, minutes, seen])).toEqual([[none.id, 40, 0], [some.id, 25, 1], [all.id, 50, 2]]);
 });
+run('a shelf says what someone did with each title and which server it is on, and the Collection has what is not here', async () => {
+  const db = getDb(), attic = crypto.randomUUID(), second = crypto.randomUUID(), who = crypto.randomUUID(), one = crypto.randomUUID();
+  await db.insert(s.users).values({ id: who, username: `marks-${who}` });
+  await db.insert(s.providerInstances).values({ id: attic, provider: 'jellyfin', name: 'Attic', baseUrl: 'http://attic', credentials: 'x' });
+  await db.insert(s.providerConnections).values([{ id: one, userId: who, instanceId: instance, externalUserId: 'y', status: 'connected' }, { id: second, userId: who, instanceId: attic, externalUserId: 'y', status: 'connected' }]);
+  const at = async (id: string, on: { instance: string; connection: string }[]) => { for (const { instance, connection } of on) { const [item] = await db.insert(s.providerItems).values({ instanceId: instance, mediaId: id, externalId: `${id}-${connection}`, kind: 'movie' }).returning({ id: s.providerItems.id }); await db.insert(s.availability).values({ userId: who, connectionId: connection, providerItemId: item!.id, mediaId: id }); } };
+  const home = { instance, connection: one }, up = { instance: attic, connection: second };
+  const both = await add('movie', 'Both', {}, false), top = await add('movie', 'Top', {}, false), away = await add('movie', 'Wanted', {}, false), left = await add('movie', 'Left', {}, false);
+  await at(both, [home, up]); await at(top, [up]); await at(left, [home]);
+  const [list] = await db.insert(s.lists).values({ userId: who, name: 'Mine' }).returning({ id: s.lists.id });
+  await db.insert(s.listItems).values({ listId: list!.id, mediaId: top, position: 1 });
+  await db.insert(s.trackingState).values([{ userId: who, mediaId: both, favourite: true, watchlist: true, paused: true, positionSeconds: 5 }, { userId: who, mediaId: left, dropped: true }, { userId: who, mediaId: away, watchlist: true }]);
+  const all = await shelfTitles(who, 'movie');
+  expect(all.servers?.map(({ name }) => name)).toEqual(['Attic', 'Home']);
+  expect(all.titles.map(({ name, seen, rest, kept, on, here }) => [name, seen, rest, kept, on?.toSorted(), here])).toEqual([['Both', 1, 'paused', ['liked', 'later'], [0, 1], undefined], ['Left', 1, 'dropped', undefined, [1], undefined], ['Top', 0, undefined, ['listed'], [0], undefined]]);
+  const kept = await shelfTitles(who, 'movie', undefined, true);
+  expect(kept.titles.map(({ name, here }) => [name, here])).toEqual([['Both', true], ['Top', true], ['Wanted', false]]);
+  // Nobody chooses between one.
+  expect((await shelfTitles(me, 'movie')).servers).toBeUndefined();
+});
 run('what was kept says whether it is here, on its way, not out or away', async () => {
   const db = getDb(), here = await add('movie', 'Here', { runtimeMinutes: 90 }), soon = await add('movie', 'Soon', { releaseDate: day(9) }, false), someday = await add('movie', 'Someday', {}, false), away = await add('movie', 'Gone', { releaseDate: '2001-01-01' }, false), asked = await add('movie', 'Asked', { year: 2001 }, false), theirs = await add('movie', 'Theirs', { year: 2001 }, false), seen = await add('movie', 'Seen it', {}), next = await show('Next', [40], false, {}, day(20));
   await db.insert(s.trackingState).values([...[here, soon, someday, away, asked, theirs, next.id].map((mediaId) => ({ userId: me, mediaId, watchlist: true })), { userId: me, mediaId: seen, watchlist: true, watched: true }]);

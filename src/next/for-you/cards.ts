@@ -1,11 +1,13 @@
 // What stands in a row: a card and the line under it that says why it is there, a day, a ticket or a line of television. No questions and no looks in here.
-import type { Airing, CollectionsAnswer } from '#lib/recommendations/your-rows.js';
+import type { Airing, CollectionsAnswer, Night } from '#lib/recommendations/your-rows.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
 import type { Face, Featured } from 'coastal';
 import { long } from '../card/badges';
 import { picturesOf } from '../pictures';
 import { nameOf, shownOf, type Shown } from '../titles';
+import { dayInWeek, month, time } from '../when';
+import { written } from 'coastal/plain';
 
 export type One = {
   title: Shown;
@@ -63,7 +65,7 @@ export const dateOf = (text: string | null | undefined) => { const [year, month,
 /** What stands over the number of a day: how near it is, or else its weekday or its month. */
 export function overDay(date: Date, now = new Date()) {
   const away = Math.round((date.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
-  return away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : date.toLocaleDateString('en-GB', away < 7 ? { weekday: 'long' } : { month: 'long' });
+  return away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : away === -1 ? 'Yesterday' : written(date, Math.abs(away) < 7 ? { weekday: 'long' } : { month: 'long' });
 }
 /** What comes when, one card for each title and day, with the day before the first of it. */
 export function daysOf(items: ShelfItem[], now = new Date()): One[] {
@@ -87,9 +89,6 @@ export function untilOf(date: Date, now = new Date()): string {
   const away = Math.round((date.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
   return away < 0 ? 'Out now' : away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : `In ${away} days`;
 }
-const pad = (much: number) => String(much).padStart(2, '0');
-/** 1410 is 23:30, and what is after midnight begins again. */
-export const clock = (minutes: number) => `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`;
 export const minuteOf = (date: Date) => date.getHours() * 60 + date.getMinutes();
 /** When an evening can be over, every half hour: the first leaves room for a film, eleven o'clock is a good one to begin with. by hand: how long a film is, and when it is late */
 export function endings(now = new Date()): { all: number[]; first: number } {
@@ -115,5 +114,16 @@ export function channelsOf(airing: Airing[], lineOf: (one: Airing) => string = (
 export const watchedIn = (when: string | undefined, now = new Date()) => {
   if (!when) return undefined;
   const date = new Date(when);
-  return `Watched in ${date.toLocaleDateString('en-GB', date.getFullYear() === now.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })}`;
+  return `Watched in ${month(date, now)}`;
+};
+
+/** An evening that was, as its ticket has it. */
+export const nightOf = ({ id, at, item, with: people }: Night) => {
+  const date = new Date(at);
+  return {
+    title: shownOf(item, true), key: id,
+    day: `${dayInWeek(date)}, ${time(date)}`,
+    hour: people.length ? `With ${and(people.map(({ username }) => username))}` : undefined,
+    faces: people.map(({ username, avatar }) => ({ name: username, art: avatar ?? undefined })),
+  };
 };

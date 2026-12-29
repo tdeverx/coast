@@ -4,7 +4,7 @@ import { cardAt, empty, keep, kept } from '../src/next/page/kept';
 import { shownOf } from '../src/next/titles';
 
 const row = (key: string, some = true): Spec => ({ key, name: key, as: 'cards', cards: some ? [{} as never] : [] });
-const list = (key: string): Spec => ({ key, as: 'mine' }), visit = (had: boolean): Spec => ({ key: 'rows', as: 'visit', visit: () => undefined as never, had });
+const list = (key: string): Spec => ({ key, as: 'places' }), visit = (had: boolean): Spec => ({ key: 'rows', as: 'visit', visit: () => undefined as never, had });
 const from = (rows: Spec[], near: string[] = [], filled: Record<string, boolean> = {}, open: string[] = []) => asking(rows, (key) => near.includes(key), (key) => filled[key], (key) => open.includes(key));
 
 test('a row asks once the one above it is near', () => {

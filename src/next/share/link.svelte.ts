@@ -1,11 +1,15 @@
 // A shared link from the moment someone opens it until it closes: what it gives away, who comes, and what they thought. The page asks again every two seconds, as the classic one does.
+import { openPartyLine, withMessage } from '#lib/playback/synced/line.js';
+import type { PartyMessage } from '#lib/playback/synced/model.js';
 import { alignPlayback, stopPlayback } from '#lib/playback/client.svelte.js';
 import { attachReading, closeReading, reader } from '#lib/reading/client.svelte.js';
 import type { ReadingSessionView } from '#lib/reading/model.js';
 import type { SharedGuest } from '#lib/sharing/guests.server.js';
 import { ApiError, message, setPlaybackApi } from '#lib/ui/client.js';
 import type { Face } from 'coastal';
+import { asker } from '../ask.svelte';
 import { told } from '../notes/told';
+import type { Place } from '../player/talk.svelte';
 import { pictures } from '../settings/yours/pictures';
 import { crowdOf, troubleOf, whenOf, type Card, type Cast, type Shared, type Trouble } from './shown';
 
@@ -13,10 +17,12 @@ import { crowdOf, troubleOf, whenOf, type Card, type Cast, type Shared, type Tro
 export type Asked = { token?: string; /** Their own link, for whoever sent it. */ id?: string; /** Someone who has Coast. */ me?: { art?: string } };
 const AGAIN = 2000;
 
-async function ask<T>(path: string, body: unknown, signal: AbortSignal): Promise<T> {
-  const response = await fetch(`/api/share/${path}`, { signal, method: body === undefined ? 'GET' : 'POST', headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-  const answer = await response.json().catch(() => undefined) as (T & { error?: string }) | undefined;
-  if (!response.ok || !answer || typeof answer !== 'object') throw new ApiError(answer?.error ?? 'Coast did not answer. Try again in a moment.', answer?.error ? response.status : 502);
+/** What the server said went wrong, beside its words. */
+const codeOf = (cause: unknown) => (cause instanceof ApiError ? cause.details as string | undefined : undefined);
+async function ask<T>(path: string, body: unknown, signal?: AbortSignal, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
+  const response = await fetch(`/api/share/${path}`, { signal, method, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const answer = await response.json().catch(() => undefined) as (T & { error?: string; code?: string }) | undefined;
+  if (!response.ok || !answer || typeof answer !== 'object') throw new ApiError(answer?.error ?? 'Coast did not answer. Try again in a moment.', answer?.error ? response.status : 502, answer?.code);
   return answer;
 }
 
@@ -62,6 +68,25 @@ export class SharedLink {
   readonly here = $derived(!!this.party && this.party.people.length > 1 && this.party.people.every(({ here, coming }) => here && coming));
   /** There is something to press play for. */
   readonly starts = $derived(!this.party || this.host || this.runs || this.left <= 0 || (this.here && this.coming));
+  /** In the party, so there is someone to talk to. */
+  readonly inside = $derived(!!this.party && !this.trouble && (this.host || this.coming));
+  readonly #room = $derived(this.inside ? this.shared?.id : undefined);
+  /** Whom the host looks at. */
+  meeting = $state<string>();
+  readonly met = $derived(this.host ? this.people.find(({ id, you }) => id === this.meeting && !you) : undefined);
+  /** What was said and felt in it. */
+  said = $state.raw<PartyMessage[]>([]);
+  /** The party of this link, as the chat takes it. */
+  readonly place: Place = ((link: SharedLink) => ({
+    get id() { return link.#room; },
+    get messages() { return link.said; },
+    get me() { return link.people.find(({ you }) => you)?.id; },
+    who: (id) => { const one = link.people.find((person) => person.id === id); return one && { name: one.name, art: one.art }; },
+    say: async (what) => { const said = await ask<PartyMessage>('party/messages', what, link.#life.signal); link.said = withMessage(link.said, said); },
+    removes: () => link.host,
+    remove: async (id) => { await ask(`party/messages/${encodeURIComponent(id)}`, undefined, link.#life.signal, 'DELETE'); link.#forget(id); },
+  } satisfies Place))(this);
+  #forget = (id: string) => { this.said = this.said.filter((message) => message.id !== id); };
   readonly reads = $derived(this.shared?.mediaType === 'reading');
   readonly answered = $derived(!!this.guest?.answer);
   readonly says = $derived(!!this.stars || !!this.felt || !!this.words.trim());
@@ -75,7 +100,20 @@ export class SharedLink {
   #reading: string | undefined;
 
   /** `onown`: it waits for them on its own page. `onclaimed`: from here on the address needs no more than itself. */
-  constructor(private asked: Asked, private on: { play: (work: string) => Promise<unknown>; own: (work: string) => void; claimed: () => void }) {}
+  constructor(private asked: Asked, private on: { play: (work: string) => Promise<unknown>; own: (work: string) => void; claimed: () => void }) {
+    // What is said comes over a line of its own for as long as they are in the party.
+    $effect(() => {
+      const id = this.place.id;
+      if (!id) return;
+      const line = openPartyLine(id, {
+        base: '/api/share/party',
+        onmessage: (next) => { this.said = withMessage(this.said, next); }, onremoved: this.#forget,
+        // Whether they were taken out or it is over is for the link to say.
+        onclosed: () => void this.#again(),
+      });
+      return () => { line.close(); this.said = []; };
+    });
+  }
 
   /** Nothing of their own account goes along: from here on what plays, plays through the link. Gives back what ends it. */
   begin(missing: boolean) {
@@ -108,7 +146,7 @@ export class SharedLink {
       // It asks for a name, so it is there by itself.
       this.open = !!this.party;
     } catch (cause) {
-      if (!signal.aborted) this.trouble = troubleOf(cause instanceof ApiError ? cause.status : undefined);
+      if (!signal.aborted) this.trouble = troubleOf(cause instanceof ApiError ? cause.status : undefined, codeOf(cause));
     } finally { if (!signal.aborted) this.busy = false; }
   };
   #take(shared: Shared) { this.shared = shared; this.#skew = Date.parse(shared.serverTime) - Date.now(); this.now = Date.now() + this.#skew; }
@@ -128,6 +166,7 @@ export class SharedLink {
       if (signal.aborted || !(cause instanceof ApiError) || !(cause.status === 401 || cause.status === 410 || (this.reads && [403, 404, 409].includes(cause.status)))) return;
       await Promise.all([stopPlayback(), this.#shut()]);
       if (signal.aborted) return;
+      if (codeOf(cause) === 'removed') { this.asks = false; this.trouble = 'out'; return; }
       // What they think of it can still be sent for a while.
       if (this.asks) this.#closed = true; else this.trouble = 'closed';
     } finally { this.#polling = false; }
@@ -140,6 +179,8 @@ export class SharedLink {
     this.busy = true; this.asks = false;
     try {
       await this.#quiet;
+      // Whoever plays along is seen by the others, so they come as whoever they are by then.
+      if (this.party && !this.host && !this.coming) await this.#say({ name: this.name.trim() || undefined, picture: this.#face() });
       if (shared.mediaType !== 'reading') return await this.on.play(shared.workId);
       if (this.#reading && reader.session?.id === this.#reading) { reader.visible = true; return; }
       const session = await ask<ReadingSessionView>('reading', { shareId: shared.id }, signal);
@@ -154,6 +195,12 @@ export class SharedLink {
   }
   /** It came to its end. Whose link it is does not have to say anything. */
   over = () => { this.done = true; if (!this.host && this.guest) this.asks = true; };
+
+  /** The host takes someone out, once they are sure. */
+  takeOut = ({ id, name }: { id: string; name: string }) => {
+    asker.now = { title: `Take ${name} out?`, message: 'What plays stops for them, and they can’t come back with the same browser. Whoever else has the link still can. This can’t be undone.', yes: 'Take out', danger: true,
+      run: () => void ask(`party/people/${id}`, undefined, this.#life.signal, 'DELETE').then(() => { this.meeting = undefined; return this.#again(); }, (cause) => told.failed(`Taking ${name} out`, cause)) };
+  };
 
   /** Done with the end. */
   leave = () => { this.asks = false; if (this.#closed) this.trouble = 'closed'; };

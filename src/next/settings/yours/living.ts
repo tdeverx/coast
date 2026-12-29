@@ -1,12 +1,13 @@
 // Who lives in your home: how each profile reads, what is sent when something about it changes, and what Jellyfin holds it to.
 // Coast keeps all of it the way the classic interface does. Pure, so it can be tested.
-import { homeProfileFeatures } from '#lib/features.js';
+import { homeParts, homePartsOf, homeProfileFeatures, type HomePart } from '#lib/features.js';
 import { initialManagedAccess, primaryProfile, type HandoverPreview, type HomeAccessScope, type HomeAsked, type HomeInvited, type ManagedProfileAccess, type OwnProfile, type Profile, type ProfileLibrary } from '#lib/auth/home-profile.js';
 import { homeJellyfinConfigurationSchema, homeJellyfinPolicySchema } from '#lib/auth/jellyfin-preset.js';
 import type { Schedule } from '../../people/hours';
 import { jellyfin } from '../jellyfin';
 import type { Setting, Value } from '../kinds';
 import { same } from '../sets';
+import { many as count } from '../../when';
 
 /** What `GET home-profiles` gives. `profiles` is empty while someone else's profile is open on this device, or the home is not theirs to look after. */
 export type Living = { profiles: Profile[]; own: OwnProfile[]; scope: HomeAccessScope | null; /** You give access to this server yourself, so there is nobody to ask. */ gives?: boolean; /** Who you asked in and has not answered, and the homes you were asked into. */ asked?: HomeAsked[]; invited?: HomeInvited[] };
@@ -31,7 +32,7 @@ export function about(one: Profile, now = Date.now()): string | undefined {
 const listed = (all: string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '');
 /** What handing over a home does, said to whoever gives it or to whoever gets it. Nothing in it is a surprise after. */
 export function handsOver({ from, to, profiles, linked, stays, locked }: HandoverPreview, giving: boolean): string {
-  const less = profiles.filter(({ libraries, kept }) => kept < libraries).map(({ name }) => name), many = linked && `${linked} ${linked === 1 ? 'person' : 'people'} with an account`;
+  const less = profiles.filter(({ libraries, kept }) => kept < libraries).map(({ name }) => name), many = linked && `${count(linked, 'person', 'people')} with an account`;
   const inside = listed([...profiles.map(({ name }) => name), ...(many ? [many] : [])]);
   return [
     inside ? `${giving ? `${to} looks` : 'You look'} after ${inside} from then on.` : `${giving ? `${to} looks` : 'You look'} after the home from then on.`,
@@ -63,17 +64,21 @@ export type Lock = { locked: true; pin: string } | { locked: false };
 export const fresh = (name: string, pin: string) => ({ name: name.trim(), locked: !!pin, ...(pin && { pin }), libraries: [], maximumRating: 'none', hideUnrated: false, access: initialManagedAccess() });
 
 type Use = (typeof homeProfileFeatures)[number];
-const uses: Record<Use, string> = { screen: 'Movies and shows', playback: 'Playing', cardLayouts: 'How cards are laid out', requests: 'Requests' };
+const uses: Record<Use | HomePart, string> = { screen: 'Movies and shows', playback: 'Playing', cardLayouts: 'How cards are laid out', requests: 'Requests', later: 'Later and likes', ratings: 'Ratings', lists: 'Lists', trailers: 'Trailers', friends: 'Friends at home', discover: 'Discover' };
+/** Those of the new interface are nothing in a home that is on the classic one. */
+const partsIn = (scope: HomeAccessScope | null) => (scope?.features.newInterface === false ? [] : homeParts);
+const without = (key: Use | HomePart, scope: HomeAccessScope | null) => (key === 'friends' ? scope?.features.social : (scope?.features as Record<string, boolean> | undefined)?.[key]) === false;
 /** What they may use. Coast keeps apart what they may and what is on: here it is one thing. */
-export const usesOf = ({ permissions, preferences }: Pick<ManagedProfileAccess, 'permissions' | 'preferences'>, scope: HomeAccessScope | null) =>
-  homeProfileFeatures.filter((key) => { const may = permissions[key] ?? (key === 'screen' || key === 'playback'); return may && (preferences[key] ?? may) && scope?.features[key] !== false; });
+export const usesOf = ({ permissions, preferences, parts }: Pick<ManagedProfileAccess, 'permissions' | 'preferences' | 'parts'>, scope: HomeAccessScope | null): string[] => [
+  ...homeProfileFeatures.filter((key) => { const may = permissions[key] ?? (key === 'screen' || key === 'playback'); return may && (preferences[key] ?? may) && !without(key, scope); }),
+  ...partsIn(scope).filter((part) => homePartsOf(parts)[part] && !without(part, scope))];
 /** `whose`: who looks after the home, when that is not you. */
-export const useOptions = (scope: HomeAccessScope | null, whose?: string) => homeProfileFeatures.map((value) => { const not = scope?.features[value] === false; return { value, label: uses[value], disabled: not, line: not ? (whose ? `${whose} can’t use this` : 'You can’t use this yourself') : undefined }; });
+export const useOptions = (scope: HomeAccessScope | null, whose?: string) => [...homeProfileFeatures, ...partsIn(scope)].map((value) => { const not = without(value, scope); return { value, label: uses[value], disabled: not, line: not ? (whose ? `${whose} can’t use this` : 'You can’t use this yourself') : undefined }; });
 /** Only what is another now is said anything about. */
 export const using = (to: string[], scope: HomeAccessScope | null): Change => inAccess((access) => {
-  const now = new Set<string>(usesOf(access, scope)), next = new Set(to), moved = homeProfileFeatures.filter((key) => now.has(key) !== next.has(key));
-  const said = Object.fromEntries(moved.map((key) => [key, next.has(key)]));
-  return { permissions: { ...access.permissions, ...said }, preferences: { ...access.preferences, ...said } };
+  const now = new Set(usesOf(access, scope)), next = new Set(to);
+  const said = <Key extends string>(keys: readonly Key[]) => Object.fromEntries(keys.filter((key) => now.has(key) !== next.has(key)).map((key) => [key, next.has(key)])), on = said(homeProfileFeatures);
+  return { permissions: { ...access.permissions, ...on }, preferences: { ...access.preferences, ...on }, parts: { ...access.parts, ...said(partsIn(scope)) } };
 });
 
 const serverOf = (id: string) => id.split(':')[0]!;

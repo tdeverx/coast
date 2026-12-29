@@ -8,11 +8,13 @@ import { api, change } from '#lib/ui/client.js';
 import { setRelationship } from '#lib/ui/relationships.js';
 import type { RequestDestination } from '#lib/media/requests.js';
 import type { MediaView } from '#lib/ui/types.js';
+import { profilePath } from '#lib/profile/url.js';
 import type { FriendEntry } from '#lib/social/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { LibraryType, LibraryTypeSummary } from '#lib/library-types.js';
 import type { Maker, MakersAnswer } from '#lib/recommendations/your-rows.js';
-import { genreOf, genresOf, shelfOf, worksOf, type Shelf } from '../library/shelf.svelte';
+import { historyPath } from '../history/words';
+import { genreOf, genresOf, historyOf, shelfOf, worksOf, type Shelf } from '../library/shelf.svelte';
 import { picturesOf } from '../pictures';
 import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
 import { changed, wordsOf, type Narrow } from '../narrow';
@@ -22,48 +24,60 @@ import type { Value } from '../settings/kinds';
 import { all, yours, type Found } from '../settings/list';
 import { lines, parts } from '../settings/backstage/parts';
 import type { Sets } from '../settings/sets';
+import { surfaceEnabled } from '#lib/experimental.js';
+import { searchSurface, searchSurfaces, type SearchSurface } from '#lib/search-selection.js';
+import { Answers } from './answers.svelte';
+import type { Door } from './doors';
+import type { House } from './house.svelte';
 import { pageOf, turnOf } from './turns';
-import { about, arrange, iconOf, linesOf, lookOf, matches, noteOf, pathOf, personOf, sourceOf, titleOf, trailed, wayOf, type Control, type Item, type Person, type Step, type Title, type Way } from './found';
+import { about, arrange, iconOf, inside, partOf, linesOf, lookOf, matches, noteOf, pathOf, personOf, ranked, sourceOf, titleOf, trailed, wayOf, type Control, type Item, type Person, type Step, type Title, type Way } from './found';
 
 /** What `worlds` on Coast's server answers for each, with one title of it for a picture. */
 export type WorldTile = { id: string; name: string; titles: number; have: number; seen: number; item: MediaView | null };
-/** What `search` on Coast's server answers. */
-type Answer = { items: ShelfItem[] };
 /** What became of asking for a title. With its `id` it can be taken back. */
 type Ask = { state: 'busy' | 'asked' | 'closed' | 'failed'; id?: string };
 const asks = { none: ['Request', 'plus'], busy: ['Asking', 'clock'], asked: ['Requested', 'check'], closed: ['Can’t be requested', 'close'], failed: ['Didn’t go through, try again', 'retry'] } as const;
 
 /** Which of its options it is set to. */
 const at = ({ value, options }: Control & { type: 'choice' }) => options.findIndex((option) => option.value === value);
-const wait = (ms: number, signal: AbortSignal) => new Promise<void>((done, stop) => { const timer = setTimeout(done, ms); signal.addEventListener('abort', () => { clearTimeout(timer); stop(signal.reason); }, { once: true }); });
 const fine = () => matchMedia('(pointer: fine)').matches;
-/** by hand: more than anyone scrolls through before typing */
+/** by hand: how many of a long list come at once */
 const MOST = 40;
+/** What was picked on the way, with what was typed and how much was there, to go back to. */
+type Picked = Item & { typed?: string; many?: number };
+/** The parts of music that are lists of their own beside the albums. */
+const musicPages: Item[] = [{ id: 'all-artists', name: 'Artists', icon: 'user', kind: 'page', fit: 'row', to: '/library?kind=artist' }, { id: 'all-songs', name: 'Songs', icon: 'music', kind: 'page', fit: 'row', to: '/library?kind=track' }];
 
 export class Bar {
   open = $state(false);
   query = $state('');
   cursor = $state(0);
   /** What was picked on the way. */
-  path = $state.raw<Item[]>([]);
+  path = $state.raw<Picked[]>([]);
   /** The answer to what was just done, for a moment, in the bar itself. */
   said = $state('');
-  /** Opens the friends in the sidebar. Not there for whoever has nothing social. */
-  social = $state.raw<() => void>();
   /** What the page can be sorted and filtered by. The page hands that over. */
   narrow = $state.raw<Narrow>();
   input = $state<HTMLInputElement>();
   /** The bar at rest, to hand the keys back to. */
   button = $state<HTMLElement>();
-  /** The titles Coast found last, and for what. */
-  #answer = $state.raw<{ text: string; titles: Title[] }>();
-  /** More titles are on their way. */
-  busy = $state(false);
+  /** How many of a long list are there. The next come as its end comes near. */
+  #many = $state(MOST);
+  /** The media there are for whoever looks. */
+  readonly mediums = $derived(searchSurfaces.filter((one) => surfaceEnabled({ ...(page.data as Record<'experimentalMusic' | 'experimentalGaming' | 'experimentalBooks' | 'experimentalComics', boolean>), features: page.data.capabilities }, one)));
+  /** What came in may stand elsewhere in the list than before. The keys stay on the one they were on. */
+  readonly #answers = new Answers(() => this.mediums, (change) => {
+    const on = this.cursor ? this.current?.id : undefined;
+    change();
+    if (on) this.cursor = Math.max(0, this.list.findIndex(({ id }) => id === on));
+  });
+  get busy() { return this.#answers.busy; }
   /** The search itself did not answer, and how often that was tried again. */
-  failed = $state(false);
-  tries = $state(0);
+  get failed() { return this.#answers.failed; }
+  get tries() { return this.#answers.tries; }
   #people = $state.raw<Person[]>([]);
   /** The settings, the same ones with the same names as in the sidebar, and what leads to where one stands. Handed over by whoever has them. */
+  house?: House;
   sets: { yours: Sets & { now: (id: string) => Value }; leads: (path: string[]) => void; reaches: (path: string[]) => boolean; status: () => string; choose: (status: string) => void; statuses: { value: string; label: string }[] } | undefined;
   /** What someone did here, on top of what the server said. */
   #later = $state<Record<string, boolean>>({});
@@ -71,26 +85,37 @@ export class Bar {
   /** Where a series can be asked for, once someone wants to. */
   #ways = $state.raw<Record<string, Way | 'asked' | 'closed' | 'failed'>>({});
   #quiet: ReturnType<typeof setTimeout> | undefined;
-  #going?: AbortController;
 
   readonly step = $derived(this.path.at(-1));
   readonly list = $derived.by((): Item[] => {
     const text = this.query.trim(), next = this.step?.next?.() ?? [];
-    if (this.step?.find) return text || !this.step.bare ? this.step.find(text) : [];
+    if (this.step?.find) return text || !this.step.bare ? this.step.find(text).slice(0, this.#many) : [];
     if (this.step) return text ? next.filter((item) => matches(`${item.name} ${item.also ?? ''}`, text)) : next;
     return text ? this.search(text) : [];
   });
   readonly current = $derived(this.list[Math.min(this.cursor, this.list.length - 1)]);
   readonly lines = $derived(linesOf(this.list));
   /** How many are still on their way. */
-  readonly loading = $derived(this.step ? (this.step.enter && !this.list.length && !this.query.trim() && !this.step.bare ? 3 : 0) : this.busy && this.query.trim() ? 3 : 0);
+  readonly loading = $derived.by(() => {
+    const { step } = this, text = this.query.trim();
+    if (!text) return step && !step.bare && (step.enter && !this.list.length || this.#further) ? 3 : 0;
+    return !step ? (this.#answers.settled() ? 0 : 3) : this.#further || step.medium && (!this.#answers.settled(step.medium) || this.#answers.goesOn(step.medium)) ? 3 : 0;
+  });
+  /** The place it is in has more than is there. */
+  readonly #further = $derived(!!this.step?.find && this.list.length >= this.#many);
+  /** The end of the list comes near, so what comes after it is brought: more of a place, or what is known outside. */
+  further = () => {
+    if (!this.open) return;
+    if (this.#further) this.#many += MOST;
+    else if (this.query.trim() && !this.failed && (!this.step || this.step.medium)) this.#answers.further(this.step?.medium);
+  };
 
   show = async () => {
     if (this.open) return this.input?.focus();
     // On a type, a genre, a studio, a network or a person it looks in there first. One step back and it looks everywhere.
     const inside = this.inside();
-    this.open = true; this.said = ''; this.path = inside ? [{ ...inside, bare: true }] : []; this.query = ''; this.cursor = 0;
-    inside?.enter?.();
+    this.open = true; this.said = ''; this.path = inside ? [{ ...inside, bare: true }] : []; this.query = ''; this.cursor = 0; this.#many = MOST;
+    inside?.enter?.(); this.house?.fresh();
     void this.#friends();
     void this.#charted();
     void this.count();
@@ -99,20 +124,27 @@ export class Bar {
     // On a touch screen the keyboard would cover what just opened. There it waits for a tap on the field.
     if (fine()) this.input?.focus({ preventScroll: true });
   };
-  hide = () => { this.open = false; this.path = []; this.type(''); this.tries = 0; this.input?.blur(); };
+  hide = () => { this.open = false; this.path = []; this.type(''); this.input?.blur(); };
   /** Closed with a key, so the keys go back to the bar. */
   leave = async () => { this.hide(); await tick(); this.button?.focus({ preventScroll: true }); };
-  /** One step out: what was typed, then what was picked, then the bar. */
-  out() { if (this.query) this.type(''); else if (!this.back()) void this.leave(); }
-  type = (text: string) => { this.query = text; this.cursor = 0; if (!this.step || this.step.find) this.#find(text.trim().slice(0, 200)); if (text.trim() && !this.step) this.#genres(); };
+  /** One step out: what was typed there, then what was picked, then the bar. */
+  out() { if (this.query && !(this.step?.keeps && this.query === this.step.typed)) this.type(''); else if (!this.back()) void this.leave(); }
+  type = (text: string) => { this.query = text; this.cursor = 0; this.#many = MOST; this.#look(); if (text.trim() && !this.step) { this.#genres(); this.house?.ask(); } };
+  #look = () => { if (!this.step || this.step.find) this.#answers.find(this.query.trim().slice(0, 200)); };
   isHere = (item: Item) => item.kind === 'page' && item.id === `page-${this.here?.id}`;
 
   /** The places there are for whoever looks. */
-  readonly places = $derived(placesFor({ ...(page.data as Record<'experimentalMusic' | 'experimentalGaming' | 'experimentalBooks' | 'experimentalComics', boolean>), features: page.data.capabilities, planning: page.data.experiments?.planning }));
+  readonly places = $derived(placesFor({
+    ...(page.data as Record<'experimentalMusic' | 'experimentalGaming' | 'experimentalBooks' | 'experimentalComics', boolean>),
+    features: { ...page.data.capabilities, social: page.data.capabilities.social && !page.data.user?.access?.libraryOnly },
+    planning: page.data.experiments?.planning, limited: page.data.user?.access?.libraryOnly, parts: page.data.homeParts,
+  }));
+  /** A profile only has Discover when its home says so. */
+  readonly #discovers = $derived(!page.data.user?.access?.libraryOnly || !!page.data.homeParts?.discover);
   /** The one this page is, if it is one. */
   readonly here = $derived(placeAt(page.url, this.places));
-  /** What this page is about, and the ways to see it: home as For You or what is upcoming, the rest as Discover or as the library. */
-  readonly thing = $derived(thingAt(page.url, this.places));
+  /** The ways to see Home or the part of the library this page is about. */
+  readonly thing = $derived(thingAt(page.url, this.places, this.#discovers));
   /** What the title on the page is, said by the page once it knows. */
   kind = $state<string>();
   /** The world on the page, said by it once it knows. */
@@ -144,7 +176,7 @@ export class Bar {
   /** Asked for when the search opens or a page shows them, and again only once something changed. */
   chart = async () => {
     const now = contentRevisionKey(page.data, ['tracking']);
-    if (this.#walled === now || !page.data.capabilities?.screen) return;
+    if (this.#walled === now || !page.data.capabilities?.screen || page.data.user?.access?.libraryOnly) return;
     this.#walled = now;
     const [studios, networks] = await Promise.allSettled((['studios', 'networks'] as const).map((of) => api<MakersAnswer>(`for-you/${of}`, undefined, 'GET')));
     if (studios.status === 'rejected' && networks.status === 'rejected') this.#walled = '';
@@ -177,7 +209,7 @@ export class Bar {
   readonly page = $derived(pageOf(page.url.pathname + page.url.search, this.thing, this.here?.id));
   /** How this page comes, asked while it takes the place of the one before. */
   comes = (): Turned => {
-    const from = this.#from, was = from && thingAt(new URL(from.href, page.url.origin), this.places);
+    const from = this.#from, was = from && thingAt(new URL(from.href, page.url.origin), this.places, this.#discovers);
     return turnOf({ was, now: this.thing, to: page.url.pathname + page.url.search, trail: this.trail, came: this.came });
   };
   /** Another page is there. What the one before said of itself is over, though that one is still in sight for a moment. */
@@ -193,8 +225,10 @@ export class Bar {
   readonly listed = $derived(this.path.length > 0 && !this.path.at(-1)!.bare);
   /** Someone on the page, said by it once it knows who. */
   person = $state<string>();
+  /** Whose history this page is. */
+  readonly past = $derived(page.url.searchParams.get('view') === 'history' ? /^\/profile\/([^/]+)$/.exec(page.url.pathname)?.[1] : undefined);
   /** Where someone is, in words: the place, or the one genre, studio, network or person. A title's page says its own name. */
-  readonly where = $derived(this.spot ? this.spot : this.thing?.home || this.here ? this.here?.name : this.thing ? nameAt(page.url.pathname) ?? this.person : page.url.pathname.startsWith('/progress') ? 'Progress' : undefined);
+  readonly where = $derived(this.spot ? this.spot : this.thing?.home || this.here ? this.here?.name : this.thing ? nameAt(page.url.pathname) ?? this.person : page.url.pathname.startsWith('/progress') ? 'Progress' : this.past ? 'History' : undefined);
   /** What the library is sorted and filtered by, when that is not how it comes. */
   readonly set = $derived(this.narrow && changed(this.narrow.settings).length ? wordsOf(this.narrow.settings) : '');
   /** Just before another page comes: what this one is called and how far down it is. */
@@ -204,7 +238,7 @@ export class Bar {
   };
   arrived = () => {
     const from = this.#from, to = page.url.pathname + page.url.search;
-    const was = from && thingAt(new URL(from.href, page.url.origin), this.places), turn = this.comes();
+    const was = from && thingAt(new URL(from.href, page.url.origin), this.places, this.#discovers), turn = this.comes();
     this.#from = undefined;
     if (this.here) this.#last = this.here;
     this.person = undefined;
@@ -229,17 +263,17 @@ export class Bar {
 
   /** Further in, to what can be done with it. */
   into = (item: Item | undefined) => {
-    if (!item?.next) return false;
-    this.path = [...this.path, item]; this.query = ''; this.cursor = 0;
+    if (!item?.next && !item?.find) return false;
+    this.path = [...this.path, { ...item, name: item.keeps ?? item.name, typed: this.query, many: this.#many }]; if (!item.keeps) this.query = ''; this.cursor = 0; this.#many = MOST;
     item.enter?.();
     if (fine()) this.input?.focus({ preventScroll: true });
     return true;
   };
   back = () => {
     if (!this.path.length) return false;
-    const from = this.step!.id;
-    this.path = this.path.slice(0, -1); this.query = '';
-    this.cursor = Math.max(0, this.list.findIndex((item) => item.id === from));
+    const { id, typed = '', many = MOST } = this.step!;
+    this.path = this.path.slice(0, -1); this.query = typed; this.#many = many; this.#look();
+    this.cursor = Math.max(0, this.list.findIndex((item) => item.id === id));
     return true;
   };
   /** Enter, or a press. */
@@ -292,29 +326,7 @@ export class Bar {
   };
 
   // Asking Coast's server.
-  /** What came in may stand elsewhere in the list than before. The keys stay on the one they were on. */
-  #take(text: string, items: ShelfItem[]) {
-    const on = this.cursor && !this.step ? this.current?.id : undefined;
-    this.#answer = { text, titles: items.map(titleOf) }; this.failed = false; this.tries = 0;
-    if (on) this.cursor = Math.max(0, this.list.findIndex(({ id }) => id === on));
-  }
-  /** What Coast knows comes first, and once they stop typing also what is known outside. An answer to what was typed before is let go. */
-  #find(text: string, again = false) {
-    if (text && !again && this.#going && !this.#going.signal.aborted && this.#text === text) return;
-    this.#going?.abort(); this.#going = undefined; this.#text = text;
-    if (!again) this.failed = false;
-    this.busy = !!text;
-    if (!text) return;
-    const going = this.#going = new AbortController(), { signal } = going;
-    const ask = async (scope: 'library' | 'all') => this.#take(text, (await api<Answer>(`search?${new URLSearchParams({ q: text, scope })}`, undefined, 'GET', { signal })).items);
-    void (async () => {
-      try { await wait(again ? 0 : 150, signal); await ask('library'); } catch { if (!signal.aborted) this.failed = true; return; }
-      // Without what is outside there is still what Coast knows, and the way to go on looking there.
-      try { await wait(200, signal); await ask('all'); } catch { return; }
-    })().finally(() => { if (this.#going === going) this.busy = false; });
-  }
-  #text = '';
-  again = () => { this.tries++; this.#find(this.query.trim().slice(0, 200), true); };
+  again = () => this.#answers.again();
   /** Everyone, as they are now. Without them the rest is still found. */
   async #friends() {
     if (!page.data.capabilities?.social) return;
@@ -328,7 +340,7 @@ export class Bar {
       this.#people = all;
     } catch { /* The ones from the last time stay. */ }
   }
-  stop = () => { this.#going?.abort(); clearTimeout(this.#quiet); };
+  stop = () => { this.#answers.stop(); clearTimeout(this.#quiet); };
   /** A setting as something to find: set right here when that is one press, or else the way to where it stands. */
   asSetting = (setting: Found): Item[] => {
     const sets = this.sets, { id, label: name, icon, also, path } = setting;
@@ -347,6 +359,14 @@ export class Bar {
       .map(({ path, label, icon, note }): Item => ({ id: `tab-${path.join('-')}`, name: label, note, icon, also: path[0] === 'you' ? 'settings' : 'settings backstage', kind: 'setting', fit: 'line', run: () => sets.leads(path) }));
     const status: Item[] = sets.statuses.length ? [{ id: 'set-status', name: 'Status', icon: 'user', also: sets.statuses.map(({ label }) => label).join(' '), kind: 'setting', fit: 'line', stay: true, control: { type: 'choice', value: sets.status(), options: sets.statuses, set: sets.choose } }] : [];
     return [...tabs, ...status, ...all.flatMap(this.asSetting)];
+  };
+  /** What opens in the sidebar, the pages further into the settings and into Backstage, and what has a name there. */
+  doors = (): Item[] => {
+    const { house, sets } = this;
+    if (!house || !sets) return [];
+    const as = (side?: 'you' | 'server') => ({ id, name, note, icon, also, path, to, run }: Door): Item => ({ id: `door-${side ?? 'to'}-${id}`, name, note, icon, also: [also, note].filter(Boolean).join(' '), kind: 'setting', fit: 'line', to, run: path ? () => sets.leads([side!, ...path]) : run && (() => { this.hide(); run(); }) });
+    const { yours, server, rest } = house.doors;
+    return [...rest.map(as()), ...yours.map(as('you')), ...server.map(as('server'))];
   };
 
   // What can be done with a title.
@@ -404,12 +424,13 @@ export class Bar {
   // What there is to find.
   look = (title: Title, fit: Item['fit']): Item => ({ id: `look-${title.id}`, name: sourceOf(title.medium).name, icon: 'external', kind: 'outside', fit, href: lookOf(title) });
   actions = (title: Title): Item[] => {
-    const kept = this.kept(title), keeps = title.saved !== undefined;
+    const kept = this.kept(title), keeps = title.saved !== undefined && (!this.#limited || !!page.data.homeParts?.later), asks = this.mayAsk(title), halves = [keeps, !!title.reads, asks].filter(Boolean).length;
     return [
       { id: `open-${title.id}`, name: 'Open page', note: noteOf(title), icon: iconOf[title.medium], kind: 'action', fit: 'banner', title, to: title.href },
       ...(keeps ? [{ id: `later-${title.id}`, name: kept ? 'Kept for later' : 'Keep for later', icon: kept ? 'check' : 'bookmark', kind: 'action', fit: 'half', stay: true, run: () => void this.keep(title) } satisfies Item] : []),
       ...(title.reads ? [{ id: `read-${title.id}`, name: 'Read', icon: 'book', kind: 'action', fit: 'half', run: () => plays.read({ workId: title.reads }) } satisfies Item] : []),
-      this.look(title, keeps || title.reads ? 'half' : 'line'),
+      ...(asks ? [this.asking(title)] : []),
+      ...(this.#limited ? [] : [this.look(title, halves % 2 ? 'half' : 'line')]),
     ];
   };
   asTitle = (title: Title): Item => (title.kind === 'collection'
@@ -419,7 +440,7 @@ export class Bar {
     const base = { id: title.id, name: title.name, note: about(title), icon: 'external', kind: 'outside', fit: 'row', title } as const;
     if (/^https?:/.test(title.href)) return { ...base, href: title.href };
     const may = this.mayAsk(title), ask = this.asking(title), into = { id: `open-${title.id}`, name: 'Open page', icon: iconOf[title.medium], kind: 'action', fit: 'half', to: title.href } satisfies Item;
-    const item: Item = { ...base, to: title.href, next: () => (may ? [this.asking(title), into, this.look(title, 'line')] : [into, this.look(title, 'half')]) };
+    const item: Item = { ...base, icon: iconOf[title.medium], to: title.href, next: () => [...(may ? [this.asking(title), into] : [into]), ...(this.#limited ? [] : [this.look(title, may ? 'line' : 'half')])] };
     return may ? { ...item, aside: { name: ask.name, icon: ask.icon, run: ask.run ?? (() => { this.into(item); this.into(ask); }) } } : item;
   };
   // Places to search in.
@@ -432,17 +453,36 @@ export class Bar {
     return shelf;
   }
   /** What of a list of the library has that name, as cells. Each is its card once that is there, and until then its name. */
-  #held = (shelf: Shelf<ShelfItem>, text: string, icon: Item['icon']): Item[] => (shelf.all?.titles ?? []).filter(({ name }) => !text || matches(name, text)).slice(0, MOST)
-    .map(({ id, name, year }): Item => { const card = shelf.cards.at(id); return card ? this.asTitle(titleOf(card)) : { id, name, note: year ? String(year) : undefined, icon, kind: 'title', fit: 'row', needs: () => shelf.cards.want([id]) }; });
-  /** What the server found that is not in the library, of these kinds. */
-  #away = (text: string, kinds: readonly string[]) => (this.#answer?.text === text.slice(0, 200) ? this.#answer.titles.filter(({ here, kind }) => !here && kinds.includes(kind)).map(this.asOutside) : []);
+  #held = (shelf: Shelf<ShelfItem>, text: string, icon: Item['icon'], mine = true): Item[] => [...new Map((shelf.all?.titles ?? []).filter(({ name }) => !text || matches(name, text)).map((one) => [one.work ?? one.id, one])).entries()].slice(0, text ? undefined : this.#many)
+    .map(([id, { name, year }]): Item => { const card = shelf.cards.at(id); return card ? this.asTitle(titleOf(card, mine)) : { id, name, note: year ? String(year) : undefined, icon, kind: 'title', fit: 'row', needs: () => shelf.cards.want([id]) }; });
+  /** What the server found that is not in the library, by medium. */
+  #away = (medium?: SearchSurface) => this.#answers.away.filter(({ of }) => !medium || of === medium).map(({ titles }) => titles.map(this.asOutside));
+  /** Everything of one part by that name. */
+  #all = (text: string, part: string, held: Item[] = []) => {
+    const found = this.#inside(text).filter((item) => partOf(item) === part), had = new Set(found.flatMap(({ id, title }) => [id, title?.work ?? id]));
+    return ranked([...found, ...held.filter(({ id, title }) => !had.has(title?.work ?? id))], text);
+  };
+  #beyond = (text: string, part: string, medium: SearchSurface) => [...this.#away(medium).flat().filter((item) => partOf(item) === part), ...(this.#answers.settled(medium) && !this.#answers.goesOn(medium) && !this.#limited ? [this.onward(text, medium)] : [])];
+  /** The way to all of one part, when there is more than it shows. What was typed goes along. */
+  more = (part: string, many: number, out: boolean): Item => {
+    const place = this.places.find((one): one is Place & { type: LibraryType } => !!one.type && one.name === part), medium = this.#mediumOf[part], base = { id: `more-${out ? 'out-' : ''}${part}`, name: part === 'In Coast' ? 'More in Coast' : `More ${part.toLowerCase()}`, note: out ? undefined : String(many), keeps: part, kind: 'page', fit: 'line' } as const;
+    if (out && medium) return { ...base, name: `More ${part.toLowerCase()} not in your library`, icon: iconOf[medium], bare: true, medium, find: (text) => this.#beyond(text, part, medium) };
+    if (place) return { ...this.inType(place), ...base, art: undefined };
+    return { ...base, icon: part === 'People' ? 'friends' : medium ? iconOf[medium] : 'list', bare: true, medium, find: (text) => [...this.#all(text, part), ...(medium ? this.#beyond(text, part, medium) : [])] };
+  };
+  #mediumOf: Partial<Record<string, SearchSurface>> = { Movies: 'watch', Shows: 'watch', Seasons: 'watch', Episodes: 'watch', Collections: 'watch', Music: 'listen', Books: 'read', Comics: 'read', Games: 'play' };
+  /** What someone did, as a place to look in. */
+  inPast = (username: string): Item => {
+    const shelf = historyOf(username, page.data.user?.id ?? '') as unknown as Shelf<ShelfItem>;
+    return { id: `in-history-${username}`, name: 'History', icon: 'history', kind: 'page', fit: 'row', enter: () => { if (!shelf.all) void shelf.load(); }, find: (text) => this.#held(shelf, text, 'history', username === page.data.user?.username) };
+  };
   /** A type, as a place to look in: the page of all of it first, then what the library has of it, and with a word also what it has not. */
   inType = (place: Place & { type: LibraryType }): Item => {
-    const shelf = this.#shelf(place.type), sum = this.counts[place.type], kinds = place.type === 'music' ? ['album', 'artist', 'track'] : [place.type];
+    const shelf = this.#shelf(place.type), sum = this.counts[place.type], medium = searchSurface(place.type === 'music' ? 'album' : place.type)!;
     return {
-      id: `in-${place.id}`, name: place.name, icon: place.icon, also: place.also, note: sum?.total ? String(sum.total) : undefined, art: sum?.item && picturesOf(sum.item, true)[0], kind: 'page', fit: 'row',
+      id: `in-${place.id}`, name: place.name, icon: place.icon, also: place.also, note: sum?.total ? String(sum.total) : undefined, art: sum?.item && picturesOf(sum.item, true)[0], kind: 'page', fit: 'row', medium,
       enter: () => { if (!shelf.all) void shelf.load(); },
-      find: (text) => [...(text ? [] : [{ id: `all-${place.id}`, name: `All ${place.name.toLowerCase()}`, icon: place.icon, kind: 'page', fit: 'row', art: sum?.item && picturesOf(sum.item, true)[0], to: `/discover?kind=${place.type}` } satisfies Item]), ...this.#held(shelf, text, place.icon), ...(text ? this.#away(text, kinds) : [])],
+      find: (text) => (text ? [...this.#all(text, place.name, this.#held(shelf, text, place.icon)), ...this.#beyond(text, place.name, medium)] : [{ id: `all-${place.id}`, name: `All ${place.name.toLowerCase()}`, icon: place.icon, kind: 'page', fit: 'row', art: sum?.item && picturesOf(sum.item, true)[0], to: `/discover?kind=${place.type}` }, ...(place.type === 'music' ? musicPages : []), ...this.#held(shelf, text, place.icon)]),
     };
   };
   /** One genre, as a place to look in. */
@@ -454,8 +494,8 @@ export class Bar {
   #made = $state.raw<Record<string, Title[]>>({});
   inMade = (id: string, name: string, icon: Item['icon'], path: string): Item => ({
     id: `in-${id}`, name, icon, kind: 'page', fit: 'row',
-    enter: () => { if (!this.#made[id]) void api<{ items: ShelfItem[] }>(path, undefined, 'GET').then(({ items }) => { this.#made = { ...this.#made, [id]: items.map(titleOf) }; }, () => {}); },
-    find: (text) => (this.#made[id] ?? []).filter(({ name }) => !text || matches(name, text)).slice(0, MOST).map(this.asTitle),
+    enter: () => { if (!this.#made[id]) void api<{ items: ShelfItem[] }>(path, undefined, 'GET').then(({ items }) => { this.#made = { ...this.#made, [id]: items.map((item) => titleOf(item, true)) }; }, () => {}); },
+    find: (text) => (this.#made[id] ?? []).filter(({ name }) => !text || matches(name, text)).map(this.asTitle),
   });
   /** The genres, the studios or the networks, as a list of places. Each leads to its page. */
   inList = (of: 'genres' | 'studios' | 'networks'): Item | undefined => {
@@ -481,6 +521,7 @@ export class Bar {
   /** Where someone is, as a place to look in, when it is one. */
   inside = (): Item | undefined => {
     const { thing, here } = this, { pathname } = page.url, [, of, name] = /^\/(genres|studios|networks|people)\/([^/]+)$/.exec(pathname) ?? [];
+    if (this.past) return this.inPast(decodeURIComponent(this.past));
     if (!thing || thing.home) return undefined;
     if (here?.type) return this.inType({ ...here, type: here.type });
     if (!of || !name) return undefined;
@@ -497,26 +538,44 @@ export class Bar {
     this.path = [item]; this.query = ''; this.cursor = 0;
     item.enter?.();
   };
+  /** What a link to the classic search asks for, one type of it a step in. */
+  seek = async (asks: Pick<URLSearchParams, 'get'>) => {
+    const kind = asks.get('type') ?? asks.get('kind') ?? '', type = { album: 'music', artist: 'music', track: 'music' }[kind] ?? { listen: 'music', play: 'game' }[asks.get('view') ?? ''] ?? kind;
+    const place = this.places.find((one): one is Place & { type: LibraryType } => !!one.type && one.type === type), item = place && this.inType(place);
+    await this.show();
+    this.path = item ? [{ ...item, bare: true }] : [];
+    item?.enter?.();
+    this.type(asks.get('q') ?? '');
+  };
   /** Asks for the cards of what is listed by name only. */
-  want = () => { for (const item of this.list.slice(0, MOST)) item.needs?.(); };
+  want = () => { for (const item of this.list) item.needs?.(); };
 
   /** Home, what is upcoming, every type and the other pages there are, each the same cell with its picture where it has one. */
-  pages = (): Item[] => this.places.filter(({ id }) => id !== 'genres').map(({ id, href, name, icon, also, type }) => { const sum = type && this.counts[type]; return { id: `page-${id}`, name, icon, also, note: sum?.total ? String(sum.total) : undefined, art: sum?.item && picturesOf(sum.item, true)[0], kind: 'page', fit: 'row', to: type ? `/discover?kind=${type}` : href }; });
-  /** The lists of genres, studios and networks, a step in, and each one of them. Friends open in the sidebar. */
+  pages = (): Item[] => [...this.#places(), ...(page.data.user && !this.#limited ? [{ id: 'page-history', name: 'History', icon: 'history', also: 'watched seen heard listened read played activity', kind: 'page', fit: 'row', to: historyPath(page.data.user.username) } satisfies Item] : [])];
+  #places = (): Item[] => this.places.filter(({ id }) => id !== 'genres').map(({ id, href, name, icon, also, type }) => { const sum = type && this.counts[type]; return { id: `page-${id}`, name, icon, also, note: sum?.total ? String(sum.total) : undefined, art: sum?.item && picturesOf(sum.item, true)[0], kind: 'page', fit: 'row', to: type ? `/discover?kind=${type}` : href }; });
+  /** The lists of genres, studios and networks, a step in, and each one of them. */
   spots = (): Item[] => [
     ...(['genres', 'studios', 'networks'] as const).flatMap((of) => this.inList(of) ?? []),
     ...this.genres.map(this.asGenre), ...this.walls.studios.map(this.asMaker('studios')), ...this.walls.networks.map(this.asMaker('networks')),
-    ...(this.social ? [{ id: 'page-friends', name: 'Friends', icon: 'friends', also: 'social people', kind: 'page', fit: 'row', run: this.social } satisfies Item] : []),
   ];
   asWorld = ({ id, name, titles, have, seen }: WorldTile): Item => ({ id: `world-${id}`, name, icon: 'orbit', also: 'world universe timeline watch order', note: worldSays({ titles, have, seen }), kind: 'page', fit: 'half', to: `/worlds/${id}` });
-  asPerson = (person: Person): Item => ({ id: `person-${person.id}`, name: person.name, note: person.on, icon: 'user', kind: 'person', fit: 'row', person, to: `/profile/${encodeURIComponent(person.name)}` });
+  /** A direct path to your page, even before you have any friends. */
+  profiles = (): Item[] => {
+    const me = page.data.user;
+    if (!me || !this.places.some(place => place.id === 'friends')) return [];
+    const self = this.asPerson({ id: me.id, name: me.username, on: 'You', art: me.settings.profile?.avatar ?? undefined });
+    return [{ ...self, also: 'me my profile your profile you' }, ...this.#people.map(this.asPerson)];
+  };
+  asPerson = (person: Person): Item => ({ id: `person-${person.id}`, name: person.name, note: person.on, icon: 'user', kind: 'person', fit: 'row', person, to: profilePath(person.name) });
+  /** A way to go on looking outside, for what is not found here. */
+  /** A limited profile isn't sent on to a site its home has no say in. */
+  readonly #limited = $derived(!!page.data.user?.access?.libraryOnly);
+  onward = (text: string, medium: SearchSurface): Item => { const { name, find } = sourceOf(medium); return { id: 'elsewhere', name: `Search ${name} for “${text}”`, icon: 'external', kind: 'outside', fit: 'line', href: find(text) }; };
+  #knows = (text: string) => ({ known: [...this.pages(), ...this.spots(), ...this.worlds.map(this.asWorld), ...this.profiles(), ...this.doors(), ...this.settings()], here: this.#answers.here.map(this.asTitle), before: !this.#answers.fits(text) });
+  #inside = (text: string) => inside(text, this.#knows(text));
   search(text: string): Item[] {
-    const titles = this.#answer?.titles ?? [], { name, find } = sourceOf('watch');
-    return arrange(text, {
-      known: [...this.pages(), ...this.spots(), ...this.worlds.map(this.asWorld), ...this.#people.map(this.asPerson), ...this.settings()],
-      here: titles.filter(({ here }) => here).map(this.asTitle), away: titles.filter(({ here }) => !here).map(this.asOutside), before: this.#answer?.text !== text.slice(0, 200), busy: this.busy,
-      onward: page.data.capabilities?.screen ? { id: 'elsewhere', name: `Search ${name} for “${text}”`, icon: 'external', kind: 'outside', fit: 'line', href: find(text) } : undefined,
-    });
+    const [medium] = this.mediums;
+    return arrange(text, { ...this.#knows(text), away: this.#away(), more: this.more, onward: medium && !this.#limited && this.#answers.settled() ? this.onward(text, medium) : undefined });
   }
 }
 

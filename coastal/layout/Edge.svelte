@@ -59,7 +59,10 @@
   <!-- Under the blur, so the glass softens it like anything else it sees. -->
   <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img data-cover {@attach unbroken} src={picture} alt="" />{/snippet}</Swap></div>
   {#snippet dark()}
-    {#if side && shade}
+    {#if side && shade && blurs.none}
+      <!-- With no blur the words have only this to stand on, so it runs out beside the column and is all there under it. -->
+      <div class="dim alone" {@attach whole()}><div class="dark begins"><Shade edge={at} /></div><div class="dark column"><Shade /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /></div></div>
+    {:else if side && shade}
       <div class="dim" {@attach whole()}><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /></div></div>
     {:else if shade || slight}<div class="dark"><Shade edge={at} solid={slight} /></div><div class="dark past"><Shade solid={slight} /></div>{/if}
   {/snippet}
@@ -108,6 +111,13 @@
   .strip { --here: var(--whole); }
   /* On the blur itself: one sees nothing past what is see-through around it. */
   .ground > :global(.soft) { opacity: var(--here); }
+  /* It begins further out into the page, so it is never seen to begin. */
+  .alone { --runs: calc(var(--width-half) + var(--reach-blur)); width: calc(var(--wide) + var(--width-half)); }
+  .alone .begins { width: var(--runs); }
+  [data-at='right'] .alone .begins { right: auto; }
+  [data-at='left'] .alone .begins { left: auto; }
+  [data-at='right'] .alone .column { left: var(--runs); }
+  [data-at='left'] .alone .column { right: var(--runs); }
   /* On a phone the column is the whole screen, so there are words where the shade has only just begun: there it is dark all over, and wider than that not at all. */
   .edge .throughout { inset: 0 auto 0 0; width: clamp(0px, (var(--reach-side) - 100vw) * 1000, 100%); }
   /* Even as it is, its end would be seen crossing the screen. So it comes up where it stands. */

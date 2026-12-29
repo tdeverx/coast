@@ -11,7 +11,7 @@ const deferred=()=>{let resolve;const promise=new Promise(done=>resolve=done);re
 const cleanupGate=deferred(),scheduleGate=deferred(),avatarGate=deferred(),pictureGate=deferred();
 let pictures=0,picturesStopped=false;
 let avatars=0,avatarStopped=false;
-let cleanup=0,schedules=0,retention=0,memberships=0,rounds=0,notices=0,developerMode=false,timer,cleared=false,logs=[];
+let cleanup=0,schedules=0,retention=0,memberships=0,rounds=0,notices=0,ahead=0,developerMode=false,timer,cleared=false,logs=[];
 let cleanupResult=()=>cleanupGate.promise;
 const check=(condition,detail)=>{if(!condition)throw new Error(detail+' '+JSON.stringify({cleanup,schedules,retention}));};
 const settle=async()=>{for(let i=0;i<60;i++)await Promise.resolve();};
@@ -22,6 +22,7 @@ mock.module(lib+'server/storage/retention.server.ts',()=>({pruneTransientRecords
 mock.module(lib+'server/auth/account-management.server.ts',()=>({expireMemberships:async()=>{memberships++;}}));
 mock.module(lib+'server/automations/tasks.server.ts',()=>({taskGate:async()=>undefined}));
 mock.module(lib+'server/automations/engine.server.ts',()=>({round:async()=>{rounds++;}}));
+mock.module(lib+'providers/seerr/follows.server.ts',()=>({askAhead:async()=>{ahead++;throw new Error('synthetic request failure');}}));
 mock.module(lib+'server/notifications/rounds.server.ts',()=>({noticeRounds:async()=>{notices++;throw new Error('synthetic notice failure');}}));
 mock.module(lib+'server/features.ts',()=>({sharedProviderFeatures:async config=>config}));
 mock.module(lib+'server/config.ts',()=>({getConfig:async()=>({developerMode})}));
@@ -54,6 +55,7 @@ try{
 }finally{maintenance.stopProviderMaintenance();}
 check(memberships===6,'membership maintenance did not follow ordinary scheduling');
 check(rounds===6,'automations did not follow ordinary scheduling, or ran in developer mode');
+check(ahead===6,'asking for the next season did not follow ordinary scheduling, or a failure of its stopped the rest');
 check(notices===6,'notices did not follow ordinary scheduling, or a failure of theirs stopped it');
 check(cleared,'maintenance timer was not stopped');
 check(avatars===1&&avatarStopped,'avatar cleanup overlapped or failed to release its owner');

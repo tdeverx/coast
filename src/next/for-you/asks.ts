@@ -8,8 +8,9 @@ import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import { isWide, picturedAs, picturesOf } from '../pictures';
 import type { Detail } from '../title/pages';
 import { heroOf, nameOf, shownOf } from '../titles';
-import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, dateOf, daysOf, doingsOf, featuredOf, known, made, minuteOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
+import { ENOUGH, MANY, MORE, and, card, channelsOf, dateOf, daysOf, doingsOf, featuredOf, known, made, minuteOf, nightOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
 import { idOf, mediumOf, shared, type Kind, type Own, type Said } from './spread';
+import { clock, many as count } from '../when';
 
 /** The server's word for each medium where it is about what is out. */
 const surfaces: Record<DynamicMedium, string> = { screen: 'watch', music: 'listen', reading: 'read', game: 'play' };
@@ -155,14 +156,11 @@ export class Asks {
           return wide ? [{ id, name, logo, line: `${have} titles`, arts: [wide, ...covers.flatMap(tall)], href: `/worlds/${id}`, more: () => this.#get<ItemsAnswer>('for-you/world', { id }).then(({ items }) => some(items.flatMap(tall), MORE)) }] : [];
         }) };
       }
-      case 'nights': return { cards: (await this.#get<NightsAnswer>('for-you/nights')).nights.map(({ id, at, item, with: people }) => {
-        const date = new Date(at);
-        return { title: shownOf(item, true), key: id, day: `${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(date.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) })}, ${clock(minuteOf(date))}`, hour: people.length ? `With ${and(people.map(({ username }) => username))}` : undefined, faces: people.map(({ username, avatar }) => ({ name: username, art: avatar ?? undefined })) };
-      }) };
+      case 'nights': return { cards: (await this.#get<NightsAnswer>('for-you/nights')).nights.map(nightOf) };
       case 'loved': return { cards: (await this.#get<LovedAnswer>('for-you/loved')).loved.map(({ item, by }) => card(item, and(by.map(({ username }) => username)), { faces: by.map(({ username, avatar }) => ({ name: username, art: avatar ?? undefined })) })) };
       case 'albums': {
         const { items, plays } = await this.#get<AlbumsAnswer>('for-you/albums');
-        const piles = items.map((item): Pile => { const title = shownOf(item), many = plays['workId' in item ? item.workId ?? item.id : item.id] ?? 0; return { id: item.id, name: title.name, line: `${many} ${many === 1 ? 'play' : 'plays'}`, arts: title.talls.slice(0, 1), href: title.href }; });
+        const piles = items.map((item): Pile => { const title = shownOf(item), many = plays['workId' in item ? item.workId ?? item.id : item.id] ?? 0; return { id: item.id, name: title.name, line: count(many, 'play'), arts: title.talls.slice(0, 1), href: title.href }; });
         return { cards: [], piles: piles.filter(({ arts }) => arts.length) };
       }
       case 'music': {

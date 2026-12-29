@@ -1,18 +1,18 @@
-// A party before anyone is asked: how it goes, what is on, when, and who comes. The page asks for one at a time, and nothing of it is kept until they are asked.
-import type { MediaView } from '#lib/ui/types.js';
+// A party before anyone is asked: how it goes, who comes, what is on, and when. The page asks for one at a time, and nothing of it is kept until they are asked.
+import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import { lets, most, type PartyLets, type PlannedParty } from '#lib/planning/parties.js';
 import { isOver, isoOf, momentOf, WEEK } from './moments';
 import type { Begins } from './opening';
 
-export type Step = 'how' | 'what' | 'when' | 'who';
-export const steps: Step[] = ['how', 'what', 'when', 'who'];
+export type Step = 'how' | 'who' | 'what' | 'when';
+export const steps: Step[] = ['how', 'who', 'what', 'when'];
 export const isStep = (at: string): at is Step => steps.includes(at as Step);
 
 export class Draft {
   /** The party this changes. */
   readonly of?: PlannedParty;
   name = $state('');
-  titles = $state.raw<MediaView[]>([]);
+  titles = $state.raw<ShelfItem[]>([]);
   who = $state.raw<string[]>([]);
   pause = $state(15);
   picked = $state.raw<string[]>([]);
@@ -40,8 +40,10 @@ export class Draft {
   }
   readonly blank = $derived(!this.titles.length && !this.who.length && !this.picked.length && !this.name.trim() && !this.note.trim());
   has = (step: Step) => (step === 'how' ? true : step === 'who' ? this.who.length > 0 : step === 'what' ? this.titles.length > 0 : this.picked.some((one) => !isOver(one)));
+  /** All of it is there, however someone got to the last page. */
+  readonly whole = $derived(steps.every((step) => this.has(step)));
   brings = (id: string) => { this.who = this.who.includes(id) ? this.who.filter((one) => one !== id) : this.who.length < most.asked ? [...this.who, id] : this.who; };
-  shows = (title: MediaView) => { this.titles = this.titles.some(({ id }) => id === title.id) ? this.titles.filter(({ id }) => id !== title.id) : this.titles.length < most.titles ? [...this.titles, title] : this.titles; };
+  shows = (title: ShelfItem) => { this.titles = this.titles.some(({ id }) => id === title.id) ? this.titles.filter(({ id }) => id !== title.id) : this.titles.length < most.titles ? [...this.titles, title] : this.titles; };
   /** So many places later, or earlier. */
   shifts = (id: string, by: number) => {
     const from = this.titles.findIndex((one) => one.id === id), to = from + by, all = [...this.titles];

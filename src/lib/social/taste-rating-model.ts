@@ -24,7 +24,7 @@ type Term = { key: string; weight: number; pair?: true; parents?:readonly [strin
 type RatingWeights = Record<string, number>;
 export type TasteRatingTerm = { name: string; points: number };
 export type TasteAudienceRating = NonNullable<CatalogueFacts['audience']>;
-const neutralRating = 3;
+export const neutralRating = 3;
 
 /** A fixed 3-star neutral point applies to every medium and rating history. */
 export function ratingVote(rating: number, negativeWeight = 1) {

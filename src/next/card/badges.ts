@@ -2,6 +2,8 @@
 import type { CardBadge, Corners, Face, IconName } from 'coastal';
 import type { CardFacts } from '#lib/card-facts.js';
 import type { CardBadgeId, CardKind } from '#lib/card-places.js';
+import { many, time, weekday } from '../when';
+import { written } from 'coastal/plain';
 
 /** What is different for you, or now. Everything that is always true of a title is on its page, or in the line under the card. */
 export type Facts = {
@@ -11,6 +13,8 @@ export type Facts = {
   match?: number;
   /** Friends who watched, played or read it. */
   friends?: Face[];
+  /** How many those are in all. Only the first few come with a face. */
+  friendly?: number;
   /** Minutes left, once you have started. */
   left?: number;
   /** How far you are in it, from 0 to 1. */
@@ -97,7 +101,7 @@ export const standard: Record<Kind, Corners> = {
 };
 
 /** A match under this says little, so it is not said. From the other one on it is one for you. */
-const MATCH = { some: 60, yours: 80 };
+export const MATCH = { some: 60, yours: 80 };
 /** Within a year the day and the month say enough. */
 const DAY = 24 * 60 * 60_000, YEAR = 360 * DAY, WEEK = 7;
 /** So few to go is nearly all. */
@@ -109,25 +113,24 @@ const requests: Record<NonNullable<Facts['request']>, Omit<CardBadge, 'id'>> = {
   declined: { label: 'Declined', icon: 'closeCircle', tone: 'danger' },
 };
 export const long = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} hr${minutes % 60 ? ` ${minutes % 60} min` : ''}`);
+/** All of them by name, or the first few and how many more. */
+const andMore = (names: string[], all = names.length) => (all > names.length ? `${names.join(', ')} and ${all - names.length} more` : and(names));
 const and = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 /** It is in the library: it is out, and not something that still has to come. */
 export const hereOf = ({ request, comes }: Facts, now = new Date()) => (!request || request === 'ready') && !(comes && comes > now);
 
-/** Made once: `toLocaleTimeString` makes one anew for each card. */
-const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
-const time = (date: Date) => clock.format(date);
 const hour = (date: Date) => date.getHours() + date.getMinutes() / 60;
 /** Midnights in between. */
 const nights = (from: Date, to: Date) => Math.round((new Date(to).setHours(0, 0, 0, 0) - new Date(from).setHours(0, 0, 0, 0)) / DAY);
-const month = (date: Date, now: Date) => (Math.abs(+date - +now) < YEAR - 30 * DAY ? date.toLocaleDateString('en-GB', { month: 'long' }) : String(date.getFullYear()));
-const dayOf = (date: Date, now: Date) => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: Math.abs(+date - +now) < YEAR ? undefined : 'numeric' });
+const month = (date: Date, now: Date) => (Math.abs(+date - +now) < YEAR - 30 * DAY ? written(date, { month: 'long' }) : String(date.getFullYear()));
+const dayOf = (date: Date, now: Date) => written(date, { day: 'numeric', month: 'short', year: Math.abs(+date - +now) < YEAR ? undefined : 'numeric' });
 /** The day when it is near enough to be named by its weekday, else the date. */
-const planOf = (at: Date, now: Date) => { const away = nights(now, at); return `${away < 1 ? 'Today' : away === 1 ? 'Tomorrow' : away < WEEK ? at.toLocaleDateString('en-GB', { weekday: 'long' }) : dayOf(at, now)} ${time(at)}`; };
+const planOf = (at: Date, now: Date) => { const away = nights(now, at); return `${away < 1 ? 'Today' : away === 1 ? 'Tomorrow' : away < WEEK ? weekday(at) : dayOf(at, now)} ${time(at)}`; };
 const back = (at: Date, now: Date) => `Back ${nights(now, at) < 31 ? dayOf(at, now) : `in ${month(at, now)}`}`;
 
 /** Everything there is to say about it, whether or not it has a corner. `coloured` says which of them someone wants in colour. */
-export function badgesOf({ rating, match = 0, friends, left, share = 0, takes, behind, seen, request, comes, watched, saved, colour, playing, party, told = {} }: Facts, now = new Date(), coloured: (id: BadgeId) => boolean = colouredAtFirst): (CardBadge & { id: BadgeId })[] {
+export function badgesOf({ rating, match = 0, friends, friendly, left, share = 0, takes, behind, seen, request, comes, watched, saved, colour, playing, party, told = {} }: Facts, now = new Date(), coloured: (id: BadgeId) => boolean = colouredAtFirst): (CardBadge & { id: BadgeId })[] {
   const { trophies, page, fresh, ahead, planned, notes, wanted, popular, silent, finale, gaps, stopped, back: next, repeat, unheard } = told;
   const away = comes && comes > now ? nights(now, comes) : 0, ends = takes ? new Date(+now + takes * 60_000) : undefined, plan = planned ? new Date(planned) : undefined, open = trophies ? trophies.of - trophies.got : 0;
   const all: (CardBadge & { id: BadgeId } | false | undefined)[] = [
@@ -137,7 +140,7 @@ export function badgesOf({ rating, match = 0, friends, left, share = 0, takes, b
     !!behind && { id: 'behind', sign: seen && { as: 'parts', value: seen.done, of: seen.of }, label: `${behind} to go` },
     !!rating && { id: 'rating', sign: { as: 'fill', icon: 'star', value: rating / 5 }, label: String(rating) }, // by hand: out of five stars
     match >= MATCH.some && { id: 'match', sign: { as: 'fill', icon: 'heart', value: match / 100 }, ...(match >= MATCH.yours ? { label: 'For you', bare: 'tight' as const, lit: true, colour } : { label: `${match}%` }) }, // by hand: a share
-    !!friends?.length && { id: 'friends', label: and(friends.map(({ name }) => name)), faces: friends },
+    !!friends?.length && { id: 'friends', label: andMore(friends.map(({ name }) => name), friendly), faces: friends, of: friendly },
     watched && { id: 'watched', icon: 'check', label: 'Watched', bare: true },
     saved && { id: 'saved', icon: 'bookmark', on: true, label: 'Kept for later', bare: true },
     !!seen?.done && { id: 'seen', sign: { as: 'parts', value: seen.done, of: seen.of }, label: `${seen.done} of ${seen.of}` },
@@ -147,7 +150,7 @@ export function badgesOf({ rating, match = 0, friends, left, share = 0, takes, b
     playing && { id: 'playing', sign: { as: 'sound' }, label: 'Playing', lit: true, bare: 'tight' },
     ahead && { id: 'ahead', icon: 'rising', label: `${ahead.name} +${ahead.by}` },
     plan && plan > now && { id: 'planned', sign: { as: 'clock', value: hour(plan) }, label: planOf(plan, now) },
-    !!notes && { id: 'notes', sign: { as: 'fill', icon: 'chat', value: 1 }, label: notes === 1 ? '1 note' : `${notes} notes` },
+    !!notes && { id: 'notes', sign: { as: 'fill', icon: 'chat', value: 1 }, label: many(notes, 'note') },
     !!wanted && { id: 'wanted', sign: { as: 'fill', icon: 'bookmark', value: 1 }, label: wanted === 1 ? '1 wants this' : `${wanted} want this` },
     !!party && { id: 'join', icon: 'party', label: `Join ${party}` },
     popular && { id: 'popular', icon: 'fire', label: 'Popular', bare: 'tight' },

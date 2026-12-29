@@ -15,7 +15,10 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `logo` | `string` |  | Its name as a picture, see-through round it. Only on a large one, a smaller one has no room for it. |
 | `caption` | `boolean \| 'inside'` |  | The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. |
 | `line` | `string` |  | One line under the name, like which episode. Only with `caption`. |
+| `by` | `By` |  | Whose doing this card is about, on a line under that. Their name leads to them, the rest of the card to the title. Only with the name under it. |
 | `leads` | `{ icon: IconName; label: string }` |  | What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. |
+| `across` | `boolean` | `false` | A `large` one takes the whole width of what it stands in, at the page's usual distance from its sides: the feature row as a card. For one thing a `Section` is about, with `list="whole"`. |
+| `nest` | `Snippet<[above: boolean]>` |  | What was said about it, standing in its foot: a `Bubble` or a few. In one that goes `across` they stand at its far end, as wide as a panel. It is pressed by itself, the rest of the card opens the card. It receives `above` when the two must share a column. Give it just the latest message there. |
 | `does` | `Snippet` |  | `Button`s without glass, beside the one it `leads` with, on a `large` one: what else to do with it. In place of the `action` in the middle, which would be in the way of a trailer. |
 | `aloud` | `Snippet` |  | A `Button` at the other end of that line, like the sound of its trailer. |
 | `trailer` | `{ src: string; part?: Part; play: boolean; sound?: boolean; onplay?: () => void; onend?: () => void; onfail?: () => void }` |  | Plays over its picture while `play` is on, on a `large` one. See `Trailer`. |
@@ -24,7 +27,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `corners` | `Corners` | `{}` | Which of those stand where. This is what a person sets, once for all cards of a kind. |
 | `slim` | `boolean` | `false` | It is as narrow as one button now, like a closed `Strip`: nothing comes up in its middle or beside its badge. A right click and a long press still open its menu. |
 | `action` | `{ icon: IconName; label: string; onclick: () => void }` |  | The one thing to do with it right here, in the middle. A finger finds it in the menu. |
-| `menu` | `Snippet` |  | `Cell`s, behind a button in the corner, a right click or a long press. |
+| `menu` | `Snippet` |  | `Cell`s, behind a button in the corner, a right click or a long press. Without `href`, `onclick` and `action` a press on the card opens it too. |
 | `place` | `'page' \| 'side' \| 'search'` | `'page'` | On a page or in a row of cards, in a line of the side, or in what a search found. It keeps its shape and what it knows. |
 | `kind` | `string` |  | What it is, like Movie. A search finds all sorts, so there it says so. |
 | `picked` | `boolean` |  | Whether it is one of those picked. Leave it out while nothing is being picked. |
@@ -52,6 +55,7 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 
 - Under a pointer or the keyboard the card lifts, gets a sheet of glass over it, and `action`, as the large button, and the button for `menu` come into focus. They are glass, so they are only made then.
 - A finger opens the card with a tap and the same `menu` with a long press. Put the `action` in the menu too, or a finger cannot reach it.
+- A card that leads nowhere and has only a `menu` opens that on a press or a tap anywhere on it, for something to be answered about and not opened, like a genre.
 - While a menu of it is open, from its button, a badge or a right click, the card stays as it was: lifted, with its glass and its buttons.
 - `caption` is for a picture that does not say its own name, like a still or an album. A poster does.
 
@@ -88,6 +92,7 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 - A circle has no corners, so it has two places: one in the middle on top, one in the middle of its foot. The lists of left and right become one there, left first (`poles`), so the same `corners` work for every shape. When the menu button comes up, the badge on top moves over and the two stand in the middle together.
 - A number in a badge turns like a counter when it changes, like 38 min to 37 min. Any other words go out of focus. See [Changing](Changing.md).
 - `picked` is only there while someone picks several.
+- `by` stands under the caption, for what somebody did with it or sent. See [Named](Named.md).
 - `caption="inside"` stands the name in the foot of the picture, on every shape. What someone put in the corners at the foot goes up there, after what is above it.
 
 ### Badges
@@ -104,5 +109,24 @@ A badge says something that is different for this person, or now: their rating, 
 - `moved(corners, 'top-left', ids)` gives a corner its badges and takes them out of the others, for a page where someone sets this. One [Picker](Picker.md) for each corner does it.
 - Two badges beside each other that do not fit, like on a small poster or once the menu button comes up, drop their words step by step: first those with `bare: 'tight'`, whose icon says enough, then the one on the right, then both. One by itself that is wider than its card does the same. The words are still said to who points at it or listens.
 - A badge with a `menu` answers like every button: it lifts under a pointer, gives when it is held down, and opens what is behind it, like the stars behind a rating. A finger has no pointing, so a tap opens the same. One with nothing behind it only says something, stays still, and what is under it is pressed.
+- A badge with `faces` shows the first two and counts the rest. `of` says how many there are when not everyone has a face here. As a line in the `side` its faces stand last and still open their `menu`, while the rest of the line opens the title.
 - The badge at the top right makes room when the menu button comes up.
 - Badges only exist on and near the screen, because glass costs for as long as it is there.
+
+### Across, with what was said in it
+
+```svelte
+<Section title="Lanterns" list="whole">
+  <Card size="large" shape="wide" across name="Lanterns" {logo} art={still} leads={{ icon: 'info', label: 'Learn more' }} onclick={open}>
+    {#snippet nest(above)}<Group down>{#each lines.slice(above ? -1 : -3) as line (line.id)}<Bubble {line} lines={2} onclick={read} />{/each}</Group>{/snippet}
+  </Card>
+</Section>
+```
+
+- `across` is the feature row as a card: a `large` one that takes the whole width of what it stands in, at the page's usual distance from its sides, with its corners, its lift and its menu like every card. Its picture is cut to fit. It stands alone in a `Section` with `list="whole"`.
+- `nest` stands at its far end, from the foot up, a panel wide. When two panels cannot fit side by side, `above` is true and the latest message fits above the name and its button. Give previews a line limit and open the full message on a press.
+- On a card of the usual size `nest` stands in the foot of its picture, over its whole width: the one thing someone said about it, as the `Bubble` it is everywhere, with the name under the picture.
+
+```svelte
+<Card shape="wide" caption name={show.name} line="Episode 4" art={show.still} onclick={open}>{#snippet nest()}<Bubble {line} onclick={read} />{/snippet}</Card>
+```

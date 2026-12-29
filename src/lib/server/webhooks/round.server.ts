@@ -43,7 +43,8 @@ async function arrivals(tx: Tx, since: string): Promise<Found | undefined> {
 /** Asked for and not answered yet. The minute is for the ones that need no answer, and for one that is still on its way to Seerr. */
 async function requests(tx: Tx, webhook: string, since: string): Promise<Found | undefined> {
   const found = await tx.execute<{ id: string; media: string; title: string; year: number | null; uhd: boolean }>(sql`select r.id, r.media_id as media, m.title, m.year, r.is_4k as uhd from media_requests r join media m on m.id=r.media_id
-    where r.state='pending' and r.created_at>greatest(${since}::timestamptz, now()-interval '2 days') and r.created_at<now()-interval '1 minute' and ${unsaid(webhook, sql`'request:'||r.id`)} order by r.created_at, r.id`);
+    where r.state='pending' and not r.joined and not r.home_waits
+      and greatest(r.created_at,(select r.updated_at from home_profiles h join users u on u.id=h.member_id and u.password_hash is null where h.member_id=r.user_id))>greatest(${since}::timestamptz, now()-interval '2 days') and r.created_at<now()-interval '1 minute' and ${unsaid(webhook, sql`'request:'||r.id`)} order by r.created_at, r.id`);
   if (!found.length) return undefined;
   return { keys: found.map(({ id }) => `request:${id}`), news: { kind: 'requests', title: many(found.length, 'A new request', 'new requests'), lines: found.map(({ title, year, uhd }) => `${title}${year ? ` (${year})` : ''}${uhd ? ', 4K' : ''}`), path: found.length === 1 ? `/media/${found[0]!.media}` : '/backstage' } };
 }

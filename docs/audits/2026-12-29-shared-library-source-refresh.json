@@ -1,0 +1,44 @@
+{
+  "epoch": "shared-library-2026-12-29",
+  "baseline": "6d5e3c563ff2e1bc66c981df5a2b7179719e787b",
+  "blanketAcceptance": false,
+  "review": [
+    "Artists and songs, every filter of the library and someone's history all go through the one shelf and grid of new Coast. Each is a short line per title, and cards are asked for as they come near.",
+    "History on someone's profile checks the audience, the history section and each category in the database for every read, and answers 404 when nothing of it is shared. What they kept, liked or paused is only ever the reader's own.",
+    "Tried in Chromium at desktop size with made-up titles, and against a real PostgreSQL. Not checked: a real Jellyfin, a library of many thousands of songs in the browser, Safari, Firefox."
+  ],
+  "files": {
+    "docs/music.md": {
+      "previous": "136656d2215946b6e1741260568269cc7cd818754f5b9a6ba81c4464d9f174dc",
+      "current": "2bdd9d80a9628ac5a3551713731269aede31f3a7638e97bd28450dbc4dc7046f"
+    },
+    "src/lib/catalogue/details.server.ts": {
+      "previous": "3d97ec9f2fb3005ebe5cbfce50908db983c24f00c543f199436541e153369dfa",
+      "current": "48ab107ad4088cabf236a97795498144bd6fb18fb86f33611c8ca8c4d9dc4917"
+    },
+    "src/lib/collection/query.server.ts": {
+      "previous": "c05ae81446b520b03e88121a7288dde4aa8e1fbfb71f8652c3b1ccbed4e83c2f",
+      "current": "a00630f459d9a002726fd3892422aa2a52c1ef06169ef8a1aa1cc37099d72c35"
+    },
+    "src/lib/media/details.ts": {
+      "previous": "64dd87176ea840c395f9d9fa31ee30594db99df9a11a4ceae8aae0ee484df9ac",
+      "current": "5dafa6862ad45b7f75895fc336d0e6bc9961d0c34013b54ebcf3a5393b7d2f62"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "dd0c3a7003614e2ee783400e03bf2429f16a55e58c432c4880ccebfb3aa6ae68",
+      "current": "0f78468446fb0401b6ac471b5bcf68f4864822ba51da96d339a2b4c4e0bc0f8f"
+    },
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "acaf2bf82d98de760303fb4fdb7239b998c2327c60b40368d1a03c314c2a8cde",
+      "current": "dad6177a8b7ac771f1519e374ef489c6a37da649b525fddf36472866b2712ba3"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "aef0cdbca875bc74ab19525fc603c80054e52d07cf0c71409724ebc3f6236b47",
+      "current": "7ae91ea95945a9047f91e777c79c328439dd63a17536e59921e99369784fef91"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "b103f847442033c28a11b218b38d3423e29f8092c8525dfc9acf0f7bdb04b595",
+      "current": "6251915b9bb6a7efb186e28e0d67d0240641700ec77b2d3427e6508d08b17f84"
+    }
+  }
+}

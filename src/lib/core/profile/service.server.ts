@@ -2,6 +2,8 @@ import { logDiagnostic, classifyFailure } from '#lib/server/diagnostics/index.js
 import * as v from 'valibot';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
+import { backgrounds } from '#lib/profile/top.js';
+import { requireFeatureInTransaction } from '#lib/server/features.js';
 import { users, works, trackingState, type ProfileSettings } from '#lib/server/db/schema.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { avatarRequestLimit, chosenAvatar, pruneAvatars, saveChosenAvatar } from './avatar-storage.server';
@@ -12,6 +14,15 @@ const profileText = {
   bio: v.pipe(v.string(), v.trim(), v.maxLength(240)),
 };
 const profileInput = v.variant('action', [
+  v.strictObject({
+    action: v.literal('top'),
+    as: v.picklist(backgrounds),
+    since: v.boolean(),
+    friends: v.boolean(),
+    now: v.boolean(),
+    bio: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(120))),
+    mediaId: v.optional(uuid),
+  }),
   v.object({
     action: v.literal('edit'),
     ...profileText,
@@ -46,10 +57,24 @@ export async function updateProfile(userId: string, input: unknown) {
   const chosen=data.action==='edit'?chosenAvatar(data.avatar):null;
   let previousAvatar:string|null|undefined;
   const result = await getDb().transaction(async (tx) => {
+    if (data.action === 'top') await requireFeatureInTransaction(tx, userId, 'social');
     const [user] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
     if (!user) throw new AppError(404, 'Account not found.');
     const profile: ProfileSettings = { ...user.settings.profile };
-    if (data.action === 'edit') {
+    if (data.action === 'top') {
+      const [managed] = await tx.execute(sql`select 1 from home_profiles h join users u on u.id = h.member_id
+        where h.member_id = ${userId} and u.password_hash is null`);
+      if (managed) throw new AppError(403, 'This profile cannot be shared.');
+      if (data.mediaId && (data.mediaId !== profile.backgroundMediaId || profile.backgroundMode === 'activity')) {
+        const [choice] = await tx.execute(sql`select 1 from tracking_state s join works w on w.id = s.media_id
+          where s.user_id = ${userId} and w.id = ${data.mediaId} and s.favourite
+            and coast_category_enabled(${userId}, w.category)`);
+        if (!choice) throw new AppError(400, 'Choose a title from your favourites.');
+        setBackground(profile, data.mediaId);
+      }
+      profile.top = { as: data.as, since: data.since, friends: data.friends, now: data.now };
+      if (data.bio !== undefined) profile.bio = data.bio;
+    } else if (data.action === 'edit') {
       if (data.background) {
         if (profile.backgroundMode === 'activity' || profile.backgroundMediaId !== data.background.mediaId)
           throw new AppError(409, 'The profile background changed. Reopen editing to adjust it.');
@@ -80,6 +105,7 @@ export async function updateProfile(userId: string, input: unknown) {
         if (!item) throw new AppError(404, 'Title not found.');
       }
       setBackground(profile, data.mediaId);
+      if (profile.top && data.mediaId) profile.top = { ...profile.top, as: 'picture' };
     } else {
       const favourites = await tx
         .select({ id: trackingState.mediaId })

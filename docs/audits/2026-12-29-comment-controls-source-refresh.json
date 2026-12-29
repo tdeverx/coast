@@ -1,0 +1,15 @@
+{
+  "epoch": "comment-controls-2026-12-29",
+  "baseline": "737d7a9d1e58bdd29d0463e59aae6b52a7d3d493",
+  "blanketAcceptance": false,
+  "review": [
+    "Coastal Bubble offers Reply and author actions when supplied. The group keeps reactions together on a second line where the full row did not fit at 320 and 360 pixels. A fixture checked the buttons at five widths in Chromium, Firefox and WebKit.",
+    "Write keeps draft and correction text apart. Conversation controls call the ownership-checked API and use the shared confirmation before deleting words. The production build, Next tests and kit checks passed."
+  ],
+  "files": {
+    "tests/performance-audit-register.test.ts": {
+      "previous": "91ad57e0866190cc09611a8cedd1739893ddbdc492510d66d9e782bd044e7ce1",
+      "current": "358d1e96662266ea162c16cfed2b1b80267a849c9753157aa19f19f2d15eccb1"
+    }
+  }
+}

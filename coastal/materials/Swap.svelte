@@ -9,7 +9,7 @@
   import { resized } from './resized';
   import { together } from './together';
   const room = useRoom();
-  let { what, id, by = 'focus', fit, stands, said = false, children }: {
+  let { what, id, by = 'focus', fit, shareWidth = false, stands, said = false, children }: {
     /** What is handed to `children`. Without it there is nothing. */
     what: T | undefined;
     /** Which one it is. Another one swaps, the same one only changes. A word or a number is its own, a thing needs one. */
@@ -18,6 +18,8 @@
     by?: 'focus' | 'fade' | 'push';
     /** As big as what is in it, and it goes to the next size the way glass splits and joins. The glass round it goes along. In a surface that is a control or a row it does so by itself, and in a panel only its height. `high` does that outside a surface too. */
     fit?: boolean | 'high';
+    /** With `fit`, let the contents follow the width in motion, as the buttons in the player do. */
+    shareWidth?: boolean;
     /** With `fit`: it stands on its foot, at this side, and grows up from there. For glass at the foot of the screen, so what is in it stays where it is meanwhile. Without it, it hangs from its top left. `beside` holds it at the middle of its right side, for what comes out to the left of something: it keeps its place there and never stretches along. One that leaves stays held where it was. */
     stands?: 'left' | 'middle' | 'right' | 'beside';
     /** Someone who does not see it hears what it says each time that changes. For news they did not ask for, like what went wrong. */
@@ -76,19 +78,20 @@
   });
 </script>
 
-<div class="swap" role={said ? 'status' : undefined} class:fit={fits} class:tall bind:this={element} {@attach motion.size(() => size)}>
+<div class="swap" role={said ? 'status' : undefined} class:fit={fits} class:shareWidth class:tall bind:this={element} {@attach motion.size(() => size)}>
   {#each slots as slot, i (i)}{@const there = slot.here}<div class="slot" data-stands={there ? stands : slot.stands} inert={!there} {@attach measure(() => slot.here)} {@attach comes(i)}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
 </div>
 
 <style>
   .swap { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); width: 100%; height: 100%; }
-  .fit { --wide: 0px; --high: 0px; position: relative; display: block; width: var(--wide); height: var(--high); }
+  .fit { --own-wide: 0px; --own-high: 0px; position: relative; display: block; width: var(--own-wide); height: var(--own-high); }
+  .fit.shareWidth { --wide: var(--own-wide); }
   .fit > .slot { position: absolute; inset: 0 auto auto 0; width: max-content; }
   .fit > .slot[data-stands] { inset: auto auto 0 0; transform-origin: 0 100%; }
   .fit > .slot[data-stands='right'] { inset: auto 0 0 auto; transform-origin: 100% 100%; }
   .fit > .slot[data-stands='middle'] { left: calc(100% / 2); translate: calc(-100% / 2); transform-origin: bottom; }
   .fit > .slot[data-stands='beside'] { inset: calc(100% / 2) 0 auto auto; translate: 0 calc(-100% / 2); transform-origin: right; }
-  .tall { --high: 0px; position: relative; display: block; height: var(--high); }
+  .tall { --own-high: 0px; position: relative; display: block; height: var(--own-high); }
   .tall > .slot { position: absolute; inset: 0 0 auto; }
   /* It stretches with its glass, from the corner it is held at. */
   .slot { grid-area: 1 / 1; min-width: 0; transform-origin: 0 0; opacity: 0; visibility: hidden; }

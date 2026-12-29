@@ -4,6 +4,7 @@ import type { AdminArea, AdminAreas, AdminLevel } from '#lib/auth/admin-areas.js
 import type { InviteDefaults, InviteServer } from '#lib/auth/invites.js';
 import { jellyfinHasFamilyLimits } from '#lib/auth/jellyfin-preset.js';
 import { laid, rightOf, rights, sameValue, says, sections, type Right, type RightValue, type Sheet } from '#lib/auth/rights.js';
+import { day, many, time, weekday } from '../when';
 
 export type Someone = {
   id: string; username: string; name: string | null; avatar: string | null; role: 'admin' | 'user'; owner: boolean; groupId: string | null;
@@ -53,7 +54,7 @@ export const roleOf = ({ owner, role }: Pick<Someone, 'owner' | 'role'>) => (own
 export const inside = (everyone: Someone[], group: string | null) => everyone.filter(({ role, groupId }) => role === 'user' && groupId === group);
 /** The owner first, then the admins. */
 export const runners = (everyone: Someone[]) => everyone.filter(({ role }) => role === 'admin').sort((one, other) => Number(other.owner) - Number(one.owner));
-export const people = (count: number) => (count === 1 ? '1 person' : `${count} people`);
+export const people = (count: number) => many(count, 'person', 'people');
 
 const icons: Record<string, IconName> = {
   screen: 'film', music: 'headphones', game: 'gamepad', book: 'book', comic: 'image', parties: 'party', sharing: 'share', requests: 'ticket', homeProfiles: 'home', newInterface: 'sparkle',
@@ -94,9 +95,6 @@ export function endOf(length: string, now = new Date()): string | null {
 const dayOf = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 /** Whole days from the one to the other, also where the clock changes in between. */
 const days = (from: Date, to: Date) => Math.round((dayOf(to).getTime() - dayOf(from).getTime()) / 86_400_000);
-const date = (at: Date, now: Date) => at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: at.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
-const weekday = (at: Date) => at.toLocaleDateString('en-GB', { weekday: 'long' });
-const time = (at: Date) => at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 /** `Until tonight`, `Until Sunday`, `Until 24 January`. */
 export function until(end: string | null, now = new Date()): string {
   if (!end) return 'No end';
@@ -104,14 +102,14 @@ export function until(end: string | null, now = new Date()): string {
   if (at <= now) return 'Ends any moment';
   // Midnight belongs to the day before it.
   const last = new Date(at.getTime() - 1), left = days(now, last);
-  return `Until ${left === 0 ? (days(now, at) ? 'tonight' : time(at)) : left === 1 ? 'tomorrow' : left < 7 ? weekday(last) : date(last, now)}`;
+  return `Until ${left === 0 ? (days(now, at) ? 'tonight' : time(at)) : left === 1 ? 'tomorrow' : left < 7 ? weekday(last) : day(last, now)}`;
 }
 /** When an account ends, or that it did. */
 export const member = (end: string | null, now = new Date()) => (end && new Date(end) <= now ? 'Ended' : until(end, now));
 export function seen(at: string | null, now = new Date()): string {
   if (!at) return 'Not yet';
   const then = new Date(at), ago = days(then, now);
-  return ago <= 0 ? (now.getTime() - then.getTime() < 120_000 ? 'Now' : 'Today') : ago === 1 ? 'Yesterday' : ago < 7 ? weekday(then) : date(then, now);
+  return ago <= 0 ? (now.getTime() - then.getTime() < 120_000 ? 'Now' : 'Today') : ago === 1 ? 'Yesterday' : ago < 7 ? weekday(then) : day(then, now);
 }
 /** What there is to say about someone in a list. */
 export function about(one: Someone, everyone: Someone[], now = new Date()): string | undefined {
@@ -213,7 +211,7 @@ export function didWords({ event, details }: Pick<Did, 'event' | 'details'>, nam
   if (!label) return undefined;
   const right = rightOf(text(details?.right) ?? '');
   if (event === 'account.group') return { label, line: details ? `${text(details.from) ?? 'No group'} to ${text(details.to) ?? 'no group'}` : undefined };
-  if (event === 'account.exception' && right) { const end = text(details?.until); return { label: right.label, line: `${says(right, details!.value as RightValue, names)}${end ? `, until ${date(new Date(new Date(end).getTime() - 1), now)}` : ''}` }; }
+  if (event === 'account.exception' && right) { const end = text(details?.until); return { label: right.label, line: `${says(right, details!.value as RightValue, names)}${end ? `, until ${day(new Date(new Date(end).getTime() - 1), now)}` : ''}` }; }
   if (event === 'account.exception-lifted' && right) return { label: right.label, line: 'Back to how it was' };
   if (event === 'account.exception-ended' && Array.isArray(details?.rights)) return { label, line: details.rights.map((id) => labelOf(String(id))).join(', ') };
   if (event === 'group.deleted') return { label, line: text(details?.name) };

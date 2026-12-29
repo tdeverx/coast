@@ -33,6 +33,23 @@ Jellyfin metadata alone does not establish another user's access. A completed, p
 
 Missing means unavailable to the user from selected sources. Demand selects released next-needed items and saved watchlist titles, excluding completed, dropped and known future releases. Unknown dates and uncertain access are explicit. Administrator demand includes opted-in users, needed titles/reasons, source coverage and request status. Sharing defaults on with opt-out and does not change profile visibility. Demand reads current relationships, activity, membership and connection state. Existing permitted request actions remain explicit; no automatic acquisition occurs.
 
+## The shared library in new Coast
+
+Every page that shows many titles in new Coast is one grid over one kind of list, called a shelf (`src/next/library/shelf.svelte.ts`). A shelf first reads a short line per title: name, year, length, genres, stars, how far someone is, what they did with it and which servers have it. Sorting and filtering happen on those lines in the browser, and a card is only asked for when it comes near the screen. Movies, shows, albums, artists, songs, books, comics, games, a genre, a studio, a network, a person, a list and someone's history all use it, so `src/next/library/sentence.ts` is the only place that knows the filters.
+
+| Setting | Choices | Shown when |
+| --- | --- | --- |
+| Which | In your library, in your Collection, or what of that isn't here yet | There is something kept that can't be played |
+| Kind | Movies and shows on a mixed page, albums, artists or songs in music | There is more than one |
+| Genre | Every genre of the page | Any title has one |
+| Seen, Played or Read | Not yet, in the middle, paused, finished, dropped, loved | Always |
+| Yours | Liked, kept for later, with your stars, in your lists | Always |
+| Length | Short, usual, long | Lengths are known |
+| Server | Each connected server | More than one is connected |
+| Order | A to Z, Z to A, newest or oldest first, by year, length or stars | Always |
+
+What someone kept but can't play is only read once a filter needs it. A page that has nothing to play starts there instead of empty.
+
 ## Reconciliation and account evidence
 
 Jellyfin activity import defaults on and explicit opt-outs survive reconnect/sign-in. Each connection separately opts into applying meaningful Coast tracking when a mapping appears. User sync can authorize reconciliation; shared scanning cannot. Empty/default remote fields can be filled; divergent non-empty state uses existing conflicts with Manual as the default. Durable intent compacts superseded changes and acknowledges only successful delivery. Remote counts/current state never replace full Coast history or create invented dated plays.
@@ -56,6 +73,9 @@ Reconciliation, projection, review and cleanup reuse the existing outbox and Job
 | `GET /api/v1/collection` | Profile-aware pages and category, kind, relationship, activity, availability/source filters. `level=root` selects root presentation; `username` selects a profile. |
 | `GET /api/v1/collection/{workId}` | Current user's reasons, rating, queue and list action state. |
 | `POST /api/v1/collection/{workId}` | Set direct Collected status with `{ collected: boolean }`. |
+| `GET /api/v1/library/shelf?kind=movie\|show` | Every movie or show as short lines for new Coast's grid. `kept=true` answers what the reader kept but can't play. |
+| `GET /api/v1/library/works?type=music\|book\|comic\|game` | The same for the other types. Music takes `part=album\|artist\|track`. `kept=true` as above. |
+| `GET /api/v1/people/{id}/shelf` | The same for the titles of one person that the reader can play. |
 | Existing Library API | Accessible server content independent of personal membership. |
 | `GET /api/v1/missing` | Personal missing/uncertain demand, source filtering and pagination. |
 | `GET /api/v1/admin/demand` | Administrator demand enforcing user opt-outs. |

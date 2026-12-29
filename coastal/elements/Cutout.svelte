@@ -4,6 +4,7 @@
   import { useAnswer } from '../materials/answer.svelte';
   import { isMarked, unmarked } from '../materials/grey';
   import { useMotion } from '../materials/linked.svelte';
+  import { together } from '../materials/together';
   import { untrack } from 'svelte';
   let { text, art, as = 'words', large = false, aside = false, href, onclick }: {
     text: string;
@@ -45,8 +46,12 @@
   const measure = (i: number, says: string): Attachment<SVGTextElement> => (node) => {
     let here = true;
     const read = () => { if (here && says) { size = parseFloat(getComputedStyle(node).fontSize); longs[i] = node.getComputedTextLength(); } };
-    read(); void document.fonts.ready.then(read);
-    return () => { here = false; };
+    // A whole row of numbered cards arrives together. Measure their letters in the same pass.
+    const stop = together(node, () => {
+      read();
+      void document.fonts.ready.then(read);
+    });
+    return () => { here = false; stop(); };
   };
   /** One picture goes on through all of the words: where each begins in it, and how long all of it is. by hand: a space is a quarter as wide as the text is high */
   const begins = $derived(parts.map((_, i) => longs.slice(0, i).reduce((sum, long) => sum + long + size / 4, 0)));

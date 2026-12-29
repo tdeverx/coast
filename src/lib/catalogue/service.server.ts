@@ -1,4 +1,6 @@
 import { getFeatureConfig, requireFeature } from '#lib/server/features.js';
+import { visibleTitles } from '#lib/server/auth/home-limits.server.js';
+import { classifyFailure, diagnosticErrorCode, logDiagnostic } from '#lib/server/diagnostics/index.js';
 import { mapConcurrent } from '#lib/server/utils/async.js';
 import { searchFallback, searchScore } from '#lib/search.js';
 import { providerSingleFlight } from '#lib/server/utils/provider-single-flight.js';
@@ -20,7 +22,7 @@ import {
   mediaRelationships,
   users,
 } from '#lib/server/db/schema.js';
-import { mediaViews } from '#lib/server/queries/media.js';
+import { mediaViews, mediaViewsForIds } from '#lib/server/queries/media.js';
 import { getTmdb } from '#lib/providers/tmdb/connection.server.js';
 import { screenListings } from '#lib/providers/screen-discovery.server.js';
 import { screenListingIds } from '#lib/recommendations/screen-ranking.js';
@@ -856,7 +858,7 @@ async function refreshMediaNow(id: string, region = 'GB', includeRecommendations
 }
 /** Refresh only a relevant detail page when its regional snapshot is missing or stale. */
 export async function ensureDetails(userId: string, id: string) {
-  await requireFeature(userId,'screen');
+  const { homeOwnerId } = await requireFeature(userId,'screen');
   const language = 'en-US';
   const viewerRegion = sql<string>`coalesce(${users.settings}->>'region','GB')`;
   // An ordinary visit needs freshness markers, not the stored cast, artwork and recommendations.
@@ -871,7 +873,8 @@ export async function ensureDetails(userId: string, id: string) {
     }).from(users).leftJoin(metadataSnapshots, and(
       eq(metadataSnapshots.mediaId,id), eq(metadataSnapshots.provider,'tmdb'), isNull(metadataSnapshots.instanceId),
       eq(metadataSnapshots.language,language), eq(metadataSnapshots.region,viewerRegion),
-    )).where(eq(users.id,userId)).limit(1),
+    // A managed profile is judged by the certificates of where its home is.
+    )).where(eq(users.id,homeOwnerId ?? userId)).limit(1),
   ]);
   const region = snapshot?.region ?? 'GB';
   const needsRecommendations = (identity?.mediaKind === 'movie' || identity?.mediaKind === 'show') &&
@@ -920,21 +923,44 @@ async function seerrDiscovery(userId: string, signal?: AbortSignal) {
     } catch { signal?.throwIfAborted(); }
   return null;
 }
+/** Where movies and shows are looked for outside: TMDB, or else what Seerr knows of it. */
+const screenSearch = async (userId: string) => (await getTmdb()) || (await seerrDiscovery(userId));
+/** What a listing brings has no certificate, and a managed profile only gets to see what is known to be fine. So those titles are looked up before they are shown. */
+export async function judged(userId: string, ids: string[], signal?: AbortSignal) {
+  if (!(await getFeatureConfig(userId)).homeOwnerId) return;
+  const seen = new Set(await visibleTitles(userId, ids));
+  await mapConcurrent(ids.filter(id => !seen.has(id)), 4, async id => {
+    if (signal?.aborted) return;
+    // One that can't be looked up stays out of sight.
+    await ensureDetails(userId, id).catch(cause => logDiagnostic('info', 'application.failed', { operation: 'media', stage: 'metadata-refresh', provider: 'tmdb', failure: classifyFailure(cause), errorCode: diagnosticErrorCode(cause) }));
+  });
+}
+/** The next page of what is known outside by that name. The first one is `searchMedia`, which also looks through what Coast has. */
+export async function searchMediaFurther(userId: string, query: string, page: number, signal?: AbortSignal) {
+  const adapter = await screenSearch(userId);
+  const found = adapter ? await adapter.search(query, page) : [];
+  signal?.throwIfAborted();
+  const ids = await persistScreenListings(found, signal);
+  await judged(userId, ids, signal);
+  return { items: await mediaViewsForIds(userId, ids), more: found.length > 0 };
+}
 export async function searchMedia(userId: string, query: string, initial?: Awaited<ReturnType<typeof mediaViews>>) {
   const needle = query.trim().slice(0, 200);
-  if (!needle || !(await getFeatureConfig(userId)).features.screen) return { items: [], providerUnavailable: false, truncated: false };
+  if (!needle || !(await getFeatureConfig(userId)).features.screen) return { items: [], providerUnavailable: false, truncated: false, more: false };
   let providerUnavailable = false;
-  let attemptedImport = false;
+  let attemptedImport = false, more = false;
   try {
-    const adapter = (await getTmdb()) || (await seerrDiscovery(userId));
+    const adapter = await screenSearch(userId);
     if (adapter) {
       let found = await adapter.search(needle);
+      more = found.length > 0;
       const fallback = searchFallback(needle);
       if (!found.length && fallback)
         found = (await adapter.search(fallback)).filter(item => searchScore(needle, item) >= 550);
       if (found.length) {
         attemptedImport = true;
-        await mapConcurrent(found, 4, (item) => ingestMetadata(item));
+        const kept = await mapConcurrent(found, 4, (item) => ingestMetadata(item));
+        await judged(userId, kept.map(({ id }) => id));
       }
     }
   } catch {
@@ -944,7 +970,7 @@ export async function searchMedia(userId: string, query: string, initial?: Await
   // Availability is ranked in PostgreSQL before the limit, including a show's permitted episodes.
   // An interrupted batch can still have committed titles, so refresh after any attempted import.
   const items = !attemptedImport && initial ? initial : await mediaViews(userId, { query: needle, availableFirst: true, limit: 101 });
-  return { items: items.slice(0, 100), providerUnavailable, truncated: items.length > 100 };
+  return { items: items.slice(0, 100), providerUnavailable, truncated: items.length > 100, more };
 }
 const importListing = providerSingleFlight<string>('screen-discovery-import');
 /** Resolve the whole provider page by verified aliases before importing. Normal

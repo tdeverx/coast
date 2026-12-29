@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { MediaView } from '../src/lib/ui/types';
-import { upNextOf } from '../src/next/titles';
+import { factSays } from 'coastal';
+import { heroOf, upNextOf } from '../src/next/titles';
 
 const view = (more: Partial<MediaView>) => ({ id: 'a', title: 'Low Water', kind: 'episode', showTitle: 'Kestrel Station', seasonNumber: 2, episodeNumber: 1, runtimeMinutes: 47, year: 2026, ...more }) as MediaView;
 
@@ -15,4 +16,11 @@ test('a film keeps what the hero says of it anywhere', () => {
 });
 test('it only says when it starts if it starts by itself', () => {
   expect([undefined, 11.2, 1, 0.4, -1].map((left) => upNextOf(view({}), left).note)).toEqual([undefined, 'Starts in 12 seconds', 'Starts in 1 second', 'Starts now', 'Starts now']);
+});
+
+test('what a title is and its genres lead to their pages, for whoever may open those', () => {
+  const one = view({ kind: 'movie', genres: ['Science Fiction'] }), says = heroOf(one, {}, true).facts!;
+  expect(says[0]).toEqual({ label: 'Movie', href: '/discover?kind=movie' });
+  expect(says.at(-1)).toEqual({ label: 'Science Fiction', href: '/genres/Science%20Fiction' });
+  expect(heroOf(one).facts).toEqual(says.map(factSays));
 });

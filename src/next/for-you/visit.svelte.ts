@@ -2,7 +2,9 @@
 import { api } from '#lib/ui/client.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { RowPlan } from '#lib/recommendations/your-rows.js';
+import { traitsOf } from '#lib/social/taste-said.js';
 import { Row } from '../rows.svelte';
+import { suggests, taste } from '../taste/taste.svelte';
 import { Asks } from './asks';
 import { ENOUGH, doingsOf, endings, type Choice, type Filled } from './cards';
 import { isOf } from '../narrow';
@@ -29,6 +31,8 @@ export class Line {
   choose(which: Choice) { this.choice = which; if (which !== this.#first) this.#chosen = true; void this.load(); }
   /** Asked for once more, without taking away what is there. */
   async again() { try { this.filled = await this.asks.fill(this.own, this.choice, this.round) ?? 'none'; } catch { /* What was there stays. */ } }
+  /** It is about something they don't like after all. */
+  drop() { this.filled = 'none'; }
   #asked?: Promise<Filled | undefined>;
   /** Only asks. What comes back is kept until the row is filled with it. */
   ask = () => (this.#asked ??= this.asks.fill(this.own, this.choice, this.round));
@@ -48,10 +52,12 @@ export class Line {
     } catch { if (which === this.choice) this.filled = 'failed'; }
   }
 }
+/** A row that is only about something they said they don't like. */
+const unwanted = (own: Own) => 'genre' in own && !!own.genre && traitsOf({ genres: [own.genre] }).some((trait) => (taste.how(trait) ?? 0) < 0);
 export type Item = { key: string; one: Fixed; line?: undefined } | { key: string; one: Own; line: Line };
 
 /** What a page of rows is about. Without anything it is all there is, and never ends. */
-export type About = { /** Only this. */ kind?: Kind; /** Not this one: the rows stand on its own page. */ but?: string; /** No more than this many rows. */ many?: number; /** These rows first, and then right on to those about its kind, once through and without the ones a page of its own begins with. */ first?: Own[]; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[]; /** These rows, made from what the server says someone has, and then no more. Each is asked for as it comes near. */ rows?: (plan: RowPlan | undefined) => Own[] };
+export type About = { /** Only this. */ kind?: Kind; /** Not this one: the rows stand on its own page. */ but?: string; /** No more than this many rows. */ many?: number; /** These rows first, and then right on to those about its kind, once through and without the ones a page of its own begins with. */ first?: Own[]; /** Not made for whoever looks: the server isn't asked for a plan of theirs. */ plain?: boolean; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[]; /** These rows, made from what the server says someone has, and then no more. Each is asked for as it comes near. */ rows?: (plan: RowPlan | undefined) => Own[] };
 /** by hand: how many rows are asked for at once, which of those further down is a larger one, after how many others a row may come again, and how long someone can be away and find the page as it was */
 const AT_ONCE = 4, LARGE = 6, APART = 8, KEPT = 30 * 60000;
 /** by hand: how many pages of rows are held on to. Every title has some under it, and nobody goes back through all of those */
@@ -98,7 +104,7 @@ export class Visit {
 
   async start() {
     if (this.about.own) return this.#own(this.about.own);
-    await this.#ask(true);
+    if (!this.about.plain) await this.#ask(true);
     const { kind, ahead } = this.about, first: Spread[] = this.about.rows ? this.about.rows(this.plan) : ahead ? (this.plan?.releases ? [{ row: 'releases' }] : []) : spread(this.plan);
     // The rows that are only about movies and shows are on the page of either.
     this.#next = this.about.first ? [...this.about.first] : kind ? first.filter((one) => (isFixed(one) ? kind === 'movie' || kind === 'show' : this.#fits(one, kind))) : first;
@@ -127,6 +133,16 @@ export class Visit {
     if (first) return;
     this.asks.forget();
     await Promise.all(this.#items.map(({ line }) => line?.again()));
+  }
+  #tasted?: number;
+  /** Someone said something about their taste, so what Coast picked for them is picked again, from the top down. `revision`: how often they did. */
+  async taste(revision: number) {
+    const had = this.#tasted ?? revision;
+    this.#tasted = revision;
+    if (had === revision) return;
+    this.asks.forget();
+    const lines = this.#items.flatMap(({ line }) => (line && suggests.has(line.own.row) && typeof line.filled === 'object' ? [line] : []));
+    for (let from = 0; from < lines.length && this.#tasted === revision && !this.#gone.signal.aborted; from += AT_ONCE) await Promise.all(lines.slice(from, from + AT_ONCE).map((line) => (unwanted(line.own) ? line.drop() : line.again())));
   }
   /** Something was watched, rated or kept. What is new in what someone likes comes next, and what is there already stays. */
   async learn() {

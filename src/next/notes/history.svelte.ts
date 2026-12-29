@@ -19,6 +19,8 @@ export type Ways = {
   news: () => { unread: number; asks: number };
   /** Goes to an address of Coast's, as the server names it. */
   go: (href: string) => void;
+  /** Open a conversation from Activity or the pill. */
+  ontalk?: (topic: NonNullable<Told['talk']>) => void;
   /** Joins a party. The note says you are in once this is done, and stays as it is for `false`. Without it the page of the party opens. */
   onjoin?: (party: string) => unknown;
   /** Plays a title. Without it that is not offered. */
@@ -31,6 +33,8 @@ export type Ways = {
   holds?: () => Meanwhile | undefined;
   /** When they were last Busy, also while they still are. */
   quiet?: () => Busy | null | undefined;
+  /** The pill is away for the open sidebar, so what someone just did there is said by Caption. */
+  away?: () => boolean;
   /** Opens Activity, or the one of Backstage. */
   show?: (side: Side) => void;
   /** Says less of something from now on, or as much as before. */
@@ -63,6 +67,8 @@ export class History {
   #local = $state.raw<NoteContent[]>([]);
   /** The ones of those that are about the server. */
   #served = new Set<string>();
+  /** The ones of those that Caption says, to the end, also when the pill is back by then. */
+  #aloud = $state.raw<ReadonlySet<string>>(new Set());
   /** Being said right now, the newest first. */
   #saying = $state.raw<string[]>([]);
   #seen = $state.raw({ activity: Date.now(), backstage: Date.now() });
@@ -131,8 +137,8 @@ export class History {
   });
   /** What cannot wait, so Caption says it. */
   readonly urgent = $derived(new Set(this.#shown.filter(({ told }) => told.caption).map(({ id }) => id)));
-  /** Whether Caption says this one: what cannot wait, until it is answered in the pill. */
-  loud = ({ id }: Pick<NoteContent, 'id'>) => this.urgent.has(id) && this.answered !== id;
+  /** Whether Caption says this one: what cannot wait, until it is answered in the pill, and what someone just did while the pill is away. */
+  loud = ({ id }: Pick<NoteContent, 'id'>) => this.#aloud.has(id) || (this.urgent.has(id) && this.answered !== id);
   /** A party that asks for you right now. */
   readonly invite = $derived.by((): NoteContent | undefined => this.#shown.find(({ told, moment }) => told.party && moment.waits)?.moment.note);
   /** How many came since you last saw each. What Backstage waits for stands on its row, so that is not in the number. */
@@ -181,7 +187,7 @@ export class History {
     const { signal } = this.#going;
     this.busy = true; this.#tried = Date.now();
     try {
-      const [result, friends] = await Promise.all([this.#page(), this.#asking > 0 ? api<FriendEntry[]>('social/friends?state=pending', undefined, 'GET', { signal }) : []]);
+      const [result, friends] = await Promise.all([this.#page(), this.#asking > 0 ? api<FriendEntry[]>('social/friends?state=pending&home=true', undefined, 'GET', { signal }) : []]);
       if (signal.aborted) return;
       const from = this.#from, known = new Set([...this.#entries.map(({ id }) => id), ...this.#asks.map(({ id }) => id)]);
       // Whoever you asked yourself is in there too.
@@ -241,6 +247,8 @@ export class History {
     this.now = Date.now();
     if (side === 'backstage') this.#served.add(note.id); else this.#served.delete(note.id);
     if (this.answered === note.id) this.answered = undefined;
+    const aloud = new Set(this.#aloud); if (this.ways.away?.()) aloud.add(note.id); else aloud.delete(note.id);
+    this.#aloud = aloud;
     this.#local = [note, ...this.#local.filter(({ id }) => id !== note.id)];
     this.#saying = [note.id, ...this.#saying.filter((id) => id !== note.id)];
   }
@@ -391,8 +399,9 @@ export class History {
     this.#saying = [id, ...this.#saying.filter((other) => other !== id)];
   }
   #moment(group: Group): Moment {
-    const { id, at, told: { words, waits, answers, open } } = group;
-    return { at, waits, note: { ...words, id, stays: waits ? undefined : lasts.read, open: open ? () => this.ways.go(open) : undefined, actions: answers?.map((answer) => this.#action(group, answer)) } };
+    const { id, at, told: { words, waits, answers, open, talk } } = group;
+    const press = talk && this.ways.ontalk ? () => this.ways.ontalk?.(talk) : open ? () => this.ways.go(open) : undefined;
+    return { at, waits, note: { ...words, id, stays: waits ? undefined : lasts.read, open: press, actions: answers?.map((answer) => this.#action(group, answer)) } };
   }
   /** What is in one notice about several, each with its own answers. */
   #parts({ id, at, told: { holds, side } }: Group): Moment[] | undefined {

@@ -14,6 +14,7 @@
     ChampionIcon,
     ArrowDown01Icon,
     Delete02Icon,
+    PencilEdit02Icon,
     File01Icon,
     GlobeIcon,
     Mail01Icon,
@@ -225,6 +226,7 @@
     eyeOff: ViewOffIcon,
     mail: Mail01Icon,
     trash: Delete02Icon,
+    pencil: PencilEdit02Icon,
     minus: MinusSignIcon,
     undo: Undo02Icon,
     file: File01Icon,
@@ -256,7 +258,7 @@
   /** Solid, as on any player. */
   const solid = new Set<IconName>(['play', 'pause', 'stop']);
   /** One closed shape, so it can be filled when it is on. */
-  const fillable = new Set<IconName>(['heart', 'star', 'bookmark', 'bell', 'chat', 'pin']);
+  const fillable = new Set<IconName>(['heart', 'star', 'bookmark', 'bell', 'chat', 'pin', 'moon']);
   /** What stands inside the shape goes when it is filled, or it would be lost in it. The shape itself comes first. Nothing stands inside a bell or a pin, their other part hangs under it. */
   const whole = new Set<IconName>(['bell', 'pin']);
   const parts = (name: IconName, full: boolean) => (full && fillable.has(name) && !whole.has(name) ? shapes[name]!.slice(0, 1) : shapes[name]!);
@@ -269,7 +271,7 @@
     size?: 'small' | 'normal' | 'large';
     /** How it went. Only for news of that, and next to words that say it too. */
     tone?: 'success' | 'warning' | 'info' | 'danger';
-    /** Filled in, where the picture is one closed shape, like a heart or what someone says. The others stay as they are. */
+    /** Filled in, where the picture is one closed shape, like a heart, a moon or what someone says. The others stay as they are. */
     on?: boolean;
     /** Turns a quarter round and back, like the arrow of something that opens in place. Or as many degrees as said. */
     turned?: boolean | number;

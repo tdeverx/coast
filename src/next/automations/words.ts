@@ -5,6 +5,7 @@ import { can, cannot, runs } from '#lib/automations/hooked.js';
 import type { Automation, How } from '#lib/automations/ready.js';
 import { against, againstAt, find, lacks, plain, type Step } from '#lib/automations/steps.js';
 import type { AutomationsView } from '#lib/server/automations/view.server.js';
+import { day, time, weekday } from '../when';
 
 /** One automation as the server hands it over, with how it stands. */
 export type One = Automation & { runs: boolean; cannot: string[]; lacks?: string; /** Holds back until it is quiet, right now. */ waits: boolean; /** Nothing is connected that it could run for. */ missing: boolean; next?: string };
@@ -62,23 +63,20 @@ export function said(one: One, view: Pick<View, 'developer' | 'you'>): string | 
 }
 
 const minute = 60_000;
-const clock = (at: Date) => at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 /** Midnights between the two, by the clock of whoever looks. */
 const nights = (from: Date, to: Date) => Math.round((new Date(to.getFullYear(), to.getMonth(), to.getDate()).getTime() - new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime()) / (1440 * minute));
-const weekday = (at: Date) => at.toLocaleDateString('en-GB', { weekday: 'long' });
-const date = (at: Date, now: Date) => at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(at.getFullYear() !== now.getFullYear() && { year: 'numeric' }) });
 /** When something will be: `In 4 minutes`, `Today, 18:30`, `Sunday`. */
 export function when(at: string, now = new Date()): string {
   const then = new Date(at), left = Math.round((then.getTime() - now.getTime()) / minute), days = nights(now, then);
   if (left < 1) return 'Any moment';
   if (left < 60) return left === 1 ? 'In a minute' : `In ${left} minutes`;
-  return days === 0 ? `Today, ${clock(then)}` : days === 1 ? `Tomorrow, ${clock(then)}` : days < 7 ? weekday(then) : date(then, now);
+  return days === 0 ? `Today, ${time(then)}` : days === 1 ? `Tomorrow, ${time(then)}` : days < 7 ? weekday(then) : day(then, now);
 }
 /** When something was. */
 export function was(at: string, now = new Date()): string {
   const then = new Date(at), days = nights(then, now);
   if (now.getTime() - then.getTime() < minute) return 'Now';
-  return days <= 0 ? clock(then) : days === 1 ? 'Yesterday' : days < 7 ? weekday(then) : date(then, now);
+  return days <= 0 ? time(then) : days === 1 ? 'Yesterday' : days < 7 ? weekday(then) : day(then, now);
 }
 
 /** Why a request waits. Coast tries one that waits for quota again by itself, and nobody knows when that works. */

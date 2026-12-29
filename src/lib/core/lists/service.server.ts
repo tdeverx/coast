@@ -1,5 +1,6 @@
 import { sharedGameId } from '../games/groups.server';
 import { enabledCategories } from '#lib/server/experimental.js';
+import { homeLimit } from '#lib/server/auth/home-limits.server.js';
 import { getFeatureConfig, lockFeaturePolicyInTransaction, requireWorkFeature } from '#lib/server/features.js';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -304,14 +305,14 @@ export async function moveListItem(userId: string, listId: string, raw: unknown)
 /** All of a list at once: its chapters, and each entry in its place and its chapter. Places follow the chapters, so what plays next is what stands next. */
 export async function arrangeList(userId: string, listId: string, raw: Arrangement) {
   const { chapters, entries } = v.parse(arrangementSchema, raw), known = new Set(chapters.map(({ id }) => id));
-  const config = await getFeatureConfig(userId);
+  const config = await getFeatureConfig(userId), limit = await homeLimit(userId, sql`${works.id}`);
   if (known.size !== chapters.length) throw new DomainError('Each chapter can only be there once.');
   const placed = chaptersOf(chapters, entries.map(({ id, chapter }) => ({ id, chapter: chapter ?? undefined }))).flatMap(({ chapter, entries }) => entries.map(({ id }) => ({ id, chapter: chapter?.id ?? null })));
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
     const list = await ownedList(tx, userId, listId);
-    const existing = await tx.select({ id: listItems.id, position: listItems.position, chapter: listItems.chapter, shown: sql<boolean>`coalesce(${enabledCategories(sql`${works.category}`, config)},false)` }).from(listItems).innerJoin(works, eq(works.id, listItems.mediaId)).where(eq(listItems.listId, listId)).orderBy(asc(listItems.position), asc(listItems.id));
-    // Whoever switched books off does not see those that are in it, so they stay, after the rest.
+    const existing = await tx.select({ id: listItems.id, position: listItems.position, chapter: listItems.chapter, shown: sql<boolean>`coalesce(${and(enabledCategories(sql`${works.category}`, config), limit)},false)` }).from(listItems).innerJoin(works, eq(works.id, listItems.mediaId)).where(eq(listItems.listId, listId)).orderBy(asc(listItems.position), asc(listItems.id));
+    // Whoever switched books off does not see those that are in it, and a managed profile not what its home no longer allows, so they stay, after the rest.
     const named = new Set(placed.map(({ id }) => id));
     placed.push(...existing.filter(({ id, shown }) => !shown && !named.has(id)).map(({ id, chapter }) => ({ id, chapter: chapter && known.has(chapter) ? chapter : null })));
     if (!isExactPermutation(existing.map(({ id }) => id), placed.map(({ id }) => id)))

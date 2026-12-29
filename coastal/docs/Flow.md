@@ -15,6 +15,8 @@ Steps under each other with a line from each to the next, on a canvas without an
 | `within` | `boolean` | `false` | It is as high as what it stands in. For above the options in a side. |
 | `full` | `boolean` | `false` | It is all there is to the page: the canvas is the screen, also under what stands along its edges. |
 | `aside` | `boolean` | `false` | A side stands over the end of it. The dots go on under that, the steps run out before it, and what is looked at stands clear of it. Not on a screen too small for both. |
+| `dots` | `boolean` | `true` | The dots it is made of. Without them it stands on what is behind it. |
+| `onmove` | `(lies: Lies) => void` |  | Hears where it lies each time it goes somewhere, so what is behind it can go along. |
 | `onadd` | `(place: FlowPlace) => void` |  | Something is to come in at a place. Every line then gets a plus for it. |
 | `start` | `Snippet` |  | Stands in the middle while there are no steps. |
 | `children` | `Snippet<[step: T]>` | required | Draws a step, one panel wide. |
@@ -41,7 +43,7 @@ What a step can be set to, and what can come in at a place, stand in a [Side](Si
 
 `lit` is what something passed, for showing what happened that time. `passed(steps, ['check/yes'])` works it out from the ways it took. `flat(steps)` gives every step in one list.
 
-Nobody drags a step to its place: the steps find it, one panel wide and with one gap between them. Behind them is a grid of dots, and every line runs along a row of them.
+Nobody drags a step to its place: the steps find it, one panel wide and with one gap between them. Behind them is a grid of [Dots](Dots.md), and every line runs along a row of them. `dots={false}` leaves them out, so it stands on what is behind it, and `onmove` says where the canvas lies, for something that goes along. A [Studio](Studio.md) does both with its `ground`.
 
 The canvas has no end. It opens with all of it in sight, no bigger than life, and goes where a hand takes it: drag it or use two fingers, a wheel or the arrows, and pinch, hold Control with the wheel, or press plus and minus to go nearer or further off. `whole` says whether all of it is in sight. Bind it, and give people a button that sets it once they have moved away.
 

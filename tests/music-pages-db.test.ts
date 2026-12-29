@@ -95,6 +95,23 @@ run('a shelf of albums or books has what is here, and how far someone is', async
   expect(workShelf(me, 'comic')).rejects.toThrow(); expect(workShelf(me, 'movie')).rejects.toThrow();
 });
 
+run('artists and songs are shelves like the albums, and the Collection has what is not here too', async () => {
+  const names = ({ titles }: Awaited<ReturnType<typeof workShelf>>) => titles.map(({ name }) => name);
+  const artists = await workShelf(me, 'music', undefined, { part: 'artist' }), songs = await workShelf(me, 'music', undefined, { part: 'track' });
+  expect(names(artists)).toEqual(['Gulls', 'The Quay']);
+  expect(names(songs)).toEqual(['Dawn', 'Feather', 'Lanterns', 'Noon', 'Rope', 'Salt', 'Undertow', 'Wind']);
+  expect(songs.titles.filter(({ seen }) => seen === 2).map(({ name }) => name)).toEqual(['Dawn', 'Rope', 'Salt', 'Undertow']);
+  expect((await workShelf(me, 'music')).titles.filter(({ seen }) => seen === 2).map(({ name }) => name)).toEqual(['Dusk', 'First Light', 'Slow Tides']);
+  expect((await workShelf(other, 'music', undefined, { part: 'artist' })).titles).toEqual([]);
+  expect((await worksCards(me, [quay, slow.songs[0]!].join(','))).items.map(({ kind, title }) => [kind, title])).toEqual([['artist', 'The Quay'], ['track', 'Undertow']]);
+  await getDb().insert(s.trackingState).values([{ userId: me, mediaId: gone.id, favourite: true }, { userId: me, mediaId: slow.id, watchlist: true }]);
+  const kept = await workShelf(me, 'music', undefined, { kept: true });
+  expect(kept.titles.find(({ name }) => name === 'Gone')).toMatchObject({ here: false, kept: ['liked'] });
+  expect(kept.titles.find(({ name }) => name === 'Slow Tides')).toMatchObject({ here: true, kept: ['later'] });
+  expect(names(await workShelf(me, 'music'))).not.toContain('Gone');
+  expect(workShelf(me, 'music', undefined, { part: 'video' })).rejects.toThrow();
+});
+
 run('a song that cannot be played here is not asked about for its words', async () => {
   expect(await songLines(me, gone.songs[0]!)).toEqual({ lines: [] });
   expect(await songLines(other, slow.songs[0]!)).toEqual({ lines: [] });

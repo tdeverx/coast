@@ -1,0 +1,40 @@
+{
+  "epoch": "profile-top-2026-12-29",
+  "baseline": "8fb741b646094abcdef6bd63deeade95c140dac3",
+  "blanketAcceptance": false,
+  "review": [
+    "The owner's fixed profile top uses the profile update transaction and existing background, favourite order and section visibility. The stored JSON shape has no database schema migration.",
+    "A hidden favourite cannot appear in the top, background or friend roster. Profile tests include public and private sections, shared homes, owner-only writes and managed profiles.",
+    "The profile, profile top and Social suites passed with 39 database tests."
+  ],
+  "files": {
+    "docs/social.md": {
+      "previous": "794da2fabe800d9a68568b71fa28a88225f8d483f66cdf258a3581a794cd115d",
+      "current": "4db49e6d41b81fe86e077eb1213ab6cafe77f4e91e1a21aa5af50aede805270d"
+    },
+    "scripts/source-style.ts": {
+      "previous": "4a5886fbcb8ced750d0dc98044e0828dbad5c65fc7062f1d1d05f0fec97c52e1",
+      "current": "7313909454aed106262fb1849003b56e8f5d7cb792fa75cfe9ed2dcfcd894846"
+    },
+    "src/lib/core/profile/service.server.ts": {
+      "previous": "6719bcd742c29e04e89ed62135d93ad5b0173c85e3e8031a9c77910793c1e63b",
+      "current": "a060e6897281e6b52c47d4325950dfa946dd3b79e130b5764b453d0aad0c898b"
+    },
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "376b3d804486b90ec3a1278bf0ca4eb70a8797dc4f7104626753da5698a4677b",
+      "current": "9ced6e623b03e4094240da079cc5095794e55cbe071e5be2213524544c9accb0"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "ad7f37b2c1770fba0f582e7863841bc8315326e172f77e44393d3a83cb1b3f37",
+      "current": "00cd8b8e2c424b46a4c59d4f3366ff017da56c6af3050157f250fa89c41991ee"
+    },
+    "src/lib/server/queries/profile.ts": {
+      "previous": "f9acc3231ab544e12ce90b926f0e3f09b740ace6b9d16dd0c86b3a3a4ac6abc4",
+      "current": "62c2e3006517caf84db47eaeb7626691fd024f32ee422e56649d62ff71df0843"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "32612d670fe8494da6a43252f5083cadf03e15ac612c457c7fcefbf2547e3671",
+      "current": "4706573e3490bccaa37d52c16ac5e14dbfdb5ac2c820c3436c2548dd87863d2c"
+    }
+  }
+}

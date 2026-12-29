@@ -95,6 +95,9 @@ const SHRINK_AFTER_FRAMES = 60;
  * scrolling needs is a fraction of what the first frame did.
  */
 const IOS_SHRINK_AFTER_FRAMES = 12;
+/** Coast: when a copy takes half a 60 Hz frame, do not keep over two thirds of it empty. */
+const SLOW_COPY_MS = 8;
+const MAX_COPY_RATIO = 3;
 /** Coast: how many times the screen the canvas may hold, because all of it is copied with every picture. More is drawn in turns. */
 const MOST_SCREENS = 1.5;
 /** Coast: how long the backdrop of a level nothing stands on any more is kept, in ms. Each is as large as the screen. */
@@ -443,6 +446,7 @@ export class Renderer {
   private readonly recentHeights = new Float64Array(SHRINK_AFTER_FRAMES);
   private recentCount = 0;
   private recentNext = 0;
+  private lastCopyMs = 0;
   private readonly maxTexture: number;
   private readonly maxCanvas: number;
   /** Scratch reused by every frame (one frame renders at a time). */
@@ -1370,6 +1374,7 @@ export class Renderer {
     this.compactedAt = -Infinity;
     this.recentCount = 0;
     this.recentNext = 0;
+    this.lastCopyMs = 0;
     this.list.reset();
     this.atlas.reset();
     forgetState(gl);
@@ -2167,7 +2172,8 @@ export class Renderer {
     if (!copies.length) return 0;
     const started = performance.now();
     this.drawn.push({ bitmap: this.picture(), copies });
-    return performance.now() - started;
+    this.lastCopyMs = performance.now() - started;
+    return this.lastCopyMs;
   }
 
   /** Copy a drawn region into its placeholder. */
@@ -2306,7 +2312,13 @@ export class Renderer {
       const wide = this.recentWidths[index] ?? 0, high = this.recentHeights[index] ?? 0;
       // Coast: the largest of them as it was. The widest and the highest of different frames made one that none had needed.
       if (wide * high > keepWidth * keepHeight) [keepWidth, keepHeight] = [wide, high];
-      if (this.onPage && age === IOS_SHRINK_AFTER_FRAMES && areaNow > spare * keepWidth * keepHeight) {
+      // A single tall edge beside wide glass can leave several screens to copy on every small frame.
+      // Keep the usual history for cheap copies and small changes, avoiding needless reallocations.
+      const keptArea = keepWidth * keepHeight;
+      if (
+        (age === 1 && this.lastCopyMs >= SLOW_COPY_MS && areaNow > MAX_COPY_RATIO * keptArea) ||
+        (this.onPage && age === IOS_SHRINK_AFTER_FRAMES && areaNow > spare * keptArea)
+      ) {
         this.recentCount = age;
         oversized = true;
         break;

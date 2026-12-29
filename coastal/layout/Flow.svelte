@@ -8,14 +8,16 @@
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
   import Text from '../elements/Text.svelte';
+  import Dots from '../materials/Dots.svelte';
   import Fade from '../materials/Fade.svelte';
+  import Swap from '../materials/Swap.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { resized } from '../materials/resized';
-  import { fits, roam } from '../materials/roam';
+  import { fits, roam, type Lies } from '../materials/roam';
   import { together } from '../materials/together';
   import { useAside } from './aside.svelte';
   import type { FlowPlace, FlowStep, FlowWay } from './flow';
-  let { label, title, steps, lit, at, whole = $bindable(true), within = false, full = false, aside = false, onadd, start, children }: {
+  let { label, title, steps, lit, at, whole = $bindable(true), within = false, full = false, aside = false, dots = true, onmove, onadd, start, children }: {
     /** For a screen reader. */
     label: string;
     /** Its name, on the canvas over the first step. */
@@ -34,6 +36,10 @@
     full?: boolean;
     /** A side stands over the end of it. The dots go on under that, the steps run out before it, and what is looked at stands clear of it. Not on a screen too small for both. */
     aside?: boolean;
+    /** The dots it is made of. Without them it stands on what is behind it. */
+    dots?: boolean;
+    /** Hears where it lies each time it goes somewhere, so what is behind it can go along. */
+    onmove?: (lies: Lies) => void;
     /** Something is to come in at a place. Every line then gets a plus for it. */
     onadd?: (place: FlowPlace) => void;
     /** Stands in the middle while there are no steps. */
@@ -55,7 +61,7 @@
     return () => { leave(); stop(); };
   };
   const adds = (place: FlowPlace) => typeof at === 'object' && at.after === place.after && at.way === place.way;
-  let view = $state<HTMLElement>(), sheet = $state<HTMLElement>(), dots = $state<HTMLElement>(), roams: ReturnType<typeof roam> | undefined;
+  let view = $state<HTMLElement>(), sheet = $state<HTMLElement>(), grid = $state<HTMLElement>(), roams: ReturnType<typeof roam> | undefined;
   const key = $derived(typeof at === 'object' ? `${at.after}/${at.way ?? ''}` : at);
   /** What there is to see it in, clear of what stands along the edges. */
   const room = () => {
@@ -69,16 +75,27 @@
     const all = sheet!.getBoundingClientRect(), box = one.getBoundingClientRect(), zoom = all.width / wide || 1;
     return fits({ x: (box.left - all.left) / zoom - wide / 2, y: (box.top - all.top) / zoom, width: Math.max(1, box.width / zoom), height: Math.max(1, box.height / zoom) }, room());
   };
+  let lies: Lies | undefined;
+  /** The dots go where it goes. Far off there are fewer, or they would run into each other. */
+  const along = () => {
+    if (!grid || !lies) return;
+    const { x, y, zoom } = lies;
+    // by hand: fewer dots before they run together
+    for (const [name, value] of Object.entries({ '--x': `${x.toFixed(2)}px`, '--y': `${y.toFixed(2)}px`, '--zoom': zoom.toFixed(4), '--every': zoom < 0.35 ? '4' : zoom < 0.7 ? '2' : '1' })) grid.style.setProperty(name, value);
+  };
+  $effect(() => { if (grid) untrack(along); });
   $effect(() => {
-    if (!view || !sheet || !dots) return;
-    const node = view, moves = sheet, under = dots;
+    if (!view || !sheet) return;
+    const node = view, moves = sheet;
     return untrack(() => {
-      const now = roams = roam(link, node, { aim, taken: () => (whole = false), put: ({ x, y, zoom }) => {
+      const now = roams = roam(link, node, { aim, taken: () => (whole = false), put: (to) => {
+        lies = to;
+        const { x, y, zoom } = to;
         // by hand: half, in percent
         moves.style.translate = `calc(${x.toFixed(2)}px - ${(50 * zoom).toFixed(3)}%) ${y.toFixed(2)}px`;
         moves.style.scale = zoom.toFixed(4);
-        // Far off there are fewer dots, or they would run into each other. by hand: fewer dots before they run together
-        for (const [name, value] of Object.entries({ '--x': `${x.toFixed(2)}px`, '--y': `${y.toFixed(2)}px`, '--zoom': zoom.toFixed(4), '--every': zoom < 0.35 ? '4' : zoom < 0.7 ? '2' : '1' })) under.style.setProperty(name, value);
+        along();
+        onmove?.(to);
       } });
       const leave = together(node, now.again), stop = resized(now.again, node, moves);
       return () => { leave(); stop(); now.stop(); };
@@ -129,7 +146,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it moves, so the keyboard has to reach it) -->
 <div class="view" class:within class:full class:railed={side.rail && !within} role="group" aria-label={label} tabindex="0" bind:this={view} {onfocusin} {@attach fills} {@attach follow('--above', () => above)} {@attach share('--beside', () => aside, 'push', { hear: beside })}>
-  <div class="dots" bind:this={dots}></div>
+  <div class="under"><Swap id={String(dots)} what={{ dots }}>{#snippet children(now)}{#if now.dots}<Dots bind:element={grid} />{/if}{/snippet}</Swap></div>
   <Fade edge="right" late stands={wide} much={wide > 0 ? much : 0}>
     <div class="sheet" role="list" bind:this={sheet}>{#if title && steps.length}<div class="title"><Text as="h1" role="title">{title}</Text></div>{/if}{#if steps.length || !start}{@render column(steps)}{:else}<div class="start">{@render start()}</div>{/if}</div>
   </Fade>
@@ -148,13 +165,7 @@
   .full { --above: 0px; height: 100svh; margin-block: calc(-1 * var(--above)) calc(-1 * var(--reach-blur)); scroll-padding-block: var(--reach-blur); }
   /* by hand: its own edges and those of the page */
   .within { --wide: min(var(--size-panel), calc(100vw - 4 * var(--space-edge))); height: 100%; }
-  /* Two steps side by side are sixteen dots apart, so the middle of each is on one, and so is the middle between them. They start one dot past the edge and never go further than that, so there is no end to them. */
-  .dots {
-    /* by hand: dots from one step to the next */
-    --x: 0px; --y: 0px; --zoom: 1; --every: 1; --tile: calc((var(--wide) + var(--space-gap)) / 16 * var(--zoom) * var(--every)); --dot: color-mix(in srgb, var(--ink) var(--opacity-off), transparent);
-    position: absolute; inset: calc(-1 * var(--tile)); translate: mod(var(--x), var(--tile)) mod(var(--y), var(--tile)); pointer-events: none;
-    background: radial-gradient(circle, var(--dot) calc(var(--size-line) / 2), transparent var(--size-line)) calc(var(--tile) / -2) calc(var(--tile) / -2) / var(--tile) var(--tile);
-  }
+  .under, .under > :global(.swap) { position: absolute; inset: 0; }
   .sheet { position: absolute; left: 0; top: 0; width: max-content; transform-origin: 0 0; pointer-events: auto; }
   .sheet, .way { display: flex; flex-direction: column; align-items: center; }
   .title { padding-block-end: var(--space-gap); }

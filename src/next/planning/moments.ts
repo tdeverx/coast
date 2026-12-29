@@ -1,8 +1,10 @@
 // Days and times to choose from. A moment is the day and the minutes since it began, like `2026-12-28 1230`, and to the server the moment itself.
+import { clock, time, weekday } from '../when';
+import { written } from 'coastal/plain';
 const two = (part: number) => String(part).padStart(2, '0');
 export const dayOf = (date: Date) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 /** by hand: from nine in the morning to midnight, every half hour */
-export const times = Array.from({ length: 31 }, (_, i) => 9 * 60 + i * 30).map((at) => ({ id: String(at), label: `${two(Math.floor(at / 60) % 24)}:${two(at % 60)}` }));
+export const times = Array.from({ length: 31 }, (_, i) => 9 * 60 + i * 30).map((at) => ({ id: String(at), label: clock(at) }));
 /** A week, and as far as anyone plans. */
 export const WEEK = 7, FAR = 8 * WEEK;
 
@@ -19,18 +21,17 @@ export function daySays(day: Date, now = new Date(), late = false) {
   const far = days(now, day);
   if (far === 0) return late ? 'Tonight' : 'Today';
   if (far === 1) return 'Tomorrow';
-  return far > 0 && far < WEEK ? day.toLocaleDateString('en-GB', { weekday: 'long' }) : day.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  return far > 0 && far < WEEK ? weekday(day) : written(day, { weekday: 'short', day: 'numeric', month: 'short' });
 }
 /** by hand: evening starts at five */
 const EVENING = 17;
-export const clock = (date: Date) => date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 /** Like “Tonight at 20:30”. */
-export const says = (iso: string, now = new Date()) => { const moment = momentOf(iso), at = Number(moment.split(' ')[1]), date = dateOf(moment); return `${daySays(new Date(date.getTime() - at * 60_000), now, at >= EVENING * 60)} at ${clock(date)}`; };
+export const says = (iso: string, now = new Date()) => { const moment = momentOf(iso), at = Number(moment.split(' ')[1]), date = dateOf(moment); return `${daySays(new Date(date.getTime() - at * 60_000), now, at >= EVENING * 60)} at ${time(date)}`; };
 /** The same in the middle of a sentence. */
 export const amid = (text: string) => text.replace(/^T(oday|onight|omorrow)/, 't$1');
 /** The days ahead as rows. One whose times are all over is left out. */
 export const ahead = (many: number, now = new Date()) => {
-  const all = Array.from({ length: many + 1 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)).map((date, i) => ({ id: dayOf(date), label: i ? date.toLocaleDateString('en-GB', { weekday: 'short' }) : 'Today', line: date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), says: daySays(date, now) }));
+  const all = Array.from({ length: many + 1 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)).map((date, i) => ({ id: dayOf(date), label: i ? weekday(date, 'short') : 'Today', line: written(date, { day: 'numeric', month: 'short' }), says: daySays(date, now) }));
   return all.slice(isOver(`${all[0]!.id} ${times.at(-1)!.id}`, now) ? 1 : 0).slice(0, many);
 };
 export const isOver = (moment: string, now = new Date()) => dateOf(moment) <= now;
@@ -38,8 +39,8 @@ export const isOver = (moment: string, now = new Date()) => dateOf(moment) <= no
 export const only = (moments: string[], now = new Date()) => {
   const ids = [...new Set(moments.map((one) => one.split(' ')[0]!))].sort(), ats = [...new Set(moments.map((one) => Number(one.split(' ')[1])))].sort((one, other) => one - other);
   return {
-    days: ids.map((id) => { const date = dateOf(`${id} 0`), far = days(now, date); return { id, label: far ? date.toLocaleDateString('en-GB', { weekday: 'short' }) : 'Today', line: date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), says: daySays(date, now) }; }),
-    times: ats.map((at) => ({ id: String(at), label: `${two(Math.floor(at / 60) % 24)}:${two(at % 60)}` })),
+    days: ids.map((id) => { const date = dateOf(`${id} 0`), far = days(now, date); return { id, label: far ? weekday(date, 'short') : 'Today', line: written(date, { day: 'numeric', month: 'short' }), says: daySays(date, now) }; }),
+    times: ats.map((at) => ({ id: String(at), label: clock(at) })),
   };
 };
 /** How long it takes, in words. */

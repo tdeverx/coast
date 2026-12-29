@@ -23,6 +23,7 @@
   import { useAside } from './aside.svelte';
   import { useCorner } from './corner';
   import { resized } from '../materials/resized';
+  import { together as measureTogether } from '../materials/together';
   import { lasts } from '../tokens/hands';
 
   let { notes = [], activity: ongoing, onleave, you, label, pressed, onclick, shown = true, upright = false, foot: low = false, width = $bindable(0), reach = $bindable(0), over = $bindable(false), beside, children: rest }: {
@@ -108,12 +109,17 @@
   };
   /** How wide it is at rest, which counts on while it says something else. */
   const resting = (node: HTMLElement) => {
-    return resized(() => {
+    const read = () => {
       if (!node.offsetWidth) return;
       const style = getComputedStyle(node), size = (name: string) => parseFloat(style.getPropertyValue(name)), nest = 2 * size('--space-nest');
       width = node.offsetWidth + nest;
       high = size('--space-edge') + node.offsetHeight + nest;
-    }, node);
+    };
+    // Reserve the space in the bar as the contents change, after the pieces in it have their size.
+    const leave = measureTogether(node, read), stop = resized(read, node);
+    const changed = new MutationObserver(() => measureTogether(node, read));
+    changed.observe(node, { childList: true });
+    return () => { changed.disconnect(); leave(); stop(); };
   };
   $effect(() => { if (low) return; aside.pill = stands && shown ? high : 0; return () => { aside.pill = 0; }; });
   /** How far down the last one goes, for a circle that stands below them all. On its way in, the circle does not mind. */

@@ -122,7 +122,11 @@ export interface Capture {
   /** Send pending patches now (the scene calls it before posting a frame). */
   flush(): void;
   /** Feed a canvas or video element's frames live. Returns a stop function. */
-  addSource(element: HTMLCanvasElement | HTMLVideoElement): () => void;
+  addSource(element: HTMLCanvasElement | HTMLVideoElement, paint?: () => void): () => void;
+  /** Coast: brings the live canvases up to date whose owner said how. */
+  paintSources(): void;
+  /** Coast: takes the pictures of the live canvases, for the glass that is drawn next. */
+  takeSources(): void;
   /** The scroller `element` is, by id, once the capture has seen it; else null. */
   scrollerOf(element: Element): number | null;
   /**
@@ -1032,7 +1036,9 @@ export function createCapture(
     },
     invalidate,
     flush,
-    addSource: (element) => sources.add(element),
+    addSource: (element, paint) => sources.add(element, paint),
+    paintSources: () => sources.paint(),
+    takeSources: () => sources.take(),
     scrollerOf: (element) => frames.scrollerFor(element)?.id ?? null,
     settled(owner) {
       if (owner === undefined)

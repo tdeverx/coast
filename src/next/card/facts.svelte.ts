@@ -40,7 +40,13 @@ export const told = new Told();
 export const looksUp = (badge: BadgeId) => (askedBadges as readonly BadgeId[]).includes(badge);
 
 /** The minute it is, for what says when something ends. Only ticks while someone looks at it. */
-const ticks = createSubscriber((update) => { const clock = setInterval(update, EVERY); return () => clearInterval(clock); });
+const ticks = createSubscriber((update) => {
+  // Right as the next one begins, so everything that says a time goes on together.
+  let clock: ReturnType<typeof setTimeout>;
+  const next = () => { clock = setTimeout(() => { update(); next(); }, 60_000 - (Date.now() % 60_000)); };
+  next();
+  return () => clearTimeout(clock);
+});
 export const minute = () => { ticks(); return new Date(Math.floor(Date.now() / 60_000) * 60_000); };
 
 class Playing {

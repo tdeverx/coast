@@ -1,6 +1,7 @@
 import { eventRewatch } from '#lib/core/tracking/recorded-watches.server.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import {statusesForUsers} from './status.server';
+import type {WorkFriend} from './friends-of-work';
 import {activityAction,activityFiltersSchema,activityTypeEvents,workFriendFilters,workFriendOptions} from './model';
 import {activityRelationships,relationshipReasonsOf,relationshipEventFilter} from './relationships.server';
 import {getDb} from '#lib/server/db/index.js';
@@ -11,7 +12,7 @@ import {workCardsById} from '#lib/collection/query.server.js';
 const uuid=v.pipe(v.string(),v.uuid());
 // Relationship cursor IDs are PostgreSQL UUID values derived from MD5, with no RFC version/variant bits.
 const cursorId=v.pipe(v.string(),v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i));
-export const feedOptionsSchema=v.object({...activityFiltersSchema.entries,category:v.optional(v.picklist(['all','screen','music','game','reading']),'all'),kind:v.optional(v.pipe(v.string(),v.maxLength(40)),'all'),friendId:v.optional(uuid),profileId:v.optional(uuid),workId:v.optional(uuid),artistId:v.optional(uuid),readingGroupId:v.optional(uuid),relationship:v.optional(v.picklist(workFriendFilters)),beforeRelationship:v.optional(v.picklist(['true','false'])),beforeKnown:v.optional(v.picklist(['true','false'])),before:v.optional(v.pipe(v.string(),v.isoTimestamp())),beforeId:v.optional(cursorId)});
+export const feedOptionsSchema=v.object({...activityFiltersSchema.entries,category:v.optional(v.picklist(['all','screen','music','game','reading']),'all'),kind:v.optional(v.pipe(v.string(),v.maxLength(40)),'all'),friendId:v.optional(uuid),profileId:v.optional(uuid),workId:v.optional(uuid),artistId:v.optional(uuid),readingGroupId:v.optional(uuid),relationship:v.optional(v.picklist(workFriendFilters)),beforeRelationship:v.optional(v.picklist(['true','false'])),beforeKnown:v.optional(v.picklist(['true','false'])),before:v.optional(v.pipe(v.string(),v.isoTimestamp())),beforeId:v.optional(cursorId),/** Also the show of every episode, for whoever says something about the show. */shows:v.optional(v.literal('true'))});
 export async function activityFeed(userId:string,raw:unknown={},activityIds?:string[]) {
  if(activityIds)v.parse(v.pipe(v.array(uuid),v.maxLength(60)),activityIds);
  const o=v.parse(feedOptionsSchema,raw);
@@ -179,19 +180,35 @@ export async function activityFeed(userId:string,raw:unknown={},activityIds?:str
    const action=event.eventKind==='watch'&&episodeCount>0?`Watched ${episodeCount} ${episodeCount===1?'episode':'episodes'}`:activityAction(event.eventKind);
    const root=cards.get(event.rootId);
    const detail=[event.eventKind==='watch'&&episodeCount>0?`${episodeCount} ${episodeCount===1?'episode':'episodes'}`:event.count>1?`${event.count} ${event.eventKind==='listen'?'tracks':'items'}`:null,...extras].filter(Boolean).join(' · ');
-   return [{...item,captionTitle:item.kind==='episode'?root?.title??item.title:item.title,captionTitleHref:item.kind==='episode'&&root?`/media/${root.id}`:undefined,entryId:event.id,captionActivity:{myReaction:reactions[event.id]?.find(reaction=>reaction.mine)?.emoji??null,id:event.id,occurredAt:new Date(event.occurredAt).toISOString(),dateKnown:event.dateKnown,kind:event.eventKind,action:activityAction(event.eventKind),detail},captionActor:{username:event.username,avatar:event.avatar,status:statuses[event.userId]??'offline'},captionSubtitle:`${action}${episodeCount===0&&event.count>1?` · ${event.count} ${event.eventKind==='listen'?'tracks':'items'}`:''}${extras.length?` · ${extras.join(' · ')}`:''}`}];
+   return [{...item,captionTitle:item.kind==='episode'?root?.title??item.title:item.title,captionTitleHref:item.kind==='episode'&&root?`/media/${root.id}`:undefined,entryId:event.id,captionActivity:{rootId:event.rootId,episodes:episodeCount||undefined,rating:event.eventKind==='rating'?event.rating??undefined:undefined,myReaction:reactions[event.id]?.find(reaction=>reaction.mine)?.emoji??null,id:event.id,occurredAt:new Date(event.occurredAt).toISOString(),dateKnown:event.dateKnown,kind:event.eventKind,action:activityAction(event.eventKind),detail},captionActor:{username:event.username,avatar:event.avatar,status:statuses[event.userId]??'offline'},captionSubtitle:`${action}${episodeCount===0&&event.count>1?` · ${event.count} ${event.eventKind==='listen'?'tracks':'items'}`:''}${extras.length?` · ${extras.join(' · ')}`:''}`}];
  });
  const last=page.at(-1);
- return {items,events:page.filter(event=>!event.isRelationship),hasMore:rows.length>60,next:last?{before:new Date(last.occurredAt).toISOString(),beforeId:last.id,beforeKnown:String(last.dateKnown),...(o.relationship!==undefined?{beforeRelationship:String(last.isRelationship)}:{})}:null};
+ const shows=o.shows?Object.fromEntries(page.flatMap(event=>{const show=event.displayWorkId!==event.rootId&&cards.get(event.rootId);return show?[[event.rootId,show]]:[];})):undefined;
+ return {items,shows,events:page.filter(event=>!event.isRelationship),hasMore:rows.length>60,next:last?{before:new Date(last.occurredAt).toISOString(),beforeId:last.id,beforeKnown:String(last.dateKnown),...(o.relationship!==undefined?{beforeRelationship:String(last.isRelationship)}:{})}:null};
 }
 /** Compact media-card heads only; item Activity owns the detailed relationship view. */
 export function workSocial(userId:string,ids:string[],signal?:AbortSignal) {
  return withReadCancellation(signal,()=>readWorkSocial(userId,ids));
 }
-async function readWorkSocial(userId:string,ids:string[]) {
+/** Everyone the heads on one card stand for, whoever saw it first, and how far each is where they share that. */
+export function workFriends(userId:string,id:string,signal?:AbortSignal):Promise<WorkFriend[]> {
+ return withReadCancellation(signal,async()=>{
+  const all=(await readWorkSocial(userId,[id],100))[id]?.friends??[];
+  if(!all.length)return [];
+  const list=sql.join(all.map(friend=>sql`${friend.userId}::uuid`),sql`,`);
+  const seen=await getDb().execute<{userId:string;episodes:number}>(sql`select t.user_id as "userId",count(*)::int as episodes
+   from episodes e join tracking_state t on t.media_id=e.media_id and t.watched
+   where ${id}::uuid in (e.show_id,e.season_id) and not e.is_special and t.user_id in (${list}) and social_visible(t.user_id,${userId}::uuid,'activity','screen')
+   group by t.user_id`);
+  const episodes=new Map(Array.from(seen).map(row=>[row.userId,row.episodes]));
+  return all.map(({userId:friend,username,avatar,rating,watched,progress,how})=>({id:friend,username,avatar,rating,watched:watched||how.includes('consumed')&&!episodes.has(friend),episodes:episodes.get(friend)??0,started:progress>0||how.includes('progress'),saved:how.includes('watchlist')}))
+   .toSorted((a,b)=>Number(b.watched)-Number(a.watched)||b.episodes-a.episodes||Number(b.started)-Number(a.started)||a.username.localeCompare(b.username));
+ });
+}
+async function readWorkSocial(userId:string,ids:string[],most=3) {
  v.parse(v.pipe(v.array(uuid),v.maxLength(60)),ids);if(!ids.length||!(await getFeatureConfig(userId)).features.social)return {};
  const list=sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`);
- const rows=await getDb().execute<{workId:string;userId:string;username:string;avatar:string|null;rating:number|null;watched:boolean;progress:number;total:number}>(sql`
+ const rows=await getDb().execute<{workId:string;userId:string;username:string;avatar:string|null;rating:number|null;watched:boolean;progress:number;how:string[];total:number}>(sql`
  with recursive roots as (select id from works where id in (${list})),
  descendants(root,id) as (
    select id,id from roots
@@ -221,23 +238,24 @@ async function readWorkSocial(userId:string,ids:string[]) {
   cross join (select distinct category from named) categories
   where social_visible(friend.id,${userId}::uuid,section,category)
  ), reasons as (${relationshipReasonsOf(user=>sql`${user} in (select id from friend)`)}), visible_related as materialized (
- select distinct named.root,r.user_id,named.category
+ select named.root,r.user_id,named.category,array_agg(distinct r.relationship) as how
  from named join reasons r on r.id=named.id
  join shared on shared.user_id=r.user_id and shared.section=r.section and shared.category=named.category
+ group by named.root,r.user_id,named.category
  ), visible_friends as (
  select distinct w.root as "workId",u.id as "userId",u.username,
  case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar,
  case when social_visible(u.id,${userId}::uuid,'ratings',w.category) then rating.value end as rating,
  case when w.category in ('book','comic') then social_visible(u.id,${userId}::uuid,'progress',w.category) and coalesce(rp.state='completed',false) when social_visible(u.id,${userId}::uuid,'activity',w.category) then coalesce(t.watched,false) else false end as watched,
- case when social_visible(u.id,${userId}::uuid,'progress',w.category) then case when w.category in ('book','comic') then coalesce(rp.page,0) else coalesce(t.position_seconds,0) end else 0 end as progress
+ case when social_visible(u.id,${userId}::uuid,'progress',w.category) then case when w.category in ('book','comic') then coalesce(rp.page,0) else coalesce(t.position_seconds,0) end else 0 end as progress,w.how
  from visible_related w join users u on u.id=w.user_id
  left join ratings rating on rating.user_id=u.id and rating.media_id=w.root left join tracking_state t on t.user_id=u.id and t.media_id=w.root left join reading_progress rp on rp.user_id=u.id and rp.work_id=w.root
  ), ranked_friends as (
  select *,count(*) over(partition by "workId")::int as total,
  row_number() over(partition by "workId" order by username,"userId") as ordinal from visible_friends
  )
- select "workId","userId",username,avatar,rating,watched,progress,total
- from ranked_friends where ordinal<=3 order by "workId",ordinal`);
+ select "workId","userId",username,avatar,rating,watched,progress,how,total
+ from ranked_friends where ordinal<=${most} order by "workId",ordinal`);
  const reactions=await getDb().execute<{targetId:string;emoji:string;count:number}>(sql`select r.target_id as "targetId",r.emoji,count(*)::int as count from social_reactions r join works w on w.id=r.target_id where r.target_kind='work' and r.target_id in (${list}) and social_visible(r.user_id,${userId}::uuid,'reactions',w.category) group by r.target_id,r.emoji`);
  // Resolve only the three visible heads per work after privacy filtering.
  const socialFriends=Array.from(rows);

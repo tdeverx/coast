@@ -4,6 +4,7 @@ import { getFeatureConfig } from '#lib/server/features.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { notify } from '#lib/server/notifications/index.js';
 import { streamAvatar } from '#lib/core/profile/avatar-storage.server.js';
+import { seenPerson } from '#lib/playback/synced/lines.server.js';
 import { recommend } from '#lib/social/service.server.js';
 import { answerTitle, feltSigns, guestAwaySeconds, guestNameLength, guestPicture, guestWordsLength, plainLine, type SharedAnswer } from './guest-policy';
 import { nextSharePage } from './policy';
@@ -32,6 +33,7 @@ const senderFace = (picture: string | null) => guestPicture(picture) ?? (picture
 export async function guestState(viewer: Viewer): Promise<SharedGuest> {
   const db = getSql();
   // The page asks every two seconds. Being here only has to be known to within a few.
+  if (viewer.together) seenPerson(viewer.viewer_id, viewer.id);
   if (viewer.together) await db`update share_viewers set here_at=now() where id=${viewer.viewer_id} and (here_at is null or here_at<now()-interval '5 seconds')`;
   const [row] = await db<{ owner: string; ownerPicture: string | null; name: string | null; picture: string | null; account: string | null; accountPicture: string | null;
     stars: number | null; felt: string | null; words: string | null; answered: boolean; rating: number | null; yours: boolean }[]>`
@@ -60,10 +62,18 @@ async function people(viewer: Viewer, owner: Profile): Promise<SharedPerson[]> {
     select v.id,v.host,coalesce(v.name,${profile(db, 'u')}) as name,coalesce(v.picture,u.settings#>>'{profile,avatar}') as picture,
       v.coming_at is not null as coming,coalesce(v.here_at>now()-${guestAwaySeconds}*interval '1 second',false) as here
     from share_viewers v left join users u on u.id=v.user_id
-    where v.share_id=${viewer.id} and (v.host or v.coming_at is not null or v.id=${viewer.viewer_id}) order by v.host desc,v.coming_at nulls last,v.created_at limit 64`;
+    where v.share_id=${viewer.id} and (v.host or v.coming_at is not null or v.id=${viewer.viewer_id}) and v.removed_at is null order by v.host desc,v.coming_at nulls last,v.created_at limit 64`;
   // Someone may have the page open twice. The host is one person, and is here when any of theirs is.
   const hosts = rows.filter(({ host }) => host), host: SharedPerson = { id: 'host', name: viewer.signed || viewer.host ? owner.name : 'The host', picture: viewer.signed || viewer.host ? senderFace(owner.picture) : undefined, host: true, you: !!viewer.host, coming: true, here: hosts.some(({ here }) => here) };
   return [host, ...rows.filter((row) => !row.host).map((row) => ({ id: row.id, name: row.name ?? '', picture: guestPicture(row.picture), host: false, you: row.id === viewer.viewer_id, coming: row.coming, here: row.here }))];
+}
+
+/** Whoever has something to say in the party, by the name the others see. The host is one person, on whatever they have it open. */
+export async function voices(viewer: Viewer): Promise<Map<string, { userId: string; username: string | null }>> {
+  const rows = await getSql()<{ id: string; host: boolean; name: string | null; owner: string }[]>`
+    select v.id,v.host,coalesce(v.name,${profile(getSql(), 'u')}) as name,${profile(getSql(), 'o')} as owner
+    from share_viewers v join playback_shares s on s.id=v.share_id join users o on o.id=s.owner_id left join users u on u.id=v.user_id where v.share_id=${viewer.id}`;
+  return new Map(rows.map(({ id, host, name, owner }) => [id, host ? { userId: 'host', username: viewer.signed ? owner : 'The host' } : { userId: id, username: name }]));
 }
 
 /** The page of the new interface is the only one that asks for this. */
@@ -84,7 +94,7 @@ export async function meetGuest(viewer: Viewer, input: unknown): Promise<SharedG
     with before as (select id,coming_at from share_viewers where id=${viewer.viewer_id} for update)
     update share_viewers v set name=coalesce(${data.name ?? null},v.name),picture=coalesce(${data.picture ?? null},v.picture),
       coming_at=case when ${data.coming ?? null}::boolean is null then v.coming_at when ${data.coming ?? false}::boolean then coalesce(v.coming_at,now()) end
-    from before where v.id=before.id
+    from before where v.id=before.id and v.removed_at is null
     returning coalesce(v.name,(select ${profile(db, 'u')} from users u where u.id=v.user_id)) as name,v.coming_at is not null as coming,before.coming_at is null as first`;
   if (data.coming && !row?.name) {
     await db`update share_viewers set coming_at=null where id=${viewer.viewer_id}`;

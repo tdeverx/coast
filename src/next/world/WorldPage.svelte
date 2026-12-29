@@ -2,11 +2,12 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { page } from '$app/state';
-  import { Button, Hero, Page, Waiting, type Featured } from 'coastal';
+  import { Page } from 'coastal';
   import { ApiError, api } from '#lib/ui/client.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { WorldAnswer } from '#lib/worlds/model.js';
   import { canOf } from '../card/menu/can';
+  import Lost from '../Lost.svelte';
   import { useAlong } from '../foot.svelte';
   import { useBar } from '../search/bar.svelte';
   import EveryLine from './EveryLine.svelte';
@@ -40,17 +41,10 @@
   $effect(() => { const now = revision; untrack(() => { if (known !== undefined && known !== now && stage === 'ready') void load(true); known = now; }); });
   const can = $derived(canOf(page.data));
   useAlong(() => (stage === 'ready' && verse ? worldLine({ verse, trip, may: can.play, orders }) : undefined));
-  const empty = $derived<Featured>(stage === 'gone' ? { id: 'gone', name: 'This world isn’t here', story: 'It may have been renamed, or the link is not right.', sky: 'dusk' } : { id: 'failed', name: 'This page can’t be reached', story: 'Coast did not answer. Try again in a moment.', sky: 'dusk' });
 </script>
 
 {#snippet orders()}{#if verse}<Orders {verse} />{/if}{/snippet}
-{#snippet hero()}
-  {#if stage === 'loading'}<Hero full titles={[{ id: 'loading', name: '', sky: 'dusk' }]}>{#snippet actions()}<Waiting as="buttons" />{/snippet}</Hero>
-  {:else}<Hero full titles={[empty]}>{#snippet actions()}
-    {#if stage === 'failed'}<Button material="clear" icon="retry" label="Try again" onclick={() => load()} />{/if}
-    <Button material="clear" icon="home" label="For You" href="/for-you" />
-  {/snippet}</Hero>{/if}
-{/snippet}
+{#snippet hero()}{#if stage !== 'ready'}<Lost {stage} what="world" why="It may have been renamed, or the link is not right." onretry={() => load()} />{/if}{/snippet}
 
 {#if verse && stage === 'ready'}{#if verse.every && !verse.route}<EveryLine {verse} {trip} />{:else}<Timeline {verse} {trip} />{/if}
 {:else}<Page {hero} />{/if}

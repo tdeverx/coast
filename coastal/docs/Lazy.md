@@ -36,6 +36,10 @@ Anything that can grow: a history, requests, search results, a queue. Only what 
 
 `key` has to stay the same for as long as it is the same thing. Things may have any height, and it may change. Give a `kind` when some are much lower than others, like the days between the rows of a `Timeline`.
 
+The list holds the space above and below what is on screen. Each row keeps its own height. Neither measurement is passed down to the contents when someone scrolls.
+
+Rows span the width of the list. When that changes, the list forgets the old heights so words can wrap again. While empty it watches its own width. Once rows are present, their sizes tell it when to measure again.
+
 It opens with only what can be seen, and makes a quarter of a screen more at both ends once it has settled. What is further off than twice that is taken away, except the one that has the keyboard. Its room stays, so the scroller is always as long as the whole list. When something above turns out to be higher or lower than was guessed, the scroller goes along and nothing in sight moves.
 
 Something new in sight opens its room and comes into focus. What comes in elsewhere is simply there. When the order changes, everything in sight glides to its new place. With `grows`, for pictures alone, what comes, goes or changes places grows and shrinks where it stands, and only the rest glides.

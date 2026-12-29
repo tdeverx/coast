@@ -1,0 +1,78 @@
+// Every page and thing to do that is no place in the library and no setting by itself, so the search finds it too: what opens in the sidebar, the pages further into the settings, and all of Backstage. No looks and no asking in here, so all of it can be tested.
+import type { IconName } from 'coastal';
+import { kindsOf, signs } from '../card/badges';
+import { logins } from '../settings/services';
+import { deeper, yours } from '../settings/yours';
+
+/** `path`: where it is in the settings, from the tab on, or in Backstage. `to`: a page. `run`: it opens in the sidebar. `also`: what else it answers to. */
+export type Door = { id: string; name: string; note?: string; icon: IconName; also?: string; path?: string[]; to?: string; run?: () => void };
+
+/** What whoever looks may see and do, and what the server has. */
+export type Has = {
+  friends: boolean; requests: boolean; planning: boolean; screen: boolean; admin: boolean;
+  /** A profile in someone's home, without an account of its own. */
+  managed: boolean;
+  /** Someone in a home may be without lists. */
+  lists: boolean;
+  /** The kinds of card, by what is switched on. */
+  media: Parameters<typeof kindsOf>[0];
+};
+/** What the sidebar and the page do. */
+export type Does = Record<'activity' | 'settings' | 'friends' | 'asked' | 'asking' | 'plan' | 'list' | 'who' | 'leave' | 'classic' | 'backstage' | 'served', () => void> & { card: (kind: ReturnType<typeof kindsOf>[number]['id']) => void };
+
+/** What opens in the sidebar, and the pages that are in no menu. */
+export const sides = (has: Has, does: Does): Door[] => [
+  { id: 'activity', name: 'Activity', icon: 'bell', also: 'notifications notes news what happened', run: does.activity },
+  { id: 'settings', name: 'Settings', icon: 'settings', also: 'preferences options', run: does.settings },
+  ...(has.screen ? [{ id: 'progress', name: 'Progress', icon: 'play', also: 'continue watching next up paused favourites', to: '/progress' } satisfies Door] : []),
+  ...(!has.lists ? [] : [{ id: 'list', name: 'New list', icon: 'plus', also: 'make create playlist collection', run: does.list } satisfies Door]),
+  ...(has.friends ? [{ id: 'friends', name: 'Add a friend', icon: 'friends', also: 'find people everyone friends list', run: does.friends } satisfies Door] : []),
+  ...(has.planning ? [{ id: 'plan', name: 'Plan a party', icon: 'party', also: 'watch together invite schedule event', run: does.plan } satisfies Door] : []),
+  ...(has.requests ? [{ id: 'asked', name: 'Your requests', icon: 'ticket', also: 'asked for seerr wanted', run: does.asked } satisfies Door] : []),
+  ...(has.requests && has.admin ? [{ id: 'asking', name: 'Requests', note: 'Backstage', icon: 'ticket', also: 'approve answer waiting seerr people', run: does.asking } satisfies Door] : []),
+  { id: 'who', name: 'Who’s watching', icon: 'fullscreen', also: 'switch change account profile user home', run: does.who },
+  { id: 'leave', name: 'Log out', icon: 'logout', also: 'sign out leave', run: does.leave },
+  { id: 'classic', name: 'Classic Coast', icon: 'left', also: 'old interface', run: does.classic },
+];
+
+const tabOf = (group: string) => yours.find(({ groups }) => groups.some(({ id }) => id === group))!;
+/** The pages further into the settings, and what is no value there, like a password. */
+export function pages(has: Has, does: Pick<Does, 'card'>): Door[] {
+  const at = (group: string, id: string, name: string, icon: IconName, also: string): Door => { const tab = tabOf(group); return { id, name, note: tab.label, icon, also, path: [tab.id, id] }; };
+  const under = (tab: string, id: string, name: string, icon: IconName, also: string, ...path: string[]): Door => ({ id, name, note: yours.find((one) => one.id === tab)!.label, icon, also, path: [tab, ...path] });
+  return [
+    under('profile', 'picture', 'Your picture', 'image', 'avatar photo face', 'picture'),
+    under('profile', 'name', 'Your name', 'user', 'display name nickname username bio about you'),
+    ...(has.managed ? [] : [
+      under('profile', 'home', 'Your home', 'friends', 'household family profiles members add child pin'),
+      under('security', 'password', 'Password', 'key', 'change sign in login'), under('security', 'email', 'Email', 'mail', 'address change sign in'),
+      under('security', 'second', 'Second step', 'phone', 'authenticator app two factor 2fa recovery codes'), under('security', 'passkeys', 'Passkeys', 'fingerprint', 'sign in touch face id', 'passkeys'),
+      under('security', 'devices', 'Devices', 'laptop', 'signed in sessions log out everywhere', 'devices'), under('security', 'keys', 'Apps', 'layers', 'api keys tokens webhook developer', 'apps'),
+    ]),
+    at('theme', 'theme', 'Theme', 'layers', 'colours glass materials look dark'), at('grey', 'grey', deeper.grey!, 'image', 'missing unavailable monochrome grey gray'), at('mix', 'mix', deeper.mix!, 'sliders', 'custom effects weather rain snow'),
+    ...kindsOf(has.media).map(({ id, label }): Door => ({ id: `card-${id}`, name: `Cards of ${label.toLowerCase()}`, note: tabOf('cards').label, icon: signs[id], also: 'badges labels corners', run: () => does.card(id) })),
+    ...(has.managed ? [] : [{ id: 'links', name: 'Links you shared', note: tabOf('links').label, icon: 'link', also: 'sharing share', path: [tabOf('links').id] } satisfies Door]),
+    under('about', 'credits', 'Credits', 'heart', 'thanks makers licences', 'credits'), under('about', 'version', 'Version', 'info', 'source licence github'), under('about', 'reset', 'Everything as it was at first', 'retry', 'reset defaults start over'),
+    { id: 'forget', name: 'Clear saved pictures', note: 'Settings', icon: 'trash', also: 'cache posters storage', path: [] },
+  ];
+}
+/** The accounts someone can have elsewhere, of what the server is connected to. */
+export const accounts = (there: readonly string[]): Door[] => logins.filter(({ id }) => there.includes(id)).map(({ id, name, icon }) => ({ id: `account-${id}`, name, note: 'Your accounts', icon, also: 'connect account sync link', path: ['services', id] }));
+
+/** What Backstage knows by name, by its address there. */
+export type Known = { people: { id: string; name: string }[]; automations: { id: string; name: string; icon: IconName }[]; services: { id: string; name: string; icon: IconName; note?: string }[]; webhooks: { id: string; name: string }[] };
+/** What is always in Backstage and is no line of its own there. */
+export const served = (does: Pick<Does, 'backstage' | 'served'>): Door[] => [
+  { id: 'backstage', name: 'Backstage', icon: 'server', also: 'admin server', run: does.backstage },
+  { id: 'served', name: 'Backstage activity', icon: 'bell', also: 'server admin what happened', run: does.served },
+  { id: 'watches', name: 'Who watches', note: 'Backstage', icon: 'eye', also: 'sessions streams now playing', path: ['now'] },
+  { id: 'services', name: 'Connected services', note: 'Backstage', icon: 'link', also: 'jellyfin seerr tmdb integrations providers', path: ['library'] },
+  { id: 'webhooks', name: 'Webhooks', note: 'Backstage', icon: 'link', also: 'discord news', path: ['messages'] },
+  { id: 'tasks', name: 'Tasks', note: 'Backstage', icon: 'clock', also: 'jobs schedule scan sync', path: ['upkeep'] },
+];
+export const named = ({ people, automations, services, webhooks }: Known): Door[] => [
+  ...people.map(({ id, name }): Door => ({ id: `someone-${id}`, name, note: 'Backstage, People', icon: 'user', also: 'account access', path: ['people', 'person', id] })),
+  ...automations.map(({ id, name, icon }): Door => ({ id: `automation-${id}`, name, note: 'Automations', icon, also: 'automation task', path: ['automations', id] })),
+  ...services.map(({ id, name, icon, note }): Door => ({ id: `service-${id}`, name, note: note ?? 'Connected services', icon, also: 'backstage server service', path: ['services', id] })),
+  ...webhooks.map(({ id, name }): Door => ({ id: `webhook-${id}`, name, note: 'Webhooks', icon: 'link', also: 'webhook', path: ['services', `webhook-${id}`] })),
+];

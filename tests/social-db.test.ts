@@ -42,7 +42,9 @@ run('canonical activity appears once and private categories cannot leak through 
 run('reaction replacement and recommendation responses retain one durable result',async()=>{
  await react(ids[0],{targetKind:'work',targetId:work,emoji:'❤️'});await react(ids[0],{targetKind:'work',targetId:work,emoji:'🔥'});
  const reactions=await getSql()`select emoji from social_reactions where user_id=${ids[0]} and target_id=${work}`;expect(reactions).toHaveLength(1);expect(reactions[0].emoji).toBe('🔥');
- const rec=await recommend(ids[0],{recipientId:ids[1],workId:work});expect((await recommend(ids[0],{recipientId:ids[1],workId:work})).id).toBe(rec.id);
+ const rec=await recommend(ids[0],{recipientId:ids[1],workId:work});expect((await recommend(ids[0],{recipientId:ids[1],workId:work,note:' Watch it. '})).id).toBe(rec.id);
+ await recommend(ids[0],{recipientId:ids[1],workId:work});await expect(recommend(ids[0],{recipientId:ids[1],workId:work,note:'a'.repeat(201)})).rejects.toThrow();
+ expect((await recommendations(ids[1])).find(item=>item.id===rec.id)?.note).toBe('Watch it.');
  expect((await recommendations(ids[0])).find(item=>item.id===rec.id)?.username).toBe(prefix+'-1');
  expect((await recommendations(ids[1])).find(item=>item.id===rec.id)?.username).toBe(prefix+'-0');
  await respondRecommendation(ids[1],rec.id,{action:'save'});await respondRecommendation(ids[1],rec.id,{action:'save'});

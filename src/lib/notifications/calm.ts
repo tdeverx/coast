@@ -8,8 +8,8 @@ export const noticeKinds = ['reactions', 'tips', 'friends', 'plans', 'near', 're
 export type NoticeKind = (typeof noticeKinds)[number];
 /** What is kept for the notices of the server. Everything that is not in here, like an invite for right now, trouble or a new sign-in, is always said. */
 const kinds: Record<string, NoticeKind> = {
-  reaction: 'reactions', recommendation: 'tips', 'friend-accepted': 'friends', planning: 'plans', 'friend-near': 'near',
-  request: 'requests', availability: 'new', 'new-week': 'episodes', sync: 'sync', administrator: 'notices',
+  reaction: 'reactions', 'word-reply': 'reactions', recommendation: 'tips', 'friend-accepted': 'friends', 'profile-ask': 'friends', planning: 'plans', 'friend-near': 'near',
+  request: 'requests', 'request-bump': 'requests', 'request-remove': 'requests', 'home-request': 'requests', availability: 'new', 'new-week': 'episodes', sync: 'sync', administrator: 'notices',
 };
 export const noticeKindOf = (kind: string): NoticeKind | undefined => kinds[kind];
 /** The classic interface has a switch for these, under the name the server gives them. Off there is off here. */

@@ -5,7 +5,7 @@ import { playbackObservation, playbackCoverage, resumeObservedSession } from '#l
 import {page} from '$app/state';
 import { opensShare } from '#lib/sharing/policy.js';
 import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced,realignSynced,reloadSynced,loadingInParty} from '#lib/playback/synced/client.svelte.js';
-import {alignStep} from '#lib/playback/synced/model.js';
+import {alignStep,followRate,jumpTarget,landingTime} from '#lib/playback/synced/model.js';
 import { browserDiagnostic } from '#lib/ui/diagnostics.js';
 import { onMount, untrack, tick } from 'svelte';
 import { refreshAfterChange } from '#lib/ui/client.js';
@@ -36,6 +36,8 @@ export function createPlaybackEngine(options: {
   concealed?: () => boolean;
   /** The classic player's own keys: Space, Escape and C. A look that has keys of its own turns them off. */
   keys?: boolean;
+  /** Asked at the end of a song: whether it stays there, and the next one doesn't come. */
+  rests?: () => boolean;
 } = {}) {
   const reportCoverage=playbackCoverage();
   const { api, change } = useClient();
@@ -299,6 +301,23 @@ export function createPlaybackEngine(options: {
     revealControls();
     void report();
   }
+  // How long a jump takes on this device until its picture moves, so that the next one goes that much further.
+  let landingSeconds = 0, jumpedAt = -Infinity, stopTiming: (() => void) | undefined, holdTimer: ReturnType<typeof setTimeout> | undefined;
+  function timeLanding(element: HTMLMediaElement, to: number, still: boolean) {
+    const from = performance.now();
+    // One that never arrived says as much as one that did.
+    if (stopTiming) landingSeconds = Math.max(landingSeconds, landingTime(from - jumpedAt, 0));
+    stopTiming?.();
+    jumpedAt = from;
+    if (still) return;
+    const moved = () => {
+      if (element.seeking || element.paused || element.readyState < 3 || element.currentTime <= to + 0.05) return;
+      landingSeconds = landingTime(performance.now() - from, element.currentTime - to);
+      stopTiming?.();
+    };
+    stopTiming = () => { element.removeEventListener('timeupdate', moved); stopTiming = undefined; };
+    element.addEventListener('timeupdate', moved);
+  }
   function toggleUi(){player.browsing=!player.browsing;revealControls();}
   function fullscreen() {
     if(preview)return;
@@ -499,6 +518,13 @@ export function createPlaybackEngine(options: {
     if (media?.error && [3,4].includes(media.error.code)) void failure({ code: media.error.code });
     else streamInterrupted({ code: media?.error?.code });
   }
+  // A jump loads anew, and on an iPhone nothing else says that video still arrives.
+  $effect(() => {
+    const element = media, moves = () => { lastMovement = performance.now(); };
+    if (!element) return;
+    for (const event of ['progress', 'seeking']) element.addEventListener(event, moves);
+    return () => { for (const event of ['progress', 'seeking']) element.removeEventListener(event, moves); };
+  });
   // Alone someone sees that it loads and can leave. In a party everyone waits for them.
   const waitsInParty = $derived(!!partyRoom && !sharedMode && !!src && !error && player.role === 'playback');
   $effect(() => {
@@ -609,7 +635,7 @@ export function createPlaybackEngine(options: {
       accountPlayed();
       const delivered = await report('ended');
       if(player.session?.id!==sessionId)return;
-      if (!sharedMode && delivered && (!partyRoom||partyHost)) await advanceMusic();
+      if (!sharedMode && delivered && (!partyRoom||partyHost) && !options.rests?.()) await advanceMusic();
       else player.paused = true;
       return;
     }
@@ -850,14 +876,17 @@ export function createPlaybackEngine(options: {
       }),
       align: state => {
         if(!media||media.readyState<1)return;
-        const step=alignStep({currentSeconds:media.currentTime,seeking:media.seeking},state);
-        if(step==='seek')seek(state.positionSeconds,true);
+        const step=alignStep({currentSeconds:media.currentTime,seeking:media.seeking,landingSeconds,sinceJumpMs:performance.now()-jumpedAt},state);
+        clearTimeout(holdTimer);
+        // Time spent waiting for the others is not time this jump took.
+        if(state.paused)stopTiming?.();
+        if(step==='seek'){const to=jumpTarget(state,landingSeconds);timeLanding(media,to,state.paused);seek(to,true);}
         // The party is asked again where it is once the jump under way has landed. See alignStep.
         else if(step==='wait'&&!landing.has(media)){const element=media;landing.add(element);element.addEventListener('seeked',()=>{landing.delete(element);realignSynced();},{once:true});}
         if(state.paused){media.playbackRate=1;pause(true);}
+        else if(step==='hold'){media.playbackRate=1;pause(true);holdTimer=setTimeout(realignSynced,(media.currentTime-state.positionSeconds)*1000);}
         else {
-          const drift=state.positionSeconds-media.currentTime;
-          media.playbackRate=Math.abs(drift)>0.25?1+Math.sign(drift)*(Math.abs(drift)>0.5?0.06:0.03):1;
+          media.playbackRate=followRate(state.positionSeconds-media.currentTime,step==='chase');
           if(media.paused)void media.play().catch(cause=>{
             if(cause instanceof DOMException&&cause.name==='NotAllowedError'&&!media.muted){
               // Muted playback is permitted when async source preparation outlasts the Join gesture.
@@ -907,6 +936,7 @@ export function createPlaybackEngine(options: {
       for (const event of ['pointermove', 'pointerdown', 'touchstart', 'keydown'])
         document.removeEventListener(event, revealControls);
       observer.disconnect();
+      clearTimeout(holdTimer); stopTiming?.();
       host.removeEventListener('dblclick', playerDoubleClick);
       host.removeEventListener('pointerup', playerTap);
       host.removeEventListener('pointercancel', cancelPlayerTap);

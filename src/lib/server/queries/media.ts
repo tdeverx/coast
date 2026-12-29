@@ -1,9 +1,12 @@
 import { getFeatureConfig } from '#lib/server/features.js';
+import { homeLimit, visibleTitles } from '#lib/server/auth/home-limits.server.js';
+import { booksHeardBy } from '#lib/audiobooks/access.server.js';
 import type { SequenceSource } from '../../media/sequence';
 import { sequenceEntries, sequenceSummaries, nextSequenceEntries, nextSequenceEntry, type SequenceEntry } from '../../core/lists/sequence.server';
 import { rewatchBoundary, rewatchFields } from '../../core/tracking/rewatch.server';
 import { lifecycle } from '#lib/media/model.js';
 import { tmdbArtworkUrl } from '#lib/providers/tmdb/artwork.server.js';
+import type { MakerKind } from '#lib/media/makers.js';
 import type { CastMember, CatalogueFacts } from '#lib/providers/contracts.js';
 import { artworkKeys, type ArtworkImages } from '#lib/artwork.js';
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, or, sql } from 'drizzle-orm';
@@ -29,6 +32,7 @@ const viewOptionsSchema = v.object({
   limit: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(500))),
   kind: v.optional(v.picklist(['movie', 'show', 'season', 'episode', 'collection'])),
   availableFirst: v.optional(v.boolean(), false),
+  yoursFirst: v.optional(v.boolean(), false),
   editionName: v.optional(v.pipe(v.string(),v.minLength(1),v.maxLength(500))),
   airedProgress: v.optional(v.boolean(), false),
   progressPresentation: v.optional(v.picklist(['continue', 'next', 'paused', 'saved'])),
@@ -127,19 +131,25 @@ function cardAvailability(userId: string, ids: string[]) {
 }
 
 /** Mixed work shelves include accessible descendants, such as tracks within albums. */
-function descendantSource(userId: string) {
-  return sql`exists(
+function workSource(userId: string, category?: string) {
+  const file = sql`exists(
     with recursive scope(id,path) as (select ${s.works.id},array[${s.works.id}] union all select r.child_id,d.path||r.child_id from scope d join media_relationships r on r.parent_id=d.id where r.kind in ('contains','collection','sequence') and not r.child_id=any(d.path) and cardinality(d.path)<20)
     select 1 from scope d join availability a on a.media_id=d.id join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id where a.user_id=${userId} and c.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled
   )`;
+  // A recording is granted to an account separately from a readable copy of its book.
+  if (category && category !== 'reading' && category !== 'book' && category !== 'all') return file;
+  return sql`(${file} or (${s.works.kind}='book' and ${s.works.id} in (${booksHeardBy(userId)})))`;
 }
 export function hasPermittedWorkSource(userId: string, category?: string) {
-  const descendants = descendantSource(userId);
+  const source = workSource(userId, category);
   // Non-screen roots cannot inherit a show's/season's episode grant. Their
   // direct source is already included by the recursive seed; avoid expanding
   // the viewer's entire episode library for music, games and reading shelves.
-  return category && category !== 'screen' ? descendants : or(hasPermittedMediaSource(userId), descendants);
+  return category && category !== 'screen' ? source : or(hasPermittedMediaSource(userId), source);
 }
+
+/** The same, but only by what can be played or opened itself: a recording of a book is not its text. */
+export const hasPermittedCopy = (userId: string) => or(sql`${s.works.id} in (select permitted.media_id from (${permittedMediaSources(userId)}) permitted)`, workSource(userId, 'copy'))!;
 
 /** The same answer as `hasPermittedWorkSource`, for a few titles at a time: it looks from each title, not through all the viewer can play. */
 export async function permittedWorkSources(userId: string, ids: string[], category?: string): Promise<Set<string>> {
@@ -151,8 +161,9 @@ export async function permittedWorkSources(userId: string, ids: string[], catego
       select 1 from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id
       where a.media_id=part.id and a.user_id=${userId} and c.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled offset 0
     ) source)`;
+  const source = workSource(userId, category);
   const rows = await getDb().select({ id: s.works.id }).from(s.works)
-    .where(and(inArray(s.works.id, ids), category && category !== 'screen' ? descendantSource(userId) : or(own, descendantSource(userId))));
+    .where(and(inArray(s.works.id, ids), category && category !== 'screen' ? source : or(own, source)));
   return new Set(rows.map((row) => row.id));
 }
 
@@ -163,6 +174,8 @@ export async function screenWorkSummaries(userId: string, ids: string[], viewerI
   if (!ids.length || !(await getFeatureConfig(viewerId)).features.screen) return [];
   if (viewerId === null) return (await (await import('#lib/social/public.server.js')).publicMedia(ids))
     .map(item => ({id:item.id, kind:item.kind, title:item.title, year:item.year}));
+  ids=await visibleTitles(viewerId,ids);
+  if(!ids.length)return [];
   const db=getDb();
   const [rows,snapshots,overrides,locks,preferences,userRows,config]=await Promise.all([
     db.select({id:s.media.id,kind:s.media.kind,title:s.media.title,originalTitle:s.media.originalTitle,
@@ -197,6 +210,8 @@ export async function mediaViews(
     limit?: number;
     kind?: string;
     availableFirst?: boolean;
+    /** What they have something with counts as much as what can be played, so a limit cuts neither. */
+    yoursFirst?: boolean;
     editionName?: string;
     airedProgress?: boolean;
     progressPresentation?: ProgressPresentation;
@@ -224,6 +239,7 @@ export async function mediaViews(
       sql`${s.media.id} in (select mo.media_id from metadata_overrides mo where ${match(sql`mo.title`, sql`mo.original_title`)})`,
       sql`${s.media.id} in (select mp.media_id from user_metadata_preferences mp where mp.user_id=${viewerId} and ${match(sql`mp.title`)})`);
   }
+  const limit = await homeLimit(viewerId, sql`${s.media.id}`);
   const readRows = (fallback = false) => db
     .select()
     .from(s.media)
@@ -236,11 +252,12 @@ export async function mediaViews(
           : options.ids
             ? undefined
             : inArray(s.media.kind, ['movie', 'show', 'collection']),
-        searchMatches(fallback)
+        searchMatches(fallback),
+        limit
       )
     )
     .orderBy(
-      ...(options.availableFirst ? [desc(hasPermittedMediaSource(viewerId))] : []),
+      ...(options.yoursFirst ? [desc(sql`(${hasPermittedMediaSource(viewerId)} or exists(select 1 from tracking_state mine where mine.user_id=${viewerId} and mine.media_id=${s.media.id}))`)] : options.availableFirst ? [desc(hasPermittedMediaSource(viewerId))] : []),
       ...(search && options.query ? [desc(sql`greatest(${search.rank},
         coalesce((select max(${searchSql(options.query, [searchDocument(sql`ms.title`, sql`ms.original_title`)], [sql`ms.title`, sql`ms.original_title`]).rank}) from metadata_snapshots ms where ms.media_id=${s.media.id}),0),
         coalesce((select max(${searchSql(options.query, [searchDocument(sql`mo.title`, sql`mo.original_title`)], [sql`mo.title`, sql`mo.original_title`]).rank}) from metadata_overrides mo where mo.media_id=${s.media.id}),0),
@@ -769,7 +786,8 @@ export async function nextPlayable(userId: string, item: MediaView): Promise<Med
         eq(s.episodes.isSpecial, false),
         sql`${s.episodes.seasonNumber}>0`,
         episodeHasAired(sql`${id}`, metadataSource),
-        sql`exists (select 1 from availability a join provider_connections c on c.id = a.connection_id join provider_instances p on p.id = c.instance_id where a.media_id = ${id} and a.user_id = ${userId} and c.user_id = ${userId} and a.state = 'available' and c.status = 'connected' and p.enabled and (a.source->>'coastPlaybackState') is distinct from 'pending')`
+        sql`exists (select 1 from availability a join provider_connections c on c.id = a.connection_id join provider_instances p on p.id = c.instance_id where a.media_id = ${id} and a.user_id = ${userId} and c.user_id = ${userId} and a.state = 'available' and c.status = 'connected' and p.enabled and (a.source->>'coastPlaybackState') is distinct from 'pending')`,
+        await homeLimit(userId, sql`${id}`)
       )
     )
     .orderBy(
@@ -781,12 +799,14 @@ export async function nextPlayable(userId: string, item: MediaView): Promise<Med
   return (await mediaViews(userId, { ids: [candidate.id] }))[0] ?? null;
 }
 
-/** Who was saved with a title, from the first of these that has anyone. */
-export async function savedCast(ids: string[]): Promise<{ cast: CastMember[]; credits: NonNullable<CatalogueFacts['credits']> }> {
+/** Who was saved with a title, from the first of these that has anyone. `made`: its first network and its first studio. */
+export async function savedCast(ids: string[]): Promise<{ cast: CastMember[]; credits: NonNullable<CatalogueFacts['credits']>; made?: Partial<Record<MakerKind, string | null>> }> {
   const [saved] = await getDb()
     .select({
       cast: sql<CastMember[] | null>`${s.metadataSnapshots.raw}->'cast'`,
       credits: sql<CatalogueFacts['credits'] | null>`${s.metadataSnapshots.raw}->'facts'->'credits'`,
+      networks: sql<string | null>`${s.metadataSnapshots.raw}->'facts'->'networks'->0->>'name'`,
+      studios: sql<string | null>`${s.metadataSnapshots.raw}->'facts'->'studios'->0->>'name'`,
     })
     .from(s.metadataSnapshots)
     .where(
@@ -801,7 +821,7 @@ export async function savedCast(ids: string[]): Promise<{ cast: CastMember[]; cr
       desc(s.metadataSnapshots.updatedAt)
     )
     .limit(1);
-  return { cast: saved?.cast ?? [], credits: saved?.credits ?? [] };
+  return { cast: saved?.cast ?? [], credits: saved?.credits ?? [], made: { networks: saved?.networks, studios: saved?.studios } };
 }
 
 /** Every episode of a show in the order they are watched, the specials after all of them. */
@@ -941,6 +961,7 @@ export async function detailsData(userId: string, id: string, includeChildren = 
     ...person,
     portrait: tmdbArtworkUrl(person.portrait, cacheArtwork) ?? undefined,
   }));
+  const makes = item.kind === 'movie' ? 'studios' as const : 'networks' as const, maker = saved.made?.[makes]?.trim();
   return {
     item: { ...item, tmdbId: ids.find((row) => row.provider === 'tmdb')?.externalId },
     episodes,
@@ -948,6 +969,7 @@ export async function detailsData(userId: string, id: string, includeChildren = 
     parents: parents.sort((a, b) => Number(b.kind === 'show') - Number(a.kind === 'show')),
     cast,
     credits: saved.credits,
+    ...(maker ? { maker: { kind: makes, name: maker } } : {}),
     seasons: seasonRows.map((season) => ({
       ...season,
       title: childById.get(season.mediaId)?.title,

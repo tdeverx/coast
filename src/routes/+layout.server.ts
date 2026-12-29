@@ -31,13 +31,15 @@ export const load = (async ({ locals, depends,params,url }) => {
   const publication=userId&&config.experimentalCardTasteScores&&config.features.personalisation&&!config.libraryOnly
     ? import('#lib/social/taste-cache.server.js').then(({cardTastePublication})=>cardTastePublication(userId)) : null;
   const [notifications,unreadNotifications,friendRequestCount,revision,activeShareUntil,tastePublication] = user && !user.access?.libraryOnly
-    ? await Promise.all([notificationToasts(user,config.experimentalRichToasts),notificationUnread(user),config.features.social?incomingFriendRequests(user.id):0,contentRevision(user.id,viewedUsername),regularUser?activeShareExpiry(regularUser):null,publication])
-    : [membershipToasts,user?await notificationUnread(user):0,0,null,null,null] as const;
+    ? await Promise.all([notificationToasts(user,config.experimentalRichToasts),notificationUnread(user),config.features.social?incomingFriendRequests(user.id,config.features.newInterface):0,contentRevision(user.id,viewedUsername),regularUser?activeShareExpiry(regularUser):null,publication])
+    : [membershipToasts,user?await notificationUnread(user):0,user&&config.homeParts?.friends?await incomingFriendRequests(user.id,true):0,user&&config.features.newInterface?await contentRevision(user.id):null,null,null] as const;
   return {
     analyticsEnabled: analyticsPeriod !== null,
     analyticsPeriod,
     action:resolveAction(url.searchParams,user?.settings.action,config),
     capabilities:config.features,
+    /** What the home of a managed profile gives it. Nobody else has these. */
+    homeParts:config.homeParts,
     settingsPolicy,
     activeHomeProfile:!!locals.home?.profileId,
     canSwitchProfile: !!user && !!home && (!!home.profileId || config.features.homeProfiles),
@@ -55,7 +57,7 @@ export const load = (async ({ locals, depends,params,url }) => {
     experimentalCardTasteScores: config.experimentalCardTasteScores,
     tastePublication,
     experiments:{planning:config.experimentalPlanning},
-    worlds: !!user && config.worlds && config.features.screen,
+    worlds: !!user && config.worlds && config.features.screen && !config.libraryOnly,
     playbackSharing:!!user && config.features.sharing,
     activeShareUntil,
     allowVrchatHevc:config.allowVrchatHevc,

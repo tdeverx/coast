@@ -5,6 +5,9 @@ import type { NoticeKind } from '#lib/notifications/calm.js';
 import type { FriendEntry } from '#lib/social/model.js';
 import { largeOf, picturedAs, type Standing } from '../pictures';
 import { says } from '../planning/moments';
+import type { Talk } from '../together/model';
+import { many as count, time, weekday } from '../when';
+import { written } from 'coastal/plain';
 
 /** Yours and your friends', or for whoever runs the server. */
 export type Side = 'activity' | 'backstage';
@@ -24,6 +27,8 @@ export type Told = {
   answers?: Answer[];
   /** Where pressing it leads. */
   open?: string;
+  /** A reply opens the same side as the conversation on its title. */
+  talk?: Talk;
   /** Those with the same one are one note, like everyone who loved the same rating. */
   same?: string;
   /** The sign someone gave, and what for. */
@@ -59,7 +64,6 @@ export function names(all: string[]): string {
   const said = all.length > 3 ? [...all.slice(0, 2), `${all.length - 2} others`] : all;
   return said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0] ?? 'Someone';
 }
-export const count = (many: number, one: string, more = `${one}s`) => `${many} ${many === 1 ? one : more}`;
 const first = (pattern: RegExp, text: string | null | undefined) => pattern.exec(text ?? '')?.[1];
 
 /** A picture of what it is about, as that stands in the library. */
@@ -128,7 +132,7 @@ function momentIn(body: string | null) {
 function planned(body: string | null, title: string) {
   const at = momentIn(body);
   if (!at) return title || undefined;
-  const when = `${new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(at)} at ${new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(at)}`;
+  const when = `${weekday(at)} at ${time(at)}`;
   return [title, when].filter(Boolean).join(', ');
 }
 /** What happens to a party that is planned: the words the server says it with, how it reads here, and whether it is about when. */
@@ -231,15 +235,33 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
       if (entry.title === 'You and your inviter are now friends') return told({ ...words, title: `You and ${who} are friends`, line: 'You joined with their invite' }, more);
       return told({ ...words, title: `${who} said yes` }, more);
     }
-    case 'recommendation': return told({ faces, icon: 'friends', art, title: `${who} thinks you’d like this`, line: title || undefined }, {
+    case 'recommendation': return told({ faces, icon: 'friends', art, title: entry.note && title ? `${who} sent you ${title}` : `${who} thinks you’d like this`, line: entry.note ? `“${entry.note}”` : title || undefined }, {
       open: media?.href, kin: 'tips', about: title || undefined, from: fromOf(entry, 'tips'),
       answers: subjectId ? [{ text: 'Save', icon: 'bookmark', tone: 'success', does: { send: `social/recommendations/${subjectId}`, body: { action: 'save' } }, then: { faces, art, title: 'Saved for later', line: `${title ? `${title}, ` : ''}from ${who}` } }] : undefined,
+    });
+    case 'profile-ask': return told({ faces, icon: 'eye', title: `${who} would like to see your profile`, line: 'You keep it closed for now' }, {
+      from: { kind: 'friends' }, answers: [{ text: 'Look', icon: 'eye', does: { go: '/settings/privacy' } }],
     });
     // Someone who opened a link you shared. They may have no account, so the server says who it was in its own words.
     case 'shared-link': return told({ faces, icon: 'link', art, title: entry.title, line: entry.body || title || undefined });
     case 'reaction': return reaction(entry);
+    case 'word-reply': {
+      const topic = media && { id: media.id, name: media.title, href: media.href, wide: media.artwork ?? '' };
+      const what = entry.replyTo === 'review' ? 'your review' : 'your comment';
+      return told({ faces, art, icon: 'chat', title: `${who} answered ${what}`, line: title || undefined }, {
+        from: fromOf(entry, 'reactions'),
+        talk: topic ? entry.reviewId ? { view: 'review', title: topic, reviewId: entry.reviewId }
+          : { view: 'comments', title: topic } : undefined,
+      });
+    }
     case 'planning': return plan(entry, can);
     case 'request': return request(entry, can);
+    // Someone says once a day that they still want what they asked for. It opens where it can be answered. The title has their name, also for whoever isn't friends with them.
+    case 'request-bump': return told({ faces, icon: 'ticket', art, title: entry.actor && title ? `${who} still wants ${title}` : entry.title, line: entry.body && entry.body !== title && media ? entry.body : 'They bumped their request' }, { side: 'backstage', from: { kind: 'requests' }, open: subjectId ? `/requests?answer=${subjectId}` : '/requests', same: `bump ${subjectId}`, about: title || undefined });
+    // It was asked for with "Automatic removal", and everyone who wanted it is done with it.
+    case 'request-remove': return told({ icon: 'trash', art, title: entry.title, line: entry.body ?? undefined }, { side: 'backstage', from: { kind: 'requests' }, open: media?.href, same: `remove ${subjectId}`, about: title || undefined });
+    // A profile in their home wants something, and they answer first.
+    case 'home-request': return told({ faces, icon: 'ticket', art, title: entry.title || 'A request from your home', line: 'Needs your yes' }, { from: { kind: 'requests' }, open: subjectId ? `/requests?answer=${subjectId}` : '/requests', same: `home ${subjectId}`, about: title || undefined });
     case 'availability': {
       const name = media?.title ?? first(/^(.+) was added to your library$/, entry.title) ?? 'Something new';
       return told({ art, icon: 'collection', title: `${name} is here`, line: 'You kept it for later' }, { kin: 'here', about: name, from: { kind: 'new' }, answers: play(entry, name, can) });
@@ -308,7 +330,7 @@ export function askOf({ id, username, avatar, backgroundArtwork }: FriendEntry):
 }
 
 /** `on Monday`, or the date once that was longer ago. */
-const dayOf = (at: number, now: number) => new Intl.DateTimeFormat(undefined, now - at < 6 * 86_400_000 ? { weekday: 'long' } : { day: 'numeric', month: 'long' }).format(at);
+const dayOf = (at: number, now: number) => written(at, now - at < 6 * 86_400_000 ? { weekday: 'long' } : { day: 'numeric', month: 'long' });
 const dayName = (at: number, now: number) => (new Date(at).toDateString() === new Date(now).toDateString() ? 'today' : `on ${dayOf(at, now)}`);
 /** A request moves along instead of adding another row, so it says how long it took. `at` is when each of it happened. */
 function along(newest: Told, at: number[], now: number): Told {

@@ -4,6 +4,9 @@ import { tmdbInsights } from '../src/lib/providers/tmdb/details.server';
 import type { MediaInsights } from '../src/lib/media/details';
 import { detailsOf, peopleOf, reviewsOf, scoresOf } from '../src/next/title/about';
 import type { Detail } from '../src/next/title/pages';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 const insights = (more: Partial<MediaInsights>): MediaInsights => ({ source: 'TMDB', url: 'https://www.themoviedb.org/movie/1', facts: [], crew: [], reviews: [], page: 1, pages: 1, ...more });
 const actor = (id: number) => ({ id, name: `Actor ${id}`, character: `Part ${id}`, portrait: `/${id}.jpg` });

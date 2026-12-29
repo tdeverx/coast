@@ -1,0 +1,37 @@
+{
+  "epoch": "search-2026-12-29",
+  "baseline": "a48c4f4f95d71e0a1d34f80f865b528ea96e1469",
+  "blanketAcceptance": false,
+  "review": [
+    "Search in new Coast asks for what Coast itself knows first, and for services one medium at a time, only when the end of the list comes near. Pages of a service end at ten.",
+    "Music and audiobooks are searched without a service. Only what someone can hear or has something with is found, checked in the database for each account.",
+    "Settings, toggles, people, lists and services are found by name. What only admins may see is asked for by admins alone.",
+    "Tried in Chromium at desktop size with made-up titles and stand-ins for TMDB, Open Library and IGDB, and against a real PostgreSQL. Not checked: a real Jellyfin, TMDB, IGDB or Comic Vine, Safari, Firefox, phones."
+  ],
+  "files": {
+    "src/lib/catalogue/service.server.ts": {
+      "previous": "253b5576adf263337c18091d0aaa71845609053f21e28d43b975dcd12b19b42c",
+      "current": "046bcb08f1b21de7d9b83197d6e89cd1f1ccddc89637de6f92391efa2029f2d0"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "4a7e0b4865ee83b0d53704f804ce82de86213ce3c37335ecd52b1b79d4524f9e",
+      "current": "0e7e4cd561198aad026040d9e783a792b39cc72b96212af9a6e668047a3dd95f"
+    },
+    "src/lib/server/queries/search.ts": {
+      "previous": "8152afce530d0f0ce93b700bb23b7e81f7aa018a16f8c1816def67e00f314f12",
+      "current": "789588e59a7647e1df69f95301876528c49c604bc2b05917dbe4a4da8414721c"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "0ea401f0fe0fd84eeae94647372aac6f0df5f596eb1dc883fc66da2a350a4f62",
+      "current": "39f8b3b9e0c9600f8f864b94bf9835634d8d9eea7c708a641034962ade366793"
+    },
+    "tests/feature-boundaries-db.test.ts": {
+      "previous": "3b1bb4c8d7132c3d0921ff121743cb7e8711128385e483b22c46ac7e6045fc19",
+      "current": "794763e093c27828226e7c5c8949effaa212f8d795ddc200ea962fa96c4803df"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "91045ab731420b244e538fa173c955c0ac0b704ecfe0d2fa3a6608a07da11aa2",
+      "current": "97d2a6ed9f428fa0164d62c71180f228710588d2c6c4158cc991d68160af03b9"
+    }
+  }
+}

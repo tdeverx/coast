@@ -8,10 +8,13 @@ import { names } from '../src/next/settings/yours/names';
 import { cameTo, left, mayAsk, says } from '../src/next/settings/yours/sending';
 import { built, titleOf } from '../src/next/settings/yours/tabs';
 import * as v from 'valibot';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 const profile = (more: Partial<Profile> = {}): Profile => ({ id: 'one', name: 'Robin', locked: false, libraries: [], maximumRating: 'none', hideUnrated: false, access: initialManagedAccess(), ...more });
 const paused = (one: Profile, more: object): Profile => ({ ...one, access: { ...one.access!, ...more } });
-const scope = (off: string[] = []) => ({ features: Object.fromEntries(['screen', 'playback', 'cardLayouts', 'requests'].map((key) => [key, !off.includes(key)])), expiresAt: null, maxBitrateMbps: 100, allowTranscoding: true }) as HomeAccessScope;
+const scope = (off: string[] = []) => ({ features: Object.fromEntries(['screen', 'playback', 'cardLayouts', 'requests', 'newInterface', 'social'].map((key) => [key, !off.includes(key)])), expiresAt: null, maxBitrateMbps: 100, allowTranscoding: true }) as HomeAccessScope;
 const settings = inside.flatMap(({ settings }) => settings), one = (id: string) => settings.find((setting) => setting.id === id)!;
 
 test('each profile says what it is, and what is wrong first', () => {
@@ -36,13 +39,17 @@ test('only what changed of a PIN, a picture and the libraries is sent', () => {
 });
 
 test('what they may use is allowed and turned on together, and never more than yours', () => {
-  const access = initialManagedAccess();
-  expect(usesOf(access, scope())).toEqual(['screen', 'playback']);
-  expect(usesOf(access, scope(['playback']))).toEqual(['screen']);
+  const access = initialManagedAccess(), rest = ['later', 'ratings', 'lists', 'trailers', 'friends'];
+  expect(usesOf(access, scope())).toEqual(['screen', 'playback', ...rest]);
+  expect(usesOf(access, scope(['playback']))).toEqual(['screen', ...rest]);
   const next = using(['screen', 'requests'], scope())(profile()).access!;
   expect(next.permissions).toEqual({ playback: false, requests: true });
   expect(next.preferences).toEqual({ playback: false, requests: true });
   expect(usesOf(next, scope())).toEqual(['screen', 'requests']);
+  expect(next.parts).toEqual({ later: false, ratings: false, lists: false, trailers: false, friends: false });
+  expect(using(['screen', 'playback', ...rest.slice(1), 'discover'], scope())(profile()).access!.parts).toEqual({ later: false, discover: true });
+  expect(usesOf(access, scope(['social']))).not.toContain('friends');
+  expect(useOptions(scope(['newInterface'])).map(({ value }) => value)).toEqual(['screen', 'playback', 'cardLayouts', 'requests']);
   expect(useOptions(scope(['requests'])).filter(({ disabled }) => disabled).map(({ value }) => value)).toEqual(['requests']);
 });
 
@@ -97,7 +104,7 @@ test('what starts off for a profile starts off here, and languages are said as J
 
 test('a page about you or your home is called after who or what it is about', () => {
   names.set('one', 'Robin');
-  expect([['profile', 'one'], ['profile', 'one', 'jellyfin'], ['profile', 'two'], ['profile', 'picture'], ['profile', 'one', 'picture', 'dp'], ['about', 'credits'], ['profile']].map(titleOf)).toEqual(['Robin', 'Jellyfin', 'Your home', 'Picture', 'Disney+', 'Credits', 'Profile']);
+  expect([['profile', 'one'], ['profile', 'one', 'jellyfin'], ['profile', 'two'], ['profile', 'picture'], ['profile', 'one', 'picture', 'dp'], ['about', 'credits'], ['profile'], ['library', 'taste'], ['library', 'taste', 'studios']].map(titleOf)).toEqual(['Robin', 'Jellyfin', 'Your home', 'Picture', 'Disney+', 'Credits', 'Profile', 'Your taste', 'Studios']);
   expect([['security'], ['security', 'devices'], ['about']].map(titleOf)).toEqual(['Security', 'Devices', 'About']);
 });
 test('a profile that never signs in has no Security', () => {

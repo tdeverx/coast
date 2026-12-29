@@ -1,5 +1,5 @@
 // A title as Coast's server gives it, turned into what a card and the hero show. No looks in here.
-import type { Face, Featured } from 'coastal';
+import type { Face, Fact, Featured } from 'coastal';
 import { isWide, picturesOf } from './pictures';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { Thing } from './card/menu/catalogue-offers';
@@ -9,6 +9,7 @@ import type { WorkSocial } from '#lib/ui/social-enrichment.js';
 import { long, type Facts, type Made } from './card/badges';
 import { passed } from './page/kept';
 import { seasonName } from './title/pages';
+import { many } from './when';
 
 export type Shown = {
   id: string; name: string; tall: string; wide: string;
@@ -74,10 +75,11 @@ export function shownOf(item: ShelfItem, episode = false): Shown {
 }
 
 const kinds: Record<string, string> = { movie: 'Movie', show: 'Show', collection: 'Collection' };
-/** What the hero shows of it. Only what there is. */
-export const heroOf = (item: MediaView, more: Pick<Featured, 'note' | 'trailer'> = {}): Featured => ({
+export const genreHref = (name: string) => `/genres/${encodeURIComponent(name)}`;
+/** What the hero shows of it. Only what there is. `leads`: what it is and its genres go to their own pages, for whoever may open those. */
+export const heroOf = (item: MediaView, more: Pick<Featured, 'note' | 'trailer'> = {}, leads = false): Featured => ({
   id: item.id, name: nameOf(item), logo: item.logo ?? undefined, art: picturesOf(item, true, 'whole'), story: item.overview ?? undefined,
-  facts: [kinds[item.kind] ?? '', item.year ? String(item.year) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : '', item.certification ?? '', ...(item.genres ?? [])].filter(Boolean),
+  facts: [leads && (item.kind === 'movie' || item.kind === 'show') ? { label: kinds[item.kind]!, href: `/discover?kind=${item.kind}` } : kinds[item.kind] ?? '', item.year ? String(item.year) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : '', item.certification ?? '', ...(item.genres ?? []).map((name): string | Fact => (leads ? { label: name, href: genreHref(name) } : name))].filter(Boolean),
   ...more,
 });
 
@@ -94,7 +96,7 @@ export function workHero(item: MediaCardPresentation, more: Partial<Featured> = 
 
 /** What the whole screen says of the one that comes next. `left` is how long until it starts by itself, in seconds. */
 export const upNextOf = (next: MediaView, left?: number): Featured => ({
-  ...heroOf(next, { note: left === undefined ? undefined : left < 1 ? 'Starts now' : `Starts in ${Math.ceil(left)} ${Math.ceil(left) === 1 ? 'second' : 'seconds'}` }),
+  ...heroOf(next, { note: left === undefined ? undefined : left < 1 ? 'Starts now' : `Starts in ${many(Math.ceil(left), 'second')}` }),
   ...(next.kind === 'episode' && { path: next.showTitle, facts: [next.seasonNumber === undefined ? '' : seasonName(next.seasonNumber), next.episodeNumber === undefined ? '' : `Episode ${next.episodeNumber}`, next.runtimeMinutes ? long(next.runtimeMinutes) : ''].filter(Boolean) }),
 });
 

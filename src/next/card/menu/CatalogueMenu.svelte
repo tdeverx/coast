@@ -6,27 +6,32 @@
   import { untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Button, Cell, Divider, Rating } from 'coastal';
-  import { emojis, reactionLabels } from '#lib/social/model.js';
+  import { Button, Cell, Divider, Rating, written } from 'coastal';
+  import InMenu from '../../taste/InMenu.svelte';
+  import Reactions from './Reactions.svelte';
   import { asker } from '../../ask.svelte';
   import { entryOf, making } from '../../lists/making.svelte';
   import { told } from '../../notes/told';
   import { plays } from '../../plays.svelte';
   import type { BadgeId } from '../badges';
+  import { canOf } from './can';
   import { Catalogue, type Done } from './catalogue.svelte';
   import type { Thing } from './catalogue-offers';
   import { readingSays, roundSays } from './catalogue-shape';
   import CatalogueAsk, { type Wonder } from './CatalogueAsk.svelte';
   import Opens from './Opens.svelte';
+  import SeenBy from './SeenBy.svelte';
   import { wordsOf } from './said';
-  let { thing, entry, onpick, children }: {
+  let { thing, match, entry, onpick, children }: {
     thing: Thing;
+    /** How well it fits someone's taste, once that is known. */
+    match?: number;
     /** It stands in a list someone ordered themselves, so it can be moved and taken out there. */
     entry?: { first?: boolean; last?: boolean; onmove: (by: -1 | 1) => void; onremove: () => void };
     /** Starts picking several, with this one. Only where the cards round it can be picked too. */
     onpick?: () => void;
     /** Gets the whole menu and, for each badge, the part of it that the badge is about, and last what it knows, for a page with buttons of its own. Without anything to do there is no menu. */
-    children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined, screen: undefined, it: Catalogue]>;
+    children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined, screen: undefined, it: Catalogue, /** Asks who to send it to. */ send: (() => void) | undefined]>;
   } = $props();
   // One for a title, however often the row it stands in is read again: what its menu knows and shows stays.
   let last: { key: string; it: Catalogue } | undefined;
@@ -39,11 +44,12 @@
   const game = $derived(kind === 'game'), reads = $derived(kind === 'book' || kind === 'comic');
   const now = $derived(it.now), can = $derived(it.can), round = $derived(now.rounds.find(({ id }) => id === now.round));
 
+  const about = $derived(thing.workId ? { id: thing.workId, name: thing.name, kind: thing.kind } : undefined), suggest = $derived(canOf(page.data).suggest);
   let ask = $state.raw<Wonder>();
   const open = (what: Wonder) => { ask = what; };
-  const day = (date?: Date) => date?.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const day = (date?: Date) => date && written(date, { day: 'numeric', month: 'short' });
   /** Says what Coast answered. Nothing is said where Coast says nothing. */
-  const run = async (task: Promise<Done>) => { const done = await task; if (done.ok) { if (done.said) told.say({ icon: 'check', title: done.said, line: name }); } else if (done.why) told.failed(name, new Error(done.why)); };
+  const run = async (task: Promise<Done>) => { const done = await task; if (done.ok) { if (done.said) told.say({ icon: 'check', title: done.said, line: name }); } else if (done.why) told.failed(name, new Error(done.why)); return done.ok; };
   const sure = (title: string, message: string, yes: string, task: () => unknown, danger = false) => { asker.now = { title, message, yes, danger, run: () => void task() }; };
 </script>
 
@@ -80,9 +86,7 @@
   <Cell icon="calendar" label="Choose a date" opens onclick={() => open('marked')} />
 {/snippet}
 {#snippet reactions()}
-  <Cell only label="Reaction">
-    {#each emojis as sign (sign)}<Button bare material="none" {sign} label={reactionLabels[sign]} pressed={now.reaction === sign} passed={!!now.reaction} disabled={it.busy} onclick={() => run(it.react(sign))} />{/each}
-  </Cell>
+  <Reactions value={now.reaction} disabled={it.busy} onpick={sign => run(it.react(sign))} />
 {/snippet}
 {#snippet agains()}
   {#if can.endAgain}<Cell icon="close" label={say.end} disabled={it.busy} onclick={() => run(it.endAgain())} />
@@ -155,7 +159,7 @@
 <!-- Passing it on. -->
 {#snippet share()}
   {#if can.link}<Cell icon="link" label="Create a link" line="No sign-in, and it expires" opens onclick={() => open('link')} /><Divider />{/if}
-  {#if can.recommend}<Cell icon="user" label="Recommend to a friend" opens onclick={() => open('recommend')} />{/if}
+  {#if can.recommend}<Cell icon="user" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
   {#if can.plan}<Cell icon="calendar" label={say.plan} opens onclick={() => open('plan')} />{/if}
 {/snippet}
 {#snippet admin()}
@@ -167,6 +171,7 @@
 <!-- Behind the badges. -->
 {#snippet stars()}<Cell only label="Your rating"><Rating value={now.rating ?? 0} disabled={it.busy} onchange={(rating) => run(it.rate(rating))} /></Cell>{/snippet}
 {#snippet rated()}<Opens onopen={it.open} onclose={it.stop} />{@render stars()}{/snippet}
+{#snippet fits()}<Opens onopen={it.open} onclose={it.stop} />{#if about}<InMenu {about} {match} only />{/if}{@render stars()}{/snippet}
 {#snippet kept()}<Opens onopen={it.open} onclose={it.stop} /><Cell icon="bookmark" label="Keep for later" pressed={now.saved} disabled={it.busy} onclick={() => run(it.save())} />{#if can.lists}<Cell icon="list" label="Lists" menu={lists} />{/if}{/snippet}
 {#snippet far()}<Opens onopen={it.open} onclose={it.stop} />{@render starts()}{@render tracking()}{/snippet}
 
@@ -189,6 +194,7 @@
     {#if can.again || can.endAgain}<Cell icon="replay" label={can.endAgain ? say.again : say.start} value={now.again ? `Since ${day(now.again)}` : undefined} menu={agains} />{/if}
     {#if can.react}<Cell icon="smile" label="Reaction" value={now.reaction} menu={reactions} />{/if}
     <Cell icon="sliders" label="Manage" menu={manage} />
+    {#if about && suggest}<InMenu {about} {match} />{/if}
     {#if can.keep}
       <Divider />
       <Cell only label="Keep">
@@ -216,5 +222,6 @@
   {:else}{@render all()}{/if}
 {/snippet}
 
-{@render children(can.use ? menu : undefined, can.use && kind !== 'volume' && thing.workId ? { rating: rated, saved: kept, page: far, trophies: far, nearly: far, playing: far, repeat: far, unheard: far } : {}, undefined, undefined, it)}
+{#snippet seenBy()}{#if thing.workId}<SeenBy id={thing.workId} {kind} />{/if}{#if can.recommend}<Divider /><Cell icon="user" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}{/snippet}
+{@render children(can.use ? menu : undefined, can.use && kind !== 'volume' && thing.workId ? { rating: rated, match: fits, saved: kept, friends: seenBy, page: far, trophies: far, nearly: far, playing: far, repeat: far, unheard: far } : {}, undefined, undefined, it, can.recommend ? () => open('recommend') : undefined)}
 {#if ask}<CatalogueAsk {it} {ask} onclose={() => { ask = undefined; }} />{/if}

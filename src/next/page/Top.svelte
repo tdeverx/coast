@@ -1,5 +1,5 @@
 <!--
-  The buttons at the top of a page, the same everywhere: what someone came for on glass, then what goes with it, keeping it for later, liking it and all the rest its card can.
+  The buttons at the top of a page, the same everywhere: what someone came for on glass, then what goes with it, keeping it for later, liking it, sending it to a friend and all the rest its card can.
   A movie, a book, a record or a game: each has its own menu behind it, and nobody sees a difference.
 -->
 <script lang="ts">
@@ -13,11 +13,11 @@
   import { told } from '../notes/told';
   import { asking } from '../requests/asking';
   import type { Act, Acts } from './sheet';
-  let { acts }: { acts: Acts } = $props();
-  const can = $derived(canOf(page.data)), { main = [], more = [], title, stars, part, back, links = [] } = $derived(acts), facts = $derived(acts.facts ?? title?.facts ?? {});
+  let { acts, match }: { acts: Acts; /** How well it fits whoever looks. The menu has the whole reason. */ match?: number } = $props();
+  const can = $derived(canOf(page.data)), { main = [], more = [], title, stars, part, back, links = [] } = $derived(acts), facts = $derived({ ...(acts.facts ?? title?.facts), match });
   /** Beside the stars, or a moment to play from, a narrow screen has no room for these. They are behind the More button too. */
   const keeps = $derived(!(screen.narrow && (stars || acts.tight)));
-  const run = async (task: ReturnType<Catalogue['save']>) => { const done = await task; if (!done.ok && done.why) told.failed(title!.name, new Error(done.why)); };
+  const run = async (task: ReturnType<Catalogue['save']>) => { const done = await task; if (!done.ok && done.why) told.failed(title!.name, new Error(done.why)); return done.ok; };
 </script>
 
 {#snippet first(all: Act[])}{#each all as { bare, ...one } (one.icon)}<Button material="clear" {...one} bare={bare && screen.narrow} />{/each}{/snippet}
@@ -29,17 +29,18 @@
 {#if title?.item}
   {#key title.id}
     <TitleMenu {title} now={facts} {can} ahead={title.away && can.request}>
-      {#snippet children(menu, behind, request, it)}
+      {#snippet children(menu, behind, request, it, send)}
         {#if main.length}{@render first(main)}
-        {:else if facts.comes && it}<Button material="clear" icon="bell" label="Tell me" pressed={it.active.watchlist} whenOn={{ icon: 'check', label: 'You will hear' }} disabled={it.working} onclick={() => it.keep('watchlist')} />
+        {:else if facts.comes && it && can.keep}<Button material="clear" icon="bell" label="Tell me" pressed={it.active.watchlist} whenOn={{ icon: 'check', label: 'You will hear' }} disabled={it.working} onclick={() => it.keep('watchlist')} />
         {:else if behind.request && title.away}<Button material="clear" icon="download" label={facts.request === 'asked' ? 'Requested' : facts.request === 'coming' ? 'On its way' : 'Request'} onclick={request ?? (() => asking.open(title.id))} />{/if}
-        {#if it && stars}<Rating label="Your stars" value={facts.rating ?? 0} disabled={it.working} onchange={(rating) => it.rate(rating || null)} />{/if}
+        {#if it && stars && can.rate}<Rating label="Your stars" value={facts.rating ?? 0} disabled={it.working} onchange={(rating) => it.rate(rating || null)} />{/if}
         {@render beside()}
         {#if it && keeps}
-          {#if part}<Button bare material="none" icon="check" label="Mark as watched" pressed={it.active.watched} whenOn={{ icon: 'checkCircle', label: 'Watched' }} disabled={it.working || !!facts.comes} onclick={() => (it.active.watched ? it.unwatched() : it.watched('now'))} />
-          {:else}<Button bare material="none" icon="bookmark" label="Keep for later" pressed={it.active.watchlist} whenOn={{ label: 'Kept for later' }} disabled={it.working} onclick={() => it.keep('watchlist')} />{/if}
-          <Button bare material="none" icon="heart" label="Like" pressed={it.active.favourite} whenOn={{ label: 'Liked' }} disabled={it.working} onclick={() => it.keep('favourite')} />
+          {#if part && can.all}<Button bare material="none" icon="check" label="Mark as watched" pressed={it.active.watched} whenOn={{ icon: 'checkCircle', label: 'Watched' }} disabled={it.working || !!facts.comes} onclick={() => (it.active.watched ? it.unwatched() : it.watched('now'))} />
+          {:else if can.keep}<Button bare material="none" icon="bookmark" label="Keep for later" pressed={it.active.watchlist} whenOn={{ label: 'Kept for later' }} disabled={it.working} onclick={() => it.keep('watchlist')} />{/if}
+          {#if can.keep}<Button bare material="none" icon="heart" label="Like" pressed={it.active.favourite} whenOn={{ label: 'Liked' }} disabled={it.working} onclick={() => it.keep('favourite')} />{/if}
         {/if}
+        {#if send && keeps}<Button bare material="none" icon="send" label="Send to a friend" onclick={send} />{/if}
         {#if menu}<Button bare material="none" icon="more" label="More" {menu} />{/if}
         {@render returns()}
       {/snippet}
@@ -47,8 +48,8 @@
   {/key}
 {:else if title?.thing}
   {#key title.id}
-    <CatalogueMenu thing={title.thing}>
-      {#snippet children(menu, _behind, _request, _screen, it)}
+    <CatalogueMenu thing={title.thing} {match}>
+      {#snippet children(menu, _behind, _request, _screen, it, send)}
         <!-- The page shows what is so now, so it asks before anyone opens the menu. -->
         <Opens onopen={it.open} onclose={it.stop} />
         {@render first(main)}
@@ -58,6 +59,7 @@
           <Button bare material="none" icon="bookmark" label="Keep for later" pressed={it.now.saved} whenOn={{ label: 'Kept for later' }} disabled={it.busy} onclick={() => run(it.save())} />
           <Button bare material="none" icon="heart" label="Like" pressed={it.now.liked} whenOn={{ label: 'Liked' }} disabled={it.busy} onclick={() => run(it.like())} />
         {/if}
+        {#if send && keeps}<Button bare material="none" icon="send" label="Send to a friend" onclick={send} />{/if}
         {#if menu}<Button bare material="none" icon="more" label="More" {menu} />{/if}
         {@render returns()}
       {/snippet}

@@ -14,7 +14,7 @@ import { nearLiveSql } from '#lib/social/near-live.server.js';
 import { friendOpenSql } from '#lib/social/status.server.js';
 import type { ToastNotification } from '#lib/ui/controls/notification-toasts.js';
 
-const socialKinds = ['friend-near','friend-request','friend-accepted','recommendation','reaction','synced-invite'];
+const socialKinds = ['friend-near','profile-ask','friend-request','friend-accepted','recommendation','reaction','word-reply','synced-invite'];
 function notificationActors(userId: string, ids: string[]) {
  const db = getSql();
  return ids.length ? db<{id:string;username:string;avatar:string|null}[]>`select u.id,u.username,case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar from users u where u.id in ${db(ids)} and not u.disabled` : [];
@@ -56,7 +56,7 @@ export function notificationParameters(url:URL){return {...Object.fromEntries(['
 function visible(user:SessionUser,filters:NotificationFilters=defaultNotificationFilters){
  const userId=user.id;
  return getSql()`with context as (
- select n.*,coalesce(case when n.data->>'workId'~'^[0-9a-fA-F-]{36}$' then (n.data->>'workId')::uuid end,
+ select n.*,recommendation.note,coalesce(case when n.data->>'workId'~'^[0-9a-fA-F-]{36}$' then (n.data->>'workId')::uuid end,
  room.media_id,recommendation.work_id,request.media_id,case when job.payload->>'mediaId'~'^[0-9a-fA-F-]{36}$' then (job.payload->>'mediaId')::uuid end,case when n.source_key~'^available:[0-9a-fA-F-]{36}$' then substring(n.source_key from 11)::uuid end) as work_id,
  job.kind as job_kind,provider.id as job_instance,job.connection_id as job_connection,job.payload->'_jobFailure'->>'code' as failure_code,provider.name as service_name,provider.provider as provider_kind,
  request.state as request_state,case when room.id is not null then case when room.ended_at is not null then 'Ended' when room.paused then 'Paused' else 'Playing' end end as session_state
@@ -70,25 +70,26 @@ function visible(user:SessionUser,filters:NotificationFilters=defaultNotificatio
  left join social_recommendations recommendation on n.kind='recommendation' and recommendation.id::text=n.data->>'subjectId' and recommendation.recipient_id=n.user_id
  left join synced_rooms room on n.kind='synced-invite' and room.id::text=n.data->>'subjectId'
  left join lateral(select media_id,state from media_requests r where r.user_id=n.user_id and n.kind='request' and (r.id::text=n.data->>'subjectId' or n.source_key like 'seerr:'||r.instance_id||':'||r.external_id||':%') order by updated_at desc limit 1) request on true
- where n.user_id=${userId} and (not ${user.access?.libraryOnly===true} or n.kind in ('membership-expiry','action-feedback','sign-in')) and n.kind<>'friend-request' and n.dismissed_at is null and coast_notification_visible(${userId}::uuid,n.kind,n.data,n.source_key)
+ where n.user_id=${userId} and (not ${user.access?.libraryOnly===true} or n.kind in ('membership-expiry','action-feedback','sign-in','request')) and n.kind<>'friend-request' and n.dismissed_at is null and coast_notification_visible(${userId}::uuid,n.kind,n.data,n.source_key)
  and (${user.role==='admin'} or (n.source_key is null or n.source_key not like 'job-attention:%' and n.source_key not like 'admin-attention:%'))
  and (job.id is null or job.state not in ('cancelled','succeeded') or ${getSql().unsafe(causeOpenSql('n','job'))})
  and (n.kind<>'friend-near' or ${getSql().unsafe(nearLiveSql('n'))})
  ), visible as (
  select n.*,w.category
  from context n left join lateral(select id,category from works where id=n.work_id offset 0) w on true
- where (${filters.segment}='all' or case when n.kind in ('friend-near','friend-request','friend-accepted','recommendation','reaction','synced-invite') then 'social' when n.kind in ('request','availability') then 'requests' else 'system' end=${filters.segment})
+ where (${filters.segment}='all' or case when n.kind in ${getSql()(socialKinds)} then 'social' when n.kind in ('request','request-bump','request-remove','home-request','availability') then 'requests' else 'system' end=${filters.segment})
  and (${filters.kind}='all' or n.kind=${filters.kind}) and (${!filters.unread} or n.read_at is null)
  and (${filters.category}='all' or w.category=${filters.category} or (${filters.category}='reading' and w.category in ('book','comic')))
  and (w.id is null or coast_category_enabled(${userId}::uuid,w.category))
  and (${filters.period}='all' or n.created_at>=now()-case when ${filters.period}='week' then interval '7 days' else interval '30 days' end)
  )`;
 }
-async function notificationSummary(actor:SessionUser|null){
- const user=requireUser(actor);const [row]=await getSql()`${visible(user)} select count(*) filter(where read_at is null)::int as count,to_char(clock_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as snapshot from visible`;
- return {unread:Number(row.count),snapshot:String(row.snapshot)};
+/** The layout needs only the unread count. Leave read history out before checking each notice's audience. */
+export async function notificationUnread(actor:SessionUser|null){
+ const user=requireUser(actor);
+ const [row]=await getSql()`${visible(user,{...defaultNotificationFilters,unread:true})} select count(*)::int as count from visible`;
+ return Number(row.count);
 }
-export async function notificationUnread(actor:SessionUser|null){return (await notificationSummary(actor)).unread;}
 /** Whose episode can be joined right now: they are Open, and it is in the library of whoever looks. */
 async function joinable(userId:string,rows:any[]){
  const near=rows.filter(row=>row.kind==='friend-near'&&row.work_id);
@@ -137,7 +138,7 @@ async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>
  return rows.map(row=>{
   const card=cards.get(row.work_id),assessment=assessments.find(a=>a.id===row.work_id),actor=socialKinds.includes(row.kind)?actors.find(actor=>actor.id===row.data?.actorId):null;
   const parent=parents.find(parent=>parent.id===row.work_id);
-  const specific=['recommendation','reaction','synced-invite'].includes(row.kind);
+  const specific=['recommendation','reaction','word-reply','synced-invite'].includes(row.kind);
   const artworkCard=!specific&&parent?.root_id?cards.get(parent.root_id)??card:card;
   const task=row.provider_kind?serviceTasks(row.provider_kind).find(task=>task.kinds.includes(row.job_kind)):null;
   const destination=row.kind==='external-action'&&row.data?.destination==='/settings/jobs'&&user.role!=='admin'
@@ -152,6 +153,10 @@ async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>
    sourceLabel:row.service_name?`${row.service_name}${task?' · '+task.title:''}`:null,
    destination:jobDestination??notificationDestination(row.kind,destination)??(row.kind==='availability'?href:null),requestState:row.request_state??null,sessionState:row.session_state??null,
    actions:row.kind==='friend-request'?['accept','decline']:row.kind==='recommendation'?['save','dismiss']:row.kind==='synced-invite'?['decline']:[],subjectId:row.data?.subjectId??null,
+   ...row.kind === 'recommendation' && row.note && { note: row.note },
+   ...row.kind === 'word-reply' && {
+     reviewId: row.data.reviewId, replyTo: row.data.reviewId === row.data.targetId ? 'review' as const : 'comment' as const,
+   },
    near:row.kind==='friend-near'?{step:row.data?.step==='behind'?'behind':'same',open:open.has(`${row.data?.actorId} ${row.work_id}`),show:cards.get(row.data?.subjectId)?.title??''}:null,
    episodes:row.kind==='new-week'?(row.data?.workIds??[]).flatMap((id:string)=>episodes.get(id)??[]):null,
    automation:automation(row)};
@@ -163,13 +168,22 @@ export async function notificationInbox(actor:SessionUser|null,input:unknown={})
  if(!!cursor.before!==!!cursor.beforeId)throw new AppError(400,'Choose a complete notification cursor.');
  // Count and page the same permission-filtered snapshot. The outer join
  // preserves the count and read-all watermark even on an empty cursor page.
- const rows=await getSql()`${visible(user,filters)}, totals as (
+ // Count every visible unread notice, even above the cursor. The read history
+ // can contribute at most one page and the extra row that says there is more.
+ const earlier=getSql()`(${cursor.before??null}::timestamptz is null or (n.created_at,n.id)<(${cursor.before??null}::timestamptz,${cursor.beforeId??null}::uuid))`;
+ const rows=await getSql()`${visible(user,filters)}, needed as (
+   select batch.* from (values (true), (false)) as part(is_unread)
+   cross join lateral (
+     select * from visible n where (n.read_at is null)=part.is_unread and (part.is_unread or ${earlier})
+     order by n.created_at desc,n.id desc limit case when part.is_unread then null else 61 end
+   ) batch
+ ), totals as (
    select count(*) filter(where read_at is null)::int as unread,
-     to_char(statement_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as snapshot from visible
+     to_char(statement_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as snapshot from needed
  )
  select page.*,totals.* from totals left join lateral (
-   select n.*,to_char(n.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_at from visible n
-   where (${cursor.before??null}::timestamptz is null or (n.created_at,n.id)<(${cursor.before??null}::timestamptz,${cursor.beforeId??null}::uuid))
+   select n.*,to_char(n.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_at from needed n
+   where ${earlier}
    order by n.created_at desc,n.id desc limit 61
  ) page on true order by page.created_at desc,page.id desc`;
  const page=rows[0].id ? Array.from(rows).slice(0,60) as any[] : [],last=page.at(-1);

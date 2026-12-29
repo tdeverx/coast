@@ -2,9 +2,8 @@
 import type { Featured, IconName } from 'coastal';
 import type { GameAnswer, Prize } from '#lib/games/pages.js';
 import { long } from '../card/badges';
-import { day } from '../title/pages';
 import { workHero } from '../titles';
-import { lately } from '../when';
+import { day, lately } from '../when';
 
 /** Whole hours once there are a few: nobody counts the minutes of an evening. by hand: from when on */
 const ROUND = 600;

@@ -7,7 +7,8 @@
   import { shownOf } from '../titles';
   import type { Requests } from './requests.svelte';
   import Seasons from './Seasons.svelte';
-  import { many, roomSaid, watchedSaid, when } from './words';
+  import { many } from '../when';
+  import { everyone, roomSaid, watchedSaid, when } from './words';
   let { id, requests, go, onanswered }: { id: string; requests: Requests; go: (to: string) => void; onanswered: () => void } = $props();
   let one = $state.raw<RequestEntry>(), gone = $state(false), about = $state.raw<RequestAbout>(), servers = $state.raw<RequestDestination[]>([]), room = $state.raw<RequestRoom>({}), picks = $state<number[]>([]), busy = $state(false);
   $effect(() => {
@@ -21,7 +22,7 @@
       if (one.seasons.length) void requests.choices(one.item.id).then((all) => { ({ about, servers } = all); }, () => {});
     })();
   });
-  const habit = $derived(requests.waits?.people.find(({ person }) => person.id === one?.person?.id)), may = $derived(!!requests.waits?.may), title = $derived(one && shownOf(one.item));
+  const habit = $derived(requests.waits?.people.find(({ person }) => person.id === one?.person?.id)), may = $derived(!!requests.waits?.may || !!one?.home), title = $derived(one && shownOf(one.item));
   const server = $derived(servers.find(({ variants }) => variants[one?.is4k ? 'fourK' : 'standard']?.seasons.some(({ number, requested }) => requested && one!.seasons.includes(number))) ?? servers[0]);
   const same = $derived(!!one && picks.length === one.seasons.length && picks.every((season) => one!.seasons.includes(season)));
   const takes = $derived(roomSaid(room.each, room.free, picks));
@@ -31,12 +32,13 @@
 {#if gone}<Stack><Empty icon="info" title="This request is gone" line="It was cancelled or answered meanwhile." /></Stack>
 {:else if !one || !title}<Stack><Waiting as="note" /><Waiting caption /></Stack>
 {:else}
-  <Stack><Rows label="Who asked" notes={[{ id: 'who', title: one.person?.name ?? 'You', line: habit && watchedSaid(habit), faces: one.person && [{ name: one.person.name, art: one.person.avatar ?? undefined }] }]} /></Stack>
-  {#if about}<Seasons {about} {server} sharp={one.is4k} own={[...one.seasons]} bind:picks fixed={!may} />
+  <Stack><Rows label="Who asked" notes={[{ id: 'who', title: one.person ? everyone(one.person.name, one.also) : 'You', line: one.also ? 'One answer for all of them' : habit && watchedSaid(habit), faces: one.person && [one.person, ...one.also ?? []].map(({ name, avatar }) => ({ name, art: avatar ?? undefined })) }]} /></Stack>
+  {#if about}<Seasons {about} {server} sharp={one.is4k} own={[...one.seasons]} alone bind:picks fixed={!may || !!one.joined} />
   {:else}<Section title={title.name} list="cards"><Card art={title.talls} name={title.name} caption line={title.line} /></Section>{/if}
   <Stack>
     <Cells>
       <Cell icon="clock" label="Asked" value={when(one.asked)} />
+      {#if one.bumped}<Cell icon="send" label="Bumped" value={when(one.bumped)} />{/if}
       {#if one.is4k}<Cell icon="hd" label="In 4K" value="Yes" />{/if}
       {#if takes}<Cell icon="server" label="Room" value={takes} />{/if}
     </Cells>

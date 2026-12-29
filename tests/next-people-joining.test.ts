@@ -4,6 +4,9 @@ import { emptyInviteDefaults, inviteBatchLimit, inviteDefaultsSchema, inviteDraf
 import { jellyfinSettingsSchema, scheduleDays } from '../src/lib/auth/jellyfin-preset';
 import { about, accounts, asks, blank, bodyOf, ends, everything, from, funnel, good, kinds, lastDay, limited, limits, memberFor, met, nameOf, passwordRules, statuses, statusLabel, takes, usernameRules, wentOf, why, within, type Form, type Group, type Invite } from '../src/next/people/joining';
 import { asTime, clock, days, fresh, good as fits, isZone, most, ofTime, same, says, schedulesOf, sum, windowsOf, zoneHere, zones, type Schedule, type Window } from '../src/next/people/hours';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 const home = '11111111-1111-4111-8111-111111111111', away = '22222222-2222-4222-8222-222222222222', bare = '33333333-3333-4333-8333-333333333333', films = 'a'.repeat(32), series = 'b'.repeat(32);
 const servers = [{ id: home, name: 'Home', authorityId: home }];
@@ -116,16 +119,16 @@ test('hours come back as they went in, and the ones that were there stay the sam
   expect([same(all, all.slice(1)), same([all[0]!], [all[2]!])]).toEqual([false, false]);
 });
 test('a time is kept in quarters, and the end of the day is midnight', () => {
-  expect([clock(7), clock(7.25), clock(19.75), clock(7.999), clock(24)]).toEqual(['7:00', '7:15', '19:45', '8:00', 'midnight']);
+  expect([clock(7), clock(7.25), clock(19.75), clock(7.999), clock(24)]).toEqual(['07:00', '07:15', '19:45', '08:00', 'midnight']);
   expect([asTime(7.25), asTime(24), asTime(0)]).toEqual(['07:15', '00:00', '00:00']);
   expect([ofTime('07:15'), ofTime('7:10'), ofTime('23:45'), ofTime('00:00'), ofTime('00:00', true), ofTime('soon')]).toEqual([7.25, undefined, 23.75, 0, 24, undefined]);
   for (const hour of [0, 6.5, 12.75, 23.75]) expect(ofTime(asTime(hour))).toBe(hour);
 });
 test('it says the hours in a few words', () => {
   expect(sum([])).toBe('Any time');
-  expect(says(one('Weekday', 7, 20))).toBe('7:00 to 20:00');
-  expect(sum(schedulesOf([one('Weekday', 7, 20)]))).toBe('Weekdays, 7:00 to 20:00');
-  expect(sum(schedulesOf([one('Saturday', 9, 24), one('Sunday', 9, 21.5), fresh('x')]))).toBe('Saturday, 9:00 to midnight and 2 more');
+  expect(says(one('Weekday', 7, 20))).toBe('07:00 to 20:00');
+  expect(sum(schedulesOf([one('Weekday', 7, 20)]))).toBe('Weekdays, 07:00 to 20:00');
+  expect(sum(schedulesOf([one('Saturday', 9, 24), one('Sunday', 9, 21.5), fresh('x')]))).toBe('Saturday, 09:00 to midnight and 2 more');
 });
 test('a time zone is one Coast takes', () => {
   const zone = inviteDraftSchema.entries.jellyfinTimeZone;
