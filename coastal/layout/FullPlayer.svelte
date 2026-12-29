@@ -293,7 +293,7 @@
   .small > .record > .sung { left: 0; top: calc(100% * 0.56); padding-inline: var(--space-edge); } /* by hand: as said above */
   .pill { --clear: 0px; grid-row: 2; height: var(--clear); }
   /* How high the controls stand that it makes way for. */
-  .said { --rise: 0px; --beside: 0; position: absolute; inset: auto calc(var(--space-edge) + var(--beside) * var(--width-side)) calc(max(var(--rise), var(--space-edge)) + var(--space-gap)); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }
+  .said { --rise: 0px; --beside: 0; position: absolute; inset: auto calc(var(--space-edge) + var(--beside) * var(--width-side)) calc(max(var(--rise), var(--space-edge)) + var(--space-gap)) var(--space-edge); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }
   /* Under the corners, while friends talk where it stood. */
   .said.top { inset-block: calc(var(--space-edge) + var(--size-control) + var(--space-gap)) auto; }
   /* In the middle of what the controls leave free, as large as a panel or as fits. */

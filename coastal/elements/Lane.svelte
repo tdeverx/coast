@@ -72,7 +72,7 @@
 <style>
   .lane { display: flex; align-items: center; gap: var(--space-nest); min-width: 0; }
   .most { flex: 1; min-width: 0; }
-  .line { display: flex; gap: var(--space-nest); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .line { position: relative; display: flex; gap: var(--space-nest); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
   .one { position: relative; flex: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .held { z-index: 1; }
   .in { display: flex; align-items: center; gap: var(--space-nest); }

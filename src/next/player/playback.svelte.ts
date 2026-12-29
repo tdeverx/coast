@@ -19,7 +19,7 @@ import { ends, steady } from '../when';
 import { largeOf } from '../pictures';
 import { upNextOf } from '../titles';
 import type { How } from '../plays.svelte';
-import { Queue } from './queue.svelte';
+import { Queue } from './queued.svelte';
 import { Turntable } from './turntable.svelte';
 import { placeOf } from '../title/pages';
 

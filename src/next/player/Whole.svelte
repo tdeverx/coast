@@ -104,7 +104,7 @@
 
 {#if part === 'stage'}
   {#if now}
-    <FullPlayer playing={now} reel={engine.video} open={playback.whole} fresh={playback.fresh} {covered} {beside} quiet={playback.writes} {under} host={playback.host} words={playback.shows} lines={table.lines} record={table.record} look={playback.look} {hands}
+    <FullPlayer playing={now} reel={engine.video} open={playback.whole} fresh={playback.fresh} {covered} {beside} quiet={playback.writes} {under} host={playback.host} words={covered && playback.tells ? undefined : playback.shows} lines={table.lines} record={table.record} look={playback.look} {hands}
       next={playback.upNext} onnext={playback.skip} onstay={playback.stay}
       bind:volume={() => (screen.phone ? undefined : volume), (to) => loud(to ?? 0)} bind:muted={() => engine.player.muted, (to) => setPlaybackMuted(to)}
       onclose={playback.leave} ongone={() => (playback.there = false)} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek}

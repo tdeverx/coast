@@ -48,7 +48,9 @@ export function useOrder(onmove: (key: string, by: number) => void, way: Way = '
     list.forEach((node, i) => { const far = stood[i]! - start(node); if (Math.abs(far) > 0.5) glide(node, 0, far); });
   }
 
-  const item = (key: string): Attachment<HTMLElement> => (node) => {
+  /** The same one for as long as it is there, or a list that is read again would let go of what is in the hand. */
+  const items = new Map<string, Attachment<HTMLElement>>(), item = (key: string) => { const known = items.get(key) ?? made(key); items.set(key, known); return known; };
+  const made = (key: string): Attachment<HTMLElement> => (node) => {
     nodes.set(key, node);
     const stop = new AbortController(), { signal } = stop;
     let pointer: number | undefined, from = { x: 0, y: 0 }, at = { x: 0, y: 0 }, wait: ReturnType<typeof setTimeout> | undefined, took = false, went = false, mine = 0, to = 0, list: { key: string; node: HTMLElement; place: number; long: number }[] = [], gap = 0, scroller: HTMLElement | undefined, base = 0, rolls = false;
