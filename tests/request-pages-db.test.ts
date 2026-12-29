@@ -169,6 +169,8 @@ run('a show asked for from now on asks for a season that is new, once, and never
 run('all there is to ask for comes with its seasons, and a size only when the library tells one', async () => {
   const about = await requestAbout(ann.user.id, show);
   expect(about.seasons.map(({ number, item }) => [number, item?.title])).toEqual([[1, 'Season 1'], [2, 'Season 2']]);
+  // Nothing here has a picture that is only of its season, and one of the show is not passed off as such.
+  expect(about.seasons.map(({ wide }) => wide)).toEqual([undefined, undefined]);
   expect(about.collection).toBeUndefined();
   expect(await sizeOf(movie, false)).toBeUndefined();
 });

@@ -1,6 +1,6 @@
 {
   "epoch": "finish-watching-2026-12-29",
-  "baseline": "76a2a2aa8ffc91d474d1e6e750d9de230127ddbf",
+  "baseline": "c14ba3af656dad5ba9c6ca74f09f0e4fc18048d5",
   "blanketAcceptance": false,
   "review": [
     "A shared link that ran out starts nothing new, and what already plays through it goes on in that one playback session of that one viewer. Its limit is the end of the link, the length of the title and one hour for pauses, 23 hours at most.",
@@ -54,8 +54,8 @@
       "current": "cf5d1783e40417557f943c436b363c71b97f2d2b2d71066c7c1ded55eb9e4ad4"
     },
     "tests/performance-audit-register.test.ts": {
-      "previous": "1ac2b5e62dcb7b6d416cf653b093ebfd1a8898b4fa178cc3509d6bb68a5ee3e4",
-      "current": "e6bfa4e1e9cf1998deca798a9e38ea59b0357907d32fac4c6414fd064e686083"
+      "previous": "4a3256cd1aaa9da26009616d806444c8316a41a6b02eb587086d8e206f57e1f1",
+      "current": "5489c6f5b0d9e7df72185d3673ed650e4c051b328302a3146ae6e95a2a8ba1fc"
     },
     "tests/playback-generation-db.test.ts": {
       "previous": "e29fb8246fced52940253151343cec74c6d042582c9d9ddc94df27d394bd16f2",

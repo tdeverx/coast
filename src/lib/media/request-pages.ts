@@ -43,8 +43,8 @@ export function lastOut(seasons: readonly { number: number; airs?: string | null
 export type RequestMoves = { done: number; ends?: string };
 export type RequestAbout = {
   item: MediaView;
-  seasons: { number: number; item?: MediaView; episodes?: number; airs?: string; /** Someone you may know of asked for it. */ by?: RequestPerson }[];
-  collection?: { id: string; title: string; items: MediaView[] };
+  seasons: { number: number; item?: MediaView; /** A wide picture of this season alone: its own, or one from its first episode. */ wide?: string; episodes?: number; airs?: string; /** Someone you may know of asked for it. */ by?: RequestPerson }[];
+  collection?: { id: string; title: string; items: MediaView[]; /** A wide picture of its own. */ wide?: string };
   follows?: FollowMode;
   /** The season "Automatic" begins with. None when it is there already. */
   needs?: number;

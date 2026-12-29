@@ -1,12 +1,15 @@
-<!-- Where a request goes and in which quality, whether it goes to Later too, and how many are left. Only what there is to choose. -->
+<!-- Where a request goes and in which quality, whether the seasons after it ask for themselves, whether it goes to Later too, and how many are left. Only what there is to choose. -->
 <script lang="ts">
   import { Cell, Cells, Picker, Switch } from 'coastal';
+  import type { FollowMode } from '#lib/media/request-pages.js';
   import type { RequestDestination } from '#lib/media/requests.js';
-  import { serversFor } from './words';
-  let { servers, server = $bindable(), sharp = $bindable(), fixed = false, later, left, message, onchange }: {
+  import { followed, serversFor } from './words';
+  let { servers, server = $bindable(), sharp = $bindable(), fixed = false, follows, later, left, message, onchange }: {
     servers: RequestDestination[]; server: string; sharp: boolean;
     /** It was sent, so it stays on its server. */
     fixed?: boolean;
+    /** How the seasons after it ask for themselves, one way at a time. Without it that isn't asked. */
+    follows?: { mode?: FollowMode; put: (mode?: FollowMode) => void };
     /** Whether it goes to Later too. Without it that isn't asked. */
     later?: { on: boolean; put: (on: boolean) => void };
     left?: number;
@@ -18,7 +21,11 @@
   const several = $derived(!fixed && all.length > 1), sharper = $derived(!!on?.variants.fourK && !!on.variants.standard);
 </script>
 
-{#if several || sharper || later || left !== undefined || message}<Cells state={message ? 'wrong' : undefined} {message}>
+{#if several || sharper || follows || later || left !== undefined || message}<Cells state={message ? 'wrong' : undefined} {message}>
+  {#if follows}
+    <Cell icon="refresh" label="Automatic" line={followed.auto.line}><Switch bind:on={() => follows.mode === 'auto', (on) => follows.put(on ? 'auto' : undefined)} /></Cell>
+    <Cell icon="calendar" label="New seasons" line={followed.new.line}><Switch bind:on={() => follows.mode === 'new', (on) => follows.put(on ? 'new' : undefined)} /></Cell>
+  {/if}
   {#if several}<Picker icon="server" label="Server" bind:value={server} options={all.map(({ id, name }) => ({ value: id, label: name }))} {onchange} />{/if}
   {#if sharper}<Cell icon="hd" label="In 4K"><Switch bind:on={sharp} {onchange} /></Cell>{/if}
   {#if later}<Cell icon="bookmark" label="Add to Later"><Switch bind:on={() => later.on, later.put} /></Cell>{/if}

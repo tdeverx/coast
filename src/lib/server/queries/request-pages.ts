@@ -112,7 +112,7 @@ export async function requestAbout(userId: string, id: string): Promise<RequestA
   if (!item) throw new AppError(404, 'This title is unavailable in your library.');
   const [{ homeOwnerId }, seasons, asked, [group], [follow], needs] = await Promise.all([
     requireFeature(userId, 'requests'),
-    db<{ id: string; number: number; episodes: number; airs: string | null }[]>`select s.media_id as id, s.season_number as number, count(e.media_id)::int as episodes, coalesce(min(m.release_date), own.release_date)::text as airs
+    db<{ id: string; number: number; episodes: number; airs: string | null; first: string | null }[]>`select s.media_id as id, s.season_number as number, count(e.media_id)::int as episodes, (array_agg(e.media_id order by e.episode_number, e.media_id))[1] as first, coalesce(min(m.release_date), own.release_date)::text as airs
       from seasons s join media own on own.id = s.media_id and not own.catalogue_excluded left join episodes e on e.season_id = s.media_id left join media m on m.id = e.media_id
       where s.show_id = ${mediaId} and s.season_number > 0 group by s.media_id, s.season_number, own.release_date order by s.season_number`,
     db<{ seasons: number[]; id: string; name: string; avatar: string | null }[]>`select r.seasons, u.id, coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as name, u.settings#>>'{profile,avatar}' as avatar
@@ -122,11 +122,13 @@ export async function requestAbout(userId: string, id: string): Promise<RequestA
     db<{ mode: FollowMode }[]>`select mode from request_follows where user_id = ${userId} and media_id = ${mediaId}`,
     item.kind === 'show' ? seasonNeeded(userId, mediaId) : undefined,
   ]);
-  const cards = new Map((await mediaViewsForIds(userId, [...seasons.map(({ id }) => id), ...group?.members ?? []])).map((card) => [card.id, card]));
+  const cards = new Map((await mediaViewsForIds(userId, [...seasons.flatMap(({ id, first }) => (first ? [id, first] : [id])), ...(group ? [group.id, ...group.members] : [])])).map((card) => [card.id, card]));
+  // What a season or an episode has of its own. Everything else on its card is borrowed from the show.
+  const wide = (id: string, first: string | null) => { const own = cards.get(id)?.artworkSources?.season; return own?.backdrop ?? own?.thumb ?? (first ? cards.get(first)?.artworkSources?.episode?.thumb : undefined); };
   const by = (number: number): RequestPerson | undefined => { const one = asked.find((row) => row.seasons.includes(number)); return one && { id: one.id, name: one.name, avatar: one.avatar }; };
   return {
-    item, seasons: seasons.map(({ id, number, episodes, airs }) => ({ number, item: cards.get(id), episodes, airs: airs ?? undefined, by: by(number) })),
-    collection: group && { id: group.id, title: group.title, items: group.members.flatMap((id) => cards.get(id) ?? []) }, follows: follow?.mode, needs, keeps: !homeOwnerId && !item.watchlist,
+    item, seasons: seasons.map(({ id, number, episodes, airs, first }) => ({ number, item: cards.get(id), wide: wide(id, first), episodes, airs: airs ?? undefined, by: by(number) })),
+    collection: group && { id: group.id, title: group.title, items: group.members.flatMap((id) => cards.get(id) ?? []), wide: cards.get(group.id)?.backdrop ?? undefined }, follows: follow?.mode, needs, keeps: !homeOwnerId && !item.watchlist,
   };
 }
 
