@@ -24,6 +24,10 @@
 :where([data-grooves]) { background: conic-gradient(var(--fill-quiet), transparent, var(--fill-quiet), transparent, var(--fill-quiet)), repeating-radial-gradient(var(--fill-quiet) 0, transparent var(--size-line), var(--fill-quiet) var(--space-tight)); }
 :where([data-label]) { margin: auto; width: calc(100% / 3); height: calc(100% / 3); overflow: hidden; } /* by hand: the label of a real one */
 
+/* The size of a wall of posters, there or on its way. What stands in it is as high as it is, and `--wall` is how high that is. by hand: lower than a card, so a place is not taken for a title */
+[data-wall] { --wall: calc(var(--outer-card, var(--size-card)) * 0.66); width: calc(var(--wall) * var(--shape-wall)); max-width: var(--width-page); height: var(--wall); }
+[data-wall] > * { --outer-card: var(--wall); }
+
 /* The line of a chat, which grows with what is written in it up to a few lines, and then scrolls. */
 textarea[data-line] { flex: 1; min-width: 0; max-height: var(--width-least); margin-block: 0; padding: 0; border: 0; outline: none; background: none; color: inherit; font: var(--text-body); appearance: none; resize: none; field-sizing: content; overscroll-behavior: contain; scrollbar-width: none; }
 

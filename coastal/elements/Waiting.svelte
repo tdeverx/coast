@@ -27,7 +27,7 @@
 {#snippet line(role: 'hero' | 'body' | 'read' | 'small', wide: 'whole' | 'most' | 'half' | 'some')}<span class="line" data-role={role} data-wide={wide}></span>{/snippet}
 
 <div class="waiting" role="status" aria-label={label} data-as={as} data-shown={shown || undefined}><Shimmer on={shown}>
-  {#if as === 'cards'}<div class="cards">{#each count as i (i)}<div class="card" class:wall={shape === 'wall'}><Media name="" shape={shape === 'wall' ? 'wide' : shape} across={shape === 'wall'} />{#if caption}<div>{@render line('body', i % 2 ? 'most' : 'half')}{@render line('small', 'some')}</div>{/if}</div>{/each}</div>
+  {#if as === 'cards'}<div class="cards">{#each count as i (i)}<div class="card">{#if shape === 'wall'}<div data-wall><Media name="" shape="wide" across /></div>{:else}<Media name="" {shape} />{/if}{#if caption}<div>{@render line('body', i % 2 ? 'most' : 'half')}{@render line('small', 'some')}</div>{/if}</div>{/each}</div>
   {:else if as === 'note'}<div class="note"><Media name="" shape="circle" size="control" /><div class="words">{@render line('body', 'most')}{@render line('small', 'half')}</div></div>
   {:else if as === 'tiles'}<div class="tiles">{#each count as i (i)}<div class="tile" data-corner></div>{/each}</div>
   {:else if as === 'words'}<div class="hero">{@render line('hero', 'most')}{@render line('body', 'half')}<div class="story">{@render line('read', 'whole')}{@render line('read', 'most')}</div></div>
@@ -42,8 +42,6 @@
   .waiting[data-as='cards'] { overflow: clip; margin-inline-end: calc(-1 * var(--space-edge)); }
   .cards { display: flex; gap: var(--space-gap); }
   .card { flex: none; display: grid; gap: var(--space-nest); }
-  /* by hand: the shape a `World` has as a wall */
-  .wall { --outer-card: calc(var(--size-card) * 0.66); width: calc(var(--outer-card) * 3); max-width: var(--width-page); }
   /* As high as a line of that text, with a bar in it as high as its capitals. */
   .line { display: grid; align-items: center; font: var(--text-body); height: 1lh; }
   .line::before { content: ''; height: 1cap; border-radius: var(--radius-round); background: var(--fill-quiet); }
