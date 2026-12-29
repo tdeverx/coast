@@ -8,6 +8,8 @@ Rain or snow over the page. It lands on whatever has a body: snow comes to lie o
 | --- | --- | --- | --- |
 | `kind` | `WeatherKind` | required |  |
 | `strength` | `number` | `65` | How much of it there is, from 0 to 100. |
+| `size` | `number` | `100` | How large a flake or a drop is, from 50 to 150. |
+| `settles` | `number` | `100` | How much of it stays on what it lands on, from 0 to 100. |
 | `shown` | `boolean` | `true` | Lets it come and go. Gone, it costs nothing. |
 
 <!-- /options -->
@@ -30,4 +32,6 @@ Once per screen, in a layer over everything it should land on. It finds that by 
 - With `shown` off, or `strength` at 0, it stops, fades and is gone. Do that while a film plays.
 - With reduced motion there is none at all.
 - The glass never redraws for it, because it is marked `data-lg-ignore`. So glass over the weather shows none of it either. It draws with every picture for as long as it falls: leave it out where nobody sees it.
+- All effects are in the same air, `air`: one for the whole page, so the same wind slants rain, drifts snow and carries off the sparks of [Fireworks](Fireworks.md) in the same moment. Set it once, `air.wind = 40`, and never per effect. `usualAir` is how it is at first. `wind` goes to the left below 0, `gusts` is how much it swells, `gravity` how fast things fall, and `linger` how long they last before they fade.
+- `airSettings` and `effectSettings` say what can be set, for the air and for each effect: a label, its ends, its step and its usual value. A page of settings is made from them, and anything that picks an effect by itself can fill them in. What lies outside is brought back inside. A new effect gets a neutral name, a few plain values there, and takes the air as it is.
 - Its sizes and colours are tokens. How things fall, splash and slide is in `effects/weather.ts`.

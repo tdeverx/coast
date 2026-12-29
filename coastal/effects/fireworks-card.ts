@@ -3,25 +3,26 @@ import { kinds, RISE, rising, lightOf, type FireworkInk, type Fireworks, type Fi
 import type { Cover } from './marks';
 
 /** The stars of a burst never leave the graphics card: where each one is follows from how it started and how old it is. */
-const STARS = 170, STEPS = 12;
+const STEPS = 12;
 const burst = `#version 300 es
 precision highp float; precision highp int;
 layout(location=0) in vec4 way; layout(location=1) in vec4 star;
-uniform vec2 screen, centre; uniform float radius, age, drag, fall, tail, wide, dot; uniform vec2 turned; uniform int part;
-out vec2 at; out float back, when; flat out float heat, seed, fade, half_;
+uniform vec2 screen, centre; uniform float radius, age, drag, fall, tail, wide, dot, pops, wind, linger; uniform vec2 turned; uniform int part;
+out vec2 at; out float back, when; flat out float heat, seed, fade, half_, inner;
 vec3 dir;
+float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 vec2 place(float t) {
   vec3 p = dir * way.w * (1. - exp(-drag * t));
   // What flies towards you spreads further, so it is a ball and not a disc.
-  return centre + radius * (p.xy / (1. - .24 * p.z) + vec2(.02 * t * t, fall * t * t));
+  return centre + radius * (p.xy / (1. - .24 * p.z) + vec2(0., fall * t * t / (linger * linger))) + vec2(wind * (t - (1. - exp(-drag * t)) / drag), 0.);
 }
 void main() {
   float cs = cos(turned.x), sn = sin(turned.x), ct = cos(turned.y), st = sin(turned.y);
   dir = way.xyz; dir.xy = mat2(cs, sn, -sn, cs) * dir.xy; dir.yz = mat2(ct, st, -st, ct) * dir.yz;
-  float t = max(0., age - star.y), life = star.x;
+  float t = max(0., age - star.y), life = star.x * linger;
   heat = t / life; seed = star.w; back = 0.; when = 0.; at = vec2(0.);
   fade = step(.0001, t) * smoothstep(1., .72, heat);
-  vec2 spot; half_ = wide * star.z * (1. + .35 * dir.z);
+  vec2 spot; inner = step(star.z, 0.); half_ = wide * abs(star.z) * (1. + .35 * dir.z);
   if (part == 0) {
     back = float(gl_VertexID >> 1) / ${STEPS}.;
     float side = float(gl_VertexID & 1) * 2. - 1., first = max(0., t - tail * min(1., t * 2.2));
@@ -35,14 +36,16 @@ void main() {
     vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
     float far = part == 2 ? radius * 1.9 : half_ * 6.5;
     at = corner; spot = (part == 2 ? centre : place(t)) + corner * far;
+    // At its end it goes off in small pops round where it was, each somewhere else.
+    if (part == 1) { float beat = floor(age * 18. + seed * 9.); spot += pops * smoothstep(.45, .7, heat) * radius * .16 * (vec2(hash(beat + seed * 71.), hash(beat + seed * 37.)) - .5); }
   }
   if (part != 2 && fade <= 0.) spot = vec2(-1e4);
   gl_Position = vec4((spot / screen * 2. - 1.) * vec2(1., -1.), 0., 1.);
 }`;
 const burstPaint = `#version 300 es
 precision highp float; precision highp int;
-in vec2 at; in float back, when; flat in float heat, seed, fade, half_;
-uniform int part; uniform float glitter, light, age; uniform vec3 hot, ink, ember;
+in vec2 at; in float back, when; flat in float heat, seed, fade, half_, inner;
+uniform int part; uniform float glitter, light, age, turns, pops; uniform vec3 hot, ink, heart, ember;
 out vec4 colour;
 float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 void main() {
@@ -56,9 +59,12 @@ void main() {
   }
   // It burns white, then in its colour, then as an ember.
   float cooled = heat + back * .5;
-  vec3 paint = mix(mix(hot, ink, smoothstep(.02, .3, cooled)), ember, smoothstep(.55, 1.15, cooled));
+  vec3 own = mix(ink, heart, max(inner, turns * smoothstep(.3, .48, heat)));
+  vec3 paint = mix(mix(hot, own, smoothstep(.02, .3, cooled)), mix(ember, own * .6, step(.5, max(inner, turns))), smoothstep(.55, 1.15, cooled));
   // Late on it flickers, each at its own pace.
   float flicker = 1. - glitter * smoothstep(.35, .7, heat) * .75 * step(.5, hash(floor(age * 24. + seed * 40.) + seed * 91.));
+  float pop = pops * smoothstep(.45, .7, heat);
+  flicker = mix(flicker, 2.2 * step(.55, hash(floor(age * 18. + seed * 9.) + seed * 23.)), pop); paint = mix(paint, hot, .6 * pop);
   float much;
   if (part == 0) {
     float across = at.x / max(half_, .3);
@@ -104,20 +110,26 @@ void main() {
 export type Rgb = readonly [number, number, number];
 /** One mould for each kind, made once. Every burst turns it another way, so nothing is sent to the card for it. */
 function mould(kind: FireworkKind) {
-  const rows = new Float32Array(STARS * 8);
-  let seed = kind === 'willow' ? 7 : 41;
+  const { stars, lasts } = kinds[kind], rows = new Float32Array(stars * 8);
+  let seed = 7 + 34 * Object.keys(kinds).indexOf(kind);
   const chance = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-  for (let i = 0; i < STARS; i++) {
+  const hoop = kind === 'ring' ? 60 : 0;
+  for (let i = 0; i < stars; i++) {
     // An even shell, and in a peony a second one inside it.
-    const inner = kind === 'peony' && i % 4 === 0, z = 1 - (2 * (i + 0.5)) / STARS + 0.05 * (chance() - 0.5), flat = Math.sqrt(Math.max(0, 1 - z * z)), way = i * 2.39996 + 0.25 * chance();
-    const speed = (inner ? 0.5 : kind === 'willow' ? 0.72 + 0.4 * chance() ** 2 : 0.94) + 0.09 * chance();
-    rows.set([Math.cos(way) * flat, Math.sin(way) * flat, z, speed, kinds[kind].lasts * (0.6 + 0.38 * chance()), 0.05 * chance(), 0.65 + 0.7 * chance(), chance()], i * 8);
+    const inner = (kind === 'peony' && i % 4 === 0) || (kind === 'ring' && i >= hoop), of = stars - hoop;
+    let z = 1 - (2 * (((i + of - (hoop % of)) % of) + 0.5)) / of + 0.05 * (chance() - 0.5), flat = Math.sqrt(Math.max(0, 1 - z * z));
+    const way = i * 2.39996 + 0.25 * chance();
+    let x = Math.cos(way) * flat, y = Math.sin(way) * flat;
+    // The hoop stands at a slant, so each one is seen from another side.
+    if (i < hoop) { const round = (i / hoop) * 2 * Math.PI, slant = 0.95; x = Math.cos(round) * Math.cos(slant); y = Math.sin(round); z = Math.cos(round) * Math.sin(slant); }
+    const speed = i < hoop ? 0.96 + 0.03 * chance() : (inner ? (hoop ? 0.34 : 0.5) : kind === 'willow' ? 0.72 + 0.4 * chance() ** 2 : kind === 'crackle' ? 0.6 + 0.4 * chance() : 0.94) + 0.09 * chance();
+    rows.set([x, y, z, speed, lasts * (0.6 + 0.38 * chance()), 0.05 * chance(), (0.65 + 0.7 * chance()) * (inner ? -1 : 1), chance()], i * 8);
   }
   return rows;
 }
 
 /** Draws them on a canvas of its own. Nothing without WebGL 2. */
-export function fireworksCard(canvas: HTMLCanvasElement, colours: Record<FireworkInk | 'hot' | 'ember', Rgb>) {
+export function fireworksCard(canvas: HTMLCanvasElement, colours: Record<FireworkInk | 'hot', Rgb>) {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
   if (!gl) return;
   openCard(gl);
@@ -147,7 +159,7 @@ export function fireworksCard(canvas: HTMLCanvasElement, colours: Record<Firewor
     gl.enable(gl.BLEND);
     return {
       moulds, array, buffer,
-      stars: build(burst, burstPaint, ['screen', 'centre', 'radius', 'age', 'drag', 'fall', 'tail', 'wide', 'dot', 'turned', 'part', 'glitter', 'light', 'hot', 'ink', 'ember']),
+      stars: build(burst, burstPaint, ['screen', 'centre', 'radius', 'age', 'drag', 'fall', 'tail', 'wide', 'dot', 'turned', 'part', 'glitter', 'light', 'hot', 'ink', 'heart', 'ember', 'turns', 'pops', 'wind', 'linger']),
       rest: build(loose, loosePaint, ['screen', 'DOT']),
     };
   };
@@ -157,7 +169,7 @@ export function fireworksCard(canvas: HTMLCanvasElement, colours: Record<Firewor
   canvas.addEventListener('webglcontextlost', lost); canvas.addEventListener('webglcontextrestored', back);
   const row = (...one: number[]) => { if (count < MOST) rows.set(one, SPAN * count++); };
   const cover = ({ box, corner, share, to }: Cover) => row(box.x + box.width / 2, box.y + box.height / 2, box.width / 2, box.height / 2, Math.min(corner, box.width / 2, box.height / 2), to === 'left' ? 1 : to === 'right' ? 2 : to === 'top' ? 3 : 4, 0, to ? 2 : 1, 0, 0, 0, share);
-  const streak = (x: number, y: number, vx: number, vy: number, r: number, long: number, ink: Rgb, much: number) => { const speed = Math.hypot(vx, vy) || 1; row(x, y, r, r + long, vy / speed, -vx / speed, 0, 0, ...ink, much); };
+  const streak = (x: number, y: number, vx: number, vy: number, r: number, long: number, ink: Rgb, much: number) => { const speed = Math.hypot(vx, vy) || 1; row(x, y, r, r + long, vy / speed, vx / speed, 0, 0, ...ink, much); };
 
   return {
     /** What burns, and then what stands in front of it: `page` is what stands on the page, `over` the glass on top of that. */
@@ -170,8 +182,8 @@ export function fireworksCard(canvas: HTMLCanvasElement, colours: Record<Firewor
       const { stars, rest } = have;
       gl.useProgram(stars.program); gl.blendFunc(gl.ONE, gl.ONE);
       gl.uniform2f(stars.at.screen!, width, height); gl.uniform1f(stars.at.dot!, 1 / density);
-      gl.uniform3f(stars.at.hot!, ...colours.hot); gl.uniform3f(stars.at.ember!, ...colours.ember); gl.uniform1f(stars.at.wide!, thick);
-      for (const shell of show.shells) if (shell.age >= 0) one(stars, shell);
+      gl.uniform3f(stars.at.hot!, ...colours.hot);
+      for (const shell of show.shells) if (shell.age >= 0) one(stars, shell, thick);
 
       count = 0;
       const life = ({ left, of }: { left: number; of: number }) => Math.min(1, left * 2.2, (of - left) * 12 + 0.2);
@@ -204,14 +216,18 @@ export function fireworksCard(canvas: HTMLCanvasElement, colours: Record<Firewor
     },
   };
 
-  function one({ at }: ReturnType<typeof build>, shell: Shell) {
-    const { drag, fall, tail, glitter } = kinds[shell.kind];
+  function one({ at }: ReturnType<typeof build>, shell: Shell, thick: number) {
+    const { drag, fall, tail, glitter, stars, wide, pops } = kinds[shell.kind], ink = colours[shell.ink];
     gl!.bindVertexArray(have.moulds[shell.kind]);
     gl!.uniform2f(at.centre!, shell.x, shell.y); gl!.uniform1f(at.radius!, shell.radius); gl!.uniform1f(at.age!, shell.age);
-    gl!.uniform1f(at.drag!, drag); gl!.uniform1f(at.fall!, fall); gl!.uniform1f(at.tail!, tail); gl!.uniform1f(at.glitter!, glitter);
-    gl!.uniform2f(at.turned!, shell.spin, shell.tilt); gl!.uniform3f(at.ink!, ...colours[shell.ink]); gl!.uniform1f(at.light!, lightOf(shell));
+    gl!.uniform1f(at.drag!, drag); gl!.uniform1f(at.fall!, fall * shell.air.gravity); gl!.uniform1f(at.wind!, shell.air.wind); gl!.uniform1f(at.linger!, shell.air.linger); gl!.uniform1f(at.tail!, tail); gl!.uniform1f(at.glitter!, glitter);
+    gl!.uniform2f(at.turned!, shell.spin, shell.tilt); gl!.uniform3f(at.ink!, ...ink); gl!.uniform3f(at.heart!, ...colours[shell.heart]);
+    // Gold and silver burn out orange, and the others darker in their own colour.
+    if (shell.ink === 'gold' || shell.ink === 'silver') gl!.uniform3f(at.ember!, colours.gold[0] * 0.6, colours.gold[1] * 0.3, colours.gold[2] * 0.25); else gl!.uniform3f(at.ember!, ink[0] * 0.6, ink[1] * 0.6, ink[2] * 0.6);
+    gl!.uniform1f(at.wide!, thick * wide); gl!.uniform1f(at.turns!, Number(shell.turns)); gl!.uniform1f(at.pops!, pops);
+    gl!.uniform1f(at.light!, lightOf(shell));
     gl!.uniform1i(at.part!, 2); gl!.drawArraysInstanced(gl!.TRIANGLE_STRIP, 0, 4, 1);
-    gl!.uniform1i(at.part!, 0); gl!.drawArraysInstanced(gl!.TRIANGLE_STRIP, 0, 2 * STEPS + 2, STARS);
-    gl!.uniform1i(at.part!, 1); gl!.drawArraysInstanced(gl!.TRIANGLE_STRIP, 0, 4, STARS);
+    gl!.uniform1i(at.part!, 0); gl!.drawArraysInstanced(gl!.TRIANGLE_STRIP, 0, 2 * STEPS + 2, stars);
+    gl!.uniform1i(at.part!, 1); gl!.drawArraysInstanced(gl!.TRIANGLE_STRIP, 0, 4, stars);
   }
 }

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { Fireworks, kinds, lightOf, RISE } from './fireworks';
+import { fireworkInks, Fireworks, kinds, lightOf, RISE, type FireworkKind } from './fireworks';
+import { airSettings, blown, effectSettings, fit } from './settings';
 import { makeLedge } from './weather';
 
 const chance = (seed = 7) => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -30,10 +31,11 @@ test('each has the screen to itself', () => {
 });
 
 test('light comes with the burst and goes with the last star', () => {
-  for (const kind of ['willow', 'peony'] as const) {
-    expect(lightOf({ kind, age: -RISE / 2 })).toBe(0);
-    expect(lightOf({ kind, age: 0.08 })).toBeGreaterThan(0.6);
-    expect(lightOf({ kind, age: kinds[kind].lasts })).toBe(0);
+  const air = { wind: 0, gravity: 1, linger: 1 };
+  for (const kind of Object.keys(kinds) as FireworkKind[]) {
+    expect(lightOf({ kind, air, age: -RISE / 2 })).toBe(0);
+    expect(lightOf({ kind, air, age: 0.08 })).toBeGreaterThan(0.6);
+    expect(lightOf({ kind, air, age: kinds[kind].lasts })).toBe(0);
   }
 });
 
@@ -45,5 +47,35 @@ test('a spark jumps off what it lands on, and one behind the page does not', () 
     it.sparks.push({ x: 200, y: 180, vx: 0, vy: 150, r: 1, ink: 'gold', left: 3, of: 3, turn: 0, front });
     for (let i = 0; i < 40; i++) it.step(1 / 60);
     if (front) expect(it.sparks[0]!.y).toBeLessThan(201); else expect(it.sparks[0]!.y).toBeGreaterThan(210);
+  }
+});
+
+test('it goes up in the colours and kinds it is given, and never the same twice in a row', () => {
+  const it = show();
+  it.colours = ['gold', 'red', 'green']; it.kinds = ['ring', 'palm'];
+  for (let i = 0; i < 40; i++) it.volley();
+  it.shells.forEach(({ ink, heart, kind }, i) => {
+    expect(['gold', 'red', 'green']).toContain(ink); expect(['gold', 'red', 'green']).toContain(heart); expect(['ring', 'palm']).toContain(kind);
+    if (i) { expect(ink).not.toBe(it.shells[i - 1]!.ink); expect(kind).not.toBe(it.shells[i - 1]!.kind); }
+  });
+  it.colours = []; it.shells = []; it.volley();
+  expect(fireworkInks).toContain(it.shells[0]!.ink);
+});
+
+test('wind takes sparks along, and what lingers takes longer to go', () => {
+  const usual = { wind: 0, gusts: 0, gravity: 100, linger: 100 }, end = (air: typeof usual) => {
+    const it = show(3); Object.assign(it, blown(air, 0)); it.volley();
+    let time = 0, x = 0; while (!it.dark && time < 40) { it.step(1 / 60); time += 1 / 60; if (it.sparks[0]) x = it.sparks[0].x; }
+    return { time, x };
+  };
+  expect(end({ ...usual, wind: 100 }).x).toBeGreaterThan(end(usual).x + 50);
+  expect(end({ ...usual, linger: 200 }).time).toBeGreaterThan(end(usual).time + 1);
+});
+
+test('no value gets past its ends, and each piece starts at the usual one', async () => {
+  expect(fit(airSettings.wind, 5000)).toBe(100); expect(fit(airSettings.gravity, 0)).toBe(25); expect(fit(airSettings.linger, NaN)).toBe(100);
+  for (const [file, name] of [['Fireworks', 'fireworks'], ['Weather', 'snow'], ['Weather', 'rain']] as const) {
+    const source = await Bun.file(new URL(`./${file}.svelte`, import.meta.url)).text();
+    for (const [key, set] of Object.entries(effectSettings[name])) if ('usual' in set) expect(source).toContain(`${key} = ${set.usual}`);
   }
 });

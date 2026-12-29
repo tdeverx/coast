@@ -9,13 +9,26 @@
   import { useLink } from '../materials/linked.svelte';
   import { cssRgba } from '../materials/liquid-glass/vendor/core/color';
   import { resized } from '../materials/resized';
-  import { Fireworks, lightOf } from './fireworks';
+  import { fireworkInks, Fireworks, inksOf, kinds as kindsOf, lightOf, type FireworkInk, type FireworkKind } from './fireworks';
   import { fireworksCard, type Rgb } from './fireworks-card';
   import { PAGE, watchLedges } from './ledges';
   import { lit } from './lit';
-  let { strength = 65, shown = true }: {
-    /** How many go up and how often, from 0 to 100. */
+  import { air } from './air.svelte';
+  import { blown, effectSettings, fit } from './settings';
+  const every = Object.keys(kindsOf) as FireworkKind[];
+  let { strength = 65, often = 65, size = 100, sparks = 100, colours = fireworkInks, kinds = every, shown = true }: {
+    /** How many go up close after each other, from 0 to 100. */
     strength?: number;
+    /** How soon the next few come, from 0 to 100. */
+    often?: number;
+    /** How large they are, from 50 to 150. */
+    size?: number;
+    /** How many loose sparks come down and jump off things, from 0 to 200. */
+    sparks?: number;
+    /** What they burn in, for a date that has colours of its own. All of them if left out. */
+    colours?: readonly FireworkInk[];
+    /** Which kinds of it go up: `willow`, `peony`, `ring`, `palm`, `crackle`. */
+    kinds?: readonly FireworkKind[];
     /** Lets them come and go. What is in the air burns out first. Gone, it costs nothing. */
     shown?: boolean;
   } = $props();
@@ -24,21 +37,22 @@
   let made = $state(false);
   $effect(() => { if (burns) made = true; });
 
-  const part = (colour: number[]) => colour.map((one) => one / 255) as unknown as Rgb;
-  const css = ([red = 0, green = 0, blue = 0]: number[]) => cssRgba([red / 255, green / 255, blue / 255, 1]);
+  const part = (colour: readonly number[]) => colour.map((one) => one / 255) as unknown as Rgb;
+  const css = ([red = 0, green = 0, blue = 0]: readonly number[]) => cssRgba([red / 255, green / 255, blue / 255, 1]);
   const run: Attachment<HTMLElement> = (node) => {
     const canvas = node.querySelector('canvas')!, probe = node.querySelector<HTMLElement>('.probe')!, frame = node.closest('.coastal-frame');
-    // The colours of the page itself, as the card and the edges take them. The gold is a little paler, with a quarter of the ink in it.
+    // The colours of the page itself, as the card and the edges take them. 
     const read = (name: string) => { probe.style.color = `var(--${name})`; return getComputedStyle(probe).color.match(/[\d.]+/g)!.slice(0, 3).map(Number); };
-    const silver = read('ink'), gold = read('warning').map((part, i) => part + 0.25 * (silver[i]! - part)), blue = read('accent');
-    const card = fireworksCard(canvas, { gold: part(gold), silver: part(silver), blue: part(blue), hot: part(silver), ember: part([gold[0]! * 0.6, gold[1]! * 0.3, gold[2]! * 0.25]) });
-    const inks = { gold: css(gold), silver: css(silver), blue: css(blue) };
+    const all = inksOf({ ink: read('ink'), warning: read('warning'), accent: read('accent'), success: read('success'), danger: read('danger') });
+    const each = <To,>(make: (colour: readonly number[]) => To) => Object.fromEntries(fireworkInks.map((ink) => [ink, make(all[ink])])) as Record<FireworkInk, To>;
+    const card = fireworksCard(canvas, { ...each(part), hot: part(all.silver) }), inks = each(css);
     if (!card || !frame) return;
     const show = new Fireworks(), ledges = watchLedges(frame, node, show), edges = lit();
     let passed = 0, turn = false, on = untrack(() => burns), stop = () => {}, wait: ReturnType<typeof setTimeout> | undefined;
     const go = () => {
       wait = undefined;
       show.width = canvas.clientWidth; show.height = canvas.clientHeight;
+      Object.assign(show, blown(air, performance.now() / 1000));
       show.volley();
       // Everything else that moves takes its step first, see `Weather`.
       stop = link.glide((dt) => { passed += dt; turn = !turn; probe.style.width = turn ? '1px' : '0'; return !show.dark; });
@@ -47,6 +61,7 @@
       if (!passed || !canvas.clientWidth) return;
       show.width = canvas.clientWidth; show.height = canvas.clientHeight;
       const covers = ledges.read().filter(({ shows }) => !shows);
+      Object.assign(show, blown(air, performance.now() / 1000));
       show.step(passed);
       passed = 0;
       for (const shell of show.shells) if (shell.age >= 0 && !shell.lit) {
@@ -62,7 +77,11 @@
       edges.stop();
       if (on) wait ??= setTimeout(go, show.pause * 1000); else made = false;
     }, probe);
-    $effect(() => { show.strength = strength / 100; });
+    $effect(() => { 
+      const set = effectSettings.fireworks;
+      show.strength = fit(set.strength, strength) / 100; show.often = fit(set.often, often) / 100; show.size = fit(set.size, size) / 100; show.much = fit(set.sparks, sparks) / 100;
+      show.colours = colours; show.kinds = kinds;
+    });
     $effect(() => { on = burns; if (!on && wait) { clearTimeout(wait); wait = undefined; made = false; } });
     untrack(go);
     return () => { clearTimeout(wait); stop(); quiet(); edges.stop(); ledges.stop(); card.stop(); };

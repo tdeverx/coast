@@ -11,7 +11,7 @@ export type Loose = { line: number; what: string; why?: string };
 /** Pictures and calendars. Every number in them is a part of what they draw or count, and none is a wait or a size of the kit. */
 export const drawn: Record<string, string> = {
   'effects/weather.ts': 'how rain and snow fall', 'effects/weather-card.ts': 'the shader that draws them', 'effects/marks.ts': 'their shapes', 'effects/settled.ts': 'what lies on an edge', 'effects/Weather.svelte': 'where they are drawn',
-  'effects/fireworks.ts': 'how fireworks fly', 'effects/fireworks-card.ts': 'the shader that draws them', 'effects/lit.ts': 'how far their light reaches', 'effects/Fireworks.svelte': 'where they are drawn',
+  'effects/fireworks.ts': 'how fireworks fly', 'effects/fireworks-card.ts': 'the shader that draws them', 'effects/settings.ts': 'the ends of what can be set, and how the wind blows', 'effects/lit.ts': 'how far their light reaches', 'effects/Fireworks.svelte': 'where they are drawn',
   'effects/sky.ts': 'the shader of the sky', 'effects/Sky.svelte': 'where it is drawn', 'effects/shimmer.ts': 'the points of its band',
   'effects/rise.ts': 'how a reaction floats up', 'effects/Rise.svelte': 'where it is drawn',
   'materials/content-blur.ts': 'the points of the blur’s curve', 'materials/materials.ts': 'the points of the glass’s curve',

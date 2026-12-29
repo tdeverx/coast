@@ -1,5 +1,6 @@
 import { createSpring, springTo, stepSpring } from '../materials/liquid-glass/vendor';
 import { springOf } from '../tokens/motion';
+import type { Blown } from './settings';
 
 /**
  * What rain and snow do. It knows nothing of the page: it is told where things stand, moves on by a little time, and
@@ -67,10 +68,18 @@ export function makeLedge(layer: number, now: number, seed = Math.random() * 100
   return { box: { x: 0, y: 0, width: 0, height: 0 }, corner: 0, layer, share: 1, dry: false, held: false, by: 1, snow: new Float32Array(0), lip: new Float32Array(0), seed, beads: [], trails: [], seen: now };
 }
 
-export class Weather {
+export class Weather implements Blown {
   kind: WeatherKind = 'snow';
   /** 0 to 1. */
   strength = 0;
+  /** How large a flake or a drop is, against the usual. */
+  size = 1;
+  /** How much of it stays on what it lands on, 0 to 1. */
+  settles = 1;
+  /** The air it falls through, see `blown`. */
+  wind = 0;
+  gravity = 1;
+  linger = 1;
   width = 0;
   height = 0;
   now = 0;
@@ -94,13 +103,8 @@ export class Weather {
     for (const ledge of this.ledges.values()) { ledge.snow.fill(0); ledge.beads = []; ledge.trails = []; }
   }
 
-  /** Sideways, in px a second. Slow swells that never repeat themselves, with a gust now and then. */
-  get wind() {
-    const t = this.now;
-    return 9 * Math.sin(t * 0.13) + 7 * Math.sin(t * 0.31 + 2) + 26 * Math.max(0, Math.sin(t * 0.17 + 1) * Math.sin(t * 0.41)) ** 3;
-  }
   /** The highest snow lies: the top of a drift, most of a gap at the usual strength. Never more than one: a row cuts off what stands out further. */
-  get most() { return this.sizes.gap * Math.min(0.95, 0.25 + this.strength); }
+  get most() { return this.sizes.gap * Math.min(0.95, 0.25 + this.strength) * Math.max(0.001, this.settles); }
   /** On the screen or half of one away. A finger brings that into sight before anybody hears of it, so there is weather on it already. */
   near({ x, y, width, height }: Box) {
     const wide = this.width / 2, high = this.height / 2;
@@ -171,8 +175,8 @@ export class Weather {
 
   #flake(): Flake {
     const chance = this.#chance, depth = chance() ** 1.3;
-    if (this.kind === 'rain') return { x: 0, y: 0, vx: 0, vy: 520 + 620 * depth, depth, r: this.sizes.line * (0.28 + 0.3 * depth), turn: 0, sway: 0, age: 0, here: 0, kind: 'rain', loose: false };
-    return { x: 0, y: 0, vx: 0, vy: (20 + 58 * depth) * between(0.85, 1.15, chance), depth, r: this.sizes.line * (0.45 + 1.5 * depth ** 2.2) * between(0.8, 1.2, chance), turn: chance() * 7, sway: between(0.5, 1.3, chance), age: chance() * 9, here: 0, kind: 'snow', loose: false };
+    if (this.kind === 'rain') return { x: 0, y: 0, vx: 0, vy: (520 + 620 * depth) * this.gravity, depth, r: this.size * this.sizes.line * (0.28 + 0.3 * depth), turn: 0, sway: 0, age: 0, here: 0, kind: 'rain', loose: false };
+    return { x: 0, y: 0, vx: 0, vy: (20 + 58 * depth) * this.gravity * between(0.85, 1.15, chance), depth, r: this.size * this.sizes.line * (0.45 + 1.5 * depth ** 2.2) * between(0.8, 1.2, chance), turn: chance() * 7, sway: between(0.5, 1.3, chance), age: chance() * 9, here: 0, kind: 'snow', loose: false };
   }
   /** One more: from above the screen, or anywhere on it for snow that has just begun. */
   #add(which: 'next' | 'new') {
@@ -213,7 +217,7 @@ export class Weather {
       if (flake.kind === 'snow') {
         // It gives in to the wind sooner the lighter it is, and swings on its way down.
         const drift = wind * (0.5 + flake.depth) + Math.sin(flake.age * flake.sway + flake.turn) * 13 * (0.4 + flake.depth);
-        const falls = flake.loose ? 95 : 20 + 58 * flake.depth;
+        const falls = this.gravity * (flake.loose ? 95 : 20 + 58 * flake.depth);
         flake.vx += (drift - flake.vx) * Math.min(1, dt * 1.7);
         flake.vy += (falls - flake.vy) * Math.min(1, dt * (flake.loose ? 2.6 : 1.7));
       } else flake.vx = wind * 2.4 * (0.6 + flake.depth);
@@ -239,7 +243,7 @@ export class Weather {
 
     kept = 0;
     for (const drop of this.drops) {
-      drop.vy += GRAVITY * dt; drop.x += drop.vx * dt; drop.y += drop.vy * dt; drop.left -= dt;
+      drop.vy += GRAVITY * this.gravity * dt; drop.x += drop.vx * dt; drop.y += drop.vy * dt; drop.left -= dt;
       if (drop.left > 0 && drop.y < this.height + sizes.gap) this.drops[kept++] = drop;
     }
     this.drops.length = kept;
@@ -257,11 +261,11 @@ export class Weather {
   }
   #splash(ledge: Ledge, x: number, y: number, u: number) {
     const chance = this.#chance, { line } = this.sizes;
-    for (let i = 0; i < 3 && this.drops.length < 240; i++) this.drops.push({ x, y: y - line / 2, vx: between(-85, 85, chance), vy: -between(50, 170, chance), r: line * between(0.22, 0.42, chance), left: between(0.16, 0.34, chance) });
-    if (chance() < 0.4) this.#bead(ledge, u, outline(ledge, u) + line);
+    for (let i = 0; i < 3 && this.drops.length < 240; i++) this.drops.push({ x, y: y - line / 2, vx: between(-85, 85, chance), vy: -between(50, 170, chance), r: line * between(0.22, 0.42, chance), left: this.linger * between(0.16, 0.34, chance) });
+    if (chance() < 0.4 * this.settles) this.#bead(ledge, u, outline(ledge, u) + line);
   }
   #bead(ledge: Ledge, u: number, v: number) {
-    const { width, height } = ledge.box, many = 2 + (width * height * this.strength) / 5200;
+    const { width, height } = ledge.box, many = this.settles * (2 + (width * height * this.strength) / 5200);
     if (ledge.beads.length < Math.min(many, 60)) ledge.beads.push({ u, v, r: this.sizes.line * between(0.4, 0.95, this.#chance), speed: 0, from: v, age: 0 });
   }
 
@@ -271,7 +275,7 @@ export class Weather {
     if (this.kind === 'snow' && !ledge.dry && this.strength) {
       // It snowed out of sight too, so what scrolls into view is not bare.
       if (seen) { const away = this.now - ledge.seen; if (away > 1) for (let i = 0; i < snow.length; i++) snow[i] = Math.max(snow[i]!, this.#room(ledge, i) * clamp((away * this.strength) / 40, 0, 0.9)); }
-    } else if (!(ledge.held && this.kind === 'snow' && this.strength)) for (let i = 0; i < snow.length; i++) if (snow[i]) snow[i] = Math.max(0, snow[i]! - dt * (this.kind === 'rain' ? 2.2 : 9));
+    } else if (!(ledge.held && this.kind === 'snow' && this.strength)) for (let i = 0; i < snow.length; i++) if (snow[i]) snow[i] = Math.max(0, snow[i]! - (dt * (this.kind === 'rain' ? 2.2 : 9)) / this.linger);
     if (!seen) { if (ledge.beads.length || ledge.trails.length) { ledge.beads = []; ledge.trails = []; } return; }
     ledge.seen = this.now;
     // Too steep, and it slides to the lower side. Less snow than before, and it settles.
@@ -309,6 +313,6 @@ export class Weather {
       if (bead.r > line * 0.2 && bead.v < box.height) ledge.beads[kept++] = bead;
     }
     ledge.beads.length = kept;
-    ledge.trails = ledge.trails.filter((trail) => (trail.left -= dt * 0.9) > 0);
+    ledge.trails = ledge.trails.filter((trail) => (trail.left -= (dt * 0.9) / this.linger) > 0);
   }
 }

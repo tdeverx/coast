@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { screen: true, base: { kind: 'snow' }, range: { strength: [0, 100, 5] } };
+  export const about: About = { screen: true, base: { kind: 'snow' }, range: { strength: [0, 100, 5], size: [50, 150, 5], settles: [0, 100, 5] } };
 </script>
 <script lang="ts">
   import { Card, Dock, Frame, Page, Section, Surface, Text, Weather } from '../../index';
