@@ -1,0 +1,24 @@
+{
+  "epoch": "first-picture-of-a-film-2026-12-29",
+  "baseline": "93147943d2690e6643b672be2238c8f3d7c1d9ff",
+  "blanketAcceptance": false,
+  "review": [
+    "What starts a film also names its wide picture, out of the same title the poster beside it comes from, as this person may see it. Nothing new is read",
+    "The poster stays what the small player, the classic interface and the system's own controls show",
+    "Checked in Chromium with the kit's player and a real film element; not with a real Jellyfin, Safari or Firefox"
+  ],
+  "files": {
+    "src/lib/playback/service.server.ts": {
+      "previous": "4d0c3936e0c755ae28c81ad05289ab5e206a01b851ea3f25953262d769cb5170",
+      "current": "3e728400ced819106dd8e71aa98a993e0e33d3ada8918f443e0686a2a70dd976"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "482c78eecabc94a15b912ccb3905731e1e51dbe7884d499faa3a7d811139b9d7",
+      "current": "affe26dde5b3ebf851cf273cccc72e8de4ee1350bc4ad21ae5f65c0cae4099c6"
+    },
+    "src/lib/ui/types.ts": {
+      "previous": "0cbfcc2b246e5de03bc630f096d3396de45730795e99d5c60de2aeb118707fb6",
+      "current": "b72f4c1e872908829465202146fbe36f781518c952870ab21734c4192f48ccc9"
+    }
+  }
+}

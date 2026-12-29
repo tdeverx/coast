@@ -153,6 +153,7 @@ export class Playback {
     const song = engine.audioMode, length = engine.duration || session.durationSeconds || 0;
     return {
       id: session.mediaId, kind: song ? 'song' : 'film', ...namesOf(session), art: session.artwork ?? (engine.sharedMode ? this.given?.art : undefined) ?? '',
+      wide: song ? undefined : (engine.sharedMode ? this.given?.art : undefined) ?? session.backdrop ?? undefined,
       paused: engine.player.paused, loading: engine.player.loading || !!engine.switchingVideo, wrong: engine.error || undefined,
       at: Math.min(this.#aim ?? engine.current, length), length, ends: this.#ends ? `Over ${ends((this.#ends - Date.now()) / 60_000)}` : undefined,
       chapters: chaptersOf(session.chapters), segments: session.segments,
