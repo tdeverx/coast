@@ -151,12 +151,12 @@ export class Table {
   /** Where the ones that were turned over lie, and the pile. */
   settle() {
     const many = this.row.length, done = this.all;
-    for (const [i, one] of this.row.entries()) { if (done) { const g = Math.min(card.w * this.big * 0.84, (this.wide * 0.86) / many), size = Math.min((this.free(STICKER) * 0.86) / card.h, (g * 0.90) / card.w); one.leans = 0.5; one.to({ ry: one.what.hidden ? BACK : 0, x: (i - (many - 1) / 2) * g, y: this.middle(STICKER), z: 0, s: size, rz: 0, rx: 0 }, 55, 0.85); } else if (i < this.shown - 1) { one.leans = 0; const small = this.big * 0.46, out = Math.min(this.wide * 0.36, card.w * this.big + 0.9); one.to({ x: -out + (i - (this.shown - 2) / 2) * small * 0.62, y: this.middle() - Math.abs(i - (this.shown - 2) / 2) * 0.08, z: i * 0.05, s: small, rz: ((this.shown - 2) / 2 - i) * 0.14 }, 55, 0.85); } }
+    for (const [i, one] of this.row.entries()) { if (done) { const g = Math.min(card.w * this.big * 0.84, (this.wide * 0.86) / many), size = Math.min((this.free(STICKER) * 0.86) / card.h, (g * 0.90) / card.w); one.leans = 0.5; one.to({ ry: one.what.hidden ? BACK : 0, x: (i - (many - 1) / 2) * g, y: this.middle(STICKER), z: 0, s: size, rz: 0, rx: 0 }, 55, 0.85); } else if (i < this.shown - 1) { one.leans = 0; const small = this.big * 0.46, out = Math.min(this.wide * 0.36, card.w * this.big + 0.9); one.to({ x: -out + (i - (this.shown - 2) / 2) * small * Math.min(0.62, 1.4 / this.shown), y: this.middle() - Math.abs(i - (this.shown - 2) / 2) * 0.08, z: i * 0.05, s: small, rz: ((this.shown - 2) / 2 - i) * 0.14 }, 55, 0.85); } }
   }
   /** The next one turns over, and the one before makes room. A rare one takes its time. One from an episode you haven't seen shows only its back. */
   async next() {
     const turn = this.turnNumber, i = this.shown, one = this.row[i]; if (!one) { this.all = true; this.shown = this.row.length; this.settle(); this.wake(); return; }
-    this.shown = i + 1; this.settle(); const { rarity, hidden, finish } = one.what, dear = hidden ? 0 : rarity === 'legendary' ? 2 : rarity === 'rare' || finish === 'foil' || finish === 'holographic' ? 1 : 0;
+    this.shown = i + 1; this.settle(); const { rarity, hidden, finish } = one.what, dear = hidden ? 0 : rarity === 'legendary' ? 2 : rarity === 'rare' || finish === 'holographic' || finish === 'prismatic' ? 1 : 0;
     one.leans = 0; one.to({ x: 0, y: this.middle(), z: 1.1, rz: 0, s: this.big * 0.92 }, 70, 0.8); this.wake();
     if (hidden) { one.to({ ry: BACK }, 60); await this.tween(520, (t) => { one.now.rz = Math.sin(t * Math.PI * 4) * 0.03 * (1 - t); }); if (turn === this.turnNumber) one.leans = 0.4; return; }
     if (dear) { this.light.goal = 0.10; await this.tween(dear > 1 ? 900 : 480, (t) => { one.now.ry = Math.PI + Math.sin(t * Math.PI * (dear > 1 ? 7 : 4)) * 0.07 * t; one.goal.ry = Math.PI; }, (t) => t); if (turn !== this.turnNumber) return; void this.behind(one.card.wide, dear > 1 ? 0.5 : 0.34); }

@@ -42,7 +42,7 @@ export function draw(show: string, seen: Record<string, number>, chance = Math.r
   }
   return { cards: dearLast(drawn), sticker: stickerFrom(show, chance) };
 }
-/** For a season you finished: five cards, all of them foil or holo or on the way there, and always the legendary one. */
+/** For a season you finished: five cards, one of them holo, and always the legendary one in the best finish. */
 export function season(show: string, have: Have, chance = Math.random): Contents {
   const { cards: all } = showOf(show), left = all.filter(({ rarity }) => rarity !== 'legendary'), drawn: Drawn[] = [];
   for (let i = 0; i < 4; i++) {

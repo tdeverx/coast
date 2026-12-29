@@ -20,7 +20,7 @@ describe('a pack', () => {
   test('never gives away the sticker with the name of the show', () => { expect(packs.some(({ sticker }) => sticker === 'saltglass')).toBe(false); });
   test('of everything leaves out what you never started', () => { const dice = chance(3); for (let i = 0; i < 100; i++) expect(draw(everything, seen, dice).cards.some(({ card }) => cardOf(card).show === 'amber')).toBe(false); });
 });
-test('a season pack has five cards, a foil one, and the legendary one last', () => {
+test('a season pack has five cards, a holo one, and the legendary one last', () => {
   const dice = chance(11);
   for (let i = 0; i < 50; i++) { const { cards } = season('amber', {}, dice); expect(new Set(cards.map(({ card }) => card)).size).toBe(5); expect(cards.at(-1)).toEqual({ card: 'amber', tier: 3 }); expect(cards.some(({ tier }) => tier === 2)).toBe(true); }
 });

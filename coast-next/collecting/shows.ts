@@ -15,9 +15,9 @@ function show(id: string, name: string, short: string, year: string, genre: stri
   return { id, name, short, year, genre, tint, logo: art(`name-${id}`), title: art(`logo-${id}`), back: art(`back-${id}`), cards, episodes: episodes.length };
 }
 export const shows: Show[] = [
-  show('saltglass', 'Saltglass', 'Saltglass', '2026', 'Mystery', '#f0787a', [['lamp', 'The Lamp'], ['low-water', 'Low Water'], ['fog-signal', 'Fog Signal'], ['drowned-bell', 'The Drowned Bell'], ['keepers-stairs', 'The Keeper’s Stairs'], ['black-rock', 'Black Rock'], ['wreckers', 'Wreckers'], ['lights-out', 'Lights Out']], ['great-lens', 'The Great Lens', 'The one of the whole show']),
-  show('kestrel', 'Kestrel Station', 'Kestrel', '2025', 'Science fiction', '#79c4f2', [['arrival', 'Arrival'], ['dark-side', 'Dark Side'], ['greenhouse', 'The Greenhouse'], ['ring-road', 'Ring Road'], ['red-shift', 'Red Shift']], ['kestrel', 'The Kestrel', 'The one of the whole show']),
-  show('amber', 'The Amber Route', 'Amber Route', '2024', 'Adventure', '#f2a04e', [['first-dune', 'First Dune'], ['the-well', 'The Well'], ['glass-storm', 'Glass Storm'], ['canyon', 'The Narrows'], ['two-suns', 'Two Suns']], ['amber', 'The Amber', 'The one of the whole show']),
+  show('saltglass', 'Saltglass', 'Saltglass', '2026', 'Mystery', '#f0787a', [['lamp', 'The Lamp'], ['low-water', 'Low Water'], ['fog-signal', 'Fog Signal'], ['drowned-bell', 'The Drowned Bell'], ['keepers-stairs', 'The Keeper’s Stairs'], ['black-rock', 'Black Rock'], ['wreckers', 'Wreckers'], ['lights-out', 'Lights Out']], ['great-lens', 'The Great Lens', 'One for the whole show']),
+  show('kestrel', 'Kestrel Station', 'Kestrel', '2025', 'Science fiction', '#79c4f2', [['arrival', 'Arrival'], ['dark-side', 'Dark Side'], ['greenhouse', 'The Greenhouse'], ['ring-road', 'Ring Road'], ['red-shift', 'Red Shift']], ['kestrel', 'The Kestrel', 'One for the whole show']),
+  show('amber', 'The Amber Route', 'Amber Route', '2024', 'Adventure', '#f2a04e', [['first-dune', 'First Dune'], ['the-well', 'The Well'], ['glass-storm', 'Glass Storm'], ['canyon', 'The Narrows'], ['two-suns', 'Two Suns']], ['amber', 'The Amber', 'One for the whole show']),
 ];
 /** The foil of a pack that is about no show. */
 export const mixed = '#b3c6ff';
@@ -28,9 +28,9 @@ export const cardOf = (id: CardId) => cards.find((one) => one.id === id)!;
 /** Better versions of one card. Two the same make one of the next. The names are drafts, the finishes are the collector card's own. */
 export const tiers = [
   { name: 'Paper', finish: 'matte' },
-  { name: 'Gloss', finish: 'glossy' },
   { name: 'Foil', finish: 'foil' },
   { name: 'Holo', finish: 'holographic' },
+  { name: 'Prism', finish: 'prismatic' },
 ] as const;
 export const rarities: Record<Rarity, { name: string; often: number; worth: number }> = {
   common: { name: 'Common', often: 10, worth: 1 },
