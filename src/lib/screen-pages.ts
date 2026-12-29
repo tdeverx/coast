@@ -1,7 +1,9 @@
 // What the pages for all movies or shows and for what was kept know of each title. Its card is asked for once it is about to be seen.
 
-/** `0`: never played, `1`: begun or given up, `2`: seen. */
+/** `0`: never played, `1`: begun or given up, `2`: seen. Music is never behind you: that is `2` once you heard any of it. */
 export type Seen = 0 | 1 | 2;
+/** What someone did with it, besides giving it stars. */
+export type Kept = 'liked' | 'later' | 'listed';
 export type ShelfTitle = {
   id: string; name: string; year?: number;
   /** Of a show: of one episode. */
@@ -9,11 +11,18 @@ export type ShelfTitle = {
   /** When it came into the library. */
   added: string;
   stars?: number; seen: Seen;
+  /** Put away for now, or for good. */
+  rest?: 'paused' | 'dropped';
+  kept?: Kept[];
+  /** Places in `servers` of the answer. */
+  on?: number[];
+  /** Whether it can be played, where not all of them can. */
+  here?: boolean;
   /** Places in `genres` of the answer. */
   genres: number[];
 };
 /** From A to Z. */
-export type ShelfAnswer = { titles: ShelfTitle[]; genres: string[] };
+export type ShelfAnswer = { titles: ShelfTitle[]; genres: string[]; /** The servers they are on, where that is more than one. */ servers?: { id: string; name: string }[] };
 
 export type LaterTitle = {
   id: string; name: string; kind: 'movie' | 'show'; minutes?: number;
@@ -27,7 +36,8 @@ export type LaterTitle = {
 export type LaterAnswer = { titles: LaterTitle[] };
 
 const named = (name: string) => name.replace(/^(?:The|A|An) (?=\S)/i, '').replace(/^[^\p{L}\p{N}]+/u, '');
-/** What it is found by: without the article in front. */
-export const byName = (a: { name: string }, b: { name: string }) => named(a.name).localeCompare(named(b.name), 'en', { numeric: true, sensitivity: 'base' }) || a.name.localeCompare(b.name, 'en');
+const near = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }), exact = new Intl.Collator('en');
+/** From A to Z, by what each is found by: without the article in front. A library can have very many songs, so that is looked at once for each. */
+export const inOrder = <One extends { name: string }>(all: readonly One[]): One[] => all.map((one) => ({ one, as: named(one.name) })).sort((a, b) => near.compare(a.as, b.as) || exact.compare(a.one.name, b.one.name)).map(({ one }) => one);
 /** The letter it stands under. Everything that begins with something else stands under one sign. */
 export const letterOf = ({ name }: { name: string }) => { const first = named(name).normalize('NFD').charAt(0).toUpperCase(); return /\p{L}/u.test(first) ? first : '#'; };

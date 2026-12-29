@@ -5,11 +5,11 @@
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import type { Known as Knows } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
-  import { shownOf } from '../titles';
+  import { shownOf, type Shown } from '../titles';
   import type { Lot } from './sentence';
   import type { Known, Shelf } from './shelf.svelte';
-  let { shelf, lot, known }: { shelf: Shelf<Item, All>; lot: Lot; known?: Knows } = $props();
-  const there = $derived(shelf.near(lot).flatMap((id, i) => { const item = shelf.cards.at(id); return item ? [{ id, title: shownOf(item), place: lot.places?.[i] }] : []; }));
+  let { shelf, lot, known, as = (item) => shownOf(item) }: { shelf: Shelf<Item, All>; lot: Lot; known?: Knows; /** What a card says, where that is more than what it is. It hears which of the shelf it is too. */ as?: (item: Item, id: string) => Shown } = $props();
+  const there = $derived(shelf.near(lot).flatMap((id, i) => { const item = shelf.card(id); return item ? [{ id, title: as(item, id), place: lot.places?.[i] }] : []; }));
   $effect(() => { shelf.near(lot); untrack(() => shelf.comes(lot)); });
   $effect(() => known?.show(there.map(({ title }) => title.id)));
 </script>

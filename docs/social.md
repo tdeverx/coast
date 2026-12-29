@@ -44,6 +44,12 @@ Without a chosen picture and without favourites, the picture is the movie or sho
 
 The owner can see their own profile as a friend does. The server decides what is shared for the friend who uses the most kinds of media, and every card stays the owner's own. Nothing about that friend, their progress or their settings is in the answer. Progress is left out there when only part of it is shared. A home member has the same visibility rules as any other account. Managed profiles cannot take part.
 
+## Someone's history
+
+`/profile/{username}?view=history` is everything someone watched, heard, read and played, newest first and by month, in the same grid as the library. Episodes of one show, songs of one album and sessions of one game on one day are one card. The reader's own time zone decides what a day is. It can be narrowed to a type, a genre, this month, this year or a year before, and to first times or repeats.
+
+`GET /api/v1/profile/history?username&zone` answers it. The owner always sees their own. For anyone else the profile's audience, its history section and each category are checked, as on the profile itself, and it answers 404 when nothing of it is shared. Audiobooks that Coast couldn't match to a book are shown to their owner only.
+
 ## Website access and profile audience
 
 Administrators can choose an entirely private website, a private website with public profiles only, or public read-only browsing. Public-profile-only access permits shared profile links and their profile sections/images; Discover, Search, media details and the rest of the app require sign-in. The existing authenticated-only behavior is the private mode; enabling public access is an administrator choice. Public read access does not open registration or add user discovery.

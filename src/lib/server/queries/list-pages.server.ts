@@ -1,7 +1,6 @@
 import * as v from 'valibot';
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { ListAnswer, ListEntry, ListHead, ListsAnswer } from '#lib/list-pages.js';
-import type { Seen } from '#lib/screen-pages.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import { getListHeader } from '#lib/core/lists/service.server.js';
 import { getDb } from '../db';
@@ -12,7 +11,8 @@ import { getFeatureConfig } from '../features';
 import { libraryGenres, libraryScreenSource } from './library';
 import { entryCards } from './lists';
 import { PAGE_SIZE } from './pagination';
-import { genresOf, minutes, own, seenOf } from './screen-pages.server';
+import { minutes, own, seenOf } from './screen-pages.server';
+import { genresOf, keptOf, restOf, titleOf, type Found } from './shelf.server';
 
 const idsSchema = v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.maxLength(PAGE_SIZE));
 /** by hand: how many of a list stand in its row */
@@ -23,6 +23,9 @@ const done = (userId: string) => sql`case
   when exists(select 1 from reading_progress r where r.user_id=${userId} and r.work_id=${s.works.id} and r.state='completed') or exists(select 1 from music_listens l where l.user_id=${userId} and l.track_id=${s.works.id})
     or (select p.status from game_playthroughs p where p.user_id=${userId} and coast_game_root(p.game_id)=${s.works.id} order by p.created_at desc,p.id desc limit 1)='completed' then 2
   when exists(select 1 from reading_progress r where r.user_id=${userId} and r.work_id=${s.works.id} and r.state<>'planned') or exists(select 1 from game_playthroughs p where p.user_id=${userId} and coast_game_root(p.game_id)=${s.works.id} and p.status<>'planned') then 1 else 0 end`;
+/** Of the same: put away for now, or for good. */
+const away = (userId: string) => sql`coalesce((select case when r.state in ('paused','dropped') then r.state end from reading_progress r where r.user_id=${userId} and r.work_id=${s.works.id}),
+  (select case when p.status in ('paused','dropped') then p.status end from game_playthroughs p where p.user_id=${userId} and coast_game_root(p.game_id)=${s.works.id} order by p.created_at desc,p.id desc limit 1))`;
 const seen = (userId: string) => sql`case when ${s.media.id} is null then ${done(userId)} else ${seenOf(userId)} end`;
 /** Entries of lists with their work, whatever that is, as far as its kind is switched on. */
 const from = (userId: string, config: Config, where: SQL) => sql`from ${s.listItems} join ${s.lists} on ${s.lists.id}=${s.listItems.listId} and ${s.lists.userId}=${userId} join ${s.works} on ${s.works.id}=${s.listItems.mediaId}
@@ -33,14 +36,14 @@ const from = (userId: string, config: Config, where: SQL) => sql`from ${s.listIt
 export async function wholeList(userId: string, id: string, signal?: AbortSignal): Promise<ListAnswer> {
   const list = await getListHeader(userId, id), config = await getFeatureConfig(userId);
   return withReadCancellation(signal, async () => {
-    type Found = { id: string; work: string; kind: string; name: string; year: number | null; minutes: number | null; added: Date | string; stars: number | null; seen: Seen; here: boolean | null; chapter: string | null; genres: string[] | null };
+    type Placed = Found & { work: string; kind: string; chapter: string | null };
     const rows = Array.from(await getDb().execute(sql`select ${s.listItems.id} as id,${s.works.id} as work,${s.works.kind} as kind,coalesce(${s.media.title},${s.games.title},${s.musicWorks.title},${s.readingWorks.title}) as name,
       coalesce(${s.media.year},extract(year from ${s.games.releaseDate})::int,${s.musicWorks.year},${s.readingWorks.publishedYear}) as year,coalesce(${minutes},round(${s.musicWorks.durationSeconds}/60)::int) as minutes,
-      ${s.listItems.addedAt} as added,rated.value as stars,${seen(userId)} as seen,case when ${s.media.id} is not null then ${libraryScreenSource(userId, 'all', true)} end as here,${s.listItems.chapter} as chapter,
+      ${s.listItems.addedAt} as added,rated.value as stars,${seen(userId)} as seen,case when ${s.media.id} is null then ${away(userId)} else ${restOf} end as rest,${keptOf(userId, sql`${s.works.id}`)} as kept,case when ${s.media.id} is not null then ${libraryScreenSource(userId, 'all', true)} end as here,${s.listItems.chapter} as chapter,
       coalesce(case when ${s.media.id} is not null then ${libraryGenres(config)} end,${s.games.genres},${s.musicWorks.genres}) as genres
-      ${from(userId, config, eq(s.listItems.listId, id))} order by ${s.listItems.position},${s.listItems.addedAt},${s.listItems.id}`), (row) => row as Found);
+      ${from(userId, config, eq(s.listItems.listId, id))} order by ${s.listItems.position},${s.listItems.addedAt},${s.listItems.id}`), (row) => row as Placed);
     const { genres, at } = genresOf(rows);
-    const titles = rows.map(({ year, minutes, added, stars, here, chapter, genres, ...row }): ListEntry => ({ ...row, year: year ?? undefined, minutes: minutes || undefined, added: new Date(added).toISOString(), stars: stars ?? undefined, here: here ?? undefined, chapter: chapter ?? undefined, genres: at(genres) }));
+    const titles = rows.map(({ work, kind, chapter, ...row }): ListEntry => ({ ...titleOf(row), work, kind, chapter: chapter ?? undefined, genres: at(row.genres) }));
     return { list: { ...headOf(list), many: titles.length, seen: titles.filter((one) => one.seen === 2).length, chapters: list.chapters }, titles, genres };
   });
 }

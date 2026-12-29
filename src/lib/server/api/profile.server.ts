@@ -62,6 +62,11 @@ export async function handleProfile(context: ApiContext): Promise<Response | und
    const data = await read(uid, url.searchParams.get('username') ?? '', context.request.signal, url.searchParams.get('as') === 'friend');
    return Response.json(data, { headers: { 'Cache-Control': 'private, no-store' } });
  }
+ // Everything someone did, for the library's grid.
+ if (path[0] === 'profile' && path[1] === 'history' && path.length === 2 && method === 'GET') {
+   const { historyShelf } = await import('#lib/profile/history.server.js');
+   return Response.json(await historyShelf(uid, url.searchParams.get('username') ?? '', url.searchParams.get('zone'), context.request.signal), { headers: { 'Cache-Control': 'private, no-store' } });
+ }
  let result: unknown;
  if(path[0]==='profile' && path[1]==='taste-signals' && path.length===2 && method==='GET') {
    const medium=v.parse(v.picklist(tasteMedia.map(item=>item.value)),url.searchParams.get('medium'));
