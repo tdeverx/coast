@@ -4,7 +4,7 @@ import { many as count } from '../when';
 import { kinOf, names, reacted, type Kin, type Told, type Words } from './kinds';
 
 /** One thing that happened, as it stands in Activity. */
-export type One = { id: string; told: Told; moment: Moment; /** What is in it, for one notice about several. */ parts?: Moment[] };
+export type One = { id: string; told: Told; moment: Moment; /** It says what came of an answer. */ answered?: boolean; /** What is in it, for one notice about several. */ parts?: Moment[] };
 /** What came while someone watched or was Busy, as the one row it is. */
 export type Span = { id: string; title: string; ids: ReadonlySet<string> };
 type Run = { kin?: Kin; span?: Span; of: One[] };

@@ -4,6 +4,7 @@ import type { Hub } from '../../hub/hub.svelte';
 import type { Rest } from './rest.svelte';
 import { Server } from './installation.svelte';
 import { lineOf, parts, type PartId } from './parts';
+import { Watching } from './watching.svelte';
 
 /** Read again after this long, once someone looks. */
 const stale = 15_000;
@@ -11,6 +12,8 @@ type Reads = { stage: string; load: (quiet?: boolean) => Promise<unknown> };
 export class Running {
   readonly kept = new Kept();
   readonly settings = new Server();
+  /** Who watches. The way in on the main page says it too. */
+  readonly watching = new Watching();
   /** The rest, and the pages that show it. They come with the first thing someone opens. */
   rest = $state.raw<Rest>();
   /** The page a canvas was opened from. Without one, an address led straight to it. */

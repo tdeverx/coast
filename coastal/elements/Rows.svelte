@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
+  import type { Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Group from '../materials/Group.svelte';
   import { useMotion } from '../materials/linked.svelte';
@@ -14,13 +15,17 @@
   import Text from './Text.svelte';
   import Stack from '../layout/Stack.svelte';
   import { resized } from '../materials/resized';
-  let { notes, label, named = false }: {
+  let { notes, label, named = false, under: below, lower }: {
     /** In the order they stand. Take one out and it leaves, hand over a new one with the same `id` and it changes. */
     notes: NoteContent[];
     /** What a screen reader calls them together. */
     label: string;
     /** Says the label over them, where everyone reads it, like the title of `Cells`. */
     named?: boolean;
+    /** What stands under a note in its own row, like `Bars` of what it counts. `lower` says which ones have it. */
+    under?: Snippet<[note: NoteContent]>;
+    /** Which rows have an `under`. */
+    lower?: (note: NoteContent) => boolean;
   } = $props();
   const { follow, shifts } = useMotion(), glides = shifts();
   let rows = $state.raw<Row[]>(untrack(() => notes.map((note) => ({ note, here: true, open: true }))));
@@ -69,7 +74,7 @@
     {#each rows as row (row.note.id)}
       <div class="place" role="listitem" data-row={row.note.id} data-arrives {@attach place(row.note.id)} {@attach follow('--room', () => room(row), 'push', 'px', { there: () => closed(row.note.id), pushes: () => under(row.note.id) })}>
         <Surface material="glass" size="row" nest interactive holds={!!row.note.open} art={row.note.art} whole={row.note.big === undefined ? undefined : !!row.note.big} connected={!row.here} onjoin={() => joined(row.note.id)} label={row.note.open && called(row.note)} onclick={row.note.open}>
-          <Swap id={reads(row.note)} what={row.note} fit={row.note.big === undefined ? false : 'high'}>{#snippet children(note)}<Note short big={note.big} note={plain(note)} />{/snippet}</Swap>
+          <div class="holds" class:lower={!!below && lower?.(row.note)}><Swap id={reads(row.note)} what={row.note} fit={row.note.big === undefined ? false : 'high'}>{#snippet children(note)}<Note short big={note.big} note={plain(note)} />{/snippet}</Swap>{#if below && lower?.(row.note)}{@render below(row.note)}{/if}</div>
         </Surface>
       </div>
     {/each}
@@ -79,5 +84,7 @@
 {#if named}<Stack gap="nest"><div data-beside data-ends="all" data-arrives><Text as="h3">{label}</Text></div>{@render all()}</Stack>{:else}{@render all()}{/if}
 
 <style>
+  .holds { display: contents; }
+  .lower { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-nest); width: 100%; }
   .place { --room: 0px; margin-block-end: var(--room); }
 </style>

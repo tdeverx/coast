@@ -117,15 +117,15 @@ export class Hub {
   /** What came since Activity was last seen. */
   get news() { return this.told()?.news.activity ?? 0; }
   /** What always stands first, and the rest of what is going on. */
-  get pinned() { const told = this.told(); return this.going.pinned(told?.news.backstage, told?.needs); }
-  get rows() { return [...this.going.notes(), ...this.#reported()]; }
-  /** Only while there is something to do about it: what waits for whoever looks after it, and your own. */
+  get pinned() { const told = this.told(); return this.going.pinned(Math.max(told?.news.backstage ?? 0, this.waits), told?.needs); }
+  /** How many requests and reports wait for whoever looks after the server. */
+  get waits() { const { admin, looks } = this.may(); return (admin ? this.going.total : 0) + (looks ? this.reports.total : 0); }
+  /** What is still to be done of the rest. */
+  get rows() { return [...this.going.home, ...this.#reported()]; }
+  /** Your own, only while there is something to do about them. */
   #reported(): NoteContent[] {
     const { reports } = this, said = mineSaid(reports.mine ?? []);
-    return [
-      ...(this.may().looks && reports.total ? [{ id: 'reports', icon: 'flag' as const, title: 'Reports', line: `${reports.total} to look at`, open: () => this.report('waits') }] : []),
-      ...(this.may().reports && said ? [{ id: 'reported', icon: 'flag' as const, title: 'Your reports', line: said, open: () => this.report('list') }] : []),
-    ];
+    return this.may().reports && said ? [{ id: 'reported', icon: 'flag', title: 'Your reports', line: said, open: () => this.report('list') }] : [];
   }
   /** Whose page is open. */
   readonly friend = $derived(this.place === 'friends' ? this.at[0] : undefined);
@@ -135,6 +135,14 @@ export class Hub {
   #served = $state(false);
   #trail: string[] = [];
   readonly under = $derived((this.place === 'requests' || this.place === 'reports') && this.#served ? 'backstage' : this.place);
+
+  /** Brings the settings at the foot of the hub's own rows into sight. There while those rows are what it has: then the settings need no page. */
+  inline = $state.raw<() => void>();
+  /** Whether the settings are right there, and not behind what is beside the page. */
+  readonly #near = $derived(!!this.inline && !this.#beside);
+  /** Back from this deep in the settings leads out of them. */
+  #least = 0;
+  #settle() { this.home(); this.open = true; this.who = false; this.inline?.(); }
 
   /** Whatever is on the page puts its options here, and the hub opens with them. Another `id` takes their place, and without any the hub is again as it was before. Activity and Settings still come over it. */
   get beside() { return this.#beside; }
@@ -157,7 +165,7 @@ export class Hub {
   press = () => { const { inside } = this.going; if (inside && !this.open && this.place !== 'party') this.party(inside.id); else this.flip(); };
   close = () => { this.open = false; this.#shut(); };
   #shut() { this.who = false; this.home(); const it = this.#beside; this.#beside = undefined; it?.gone?.(); }
-  go = (to: HubPlace) => { if (to === 'backstage' && this.may().locked) return this.#behind(() => this.go(to)); this.place = this.place === to ? undefined : to; this.at = []; this.who = false; if (this.place === 'activity' || this.place === 'backstage') void this.told()?.refresh(); };
+  go = (to: HubPlace) => { if (to === 'backstage' && this.may().locked) return this.#behind(() => this.go(to)); if (to === 'settings' && this.#near) return this.#settle(); this.#least = 0; this.place = this.place === to ? undefined : to; this.at = []; this.who = false; if (this.place === 'activity' || this.place === 'backstage') void this.told()?.refresh(); };
   /** The same page beside the strip, while the hub stays closed. Pressed again it goes. */
   peek = (to: HubPlace, at: string[] = []) => { const same = this.place === to && this.at[0] === at[0]; this.#through = false; this.place = same ? undefined : to; this.at = same ? [] : at; };
   /** Backstage beside the strip, read again. */
@@ -167,7 +175,13 @@ export class Hub {
   /** A page of Backstage, by its address there. Back leads through the part it stands in. */
   see = (address: string) => this.#behind(() => { this.open = true; this.who = false; this.place = 'backstage'; this.at = trailOf(address, runningOf(this).about); void this.told()?.refresh(); });
   /** A page of the settings, by where it is in them. */
-  set = (at: string[]) => { this.open = true; this.who = false; this.place = 'settings'; this.at = at; };
+  set = (at: string[]) => {
+    if (at[0] === 'requests' && this.may().requests) return this.ask('list');
+    if (!at.length && this.#near) return this.#settle();
+    this.#least = 0; this.open = true; this.who = false; this.place = 'settings'; this.at = at;
+  };
+  /** One of those pages by itself: back leads to where someone was, and not through the pages it stands in. */
+  way = (...at: string[]) => { this.set(at); this.#least = at.length; };
   /** Back to its own rows. */
   home = () => { this.place = undefined; this.at = []; this.#served = false; };
   /** The page of a friend, or without an id the one with everyone. */
@@ -191,7 +205,7 @@ export class Hub {
   /** The list that is being made or changed. */
   list = () => { this.open = true; this.who = false; this.place = 'list'; this.at = []; };
   /** One step out: what is open in its page, the page, then the hub. */
-  out = () => { if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' || this.place === 'reports' || this.place === 'planning' || this.place === 'taste' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.under === 'backstage' && this.place !== 'backstage') { this.home(); this.place = 'backstage'; this.at = this.#trail; } else if (this.place) this.home(); else if (this.#beside?.further) this.#beside.further.back(); else if (this.return) this.return(); else this.close(); };
+  out = () => { if (this.place === 'settings' && this.at.length && (this.at.length === this.#least || (this.at.length === 1 && this.#near))) this.home(); else if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' || this.place === 'reports' || this.place === 'planning' || this.place === 'taste' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.under === 'backstage' && this.place !== 'backstage') { this.home(); this.place = 'backstage'; this.at = this.#trail; } else if (this.place) this.home(); else if (this.#beside?.further) this.#beside.further.back(); else if (this.return) this.return(); else this.close(); };
   /** Reads what is going on for as long as the hub or its strip can be seen. `strip` says whether that is there. Gives back how to stop. */
   #looked = 0;
   /** The side opens: what it shows is read again, unless it just was. Closed, nothing reads it, so it can be half a minute and more behind. */

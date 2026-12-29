@@ -10,6 +10,9 @@ export const faceOf = ({ actor }: Stream): Face => ({ name: actor.username, art:
 /** On what, and how it gets there. */
 export const wayOf = ({ client, device, server }: Stream) => [device ?? client, server].filter(Boolean).join(', ');
 
+/** by hand: what is said of a line goes stale this fast, in milliseconds */
+const AGAIN = 15_000;
+
 class Lately {
   stage = $state<'loading' | 'ready' | 'failed'>('loading');
   all = $state.raw<Stream[]>([]);
@@ -34,4 +37,8 @@ class Lately {
 export class Watching {
   readonly now = new Lately('now');
   readonly before = new Lately('history');
+  /** Whose lines are open. */
+  open = $state<string>();
+  /** Reads who watches, and again for as long as someone looks. Gives back how to stop. */
+  watch = (look: (what: Lately) => void) => { look(this.now); const timer = setInterval(() => { if (!document.hidden) void this.now.load(true); }, AGAIN); return () => clearInterval(timer); };
 }

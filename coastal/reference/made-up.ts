@@ -1,6 +1,6 @@
 // All made up, and only here to have something to show: titles, people and what an app might say about them.
 import moving from './art/saltglass-trailer.mp4?url';
-import { lasts, type Featured, type NoteContent, type Person, type Playing } from '../index';
+import { lasts, type Bar, type Featured, type NoteContent, type Person, type Playing, type Told } from '../index';
 
 const pictures = import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const drawings = import.meta.glob('./faces/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -29,6 +29,16 @@ export const notes = {
   wrong: { id: 'wrong', title: 'Your rating didn’t save', line: 'The server didn’t answer', icon: 'warning', tone: 'danger', actions: [{ text: 'Try again', run: none }] },
   saved: { id: 'saved', title: 'Rating saved', icon: 'check', tone: 'success', stays: lasts.read },
 } satisfies Record<string, NoteContent>;
+
+/** What happened while someone was away. */
+export const told: Told[] = [
+  { id: 'seat', words: [{ name: june.name, art: june.face, someone: true, open: none }, ' saved you a seat for ', { name: 'Night Ferry', art: ferry.wide, open: none }, '.'], actions: [{ text: 'Join', tone: 'success', run: none }, { text: 'Not today', run: none }] },
+  { id: 'ready', words: [{ name: 'Low Sun', art: sun.wide, open: none }, ' is ready. You asked for it on Monday.'], actions: [{ text: 'Play', icon: 'play', tone: 'success', run: none }] },
+  { id: 'near', words: [{ name: rowan.name, art: rowan.face, someone: true, open: none }, ' is only one episode behind you on ', { name: 'Saltglass', art: saltglass.wide, open: none }, '.'] },
+];
+/** A week of evenings, and who takes how much of a line. */
+export const days: Bar[] = titles.map(({ id, name, tall }, i) => ({ id, art: tall, short: 'MTWTFS'[i], label: `${name}, ${i + 1} hours`, much: [0.4, 0.6, 1, 0.8, 0.5, 0.2][i]! }));
+export const shares: Bar[] = titles.slice(0, 3).map(({ id, name, wide }, i) => ({ id, art: wide, label: name, much: [0.6, 0.3, 0.1][i]! }));
 
 export const film: Playing = { id: 'night-ferry', kind: 'film', title: 'Night Ferry', art: ferry.wide, at: 1710, length: 6840,
   chapters: [{ at: 0, title: 'The last boat' }, { at: 820, title: 'Fog' }, { at: 1850, title: 'Lights on the water' }, { at: 3150, title: 'The second bell' }, { at: 4650, title: 'Open sea' }],

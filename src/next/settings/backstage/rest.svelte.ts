@@ -4,7 +4,6 @@ import { nameOf } from '../../people/access';
 import { People } from '../../people/roster.svelte';
 import { connected } from '../services';
 import { Connections } from './connections.svelte';
-import { Watching } from './watching.svelte';
 import { Webhooks } from './webhooks.svelte';
 
 export class Rest {
@@ -12,7 +11,6 @@ export class Rest {
   readonly connections = new Connections();
   readonly webhooks = new Webhooks();
   readonly joining = new Joining();
-  readonly watching = new Watching();
   /** What stands over a page that is about one of them. */
   titleOf = (address: string): string | undefined => {
     const [area, kind = '', id = '', , profile] = address.split('/');

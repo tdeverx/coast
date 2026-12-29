@@ -43,7 +43,7 @@
   import { handKeys } from './keyboard';
   import Scene from './Scene.svelte';
   import { steady } from './steady';
-  let { open, onclose, label, header, preview, foot, footed = true, corner, back, covered = false, page, deeper, over: on, children }: {
+  let { open, onclose, label, header, preview, foot, footed = true, corner, start, started = true, back, covered = false, page, deeper, over: on, children }: {
     open: boolean;
     /** Someone wants it closed: a press outside it, a swipe back to the side, or a screen reader. The button for it is one of those `beside` the pill. Without this it stays, and what is beside it can be used meanwhile. */
     onclose?: () => void;
@@ -58,6 +58,10 @@
     footed?: boolean;
     /** Stays put in the right-hand corner of the foot, whatever the content is and also while the header has the whole side, like the button for settings. */
     corner?: Snippet;
+    /** In the left-hand corner of the foot while there is no `back`, for something that only belongs to the content itself. */
+    start?: Snippet;
+    /** Brings that in, and out again. */
+    started?: boolean;
     /** The way out of a page, in the left-hand corner of the foot. For a page whose button is out of sight by then. */
     back?: () => void;
     /** The header has the whole side, so the content steps out of sight and out of reach. */
@@ -110,6 +114,16 @@
   givesBack(() => open);
   givesBack(() => page?.id);
   givesBack(() => deeper?.id);
+  let first = $state<HTMLElement>();
+  /** Glides the content to its top, or to where the `Arrives` of that name stands right under the header. A hand on it stops that. */
+  export function glide(to?: string) {
+    const column = first;
+    if (!column) return;
+    link.glideTo(column, () => {
+      const node = to && column.querySelector<HTMLElement>(`[data-part="${CSS.escape(to)}"]`);
+      return node ? Math.max(0, Math.min(column.scrollHeight - column.clientHeight, node.getBoundingClientRect().top - column.getBoundingClientRect().top + column.scrollTop - parseFloat(getComputedStyle(column).paddingTop))) : 0;
+    }, undefined, true);
+  }
   /** A row of cards runs on over what is beside the side. A press there that is not on a card is one outside. */
   const press = (event: MouseEvent) => { steady(link, event); if (onclose && element && event.clientX < element.getBoundingClientRect().left && !(event.target as Element).closest('a, button')) onclose(); };
 </script>
@@ -136,7 +150,7 @@
       <div class="all" inert={covered} {@attach focus(() => !covered)}>
         <div class="level" inert={!!deeper} {@attach under(() => (deeper ? -1 : 0))}>
           <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (it scrolls, so the keyboard has to reach it, and Escape closes the side) -->
-          <div class="column" onclick={press} role="group" aria-label={label} tabindex="0" inert={!!page} {@attach focus(() => !page)}>{@render children()}</div>
+          <div class="column first" bind:this={first} onclick={press} role="group" aria-label={label} tabindex="0" inert={!!page} {@attach focus(() => !page)}>{@render children()}</div>
           <Swap id={page?.id} what={page}>{#snippet children(page, here)}{@render column(page, here && !deeper)}{/snippet}</Swap>
         </div>
         <Swap id={deeper?.id} what={deeper} by="push">{#snippet children(page, here)}{@render column(page, here)}{/snippet}</Swap>
@@ -149,6 +163,7 @@
     {#if header}<Plane>{@render header()}</Plane>{/if}
     {#if foot}<Plane><div class="foot" inert={!footed || covered} {@attach slide(() => footed && !covered, 'push')}>{@render foot()}</div></Plane>{/if}
     <Plane><div class="back" inert={!back || covered} {@attach slide(() => !!back && !covered, 'push')}><Button bare icon="left" label="Back" onclick={() => back?.()} /></div></Plane>
+    {#if start}<Plane><div class="back" inert={!!back || !started || covered} {@attach slide(() => !back && started && !covered, 'push')}>{@render start()}</div></Plane>{/if}
     {#if corner}<Plane><div class="corner">{@render corner()}</div></Plane>{/if}
     <!-- Whoever is in front in the row is in front on the way. -->
     {#if over?.faces}{#each over.faces.toReversed() as face (`${over.id} ${face.name}`)}<Goes {face} hides out={away} from={() => inRow(who(face.name))} to={() => onPage(face.name)} onback={isBack} />{/each}{/if}
@@ -199,6 +214,8 @@
     opacity: 0;
     visibility: hidden;
   }
+  /* What joins at its top, or is made on the way down, moves nothing by itself: a glide on its way would take that for a hand. */
+  .first { overflow-anchor: none; }
   /* It is the `Swap` round it that comes and goes. */
   .page { opacity: 1; visibility: inherit; }
   .title { margin-block-end: var(--space-gap); }
@@ -211,5 +228,5 @@
   /* A `Rail` stands beside a page, and never in here. */
   .column > :global(section) { --clear: 0px; margin-block: var(--space-gap); }
   /* What scrolls cuts off what is outside of it. So with rows in it, it reaches as far as the blur behind the side does, and they run out along with that. On a phone the screen ends there. */
-  .column:has(> :global(section)) { --lead: clamp(0px, (100vw - var(--width-side)) * 1000, var(--reach-blur)); left: calc(var(--space-section) - var(--lead)); padding-inline-start: var(--lead); }
+  .column:has(> :global(section), :global([data-runs])) { --lead: clamp(0px, (100vw - var(--width-side)) * 1000, var(--reach-blur)); left: calc(var(--space-section) - var(--lead)); padding-inline-start: var(--lead); }
 </style>
