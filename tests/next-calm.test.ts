@@ -48,6 +48,21 @@ const came = async (more: NotificationEntry[]) => { items = [...more, ...items];
 const said = () => history!.notes.map(({ title }) => title);
 const rows = (moments = history!.own) => moments.toSorted((a, b) => a.at - b.at).map(({ note }) => note.title);
 
+describe('while the sidebar is open', () => {
+  test('Caption says what you just did there, to the end, and news waits for the pill', async () => {
+    let away = true;
+    const told = await open([], { away: () => away });
+    const loud = () => told.notes.filter(told.loud).map(({ title }) => title);
+    told.say({ id: 'play', title: 'No episode to play yet' });
+    await came([ready('Low Sun', -1)]);
+    expect(loud()).toEqual(['No episode to play yet']);
+    away = false;
+    expect(loud()).toEqual(['No episode to play yet']);
+    told.say({ id: 'play', title: 'Playing didn’t work' });
+    expect(said()).toContain('Playing didn’t work'); expect(loud()).toEqual([]);
+  });
+});
+
 describe('what belongs together', () => {
   test('neighbours of a kind are one row that opens, and the order by time stays', async () => {
     const told = await open([ready('Low Sun', 1), ready('Emberline', 2), ready('Winterkeep', 3), tip('Theo', 'Understory', 4), ready('Early', 5)]);

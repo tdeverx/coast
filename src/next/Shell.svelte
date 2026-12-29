@@ -99,7 +99,7 @@
     if (!teller) return;
     const now = untrack(() => new History({ runs: () => user?.role === 'admin', news: () => ({ unread: data.unreadNotifications, asks: data.friendRequestCount }), go,
       ontalk: (topic) => hub.talk(topic),
-      me: () => user?.id ?? '', onplay: (id) => plays.media(id), onstart: async (plan) => { const on = await hub.planning.begun(plan, hub.going.invite, hub.going.with); if (on === false) go('/planning'); return on; }, onalong: (friend) => hub.going.along(friend), onjoin: (id) => hub.going.join(id), show: (side) => hub.hear(side), quiet: () => userStatus.quiet, fewer: (from, less) => yours.fewer(from, less),
+      me: () => user?.id ?? '', onplay: (id) => plays.media(id), onstart: async (plan) => { const on = await hub.planning.begun(plan, hub.going.invite, hub.going.with); if (on === false) go('/planning'); return on; }, onalong: (friend) => hub.going.along(friend), onjoin: (id) => hub.going.join(id), show: (side) => hub.hear(side), away: () => hub.open, quiet: () => userStatus.quiet, fewer: (from, less) => yours.fewer(from, less),
       holds: () => (playback.whole && player.session?.mediaType !== 'audio' ? 'film' : busy() ? 'busy' : undefined) }));
     history = now; untrack(() => told.by(now));
     return () => { now.stop(); told.by(); history = undefined; };
@@ -200,7 +200,7 @@
   // A card only grows on a page that is in view, and its trailer waits for whatever comes over it.
   $effect(() => { growing.covered = full || hub.open || search.open; });
   $effect(() => { void user?.id; return forgetAll; });
-  // Over a film the pill is away, so what there is to say stands over the film: the next episode first, then the rest. On a page only what is for right now does, like a seat someone saved you or a plan that starts.
+  // Over a film the pill is away, so what there is to say stands over the film: the next episode first, then the rest. On a page only what is for right now does, like a seat someone saved you or a plan that starts, and what you just did in the open sidebar.
   const loud = $derived([...hub.going.ready, ...(playback.whole ? [...playback.offer, ...(history?.notes ?? [])] : (history?.notes.filter(history.loud) ?? []))]);
   const leave = (note: NoteContent, sent?: boolean) => { if (hub.going.ready.some(({ id }) => id === note.id)) hub.going.later(); else if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note, sent); };
   let said: NoteContent | undefined = $state.raw(), stands = $state(0);
@@ -307,7 +307,7 @@
 
 {#snippet blur()}<Greys on={isGrey('side')}><Edge at="bottom" by="focus" shade shown={!!said && !playback.controls && !listening.controls} {stands} art={said?.art} /><Edge at="right" shade={!listing || screen.narrow} shown={hub.open && !hub.canvas} rail={rail && !hub.canvas && (!full || hub.open)} /></Greys>{/snippet}
 
-{#snippet beside()}<Greys on={isGrey('side')}><HubRail {hub} there={rail && !alone && (!full || hub.open)} /><HubSide {hub} {you} switching={data.canSwitchProfile ? switching : undefined} /></Greys>{/snippet}
+{#snippet beside()}<Greys on={isGrey('side')}><HubRail {hub} there={rail && !alone && (!full || hub.open)} /><HubSide {hub} {you} switching={data.canSwitchProfile ? switching : undefined}>{#snippet over()}{#if screen.narrow}<Edge at="bottom" by="focus" shade above shown={!!said && hub.open} {stands} />{/if}{/snippet}</HubSide></Greys>{/snippet}
 {#snippet pill()}
   <!-- In a party a book can be put away and stay open. -->
   {@const away = reading.there ? undefined : reading.playing}
@@ -326,7 +326,7 @@
 {#snippet held()}<Whole {playback} {reading} {listening} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" along={goes} covered={hub.open} aside={hub.open} at={side()} above={lifted} shown={!alone} />{/snippet}
 
 {#snippet sfx()}{#if falling}<Weather kind={falling} strength={amount} shown={!!yours.now('weather') && !season?.mix.paused && !full && !hub.canvas} />{/if}{/snippet}
-{#snippet toast()}<Greys on={isGrey('side')}><Caption notes={loud} above={reading.open ? reading.hands.high : playback.whole ? playback.stands : listening.whole ? listening.stands : goes ? goes.hands.high : 0} aside={hub.open} waits={goes ? goes.hands.shows : playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /></Greys><Picking /><Putting />{/snippet}
+{#snippet toast()}<Greys on={isGrey('side')}><Caption notes={loud} above={reading.open ? reading.hands.high : playback.whole ? playback.stands : listening.whole ? listening.stands : goes ? goes.hands.high : hub.open && screen.narrow} aside={hub.open && !screen.narrow} waits={goes ? goes.hands.shows : playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /></Greys><Picking /><Putting />{/snippet}
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
