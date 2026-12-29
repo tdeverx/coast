@@ -12,6 +12,7 @@ import { createLensMachine, lensRoom, lensShapes, type LensLayout, type LensMach
 import { resolveColor } from './liquid-glass/vendor/core/color';
 import type { Rgba, Shape } from './liquid-glass/vendor/protocol';
 import type { GlassSurfaceHandle, Rect } from './liquid-glass/vendor';
+import { carries, laid } from './carried';
 import { handSpeed } from './hand';
 import { pointed } from './pointed';
 import { reaches } from './reaches';
@@ -56,6 +57,8 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   const lieAt = (p: Point): Point => (upright() ? { x: p.y, y: p.x } : p);
   const stand = (shape: Shape): Shape => (upright() ? { ...shape, rect: lie(shape.rect), radii: [shape.radii[0], shape.radii[3], shape.radii[2], shape.radii[1]], ...(shape.give && { give: [shape.give[1], shape.give[0]] }) } : shape);
   let machine: LensMachine | undefined, layout: LensLayout | undefined, items: HTMLElement[] = [];
+  /** Where the words lie in the bar. */
+  let spot: Point = { x: 0, y: 0 };
   let room = $state.raw({ lensHeight: 0, overhang: 0, overhangY: 0 });
   let pointer: number | undefined, over: number | null = null, down = false, passed = -1;
   const guard = clickGuard(), highlight = useHighlight(), here = useTheme();
@@ -101,6 +104,9 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
       const shapes = lensShapes(frame, { bar: 'capsule', segment: null, restBar: layout.bar, selectionColor: chosenInk, selectionInks: upright() ? undefined : inksOf(own), lensTint: blend(own.map(({ glass }) => glass), lead), tabBar: true }).map(stand);
       // What lies on it, like snow, goes along when it grows or is pulled.
       reaches(node, shapes[0]!.rect, lie(layout.bar));
+      // And so does what is said in it.
+      const words = view?.();
+      if (words) carries(words, handle, shapes[0]!.rect, lie(layout.bar), spot);
       // The same steps as everything else: on is one, pointed at is one more, held is three. by hand: steps, see tokens/ink.css
       const steps = down && machine.dragging ? 3 : 1 + Number(over !== null && over === machine.selected);
       const chosen = blend(own.map(({ tint }) => tint(steps)), lead), pointed = resolveColor(tintOf(1, node)!, node);
@@ -171,10 +177,11 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
     const row = view?.();
     const up = upright();
     scrolls = !!row && (up ? row.scrollHeight / lists() > row.clientHeight + 1 : row.scrollWidth / lists() > row.clientWidth + 1);
-    const long = up ? node.offsetHeight : node.offsetWidth;
+    const long = up ? node.offsetHeight : node.offsetWidth, place = (item: HTMLElement) => lie(laid(row, rectIn(item, node)));
+    if (row) spot = { x: row.offsetLeft, y: row.offsetTop };
     layout = {
       bar: lie({ x: 0, y: 0, width: node.offsetWidth, height: node.offsetHeight }),
-      segments: items.map((item): Rect => (scrolls ? inSight(lie(rectIn(item, node)), long) : lie(rectIn(item, node)))),
+      segments: items.map((item): Rect => (scrolls ? inSight(place(item), long) : place(item))),
       disabled: items.map(off),
       dpr: devicePixelRatio || 1,
     };
