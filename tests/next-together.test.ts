@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Word, WordPlace } from '../src/lib/social/words';
 import type { ShelfItem } from '../src/lib/ui/shelves/types';
-import { activity, roundsOf, saidOn } from '../src/next/together/feed';
+import { roundsOf, saidOn, weekRow, weeksOf } from '../src/next/together/feed';
 import { about, talkId } from '../src/next/together/model';
 import { placeOf } from '../src/next/together/words';
 
@@ -49,7 +49,7 @@ test('activity can repeat a title for different friends without repeating an eve
   const event = (id: string) => ({
     ...film, captionActor: { username: id }, captionActivity: { id, dateKnown: true, occurredAt: '2026-12-04' },
   } as ShelfItem);
-  const rows = activity([event('River'), event('Sky'), event('Sky')], Date.parse('2026-12-05'));
-  expect(rows).toHaveLength(1);
-  expect(rows[0]).toMatchObject({ piece: { name: 'This week', items: [{ id: 'River' }, { id: 'Sky' }] } });
+  const now = Date.parse('2026-12-05'), weeks = weeksOf([event('River'), event('Sky'), event('Sky')], now);
+  expect(weeks).toHaveLength(1);
+  expect(weekRow(weeks[0]!, now)).toMatchObject({ piece: { name: 'This week', items: [{ id: 'River' }, { id: 'Sky' }] } });
 });

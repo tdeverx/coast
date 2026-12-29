@@ -25,7 +25,7 @@
   let { title, wide: lies = false, large = false, small = false, aside = false, caption, guide = false, known, here = false, still = false, slim, shows, place, picture, more, onopen, onpoint }: {
     title: Shown;
     /** A card about someone: their face, their words and the one thing to do with them. */
-    more?: Pick<ComponentProps<typeof Card>, 'badges' | 'corners' | 'nest' | 'action'>;
+    more?: Pick<ComponentProps<typeof Card>, 'badges' | 'corners' | 'nest' | 'action' | 'by'>;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
     /** One of a few worth stopping at: a large card, with its logo and what is always true of it. */
@@ -73,7 +73,7 @@
   // Each on its own: the answers for a whole page come in one, and a card nothing changed for is not made anew.
   const met = $derived(known?.social[title.id]), faces = $derived(facesOf(met)), score = $derived(known?.matches[title.id]);
   // What its menu changed since comes over what the row said.
-  const now = $derived<Facts>({ ...title.facts, ...changed.of(title.id), friends: faces, match: score, playing: mine.has('playing') && playing.on(work), party: party?.host, told: asks ? told.of(work) : undefined });
+  const now = $derived<Facts>({ ...title.facts, ...changed.of(title.id), friends: faces, friendly: met?.total, match: score, playing: mine.has('playing') && playing.on(work), party: party?.host, told: asks ? told.of(work) : undefined });
   /** What a large one has room for. */
   const hero = $derived(large && title.item ? heroOf(title.item) : undefined);
   const line = $derived(!large ? title.line : kind === 'collection' ? ['Collection', title.line].filter(Boolean).join(', ') : kind === 'episode' || kind === 'season' ? title.line : hero?.facts?.join(', ') || title.line);
@@ -127,6 +127,6 @@
       badges={small && !picking ? [] : [...badgesOf(now, mine.has('ends') ? minute() : undefined, places.coloured).filter(({ id }) => id !== 'watched' || !ticks || !it).map((badge) => ({ ...badge, large: badge.id === 'watched', menu: picking ? undefined : behind[badge.id], onclick: badge.id === 'join' && party && !picking ? () => void intoParty(party.id) : undefined })), ...(ticks && it ? [tick(it)] : []), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
       corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} {place} onclick={go}
       out={growing.is(me)} onrest={grows ? rest : undefined} onpoint={point} does={plain && !picking ? does : undefined} aloud={plain && showing?.film ? aloud : undefined} hushed={shows ? !shows.there || !!showing?.clear : own ? own.clear : undefined}
-      trailer={showing?.film && plain ? { ...showing.film, play: (shows ? shows.there && shows.open : rests) && !growing.covered && !showing.over, sound: growing.sound, onplay: showing.starts, onend: showing.ends, onfail: showing.fails } : undefined} {...(picking ? undefined : more)} />
+      trailer={showing?.film && plain ? { ...showing.film, play: (shows ? shows.there && shows.open : rests) && !growing.covered && !showing.over, sound: growing.sound, onplay: showing.starts, onend: showing.ends, onfail: showing.fails } : undefined} {...(picking ? undefined : more)} {...(!picking && more?.badges && { badges: more.badges.map((badge) => ({ menu: behind[badge.id as BadgeId], ...badge })) })} />
   {/snippet}
 {#if title.thing}<CatalogueMenu thing={title.thing} {onpick} children={card} />{:else}<TitleMenu {title} {now} {can} {onpick} children={card} />{/if}

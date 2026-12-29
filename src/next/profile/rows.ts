@@ -36,9 +36,9 @@ const cards = (key: string, name: string, items: ShelfItem[]): Spec => ({
   key, name, as: 'cards', cards: items.map(item => ({ title: shownOf(item, true) })),
 });
 
-/** A person's first favourite of each kind leads. The server already honoured their order and pins. */
-export function bestOf(items: ShelfItem[]): Spec[] {
-  const favourites = [...new Map(items.map(item => [item.id, item])).values()];
+/** A person's favourites of each kind lead, in the order they put them. What they are most into fills each row up, so nobody has to mark anything first. */
+export function bestOf(items: ShelfItem[], more: ShelfItem[] = []): Spec[] {
+  const favourites = [...new Map([...items, ...more].map(item => [item.id, item])).values()];
   const best = (key: string, name: string): Spec => ({
     key, name, as: 'best', titles: favourites.filter(item => item.kind === key).map(item => shownOf(item)),
   });

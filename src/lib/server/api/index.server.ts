@@ -30,7 +30,7 @@ import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
 import { profileAvatarChoices, providerProfileAvatar } from '#lib/core/profile/avatars.server.js';
 import { avatarRequestLimit, streamAvatar } from '#lib/core/profile/avatar-storage.server.js';
 import * as social from '#lib/social/service.server.js';
-import { activityFeed, workSocial,reactionSummary } from '#lib/social/queries.server.js';
+import { activityFeed, workFriends, workSocial,reactionSummary } from '#lib/social/queries.server.js';
 import { friendInsights, friendDiscovery } from '#lib/social/insights.server.js';
 import { requireVisible } from '#lib/social/privacy.server.js';
 import { previewProjection, approveProjection, reviewProjection } from '#lib/collection/projection.server.js';
@@ -251,6 +251,7 @@ export const handler: RequestHandler = async (event) => {
           return Response.json({items:ranked.flatMap(row=>{const item=cards.get(row.workId);return item?[{...item,captionSubtitle:`${row.friends} ${row.friends===1?'friend':'friends'}`}]:[];}),hasMore:false,next:null});
         }
         if(action==='reactions')return Response.json(await reactionSummary(uid,v.parse(v.picklist(['work','activity']),url.searchParams.get('targetKind')),(url.searchParams.get('ids')??'').split(',').filter(Boolean)));
+        if(action==='works'&&id&&path.length===3)return Response.json(await workFriends(uid,uuid(id),request.signal),{headers:{'Cache-Control':'private, no-store'}});
         if(action==='works'&&path.length===2)return Response.json(await workSocial(uid,(url.searchParams.get('ids')??'').split(',').filter(Boolean),request.signal));
         if(action==='recommendations')return Response.json(await social.recommendations(uid,page,url.searchParams.get('available')==='true'));
         if(action==='insights')return Response.json(url.searchParams.has('friendId')

@@ -22,6 +22,7 @@
   import { long, type BadgeId, type Facts } from '../badges';
   import type { Can } from './can';
   import Opens from './Opens.svelte';
+  import SeenBy from './SeenBy.svelte';
   import { Screen, type Asked } from './screen.svelte';
   import TitleAsk, { type Ask } from './TitleAsk.svelte';
   let { title, now, can, entry, onpick, ahead = false, children }: {
@@ -245,8 +246,7 @@
   {#snippet rated()}<Opens onopen={it.open} onclose={it.close} />{@render stars()}{/snippet}
   {#snippet taste()}<Opens onopen={it.open} onclose={it.close} /><Cell icon="sparkle" label="Matches your taste" value={`${now.match}%`} opens onclick={() => open('match')} />{@render stars()}{/snippet}
   {#snippet seenBy()}
-    {#each now.friends ?? [] as { name: friend, art } (friend)}<Cell {art} label={friend} />{/each}
-    {#if can.social}<Cell icon="user" label="Recommend to a friend" opens onclick={() => open('recommend')} />{/if}
+    {#if can.social}<SeenBy id={title.thing?.workId ?? title.id} kind={title.kind} faces={now.friends} /><Divider /><Cell icon="user" label="Recommend to a friend" opens onclick={() => open('recommend')} />{/if}
   {/snippet}
   {#snippet ahead()}<Opens onopen={it.open} onclose={it.close} />{@render plan()}{@render keeps()}{/snippet}
   {#snippet behindYou()}

@@ -1,24 +1,30 @@
 <!-- The same rows appear on Friends, on titles and on profiles. -->
 <script lang="ts">
-  import { Button, Empty, Rank, Section, Waiting } from 'coastal';
+  import { goto } from '$app/navigation';
+  import { Button, Empty, Kept, Rank, Section, Stub, Waiting } from 'coastal';
+  import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
   import { useHub } from '../hub/hub.svelte';
   import { and, faceOf, whenOf } from '../planning/planning.svelte';
   import Ticket from '../planning/Ticket.svelte';
   import { about, type EventCard, type Piece, type Topic } from './model';
+  import { facesOf } from '../titles';
   import Prompt from './Prompt.svelte';
   import Round from './Round.svelte';
   import Thought from './Thought.svelte';
   import Watching from './Watching.svelte';
   import { waitingFor } from './words';
-  let { piece, onnear }: { piece: Piece; onnear?: () => void } = $props();
+  let { piece, known, onnear }: { piece: Piece; /** Which friends were there. */ known?: Known; onnear?: () => void } = $props();
   const hub = useHub();
   const read = (title: Topic) => hub.talk({ view: 'comments', title });
 </script>
 
-{#snippet event({ title, who }: EventCard, wide?: boolean)}
-  <Title {title} {wide} caption still more={{
-    badges: [{ id: 'who', faces: who, label: and(who.map(one => one.name)) }], corners: { 'top-left': ['who'] },
+{#snippet event({ title, by, who }: EventCard)}
+  <!-- Shows lie down, like what is on. Whose card it is stands under it, so its faces are for when there were more. -->
+  {@const met = known?.social[title.id]}
+  {@const all = who ?? (met && met.total > 1 ? facesOf(met) : undefined)}
+  <Title {title} wide={title.kind === 'series' || title.kind === 'season' || title.kind === 'episode'} caption still more={{
+    by, badges: all ? [{ id: 'friends', faces: all, of: who ? undefined : met?.total, label: and(all.map(one => one.name)) }] : [], corners: { 'top-left': ['friends'] },
   }} />
 {/snippet}
 {#snippet plan()}<Button icon="calendar" label="Plan a night" onclick={() => hub.planning.begin()} />{/snippet}
@@ -41,8 +47,9 @@
 {:else if piece.as === 'events'}
   <Section title={piece.name} steps {onnear}>
     {#each piece.items as one (one.id)}
-      {#if one.rank}<Rank place={one.rank} art={one.title.wide || one.title.tall}>{@render event(one)}</Rank>
-      {:else}{@render event(one, piece.wide)}{/if}
+      {@const first = one.rank ? { place: one.rank } : one.day}
+      {#if first}<Rank {...first} art={one.title.wide || one.title.tall}>{@render event(one)}</Rank>
+      {:else}{@render event(one)}{/if}
     {/each}
   </Section>
 {:else if piece.as === 'nights'}
@@ -52,8 +59,14 @@
         faces={[night.host, ...night.asked.filter(one => one.answer !== 'no')].map(faceOf)} onclick={() => hub.plan(`party:${night.id}`)} />
     {/each}
   </Section>
+{:else if piece.as === 'been'}
+  <Section title={piece.name} steps {onnear}>
+    {#each piece.nights as { key, title, day = '', hour, faces } (key)}<Stub {day} line={hour} {faces} art={title.wide} onclick={() => void goto(title.href)}><Title {title} wide caption="inside" still /></Stub>{/each}
+  </Section>
+{:else if piece.as === 'keeps'}
+  <Section title={piece.name} steps {onnear}>{#each piece.keeps as keep (keep.name)}<Kept {...keep} />{/each}</Section>
 {:else if piece.as === 'prompt'}
-  <Prompt item={piece.item} friend={piece.with} />
+  <Prompt ask={piece.ask} />
 {:else if piece.as === 'empty'}
   <Empty icon="friends" title="No friends yet" line="Find someone to watch with."><Button icon="friends" label="Find friends" onclick={() => hub.meet()} /></Empty>
 {:else if piece.again}

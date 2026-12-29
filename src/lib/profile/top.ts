@@ -3,6 +3,8 @@ import type { ShelfItem } from '#lib/ui/shelves/types.js';
 /** Dates belong to the release. Artwork and menu state belong to the reader. */
 export type ProfileRows = {
   upcoming: { item: ShelfItem; date: string }[];
+  /** What they are most into, the first of each kind first. It goes by their stars and by what they came back to. */
+  best: ShelfItem[];
   both: ShelfItem[];
   apart: ShelfItem[];
   fresh: ShelfItem[];

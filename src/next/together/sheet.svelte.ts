@@ -4,7 +4,8 @@ import type { WordCards } from '#lib/social/words.js';
 import { api } from '#lib/ui/client.js';
 import { useHub } from '../hub/hub.svelte';
 import type { Fill, Spec } from '../page/sheet';
-import { activity, homeRows, saidOn } from './feed';
+import { homeRows, pastRows, saidOn, weeksOf } from './feed';
+import { nightsOf } from './moments';
 import { together, type Feed } from './model';
 
 /** Friends is a way of Home with no hero. Activity and conversations each have their own end. */
@@ -37,7 +38,7 @@ export const friends: Fill = hands => {
       const [top, lines, did] = await Promise.all([
         first && get<Highlights>('social/highlights'),
         more && get<WordCards>(`social/words?view=friends&page=${first ? 1 : words.length + 1}`),
-        (first || next) && get<Feed>(`social/feed?${new URLSearchParams({ audience: 'friends', ...next || {} })}`),
+        (first || next) && get<Feed>(`social/feed?${new URLSearchParams({ audience: 'friends', shows: 'true', ...next || {} })}`),
       ]);
       if (signal.aborted) return;
       if (top) highlights = top;
@@ -63,8 +64,8 @@ export const friends: Fill = hands => {
     untrack(() => void read(true));
     return () => reading?.abort();
   });
-  const older = $derived(activity(events.flatMap(page => page.items), now));
-  const react = $derived(events[0]?.items.find(item => item.captionActivity && item.captionActor));
+  const weeks = $derived(weeksOf(events.flatMap(page => page.items), now));
+  const shows = $derived(Object.assign({}, ...events.map(page => page.shows)));
   const said = $derived(saidOn(words));
   function again() {
     failed = false;
@@ -76,11 +77,14 @@ export const friends: Fill = hands => {
     if (!user || !hands.social) return [];
     const me = { name: user.username, art: user.settings.profile?.avatar ?? undefined };
     const plan = hub.planning.can;
-    const first = highlights ? homeRows(said, highlights, hub.friends.all, me, plan ? hub.planning.parties : [], plan, hub.may().parties) : [];
-    if (failed || !hub.friends.ready && hub.friends.failed) return [...first, ...older, together('retry', { as: 'more', again })];
-    if (!highlights) return [together('loading', { as: 'more' })];
-    if (react) first.push(together('react', { as: 'prompt', item: react }));
-    return [...first, ...older];
+    const { all } = hub.friends;
+    const around = { friends: all, shows, plan }, told = new Set<string>();
+    const lately = weeks[0]?.items.slice(0, events[0]?.items.length) ?? [];
+    const top = highlights && homeRows(said, highlights, all, me, plan ? hub.planning.parties : [], hub.may().parties, around, told, lately);
+    const past = top ? pastRows(weeks, !!events.at(-1)?.hasMore, now, around, told, nightsOf(highlights!, around, now), top.rounds) : [];
+    if (failed || !hub.friends.ready && hub.friends.failed) return [...top?.rows ?? [], ...past, together('retry', { as: 'more', again })];
+    if (!top) return [together('loading', { as: 'more' })];
+    return [...top.rows, ...past];
   });
   return { name: 'Friends', get rows() { return rows; }, onend: () => void read() };
 };

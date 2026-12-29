@@ -18,6 +18,7 @@
   import { readingSays, roundSays } from './catalogue-shape';
   import CatalogueAsk, { type Wonder } from './CatalogueAsk.svelte';
   import Opens from './Opens.svelte';
+  import SeenBy from './SeenBy.svelte';
   import { wordsOf } from './said';
   let { thing, entry, onpick, children }: {
     thing: Thing;
@@ -214,5 +215,6 @@
   {:else}{@render all()}{/if}
 {/snippet}
 
-{@render children(can.use ? menu : undefined, can.use && kind !== 'volume' && thing.workId ? { rating: rated, saved: kept, page: far, trophies: far, nearly: far, playing: far, repeat: far, unheard: far } : {}, undefined, undefined, it)}
+{#snippet seenBy()}{#if thing.workId}<SeenBy id={thing.workId} {kind} />{/if}{#if can.recommend}<Divider /><Cell icon="user" label="Recommend to a friend" opens onclick={() => open('recommend')} />{/if}{/snippet}
+{@render children(can.use ? menu : undefined, can.use && kind !== 'volume' && thing.workId ? { rating: rated, saved: kept, friends: seenBy, page: far, trophies: far, nearly: far, playing: far, repeat: far, unheard: far } : {}, undefined, undefined, it)}
 {#if ask}<CatalogueAsk {it} {ask} onclose={() => { ask = undefined; }} />{/if}

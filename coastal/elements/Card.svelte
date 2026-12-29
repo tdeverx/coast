@@ -21,6 +21,7 @@
   import { closer, corners as all, placed, poles, raised, type CardBadge, type Corner, type Corners } from './card';
   import Icon, { type IconName } from './Icon.svelte';
   import Heads from './Heads.svelte';
+  import type { By } from './note';
   import Plane from '../materials/Plane.svelte';
   import Look from './Look.svelte';
   import Media from './Media.svelte';
@@ -34,7 +35,7 @@
   import type { Part } from './crop';
   import Changing from './Changing.svelte';
   import Named from './Named.svelte';
-  let { name, art, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, across = false, nest, aloud, trailer, hushed, badges = [], corners = {}, slim = false, action, menu, place = 'page', kind, picked, aside: told = false, same, as, href, onclick, onpoint, onrest, out = false }: {
+  let { name, art, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, by, leads, does, across = false, nest, aloud, trailer, hushed, badges = [], corners = {}, slim = false, action, menu, place = 'page', kind, picked, aside: told = false, same, as, href, onclick, onpoint, onrest, out = false }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     /** Its picture, or several to try in turn, see `Media`. */
@@ -53,6 +54,8 @@
     caption?: boolean | 'inside';
     /** One line under the name, like which episode. Only with `caption`. */
     line?: string;
+    /** Whose doing this card is about, on a line under that. Their name leads to them, the rest of the card to the title. Only with the name under it. */
+    by?: By;
     /** What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. */
     leads?: { icon: IconName; label: string };
     /** A `large` one takes the whole width of what it stands in, at the page's usual distance from its sides: the feature row as a card. For one thing a `Section` is about, with `list="whole"`. */
@@ -205,10 +208,10 @@
   {@const short = drops(it, where)}
   {@const press = it.menu ? () => show(where) : it.onclick}
   {#if it.faces?.length}
-    {@const many = it.faces.length > 2}
+    {@const many = (it.of ?? it.faces.length) > 2}
     <Surface material="clear" shape="round" size="small" nest="tight" fit label={press && it.label} hint={it.label} tells={{ opens: it.menu ? 'menu' : undefined, open: it.menu ? doors[where].open : undefined }} onclick={press}>
       <Heads faces={it.faces.slice(0, many ? 1 : 2)} />
-      {#if many}<span class="count"><Text role="small" counts>+{it.faces.length - 1}</Text></span>{/if}
+      {#if many}<span class="count"><Text role="small" counts>+{(it.of ?? it.faces.length) - 1}</Text></span>{/if}
     </Surface>
   {:else if it.sign}
     <Surface material="clear" shape={short ? 'circle' : 'round'} size="small" fit={!short} leads label={press && it.label} hint={it.label} tells={{ opens: it.menu ? 'menu' : undefined, open: it.menu ? doors[where].open : undefined }} onclick={press}>
@@ -263,7 +266,7 @@
 {:else}
 <div class="card" class:small={size === 'small' && place === 'page'} class:spans class:large class:alone={size === 'alone'}>
   {#if menu}<Options label={name} {menu} onopen={ask}>{@render picture()}</Options>{:else}{@render picture()}{/if}
-  {#if caption && caption !== 'inside'}<Named as="p" {name} {line} under center={shape === 'circle'} />{/if}
+  {#if caption && caption !== 'inside'}<Named as="p" {name} {line} {by} under center={shape === 'circle'} />{/if}
 </div>
 {/if}
 
