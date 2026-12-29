@@ -1,5 +1,6 @@
-// What comes round by itself: once a day what happened Backstage, for whoever runs the server, and once a week the new episodes of the shows someone watches.
+// What comes round by itself: once a day what happened Backstage, for whoever runs the server, once a week the new episodes of the shows someone watches, and what may be removed now that it is watched.
 import { sql } from 'drizzle-orm';
+import { tellRemovals } from '#lib/providers/seerr/removals.server.js';
 import { endBusy } from '#lib/social/status.server.js';
 import { getDb } from '../db';
 import { causeOpenSql, notificationJobSql, notifyMany } from './index';
@@ -69,4 +70,5 @@ export async function noticeRounds(now = new Date()) {
   looked = now.getTime();
   await backstageDay(now);
   await newThisWeek(now);
+  await tellRemovals();
 }

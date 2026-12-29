@@ -43,6 +43,8 @@ import { readerOf } from './reader.server';
 import { createRequestPlaybackCheck, requestPlaybackCandidates } from './playback-readiness.server';
 
 const uuid = v.pipe(v.string(), v.uuid());
+/** Still in the way of asking again. What admins were told may be removed isn't: whether it is still there, Seerr knows. */
+const stands = sql`(${mediaRequests.state} in ('pending','approved','processing') or ${mediaRequests.state} = 'available' and ${mediaRequests.removeToldAt} is null)`;
 const requestTimestamp = v.pipe(v.string(), v.isoTimestamp(), v.check(value => Number.isFinite(Date.parse(value))));
 type RequestState = typeof mediaRequests.$inferSelect.state;
 
@@ -140,7 +142,7 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
             and(
               eq(mediaRequests.mediaId, mediaId),
               eq(mediaRequests.instanceId, instance.id),
-              sql`${mediaRequests.state} in ('pending','approved','processing','available')`
+              stands
             )
           ),
         homeQuotaRemaining?.(kind),
@@ -319,6 +321,8 @@ export async function requestMedia(userId: string, input: unknown) {
       addToWatchlist: v.optional(v.boolean(), true),
       // It leaves a little later, so whoever asked can still take it back or change it before anyone sees it.
       undo: v.optional(v.boolean(), false),
+      // Admins hear of it once everyone who asked for it has watched it.
+      removeWatched: v.optional(v.boolean(), false),
     }),
     input
   );
@@ -337,7 +341,7 @@ export async function requestMedia(userId: string, input: unknown) {
           eq(mediaRequests.mediaId, data.mediaId),
           eq(mediaRequests.instanceId, data.instanceId),
           eq(mediaRequests.is4k, data.is4k),
-          sql`${mediaRequests.state} in ('pending','approved','processing','available')`
+          stands
         )
       );
     return existing.find(matchesSelection);
@@ -384,7 +388,7 @@ export async function requestMedia(userId: string, input: unknown) {
           eq(mediaRequests.instanceId, data.instanceId),
           eq(mediaRequests.serverId, serverId),
           eq(mediaRequests.is4k, data.is4k),
-          sql`${mediaRequests.state} in ('pending','approved','processing','available')`
+          stands
         )
       );
     const remote = (destination.existing?.requests || []).filter(r => requestClaimsQuality(r,data.is4k));
@@ -430,6 +434,7 @@ export async function requestMedia(userId: string, input: unknown) {
         is4k: data.is4k,
         seasons: remaining,
         serverId,
+        removeWatched: data.removeWatched,
         state: 'pending',
       })
       .returning();

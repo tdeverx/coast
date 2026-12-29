@@ -85,16 +85,16 @@ export class Requests {
   #forget() { this.#titles = {}; }
 
   /** Asks for it. With `items` for each of those titles, as many as can be. Says whether anything was. */
-  send = async (about: RequestAbout, { server, sharp, seasons }: Wish, more: { items?: string[]; follow?: FollowMode } = {}) => {
+  send = async (about: RequestAbout, { server, sharp, seasons }: Wish, more: { items?: string[]; follow?: FollowMode; /** Admins hear of it once it is watched. */ leaves?: boolean } = {}) => {
     const { item, collection } = about, all = more.items ?? (item.kind === 'show' && !seasons.length ? [] : [item.id]), ids: string[] = [], kept: string[] = [], later = this.passes !== item.id;
     let cause: unknown;
     for (const mediaId of all) try {
-      const { id } = await change<{ id: string }>('requests', { mediaId, instanceId: server, is4k: sharp, seasons, undo: true, watchlist: later });
+      const { id } = await change<{ id: string }>('requests', { mediaId, instanceId: server, is4k: sharp, seasons, undo: true, watchlist: later, removeWatched: more.leaves });
       ids.push(id); changed.set(mediaId, { request: 'asked' });
       if (later && !(mediaId === item.id ? item : collection?.items.find((one) => one.id === mediaId))?.watchlist) kept.push(mediaId);
     } catch (refused) { cause = refused; }
     if (all.length && !ids.length) { told.failed('Your request', cause); return false; }
-    try { if (more.follow) await api('requests/follow', { mediaId: item.id, on: true, mode: more.follow, instanceId: server, is4k: sharp, watchlist: later }); }
+    try { if (more.follow) await api('requests/follow', { mediaId: item.id, on: true, mode: more.follow, instanceId: server, is4k: sharp, watchlist: later, removeWatched: more.leaves }); }
     catch (refused) { told.failed('Asking for new seasons', refused); if (!ids.length) return false; }
     clearTimeout(this.#timer); this.passes = undefined;
     this.fresh = { ids, ends: ids.length ? back() : undefined, kept, follows: more.follow ? item.id : undefined };

@@ -162,7 +162,7 @@ run('a show asked for from now on asks for a season that is new, once, and never
   // A season that is announced already is new too, so the first look comes right away, and the next one a day later.
   await askNewSeasons(ann.user.id, seerr.id, options, take);
   await askNewSeasons(ann.user.id, seerr.id, options, take);
-  expect(asked).toEqual([{ mediaId: show, instanceId: seerr.id, is4k: false, seasons: [4], addToWatchlist: false }]);
+  expect(asked).toEqual([{ mediaId: show, instanceId: seerr.id, is4k: false, seasons: [4], addToWatchlist: false, removeWatched: false }]);
   expect(await followShow(ann.user.id, { mediaId: show, on: false })).toEqual({ follows: false });
 });
 

@@ -69,7 +69,7 @@ const low = (text: string) => (/^(Just|Today|Yesterday)/.test(text) ? text.charA
 export const everyone = (first: string, also: readonly RequestPerson[] = []) => (!also.length ? first : also.length === 1 ? `${first} and ${also[0]!.name}` : `${first} and ${also.length} others`);
 /** How a show asks by itself. */
 export const followed: Record<FollowMode, { title: string; line: string }> = {
-  new: { title: 'Only new seasons', line: 'Each new one asks for itself' }, auto: { title: 'Automatic', line: 'The next season, when you’re nearly there' },
+  new: { title: 'Only new seasons', line: 'Each new one asks for itself' }, auto: { title: 'Automatic request', line: 'The next season, when you’re nearly there' },
 };
 
 /** Your own, by what can be done about them. What was just asked for stands on top. */

@@ -55,9 +55,13 @@ Your own request can be bumped until it is being downloaded, for the first time 
 ### Shows that ask by themselves
 
 - **Only new seasons** asks for nothing that is out already. Every season after the last one that is out asks for itself once Seerr has it. **All of it** also asks for everything there is.
-- **Automatic** asks for one season at a time: the first, or the one you are at, and the next once three episodes or fewer are left. Coast looks every minute, and only asks Seerr when a season is needed. Without quota it tries again every hour, and a season Seerr doesn't have yet is looked for once a day. A season you took back isn't asked for again.
+- **Automatic request** asks for one season at a time: the first, or the one you are at, and the next once three episodes or fewer are left. Coast looks every minute, and only asks Seerr when a season is needed. Without quota it tries again every hour, and a season Seerr doesn't have yet is looked for once a day. A season you took back isn't asked for again.
 
-Both go through the same queue, quota and automations as any other request. A show has one of them at a time, listed under Asks by itself in Your requests, where Stop ends it. The page with the seasons has a switch for each, next to any seasons picked there: one goes off as the other goes on, and Automatic brings the season it begins with. Requests that were made stay.
+Both go through the same queue, quota and automations as any other request. A show has one of them at a time, listed under Asks by itself in Your requests, where Stop ends it. The page with the seasons has a switch for each, next to any seasons picked there: one goes off as the other goes on, and Automatic request brings the season it begins with. Requests that were made stay.
+
+### Automatic removal
+
+Whoever asks can say that a title may go once it is watched, for the seasons they pick and for the ones that ask by themselves. It is off until someone turns it on. Coast never removes anything itself: once everyone who asked for it has watched it, admins who answer requests get one note that it can be removed, looked at every quarter of an hour. What someone had seen before they asked doesn't count, a season has to be watched in full with every episode out, and it waits while anybody else is in the middle of it, until they haven't gone on for 14 days.
 
 ### A quota people earn
 

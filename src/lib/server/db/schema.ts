@@ -1210,6 +1210,9 @@ export const mediaRequests = pgTable(
     joined: boolean('joined').notNull().default(false),
     // When its person last bumped it.
     bumpedAt: timestamp('bumped_at', { withTimezone: true }),
+    // It may go once it is watched, and when admins were told so.
+    removeWatched: boolean('remove_watched').notNull().default(false),
+    removeToldAt: timestamp('remove_told_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1232,6 +1235,8 @@ export const requestFollows = pgTable(
     afterSeason: integer('after_season'),
     // For `auto`: the season that was last looked for.
     lookedFor: integer('looked_for'),
+    // What it asks for may go once it is watched.
+    removeWatched: boolean('remove_watched').notNull().default(false),
     checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),
   },

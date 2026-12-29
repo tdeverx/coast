@@ -50,7 +50,7 @@ test('your list goes by what can be done, with what was just asked for on top', 
 test('how much there is to ask for goes by what is there already', () => {
   const seasons = [1, 2, 3].map((number) => ({ number, episodes: 8 })), server = home([season(1, { available: true }), season(2), season(3)]);
   expect(answersOf(about({ seasons }), server, false).map(({ id, title, line, seasons }) => [id, title, line, seasons])).toEqual([
-    ['auto', 'Automatic', 'The next season, when you’re nearly there', []], ['all', 'All I don’t have', 'Seasons 2 and 3, and every new one', [2, 3]],
+    ['auto', 'Automatic request', 'The next season, when you’re nearly there', []], ['all', 'All I don’t have', 'Seasons 2 and 3, and every new one', [2, 3]],
     ['new', 'Only new seasons', 'From season 4 on, each asks for itself', []],
   ]);
   // What is on already is not offered again, and Automatic begins with the season someone needs.
@@ -58,7 +58,7 @@ test('how much there is to ask for goes by what is there already', () => {
   expect(answersOf(about({ seasons, follows: 'auto' }), home([season(1, { available: true })]), false).map(({ id }) => id)).toEqual(['new']);
   // One season is all of it as well.
   expect(answersOf(about({ seasons: seasons.slice(0, 1), needs: 1 }), home([season(1)]), false).map(({ title, line }) => [title, line])).toEqual([
-    ['Automatic', 'Season 1 now, the next when you’re nearly there'], ['All of it', 'Season 1, and every new one'], ['Only new seasons', 'From season 2 on, each asks for itself']]);
+    ['Automatic request', 'Season 1 now, the next when you’re nearly there'], ['All of it', 'Season 1, and every new one'], ['Only new seasons', 'From season 2 on, each asks for itself']]);
   // All of it is every new season too, and says nothing of that when it asks for those already. Each has the picture of what it asks for.
   const all = home([season(1), season(2), season(3)]), pictured = (more = {}) => answersOf(about({ seasons, needs: 1, ...more }), all, false).map(({ id, art, follow }) => [id, art, follow]);
   expect(pictured()).toEqual([['auto', 1, 'auto'], ['all', undefined, 'new'], ['new', 3, 'new']]);
