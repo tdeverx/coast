@@ -1,5 +1,13 @@
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 
+/** Dates belong to the release. Artwork and menu state belong to the reader. */
+export type ProfileRows = {
+  upcoming: { item: ShelfItem; date: string }[];
+  both: ShelfItem[];
+  apart: ShelfItem[];
+  fresh: ShelfItem[];
+};
+
 export const backgrounds = ['picture', 'wall', 'glow'] as const;
 export type ProfileLook = {
   as: typeof backgrounds[number];

@@ -56,10 +56,11 @@ export async function itemTasteResponse({ uid, url, request }: ApiContext, mode:
 
 export async function handleProfile(context: ApiContext): Promise<Response | undefined> {
  const { uid, subjectId, path, method, url, body } = context;
- if (path[0] === 'profile' && path[1] === 'top' && path.length === 2 && method === 'GET') {
-   const { profileTop } = await import('#lib/profile/top.server.js');
-   const top = await profileTop(uid, url.searchParams.get('username') ?? '', context.request.signal);
-   return Response.json(top, { headers: { 'Cache-Control': 'private, no-store' } });
+ if (path[0] === 'profile' && (path[1] === 'top' || path[1] === 'rows') && path.length === 2 && method === 'GET') {
+   const read = path[1] === 'top' ? (await import('#lib/profile/top.server.js')).profileTop
+     : (await import('#lib/profile/rows.server.js')).profileRows;
+   const data = await read(uid, url.searchParams.get('username') ?? '', context.request.signal);
+   return Response.json(data, { headers: { 'Cache-Control': 'private, no-store' } });
  }
  let result: unknown;
  if(path[0]==='profile' && path[1]==='taste-signals' && path.length===2 && method==='GET') {

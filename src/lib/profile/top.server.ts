@@ -11,13 +11,18 @@ import { AppError } from '#lib/server/security/errors.js';
 import { favouriteOrder, selectedBackground, sharedPicture } from './appearance.server';
 import { firstLook, type ProfileTop } from './top';
 
+/** Both reads resolve the owner in the signed-in account's Social scope. */
+export async function profileFor(viewer: string, username: string) {
+  const config = await requireFeature(viewer, 'social');
+  if (config.homeOwnerId) throw new AppError(404, 'Profile not found.');
+  const owner = await profileUser(username, viewer);
+  return { config, owner };
+}
+
 /** Keep one fixed picture. Changing activity never chooses a different title for this page. */
 export function profileTop(viewer: string, username: string, signal?: AbortSignal): Promise<ProfileTop> {
   return withReadCancellation(signal, async (): Promise<ProfileTop> => {
-    const config = await requireFeature(viewer, 'social');
-    const missing = () => new AppError(404, 'Profile not found.');
-    if (config.homeOwnerId) throw missing();
-    const owner = await profileUser(username, viewer);
+    const { config, owner } = await profileFor(viewer, username);
     const mine = owner.id === viewer;
     const profile = owner.settings.profile ?? {};
     const look = profile.top ?? firstLook;
@@ -36,7 +41,7 @@ export function profileTop(viewer: string, username: string, signal?: AbortSigna
       from users u left join friendships f on f.state = 'accepted'
         and f.user_a = least(u.id, ${viewer}::uuid) and f.user_b = greatest(u.id, ${viewer}::uuid)
       where u.id = ${owner.id} and coast_feature_enabled(u.id, 'social')`);
-    if (!access || !access.visible && !access.friend) throw missing();
+    if (!access || !access.visible && !access.friend) throw new AppError(404, 'Profile not found.');
     const since = look.since && access.since ? new Date(access.since).toISOString() : undefined;
     if (!access.visible) return { username: owner.username, closed: true, since };
 

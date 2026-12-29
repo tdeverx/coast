@@ -65,6 +65,7 @@ export const styleFiles = [
   'src/lib/core/profile/service.server.ts',
   'src/lib/profile/appearance.server.ts',
   'src/lib/profile/top.server.ts',
+  'src/lib/profile/rows.server.ts',
   'src/lib/profile/top.ts',
   'src/lib/server/api/profile.server.ts',
   'src/lib/server/queries/profile.ts',

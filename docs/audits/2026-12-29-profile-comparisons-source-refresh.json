@@ -1,0 +1,27 @@
+{
+  "epoch": "profile-comparisons-2026-12-29",
+  "baseline": "25a458b0b091c16185aec3a92865d541d4905afb",
+  "blanketAcceptance": false,
+  "review": [
+    "Read only the viewer's own title presentations, with the existing collection, category, details and comparison rules applied to the owner's selections. Never expose a friend list through profile rows.",
+    "Check accepted and unrelated users, hidden ratings, hidden favourites, private profiles and a previously completed title against PostgreSQL 19. Use the same neutral rating for taste and disagreement."
+  ],
+  "files": {
+    "scripts/source-style.ts": {
+      "previous": "202085d4b16a1c6c6e81b7b4d9ef38c0a88bb519a5a6acb16a621e33f70d14ca",
+      "current": "a112ac8b7b77daeb28959b7f52acbfec9b8e4a7fb61938eb200f05082d06ce67"
+    },
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "9ced6e623b03e4094240da079cc5095794e55cbe071e5be2213524544c9accb0",
+      "current": "ff9e4099c759ce333adf3f4236d6caf132f73fc9b4fdd5652558d53b2f109727"
+    },
+    "src/lib/social/taste-rating-model.ts": {
+      "previous": "c178dfc50c81f914a79e52313a16418bef1958b08463156bb57484ceac620752",
+      "current": "195180b199a64da3d182040605d25f0bc980ec3969d13e12f96054e5489ad8ef"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "f009c908b150e6a5cfe0f9df3b63804644cb5623eaa17051a2dff97cf11d446b",
+      "current": "1a16d3b87ffe32bd36ed7d566acfa3aa552cb99930e5c2f7b4f2146c7fd272e4"
+    }
+  }
+}
