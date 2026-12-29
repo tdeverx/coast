@@ -5,6 +5,8 @@ import { mediaViews, permittedMediaSources } from '#lib/server/queries/media.js'
 import { artworkCopies, copyKey, pickedArtwork } from '#lib/server/storage/artwork-copies.server.js';
 import { streamArtwork, versionedArtwork } from '#lib/providers/artwork.server.js';
 import { streamTmdbArtwork, tmdbCopyKey } from '#lib/providers/tmdb/artwork.server.js';
+import { comicCopyKey, streamComicCover } from '#lib/providers/comic-vine/artwork.server.js';
+import { comicCoverSource } from '#lib/reading/cover.js';
 import { logoCropVariant } from '#lib/providers/logo-crop.server.js';
 import { sizedArtwork } from './artwork-sizes';
 
@@ -19,6 +21,8 @@ export function artworkSource(address: string): Source | undefined {
   const tmdb = /^\/api\/v1\/artwork\/tmdb\/([^/]+)\/([^/]+)$/.exec(url.pathname);
   const request = (to: string, signal: AbortSignal) => new Request(new URL(to, here), { signal });
   if (tmdb) return { key: tmdbCopyKey(`/${tmdb[1]}/${tmdb[2]}`, url.searchParams.get('variant') === logoCropVariant), load: (_account, to, signal) => streamTmdbArtwork(tmdb[1], tmdb[2], request(to, signal)) };
+  const comic = /^\/api\/v1\/artwork\/comic-vine\/(.+)$/.exec(url.pathname)?.[1], cover = comic && comicCoverSource(comic);
+  if (cover) return { key: comicCopyKey(cover), load: (_account, to, signal) => streamComicCover(comic, request(to, signal)) };
   const item = /^\/api\/v1\/artwork\/([0-9a-f-]{36})\/([-\w]+)\/([A-Za-z]+)$/.exec(url.pathname), tag = url.searchParams.get('tag');
   // Without a version the same address may come to mean another picture.
   if (!item || !tag) return;

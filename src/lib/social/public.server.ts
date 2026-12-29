@@ -3,12 +3,13 @@ import {rankSearch, searchWords, normalizeSearch} from '#lib/search.js';
 import {getSql} from '#lib/server/db/index.js';
 import {type CoastConfig} from '#lib/server/config.js';
 import {AppError} from '#lib/server/security/errors.js';
+import {comicCoverSource} from '#lib/reading/cover.js';
 import type {MediaView} from '#lib/ui/types.js';
 import {tmdbArtworkUrl} from '#lib/providers/tmdb/artwork.server.js';
 export function isPublicReadPath(path:string,access:CoastConfig['siteAccess']) {
  if(access==='private')return false;
  // Profile reads keep their own audience checks; only their safe image dependencies are public.
- const profile=/^\/profile\/[^/]+$/.test(path)||/^\/api\/v1\/profile\/(activity|section)$/.test(path)||/^\/api\/v1\/profile\/avatar\/[0-9a-f-]{36}\/[0-9a-f]{64}$/.test(path)||/^\/api\/v1\/artwork\/tmdb\/(w342|w780|w1280|original)\/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/.test(path);
+ const profile=/^\/profile\/[^/]+$/.test(path)||/^\/api\/v1\/profile\/(activity|section)$/.test(path)||/^\/api\/v1\/profile\/avatar\/[0-9a-f-]{36}\/[0-9a-f]{64}$/.test(path)||/^\/api\/v1\/artwork\/tmdb\/(w342|w780|w1280|original)\/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/.test(path)||!!comicCoverSource(/^\/api\/v1\/artwork\/comic-vine\/(.+)$/.exec(path)?.[1]??'');
  if(access==='public-profiles')return profile||path==='/api/v1/artwork/game-logo';
  return profile||path==='/api/v1/artwork/game-logo'||path==='/'||path==='/discover'||/^\/api\/v1\/discover(?:\/(feed|row|recommendations|browse))?$/.test(path)||path==='/search'||/^\/media\/[0-9a-f-]{36}$/.test(path)||/^\/music\/work\/[0-9a-f-]{36}$/.test(path)||/^\/games\/[0-9a-f-]{36}$/.test(path);
 }
