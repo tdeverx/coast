@@ -1,7 +1,7 @@
 <!-- The hub itself: who you are, what is going on, your friends, and Activity and Settings in its place. Goes in the hub layer. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { Button, Cell, Cells, Empty, Rows, Side, Stack, Switcher, Timeline, screen, type Person, type SidePage } from 'coastal';
+  import { Button, Cell, Cells, Empty, Side, Swap, Switcher, Timeline, screen, type Person, type SidePage } from 'coastal';
   import { profilePath } from '#lib/profile/url.js';
   import { chooseStatus, userStatus } from '#lib/social/status.svelte.js';
   import type { StatusPreference } from '#lib/social/status.js';
@@ -14,18 +14,29 @@
   import { pageOf } from './pages';
   import { statuses } from './statuses';
   import type { Switching } from '../switching/switching.svelte';
-  let { hub, you, switching, over }: {
+  import Hello from '../welcome/Hello.svelte';
+  import type { Welcome } from '../welcome/welcome.svelte';
+  import Main from './Main.svelte';
+  let { hub, you, switching, welcome, over }: {
     hub: Hub;
     /** Whoever looks. */
     you: Person;
     /** Who else is in the home, when there is one. */
     switching?: Switching;
+    /** What it opens with after they were away. */
+    welcome: Welcome;
     /** What a `Caption` stands on where the hub is over the page. */
     over?: Snippet;
   } = $props();
   const may = $derived(hub.may()), told = $derived(hub.told());
   /** Whose profile it is. Without the social part there are none. */
   const own = $derived(may.social ? hub.user()?.username : undefined);
+  let side: Side | undefined = $state();
+  /** It is on its own rows, or on the greeting that stands in their place. */
+  const main = $derived(hub.open && !hub.place && !hub.beside && !hub.who), greets = $derived(main && welcome.greets);
+  /** Nothing of it is made before someone opens it. */
+  let opened = $state(false);
+  $effect(() => { if (hub.open) { opened = true; welcome.look(); } });
   let feed: Timeline | undefined = $state(), ahead: number | undefined = $state();
   /** What is set up on the page stays in use beside it, where there is room for both. */
   const beside = $derived(hub.open && !hub.place ? hub.beside : undefined), stays = $derived((hub.place === 'list' || !!hub.beside) && !screen.narrow);
@@ -62,8 +73,10 @@
 {/snippet}
 
 {#snippet finds()}<PlanTop planning={hub.planning} />{/snippet}
-<Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={hub.open && hub.place === 'planning' && hub.at.at(-1) === 'what' ? finds : screen.narrow ? beside?.preview : undefined} {deeper} {over} back={beside?.further?.back ?? (deeper || (hub.open && hub.place === 'party') ? hub.out : hub.return)} footed={hub.place === 'planning' || (!!hub.feed && ahead !== undefined)}>
-  {#snippet foot()}{#if hub.place === 'planning'}<PlanFoot {hub} />{:else}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/if}{/snippet}
+<Side bind:this={side} label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={hub.open && hub.place === 'planning' && hub.at.at(-1) === 'what' ? finds : screen.narrow ? beside?.preview : undefined} {deeper} {over} back={beside?.further?.back ?? (deeper || (hub.open && hub.place) ? hub.out : hub.return)} started={main && !welcome.greets} footed={greets || hub.place === 'planning' || (!!hub.feed && ahead !== undefined)}>
+  {#snippet foot()}{#if greets}<Button label="Skip" onclick={welcome.skip} />{:else if hub.place === 'planning'}<PlanFoot {hub} />{:else}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/if}{/snippet}
+  <!-- The server answers this address, not the app, so the browser has to ask for it. -->
+  {#snippet start()}<Button label="Classic Coast" onclick={() => location.assign('/classic')} />{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}
     <Switcher as="fan" {people} bind:value={() => switching?.value(you) ?? you.id, (id) => switching?.to(id)} bind:open={hub.who} unlock={async (id, pin) => !!switching && switching.unlock(id, pin)} statuses={may.social ? statuses : undefined} bind:status={() => userStatus.preference, (to) => void chooseStatus(to as StatusPreference)} leave={hub.room}>
@@ -80,7 +93,7 @@
       </Cells>
     </Switcher>
   {/snippet}
-  <Stack><Rows label="What’s going on" notes={[...hub.pinned, ...hub.planning.rows, ...hub.rows]} />{#if may.friends}<Rows named label="Friends" notes={hub.friends.rows} />{/if}</Stack>
+  {#if opened}<Swap fit="high" id={welcome.greets ? 'greeting' : 'main'} what={{ greets: welcome.greets }}>{#snippet children({ greets }, here)}{#if greets}<Hello {welcome} name={you.name} />{:else}<Main {hub} {welcome} {here} glide={(to) => side?.glide(to)} />{/if}{/snippet}</Swap>{/if}
 </Side>
 <Asking />
 <Proving />

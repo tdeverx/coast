@@ -35,5 +35,7 @@ export function ends(minutes: number, now = new Date()): string {
 export const steady = (before: number | undefined, now: number) => (before !== undefined && Math.abs(now - before) < 20_000 ? before : now);
 /** The same alone, as what something is set to: `23:40`, `Tomorrow at 14:10`. */
 export const endsAlone = (minutes: number, now = new Date()) => { const said = ends(minutes, now).replace(/^(at|on) /, ''); return said[0]!.toUpperCase() + said.slice(1); };
+/** `42m`, `2h`, `9h 42m`. */
+export const lasting = (minutes: number) => [minutes >= 60 && `${Math.floor(minutes / 60)}h`, (minutes % 60 || !minutes) && `${minutes % 60}m`].filter(Boolean).join(' ');
 /** `1 song`, `12 songs`. */
 export const many = (count: number, one: string, more = `${one}s`) => `${count.toLocaleString('en-GB')} ${count === 1 ? one : more}`;

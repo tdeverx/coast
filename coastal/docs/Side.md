@@ -14,6 +14,8 @@ The right side of the screen. No box of its own: it stands on the blur layer. It
 | `foot` | `Snippet` |  | Stays put in the middle of the foot, on the blur, like a button that leads further down. |
 | `footed` | `boolean` | `true` | Brings the foot in, and out again. |
 | `corner` | `Snippet` |  | Stays put in the right-hand corner of the foot, whatever the content is and also while the header has the whole side, like the button for settings. |
+| `start` | `Snippet` |  | In the left-hand corner of the foot while there is no `back`, for something that only belongs to the content itself. |
+| `started` | `boolean` | `true` | Brings that in, and out again. |
 | `back` | `() => void` |  | The way out of a page, in the left-hand corner of the foot. For a page whose button is out of sight by then. |
 | `covered` | `boolean` | `false` | The header has the whole side, so the content steps out of sight and out of reach. |
 | `page` | `SidePage` |  | Takes the place of the content, in and out of focus, under the same header. The content stays where it was, for when it is taken away again. |
@@ -57,6 +59,10 @@ A `preview` is part of the header: it stays put under it, and the content runs o
 A [Card](Card.md) that is pressed in it stays where it is on the screen, whatever comes, grows or goes above it because of that. So picking several, one after another, never moves the next one away.
 
 A `corner` stays put in the right-hand corner of the foot, over the content and the blur, and goes on being the same button whatever page is there, also while the header has the whole side. The `foot` stands in the middle of the same line, so what is in it has to be short enough to leave the corner free: one button of a word or two.
+
+`start` is for a button in the left-hand corner that only belongs to the content itself. `started` brings it in and out, and `back` takes its place.
+
+`glide()` brings the content back to its top, and with something in it that stands right under the header, for a button that leads to a part of what is there already. Someone who scrolls meanwhile stops it.
 
 `over` is for the `Edge` a [Caption](Caption.md) stands on, where the side is over the page and covers the one in the blur layer. The words then stay clear of what scrolls, and the header and the foot stay clear of the blur.
 

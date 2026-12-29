@@ -104,13 +104,17 @@ export class History {
     const done = Object.values(this.#done).filter(({ part }) => !part);
     return [
       ...this.#groups.filter(({ id, told }) => !told.out && !this.#done[id]).map((group) => ({ id: group.id, told: group.told, moment: this.#moment(group), parts: this.#parts(group) })),
-      ...done.map(({ id, told, at, note, waits }) => ({ id, told, moment: { at, waits, note } })),
+      ...done.map(({ id, told, at, note, waits }) => ({ id, told, answered: true, moment: { at, waits, note } })),
     ].sort((a, b) => b.moment.at - a.moment.at);
   });
   readonly moments = $derived<Moment[]>(this.#shown.map(({ moment }) => moment));
   /** What is about you and your friends, and what is about the server. */
   readonly own = $derived<Moment[]>(this.#rows('activity'));
   readonly backstage = $derived<Moment[]>(this.#rows('backstage'));
+  /** Each thing that is about you and your friends, by itself, for whoever puts it in words of their own. */
+  readonly each = $derived<readonly One[]>(this.#shown.filter(({ told }) => told.side === 'activity'));
+  /** The same as in Activity, for a list that is not it: several of a kind open there. `said` is what another row already says. */
+  lately = (said: (one: One) => boolean): Moment[] => gather(this.each.filter((one) => !said(one)), this.#spans, new Set(), (ids) => this.#see(ids, 'activity'));
   /** What Backstage cannot fix by itself, for its row in the sidebar. */
   readonly needs = $derived<NoteContent | undefined>(this.#shown.find(({ told, moment }) => told.side === 'backstage' && moment.waits)?.moment.note);
   /** All of that, the newest first, each with where it is settled. */

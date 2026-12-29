@@ -1,0 +1,50 @@
+{
+  "epoch": "welcome-back-2026-12-29",
+  "baseline": "be9992fe51535f4cfe75d55389af0b14db325945",
+  "blanketAcceptance": false,
+  "review": [
+    "Migration 0157 adds one table, visits: when an account was last seen and what it was away from. Nothing existing changes, and it goes with the account",
+    "Three new addresses under welcome only read and write for whoever is signed in; a managed profile may use them for itself",
+    "The history says which event a note is about, so the greeting can put it in a sentence; nothing new is read for it",
+    "The use count of kit pieces has the new ones in it",
+    "Checked with made-up titles, an admin and a member, in Chromium only"
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "7737be097e1b74d9ce90bc22e355c8918989812330ce1f862548b7bcbde6a3a3",
+      "current": "c2eb89502c50f048782f9a2f08b6686cec78663898b5ace10df13e51c41829b9"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "2d46d2d5c7ab14ac5e94397dd83d0233ff27cac338c99e4d23c29e3a08279da1",
+      "current": "a35a8c7f3a481227d206956e9449a0f4981d08f46414dbe88460147cbb22c3d1"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "c2e0c238a40bab0d96be931d4a36aba3c79b60e1de17500438d87642db5cd655",
+      "current": "c25c0cd0e51a65a652fda724aedeee57376b1bd55d9b869b639696199314db5d"
+    },
+    "src/lib/server/auth/managed-library.server.ts": {
+      "previous": "2b782c69404fa170944dbddae718e0d6b41f3472c8850d47efb32dbc8edb9950",
+      "current": "3a4218db3f56bbaf822c94d1df2286087dfaf2b910e0cd0d640bfd4d5efddbdc"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "a0e739c67c8e4e8e043042c8c04ecd3c35d15b84d2bf0f9d395dd433a2960bc6",
+      "current": "e9165dbebb381d47f53cfdd4f130b3f67a246309e215a2b1bd342195de510c37"
+    },
+    "src/next/notes/gather.ts": {
+      "previous": "1cd098431329d1bf7868aa645fa6585dc5856473cf49b243bcba46900551ccdf",
+      "current": "c6a372c975d946c7719290e1d2e5870756b1fd21a6db8b6b7d6df1c20fa4ef38"
+    },
+    "src/next/notes/history.svelte.ts": {
+      "previous": "d7f7b0964ceeec908d17f59ef8b339cf0fb57d1b2620e8d87a7949c8a5e5859c",
+      "current": "7278e63cf83b6ca060e2beaaeb5b4f787f273d7d11008091c9a7f33dce2646cc"
+    },
+    "src/next/notes/kinds.ts": {
+      "previous": "3ae529cbaa66865962ee5f7fe7c2ce70e57552904d0ebbcb9af78f8601735eaf",
+      "current": "1a9d241b03f904309f1dc39d7b04f569f3e0145880c7ed13b57f47468eff22a3"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "521e4213c9c9430557dc40ada40f2ef5a83a4d128840e72ecefbac025706ec86",
+      "current": "482c78eecabc94a15b912ccb3905731e1e51dbe7884d499faa3a7d811139b9d7"
+    }
+  }
+}

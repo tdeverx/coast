@@ -1,13 +1,14 @@
 <!-- Everything of your own, by where you are in it. It stands in the sidebar, but it knows nothing of that: it is only lines, one group under the other. -->
 <script lang="ts">
   import { page } from '$app/state';
-  import { Cell, Segmented, Stack } from 'coastal';
+  import { Cell, Cells, Segmented, Stack } from 'coastal';
   import type { SessionUser } from '#lib/server/auth/index.js';
   import { kinds, kindsOf, signs, type Kind } from '../../card/badges';
   import { canOf } from '../../card/menu/can';
   import Where from '../../card/Where.svelte';
   import Lines from '../Lines.svelte';
   import type { Setting } from '../kinds';
+  import { letGoOfPictures } from '../saved';
   import { yours } from '../list';
   import { deeper, deeperOf } from '../yours';
   import type { Yours } from '../yours.svelte';
@@ -85,5 +86,6 @@
         {:else if id === 'season'}<Cell icon="sliders" label="Your own mix" value={on('mix') ? 'On' : 'Off'} opens disabled={!on('weather')} onclick={() => into('mix')} />{/if}
       </Lines>{/if}
     {/each}
+    {#if path[0] === 'library'}<Cells label="Saved pictures"><Cell icon="trash" label="Clear saved pictures" onclick={letGoOfPictures} /></Cells>{/if}
   </Stack>
 {/if}

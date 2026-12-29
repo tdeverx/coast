@@ -42,7 +42,7 @@
   let { hub, running, rest, at }: { hub: Hub; running: Running; rest: Rest; /** Its address. */ at: string } = $props();
   // One that leaves goes on showing what it was, so all of it goes by the address it was made for.
   const address = untrack(() => at), [area, kind = '', id] = address.split('/'), part = partOf(address, untrack(() => running).about) === address ? (address as PartId) : undefined;
-  const { kept, settings } = untrack(() => running), { people, connections, webhooks, joining, watching } = untrack(() => rest);
+  const { kept, settings, watching } = untrack(() => running), { people, connections, webhooks, joining } = untrack(() => rest);
   // The areas the owner closed for admins are not shown. What an admin may only look at, the server refuses to change and says so.
   const me = $derived(hub.user()), may = (area: AdminArea) => levelOf(me, me?.areas ?? openAreas, area), there = (address: string) => sees(address, may);
 
@@ -88,7 +88,7 @@
 {#snippet joins()}<Cells title="Joining">{#each lotOf('New people').filter(({ id }) => ['people/joining', 'people/changes'].includes(id)) as one (one.id)}{@render line(one)}{/each}</Cells><JoiningLines {joining} onopen={toPeople} />{/snippet}
 {#snippet gone(what: string, to: string)}<Empty sky="clear" title="Not here any more" line="Someone may have deleted it."><Cells label="Where to"><Cell icon="left" label={what} onclick={() => instead(to)} /></Cells></Empty>{/snippet}
 
-{#if part === 'now'}<Now {hub} {running} {watching} may={there} onopen={go} />
+{#if part === 'now'}<Now {hub} {running} may={there} onopen={go} />
 {:else if part === 'library'}<Stack>
     {#if there('services')}<Until stage={connections.stage} what="The services" again={() => void connections.load()}><Cells title="Connected to">
       {#each connected as service (service.id)}{@const there = connections.of(service)}
