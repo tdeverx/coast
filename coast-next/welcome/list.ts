@@ -9,7 +9,7 @@ export type Story = {
   art: string;
   says: (string | Word)[];
   /** What it says once you have answered yes, or no. */
-  after?: { yes: string; no: string };
+  after?: { yes: (string | Word)[]; no: (string | Word)[] };
   act?: Act;
   when: Away[];
   /** Only for whoever looks after the server. */
@@ -18,8 +18,8 @@ export type Story = {
 const who = (name: string): Word => ({ text: name, who: name }), what = (title: string, text: string): Word => ({ text, title });
 
 export const stories: Story[] = [
-  { id: 'party', art: 'night-ferry', says: [who('Joss'), ' saved you a seat for ', what('night-ferry', 'Night Ferry'), '.'], after: { yes: 'You’re in. Joss will press play.', no: 'Joss knows you can’t make it.' }, act: 'party', when: ['day', 'week'] },
-  { id: 'friend', art: 'low-sun', says: [who('Bea'), ' wants to be friends. You both know Mira and Ana.'], after: { yes: 'You and Bea are friends now.', no: 'You said no to Bea.' }, act: 'friend', when: ['day', 'week'] },
+  { id: 'party', art: 'night-ferry', says: [who('Joss'), ' saved you a seat for ', what('night-ferry', 'Night Ferry'), '.'], after: { yes: ['You’re in. ', who('Joss'), ' will press play.'], no: [who('Joss'), ' knows you can’t make it.'] }, act: 'party', when: ['day', 'week'] },
+  { id: 'friend', art: 'low-sun', says: [who('Bea'), ' wants to be friends. You both know ', who('Mira'), ' and ', who('Ana'), '.'], after: { yes: ['You and ', who('Bea'), ' are friends now.'], no: ['You said no to ', who('Bea'), '.'] }, act: 'friend', when: ['day', 'week'] },
   { id: 'ready', art: 'winterkeep', says: [what('winterkeep', 'Winterkeep'), ' is ready. You asked for it on Monday.'], act: 'play', when: ['day', 'week'] },
   { id: 'server', art: 'parallax-motel', says: ['The server was fine without you. Requests are waiting for you.'], act: 'backstage', when: ['day', 'week'], admin: true },
   { id: 'soon', art: 'kestrel-station', says: [what('kestrel-station', 'Kestrel Station'), ' is back tonight at 9.'], act: 'remind', when: ['day', 'week', 'quiet'] },

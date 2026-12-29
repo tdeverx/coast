@@ -26,7 +26,7 @@
   let there = $state(false), up = $state(false), at = $state(0);
   $effect(() => {
     if (!full) { if (!untrack(() => up)) there = false; up = false; return; }
-    there = true; at = 0;
+    void welcome.times; there = true; at = 0;
     void tick().then(() => { up = full; });
   });
   const art = $derived(titles.find(({ id }) => id === welcome.stories[Math.min(at, welcome.stories.length - 1)]?.art)?.wide);
@@ -48,7 +48,7 @@
   </Page>
 {/snippet}</Swap>{/snippet}
 
-{#snippet stage()}<Stage {art} label="Welcome back" open={up} aside={hub.open} ongone={() => { there = full; }} onclose={welcome.close}><Whole {welcome} {hub} bind:at /></Stage>{/snippet}
+{#snippet stage()}<Stage {art} label="Welcome back" open={up} aside={hub.open} ongone={() => { there = full; }} onclose={welcome.close}>{#key welcome.times}<Whole {welcome} {hub} bind:at />{/key}</Stage>{/snippet}
 
 {#snippet choices()}
   <Picker icon="layers" label="Form" options={[{ value: 'full', label: 'Full screen' }, { value: 'side', label: 'Sidebar' }]} bind:value={() => welcome.form, (form) => welcome.show(form as Form)} />

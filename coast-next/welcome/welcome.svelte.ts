@@ -13,6 +13,8 @@ export class Welcome {
   on = $state(true);
   /** Closed before the end, so the hub keeps a row that leads back. */
   left = $state(false);
+  /** How often it was opened, so each time it is told from the start. */
+  times = $state(0);
   away = $state<Away>('day');
   answers = $state<Record<string, boolean>>({});
   /** What was put away for later, or asked to be reminded of. */
@@ -32,7 +34,7 @@ export class Welcome {
   readonly playing = $derived(this.streams.filter(({ who }) => who !== this.stopped));
   readonly rate = $derived(this.playing.reduce((all, { now }) => all + now, 0));
 
-  show(form: Form) { this.form = form; this.on = true; this.left = false; if (form === 'side') { this.hub.home(); this.hub.who = false; this.hub.open = true; } else this.hub.open = false; }
+  show(form: Form) { this.times += 1; this.form = form; this.on = true; this.left = false; if (form === 'side') { this.hub.home(); this.hub.who = false; this.hub.open = true; } else this.hub.open = false; }
   /** Read to the end. */
   done = () => { this.on = false; this.left = false; };
   close = () => { this.on = false; this.left = true; };

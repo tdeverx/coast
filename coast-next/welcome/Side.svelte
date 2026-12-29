@@ -35,7 +35,7 @@
 {#snippet named()}<span data-beside data-ends="all"><Text>From friends</Text></span>{/snippet}
 
 <Stack gap="section">
-  <Briefing {welcome} {hub} />
+  {#key welcome.times}<Briefing {welcome} {hub} />{/key}
   <Stack gap="gap">
     <Yours title="Yours" ways={yours.map(({ name, count, title }) => ({ name, count, art: film(title).wide, onclick: () => hub.shows?.(title) }))} />
     <Widget title="Your week" number={time(one?.minutes ?? all)} word={one?.day ?? 'This week'}>
