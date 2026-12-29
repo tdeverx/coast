@@ -22,7 +22,7 @@ import { shownOf, workHero } from '../titles';
 /** The top for what is read, heard or played: what you are in the middle of, one after the other, or else the newest. */
 function works(hands: Hands, type: 'music' | 'book' | 'comic' | 'game'): Pick<Sheet, 'top' | 'acts' | 'waits'> {
   const row = new Row<ProgressExperimentContent>(), shelf = untrack(() => worksOf(type, hands.me) as Shelf<ShelfItem>), going = type === 'music' ? undefined : kindOf[type];
-  $effect(() => { void hands.revision; untrack(() => { if (going) void row.load(`progress/experiment?${new URLSearchParams({ ...going, view: 'continue', page: '1', preview: 'true' })}`, true); }); return row.stop; });
+  $effect(() => { void hands.revision; untrack(() => { if (going) void row.load(`progress/experiment?${new URLSearchParams({ ...going, view: 'continue', page: '1', preview: 'true', heard: 'true' })}`, true); }); return row.stop; });
   const begun = $derived((row.answer?.view === 'continue' ? row.answer.items : []).slice(0, TURNS)), asked = $derived(!going || !!row.answer || !!row.failed);
   // All there is of it is only asked for while nothing is begun.
   $effect(() => { void hands.revision; if (asked && !begun.length) untrack(() => void shelf.load()); });

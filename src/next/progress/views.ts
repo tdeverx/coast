@@ -28,7 +28,7 @@ export const hrefOf = (type: Type) => (alone(type) ? `/progress?kind=${kindOf[ty
 /** How Coast's server is asked for one part. */
 export const pathOf = (view: View, { type, here }: Filter, more: Record<string, string>, username?: string) => {
   const kind = username && type === 'all' ? { kind: 'all' } : kindOf[type];
-  return `progress/experiment?${new URLSearchParams({ ...kind, view: asked(view), scope: here ? 'available' : 'all', ...more, ...username && { username } })}`;
+  return `progress/experiment?${new URLSearchParams({ ...kind, view: asked(view), scope: here ? 'available' : 'all', heard: 'true', ...more, ...username && { username } })}`;
 };
 /** One part as someone looks at it, in one line, and the part back from that. */
 export const keyOf = (view: View, { type, here }: Filter) => `${view} ${type} ${here ? 'here' : 'any'}`;

@@ -98,7 +98,8 @@ export async function readingCatalogue(userId: string, raw: unknown = {}, firstP
   const buildWhere = (fallback = false) => and(
     segment,
     enabledCategories(sql`${readingWorks.kind}`, config),
-    input.available?sql`exists(select 1 from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id where a.media_id=${readingWorks.id} and a.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled)`:undefined,
+    input.available?sql`(exists(select 1 from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id where a.media_id=${readingWorks.id} and a.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled)
+      or ${readingWorks.id} in (${booksHeardBy(userId)}))`:undefined,
     input.kind === 'all' ? undefined : sql`${shelf}=${input.kind}`,
     search ? sql`(${fallback ? search.fallback : search.matches} or ${aliases.matches(fallback)})` : undefined,
     input.personal ? sql`(${personal})` : undefined,

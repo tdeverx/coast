@@ -17,7 +17,7 @@ import { AppError } from '../security/errors';
 import { requireVisible } from '#lib/social/privacy.server.js';
 import { workAssessments, workCards, workCardsById } from '#lib/collection/query.server.js';
 import { applySequenceEntry, hasPermittedMediaSource, mediaViewsForIds } from './media';
-import { booksHeardBy } from '#lib/audiobooks/access.server.js';
+import { booksHeardBy, heardAlone } from '#lib/audiobooks/access.server.js';
 import { regularProgressItem, viewingRecency } from './viewing-recency';
 import { pagination, PAGE_SIZE } from './pagination';
 import { heroTitleIds } from '#lib/media/hero.js';
@@ -511,7 +511,7 @@ export async function mediumProgressIds(userId:string,options:import('#lib/progr
 }
 
 /** Keep alternate tab reads in the native game/reading membership owners. */
-export async function nonScreenProgressPresence(userId:string,viewerId:string,category:string|undefined,features:Awaited<ReturnType<typeof getFeatureConfig>>,includeHistory=false) {
+export async function nonScreenProgressPresence(userId:string,viewerId:string,category:string|undefined,features:Awaited<ReturnType<typeof getFeatureConfig>>,includeHistory=false,includeHeard=false) {
   const games=(!category||category==='game')&&categoryEnabled(features,'game');
   const reading=(!category||category==='reading')&&categoryEnabled(features,'reading');
   if(!games&&!reading)return {continue:false,next:false,finished:false,dropped:false};
@@ -528,6 +528,7 @@ export async function nonScreenProgressPresence(userId:string,viewerId:string,ca
       parts.push(sql`exists(select 1 from ${s.readingWorks}
         left join ${s.readingProgress} on ${s.readingProgress.workId}=${s.readingWorks.id} and ${s.readingProgress.userId}=${userId}
         where ${where})`);
+      if(includeHeard&&view==='watching'&&categoryEnabled(features,'book'))parts.push(sql`exists(${heardAlone(userId)})`);
     }
     return sql`(${sql.join(parts,sql` or `)})`;
   });
