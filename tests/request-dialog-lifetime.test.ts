@@ -8,7 +8,7 @@ let script=await componentScript('src/lib/ui/components/RequestDialog.svelte');
 const from=script.indexOf('let {'),to=script.indexOf('} = $props();',from);
 script=script.slice(0,from)+`let item=$state.raw(initial.item??{id:'first',kind:'show'}),seasonNumber=$state(initial.seasonNumber),initial4k=$state(initial.initial4k??false),initialSeasons=$state.raw(initial.initialSeasons),options=$state.raw(initial.options),onsent,open=$state(true);`+script.slice(to+'} = $props();'.length);
 const code=compileRunes(`import {untrack} from ${JSON.stringify(import.meta.resolve('svelte/internal/client'))};import {createRequestOptions} from ${JSON.stringify(requestOptionsUrl)};import {createOperation} from ${JSON.stringify(operationUrl)};
- import {canRequestSeason} from ${JSON.stringify(import.meta.resolve('../src/lib/media/requests'))};
+ import {canRequestSeason,requestCost} from ${JSON.stringify(import.meta.resolve('../src/lib/media/requests'))};
  export function create(transport,initial={}){const callbacks=[],onDestroy=fn=>callbacks.push(fn),useClient=()=>({api:transport,change:()=>{throw Error('No request submission in read lifetime test');}}),reportFailure=()=>{};
  ${script}
  return {retry:load,get destinations(){return destinations;},get destination(){return destination;},get selected(){return selected;},get fourK(){return is4k;},get loaded(){return loaded;},get error(){return failure;},get pending(){return read.busy;},get canSubmit(){return canSubmit;},select(numbers){selected=numbers;},choose(id){destination=id;chooseDestination();},close(){open=false;},reopen(){open=true;},replace(value){item=value;},provide(value){options=value;},cleanup(){callbacks.forEach(fn=>fn());}};}`);

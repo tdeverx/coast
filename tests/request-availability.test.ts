@@ -44,8 +44,11 @@ const show={id:1,seasons:[{seasonNumber:1,episodeCount:8},{seasonNumber:2,episod
  requests:[{id:2,status:2,is4k:false,serverId:1,seasons:[{seasonNumber:2,status:2}]},{id:3,status:2,is4k:true,serverId:2,seasons:[{seasonNumber:1,status:2},{seasonNumber:2,status:2}]}],
  seasons:[{seasonNumber:1,status:5,status4k:3},{seasonNumber:2,status:3,status4k:3}]}};
 
+// The account here is 7. Its own requests can't be asked for again, and those of others can be joined.
+const by=(details:any,id:number)=>({...details,mediaInfo:{...details.mediaInfo,requests:details.mediaInfo.requests.map((one:object)=>({...one,requestedBy:{id}}))}});
+
 test('fully available/requested movie qualities remain visible with their exact disabled status',async()=>{
- const f=fixture('movie',movie),destinations=await f.requestOptions();
+ const f=fixture('movie',by(movie,7)),destinations=await f.requestOptions();
  expect(destinations).toHaveLength(1);
  expect(destinations[0].variants.standard).toMatchObject({requestable:false,available:true,requested:false});
  expect(destinations[0].variants.fourK).toMatchObject({requestable:false,available:false,requested:true});
@@ -56,7 +59,7 @@ test('fully available/requested movie qualities remain visible with their exact 
 });
 
 test('fully covered shows retain standard/4K season rows, including season/episode scopes',async()=>{
- const f=fixture('show',show),destinations=await f.requestOptions();
+ const f=fixture('show',by(show,7)),destinations=await f.requestOptions();
  expect(destinations).toHaveLength(1);
  expect(requestSeasonChoices(destinations,'standard')).toEqual([
   {number:1,selectable:false,available:true,requested:false},
@@ -69,6 +72,15 @@ test('fully covered shows retain standard/4K season rows, including season/episo
  expect(requestSeasonChoices(destinations,'standard',2)).toEqual([{number:2,selectable:false,available:false,requested:true,blockedReason:'Processing'}]);
  await expect(f.requestMedia(false,[1,2])).rejects.toThrow('already available or requested');
  expect(f.counters.inserts).toBe(0);
+});
+
+test('what someone else asked for can be joined, and what is there already cannot',async()=>{
+ const film=(await fixture('movie',by(movie,8)).requestOptions())[0].variants;
+ expect(film.standard).toMatchObject({requestable:false,available:true});
+ expect(film.fourK).toMatchObject({requestable:true,requested:true,joins:true});
+ const series=await fixture('show',by(show,8)).requestOptions();
+ expect(requestSeasonChoices(series,'standard').map(({number,selectable})=>[number,selectable])).toEqual([[1,false],[2,true]]);
+ expect(series[0].variants.standard.seasons.map((season:{joins?:boolean})=>!!season.joins)).toEqual([false,true]);
 });
 
 test('Seerr specials are hidden and Season 0 requests are rejected before provider reads', async () => {
@@ -106,7 +118,7 @@ test('status visibility never invents a permission-denied quality or destination
 });
 
 test('a free alternative destination stays actionable while covered destinations retain their statuses',async()=>{
- const covered=await fixture('movie',movie).requestOptions();
+ const covered=await fixture('movie',by(movie,7)).requestOptions();
  const free:RequestDestination={id:'other',name:'Other',variants:{standard:{serverId:3,requestable:true,available:false,requested:false,seasons:[]},fourK:null}};
  expect(requestQualityStatus([...covered,free],'standard')).toBe('');
  expect(requestQualityStatus(covered,'standard')).toBe('Available');

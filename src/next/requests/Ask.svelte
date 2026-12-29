@@ -4,8 +4,8 @@
   import type { RequestAbout } from '#lib/media/request-pages.js';
   import { shownOf } from '../titles';
   import type { Requests } from './requests.svelte';
-  import { answersOf, isOut, openSeasons, startOf, stageOf, whatOf, stages, type Much } from './words';
-  import type { RequestDestination } from '#lib/media/requests.js';
+  import { answersOf, followed, isOut, openSeasons, startOf, stageOf, whatOf, stages, type Much } from './words';
+  import { requestCost, type RequestDestination } from '#lib/media/requests.js';
   import Where from './Where.svelte';
   let { id, requests, go, onsent }: { id: string; requests: Requests; /** A page further in. */ go: (to: string) => void; onsent: () => void } = $props();
   let about = $state.raw<RequestAbout>(), servers = $state.raw<RequestDestination[]>([]), failed = $state(false), busy = $state<string>();
@@ -23,11 +23,11 @@
   $effect(() => { void id; void read(true); });
   const on = $derived(servers.find((one) => one.id === server)), variant = $derived(on?.variants[sharp ? 'fourK' : 'standard']);
   const answers = $derived(about && on ? answersOf(about, on, sharp) : []), series = $derived(about?.item.kind === 'show');
-  const left = $derived(variant?.quotaRemaining), out = (much: Much) => !variant?.queues && left !== undefined && (series ? much.seasons.length : much.items?.length ?? 1) > left;
+  const left = $derived(variant?.quotaRemaining), out = (much: Much) => !variant?.queues && left !== undefined && (series ? requestCost(variant, much.seasons, true) : much.items?.length ?? requestCost(variant, [])) > left;
   const send = async (much: Much) => {
     if (busy) return;
     busy = much.id;
-    try { if (await requests.send(about!, { server, sharp, seasons: much.seasons }, { items: much.items, follow: much.id === 'on' })) onsent(); } finally { busy = undefined; }
+    try { if (await requests.send(about!, { server, sharp, seasons: much.seasons }, { items: much.items, follow: much.follow })) onsent(); } finally { busy = undefined; }
   };
   const art = (much: Much) => {
     const season = much.art === undefined ? undefined : about!.seasons.find(({ number }) => number === much.art)?.item, other = much.items && about!.collection?.items.find(({ id }) => much.items!.includes(id) && id !== about!.item.id);
@@ -46,7 +46,7 @@
   {:else if !about}<Waiting as="tiles" many={3} />
   {:else}
     {#if mine.length}<Rows named label="You asked for" notes={mine.map((one) => ({ id: one.id, title: whatOf(one), line: stages[stageOf(one, requests.moves[one.id])], art: shownOf(one.item).wide || undefined, open: () => go(`one:${one.id}`) }))} />{/if}
-    {#if about.follows}<Rows label="From now on" notes={[{ id: 'follows', icon: 'refresh', title: 'From now on', line: 'New seasons ask for themselves', actions: [{ text: 'Stop', run: () => { about = { ...about!, follows: false }; void requests.unfollow(about.item.id); } }] }]} />{/if}
+    {#if about.follows}<Rows label="Asks by itself" notes={[{ id: 'follows', icon: 'refresh', ...followed[about.follows], actions: [{ text: 'Stop', run: () => { about = { ...about!, follows: undefined }; void requests.unfollow(about.item.id); } }] }]} />{/if}
     {#if notes.length}<Rows label="How much?" {notes} />
     {:else if !mine.length && !about.follows}<Empty icon="info" title="Nothing to ask for" line={servers.length ? 'It is here or on its way already.' : 'There is no server you can ask for this.'} />{/if}
     {#if on && (answers.length || sharp)}<Where {servers} bind:server bind:sharp {left} message={variant && !variant.queues && left === 0 ? 'No requests left for now.' : undefined} />{/if}

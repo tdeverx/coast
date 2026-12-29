@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { RequestDestination } from '../src/lib/media/requests';
 import type { RequestAbout, RequestEntry } from '../src/lib/media/request-pages';
-import { answersOf, clearOf, groupsOf, lineOf, openSeasons, placeOf, roomSaid, said, seasonLine, stageOf, stepsOf, untilOf, watchedSaid, when } from '../src/next/requests/words';
+import { answersOf, bumpOf, clearOf, everyone, groupsOf, lineOf, openSeasons, placeOf, roomSaid, said, seasonLine, stageOf, stateOf, stepsOf, untilOf, watchedSaid, when } from '../src/next/requests/words';
 
 const now = new Date(2026, 5, 10, 18, 0), at = (...time: [number, number, number, number]) => new Date(2026, ...time).toISOString();
 const ask = (more: Partial<RequestEntry> = {}) => ({ id: 'one', item: { id: 'm', title: 'Winterkeep', kind: 'show' }, state: 'pending', seasons: [1], is4k: false, asked: at(5, 10, 14, 2), follows: false, sent: true, ...more }) as RequestEntry;
@@ -47,11 +47,34 @@ test('your list goes by what can be done, with what was just asked for on top', 
 test('how much there is to ask for goes by what is there already', () => {
   const seasons = [1, 2, 3].map((number) => ({ number, episodes: 8 })), server = home([season(1, { available: true }), season(2), season(3)]);
   expect(answersOf(about({ seasons }), server, false).map(({ id, title, line, seasons }) => [id, title, line, seasons])).toEqual([
-    ['next', 'Just the next one', 'Season 2, 8 episodes', [2]], ['all', 'All I don’t have', 'Seasons 2 and 3, 16 episodes', [2, 3]], ['on', 'All of it, from now on', 'New seasons ask for themselves', [2, 3]],
+    ['next', 'Just the next one', 'Season 2, 8 episodes', [2]], ['all', 'All I don’t have', 'Seasons 2 and 3, 16 episodes', [2, 3]], ['on', 'All of it, from now on', 'And new seasons ask for themselves', [2, 3]],
+    ['new', 'Only new seasons', 'From season 4 on, each asks for itself', []], ['auto', 'Automatic', 'The next season, when you’re nearly there', []],
   ]);
-  expect(answersOf(about({ seasons, follows: true }), home([season(1, { available: true })]), false)).toEqual([]);
+  // What is on already is not offered again, and Automatic begins with the season someone needs.
+  expect(answersOf(about({ seasons, follows: 'new', needs: 2 }), server, false).map(({ id, line, seasons, follow }) => [id, line, seasons, follow]).at(-1)).toEqual(['auto', 'Season 2 now, the next when you’re nearly there', [2], 'auto']);
+  expect(answersOf(about({ seasons, follows: 'auto' }), home([season(1, { available: true })]), false).map(({ id }) => id)).toEqual(['new']);
   expect(answersOf(about({ seasons }), home([season(1), season(2)]), false)[0]!.title).toBe('Just the first one');
   expect(openSeasons(home([season(1, { requested: true, mine: true }), season(2)]), false, [1])).toEqual([1, 2]);
+});
+
+test('what others asked for can be wanted too, but not moved into another request', () => {
+  const server = home([season(1, { requested: true, joins: true }), season(2)], { quotaRemaining: 1 });
+  expect(openSeasons(server, false)).toEqual([1, 2]);
+  expect(openSeasons(server, false, [], true)).toEqual([2]);
+  expect(answersOf(about({ seasons: [1, 2].map((number) => ({ number, episodes: 8 })) }), server, false)[0]).toMatchObject({ line: 'Season 1, asked for already', seasons: [1] });
+  // It takes none of what is left.
+  expect(stateOf(server, false, true, [1, 2]).ready).toBe(true);
+  expect(seasonLine({ number: 1, by: { id: 'b', name: 'Ben', avatar: null } }, undefined, false, now, true)).toBe('Ben asked');
+  expect(everyone('Ann', [{ id: 'b', name: 'Ben', avatar: null }])).toBe('Ann and Ben');
+});
+
+test('a bump says when it can be used', () => {
+  const early = ask({ bumps: at(5, 11, 14, 2) });
+  expect(bumpOf(early, undefined, now)).toEqual({ can: false, line: 'It’s new. You can bump it tomorrow at 14:02' });
+  expect(bumpOf(ask({ bumped: at(5, 10, 9, 0), bumps: at(5, 11, 9, 0) }), undefined, now)!.line).toBe('Bumped today at 09:00. You can bump it again tomorrow at 09:00');
+  expect(bumpOf(ask({ bumps: at(5, 9, 14, 2) }), undefined, now)!.can).toBe(true);
+  expect(bumpOf(early, { done: 0.4 }, now)).toBeUndefined();
+  expect(bumpOf(ask({ state: 'available', bumps: at(5, 9, 14, 2) }), undefined, now)).toBeUndefined();
 });
 
 test('a movie brings the rest of its collection along', () => {

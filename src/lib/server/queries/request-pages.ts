@@ -5,7 +5,8 @@ import type { SessionUser } from '../auth';
 import { levelOf } from '#lib/auth/admin-areas.js';
 import { getConfig } from '../config';
 import { seerrAllows, SeerrPermission } from '#lib/providers/seerr/adapter.server.js';
-import type { RequestAbout, RequestEntry, RequestPerson, RequestsWaiting } from '#lib/media/request-pages.js';
+import { bumpHours, type FollowMode, type RequestAbout, type RequestEntry, type RequestFollow, type RequestPerson, type RequestsWaiting } from '#lib/media/request-pages.js';
+import { seasonNeeded } from '#lib/providers/seerr/follows.server.js';
 import { habitOf } from '../automations/engine.server';
 import { mediaViewsForIds } from './media';
 
@@ -14,10 +15,12 @@ const recent = 30, most = 200;
 type Row = {
   id: string; mediaId: string; state: RequestEntry['state']; seasons: number[]; is4k: boolean; asked: Date; answered: Date | null; by: string | null; reason: string | null; ready: Date | null;
   sent: boolean; held: string | null; follows: boolean; person: string; name: string; avatar: string | null; next: { seasons?: number[]; is4k?: boolean } | null;
+  joined: boolean; bumped: Date | null; bumps: Date; instance: string; external: string | null;
 };
 const rows = (scope: Bun.SQL.Query<unknown>) => getSql()<Row[]>`
   select r.id, r.media_id as "mediaId", r.state, r.seasons, r.is_4k as "is4k", r.created_at as asked, r.answered_at as answered, r.decline_reason as reason, r.ready_at as ready,
     r.external_id is not null as sent, h.why as held, f.user_id is not null as follows,
+    r.joined, r.bumped_at as bumped, greatest(r.created_at, r.bumped_at) + make_interval(hours => ${bumpHours}) as bumps, r.instance_id as instance, r.external_id as external,
     coalesce(nullif(who.settings#>>'{profile,displayName}', ''), who.username) as by,
     u.id as person, coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as name, u.settings#>>'{profile,avatar}' as avatar,
     (select a.payload from outbox_actions a where a.user_id = r.user_id and a.kind = 'seerr.manage' and a.state in ('pending', 'running')
@@ -34,7 +37,8 @@ async function entries(viewer: string, all: Row[], people = false): Promise<Requ
     return item ? [{
       id: row.id, item, state: row.state, seasons: [...row.next?.seasons ?? row.seasons].sort((a, b) => a - b), is4k: row.next?.is4k ?? row.is4k, asked: row.asked.toISOString(),
       answer: row.answered ? { at: row.answered.toISOString(), by: row.by ?? undefined, reason: row.reason ?? undefined } : undefined,
-      ready: row.ready?.toISOString(), held: row.held ?? undefined, follows: row.follows, sent: row.sent, person: people ? { id: row.person, name: row.name, avatar: row.avatar } : undefined,
+      ready: row.ready?.toISOString(), held: row.held ?? undefined, follows: row.follows, sent: row.sent, joined: row.joined || undefined,
+      ...(['pending', 'approved', 'processing'].includes(row.state) ? { bumped: row.bumped?.toISOString(), bumps: row.bumps.toISOString() } : {}), person: people ? { id: row.person, name: row.name, avatar: row.avatar } : undefined,
     }] : [];
   });
 }
@@ -47,6 +51,13 @@ export async function ownRequests(userId: string): Promise<RequestEntry[]> {
       and (t.watched or t.position_seconds > 0 or t.last_watched_at > r.ready_at))
     or r.state in ('declined', 'failed') and r.updated_at > now() - make_interval(days => ${recent})
       and not exists (select 1 from media_requests later where later.user_id = r.user_id and later.media_id = r.media_id and later.created_at > r.created_at and later.state <> 'cancelled'))`));
+}
+
+/** The shows whose seasons ask for themselves, the newest first. */
+export async function ownFollows(userId: string): Promise<RequestFollow[]> {
+  const all = await getSql()<{ mediaId: string; mode: FollowMode }[]>`select media_id as "mediaId", mode from request_follows where user_id = ${userId} order by created_at desc limit ${most}`;
+  const items = new Map((await mediaViewsForIds(userId, all.map(({ mediaId }) => mediaId))).map((item) => [item.id, item]));
+  return all.flatMap(({ mediaId, mode }) => { const item = items.get(mediaId); return item ? [{ item, mode }] : []; });
 }
 
 /** Whether someone gets to everyone's requests, and may answer them. */
@@ -64,7 +75,7 @@ export async function oneRequest(user: SessionUser, id: string): Promise<Request
   return entry;
 }
 
-/** What waits for a yes, by who asked. Whoever waits longest comes first, and an answer that is about to leave is out already. */
+/** What waits for a yes, by who asked. Whoever bumped last comes first, then whoever waits longest. What several people want stands with whoever asked first, and an answer that is about to leave is out already. */
 export async function waitingRequests(user: SessionUser): Promise<RequestsWaiting> {
   const { looks, answers } = await reach(user), db = getSql();
   if (!looks) throw new AppError(403, 'Only administrators can browse all requests.');
@@ -75,7 +86,14 @@ export async function waitingRequests(user: SessionUser): Promise<RequestsWaitin
       where c.user_id = ${user.id} and c.status = 'connected'`,
   ]);
   const may = answers && accounts.some(({ permissions }) => seerrAllows(permissions ?? 0, SeerrPermission.MANAGE_REQUESTS));
-  const known = await entries(user.id, all, true), order = [...new Map(known.toReversed().map(({ person }) => [person!.id, person!])).values()];
+  // One request in Seerr has one answer, so everyone who wants it is on one entry, and a bump of any of them counts for it.
+  const shared = [...Map.groupBy(all, ({ id, instance, external }) => (external ? `${instance}:${external}` : id)).values()].map((rows) => {
+    const first = rows.find(({ joined }) => !joined) ?? rows.at(-1)!;
+    return { first: { ...first, bumped: rows.reduce<Date | null>((last, { bumped }) => (bumped && (!last || bumped > last) ? bumped : last), null) }, also: rows.filter((row) => row !== first) };
+  });
+  const also = new Map(shared.map(({ first, also }) => [first.id, also.map(({ person, name, avatar }) => ({ id: person, name, avatar }))]));
+  const known = (await entries(user.id, shared.map(({ first }) => first), true)).map((one) => ({ ...one, also: also.get(one.id)!.length ? also.get(one.id) : undefined })).sort((one, other) => Date.parse(other.bumped ?? '') - Date.parse(one.bumped ?? '') || Number(!!other.bumped) - Number(!!one.bumped) || Date.parse(other.asked) - Date.parse(one.asked));
+  const order = [...new Map([...known.filter(({ bumped }) => bumped), ...known.toReversed()].map(({ person }) => [person!.id, person!])).values()];
   const counts = await db<{ id: string; total: number }[]>`select user_id as id, count(*)::int as total from media_requests where user_id = any(${`{${order.map(({ id }) => id).join(',')}}`}::uuid[]) group by 1`;
   const total = new Map(counts.map(({ id, total }) => [id, total]));
   return {
@@ -91,21 +109,22 @@ export async function requestAbout(userId: string, id: string): Promise<RequestA
   const [of] = await db<{ show: string }[]>`select show_id as show from seasons where media_id = ${id} union all select coalesce(e.show_id, s.show_id) from episodes e left join seasons s on s.media_id = e.season_id where e.media_id = ${id} limit 1`;
   const mediaId = of?.show ?? id, [item] = await mediaViewsForIds(userId, [mediaId]);
   if (!item) throw new AppError(404, 'This title is unavailable in your library.');
-  const [seasons, asked, [group], [follow]] = await Promise.all([
-    db<{ id: string; number: number; episodes: number; airs: string | null }[]>`select s.media_id as id, s.season_number as number, count(e.media_id)::int as episodes, min(m.release_date)::text as airs
+  const [seasons, asked, [group], [follow], needs] = await Promise.all([
+    db<{ id: string; number: number; episodes: number; airs: string | null }[]>`select s.media_id as id, s.season_number as number, count(e.media_id)::int as episodes, coalesce(min(m.release_date), own.release_date)::text as airs
       from seasons s join media own on own.id = s.media_id and not own.catalogue_excluded left join episodes e on e.season_id = s.media_id left join media m on m.id = e.media_id
-      where s.show_id = ${mediaId} and s.season_number > 0 group by s.media_id, s.season_number order by s.season_number`,
+      where s.show_id = ${mediaId} and s.season_number > 0 group by s.media_id, s.season_number, own.release_date order by s.season_number`,
     db<{ seasons: number[]; id: string; name: string; avatar: string | null }[]>`select r.seasons, u.id, coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as name, u.settings#>>'{profile,avatar}' as avatar
       from media_requests r join users u on u.id = r.user_id where r.media_id = ${mediaId} and r.user_id <> ${userId} and r.state in ('pending', 'approved', 'processing') and social_visible(u.id, ${userId}::uuid, 'details')`,
     item.kind !== 'movie' ? [] : db<{ id: string; title: string; members: string[] }[]>`select c.id, c.title, array_agg(r.child_id order by r.position) as members from media_relationships mine join media c on c.id = mine.parent_id and not c.catalogue_excluded
       join media_relationships r on r.parent_id = c.id and r.kind = 'collection' where mine.child_id = ${mediaId} and mine.kind = 'collection' group by c.id, c.title having count(*) between 2 and 20 order by count(*) desc limit 1`,
-    db`select 1 from request_follows where user_id = ${userId} and media_id = ${mediaId}`,
+    db<{ mode: FollowMode }[]>`select mode from request_follows where user_id = ${userId} and media_id = ${mediaId}`,
+    item.kind === 'show' ? seasonNeeded(userId, mediaId) : undefined,
   ]);
   const cards = new Map((await mediaViewsForIds(userId, [...seasons.map(({ id }) => id), ...group?.members ?? []])).map((card) => [card.id, card]));
   const by = (number: number): RequestPerson | undefined => { const one = asked.find((row) => row.seasons.includes(number)); return one && { id: one.id, name: one.name, avatar: one.avatar }; };
   return {
     item, seasons: seasons.map(({ id, number, episodes, airs }) => ({ number, item: cards.get(id), episodes, airs: airs ?? undefined, by: by(number) })),
-    collection: group && { id: group.id, title: group.title, items: group.members.flatMap((id) => cards.get(id) ?? []) }, follows: !!follow,
+    collection: group && { id: group.id, title: group.title, items: group.members.flatMap((id) => cards.get(id) ?? []) }, follows: follow?.mode, needs,
   };
 }
 

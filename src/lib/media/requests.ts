@@ -13,13 +13,15 @@ export type RequestVariant = {
   queues?: boolean;
   available: boolean;
   requested: boolean;
+  /** Someone else asked for it, and it can be wanted too. For a show each season says so itself. */
+  joins?: boolean;
   seasons: RequestSeason[];
 };
 
 const seasonBlockReasons = ['Partially available', 'Processing', 'Pending', 'Blocked', 'Unavailable'] as const;
 export type RequestSeasonBlockReason = typeof seasonBlockReasons[number];
-type RequestSeason = { number: number; requested: boolean; mine: boolean; available: boolean; blockedReason?: RequestSeasonBlockReason };
-type SeasonStatus = Pick<RequestSeason, 'available' | 'requested' | 'blockedReason'>;
+type RequestSeason = { number: number; requested: boolean; mine: boolean; available: boolean; /** Someone else asked for it, and it can be wanted too. That takes none of the requests someone has left. */ joins?: boolean; blockedReason?: RequestSeasonBlockReason };
+type SeasonStatus = Pick<RequestSeason, 'available' | 'requested' | 'blockedReason' | 'joins'>;
 
 export function requestSeasonStatus(season: SeasonStatus) {
   if (season.available) return 'Available';
@@ -28,7 +30,12 @@ export function requestSeasonStatus(season: SeasonStatus) {
 }
 
 export function canRequestSeason(variant: RequestVariant | null | undefined, season: SeasonStatus) {
-  return !!variant?.requestable && !requestSeasonStatus(season);
+  return !!variant?.requestable && (!!season.joins || !requestSeasonStatus(season));
+}
+
+/** How many of someone's requests it takes. What others asked for already takes none. */
+export function requestCost(variant: RequestVariant | null | undefined, seasons: readonly number[], series = seasons.length > 0) {
+  return series ? seasons.filter(number => !variant?.seasons.some(season => season.number === number && season.joins)).length : variant?.joins ? 0 : 1;
 }
 
 /** Availability captions share the season checklist's precedence across destinations. */

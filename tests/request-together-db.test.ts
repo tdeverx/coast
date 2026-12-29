@@ -1,0 +1,216 @@
+// Several people who want the same, a bump once a day, and shows that ask for themselves, on a real database with a stand-in for Seerr that remembers what it was told.
+import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from 'bun:test';
+import { eq } from 'drizzle-orm';
+import { getDb, getSql } from '../src/lib/server/db';
+import * as s from '../src/lib/server/db/schema';
+import { ingestMetadata } from '../src/lib/catalogue/service.server';
+import { SeerrAdapter, SeerrPermission } from '../src/lib/providers/seerr/adapter.server';
+import * as accounts from '../src/lib/providers/seerr/connection.server';
+import type { getSeerr, SeerrAccountScope } from '../src/lib/providers/seerr/connection.server';
+import { bumpRequest } from '../src/lib/providers/seerr/bumps.server';
+import { askAhead, followShow, seasonNeeded } from '../src/lib/providers/seerr/follows.server';
+import { executeSeerrManagement, executeSeerrRequest, manageRequest, requestMedia, requestOptions } from '../src/lib/providers/seerr/requests.server';
+import { ownFollows, ownRequests, requestAbout, waitingRequests } from '../src/lib/server/queries/request-pages';
+import { requestList } from '../src/lib/server/queries/requests';
+import { round } from '../src/lib/server/automations/engine.server';
+import type { SessionUser } from '../src/lib/server/auth';
+import { jobExecution } from '../src/lib/server/queue/execution';
+
+const enabled = process.env.COAST_DB_TEST === '1', run = enabled ? test : test.skip, tag = crypto.randomUUID().slice(0, 8);
+type Who = { user: SessionUser; scope: SeerrAccountScope; connection: typeof s.providerConnections.$inferSelect };
+let ann: Who, ben: Who, boss: Who, seerr: typeof s.providerInstances.$inferSelect, show: string, movie: string, restore = () => {};
+const episodes: Record<string, string> = {};
+/** What Seerr has. */
+type Held = { id: number; status: number; is4k: boolean; type: string; requestedBy: { id: number }; seasons: { seasonNumber: number; status: number }[]; serverId: number };
+let held: Held[] = [], calls: string[] = [], number = 500;
+
+async function person(name: string, role: 'user' | 'admin', jellyfin: string, external: string, permissions: number): Promise<Who> {
+  const db = getDb(), [user] = await db.insert(s.users).values({ username: `${tag}-${name}`, role, owner: role === 'admin', settings: { profile: { displayName: name } } }).returning();
+  const [linked] = await db.insert(s.providerConnections).values({ userId: user.id, instanceId: jellyfin, externalUserId: `${tag}-${name}` }).returning();
+  const [connection] = await db.insert(s.providerConnections).values({ userId: user.id, instanceId: seerr.id, externalUserId: external, settings: { seerrPermissions: permissions } }).returning();
+  return { connection, user: { id: user.id, username: user.username, email: null, role, owner: user.owner, settings: user.settings } as SessionUser, scope: { userId: user.id, instanceId: seerr.id, connectionId: connection.id, accountGeneration: connection.accountGeneration, externalUserId: external,
+    linkedInstanceId: jellyfin, linkedConnectionId: linked.id, linkedGeneration: linked.accountGeneration, linkedExternalUserId: `${tag}-${name}` } };
+}
+function seerrFor(who: Who) {
+  const me = Number(who.scope.externalUserId), account = { id: me, permissions: Number(who.connection.settings.seerrPermissions) };
+  const adapter = new SeerrAdapter(async (path, init) => {
+    const method = init?.method ?? 'GET', at = path.replace('/api/v1', '').split('?')[0]!, id = Number(at.split('/')[2]), one = held.find((entry) => entry.id === id);
+    if (at === '/auth/me') return account;
+    if (at === '/movie/1994000002') return { id: 1994000002, seasons: [], mediaInfo: { id: 2, status: 2, requests: held.filter(({ type }) => type === 'movie') } };
+    if (at === '/tv/1994000001') return { id: 1994000001, seasons: [1, 2, 3, 4].map((seasonNumber) => ({ seasonNumber, episodeCount: 6 })), mediaInfo: { id: 1, status: 2, requests: held.filter(({ type }) => type === 'tv') } };
+    if (at.endsWith('/quota')) return { movie: { restricted: false }, tv: { restricted: false } };
+    if (at.startsWith('/service/')) return [{ id: 0, name: 'Main', is4k: false, isDefault: true }];
+    if (method !== 'GET') calls.push(`${method} ${at}`);
+    if (method === 'POST' && at === '/request') {
+      const body = JSON.parse(String(init!.body)), made: Held = { id: ++number, status: 1, is4k: false, type: body.mediaType, requestedBy: { id: me }, serverId: 0, seasons: (body.seasons ?? []).map((seasonNumber: number) => ({ seasonNumber, status: 1 })) };
+      held.push(made); return made;
+    }
+    if (method === 'DELETE') { held = held.filter((entry) => entry.id !== id); return {}; }
+    if (method === 'POST' && one) { one.status = at.endsWith('approve') ? 2 : 3; return one; }
+    if (method === 'GET' && one) return one;
+    throw new Error(`Unexpected ${method} ${at}`);
+  }, 'fixture', me);
+  return { adapter, scope: who.scope, instance: seerr, connection: who.connection, account, linkedJellyfinUserId: who.scope.linkedExternalUserId } as unknown as Awaited<ReturnType<typeof getSeerr>>;
+}
+const everybody = () => [ann, ben, boss], find = async (userId: string) => seerrFor(everybody().find(({ user }) => user.id === userId)!);
+/** Sends everything that waits to the stand-in, the way the queue would. */
+async function deliver() {
+  for (;;) {
+    const [next] = await getSql()<{ id: string }[]>`select id from outbox_actions where state = 'pending' and kind in ('seerr.request', 'seerr.manage') order by created_at limit 1`;
+    if (!next) return;
+    const [action] = await getDb().update(s.outboxActions).set({ state: 'running', attempts: 1 }).where(eq(s.outboxActions.id, next.id)).returning();
+    await jobExecution.run({ id: action.id, attempts: 1, purpose: 'interactive', started: performance.now(), checkpoints: 0 }, () => (action.kind === 'seerr.request' ? executeSeerrRequest : executeSeerrManagement)(action as never, find as never));
+    await getDb().delete(s.outboxActions).where(eq(s.outboxActions.id, action.id));
+  }
+}
+const theirs = async (who: Who) => (await getSql()<{ id: string; state: string; joined: boolean; seasons: number[]; external: string | null }[]>`select id, state, joined, seasons, external_id as external from media_requests where user_id = ${who.user.id} order by joined, external_id`).map((one) => ({ ...one, seasons: [...one.seasons] }));
+const want = (who: Who, seasons: number[], mediaId = show) => requestMedia(who.user.id, { mediaId, instanceId: seerr.id, is4k: false, seasons, addToWatchlist: false });
+const notes = async (who: Who, kind: string) => (await getSql()<{ title: string }[]>`select title from notifications where user_id = ${who.user.id} and kind = ${kind} order by created_at`).map(({ title }) => title);
+
+beforeAll(async () => {
+  if (!enabled) return;
+  const db = getDb(), [jellyfin] = await db.insert(s.providerInstances).values({ provider: 'jellyfin', name: tag, baseUrl: 'https://fixture.invalid' }).returning();
+  [seerr] = await db.insert(s.providerInstances).values({ provider: 'seerr', name: tag, baseUrl: 'https://fixture.invalid', linkedMediaInstanceId: jellyfin.id }).returning();
+  ann = await person('Ann', 'user', jellyfin.id, '42', SeerrPermission.REQUEST); ben = await person('Ben', 'user', jellyfin.id, '43', SeerrPermission.REQUEST);
+  boss = await person('Morgan', 'admin', jellyfin.id, '1', SeerrPermission.REQUEST | SeerrPermission.MANAGE_REQUESTS);
+  show = (await ingestMetadata({ provider: 'tmdb', externalId: '1994000001', kind: 'show', title: 'Tidefall' })).id;
+  movie = (await ingestMetadata({ provider: 'tmdb', externalId: '1994000002', kind: 'movie', title: 'Glass Harbour', runtimeMinutes: 100 })).id;
+  for (const season of [1, 2, 3]) {
+    const { id: seasonId } = await ingestMetadata({ provider: 'tmdb', externalId: `1994000001:season:${season}`, kind: 'season', title: `Season ${season}`, seasonNumber: season }, { showId: show });
+    for (const episode of [1, 2, 3, 4, 5, 6]) {
+      const [row] = await db.insert(s.media).values({ kind: 'episode', title: `Episode ${episode}`, sortTitle: `episode ${episode}`, releaseDate: season === 3 ? '2999-01-01' : `202${season}-01-0${episode}` } as never).returning();
+      await db.insert(s.episodes).values({ mediaId: row.id, showId: show, seasonId, seasonNumber: season, episodeNumber: episode });
+      episodes[`${season}.${episode}`] = row.id;
+    }
+  }
+  const spy = spyOn(accounts, 'getSeerr').mockImplementation(find as never);
+  restore = () => spy.mockRestore();
+});
+afterAll(async () => {
+  if (!enabled) return;
+  restore();
+  const db = getDb();
+  for (const who of everybody()) await db.delete(s.users).where(eq(s.users.id, who.user.id));
+  for (const id of [show, movie]) await db.delete(s.works).where(eq(s.works.id, id));
+});
+beforeEach(async () => {
+  if (!enabled) return;
+  held = []; calls = [];
+  for (const table of ['outbox_actions', 'media_requests', 'request_follows', 'notifications', 'tracking_state', 'availability']) await getSql().unsafe(`delete from ${table}`);
+});
+
+run('someone who wants what another asked for joins it, and only the rest is asked for', async () => {
+  await want(ann, [1]); await deliver();
+  const [{ variants }] = await requestOptions(ben.user.id, show);
+  expect(variants.standard!.seasons.map(({ number, joins }) => [number, !!joins])).toEqual([[1, true], [2, false], [3, false], [4, false]]);
+  calls = [];
+  await want(ben, [1, 2]); await deliver();
+  expect(calls).toEqual(['POST /request']);
+  expect(await theirs(ben)).toMatchObject([{ joined: false, seasons: [2] }, { joined: true, seasons: [1], external: (await theirs(ann))[0]!.external }]);
+  expect(held.map(({ requestedBy, seasons }) => [requestedBy.id, seasons.map(({ seasonNumber }) => seasonNumber)])).toEqual([[42, [1]], [43, [2]]]);
+  // It is theirs now, so there is nothing more of it to want.
+  await expect(want(ben, [1, 2])).rejects.toBeDefined();
+});
+
+run('a movie can be wanted by several, and Seerr hears of it once', async () => {
+  await want(ann, [], movie); await deliver(); calls = [];
+  await want(ben, [], movie); await deliver();
+  expect(calls).toEqual([]);
+  expect(await theirs(ben)).toMatchObject([{ joined: true, state: 'pending' }]);
+  expect((await ownRequests(ben.user.id))[0]).toMatchObject({ joined: true, item: { title: 'Glass Harbour' } });
+});
+
+run('one answer is for everyone, and stands there once', async () => {
+  await want(ann, [1]); await deliver(); await want(ben, [1]); await deliver();
+  const { people } = await waitingRequests(boss.user);
+  expect(people).toMatchObject([{ person: { name: 'Ann' }, requests: [{ seasons: [1], also: [{ name: 'Ben' }] }] }]);
+  expect((await requestList(boss.user.id, 1, undefined, { state: 'pending', allUsers: true, summarizeStates: true })).total).toBe(1);
+  await manageRequest(boss.user.id, people[0]!.requests[0]!.id, 'approve', boss.user); await deliver();
+  expect([...await theirs(ann), ...await theirs(ben)].map(({ state }) => state)).toEqual(['approved', 'approved']);
+  expect(await notes(ben, 'request')).toContain('Your request was accepted');
+});
+
+run('whoever joined can leave, and asks for it alone when the first takes it back', async () => {
+  await want(ann, [1]); await deliver(); await want(ben, [1]); await deliver(); calls = [];
+  const [joined] = await theirs(ben);
+  await expect(manageRequest(ben.user.id, joined!.id, 'change', ben.user, { seasons: [2], is4k: false })).rejects.toMatchObject({ status: 409 });
+  await manageRequest(ben.user.id, joined!.id, 'cancel', ben.user); await deliver();
+  expect(calls).toEqual([]);
+  expect((await theirs(ben))[0]!.state).toBe('cancelled');
+  await want(ben, [1]); await deliver();
+  await manageRequest(ann.user.id, (await theirs(ann))[0]!.id, 'cancel', ann.user); await deliver();
+  expect((await theirs(ann))[0]!.state).toBe('cancelled');
+  // The automations let it go with their next round.
+  await round(); await deliver();
+  expect((await theirs(ben)).filter(({ state }) => state !== 'cancelled')).toMatchObject([{ joined: false, state: 'pending', seasons: [1] }]);
+  expect(held.map(({ requestedBy }) => requestedBy.id)).toEqual([43]);
+});
+
+run('a bump works a day after asking and then once a day, and puts it on top for whoever answers', async () => {
+  await want(ann, [], movie); await want(ben, [1]); await deliver();
+  const [request] = await theirs(ann), later = async (hours: number) => getSql()`update media_requests set created_at = created_at - make_interval(hours => ${hours}), bumped_at = bumped_at - make_interval(hours => ${hours}) where user_id = ${ann.user.id}`;
+  await expect(bumpRequest(ann.user.id, request!.id)).rejects.toMatchObject({ status: 409 });
+  await later(25);
+  await expect(bumpRequest(ben.user.id, request!.id)).rejects.toMatchObject({ status: 404 });
+  expect((await waitingRequests(boss.user)).people.map(({ person }) => person.name)).toEqual(['Ann', 'Ben']);
+  await getSql()`update media_requests set created_at = now() - interval '3 days' where user_id = ${ben.user.id}`;
+  expect((await waitingRequests(boss.user)).people.map(({ person }) => person.name)).toEqual(['Ben', 'Ann']);
+  await bumpRequest(ann.user.id, request!.id);
+  expect((await waitingRequests(boss.user)).people.map(({ person }) => person.name)).toEqual(['Ann', 'Ben']);
+  expect(await notes(boss, 'request-bump')).toEqual(['Ann still wants Glass Harbour']);
+  await expect(bumpRequest(ann.user.id, request!.id)).rejects.toMatchObject({ status: 409 });
+  await later(24); await bumpRequest(ann.user.id, request!.id);
+  // The newest one takes the place of the one before.
+  expect(await notes(boss, 'request-bump')).toHaveLength(1);
+  await manageRequest(boss.user.id, request!.id, 'decline', boss.user); await deliver(); await later(48);
+  await expect(bumpRequest(ann.user.id, request!.id)).rejects.toMatchObject({ status: 409 });
+});
+
+run('a bump goes to the front of your own queue and leaves everyone else’s alone', async () => {
+  await want(ann, [1]); await want(ann, [], movie); await want(ben, [2]);
+  await getSql()`delete from outbox_actions`;
+  await getSql()`insert into request_holds(request_id, automation_id, why, turn) select id, 'coast', 'quota', created_at from media_requests on conflict (request_id) do update set why = 'quota', released_at = null, turn = excluded.turn`;
+  const film = (await getSql()<{ id: string }[]>`select id from media_requests where media_id = ${movie}`)[0]!.id, line = async (who: Who) => (await getSql()<{ id: string }[]>`select r.id from request_holds h join media_requests r on r.id = h.request_id where r.user_id = ${who.user.id} order by h.turn`).map(({ id }) => id);
+  const before = await line(ben);
+  expect((await line(ann))[1]).toBe(film);
+  await getSql()`update media_requests set created_at = now() - interval '2 days'`;
+  await bumpRequest(ann.user.id, film);
+  expect((await line(ann))[0]).toBe(film);
+  expect(await line(ben)).toEqual(before);
+});
+
+run('only new seasons starts after the last one that is out', async () => {
+  expect(await followShow(ann.user.id, { mediaId: show, on: true, mode: 'new', instanceId: seerr.id })).toEqual({ follows: 'new' });
+  expect((await getSql()<{ after: number }[]>`select after_season as after from request_follows`)[0]!.after).toBe(2);
+  expect(await ownFollows(ann.user.id)).toMatchObject([{ mode: 'new', item: { title: 'Tidefall' } }]);
+  expect(await theirs(ann)).toEqual([]);
+});
+
+run('automatic asks for the season someone needs, and for the next near its end', async () => {
+  const saw = (episode: string) => getSql()`insert into tracking_state(user_id, media_id, watched) values(${ann.user.id}, ${episodes[episode]!}, true) on conflict (user_id, media_id) do update set watched = true`;
+  expect(await seasonNeeded(ann.user.id, show)).toBe(1);
+  await followShow(ann.user.id, { mediaId: show, on: true, mode: 'auto', instanceId: seerr.id });
+  expect(await requestAbout(ann.user.id, show)).toMatchObject({ follows: 'auto', needs: 1 });
+  await askAhead(); await askAhead(); await deliver();
+  expect((await theirs(ann)).map(({ seasons }) => seasons)).toEqual([[1]]);
+  await saw('1.1'); await saw('1.2'); await askAhead();
+  expect(await theirs(ann)).toHaveLength(1);
+  // Three left of six.
+  await saw('1.3'); await askAhead(); await askAhead(); await deliver();
+  expect((await theirs(ann)).map(({ seasons }) => seasons)).toEqual([[1], [2]]);
+  // What they took back is not asked for again.
+  await manageRequest(ann.user.id, (await theirs(ann))[1]!.id, 'cancel', ann.user); await deliver();
+  await getSql()`update request_follows set checked_at = now() - interval '2 days'`; await askAhead(); await deliver();
+  expect((await theirs(ann)).filter(({ state }) => state !== 'cancelled')).toHaveLength(1);
+});
+
+run('automatic skips a season that is there, and tries again in an hour when none can be asked for', async () => {
+  await followShow(ann.user.id, { mediaId: show, on: true, mode: 'auto', instanceId: seerr.id });
+  let tries = 0;
+  const refuse = (async () => { tries += 1; throw new Error('No requests left'); }) as never;
+  await askAhead(undefined, refuse); await askAhead(undefined, refuse);
+  expect(tries).toBe(1);
+  await getSql()`update request_follows set checked_at = checked_at - interval '61 minutes'`;
+  await askAhead(undefined, refuse);
+  expect(tries).toBe(2);
+});
