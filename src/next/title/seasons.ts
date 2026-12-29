@@ -16,7 +16,7 @@ export type One = {
   /** Not begun yet, so its picture and its name say nothing before you ask for them. */
   sealed: boolean;
   seen: boolean;
-  /** Stands before it as a large number: its season, where that begins, and for the next one to come its day. */
+  /** Stands before it as a large number: its season, where that begins, or for the next one to come its day. Never both, side by side they read as one number: a season still to begin has its day in the words over it. */
   season?: Before; day?: Before;
 };
 const special = ({ seasonNumber }: MediaView) => (seasonNumber ?? 0) <= 0;
@@ -27,12 +27,13 @@ export function allOf(episodes: MediaView[], seasons: Detail['seasons'], since: 
     const facts = { ...factsOf(item, now), ...since(item.id) }, number = item.seasonNumber ?? 0, begins = number !== of, date = facts.comes && dateOf(item.releaseDate ?? item.firstAiredAt), first = !!date && !told && !special(item);
     of = number; if (first) told = true;
     const season = seasons.find(({ seasonNumber }) => seasonNumber === number)?.item, art = picturesOf(season ?? item, false)[0] ?? picturesOf(item, true)[0];
+    const numbered = begins && episodes.length > 1, comes = first && date ? date : undefined;
     return {
       item, short: item.episodeNumber === undefined ? undefined : String(item.episodeNumber),
       line: [item.episodeNumber === undefined ? '' : `Episode ${item.episodeNumber}`, date ? day(date, now) : ''].filter(Boolean).join(', ') || undefined,
       sealed: !facts.watched && !facts.left, seen: !!facts.watched,
-      season: begins && episodes.length > 1 ? (special(item) ? { place: '+', label: 'Specials', art } : { place: number, art }) : undefined,
-      day: first && date ? { place: date.getDate(), label: overDay(date, now), art: picturesOf(item, true)[0] } : undefined,
+      season: numbered ? (special(item) ? { place: '+', label: 'Specials', art } : { place: number, label: comes && overDay(comes, now, true), art }) : undefined,
+      day: comes && !numbered ? { place: comes.getDate(), label: overDay(comes, now), art: picturesOf(item, true)[0] } : undefined,
     };
   });
 }
