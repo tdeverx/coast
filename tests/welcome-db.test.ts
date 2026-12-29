@@ -61,3 +61,19 @@ run('what was ticked off all at once was not watched', async () => {
   for (const id of episodes) await watch(id, minute);
   expect((await week(me)).days[2]!.minutes).toBe(0);
 });
+
+run('a movie that runs on past the end of a day counts once', async () => {
+  const db = getSql(), night = crypto.randomUUID(), late = crypto.randomUUID(), connection = crypto.randomUUID(), viewing = crypto.randomUUID();
+  await db`insert into users(id, username, settings) values (${night}, 'back-night', '{}')`;
+  await db`insert into media(id, kind, title, runtime_minutes) values (${late}, 'movie', 'The late one', 120)`;
+  await db`insert into movies(media_id) values (${late})`;
+  const [server] = await db`insert into provider_instances(provider, name, base_url) values ('jellyfin', 'back', ${`https://${connection}.test`}) returning id`;
+  await db`insert into provider_connections(id, user_id, instance_id, external_user_id) values (${connection}, ${night}, ${server!.id}, 'night')`;
+  const [item] = await db`insert into provider_items(instance_id, external_id, media_id, kind) values (${server!.id}, 'late', ${late}, 'movie') returning id`;
+  // Begun at three, when it still is the evening before, and over at five.
+  await db`insert into playback_sessions(id, user_id, media_id, connection_id, provider_item_id, source_id, delivery, stream_path, expires_at, played_seconds, created_at)
+    values (${viewing}, ${night}, ${late}, ${connection}, ${item!.id}, 'source', 'direct', '/', now(), 7200, ${ago(1, 3)})`;
+  await db`insert into tracking_events(user_id, media_id, action, source, source_event_id, rewatch, applied, occurred_at, occurred_at_known)
+    values (${night}, ${late}, 'watch', 'playback', ${`playback:${viewing}`}, true, true, ${ago(1, 5)}, true)`;
+  expect((await week(night)).days.map(({ minutes }) => minutes)).toEqual([0, 0, 0, 0, 120, 0, 0]);
+});

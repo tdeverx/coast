@@ -42,6 +42,10 @@ export function week(userId: string, signal?: AbortSignal): Promise<Week> {
         select w.media_id, w.occurred_at, count(*) over (partition by date_trunc('minute', w.occurred_at)) as together
         from (${recordedWatches(userId)}) w
         where w.occurred_at_known and w.occurred_at >= (select at from since) and w.occurred_at <= now()
+          -- What Coast played counts below, on the day it began. The end of it can be in the next one.
+          and not (w.source = 'playback' and exists (select 1 from tracking_events e join playback_sessions s
+            on s.user_id = e.user_id and s.share_id is null and s.played_seconds > 0 and e.source_event_id = 'playback:' || coalesce(s.viewing_id, s.id)
+            where e.id = w.event_id))
       ), parts as (
         select media_id as id, occurred_at as at, null::real as played, 1 as times from watched where together < ${TICKED}
         union all
