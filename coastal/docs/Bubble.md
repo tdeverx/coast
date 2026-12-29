@@ -7,6 +7,7 @@ One thing someone said, in a drop of glass. It stands in a `Group`: it splits of
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `line` | `ChatLine` | required |  |
+| `lines` | `2 \| 3` |  | On a card only, as many lines as fit. Pressing it opens the full message. |
 | `you` | `Who` |  | You, for the picture beside what you said. |
 | `at` | `'left' \| 'right'` | `'left'` | The side the pictures stand at, which is the one the chat stands at. |
 | `connected` | `boolean \| number` |  | One with the glass it came out of, or pulled away from it. |
@@ -35,4 +36,4 @@ Something said, in a `Group` with the glass it comes out of. `Chat` does all of 
 - Its words keep all of the ink although it can be pressed, since they are there to be read.
 - `signs` on a line come up inside it, opposite the picture, and the glass grows for them. With `by` they have the heads of up to three who felt it, and a number once there are more.
 - With `writing` there are three dots with the shimmer of what is busy, and it cannot be pressed. The words come into focus in their place, and the glass grows for them.
-- What it stands in is a size container where it is not as wide as a panel, so that long words know where to break.
+- What it stands in is a size container where it is narrower than a panel, so long words break within that space. A card can set `lines` for a preview. Leave it out in the conversation to show the whole message.

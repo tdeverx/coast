@@ -10,6 +10,7 @@ How a picture answers and says that it is picked, whatever its shape. Pointed at
 | `small` | `boolean` | `false` | It stands in a line. There it only steps back, and the line itself answers: the rim of the glass would be most of the picture. |
 | `large` | `boolean` | `false` | As large as a panel. The name in its foot is a title there, and the line under it always stays. |
 | `across` | `boolean` | `false` | As wide as what it stands in. |
+| `beside` | `boolean` | `false` | A panel of messages stands beside the name in the foot. |
 | `near` | `boolean` | `false` | Pointed at, or reached by keyboard. |
 | `held` | `boolean` | `false` |  |
 | `picked` | `boolean` |  | Whether it is one of those picked. Leave it out while nothing is being picked. |
@@ -38,6 +39,7 @@ When a pointer approaches, only the parts that respond follow it. The picture do
 ```
 
 - `large` makes the name in its foot a title, or its `logo`, and keeps the line under it. A large [Card](Card.md) uses it.
+- With `beside` the name leaves a panel free for messages. In a narrower card the messages use the room above the name instead.
 - `hushed` takes the words in its foot and the shade behind them away, for a trailer that plays in it.
 - Give it the shape of the `Media` in it, so the glass follows the picture.
 - `picked` is only there while someone picks several: with `false` it steps back, with `true` it frosts over.

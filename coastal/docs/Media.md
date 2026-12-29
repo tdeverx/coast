@@ -61,4 +61,4 @@ A piece that draws its pictures in another way than with an `<img>` puts `data-g
 <Media art={title.art} name={title.name} clear={0.6} />
 ```
 
-In a [Card](Card.md) it goes into `picture`.
+In a [Card](Card.md) it goes into `picture`. With `across` the picture takes its width from its container. Its usual shape sets no minimum width on a narrow screen.
