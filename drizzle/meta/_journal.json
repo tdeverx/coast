@@ -1002,6 +1002,13 @@
       "when": 1798503488732,
       "tag": "0143_word_revisions",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1798505747164,
+      "tag": "0144_retire_review_text",
+      "breakpoints": true
     }
   ]
 }

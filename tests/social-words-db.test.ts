@@ -1,4 +1,5 @@
 import { beforeAll, expect, test } from 'bun:test';
+import { rate } from '../src/lib/core/ratings/service.server';
 import { setRewatch } from '../src/lib/core/tracking/rewatch.server';
 import { contentRevision } from '../src/lib/server/content-revision.server';
 import { getSql } from '../src/lib/server/db';
@@ -145,6 +146,40 @@ run('there is one review per author and title, with the same stars and no review
   } finally {
     await db`alter table social_words drop constraint test_rejected_body`;
   }
+});
+
+run('removing stars erases review text before the title can be rated again', async () => {
+  const db = getSql();
+  const stars = (value: number | null) => rate(author, { mediaId: movie, value });
+  const read = async () => (await title(reader)).words.find(word => word.id === saved.id);
+  const saved = await review(author, 4, 'Never republish me');
+  await stars(3);
+  expect(await read()).toMatchObject({ body: 'Never republish me', stars: 3 });
+  await stars(null);
+  expect(await read()).toBeUndefined();
+  await stars(5);
+  expect(await read()).toMatchObject({ body: null, stars: 5, sealed: false });
+  expect(await db`select id from social_words where id = ${saved.id} and body is not null`).toHaveLength(0);
+  expect((await title(reader)).words.find(word => word.kind === 'review' && word.mine)?.body).toBe('A review');
+  await review(author, 4, 'Removed by a batch');
+  await db`delete from ratings where user_id in (${reader}, ${author}) and media_id = ${movie}`;
+  expect(await db`select body from social_words where kind = 'review' and body is not null and work_id = ${movie}`).toHaveLength(0);
+  expect((await comments(reader)).words.map(word => word.body)).toContain('At the beginning');
+});
+
+run('moving a rating to a shared game preserves its text until the shared stars are removed', async () => {
+  const db = getSql();
+  const edition = crypto.randomUUID(), root = crypto.randomUUID();
+  await db`insert into games(id, title) values (${root}, 'Game'), (${edition}, 'Game edition')`;
+  await db`insert into ratings(user_id, media_id, value) values (${reader}, ${edition}, 4)`;
+  await db`insert into social_words(user_id, work_id, kind, body) values (${reader}, ${edition}, 'review', 'Edition review')`;
+  const text = async () => (await db`select body from social_words where work_id = ${edition}`)[0].body;
+  await db`update games set group_root_id = ${root} where id = ${edition}`;
+  await db`insert into ratings(user_id, media_id, value) values (${reader}, ${root}, 4)`;
+  await db`delete from ratings where user_id = ${reader} and media_id = ${edition}`;
+  expect(await text()).toBe('Edition review');
+  await db`delete from ratings where user_id = ${reader} and media_id = ${root}`;
+  expect(await text()).toBeNull();
 });
 
 run('removing a parent also removes reactions to its answers without changing viewing history', async () => {

@@ -1,0 +1,19 @@
+{
+  "epoch": "rating-removal-2026-12-29",
+  "baseline": "ea312934924b203c3b8c7ad7cc3161308ebb5350",
+  "blanketAcceptance": false,
+  "review": [
+    "Append migration 0144. Clear review bodies when ratings are removed through Coast or sync. A different score and a move to a shared game keep the rating.",
+    "Reproduce the old text on re-rating before the change, then test single and batched removals, another author's review and unaffected comments. The migration does not rewrite existing rows."
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "32ab3d63bcc12128b83ee9f932a60220e8ab0f28a5cc08eb9a1254b54bccea92",
+      "current": "707261396aa9273c5b8f282badf56a38a15e7cd2371e5c482b9d09907c60863b"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "5e81e409acc415b1bec62a93963ea7b81fe27d911f9935a79b9d51cd3676f9df",
+      "current": "e2ae6f8d0c0a164f26db19eddb14b015c0f288b92c85a06f027c5101020bc39d"
+    }
+  }
+}
