@@ -905,9 +905,10 @@ export async function executeSeerrRequest(action: OutboxAction, resolveAccount: 
     const parts = [...(made ? [{...made,joined:false}] : []),...joins.map(one => ({...one,joined:true}))];
     for (const [index,part] of parts.entries()) {
       const externalId=String(part.request.id), state=seerrRequestState(part.request);
-      // Someone who joined it before for other seasons has one entry for it.
-      const before = part.joined ? await tx.delete(mediaRequests).where(and(eq(mediaRequests.userId,request.userId),eq(mediaRequests.instanceId,request.instanceId),
-        eq(mediaRequests.externalId,externalId),eq(mediaRequests.joined,true),sql`${mediaRequests.id}<>${request.id}`)).returning({seasons:mediaRequests.seasons,removeWatched:mediaRequests.removeWatched}) : [];
+      // Someone who joined it before for other seasons has one entry for it. What they left, or was declined, doesn't come back with it.
+      const before = part.joined ? (await tx.delete(mediaRequests).where(and(eq(mediaRequests.userId,request.userId),eq(mediaRequests.instanceId,request.instanceId),
+        eq(mediaRequests.externalId,externalId),eq(mediaRequests.joined,true),sql`${mediaRequests.id}<>${request.id}`)).returning({seasons:mediaRequests.seasons,removeWatched:mediaRequests.removeWatched,state:mediaRequests.state}))
+        .filter(one => one.state!=='cancelled' && one.state!=='declined') : [];
       const seasons = [...new Set([...before.flatMap(one => Array.from(one.seasons)),...here(part.seasons)])].sort((a,b) => a-b);
       const next = {externalId,seasons,joined:part.joined,removeWatched:request.removeWatched||before.some(one => one.removeWatched),state:state==='available' ? 'processing' as const : state,updatedAt:new Date()};
       if (!index) await tx.update(mediaRequests).set(next).where(eq(mediaRequests.id,request.id));
