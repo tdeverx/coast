@@ -20,10 +20,6 @@
       "previous": "0dcdee28b9df729044ffdfb1cb29f4fc545f57599d87a6c4b80c58482a55e062",
       "current": "2e1a550e76843bdba0e579cf351fbebc07c30e98806ef543d37881ba00c57b03"
     },
-    "src/lib/providers/seerr/requests.server.ts": {
-      "previous": "59d14e040d8ffa4373c96b9da98c645a2501cb048ee0a0281bd044fe315e8c58",
-      "current": "f2c60d0b0c50e158e40cd6f905d3edc9a397cbcdd64f515db6252ee8b4c3617d"
-    },
     "src/lib/server/db/schema.ts": {
       "previous": "45ed51aec6c481120e10268e1a48fedd043b604c4d47c9ee357ee56dbc2c9338",
       "current": "4f4334e3361fb67bb2a76643ee992284d5cd28adee6e361809691363d9058306"
