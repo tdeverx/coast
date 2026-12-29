@@ -9,7 +9,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { useMotion } from '../materials/linked.svelte';
   import { useMaterialScene } from '../materials/liquid-glass/scene-context';
-  import { drew } from '../materials/liquid-glass/vendor/capture/media';
+  import { drew, vouchFor } from '../materials/liquid-glass/vendor/capture/media';
   import type { Lies } from '../materials/roam';
   import { resized } from '../materials/resized';
   import Segmented from '../elements/Segmented.svelte';
@@ -75,6 +75,8 @@
   const moves = (to: Lies) => { lies = to; for (const draw of painters) draw(); };
   const painted = (pattern: Pattern): Attachment<HTMLCanvasElement> => (node) => {
     const draw = () => { paint(node, pattern, lies); drew(node); };
+    // Only marks of its own are on it, so the glass never has to ask whether it may read them.
+    vouchFor(node);
     painters.add(draw);
     const stop = resized(draw, node), leave = fill ? scene?.()?.addSource(node, () => {}) : undefined;
     return () => { painters.delete(draw); stop(); leave?.(); };

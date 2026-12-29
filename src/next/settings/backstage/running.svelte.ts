@@ -15,6 +15,8 @@ export class Running {
   rest = $state.raw<Rest>();
   /** The page a canvas was opened from. Without one, an address led straight to it. */
   from = '';
+  /** Off to a canvas, from this page. From one canvas to another the way out stays the same. */
+  leaves = ({ pathname, href }: Pick<URL, 'pathname' | 'href'>) => { if (!pathname.startsWith('/backstage/')) this.from = href; };
   #read = new Map<Reads, number>();
   /** Asks for it the first time, and later again without a word. */
   look = (what: Reads) => {

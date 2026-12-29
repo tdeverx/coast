@@ -73,8 +73,10 @@
   .lane { display: flex; align-items: center; gap: var(--space-nest); min-width: 0; }
   .most { flex: 1; min-width: 0; }
   /* What scrolls cuts off what stands out of it, so there is room for the ring round the one the keyboard is on. */
-  .line { position: relative; display: flex; gap: var(--space-nest); margin: calc(-1 * var(--space-tight)); padding: var(--space-tight); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .line { position: relative; display: flex; gap: var(--space-nest); margin: calc(-1 * var(--space-tight)); padding-block: var(--space-tight); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
   .one { position: relative; flex: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .one:first-child { margin-inline-start: var(--space-tight); }
+  .one:last-child { margin-inline-end: var(--space-tight); }
   .held { z-index: 1; }
   .in { display: flex; align-items: center; gap: var(--space-nest); }
   .words { display: grid; max-width: var(--width-half); text-align: start; }

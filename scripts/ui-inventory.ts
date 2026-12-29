@@ -49,6 +49,7 @@ export function validateRecipeDispatches(recipes: readonly ReferenceRecipe[], di
 
 /** Internal renderers are demonstrated through their owner, not separate public widgets. */
 export const internalReferenceOwners: Record<string, InternalOwner> = {
+  'src/lib/awards/AwardStage.svelte': {owner:'src/routes/(classic)/ui-preview/awards/Awards.svelte',reason:'The awards lab shows every award with it. The new interface draws its award studio with the same one.'},
   'src/lib/ui/components/CardBackground.svelte': {owner:'src/lib/ui/components/IdentityCard.svelte',reason:'Identity and party cards retain their surface until decorative artwork loads.'},
   'src/lib/ui/components/NextEpisodeScreen.svelte': {owner:'src/lib/ui/components/PersistentPlayer.svelte',reason:'The persistent player owns the credits, next-title and Progress overview; the isolated playback preview exercises its states.'},
   'src/lib/ui/components/CountdownDigits.svelte': {owner:'src/lib/ui/components/PlaybackCountdown.svelte',reason:'Next Up and invitation expiry share the same animated digits without sharing timing or playback behavior.'},

@@ -29,7 +29,7 @@
   import Connection from './Connection.svelte';
   import Mail from './Mail.svelte';
   import Now from './Now.svelte';
-  import { canvasOf, lines, partOf, sees, type Line, type PartId } from './parts';
+  import { canvasOf, isCanvas, lines, partOf, sees, type Line, type PartId } from './parts';
   import type { Rest } from './rest.svelte';
   import type { Running } from './running.svelte';
   import Until from './Until.svelte';
@@ -63,7 +63,7 @@
   const instead = (to: string) => { const before = hub.at.slice(0, -1); hub.at = before.includes(to) ? before.slice(0, before.indexOf(to) + 1) : [...before, to]; };
   const toPeople = (...path: string[]) => go(['people', ...path].join('/')), auto = (id: string) => go(`automations/${id}`);
   const canvas = $derived(page.url.pathname);
-  const onCanvas = (id: string) => { if (screen.narrow) hub.close(); if (!page.url.pathname.startsWith('/backstage/')) running.from = page.url.href; void goto(canvasOf(id)); };
+  const toCanvas = (href: string) => { if (screen.narrow) hub.close(); running.leaves(page.url); void goto(href); }, onCanvas = (id: string) => toCanvas(canvasOf(id));
   const made = (id: string) => { auto(id); onCanvas(id); };
 
   const known = new Map(server.flatMap(({ groups }) => groups).flatMap(({ settings }) => settings).map((one): [string, Setting] => [one.id, one]));
@@ -81,7 +81,7 @@
   const automation = $derived(area === 'automations' ? kept.one(kind) : undefined);
 </script>
 
-{#snippet line(one: Line)}<Cell icon={one.icon} label={one.label} line={one.line} value={says(one)} opens onclick={() => go(one.id)} />{/snippet}
+{#snippet line(one: Line)}<Cell icon={one.icon} label={one.label} line={one.line} value={says(one)} opens onclick={() => (isCanvas(one.id.split('/')) ? toCanvas(`/backstage/${one.id}`) : go(one.id))} />{/snippet}
 {#snippet lot(name: string, title = name)}{@const some = lotOf(name)}{#if some.length}<Cells {title}>{#each some as one (one.id)}{@render line(one)}{/each}</Cells>{/if}{/snippet}
 {#snippet autos(of: 'requests' | 'playback' | 'messages' | 'tasks' | 'own', title: string)}{#if may('automations') !== 'hidden' && kept.stage === 'ready'}<Kind {of} {title} {kept} onopen={auto} onmake={made} />{/if}{/snippet}
 {#snippet hours(value: Played, disabled: boolean, onchange: (value: Played) => void)}<Hours value={value.windows as Schedule[]} zone={value.zone ?? ''} {disabled} onchange={(windows, zone) => onchange({ windows: windows as Window[], zone: zone || undefined })} />{/snippet}

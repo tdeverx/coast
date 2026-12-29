@@ -61,7 +61,8 @@ function mintTexture(base){
   return texture;
 }
 
-export function coinView(stage, bases) {
+/** `extend` takes over how it moves and is lit, see `live/`. Without it an award is as it always was. */
+export function coinView(stage, bases, extend) {
   const renderer = new THREE.WebGLRenderer({ canvas: stage.querySelector('canvas'), antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -226,7 +227,7 @@ export function coinView(stage, bases) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let closed = false, frame = 0, visible = true;
   const events = new AbortController();
-  let spinning = !motion.matches, previous = 0, queued = false, drag = null;
+  let spinning = !motion.matches, previous = 0, queued = false, drag = null, live;
 
   function animateRelief(state, time) {
     if (state.lastFrame === null) return false;
@@ -261,10 +262,11 @@ export function coinView(stage, bases) {
       queued = false;
       if (closed || !visible || document.hidden) { previousFrame=null; return; }
       // Count presented frames. A cold shader compile or a hidden tab must not swallow the tear.
-      if (previousFrame !== null) animationTime += Math.min(64, Math.max(0,timestamp-previousFrame));
+      const passed = previousFrame === null ? 0 : Math.min(64, Math.max(0,timestamp-previousFrame));
+      animationTime += passed;
       previousFrame=timestamp;
       const time=animationTime;
-      if (spinning && !drag && !ticketTurn) {
+      if (!live && spinning && !drag && !ticketTurn) {
         if (previous) {
           const dt = Math.min(time - previous, 80);
           if (currentForm === 'coin') rotation.y += dt * .00020;
@@ -287,13 +289,15 @@ export function coinView(stage, bases) {
         else animating=true;
       }
       for (const state of relief) if (animateRelief(state, time)) animating = true;
+      if (live?.frame(passed/1000)) animating = true;
       renderer.render(scene, camera);
-      if (animating || (models.root.visible && spinning && !drag)) draw();
+      if (animating || (!live && models.root.visible && spinning && !drag)) draw();
       else previousFrame=null;
     });
   }
-  function setMotion(value) { spinning = value; previous = 0; draw(); }
+  function setMotion(value) { spinning = value; previous = 0; live?.setMotion(value); draw(); }
   function reset() {
+    if(live){live.reset(currentForm,currentForm==='coin'?selected:currentForm==='card'?cardFace:0);draw();return;}
     ticketTurn=null;
     tiltPhase = currentForm === 'card' ? Math.PI/2 : -.5;
     if (currentForm === 'coin') rotation.set(.13,selected*Math.PI-.29,-.035);
@@ -302,20 +306,25 @@ export function coinView(stage, bases) {
   }
   function showFace(index) {
     if(currentForm==='ticket'){
+      if(live){live.showFace(index);return;}
       if(index===1 && ticketTurn)return;
       reset();rotation.y+=index*Math.PI;return;
     }
     if(currentForm==='card') cardFace=index;
     else if(currentForm==='coin') selected=index;
     else return;
-    reset();
+    if(live)live.showFace(index);
+    else reset();
   }
   function illuminate(deg) {
+    if(live)return;
     const a = deg * Math.PI / 180;
     key.position.set(Math.cos(a) * -3.5, Math.sin(a) * 3.5, 1.8);
     scene.environmentRotation.z = a;
     draw();
   }
+  if(!extend)listen();
+  function listen(){
   stage.addEventListener('pointerdown', e => {
     if (e.target.closest('button') || drag) return;
     ticketTurn=null;
@@ -336,10 +345,13 @@ export function coinView(stage, bases) {
     ticketTurn=null;
     e.preventDefault(); rotation.x += delta[0]; rotation.y += delta[1]; draw();
   }, {signal: events.signal});
+  }
   const resize = new ResizeObserver(() => {
     const { width, height } = stage.getBoundingClientRect();
     if (!width || !height) return;
     renderer.setSize(width, height, false);
+    // At a new size a canvas is empty until it is drawn on, so do that before anyone sees it.
+    if (live) { live.size(width, height); renderer.render(scene, camera); draw(); return; }
     camera.aspect = width / height;
     camera.position.z = 4.85 / Math.min(camera.aspect, 1);
     camera.updateProjectionMatrix(); draw();
@@ -348,6 +360,7 @@ export function coinView(stage, bases) {
   const visibility = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; previousFrame=null; previous = 0; draw(); });
   visibility.observe(stage);
   document.addEventListener('visibilitychange', () => { previousFrame=null; previous=0; draw(); }, {signal: events.signal});
+  live=extend?.({stage,renderer,scene,camera,key,root:models.root,coin,metals:[metal,centreRingMetal,...faceMetals],draw,signal:events.signal,calm:()=>motion.matches});
   reset();
   function updateBase(state,base){
     state.coverage.value.dispose();state.coverage.value=mintTexture(base);
@@ -412,13 +425,17 @@ export function coinView(stage, bases) {
     if (redeeming) tearStart=animationTime;
     else if (!sameTicket || !admission) tearStart=null;
     if (artwork) models.show(form,{...artwork,tearStart,redraw:draw});
+    if (artwork) live?.dress(form,artwork);
     if (form !== currentForm) {
       currentForm=form;
       reset();
     }
     // Reveal the stamped reverse only after the stub starts to leave. Manual
     // rotation takes over immediately, including during the automatic turn.
-    if(redeeming){
+    if(live){
+      if(redeeming)live.redeem();
+      else if(ticket && (!sameTicket || !!admission!==!!previousAdmission))live.showFace(admission?1:0,true);
+    } else if(redeeming){
       const delta=Math.PI-.14-rotation.y;
       ticketTurn={start:tearStart,fromX:rotation.x,fromY:rotation.y,deltaY:Math.atan2(Math.sin(delta),Math.cos(delta))};
     } else if(ticket && (!sameTicket || !!admission!==!!previousAdmission)){
@@ -429,7 +446,7 @@ export function coinView(stage, bases) {
     previousAdmission=admission;
     draw();
   }
-  function flip() { ticketTurn=null;rotation.y+=Math.PI; draw(); }
+  function flip() { if(live){live.flip();return;} ticketTurn=null;rotation.y+=Math.PI; draw(); }
   function setWear(strengths){
     wear.set(strengths);
     draw();
@@ -440,6 +457,7 @@ export function coinView(stage, bases) {
     events.abort();
     visibility.disconnect();
     resize.disconnect();
+    live?.destroy();
     models.show('coin', {});
     coin.traverse(part => part.geometry?.dispose());
     for (const material of [metal, centreRingMetal, ...faceMetals]) material.dispose();
@@ -451,5 +469,5 @@ export function coinView(stage, bases) {
     renderer.dispose();
     renderer.forceContextLoss();
   }
-  return { destroy, setMotion, reset, showFace, illuminate, refresh, setMint, setFinish, setWear, setStyle, flip };
+  return { destroy, setMotion, reset, showFace, illuminate, refresh, setMint, setFinish, setWear, setStyle, flip, live };
 }

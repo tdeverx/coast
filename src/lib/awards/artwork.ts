@@ -1,4 +1,4 @@
-import { decodeArtwork, prepare } from '../../../../../renderers/awards/index.js';
+import { decodeArtwork, prepare } from '../../../renderers/awards/index.js';
 import type { awardArtwork } from '#lib/providers/tmdb/award-artwork.server.js';
 
 export type Title = {id: string; title: string; year: string};
@@ -29,6 +29,8 @@ export async function loadTitle(title:Title, gallery:Gallery, signal:AbortSignal
   const [front,back] = await Promise.all([readImage(imageUrl(logo.kind,logo.path),signal),readImage(imageUrl(scene.kind,scene.path),signal)]);
   return {title,gallery,logo:front,scene:back,scenePath:scene.path,logoPath:logo.path,country:gallery.country,stats:gallery.stats};
 }
-export async function coastSample(pattern: HTMLCanvasElement, signal:AbortSignal):Promise<Sample> {
-  return {title:{id:'coast/1',title:'Coast',year:''},country:'',logo:await readImage('/coast-mark.png',signal),scene:prepare(pattern)};
+/** What stands there until a title is, and without a connection. Without a pattern of its own the mark is on both sides. */
+export async function coastSample(pattern: HTMLCanvasElement | undefined, signal:AbortSignal):Promise<Sample> {
+  const logo=await readImage('/coast-mark.png',signal);
+  return {title:{id:'coast/1',title:'Coast',year:''},country:'',logo,scene:pattern?prepare(pattern):logo};
 }

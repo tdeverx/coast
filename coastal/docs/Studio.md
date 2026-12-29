@@ -50,5 +50,6 @@ For anything someone sets up while they look at it: a card and what stands on it
 - With other `options`, or none, only the side changes. `id` says when it is about something else.
 - `full` for a page of its own. Without it, put it in the `hero` of a [Page](Page.md), with sections under it.
 - `fill` hands the whole of it to the thing, also what is under the side. That is for a canvas, like a [Flow](Flow.md), which keeps what it is about in sight itself. Its second word, `moves`, is for the `onmove` of a `Flow`, so a pattern goes along with it. The `Flow` draws its own dots, so give it `dots={ground.on === 'dots'}`.
+- Something that is drawn by a renderer of its own, like a thing in 3D, stands in a [Stand](Stand.md) there. It makes room for the side, and can leave for the whole screen.
 - What it stands on is its `ground`: its picture (`art`), a pattern, the dots of a canvas, or nothing. [Background](Background.md) is how people pick that, so put it with the options and nobody makes another. Glass shows little on black.
 - The thing is alive, so give it what it answers with everywhere else, like the `action` and `menu` of a [Card](Card.md). What someone does with it there stays there.

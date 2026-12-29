@@ -15,15 +15,15 @@
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import InlineField from '#lib/ui/components/InlineField.svelte';
   import Button from '#lib/ui/components/Button.svelte';
-  import AwardStage from './AwardStage.svelte';
-  import {awardArtworkPicker,previewTitles} from './artwork-picker.svelte';
-  import {imageUrl,readImage} from './artwork';
-  import {awardDiary} from './diary.svelte';
+  import AwardStage from '#lib/awards/AwardStage.svelte';
+  import {awardArtworkPicker,previewTitles} from '#lib/awards/artwork-picker.svelte.js';
+  import {imageUrl,readImage} from '#lib/awards/artwork.js';
+  import {awardDiary} from '#lib/awards/diary.svelte.js';
 
   import type {Snippet} from 'svelte';
   import type {WorkspaceParts} from '../workspace';
   import type {Art,Face,Ticket,Maps} from '../../../../../renderers/awards/index.js';
-  import type {Kind} from './artwork';
+  import type {Kind} from '#lib/awards/artwork.js';
   type Options=Record<string,string|{name:string}>;
   let {award,select,layout}:{award:string|null;select:(id:string)=>void;layout:Snippet<[WorkspaceParts]>}=$props();
   const names:Record<string,string>={coin:'Coin',ticket:'Foil cinema ticket',card:'Collector card',stamp:'Postage stamp',weekly:'Weekly activity punch card',

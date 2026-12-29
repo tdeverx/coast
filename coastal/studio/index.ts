@@ -4,5 +4,6 @@ export { default as Preview } from './Preview.svelte';
 export type { Beside } from './beside';
 export type { Lies } from '../materials/roam';
 export { default as Background } from './Background.svelte';
+export { default as Stand } from './Stand.svelte';
 export { startGround, type Ground } from './ground';
 export { patternColours, patterns, startPattern, washes, type Pattern } from './pattern';

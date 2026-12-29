@@ -1,4 +1,5 @@
 export {coinView} from './coin.js';
+export {live,lights,lightMoves,sparkColours,startLook} from './live/index.js';
 export {bakeMaps,strike} from './mint.js';
 export {estimateDepth} from './depth.js';
 export {canvas,decodeArtwork,prepare} from './artwork.js';
