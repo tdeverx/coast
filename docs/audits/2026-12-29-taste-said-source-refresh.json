@@ -38,7 +38,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "cd1fbad2ae0007ba87ae545f105224a69492ec98274fc896190790408a56ec6c",
-      "current": "e600bf3a399d979701d40c6bc3bf52ee68d7b18e64db3a3df6885476b0058d53"
+      "current": "5d6db1455cee80424ee5d08b71a6a2fd0393c15f4017293d10f9518e416875ee"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "a1fb828a09c81d47efe0d701d980359fb788cd3097a9f9f8364a0594ae9e3915",
