@@ -29,8 +29,10 @@ export class Requests {
   fresh = $state.raw<Fresh>();
   /** The last answer. */
   last = $state.raw<Settled>();
-  /** What the page with the seasons begins with, when someone chose them before. */
-  meant = $state.raw<{ id: string; seasons?: number[]; sharp?: boolean }>();
+  /** What the page with the seasons or the movies begins with: what someone pressed before, filled in. */
+  meant = $state.raw<{ id: string; seasons?: number[]; items?: string[]; follow?: FollowMode; sharp?: boolean }>();
+  /** The title there is only one way to ask for, so its first page is already the one that sends it. */
+  only = $state.raw<string>();
   /** The title that shouldn't go to Later with its request. */
   passes = $state.raw<string>();
   #titles: Record<string, Promise<Choices> | undefined> = {};

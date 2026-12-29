@@ -11,7 +11,7 @@ import type { Hub } from './hub.svelte';
 /** What a page about requests is called. */
 function askedOf({ requests }: Hub, at: string) {
   const [what, id] = at.split(':'), mine = requests.mine?.find((one) => one.id === id), theirs = requests.waits?.people.flatMap((person) => person.requests).find((one) => one.id === id);
-  return { ask: 'How much?', pick: 'Pick seasons', change: 'Change', list: 'Your requests', one: mine?.item.title ?? 'Your request', people: 'Requests', answer: theirs?.item.title ?? 'Request', why: 'Say why' }[what!] ?? '';
+  return { ask: requests.only === id ? 'Request' : 'How much?', pick: requests.meant?.items ? 'Pick movies' : 'Pick seasons', change: 'Change', list: 'Your requests', one: mine?.item.title ?? 'Your request', people: 'Requests', answer: theirs?.item.title ?? 'Request', why: 'Say why' }[what!] ?? '';
 }
 
 export type HubPageOf = Pick<SidePage, 'id' | 'title' | 'href' | 'named' | 'art' | 'faces' | 'from'>;
@@ -29,8 +29,8 @@ export function pageOf(hub: Hub): HubPageOf | undefined {
     case 'person': return hub.someone && { id: `person/${hub.someone.id}`, title: hub.someone.name, href: personHref(hub.someone.id), named: true };
     case 'list': return { id: 'list', title: making.id ? making.name : 'New list', href: making.id && `/lists?view=${making.id}`, named: !!making.id };
     case 'friends': return { id: 'friends', title: 'Friends' };
-    // The page with the seasons has the show's name on top.
-    case 'requests': return { id: `requests/${hub.at.at(-1)}`, title: askedOf(hub, hub.at.at(-1)!), named: hub.at.at(-1)!.startsWith('pick:') };
+    // The page that sends a request has the title's name on top.
+    case 'requests': { const at = hub.at.at(-1)!; return { id: `requests/${at}`, title: askedOf(hub, at), named: at.startsWith('pick:') || at === `ask:${hub.requests.only}` }; }
     case 'planning': return { id: hub.planning.pageOf(hub.at), title: hub.planning.titleOf(hub.at), named: !hub.planning.asks(hub.at) };
     case 'activity': return { id: 'activity', title: 'Activity' };
     case 'backstage': { const at = hub.at.at(-1); return hub.feed ? { id: 'backstage/activity', title: 'Backstage activity' } : at ? { id: `backstage/${at}`, title: runningOf(hub).titleOf(at) } : { id: 'backstage', title: 'Backstage' }; }

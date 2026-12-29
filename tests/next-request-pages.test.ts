@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { RequestDestination } from '../src/lib/media/requests';
 import type { RequestAbout, RequestEntry } from '../src/lib/media/request-pages';
-import { answersOf, bumpOf, clearOf, everyone, groupsOf, lineOf, openSeasons, placeOf, roomSaid, said, seasonLine, stageOf, stateOf, stepsOf, untilOf, watchedSaid, when } from '../src/next/requests/words';
+import { answersOf, bumpOf, clearOf, everyone, groupsOf, lineOf, moviesOf, openSeasons, placeOf, roomSaid, said, seasonLine, stageOf, stateOf, stepsOf, untilOf, watchedSaid, when } from '../src/next/requests/words';
 import { writeAs } from 'coastal/plain';
 
 writeAs('en-GB');
@@ -50,13 +50,20 @@ test('your list goes by what can be done, with what was just asked for on top', 
 test('how much there is to ask for goes by what is there already', () => {
   const seasons = [1, 2, 3].map((number) => ({ number, episodes: 8 })), server = home([season(1, { available: true }), season(2), season(3)]);
   expect(answersOf(about({ seasons }), server, false).map(({ id, title, line, seasons }) => [id, title, line, seasons])).toEqual([
-    ['next', 'Just the next one', 'Season 2, 8 episodes', [2]], ['all', 'All I don’t have', 'Seasons 2 and 3, 16 episodes', [2, 3]], ['on', 'All of it, from now on', 'And new seasons ask for themselves', [2, 3]],
-    ['new', 'Only new seasons', 'From season 4 on, each asks for itself', []], ['auto', 'Automatic', 'The next season, when you’re nearly there', []],
+    ['auto', 'Automatic', 'The next season, when you’re nearly there', []], ['all', 'All I don’t have', 'Seasons 2 and 3, and every new one', [2, 3]],
+    ['new', 'Only new seasons', 'From season 4 on, each asks for itself', []],
   ]);
   // What is on already is not offered again, and Automatic begins with the season someone needs.
-  expect(answersOf(about({ seasons, follows: 'new', needs: 2 }), server, false).map(({ id, line, seasons, follow }) => [id, line, seasons, follow]).at(-1)).toEqual(['auto', 'Season 2 now, the next when you’re nearly there', [2], 'auto']);
+  expect(answersOf(about({ seasons, follows: 'new', needs: 2 }), server, false).map(({ id, line, seasons, follow }) => [id, line, seasons, follow])[0]).toEqual(['auto', 'Season 2 now, the next when you’re nearly there', [2], 'auto']);
   expect(answersOf(about({ seasons, follows: 'auto' }), home([season(1, { available: true })]), false).map(({ id }) => id)).toEqual(['new']);
-  expect(answersOf(about({ seasons }), home([season(1), season(2)]), false)[0]!.title).toBe('Just the first one');
+  // One season is all of it as well.
+  expect(answersOf(about({ seasons: seasons.slice(0, 1), needs: 1 }), home([season(1)]), false).map(({ title, line }) => [title, line])).toEqual([
+    ['Automatic', 'Season 1 now, the next when you’re nearly there'], ['All of it', 'Season 1, and every new one'], ['Only new seasons', 'From season 2 on, each asks for itself']]);
+  // All of it is every new season too, and says nothing of that when it asks for those already. Each has the picture of what it asks for.
+  const all = home([season(1), season(2), season(3)]), pictured = (more = {}) => answersOf(about({ seasons, needs: 1, ...more }), all, false).map(({ id, art, follow }) => [id, art, follow]);
+  expect(pictured()).toEqual([['auto', 1, 'auto'], ['all', undefined, 'new'], ['new', 3, 'new']]);
+  expect(pictured({ follows: 'new' })).toEqual([['auto', 1, 'auto'], ['all', undefined, undefined]]);
+  expect(answersOf(about({ seasons, follows: 'new' }), all, false)[1]!.line).toBe('Seasons 1 to 3, 24 episodes');
   expect(openSeasons(home([season(1, { requested: true, mine: true }), season(2)]), false, [1])).toEqual([1, 2]);
 });
 
@@ -64,7 +71,8 @@ test('what others asked for can be wanted too, but not moved into another reques
   const server = home([season(1, { requested: true, joins: true }), season(2)], { quotaRemaining: 1 });
   expect(openSeasons(server, false)).toEqual([1, 2]);
   expect(openSeasons(server, false, [], true)).toEqual([2]);
-  expect(answersOf(about({ seasons: [1, 2].map((number) => ({ number, episodes: 8 })) }), server, false)[0]).toMatchObject({ line: 'Season 1, asked for already', seasons: [1] });
+  expect(answersOf(about({ seasons: [1, 2].map((number) => ({ number, episodes: 8 })) }), server, false).find(({ id }) => id === 'all')).toMatchObject({ line: 'Seasons 1 and 2, and every new one', seasons: [1, 2] });
+  expect(answersOf(about({ seasons: [{ number: 1, episodes: 8 }] }), home([season(1, { requested: true, joins: true })]), false).find(({ id }) => id === 'all')!.line).toBe('Season 1, asked for already');
   // It takes none of what is left.
   expect(stateOf(server, false, true, [1, 2]).ready).toBe(true);
   expect(seasonLine({ number: 1, by: { id: 'b', name: 'Ben', avatar: null } }, undefined, false, now, true)).toBe('Ben asked');
@@ -84,6 +92,8 @@ test('a movie brings the rest of its collection along', () => {
   const items = ['m', 'n', 'o'].map((id) => ({ id, available: false })), item = { id: 'm', kind: 'movie', year: 2024 };
   const all = answersOf(about({ item, collection: { id: 'c', title: 'Emberline', items } }), home([]), false);
   expect(all.map(({ title, items }) => [title, items])).toEqual([['Just this one', undefined], ['All three', ['m', 'n', 'o']]]);
+  // What is here already can't be picked with the rest.
+  expect(moviesOf(about({ item, collection: { id: 'c', title: 'Emberline', items: [items[0], { ...items[1], available: true }, items[2]] } }), home([]), false)).toEqual(['m', 'o']);
   expect(answersOf(about({ item }), home([]), false).map(({ title, line }) => [title, line])).toEqual([['This movie', 'Movie, 2024']]);
 });
 
