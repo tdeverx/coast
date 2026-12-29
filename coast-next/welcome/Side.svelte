@@ -37,8 +37,6 @@
   const activity = () => { if (hub.place !== 'activity') hub.go('activity'); };
   /** Quick links: each to a page in here that people come back to. Some of those stand under Settings too. */
   const ways = $derived([
-    { name: 'Later', line: String(welcome.later.length), art: film('amber-route').wide, onclick: () => welcome.into('later') },
-    { name: 'Lists', line: String(welcome.lists.length), art: film('glasshouse-nine').wide, onclick: () => welcome.into('lists') },
     { name: 'Taste', line: `${welcome.likes} you like`, art: film('hollow-tide').wide, onclick: () => welcome.into('taste') },
     { name: 'Requests', line: String(welcome.asked.length), art: film('understory').wide, onclick: () => welcome.into('requests') },
   ]);
@@ -80,8 +78,8 @@
     </Widget>
     {#if hub.settings.now.social}<Near now={whole}><Rows named label="Friends" notes={hub.friends.rows} /></Near>{/if}
     <Near now={whole}><Part title="From friends"><div class="cards"><Page><Section title="From friends" alone>{#each passed as { title, by, facts } (title)}<Title title={{ ...film(title), facts }} caption owner={hub.admin} more={{ by: face(by) }} onplay={() => hub.shows?.(title)} />{/each}</Section></Page></div></Part></Near>
-    <Near now={whole}><Yours title="Yours" {ways} /></Near>
-    <div bind:this={foot}><Near now={whole}><Part title="Settings"><Mini settings={hub.settings} managed={hub.managed} says={hub.says} onopen={(tab) => (tab === 'requests' ? welcome.into('requests') : hub.into([tab]))} /></Part></Near></div>
+    <Near now={whole}><Yours label="Yours" {ways} /></Near>
+    <div bind:this={foot}><Near now={whole}><div data-arrives><Mini settings={hub.settings} managed={hub.managed} says={hub.says} onopen={(tab) => (tab === 'requests' ? welcome.into('requests') : hub.into([tab]))} /></div></Near></div>
   </Stack>
 </Arrives>{/if}{/snippet}</Swap></div>
 

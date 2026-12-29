@@ -36,15 +36,7 @@ export const week = [
   { day: 'Wednesday', title: 'saltglass', minutes: 96 }, { day: 'Thursday', title: 'low-sun', minutes: 131 }, { day: 'Friday', title: 'night-ferry', minutes: 214 }, { day: 'Saturday', title: 'emberline', minutes: 248 },
   { day: 'Sunday', title: 'hollow-tide', minutes: 172 }, { day: 'Monday', title: 'kestrel-station', minutes: 62 }, { day: 'Tuesday', title: 'understory', minutes: 28 },
 ];
-/** What you put away, what you put together and what you asked for. Each opens in the sidebar. */
-export const later = [
-  { title: 'amber-route', line: 'Movie, 1 h 52 m' }, { title: 'low-sun', line: 'Movie, 2 h 4 m' }, { title: 'glasshouse-nine', line: 'Show, 2 seasons' }, { title: 'hollow-tide', line: 'Movie, 1 h 38 m' }, { title: 'emberline', line: 'Show, 1 season' },
-];
-export const lists = [
-  { id: 'rainy', name: 'Rainy Sundays', titles: ['low-sun', 'understory', 'saltglass', 'winterkeep'] },
-  { id: 'mira', name: 'With Mira', titles: ['saltglass', 'night-ferry', 'paper-astronomers'] },
-  { id: 'again', name: 'Again and again', titles: ['parallax-motel', 'kestrel-station'] },
-];
+/** What you asked for. */
 export const asked = [
   { title: 'winterkeep', line: 'Ready to watch', state: 'ready' }, { title: 'understory', line: 'On its way', state: 'coming' }, { title: 'amber-route', line: 'Waiting for an answer', state: 'asked' },
 ] as const;

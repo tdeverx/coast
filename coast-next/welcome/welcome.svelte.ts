@@ -1,6 +1,6 @@
 // Where Welcome back is: the greeting the sidebar opens with, or skipped to what the sidebar always shows.
 import type { Hub } from '../hub/sidebar.svelte';
-import { asked, later, lists, stories, streams, tastes, type Away, type Story } from './list';
+import { asked, stories, streams, tastes, type Away, type Story } from './list';
 
 type Stream = (typeof streams)[number] & { now: number };
 /** How long Undo is there, in seconds. */
@@ -23,12 +23,10 @@ export class Welcome {
   stopped = $state<string>();
   /** Whose stream is looked at. */
   picked = $state<string>();
-  later = $state.raw(later);
   asked = $state.raw<readonly (typeof asked)[number][]>(asked);
   /** What you said about your taste, by what it is about. */
   taste = $state<Record<string, string | undefined>>(Object.fromEntries(tastes.map(({ name, how }) => [name, how])));
   readonly likes = $derived(Object.values(this.taste).filter((how) => how === 'love' || how === 'like').length);
-  readonly lists = lists;
   /** Which page of what is yours the sidebar is on, and how far into it. */
   at = $state.raw<string[]>([]);
   #undo: ReturnType<typeof setTimeout> | undefined;
@@ -41,17 +39,16 @@ export class Welcome {
   readonly playing = $derived(this.streams.filter(({ who }) => who !== this.stopped));
   readonly rate = $derived(this.playing.reduce((all, { now }) => all + now, 0));
 
-  readonly page = $derived.by(() => { const [first, second] = this.at; return first && { id: this.at.join('/'), title: second ? this.lists.find(({ id }) => id === second)!.name : { later: 'Later', lists: 'Lists', requests: 'Your requests', taste: 'Your taste' }[first]! }; });
+  readonly page = $derived.by(() => { const [first] = this.at; return first && { id: this.at.join('/'), title: { requests: 'Your requests', taste: 'Your taste' }[first]! }; });
   into = (...at: string[]) => { this.at = at; };
   out = () => { this.at = this.at.slice(0, -1); };
-  drop(title: string) { this.later = this.later.filter((one) => one.title !== title); }
   cancel(title: string) { this.asked = this.asked.filter((one) => one.title !== title); }
 
   /** The sidebar opens with it. */
   show() { this.times += 1; this.greets = true; this.at = []; this.hub.home(); this.hub.who = false; this.hub.open = true; }
   skip = () => { this.greets = false; };
   /** Starts over, for trying it. */
-  start(away = this.away) { this.away = away; this.answers = {}; this.kept = {}; this.later = later; this.asked = asked; this.show(); }
+  start(away = this.away) { this.away = away; this.answers = {}; this.kept = {}; this.asked = asked; this.show(); }
   answer(story: Story, yes: boolean) {
     this.answers = { ...this.answers, [story.id]: yes };
     const { going } = this.hub;
