@@ -1,6 +1,7 @@
 <!-- How much of a title someone wants: one press, and it is asked for. Which seasons exactly is one step further. -->
 <script lang="ts">
   import { Button, Empty, Rows, Stack, Waiting, type NoteContent } from 'coastal';
+  import { unmarked } from 'coastal/plain';
   import type { RequestAbout } from '#lib/media/request-pages.js';
   import { shownOf } from '../titles';
   import type { Requests } from './requests.svelte';
@@ -29,9 +30,11 @@
     busy = much.id;
     try { if (await requests.send(about!, { server, sharp, seasons: much.seasons }, { items: much.items, follow: much.follow })) onsent(); } finally { busy = undefined; }
   };
+  /** In colour, though none of it is here yet: these are choices, not titles in a list. */
   const art = (much: Much) => {
     const season = much.art === undefined ? undefined : about!.seasons.find(({ number }) => number === much.art)?.item, other = much.items && about!.collection?.items.find(({ id }) => much.items!.includes(id) && id !== about!.item.id);
-    return (season && (season.backdrop || season.artwork?.backdrop) ? shownOf(season).wide : other ? shownOf(other).wide : '') || shownOf(about!.item).wide || undefined;
+    const src = (season && (season.backdrop || season.artwork?.backdrop) ? shownOf(season).wide : other ? shownOf(other).wide : '') || shownOf(about!.item).wide;
+    return src ? unmarked(src) : undefined;
   };
   const notes = $derived<NoteContent[]>([
     ...answers.map((much): NoteContent => ({ id: much.id, title: much.title, line: busy === much.id ? 'Asking' : out(much) ? 'More than you have left' : much.line, art: art(much), big: true, open: out(much) || busy ? undefined : () => void send(much) })),
