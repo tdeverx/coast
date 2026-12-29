@@ -1,17 +1,23 @@
-<!-- Concept piece, not in the kit: a name in a sentence, with its face or its picture before it. As large as the sentence, and it opens who or what it is. -->
+<!--
+  Concept piece, not in the kit: a name in a sentence, with its face or its picture before it. It opens who or what it is.
+  Its picture answers like every picture does: it lifts and gets a tint. The words stay in their sentence, and step back while they are held down.
+-->
 <script lang="ts">
+  import Avatar from '../../../coastal/elements/Avatar.svelte';
   import Media from '../../../coastal/elements/Media.svelte';
-  import { useAnswer } from '../../../coastal/materials/answer.svelte';
+  import { inkOf, useAnswer } from '../../../coastal/materials/answer.svelte';
+  import { useWhole } from '../../../coastal/materials/whole.svelte';
+  import { Text } from '../../../coastal';
   let { text, art, round = false, onclick }: { text: string; art?: string; /** Someone. */ round?: boolean; onclick: () => void } = $props();
-  const answer = useAnswer(() => true, () => false);
+  const answer = useAnswer(() => true, () => false), whole = useWhole(() => true, undefined, () => !!answer.steps);
 </script>
 
-<button type="button" class:round data-answer={answer.steps} {@attach answer.watch} {onclick}><span class="picture" aria-hidden="true"><Media {art} name={round ? text : ''} shape={round ? 'circle' : 'wide'} size="fill" /></span>{text}</button>
+<button type="button" data-ink={inkOf(answer.steps) === 'press' ? 'press' : 'whole'} data-corner {@attach answer.watch} {onclick}><span class="picture" class:round data-corner={round ? undefined : ''} aria-hidden="true" {@attach whole}>{#if round}<Avatar name={text} {art} size="fill" />{:else}<Media {art} name="" shape="wide" size="fill" />{/if}<span class="tint" data-tint data-answer={answer.steps}></span></span><Text role="title">{text}</Text></button>
 
 <style>
-  button { --high: var(--size-icon); --outer-corner: var(--space-tight); display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: var(--tracking-tight); cursor: pointer; pointer-events: auto; text-decoration: underline transparent; text-decoration-thickness: var(--size-line); text-underline-offset: var(--space-tight); transition: color var(--motion); }
-  button:is([data-answer='1'], [data-answer='3']) { text-decoration-color: currentColor; }
-  /* It stands on the line like a letter, a little lower than the words, so its middle is theirs. */
-  .picture { display: inline-block; vertical-align: middle; width: calc(var(--high) * var(--shape-wide)); height: var(--high); margin-inline-end: var(--space-tight); margin-block: calc(-1 * var(--space-tight)); translate: 0 calc(-1 * var(--size-line)); }
-  .round .picture { width: var(--high); }
+  /* One word of the sentence: it goes on to the next line with its picture, and its middle is that of the words. */
+  button { --high: var(--size-icon); --outer-corner: var(--space-tight); --corner: var(--outer-corner); --side: var(--high); display: inline-flex; align-items: center; gap: var(--space-tight); max-width: 100%; vertical-align: bottom; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; pointer-events: auto; }
+  .picture { --corner: var(--outer-corner); --side: var(--high); position: relative; flex: none; width: calc(var(--high) * var(--shape-wide)); height: var(--high); overflow: hidden; }
+  .round { width: var(--high); border-radius: var(--radius-round); }
+  .tint { position: absolute; inset: 0; }
 </style>

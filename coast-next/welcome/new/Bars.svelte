@@ -6,20 +6,26 @@
   export type Bar = { id: string; label: string; art: string; /** From 0 to 1. */ much: number; short?: string };
 </script>
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { Text } from '../../../coastal';
   import { useAnswer } from '../../../coastal/materials/answer.svelte';
-  import { useMotion } from '../../../coastal/materials/linked.svelte';
+  import { useLink, useMotion } from '../../../coastal/materials/linked.svelte';
   import { pointed } from '../../../coastal/materials/pointed';
   import { unbroken } from '../../../coastal/materials/unbroken';
+  import { motions } from '../../../coastal/tokens/motion';
   let { bars, lying = false, picked, label, onpoint, onpick }: { bars: Bar[]; lying?: boolean; picked?: string; label: string; onpoint: (id?: string) => void; onpick?: (id: string) => void } = $props();
   const { follow } = useMotion(), answers = new Map<string, ReturnType<typeof useAnswer>>();
+  /** They grow from nothing one after the other, once, when they first come. */
+  const link = useLink();
+  let grown = $state(0);
+  $effect(() => { let passed = 0; const many = untrack(() => bars.length); return link.run((dt) => { passed += 1000 * dt; grown = Math.min(many, Math.floor(passed / motions.refocus.step)); if (grown < many) return true; grown = Infinity; return false; }); });
   const answerOf = (id: string) => { let one = answers.get(id); if (!one) answers.set(id, (one = useAnswer(() => true, () => picked === id))); return one; };
 </script>
 
 <div class="bars" class:lying data-corner={lying ? '' : undefined} role="group" aria-label={label}>
-  {#each bars as bar (bar.id)}{@const answer = answerOf(bar.id)}
-    <button type="button" aria-label={bar.label} aria-pressed={onpick ? picked === bar.id : undefined} onclick={() => onpick?.(bar.id)} onfocusin={() => onpoint(bar.id)} onfocusout={() => onpoint()} {@attach answer.watch} {@attach (node) => pointed(node, (over) => onpoint(over ? bar.id : undefined))} {@attach follow('--much', () => bar.much, 'push', '')}>
-      <span class="bar" data-corner><img data-cover {@attach unbroken} src={bar.art} alt="" draggable="false" /><span class="tint" data-tint data-answer={2 * answer.steps > 3 ? 3 : 2 * answer.steps}></span></span>
+  {#each bars as bar, i (bar.id)}{@const answer = answerOf(bar.id)}
+    <button type="button" aria-label={bar.label} aria-pressed={onpick ? picked === bar.id : undefined} onclick={() => onpick?.(bar.id)} onfocusin={() => onpoint(bar.id)} onfocusout={() => onpoint()} {@attach answer.watch} {@attach (node) => pointed(node, (over) => onpoint(over ? bar.id : undefined))} {@attach follow('--much', () => (i < grown ? bar.much : 0), 'push', '')}>
+      <span class="bar" data-corner><img data-cover {@attach unbroken} src={bar.art} alt="" draggable="false" /><span class="tint" data-tint data-answer={answer.steps}></span></span>
       {#if bar.short}<Text role="small" quiet>{bar.short}</Text>{/if}
     </button>
   {/each}

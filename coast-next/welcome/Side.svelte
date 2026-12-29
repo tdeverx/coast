@@ -1,13 +1,15 @@
 <!-- The sidebar after you were away: it opens with the greeting, and once that is skipped it is what it always is: what is yours, your week and what friends pass on. Whoever looks after the server has that under it. -->
 <script lang="ts">
-  import { Card, Cell, Cells, Page, Rows, Section, Stack, Swap, Text, type NoteContent } from '../../coastal';
+  import { Card, Cell, Cells, Page, Rows, Section, Stack, Swap, type NoteContent } from '../../coastal';
   import { useLink } from '../../coastal/materials/linked.svelte';
   import { from } from '../for-you/media';
   import { face } from '../hub-rows/going.svelte';
   import type { Hub } from '../hub/sidebar.svelte';
   import { passed, room, week, yours } from './list';
+  import Arrives from './new/Arrives.svelte';
   import Bars from './new/Bars.svelte';
   import Briefing from './new/Briefing.svelte';
+  import Part from './new/Part.svelte';
   import Widget from './new/Widget.svelte';
   import Yours from './new/Yours.svelte';
   import type { Welcome } from './welcome.svelte';
@@ -37,15 +39,13 @@
   const copy = () => { copied = true; setTimeout(() => { copied = false; }, work); };
 </script>
 
-{#snippet named()}<span data-beside data-ends="all"><Text>From friends</Text></span>{/snippet}
-
-<div bind:this={element}><Swap fit="high" id={welcome.greets ? `greeting ${welcome.times}` : 'sidebar'} what={{ greets: welcome.greets }}>{#snippet children({ greets })}{#if greets}<Briefing {welcome} {hub} />{:else}
-  <Stack gap="gap">
+<div bind:this={element}><Swap fit="high" id={welcome.greets ? `greeting ${welcome.times}` : 'sidebar'} what={{ greets: welcome.greets }}>{#snippet children({ greets })}{#if greets}<Briefing {welcome} {hub} />{:else}<Arrives>
+  <Stack>
     <Yours title="Yours" ways={yours.map(({ name, count, title }) => ({ name, count, art: film(title).wide, onclick: () => hub.shows?.(title) }))} />
     <Widget title="Your week" number={time(one?.minutes ?? all)} word={one?.day ?? 'This week'}>
       <Bars label="Your week" bars={week.map(({ day, title, minutes }) => ({ id: day, label: `${day}, ${time(minutes)}, mostly ${film(title).name}`, short: day[0], art: film(title).tall, much: minutes / most }))} onpoint={(id) => { day = id; }} />
     </Widget>
-    <Page><Section title="From friends" says={named}>{#each passed as { title, by } (title)}{@const { name, tall } = film(title)}<Card caption {name} art={tall} by={{ ...face(by) }} onclick={() => hub.shows?.(title)} />{/each}</Section></Page>
+    <Part title="From friends"><Page><Section title="From friends" alone>{#each passed as { title, by } (title)}{@const { name, tall } = film(title)}<Card caption {name} art={tall} by={{ ...face(by) }} onclick={() => hub.shows?.(title)} />{/each}</Section></Page></Part>
     {#if hub.admin}
       <Widget title="Bandwidth" number={`${line?.now ?? welcome.rate} Mb/s`} word={line?.who ?? `${room - welcome.rate} free`}>
         <Bars lying label="Who uses it" picked={welcome.picked} bars={welcome.playing.map(({ who, title, now }) => ({ id: who, label: `${who}, ${film(title).name}, ${now} megabits a second`, art: film(title).wide, much: now / room }))} onpoint={(id) => { stream = id; }} onpick={(id) => { welcome.picked = welcome.picked === id ? undefined : id; }} />
@@ -59,4 +59,4 @@
       </Cells>
     {/if}
   </Stack>
-{/if}{/snippet}</Swap></div>
+</Arrives>{/if}{/snippet}</Swap></div>

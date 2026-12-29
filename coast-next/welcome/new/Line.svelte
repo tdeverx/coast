@@ -15,10 +15,11 @@
   const meet = (name: string) => { const id = name.toLowerCase(); hub.meet(hub.friends.of(id) ? id : undefined); };
 </script>
 
-<div class="line" role="listitem" data-arrives>
+<!-- An answer takes the place of the sentence and its buttons in one go, and what is under it closes up. -->
+<div role="listitem" data-arrives><Swap fit="high" id={story.after && said !== undefined ? String(said) : 'asks'} what={{ said: story.after && said }}>{#snippet children({ said })}
   <Stack gap="nest">
-    <Swap fit="high" id={String(said)} what={{ said }}>{#snippet children({ said })}<Text as="p" role="title">{#each said === undefined || !story.after ? story.says : said ? story.after.yes : story.after.no as word}{#if typeof word === 'string'}<span data-share="quiet">{word}</span>{:else}<Name text={word.text} round={!!word.who} art={word.who ? face(word.who).art : from(0).find(({ id }) => id === word.title)?.wide} onclick={() => (word.who ? meet(word.who) : word.title && hub.shows?.(word.title))} />{/if}{/each}</Text>{/snippet}</Swap>
-    {#if story.act && (said === undefined || !story.after)}
+    <div class="line"><Text as="p" role="title">{#each said === undefined || !story.after ? story.says : said ? story.after.yes : story.after.no as word}{#if typeof word === 'string'}<Text role="title" quiet>{word}</Text>{:else}<Name text={word.text} round={!!word.who} art={word.who ? face(word.who).art : from(0).find(({ id }) => id === word.title)?.wide} onclick={() => (word.who ? meet(word.who) : word.title && hub.shows?.(word.title))} />{/if}{/each}</Text></div>
+    {#if story.act && said === undefined}
       <Stack across="wrap" gap="nest">
         {#if story.act === 'party'}<Button size="small" tinted tone="success" label="Join" onclick={() => welcome.answer(story, true)} /><Button size="small" label="Not today" onclick={() => welcome.answer(story, false)} />
         {:else if story.act === 'friend'}<Button size="small" tinted tone="success" label="Accept" onclick={() => welcome.answer(story, true)} /><Button size="small" label="Decline" onclick={() => welcome.answer(story, false)} />
@@ -29,8 +30,10 @@
       </Stack>
     {/if}
   </Stack>
-</div>
+{/snippet}</Swap></div>
 
 <style>
-  .line { pointer-events: auto; text-wrap: pretty; }
+  .line { text-wrap: pretty; }
+  /* The words between the names run on in one sentence. */
+  .line :global(.text .text[data-share='quiet']) { display: inline; }
 </style>
