@@ -13,7 +13,7 @@ import { discussions } from '../together/title.svelte';
 import { steamSaid, steamScores } from '../title/outside';
 import type { Acts, Fill, Line, Spec } from '../page/sheet';
 import { under } from '../page/under';
-import { picturesOf } from '../pictures';
+import { picturesOf, stillOf } from '../pictures';
 import { friendsOf } from '../title/friends';
 import { picturedTop } from '../title/gallery';
 import { gallery } from '../title/gallery.svelte';
@@ -59,7 +59,7 @@ export const played = (id: string, all = false): Fill => (hands) => {
       ...talks.rows,
       { key: 'friends', as: 'friends', ask: () => { known.show([id]); }, friends: friendsOf(known.social[id], !game.finished), art },
       pictures.row,
-      { key: 'about', as: 'about', id, story: game.story, details: game.facts.map(({ label, value }) => ({ label, line: value, long: true })) },
+      { key: 'about', as: 'about', art: stillOf(game.card), id, story: game.story, details: game.facts.map(({ label, value }) => ({ label, line: value, long: true })) },
       { key: 'alike', name: 'More like it', as: 'cards', cards: game.alike.map((one) => ({ title: shownOf(one) })) },
       under(hands, 'game', id, game.alike.length ? undefined : game.card),
     ];

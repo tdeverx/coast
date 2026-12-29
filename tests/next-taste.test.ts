@@ -1,8 +1,9 @@
-import { beforeEach, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 import type { Reason, Trait } from '../src/lib/social/taste-said';
 import type { TasteAnswer, TasteChoice } from '../src/lib/social/taste-page';
-import { aboutFits, topFits } from '../src/next/page/sheet';
-import { doubtSays, exceptSays, goneSays, openOf, sidesOf } from '../src/next/taste/words';
+import { aboutFits, there, topFits } from '../src/next/page/sheet';
+import { apartOf, factOf } from '../src/next/page/facts';
+import { doubtSays, exceptSays, goneSays, openOf, sidesOf, whySays } from '../src/next/taste/words';
 import { compileRunes, moduleUrl } from './fixtures/ui-script';
 
 type Asked = { path: string; body?: { trait?: string; name?: string; how?: number | string | null; workId?: string; on?: boolean }; done: (answer?: unknown) => void; fail: () => void };
@@ -75,6 +76,34 @@ test('a few reasons on either side, and a few things of each group to begin with
   const one = (trait: string): TasteChoice => ({ trait: trait as Trait, name: trait, word: trait }), all: TasteAnswer = { said: [], doubts: [], groups: [{ name: 'Genres', all: ['genre:a', 'genre:b', 'genre:c', 'genre:d'].map(one) }, { name: 'Themes', all: ['tag:a', 'tag:b'].map(one) }] };
   expect(openOf(all, (trait) => trait === 'genre:a').map(({ trait }) => trait)).toEqual(['genre:b', 'genre:c', 'genre:d', 'tag:a', 'tag:b']);
 });
+describe('why it fits, in a sentence', () => {
+  const own = (trait: Trait, name: string, how: -2 | -1 | 1 | 2): Reason => ({ trait, name, how, good: how > 0, short: '', line: '' }), learned = (trait: Trait, name: string, like: string, good = true): Reason => ({ trait, name, good, short: '', line: '', like });
+  const read = (score: number, ...reasons: Reason[]) => whySays(score, reasons).map((part) => (typeof part === 'string' ? part : `[${part.text}]`)).join('');
+  const ghibli = own('studio:studio ghibli', 'Studio Ghibli', 2), fantasy = own('genre:fantasy', 'Fantasy', 2), anime = own('tag:anime', 'Anime', -1);
+  test('what they said, what they rated, then what goes against it', () => {
+    expect(read(87, ghibli, fantasy, anime, learned('tag:witches', 'Witches', 'Kiki'))).toBe('A match because you love [Studio Ghibli] and [fantasy]. It shares [witches] with [Kiki], which you rated high. Against it, you dislike [anime].');
+    expect(read(80, ghibli, own('genre:family', 'Family', 1))).toBe('A match because you love [Studio Ghibli], and like [family].');
+    expect(read(80, { ...ghibli, how: undefined }, anime)).toBe('A match because you rate [Studio Ghibli] high. Against it, you dislike [anime].');
+  });
+  test('a low number begins with what brought it down', () => {
+    expect(read(20, ghibli, anime)).toBe('Not much of a match, because you dislike [anime]. Still, you love [Studio Ghibli].');
+    expect(read(30, learned('genre:war', 'War', 'Dunkirk', false), learned('tag:history', 'History', 'Dunkirk', false))).toBe('Not much of a match, because it shares [war] and [history] with [Dunkirk], which you rated low.');
+  });
+  test('with only the other side, or nothing at all', () => {
+    expect(read(55, anime)).toBe('Against it, you dislike [anime].');
+    expect(read(40, ghibli)).toBe('It still has something: you love [Studio Ghibli].');
+    expect(whySays(70, [])).toEqual([]);
+  });
+  test('a name leads where the page says', () => {
+    expect(whySays(87, [ghibli], ({ trait }, text) => ({ text, href: `/${trait}` }))).toEqual(['A match because you love ', { text: 'Studio Ghibli', href: '/studio:studio ghibli' }, '.']);
+  });
+});
+test('what is short stands in a square with a sign, what someone can do and a long list stay lines', () => {
+  const names = Array.from({ length: 9 }, (_, i) => `Somebody Number ${i}`).join(', '), { short, long } = apartOf([{ label: 'Pages', line: '312' }, { label: 'Writer', line: names }, { label: 'Another book', onclick: () => {} }]);
+  expect(short.map(factOf)).toEqual([{ icon: 'book', label: 'Pages', value: '312', href: undefined, away: undefined }]);
+  expect(long.map(({ label }) => label)).toEqual(['Writer', 'Another book']);
+  expect(['First published', 'Publishers', 'Age rating', 'Something'].map((label) => factOf({ label }).icon)).toEqual(['calendar', 'collection', 'shield', 'info']);
+});
 test('a match stands with what is always true of a title, and leaves its own note alone', () => {
   const top = { id: 'a', name: 'A', facts: ['Movie', '2001', '2 h', 'PG'] };
   expect(topFits(top, 82, 'You love anime')).toMatchObject({ facts: ['Movie', '2001', '82% match', '2 h', 'PG'], note: 'You love anime' });
@@ -82,7 +111,9 @@ test('a match stands with what is always true of a title, and leaves its own not
   expect(topFits({ id: 'b', name: 'B' }, 12).facts).toEqual(['12% match']);
   const why = () => {};
   expect(topFits(top, 82, undefined, why).facts?.[2]).toEqual({ label: '82% match', onclick: why });
-  expect(aboutFits({ key: 'about', as: 'about', id: 'a', details: [{ label: 'Year' }] }, 82, 'Why')).toMatchObject({ details: [{ label: 'Match', value: '82%', line: 'Why' }, { label: 'Year' }] });
+  const fits = { id: 'a', kind: 'film', score: 82, onwhy: why };
+  expect(aboutFits({ key: 'about', as: 'about', id: 'a', details: [{ label: 'Year' }] }, fits)).toMatchObject({ fits, details: [{ label: 'Year' }] });
+  expect(there(aboutFits({ key: 'about', as: 'about', id: 'a' }, fits))).toBe(true);
   const cards = { key: 'c', name: 'C', as: 'cards' as const, cards: [] };
-  expect(aboutFits(cards, 82)).toBe(cards);
+  expect(aboutFits(cards, fits)).toBe(cards);
 });

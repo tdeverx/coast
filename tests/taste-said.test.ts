@@ -52,7 +52,7 @@ test('without anything said a match stays as it was, and still says what it shar
  const one=taste([],[{...about('Arrival','Paramount',['Science Fiction']),stars:5}]),dune=about('Dune','Legendary',['Science Fiction']);
  expect(one.matchOf(dune,71)).toMatchObject({score:71,hidden:false});
  expect(one.matchOf(dune,null).score).toBeNull();
- expect(one.reasonsOf(dune,one.matchOf(dune,71))).toEqual([{trait:'genre:science fiction',name:'Science fiction',good:true,short:'Science fiction, like Arrival',line:'You gave it 5 stars'}]);
+ expect(one.reasonsOf(dune,one.matchOf(dune,71))).toEqual([{trait:'genre:science fiction',name:'Science fiction',good:true,short:'Science fiction, like Arrival',line:'You gave it 5 stars',like:'Arrival'}]);
 });
 test('ten small likes are not one love, and what the page is about does not count',()=>{
  const drama=about('X','Y',['Drama','Romance','History']),likes=taste(said(['genre:drama',1],['genre:romance',1],['genre:history',1]),[]),love=taste(said(['genre:drama',2]),[]);

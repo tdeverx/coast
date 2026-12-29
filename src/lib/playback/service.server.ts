@@ -9,7 +9,7 @@ import { lockFeaturePolicyInTransaction, requireFeature, requireFeatureInTransac
 import { ProviderQueueBusyError, requestPriority } from '#lib/server/security/request-priority.js';
 import { playbackLimits, sharedResourcePath, minimumSharedBitrate, finishBy } from '#lib/sharing/policy.js';
 import {h264Level,hevcLevel,vrchatMaximumBitrate,type VrchatVideoCodec} from '#lib/sharing/vrchat-profile.js';
-import {playbackArtwork} from '#lib/media/artwork.js';
+import {playbackArtwork,playbackBackground} from '#lib/media/artwork.js';
 import { acceptedPlayedTime, listenReached, videoPlaybackMinimum, videoCompletionReached } from './listening';
 import { recordMusicListen } from '#lib/music/persistence.server.js';
 import { correlationId } from '#lib/diagnostics.js';
@@ -783,6 +783,7 @@ async function preparePlayback(
     } : labels?.episode,
     title: item.title,
     artwork: music?(best.row.providerItem.snapshot.primaryImageTag?`/api/v1/providers/${best.row.availability.connectionId}/music/${best.row.providerItem.externalId}/artwork`:undefined):(presentation?playbackArtwork(presentation):undefined),
+    backdrop: !music&&presentation?playbackBackground(presentation):undefined,
     url: `/api/v1/playback/${session.id}/stream`,
     kind: best.plan.useHls ? 'hls' : 'direct',
     startSeconds: position,

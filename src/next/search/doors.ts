@@ -57,7 +57,7 @@ export function pages(has: Has, does: Pick<Does, 'card'>): Door[] {
     ...kindsOf(has.media).map(({ id, label }): Door => ({ id: `card-${id}`, name: `Cards of ${label.toLowerCase()}`, note: tabOf('cards').label, icon: signs[id], also: 'badges labels corners', run: () => does.card(id) })),
     ...(has.managed ? [] : [{ id: 'links', name: 'Links you shared', note: tabOf('links').label, icon: 'link', also: 'sharing share', path: [tabOf('links').id] } satisfies Door]),
     under('about', 'credits', 'Credits', 'heart', 'thanks makers licences', 'credits'), under('about', 'version', 'Version', 'info', 'source licence github'), under('about', 'reset', 'Everything as it was at first', 'retry', 'reset defaults start over'),
-    { id: 'forget', name: 'Clear saved pictures', note: 'Settings', icon: 'trash', also: 'cache posters storage', path: [] },
+    under('library', 'forget', 'Clear saved pictures', 'trash', 'cache posters storage'),
   ];
 }
 /** The accounts someone can have elsewhere, of what the server is connected to. */

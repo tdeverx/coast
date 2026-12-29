@@ -19,7 +19,7 @@ import { discussions } from '../together/title.svelte';
 import { outsideOf, outsideScores } from './outside';
 import type { Act, Acts, Fill, Line, Spec } from '../page/sheet';
 import { under } from '../page/under';
-import { cardOf, picturedAs, picturesOf } from '../pictures';
+import { cardOf, picturedAs, picturesOf, stillOf } from '../pictures';
 import { plays } from '../plays.svelte';
 import { reads } from '../reading/sheet.svelte';
 import { episodeHero, factsOf, genreHref, heroOf, nameOf, shownOf } from '../titles';
@@ -193,12 +193,11 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   /** What is always true of it, with the way to the page each of those has. */
   const details = $derived.by((): Line[] => {
     if (!detail || !item || !known) return [];
-    const [genre] = item.genres ?? [], to: Record<string, (name: string) => string> = { Network: (name) => makerHref('networks', name), Studio: (name) => makerHref('studios', name) };
-    return [...detailsOf(visits ? { ...detail, availability: [] } : detail, tmdb).map(({ value, ...one }) => ({ ...one, value, href: wide ? to[one.label]?.(value.split(', ')[0]!) : undefined })), ...(genre && !visits ? [{ icon: 'layers' as const, label: 'Genre', value: genre, href: wide ? genreHref(genre) : undefined }] : [])];
+    const to: Record<string, (name: string) => string> = { Network: (name) => makerHref('networks', name), Studio: (name) => makerHref('studios', name) };
+    return [...detailsOf(visits ? { ...detail, availability: [] } : detail, tmdb).map((one) => ({ ...one, href: wide ? to[one.label]?.(one.value) : undefined })), ...(visits ? [] : (item.genres ?? []).slice(0, 2).map((genre) => ({ icon: 'layers' as const, label: 'Genre', value: genre, href: wide ? genreHref(genre) : undefined })))];
   });
   const people = $derived(detail ? episode && from.people ? credited ? peopleOf({ cast: credited.cast }, credited.crew) : [] : peopleOf(detail, tmdb?.crew) : []);
   const talks = discussions(hands, () => (wide ? (item?.kind === 'movie' ? item : series?.item) : undefined), // everything said about a show is one conversation, also on the page of an episode
-
     { ask: tell, get part() { return !!episode; }, get said() { return outsideOf(tmdb, trakt); }, get scores() { return outsideScores(tmdb, trakt); } });
   const usual = $derived<Record<Row, Spec>>({
     media: pictures.row,
@@ -206,7 +205,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
     cast: { key: 'cast', name: 'Cast and crew', as: 'people', ask: meet, href: wide && item ? castHref(item.id) : undefined, people: people.map(({ id, name, as, art }) => ({ id, name, line: as || undefined, art: art && cardOf(art), href: wide ? personHref(id) : undefined, onclick: wide ? meets({ id, name, art, line: as || undefined }) : undefined })) },
     friends: { key: 'friends', as: 'friends', ask: () => { if (item && wide) others.show([item.id]); }, friends: item && wide ? friendsOf(others.social[item.id], item.kind === 'movie' ? moment !== 'seen' : !!episode && !own.watched) : [], art: item && picturesOf(item, true)[0] },
     set: { key: 'sets', name: 'Collections', as: 'decks', decks: sets.map((one) => ({ id: one.id, name: nameOf({ kind: 'collection', title: one.title }), line: `${one.items.length} titles`, arts: one.items.flatMap((title) => picturesOf(title, false).slice(0, 1)).slice(0, 3), href: `/media/${one.id}` })) },
-    about: { key: 'about', as: 'about', ask: tell, id: item?.id ?? '', story: plain?.story, rates: known && item && rates ? { title: shownOf(item), facts: own } : undefined, /* Who came by a link has no side to read them in. */ scores: visits && known ? scoresOf(tmdb, trakt) : [], reviews: visits && known ? reviewsOf(tmdb, trakt) : [], details },
+    about: { key: 'about', as: 'about', ask: tell, id: item?.id ?? '', story: plain?.story, art: stillOf(item), rates: known && item && rates ? { title: shownOf(item), facts: own } : undefined, /* Who came by a link has no side to read them in. */ scores: visits && known ? scoresOf(tmdb, trakt) : [], reviews: visits && known ? reviewsOf(tmdb, trakt) : [], details },
   });
   const rows = $derived.by((): Spec[] => {
     if (stage !== 'ready' || !item) return [];

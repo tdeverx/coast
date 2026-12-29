@@ -9,6 +9,8 @@ export type Playing = {
   line?: string;
   /** A still, or the cover. It fills what it stands in. */
   art: string;
+  /** The same lying down, as large as there is, for the whole screen until a film itself is there. Without it that has `art`. */
+  wide?: string;
   /** Something to look at, to listen to or to read. What is heard can be skipped from the smallest player. A book does not run by itself, and where it is counts in pages. */
   kind: 'film' | 'song' | 'book';
   paused?: boolean;

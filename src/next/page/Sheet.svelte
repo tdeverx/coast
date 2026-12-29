@@ -48,7 +48,9 @@
   // How well it fits whoever looks, for the page of any title there is enough known about.
   const fitting = $derived(taste ? sheet.fits : undefined), score = $derived(fitting && known.matches[fitting]), reason = $derived(fitting && known.whys[fitting] || undefined);
   $effect(() => (fitting ? known.show([fitting]) : undefined));
-  const all = $derived(score === undefined || score === '' ? sheet.rows : sheet.rows.map((one) => aboutFits(one, score, reason)));
+  /** What it is that fits, for all that says why. */
+  const fitted = (name = '') => { if (!fitting) return undefined; const { title } = sheet.acts?.(fitting) ?? {}; return { id: fitting, name: title?.name ?? sheet.name ?? name, kind: title?.kind ?? kindAt(page.url.pathname) ?? 'film', href: page.url.pathname }; };
+  const all = $derived(score === undefined || score === '' ? sheet.rows : sheet.rows.map((one) => { const about = one.as === 'about' ? fitted() : undefined; return about ? aboutFits(one, { id: about.id, kind: about.kind, score, onwhy: can.suggest ? () => said.open?.('why', about) : undefined }) : one; }));
 
   /** What has come near, and whether a row that asks for itself has something. A row that was let in once stays. */
   const near = new SvelteSet<string>(), filled = new SvelteMap<string, boolean>(), asked = new SvelteSet<string>(), open = new SvelteSet<string>();
@@ -59,7 +61,7 @@
   });
   const rows = $derived(all.filter((one) => there(one) && (!loads(one) || asked.has(one.key))));
   /** The same as "Why this one" behind the More button. */
-  const whyOf = ({ id, name }: Featured) => { const { title } = sheet.acts?.(id) ?? {}; if (fitting) said.open?.('why', { id: fitting, name: title?.name ?? name, kind: title?.kind ?? kindAt(page.url.pathname) ?? 'film', href: page.url.pathname }); };
+  const whyOf = ({ name }: Featured) => { const about = fitted(name); if (about) said.open?.('why', about); };
   /** What the card said that someone came by, until Coast has answered. */
   const card = untrack(() => cardAt(page.url.pathname)), early = $derived(sheet.waits?.stage === 'loading' ? card : undefined), top = $derived(early ? [earlyHero(early, { can })] : sheet.waits ? undefined : score === undefined || score === '' ? sheet.top : sheet.top?.map((one) => topFits(one, score, reason, can.suggest ? () => whyOf(one) : undefined)));
   const lost = $derived(sheet.waits && sheet.waits.stage !== 'loading' ? sheet.waits : undefined);

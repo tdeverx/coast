@@ -28,7 +28,7 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `beside` | `boolean` | `false` | A side stands over its right for something that is seen on it, like how its subtitles look. They stand in the middle of what that leaves. |
 | `quiet` | `boolean` | `false` | Someone is busy with something else over it, like writing to friends. The controls stay away whatever the pointer does, and come back when it is asked for again. Its keys still work. |
 | `fresh` | `boolean` | `false` | It was just started, or is being stopped: it comes up over the page, and goes down again. Without it, it grows out of the small player and goes back into it. |
-| `reel` | `HTMLVideoElement` |  | The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. |
+| `reel` | `HTMLVideoElement` |  | The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. The still fills the screen until then, whatever the shape of either. |
 | `next` | `Featured` |  | What comes after it, once it is time for that. It takes the screen, and what plays goes on in the small player. Its `note` says when it starts. Keep it until the next one plays. |
 | `onnext` | `() => void` |  | On to the next one now. |
 | `onstay` | `() => void` |  | Someone wants what plays back on the whole screen: Escape. Leave out `next` from then on, and do that too when the picture in the small player is pressed. |
@@ -57,6 +57,7 @@ In the stage layer, while something has the whole screen, next to a `Player` in 
 - Hand the snippet to `Frame` from the moment it opens until `ongone`, or the picture has nothing to go back with.
 - It is one picture: it sets off where the small player has it and lands where that will have it, whether that is pinned open or not. Meanwhile the frame of the small one is a window on it, so there are never two to see. It goes back into the pill meanwhile (`layout/flight.svelte.ts`). Without a `Player` it is simply there.
 - The page is out of reach and under black. A finger can pull the picture down: it follows, gets smaller and lets the page through. Let go past a third, or with a flick, it goes back to the small player.
+- Until the film itself is there, its still fills the whole screen: `wide` of what is `playing`, or else its `art`. The film then fades in over it, as large as fits, and the still gives way to the bars beside it.
 - A `film` is as large as fits. A double press, or `Z`, fills the screen with it. A `song` fills the screen with its cover, out of focus, and shows it whole in the middle.
 - With `record` a song stands on its record instead of its cover, see [Vinyl](Vinyl.md), over its cover out of focus. With `lines` as well its words stand beside it, on a phone under it, see [Verse](Verse.md). Leave out `lines` and the record glides to the middle.
 - The controls leave after five seconds without a hand, together with the pointer. They stay for a song, while it is paused, while a menu or one of the pill's pages is open, while someone is on the line and while the keyboard is on them. Any move, key or tap brings them back, and a tap sends them away.

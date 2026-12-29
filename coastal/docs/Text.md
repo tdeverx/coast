@@ -10,6 +10,7 @@ All text. A role sets size, weight and line height together. The colour is that 
 | `quiet` | `boolean` | `false` | Steps back: the line under something, or a value beside its name. |
 | `counts` | `boolean` | `false` | For a number that changes: every digit is as wide as the next, so nothing shifts. |
 | `long` | `boolean` | `false` | More than a line or two, like an explanation: it never gets wider than reads well. |
+| `inline` | `boolean` | `false` | One of several that make up a sentence together, each with its own ink. They stand in one that is not. |
 | `lines` | `1 \| 2 \| 3` |  | No more lines than this. Whatever does not fit ends in dots. |
 | `as` | `'span' \| 'p' \| 'h1' \| 'h2' \| 'h3' \| 'pre'` | `'span'` | What it means, which changes nothing about how it looks. Only `pre` keeps its lines as they were written, for code. |
 | `children` | `Snippet` | required |  |
