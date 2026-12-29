@@ -1,33 +1,35 @@
-// What happened while you were away. The most pressing first. All made up.
+// What happened while you were away, as sentences. The most pressing first. All made up.
 export type Away = 'day' | 'week' | 'quiet';
+/** A name in a sentence. It opens who or what it is. */
+export type Word = { text: string; who?: string; title?: string };
 export type Act = 'party' | 'friend' | 'play' | 'save' | 'remind' | 'backstage';
-/** One sentence in two parts, the way every row in the sidebar has them: its name, which has all of the ink, and what it did under that. */
 export type Story = {
   id: string;
-  name: string; did: string;
-  /** Who it is about, or else what. */
-  who?: string; title?: string;
+  /** The picture of what it is about, which stands behind the greeting while it is read. */
+  art: string;
+  says: (string | Word)[];
   /** What it says once you have answered yes, or no. */
-  after?: { yes: [name: string, did: string]; no: [name: string, did: string] };
+  after?: { yes: (string | Word)[]; no: (string | Word)[] };
   act?: Act;
   when: Away[];
   /** Only for whoever looks after the server. */
   admin?: boolean;
 };
+const who = (name: string): Word => ({ text: name, who: name }), what = (title: string, text: string): Word => ({ text, title });
 
 export const stories: Story[] = [
-  { id: 'party', name: 'Joss', did: 'saved you a seat for Night Ferry', who: 'Joss', title: 'night-ferry', after: { yes: ['You’re in', 'Joss will press play'], no: ['Joss', 'knows you can’t make it'] }, act: 'party', when: ['day', 'week'] },
-  { id: 'friend', name: 'Bea', did: 'wants to be friends, and knows Mira', who: 'Bea', after: { yes: ['You and Bea', 'are friends now'], no: ['Bea', 'won’t hear that you said no'] }, act: 'friend', when: ['day', 'week'] },
-  { id: 'ready', name: 'Winterkeep', did: 'is ready, you asked for it on Monday', title: 'winterkeep', act: 'play', when: ['day', 'week'] },
-  { id: 'server', name: 'The server', did: 'was fine without you, requests are waiting', act: 'backstage', when: ['day', 'week'], admin: true },
-  { id: 'soon', name: 'Kestrel Station', did: 'is back tonight at 9', title: 'kestrel-station', act: 'remind', when: ['day', 'week', 'quiet'] },
-  { id: 'mira', name: 'Mira', did: 'is one episode behind you on Saltglass', who: 'Mira', title: 'saltglass', when: ['day', 'week'] },
-  { id: 'ana', name: 'Ana', did: 'started Paper Astronomers because of you', who: 'Ana', title: 'paper-astronomers', when: ['day', 'week'] },
-  { id: 'theo', name: 'Theo', did: 'thinks you’d like Understory', who: 'Theo', title: 'understory', act: 'save', when: ['week'] },
-  { id: 'oskar', name: 'Oskar', did: 'put 19 hours into Emberline', who: 'Oskar', title: 'emberline', when: ['week'] },
-  { id: 'wren', name: 'Wren', did: 'has had Hollow Tide on repeat', who: 'Wren', title: 'hollow-tide', act: 'save', when: ['week'] },
+  { id: 'party', art: 'night-ferry', says: [who('Joss'), ' saved you a seat for ', what('night-ferry', 'Night Ferry'), '.'], after: { yes: ['You’re in. ', who('Joss'), ' will press play.'], no: [who('Joss'), ' knows you can’t make it.'] }, act: 'party', when: ['day', 'week'] },
+  { id: 'friend', art: 'low-sun', says: [who('Bea'), ' wants to be friends. You both know ', who('Mira'), ' and ', who('Ana'), '.'], after: { yes: ['You and ', who('Bea'), ' are friends now.'], no: ['You said no to ', who('Bea'), '.'] }, act: 'friend', when: ['day', 'week'] },
+  { id: 'ready', art: 'winterkeep', says: [what('winterkeep', 'Winterkeep'), ' is ready. You asked for it on Monday.'], act: 'play', when: ['day', 'week'] },
+  { id: 'server', art: 'parallax-motel', says: ['The server was fine without you. Requests are waiting for you.'], act: 'backstage', when: ['day', 'week'], admin: true },
+  { id: 'soon', art: 'kestrel-station', says: [what('kestrel-station', 'Kestrel Station'), ' is back tonight at 9.'], act: 'remind', when: ['day', 'week', 'quiet'] },
+  { id: 'mira', art: 'saltglass', says: [who('Mira'), ' is only one episode behind you on ', what('saltglass', 'Saltglass'), '.'], when: ['day', 'week'] },
+  { id: 'ana', art: 'paper-astronomers', says: [who('Ana'), ' started ', what('paper-astronomers', 'Paper Astronomers'), ' because you loved it.'], when: ['day', 'week'] },
+  { id: 'theo', art: 'understory', says: [who('Theo'), ' thinks you’d like ', what('understory', 'Understory'), '.'], act: 'save', when: ['week'] },
+  { id: 'oskar', art: 'emberline', says: [who('Oskar'), ' put 19 hours into ', what('emberline', 'Emberline'), '.'], when: ['week'] },
+  { id: 'wren', art: 'hollow-tide', says: [who('Wren'), ' has had ', what('hollow-tide', 'Hollow Tide'), ' on repeat.'], act: 'save', when: ['week'] },
 ];
-export const since: Record<Away, string> = { day: 'You were away a day', week: 'You were away a week', quiet: 'It was quiet without you' };
+export const since: Record<Away, string> = { day: 'You were away a day.', week: 'You were away a week.', quiet: 'It was quiet without you.' };
 
 /** Your last seven days: what you watched most on each, and for how many minutes. */
 export const week = [

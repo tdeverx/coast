@@ -15,6 +15,9 @@ export class Welcome {
   answers = $state<Record<string, boolean>>({});
   /** What was put away for later, or asked to be reminded of. */
   kept = $state<Record<string, boolean>>({});
+  /** The sentence of the greeting that is read, whose picture stands behind the sidebar, and whether the words have come up over that. */
+  read = $state<string>();
+  deep = $state(false);
   streams = $state.raw<Stream[]>(streams.map((one) => ({ ...one, now: one.rate })));
   /** Whose stream was stopped a moment ago. */
   stopped = $state<string>();
@@ -32,6 +35,7 @@ export class Welcome {
     this.#pulse = setInterval(() => { this.streams = this.streams.map((one) => ({ ...one, now: Math.max(1, Math.round(one.rate * (0.9 + Math.random() * 0.2))) })); }, 2000);
   }
   readonly stories = $derived(stories.filter(({ when, admin }) => when.includes(this.away) && (!admin || this.hub.admin)));
+  readonly art = $derived((this.stories.find(({ id }) => id === this.read) ?? this.stories[0])?.art);
   readonly playing = $derived(this.streams.filter(({ who }) => who !== this.stopped));
   readonly rate = $derived(this.playing.reduce((all, { now }) => all + now, 0));
 
