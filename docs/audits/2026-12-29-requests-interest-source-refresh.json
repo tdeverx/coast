@@ -12,9 +12,9 @@
       "previous": "3bd75e74768b47ef570b627168f7495f683be2b749f84a2eae2b290ddedd7118",
       "current": "33951e05e9367c160429b7fde2a1ca975d4ec6fbcf0abab55fe3b305d9154a89"
     },
-    "src/next/notes/kinds.ts": {
-      "previous": "72b58057697d38345fb9231d70020c87280a6f5ad0a0d7ba9f4279b3d6c088cc",
-      "current": "b4fdae201e011adc3a46854a00436b421f795f4cfd841f382ec82819eb30dfae"
+    "tests/performance-audit-register.test.ts": {
+      "previous": "91045ab731420b244e538fa173c955c0ac0b704ecfe0d2fa3a6608a07da11aa2",
+      "current": "b29a2a66906da178815a8415ae9b6640694e2df7a89724ce079229482b00d294"
     }
   }
 }
