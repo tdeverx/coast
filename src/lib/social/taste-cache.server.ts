@@ -3,7 +3,6 @@ import { categoryEnabled } from '#lib/experimental.js';
 import {sql as query} from 'drizzle-orm';
 import {getDb,getSql,type Database} from '#lib/server/db/index.js';
 import {getConfig} from '#lib/server/config.js';
-import {warmTasteScores} from './taste-shortlist.server';
 import {interestWorks} from '#lib/recommendations/interests.server.js';
 import {type TasteReference,tasteDimensions,tasteMedia,type LifetimeTasteProfile,type TasteAffinity,type TasteDimension,type TasteFeatures,type TasteMedium} from './taste-profile';
 import {visitTasteObservations} from './taste-history.server';
@@ -23,7 +22,7 @@ export const readableTasteProfileSql=query`coast_feature_enabled(u.id,'personali
  and split_part(p.revision,':',1)=${tastePolicySql}`;
 // Keep old personal evidence readable while the worker republishes. Only serve a warm
 // numeric result if it was calculated with the same scorer used for cache misses.
-export const shortlistScoreFormat='fit-3';
+const shortlistScoreFormat = 'personal-1';
 /** Presence and ordinary shelf refreshes do not change a published taste profile. */
 export async function cardTastePublication(userId:string) {
  const [row]=await getDb().execute<{scope:string|null;revision:string|null}>(query`
@@ -132,7 +131,8 @@ export function targetFeatures(target:{root:string;id:string;kind:string;precise
 /** Piggyback on existing maintenance/outbox. Ten stale users per run; no cartesian user/catalogue scan. */
 const scheduleSchema=v.object({enabled:v.optional(v.boolean(),true),intervalMinutes:v.optional(v.pipe(v.number(),v.integer(),v.minValue(1),v.maxValue(10080)),60)});
 export async function tasteJob(){
- const config=await getConfig();const sql=getSql(),[settings]=await sql`select value from system_settings where key='taste-refresh'`;
+ const config=await getConfig();
+ const sql=getSql(),[settings]=await sql`select value from system_settings where key='taste-refresh'`;
  const parsed=v.safeParse(scheduleSchema,settings?.value),schedule=parsed.success?parsed.output:v.parse(scheduleSchema,{});
  const [last]=await sql`select updated_at as completed,payload->'_jobOutcome' as outcome from outbox_actions where kind='taste.refresh' and state='succeeded' order by updated_at desc limit 1`;
  const [lastRun]=await sql`select id,state,updated_at as at,payload->'_jobOutcome' as outcome,last_error as "lastError" from outbox_actions where kind='taste.refresh' and state in ('succeeded','failed','cancelled') order by updated_at desc,id desc limit 1`;
@@ -146,7 +146,10 @@ export async function updateTasteSchedule(raw:unknown){
  return schedule;
 }
 export async function runTasteRefresh(){
- return getDb().transaction(async tx=>{await tx.execute(query`select pg_advisory_xact_lock(hashtextextended('provider-maintenance',0))`);return scheduleTasteRefresh(tx,true);});
+ return getDb().transaction(async tx=>{
+   await tx.execute(query`select pg_advisory_xact_lock(hashtextextended('provider-maintenance',0))`);
+   return scheduleTasteRefresh(tx,true);
+ });
 }
 export async function scheduleTasteRefresh(tx:Tx,force=false){
  const [saved]=await tx.execute<{value:unknown}>(query`select value from system_settings where key='taste-refresh'`),parsed=v.safeParse(scheduleSchema,saved?.value);
@@ -155,10 +158,15 @@ export async function scheduleTasteRefresh(tx:Tx,force=false){
  const [active]=await tx.execute<{active:boolean}>(query`select exists(select 1 from outbox_actions where kind='taste.refresh' and state in ('pending','running','failed')) as active`);
  if(active.active){
    const [counts]=await tx.execute<{healthy:number;failed:number}>(query`select count(*) filter(where state in ('pending','running'))::int as healthy,count(*) filter(where state='failed')::int as failed from outbox_actions where kind='taste.refresh' and state in ('pending','running','failed')`);
-   if(force)await tx.execute(query`update outbox_actions set payload=payload||'{"_manual":true}'::jsonb where kind='taste.refresh' and state='pending'`);return {queued:0,active:counts.healthy,needsAttention:counts.failed};}
+   if(force)await tx.execute(query`update outbox_actions set payload=payload||'{"_manual":true}'::jsonb where kind='taste.refresh' and state='pending'`);
+   return {queued:0,active:counts.healthy,needsAttention:counts.failed};
+ }
  // Check the backlog promptly. A weekly rebuild picks up metadata-only changes.
  // The configured cadence separates batches, and manual runs retain admission/deduplication.
- if(!force){const [last]=await tx.execute<{due:boolean}>(query`select updated_at<now()-make_interval(mins=>case when coalesce((payload->'_jobOutcome'->>'deferred')::int,0)>0 or coalesce((payload->'_jobOutcome'->>'checked')::int,0)>=10 then 1 else ${schedule.intervalMinutes} end) as due from outbox_actions where kind='taste.refresh' and state='succeeded' order by updated_at desc limit 1`);if(last&&!last.due)return {queued:0,active:0};}
+ if(!force){
+   const [last]=await tx.execute<{due:boolean}>(query`select updated_at<now()-make_interval(mins=>case when coalesce((payload->'_jobOutcome'->>'deferred')::int,0)>0 or coalesce((payload->'_jobOutcome'->>'checked')::int,0)>=10 then 1 else ${schedule.intervalMinutes} end) as due from outbox_actions where kind='taste.refresh' and state='succeeded' order by updated_at desc limit 1`);
+   if(last&&!last.due)return {queued:0,active:0};
+ }
  const [needed]=await tx.execute<{userId:string}>(query`select u.id as "userId" from users u where ${tasteUserEligible} and ${tasteRefreshDue} order by u.created_at,u.id limit 1`);
  if(!needed)return {queued:0,active:0};
  await tx.execute(query`insert into outbox_actions(user_id,kind,payload,compaction_key) values(${needed.userId}::uuid,'taste.refresh',${{_manual:force}}::jsonb,'taste.refresh')`);
@@ -226,19 +234,20 @@ export async function refreshTasteCaches(){
    continue;
   }
   const config=await getFeatureConfig(user.id);
-  const needsShortlist=!snapshot.reuse||!snapshot.freshShortlist;
+  const needsShortlist = !snapshot.reuse || !snapshot.freshShortlist || !snapshot.freshMatches;
   const [profiles,evidence]=needsShortlist?await Promise.all([
     snapshot.reuse?loadPublishedProfiles(user.id,snapshot.revision):buildLifetimeProfiles(user.id,config,snapshot.region),
     interestWorks(user.id)]):[new Map(),[]];
-  const scores=needsShortlist?await warmTasteScores(user.id,snapshot.region,config,evidence,profiles):[];
   const personal=await import('./taste-personal-publish.server');
   const matches=snapshot.freshMatches?null:await personal.buildPersonalMatches(user.id,config,snapshot.region);
+  const { warmTasteScores } = await import('./taste-shortlist.server');
+  const scores = needsShortlist ? await warmTasteScores(user.id, snapshot.region, config, evidence, profiles, matches) : [];
   // Recheck revisions after calculation; concurrent imports invalidate the result, not history.
   const progress:RefreshCheckpoint=checkpoint;
   checkpoint=await getDb().transaction<RefreshCheckpoint>(async(tx):Promise<RefreshCheckpoint>=>{
    const [current]=await tx.execute<{revision:string;shortlist:string}>(query`select ${tasteRevisionSql} as revision,${shortlistRevisionSql} as shortlist from users u where u.id=${user.id}::uuid and not u.disabled and coast_feature_enabled(u.id,'personalisation') for update of u`) as {revision:string;shortlist:string}[];
    await assertJobLease(tx,true);
-   const applied=!!current&&current.revision===snapshot.revision&&(!needsShortlist||!snapshot.reuse||(profiles.size>0&&current.shortlist===snapshot.shortlist));
+   const applied=!!current&&current.revision===snapshot.revision&&(!needsShortlist || (profiles.size > 0 && current.shortlist === snapshot.shortlist));
    if(applied&&matches)await personal.savePersonalMatches(tx,user.id,snapshot.revision+':'+personalMatchVersion,matches);
    if(applied&&needsShortlist){
     await tx.execute(query`delete from user_taste_scores where user_id=${user.id}::uuid`);
@@ -247,9 +256,12 @@ export async function refreshTasteCaches(){
       and not (medium = any(array[${query.join([...profiles.keys()].map(medium=>query`${medium}`),query`, `)}]::text[]))`);
     if(!snapshot.reuse)for(const [medium,{profile,reference}] of profiles)await tx.execute(query`insert into user_taste_profiles(user_id,medium,revision,profile,scoring,shortlist_revision) values(${user.id}::uuid,${medium},${snapshot.revision},${profile}::jsonb,${reference}::jsonb,${snapshot.shortlist}) on conflict(user_id,medium) do update set revision=excluded.revision,profile=excluded.profile,scoring=excluded.scoring,shortlist_revision=excluded.shortlist_revision,updated_at=now()`);
     if(snapshot.reuse)await tx.execute(query`update user_taste_profiles set shortlist_revision=${snapshot.shortlist} where user_id=${user.id}::uuid and revision=${snapshot.revision}`);
-    if(scores.length)await tx.execute(query`insert into user_taste_scores(user_id,work_id,score,confidence,revision,breakdown)
-     select ${user.id}::uuid,(r->>'workId')::uuid,(r->>'score')::real,(r->>'confidence')::real,${snapshot.revision},r-'workId'
-     from jsonb_array_elements(${JSON.stringify(scores)}::text::jsonb) r`);
+    for (let offset = 0; offset < scores.length; offset += 1000) {
+     const batch = scores.slice(offset, offset + 1000);
+     await tx.execute(query`insert into user_taste_scores(user_id,work_id,score,confidence,revision,breakdown)
+     select ${user.id}::uuid,(r->>'workId')::uuid,(r->>'score')::real,(r->>'confidence')::real,${snapshot.revision},jsonb_build_object('returnTieBreak', r->'returnTieBreak')
+     from jsonb_array_elements(${JSON.stringify(batch)}::text::jsonb) r`);
+    }
    }
    const next:RefreshCheckpoint={...progress,next:progress.next+1,checked:progress.checked+1,refreshed:progress.refreshed+Number(applied),deferred:progress.deferred+Number(!applied)};
    // Cursor and outcome commit with this user's publication. A yield/restart

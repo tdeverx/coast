@@ -7,7 +7,7 @@ import { workCards } from '../src/lib/collection/query.server';
 import { getDb, getSql, closeDb } from '../src/lib/server/db';
 import { withRequestConfig } from '../src/lib/server/config';
 import {tasteRevisionSql} from '../src/lib/social/taste-cache.server';
-import {titleTastes} from './benchmarks/incumbent-taste';
+import {incumbentScoreFormat, titleTastes} from './benchmarks/incumbent-taste';
 import { sql as query } from 'drizzle-orm';
 
 const username = process.argv[2], trials = Number(process.argv[3] ?? 21);
@@ -30,13 +30,13 @@ async function benchmark() {
   const [db] = await sql`select current_database() as name`;
   assert.equal(db.name, 'taste_card_benchmark');
   const [account] = await getDb().execute<{ id: string; revision: string }>(query`
-  select u.id,${tasteRevisionSql} as revision from users u where u.username=${username} and not u.disabled`);
+  select u.id,split_part(${tasteRevisionSql},':',1)||':'||split_part(${tasteRevisionSql},':',2)||':'||${incumbentScoreFormat}::text as revision from users u where u.username=${username} and not u.disabled`);
   assert(account, 'Account not found.');
   const { id, revision } = account;
   const refs = await sql`select medium,revision,pg_column_size(scoring) as scoring_bytes
   from user_taste_profiles where user_id=${id} and medium in ('movie','show') order by medium`;
   assert.equal(refs.length, 2, 'Both movie and show profiles must have been refreshed in the copy.');
-  assert(refs.every(r => r.revision === revision), 'Refresh this account in the current copy before measuring.');
+  assert(refs.every(r => r.revision === revision), 'This historical benchmark requires a copy refreshed with the incumbent row scorer.');
   // Deterministically interleave warm movie and show candidates across both sizes.
   const cohort = await sql`with sampled as (select s.work_id, m.kind,
   row_number() over(partition by m.kind order by hashtextextended(s.work_id::text,601),s.work_id) as n

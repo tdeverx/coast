@@ -4,11 +4,13 @@ import {getDb} from '#lib/server/db/index.js';
 import {requireFeature,type FeatureConfig} from '#lib/server/features.js';
 import {AppError} from '#lib/server/security/errors.js';
 import {maxTasteBatchSize} from '#lib/social/card-taste.js';
-import {readableTasteProfileSql,shortlistScoreFormat,targetFeatures,type TasteScoreMode} from '#lib/social/taste-cache.server.js';
+import {readableTasteProfileSql,targetFeatures,type TasteScoreMode} from '#lib/social/taste-cache.server.js';
 import {scorerFromReference,decodeTasteAffinities,tasteDimensionsByMedium,type TasteReference,type TasteAffinity,type SavedAffinity,type TasteDimension,type TasteMedium} from '#lib/social/taste-profile.js';
 import {summarizeTasteSelection,type TasteSelection} from '#lib/social/taste-selection.js';
 import {workTasteFeatures} from '#lib/social/work-features.server.js';
 
+// The historical benchmark can only reuse its own breakdown format.
+export const incumbentScoreFormat = 'fit-3';
 const tasteAffinityPageSize=25;
 
 /** Read only the selected signal from the caller's saved profile. */
@@ -84,7 +86,7 @@ export async function titleTastes(userId:string,workIds:readonly string[],verifi
   join lateral (
    select jsonb_agg(jsonb_build_object('id',r.id,'root',r.root,'kind',r.kind,'precise',r.precise,'cached',ts.breakdown)) as targets,
     bool_or(ts.work_id is null) as cold
-   from roots r left join user_taste_scores ts on ${mode==='published'&&!inspect} and not r.precise and split_part(p.revision,':',3)=${shortlistScoreFormat} and ts.user_id=p.user_id and ts.work_id=r.root and ts.revision=p.revision
+   from roots r left join user_taste_scores ts on ${mode==='published'&&!inspect} and not r.precise and split_part(p.revision,':',3)=${incumbentScoreFormat} and ts.user_id=p.user_id and ts.work_id=r.root and ts.revision=p.revision
    where r.medium=p.medium
   ) batch on batch.targets is not null
   where u.id=${userId}::uuid and ${readableTasteProfileSql}`);

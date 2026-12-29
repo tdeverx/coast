@@ -17,7 +17,7 @@ type Tx=Parameters<Parameters<Database['transaction']>[0]>[0];
 type Member={id:string;medium:TasteMedium;fold:number};
 /** `model` is JSON. A large account has twelve models; as objects they take several times the memory. */
 type StoredModel={medium:TasteMedium;fold:number;model:string;evidence:MatchEvidence};
-type Publication={members:Member[];models:StoredModel[]};
+export type Publication={members:Member[];models:StoredModel[]};
 
 async function catalogueCounts(userId:string, media:TasteMedium[],config:FeatureConfig,region:string){
   const counts=new Map(media.map(m=>[m,preparePersonalCatalogue(m,[])]));

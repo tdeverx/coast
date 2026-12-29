@@ -20,7 +20,8 @@ const SAID=.6;
 /** Provider suggestions are read from cache; page reads never perform remote requests. */
 export async function recommendationRows(userId:string,feature:string,url:URL){
  const config=await getFeatureConfig(userId);
- if(!config.features.personalisation)throw new AppError(403,'Personalisation is turned off.','feature_disabled');if(feature!=='row'&&feature!=='recommendations')throw new AppError(404,'Unknown recommendation source.');
+ if(!config.features.personalisation)throw new AppError(403,'Personalisation is turned off.','feature_disabled');
+ if(feature!=='row'&&feature!=='recommendations')throw new AppError(404,'Unknown recommendation source.');
  const category=v.parse(v.picklist(['screen','game','music','reading']),url.searchParams.get('category')??'screen');
  const workId=feature==='row'&&url.searchParams.has('work')?v.parse(v.pipe(v.string(),v.uuid()),url.searchParams.get('work')):null;
  const kind=url.searchParams.has('kind')?v.parse(v.picklist(dynamicKinds),url.searchParams.get('kind')):null;
@@ -87,7 +88,7 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
   const traits=statements.length?await workTraits(candidates.map(({id})=>id)):new Map<string,readonly import('#lib/social/taste-said.js').Trait[]>(),leave=about(genre);
   const open=candidates.flatMap((one,at)=>{
    if(refused.has(one.id))return [];
-   const base=one.learned??50,match=taste.matchOf({id:one.id,traits:traits.get(one.id)??[]},base,leave),score=one.score+((match.score??50)-base)*SAID;
+   const base=one.learned??50,match=taste.matchOf({id:one.id,traits:traits.get(one.id)??[]},one.learned,leave),score=one.score+((match.score??50)-base)*SAID;
    // Whoever asks for what is like one title gets it, but never what they hate.
    return match.hidden||(!workId&&(!taste.suggests(match)||score<=0))?[]:[{...one,score,at}];
   }).sort((a,b)=>b.score-a.score||a.at-b.at);
@@ -101,6 +102,11 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
 /** What is like each of a few titles, in one answer: a page asks for the rows that come near together. Each is what `row` says for that title alone. */
 export async function likeRows(userId:string,url:URL){
  const works=v.parse(v.pipe(v.array(v.pipe(v.string(),v.uuid())),v.minLength(1),v.maxLength(8)),[...new Set((url.searchParams.get('works')??'').split(',').filter(Boolean))]);
- const answers=await Promise.all(works.map(work=>{const one=new URL(url);one.searchParams.delete('works');one.searchParams.set('work',work);return recommendationRows(userId,'row',one);}));
+ const answers=await Promise.all(works.map(work=>{
+   const one=new URL(url);
+   one.searchParams.delete('works');
+   one.searchParams.set('work',work);
+   return recommendationRows(userId,'row',one);
+ }));
  return {rows:Object.fromEntries(works.map((work,at)=>[work,answers[at]!.items]))};
 }

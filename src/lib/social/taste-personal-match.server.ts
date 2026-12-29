@@ -2,7 +2,7 @@ import {sql} from 'drizzle-orm';
 import {getDb,getSql} from '#lib/server/db/index.js';
 import {trackReadQuery} from '#lib/server/db/read-cancellation.js';
 import {AppError} from '#lib/server/security/errors.js';
-import {getFeatureConfig,requireFeature,type FeatureConfig} from '#lib/server/features.js';
+import {requireFeature,type FeatureConfig} from '#lib/server/features.js';
 import {visibleTitles} from '#lib/server/auth/home-limits.server.js';
 import {maxTasteBatchSize} from './card-taste';
 import {personalMatchVersion,tasteRevisionSql,targetFeatures} from './taste-cache.server';
@@ -10,7 +10,8 @@ import {tasteRootJoin} from './taste-root.server';
 import {workTasteFeatures} from './work-features.server';
 import {familyKeys,familyFold,matchMetadata,readDonor,type MatchEvidence} from './taste-personal-evidence.server';
 import {scorePersonalTaste,type PersonalTasteProfile} from './taste-personal';
-import type {TasteMedium} from './taste-profile';
+import type {TasteFeatures,TasteMedium} from './taste-profile';
+import type {Publication} from './taste-personal-publish.server';
 import {selectedLowerScore} from './taste-v2';
 import {buildSelectedReference,scoreSelected,selectedWork} from './taste-selected-rules';
 import type {SelectedRule} from './taste-selected';
@@ -53,8 +54,8 @@ function inTurn<T>(work:()=>Promise<T>):Promise<T>{
 const cacheKey=(owner:string,k:Key)=>[owner,k.medium,k.fold].join('/');
 const referenceKey=(k:Key)=>k.medium+'/'+k.fold;
 const BYTES={signed:110,fitted:24,donor:1000,name:130};
-function keep({model,evidence,stamp,fold,medium}:StoredRow,whole:boolean):Stored{
-  const {affinities}=model!,compact=whole?undefined:compactTraits(affinities,namesFor(medium));
+function keep({model,evidence,stamp,fold,medium}:StoredRow,whole:boolean,localNames?:TraitNames):Stored{
+  const {affinities}=model!,compact=whole?undefined:compactTraits(affinities,localNames ?? namesFor(medium));
   // Measured per entry. The names are counted in as well, because they are only given back with the last model.
   const signed=Object.values(model!.signed?.dimensions??{}).reduce((sum,entries)=>sum+Object.keys(entries).length,0);
   const bytes=(compact?.bytes??0)+signed*BYTES.signed+Object.keys(model!.ordinal?.coefficients??{}).length*BYTES.fitted
@@ -82,7 +83,10 @@ async function references(owner:string,keys:Key[],whole=false){
     order by m.fold`);
   for(const {medium,fold,stamp} of Array.from(await read([...unique.values()],false))){
     const k={medium,fold},key=cacheKey(owner,k);
-    const held=()=>{const entry=whole?undefined:cache.get(key);return entry?.stamp===stamp?entry:undefined;};
+    const held = () => {
+      const entry = whole ? undefined : cache.get(key);
+      return entry?.stamp === stamp ? entry : undefined;
+    };
     const entry=held()??await inTurn(async()=>{
       const waited=held();
       if(waited)return waited;
@@ -104,7 +108,12 @@ export async function personalModel(userId:string,medium:TasteMedium){
 
 /** How well titles fit someone: what Coast learned, and on top of that what they said themselves, with why. */
 export async function selectedItemMatches(userId:string,workIds:readonly string[],inspect=false,verified?:FeatureConfig){
-  const matches=await learnedItemMatches(userId,workIds,inspect,verified);
+  if (!workIds.length) return new Map<string,PersonalItemMatch>();
+  if (workIds.length > maxTasteBatchSize) throw new AppError(400,`Choose up to ${maxTasteBatchSize} titles.`);
+  const config = verified ?? await requireFeature(userId,'personalisation');
+  if (!config.features.personalisation) return new Map<string,PersonalItemMatch>();
+  const targets = await publishedTargets(userId, workIds);
+  const { matches } = await matchTargets(userId, targets, config, inspect, keys => references(userId, keys, inspect));
   const told=await withSaid(userId,Array.from(matches,([id,{root,score}])=>({id,root,score})));
   for(const [id,{score,reasons}] of told){
     const match=matches.get(id)!;
@@ -112,20 +121,16 @@ export async function selectedItemMatches(userId:string,workIds:readonly string[
     match.reasons=reasons;
   }
   // The parts of the number name and count what a model learned from. Once any of that is out of a managed profile's sight, it gets the number alone.
-  if(inspect&&matches.size&&(verified??await getFeatureConfig(userId)).homeOwnerId){
+  if(inspect&&matches.size&&config.homeOwnerId){
     const learned=Array.from(await trackReadQuery(()=>getSql()<{root:string}[]>`select distinct root from user_taste_match_members where user_id=${userId}`),({root})=>root);
     if((await visibleTitles(userId,learned)).length<learned.length)for(const match of matches.values())match.signals=[];
   }
   return matches;
 }
-async function learnedItemMatches(userId:string,workIds:readonly string[],inspect:boolean,verified?:FeatureConfig){
-  const result=new Map<string,PersonalItemMatch>();
-  if(!workIds.length)return result;
-  if(workIds.length>maxTasteBatchSize)throw new AppError(400,`Choose up to ${maxTasteBatchSize} titles.`);
-  const config=verified??await requireFeature(userId,'personalisation');
-  if(!config.features.personalisation)return result;
+
+async function publishedTargets(userId: string, workIds: readonly string[]) {
   const db=getSql(),ids=[...new Set(workIds.map(i=>i.toLowerCase()))];
-  const targets=await trackReadQuery(()=>db<Target[]>`
+  return trackReadQuery(()=>db<Target[]>`
     select w.id,w.kind,root.id as root,case when w.category='music' then 'music' else root.kind end as medium,
       member.fold,coalesce(u.settings->>'region','GB') as region,publication.published_at::text as stamp
     from works w ${tasteRootJoin(db)} join users u on u.id=${userId}::uuid and not u.disabled
@@ -134,8 +139,15 @@ async function learnedItemMatches(userId:string,workIds:readonly string[],inspec
       and publication.medium=case when w.category='music' then 'music' else root.kind end
     where w.id=any(${db.array(ids,'UUID')}::uuid[]) and w.kind in ('movie','show','episode','season','album','track','artist','game','book','comic')
     and coast_category_enabled(u.id,w.category)`);
-  if(!targets.length)return result;
-  const primary=await references(userId,targets.map(t=>({medium:t.medium,fold:t.fold??-1})),inspect);
+}
+
+type ReadModels = (keys: Key[]) => Promise<Map<string, Stored>>;
+
+/** Both readers use the same features, independent family predictions and selected rules.
+ * During a refresh the new publication is still private to the job until it commits. */
+async function matchTargets(userId: string, targets: Target[], config: FeatureConfig, inspect: boolean, read: ReadModels) {
+  const result = new Map<string, PersonalItemMatch>();
+  const primary = await read(targets.map(t => ({ medium: t.medium, fold: t.fold ?? -1 })));
   const active=targets.filter(t=>{
     const full=primary.get(referenceKey({medium:t.medium,fold:-1}));
     const entry=t.fold===null?full:primary.get(referenceKey({medium:t.medium,fold:t.fold}));
@@ -145,7 +157,7 @@ async function learnedItemMatches(userId:string,workIds:readonly string[],inspec
       reason:pending?'Taste profile is being prepared':'Insufficient shared evidence'});
     return false;
   });
-  if(!active.length)return result;
+  if (!active.length) return { matches: result, features: new Map<string, TasteFeatures>() };
   const [features,metadata]=await Promise.all([
     workTasteFeatures([...new Set(active.flatMap(t=>[t.id,t.root]))],config.metadataSource,undefined,active[0].region,userId,true),
     matchMetadata([...new Set(active.filter(t=>t.medium==='show'||t.medium==='movie').map(t=>t.root))])
@@ -164,7 +176,7 @@ async function learnedItemMatches(userId:string,workIds:readonly string[],inspec
     const key={medium:t.medium,fold:evidenceFold};
     return ['movie','show'].includes(t.medium)&&!primary.has(referenceKey(key))?[key]:[];
   });
-  const related=await references(userId,missing,inspect);
+  const related = await read(missing);
   for(const {target:t,full,family,ambiguous,evidenceFold} of contexts){
     const withheld=t.fold!==null;
     const entry=withheld?primary.get(referenceKey({medium:t.medium,fold:t.fold!})):full;
@@ -182,7 +194,45 @@ async function learnedItemMatches(userId:string,workIds:readonly string[],inspec
     const work=selectedWork(t.root,family,t.medium,item,metadata.get(t.root)??{});
     const overrides=evidence.residuals?{exact:evidence.residuals,public:evidence.residuals}:undefined;
     const outcome=scoreSelected(full.reference,work,own.score,()=>selectedLowerScore(entry.model,item),overrides);
-    match.score=outcome.score;match.rule=outcome.rule;
+    match.score = outcome.score;
+    match.rule = outcome.rule;
   }
-  return result;
+  return { matches: result, features };
+}
+
+/** Provider-only refreshes read the published models. New models are decoded on demand,
+ * one medium at a time, without populating the request cache before the revision check. */
+export function rowMatcher(userId: string, config: FeatureConfig, region: string, publication: Publication | null) {
+  type Candidate = { id: string; medium: TasteMedium };
+  if (!publication) return async (batch: Candidate[]) => {
+    const targets = await publishedTargets(userId, batch.map(t => t.id));
+    return matchTargets(userId, targets, config, false, keys => references(userId, keys));
+  };
+  const members = new Map(publication.members.map(m => [m.id, m.fold]));
+  const saved = new Map(publication.models.map(m => [referenceKey(m), m]));
+  const loaded = new Map<string, Stored>();
+  let medium: TasteMedium;
+  let localNames: TraitNames;
+  const read: ReadModels = async keys => {
+    for (const key of keys) {
+      const id = referenceKey(key);
+      if (loaded.has(id)) continue;
+      const row = saved.get(id)!;
+      loaded.set(id, keep({ ...row, model: JSON.parse(row.model), stamp: 'building' }, false, localNames));
+    }
+    return loaded;
+  };
+  return async (batch: Candidate[]) => {
+    if (medium !== batch[0].medium) {
+      loaded.clear();
+      localNames = new TraitNames();
+      medium = batch[0].medium;
+    }
+    const targets = batch.map(({ id, medium }) => ({
+      id, medium, root: id, kind: medium === 'music' ? 'album' : medium, region,
+      fold: members.get(id) ?? null, stamp: 'building',
+    }));
+    await read([{medium, fold: -1}]);
+    return matchTargets(userId, targets, config, false, read);
+  };
 }

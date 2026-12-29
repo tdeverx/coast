@@ -2,7 +2,7 @@ import {expect,test} from 'bun:test';
 import {sql as query} from 'drizzle-orm';
 import {getDb,getSql} from '../src/lib/server/db';
 import {getFeatureConfig} from '../src/lib/server/features';
-import {personalMatchRevision} from '../src/lib/social/taste-cache.server';
+import {personalMatchRevision,refreshTasteCaches} from '../src/lib/social/taste-cache.server';
 import {selectedItemMatches} from '../src/lib/social/taste-personal-match.server';
 import {buildPersonalMatches,savePersonalMatches} from '../src/lib/social/taste-personal-publish.server';
 import {matchMetadata,packDonor,readDonor} from '../src/lib/social/taste-personal-evidence.server';
@@ -91,12 +91,12 @@ run('stored independent story, credit and synopsis evidence changes an unseen ca
       (${id},${tasteSynopsisModel},encode(sha256(convert_to(${overview}::text,'UTF8')),'hex'),
       array[${cos}::real,${Math.sqrt(1-cos*cos)}::real]||array_fill(0::real,array[382]))`;
   }
-  const config=await getFeatureConfig(owner,db),program=await buildPersonalMatches(owner,config,'GB');
-  const [v]=await getDb().execute<{revision:string}>(query`select ${personalMatchRevision} as revision from users u where u.id=${owner}::uuid`);
-  await getDb().transaction(tx=>savePersonalMatches(tx,owner,v.revision,program));
+  await refreshTasteCaches();
   const result=(await selectedItemMatches(owner,[target])).get(target)!;
   expect(result.rule).toBe('story-credit');
   expect(result.score!).toBeLessThan(result.native!);
+  const [row] = await db`select score,confidence from user_taste_scores where user_id=${owner} and work_id=${target}`;
+  expect(row).toMatchObject({score:result.score,confidence:result.confidence});
   await db`insert into metadata_overrides(media_id,overview) values(${target},'A completely different story')`;
   const edited=(await selectedItemMatches(owner,[target])).get(target)!;
   expect(edited.rule).toBe('personal');
