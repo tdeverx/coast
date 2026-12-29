@@ -1,6 +1,6 @@
 {
   "epoch": "audiobooks-left-out-2026-12-29",
-  "baseline": "7e3d5a5e2907a70e74a2db20f61aa09acb9f2dac",
+  "baseline": "baa550ccf7e1f87e1b1ed35962341eda1e3d616c",
   "blanketAcceptance": false,
   "review": [
     "Continue adds the viewer's own unmatched audiobooks in the same count, order and page, only when the caller asks and the viewer is the owner",
@@ -32,8 +32,8 @@
       "current": "5348e1721dd45c176e8607f07aba5c1c4a392c145306ee9d128d91e1a83a90d2"
     },
     "tests/performance-audit-register.test.ts": {
-      "previous": "5489c6f5b0d9e7df72185d3673ed650e4c051b328302a3146ae6e95a2a8ba1fc",
-      "current": "25d3b9e3a4cda9d914071c21b6590d8e93afda23e29a6371304cb5ada2f2e7d3"
+      "previous": "97e81e60e4eb3fbe901db6548f36e8c6ec0b2b529a0d28e8d5a1c3333e0e9ba8",
+      "current": "4a2e9412d62600a0fa35f13a4dfacc5194e4d45f50c7a5dcb1b0bd4cc6dd95cf"
     }
   }
 }

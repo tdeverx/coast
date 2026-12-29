@@ -11,7 +11,6 @@
   import { type One } from '../for-you/cards';
   import Places from '../for-you/Places.svelte';
   import ListOf from '../library/ListOf.svelte';
-  import Mine from '../lists/Mine.svelte';
   import Progress from '../progress/Progress.svelte';
   import Episodes from '../title/Episodes.svelte';
   import Pictures from '../title/Pictures.svelte';
@@ -88,5 +87,4 @@
 {:else if one.as === 'progress'}{@const { filter, onfilled: hears } = one}
   <Progress who={page.data.user?.id ?? ''} username={one.username} {known} {revision} {filter} onnear={near} onfilled={(is) => { onfilled?.(is); hears?.(is); }} />
 {:else if one.as === 'places'}<Places onnear={near} {onfilled} />
-{:else if one.as === 'mine'}<Mine {known} onnear={near} {onfilled} />
 {:else if one.as === 'visit'}<Visits visit={one.visit} fixed={one.fixed} {known} onover={near} />{/if}
