@@ -4,7 +4,7 @@
   import { goto } from '$app/navigation';
   import { player } from '#lib/playback/client.svelte.js';
   import { reader } from '#lib/reading/client.svelte.js';
-  import { syncedPlayer, canInviteToParty } from '#lib/playback/synced/client.svelte.js';
+  import { syncedCommand, syncedPlayer, canInviteToParty, isSyncHost } from '#lib/playback/synced/client.svelte.js';
   import type { Friends, Known } from './friends.svelte';
   import type { Going } from './going.svelte';
   let { friend, friends, going, onplan, whole, ongone }: {
@@ -37,5 +37,11 @@
     {#if onplan}<Cell icon="party" label="Plan a party" opens onclick={onplan} />{/if}
     <Cell icon="pin" label="Pin to the top"><Switch label="Pin to the top" bind:on={() => friends.pinned(friend), () => friends.pin(friend)} /></Cell>
   </Cells>
+  {#if going && there && isSyncHost()}
+    <Cells label="In your party">
+      {#if there.joined}<Cell icon="party" label="Make host" onclick={() => void syncedCommand('promote', { userId: friend.id })} />{/if}
+      <Cell icon="logout" label={there.joined ? 'Take out of the party' : 'Take back the invite'} danger onclick={() => void syncedCommand('kick', { userId: friend.id })} />
+    </Cells>
+  {/if}
   <Cells label="More"><Cell icon="minus" label="Remove friend" danger onclick={() => friends.remove(friend, ongone)} /></Cells>
 </Stack>

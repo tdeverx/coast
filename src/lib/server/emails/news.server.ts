@@ -86,7 +86,7 @@ async function leavingFor(user: string) {
 }
 async function comingFor({ reader, to, until }: Span, features: { planning: boolean; parties: boolean }) {
   const { zone, id: user } = reader, start = new Date(Math.max(to.getTime(), Date.now())), all: { at: string; name: string; line: string }[] = [], today = dayAt(start, zone), end = dayAt(until, zone);
-  if (features.parties) for (const { at, name, title, host } of await rows<{ at: string; name: string | null; title: string; host: string | null }>(sql`select p.starts_at::text as at,p.name,m.title,case when p.user_id<>${user} then u.username end as host from media_plans p join users u on u.id=p.user_id join media m on m.id=(p.titles->>0)::uuid
+  if (features.parties) for (const { at, name, title, host } of await rows<{ at: string; name: string | null; title: string; host: string | null }>(sql`select p.starts_at::text as at,p.name,coalesce(m.title,a.title,b.title) as title,case when p.user_id<>${user} then u.username end as host from media_plans p join users u on u.id=p.user_id left join media m on m.id=(p.titles->>0)::uuid left join music_works a on a.id=(p.titles->>0)::uuid left join reading_works b on b.id=(p.titles->>0)::uuid
       where p.state='scheduled' and p.slots='[]'::jsonb and p.starts_at>=${start.toISOString()}::timestamptz and p.starts_at<${until.toISOString()}::timestamptz and (p.user_id=${user} or exists(select 1 from media_plan_guests g where g.plan_id=p.id and g.user_id=${user} and g.answer<>'no')) order by p.starts_at`))
     all.push({ at: dayAt(new Date(at), zone), name: name ?? title, line: `${host ? `Party with ${host}` : 'Your party'}, ${time(new Date(at), zone)}` });
   if (features.planning) {

@@ -1,8 +1,8 @@
 // The parties that are planned, your own and those you are asked to, and the one you are planning right now.
 import type { Face, NoteContent } from 'coastal';
 import { api, change } from '#lib/ui/client.js';
-import { syncedPlayer, updatePartySettings } from '#lib/playback/synced/client.svelte.js';
-import { most, type PartyChoices, type PlannedParty } from '#lib/planning/parties.js';
+import { syncedCommand, syncedPlayer, updatePartySettings } from '#lib/playback/synced/client.svelte.js';
+import { manySays, most, type PartyChoices, type PlannedParty } from '#lib/planning/parties.js';
 import { told } from '../notes/told';
 import { plays } from '../plays.svelte';
 import { shownOf } from '../titles';
@@ -16,7 +16,7 @@ export const and = (names: string[]) => (names.length < 3 ? names.join(' and ') 
 /** Whose picture the ticket has. */
 export const coverOf = ({ titles, look }: Pick<PlannedParty, 'titles' | 'look'>) => titles.find(({ id }) => id === look) ?? titles[0];
 export const breakSays = (minutes: number) => (minutes ? `${minutes} min break` : 'No break');
-export const whatOf = ({ titles }: Pick<PlannedParty, 'titles'>) => (titles.length > 1 ? `${titles.length} movies` : titles[0] ? shownOf(titles[0], true).name : 'A party');
+export const whatOf = ({ titles }: Pick<PlannedParty, 'titles'>) => (titles.length > 1 ? manySays(titles) : titles[0] ? shownOf(titles[0], true).name : 'A party');
 export const nameOf = (party: Pick<PlannedParty, 'name' | 'titles'>) => party.name ?? whatOf(party);
 export const whenOf = ({ startsAt, slots }: Pick<PlannedParty, 'startsAt' | 'slots'>) => (startsAt ? says(startsAt) : `${slots.length} times to choose`);
 // by hand: someone who looks at a party that waits for answers should not wait for them, and else it is as often as the hub looks at everything
@@ -29,7 +29,8 @@ export class Planning {
   /** On the lists of whoever is picked, or what was looked for. */
   shared = $state.raw<PartyChoices>();
   found = $state.raw<PartyChoices>();
-  /** On the lists of all friends, for while nobody is picked. */
+  yours = $state.raw<PartyChoices['titles']>([]);
+  /** On the lists of all friends, so that it shows who wants what is on. */
   theirs = $state.raw<PartyChoices>();
   failed = $state(false);
   busy = $state(false);
@@ -77,11 +78,11 @@ export class Planning {
 
   /** Begins one, with what is known where it was started. Without anything, one that was left half way goes on. */
   begin = (begins: Begins = {}) => {
-    if (begins.titles?.length || begins.friends?.length || !this.draft || this.draft.of) { this.draft = new Draft(begins); this.shared = this.found = this.theirs = undefined; }
+    if (begins.titles?.length || begins.friends?.length || !this.draft || this.draft.of) { this.draft = new Draft(begins); this.shared = this.found = this.theirs = undefined; this.yours = []; }
     this.go('how');
   };
-  alter = (party: PlannedParty) => { this.draft = new Draft({ of: party }); this.shared = this.found = this.theirs = undefined; this.go(`party:${party.id}`, 'how'); };
-  /** What there is to choose from, for whoever is picked. `query` looks through everything that can be watched. */
+  alter = (party: PlannedParty) => { this.draft = new Draft({ of: party }); this.shared = this.found = this.theirs = undefined; this.yours = []; this.go(`party:${party.id}`, 'how'); };
+  /** What there is to choose from, for whoever is picked. `query` looks through everything that can be watched, heard or read together. */
   look = async (who: string[], query: string, signal: AbortSignal) => {
     const asks = new URLSearchParams([...who.map((id) => ['friend', id]), ...(query ? [['q', query]] : [])]);
     try {
@@ -90,6 +91,10 @@ export class Planning {
       this.friends = all.friends; this.failed = false;
       if (query) this.found = all; else this.shared = all;
     } catch { if (!signal.aborted) this.failed = true; }
+  };
+  /** Your own list, for while friends are picked. */
+  mines = async (signal: AbortSignal) => {
+    try { const given = await api<PartyChoices>('planning/choices', undefined, 'GET', { signal }); if (!signal.aborted) this.yours = given.titles; } catch { /* Theirs are there, and so is the search. */ }
   };
   /** What friends want, whoever they are, and who has it on their list. */
   hints = async (signal: AbortSignal) => {
@@ -127,10 +132,17 @@ export class Planning {
   start = async (party: PlannedParty, at: number, invite: (friend: string) => Promise<unknown>, inside: (friend: string) => boolean) => {
     const title = party.titles[at];
     if (!title) return;
+    const before = syncedPlayer.room?.id;
     // What went wrong is said there. The plan stays, so it can be started again.
-    if (await plays.media(title.id) === false) return;
+    if (await plays.title(title) === false) return;
     for (const { id, answer } of party.asked) if (answer !== 'no' && !inside(id)) await invite(id);
-    if (syncedPlayer.room?.hostId === this.me()) await updatePartySettings({ playback: party.lets.control ? 'everyone' : 'host', invitations: party.lets.bring ? 'everyone' : 'host' });
+    // What the host changed since the first one stays.
+    const { room } = syncedPlayer;
+    if (room && room.hostId === this.me() && (!at || room.id !== before)) {
+      const { control, bring, ready, waits, drops } = party.lets;
+      await updatePartySettings({ playback: control ? 'everyone' : 'host', invitations: bring ? 'everyone' : 'host', readyCheck: ready, hostDisconnect: drops });
+      if (waits !== (syncedPlayer.room?.bufferingPolicy === 'together')) await syncedCommand('policy', { policy: waits ? 'together' : 'catch-up' });
+    }
     if (at < party.titles.length - 1) return;
     try { await change(`planning/${party.id}/complete`, {}); } catch { /* It goes away by itself later. */ }
     void this.read();

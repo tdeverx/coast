@@ -2024,7 +2024,7 @@ export const mediaPlans = pgTable('media_plans',{
  /** Whose picture its ticket has, or its color. */
  look:text('look'),note:text('note'),
  /** What whoever comes may do. */
- lets:jsonb('lets').$type<{bring:boolean;suggest:boolean;control:boolean}>().notNull().default({bring:false,suggest:false,control:false}),
+ lets:jsonb('lets').$type<Pick<import('#lib/planning/parties.js').PartyLets,'bring'|'suggest'|'control'>&Partial<import('#lib/planning/parties.js').PartyRules>>().notNull().default({bring:false,suggest:false,control:false}),
  /** Minutes before it that everyone is reminded. */
  remind:integer('remind').notNull().default(15),
  /** By title, who would like to have it on too. */
