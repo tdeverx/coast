@@ -1,0 +1,27 @@
+{
+  "epoch": "conversation-refresh-2026-12-29",
+  "baseline": "f9793ca354a2c8ec327455a3a83ec0dd0ef700ae",
+  "blanketAcceptance": false,
+  "review": [
+    "Refresh active content once per relevant revision and share only outstanding reads for the same viewer and title. Tests cover unchanged and partially advanced revisions and simultaneous cancellation.",
+    "Keep the already read pages together across a conversation refresh. See 2026-12-29-conversation-refresh.md for the request counts and the page-three reproduction."
+  ],
+  "files": {
+    "src/lib/ui/client.ts": {
+      "previous": "306ee538b2e5eb58e69b06f81940ddb67437f3eb361ccc0ee00a8388fcf8366b",
+      "current": "435642b49ffb4b29067b076a4c0254711d7e0e378af459f3a44f8cd4f68f88a7"
+    },
+    "src/lib/ui/content-revision.svelte.ts": {
+      "previous": "a020f2a02ab30655fe9d1203fe3c90200625e874c2e63714a499f5c8b1661fd3",
+      "current": "e44a5a0cc9111849054f1f860e3783570d4f4e7b617eb6a02448ec586774b4d2"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "358d1e96662266ea162c16cfed2b1b80267a849c9753157aa19f19f2d15eccb1",
+      "current": "19f029051f66b653bc31099bb8d663b2d27a5d1ba4490f1fc5fa396183ba313c"
+    },
+    "tests/ui-client.test.ts": {
+      "previous": "369546d40df542d7a591fb1591ec9d0d52e35cd2c467d3e571e71b90a6124e8c",
+      "current": "a87e5028572ba987357a1ff3149700d5cdbc2d7008e0b2a8b3815cb7cb4ca6a1"
+    }
+  }
+}

@@ -16,6 +16,7 @@ import { meets } from '../makers/leads.svelte';
 import { castHref, personHref } from '../makers/makers';
 import { keep, kept } from '../page/kept';
 import { sameStory } from '../page/same.svelte';
+import { discussions } from '../together/title.svelte';
 import type { Act, Acts, Fill, Line, Spec } from '../page/sheet';
 import { under } from '../page/under';
 import { cardOf, picturedAs, picturesOf } from '../pictures';
@@ -175,6 +176,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   });
   const people = $derived(detail ? peopleOf(detail, tmdb?.crew) : []), story = $derived(episode ? episode.overview : plain?.story);
   const same = sameStory(hands, () => (visits || item?.kind === 'collection' ? undefined : item));
+  const talks = discussions(hands, () => !visits && (item?.kind === 'movie' || item?.kind === 'show') ? item : undefined);
   const usual = $derived<Record<Row, Spec>>({
     trailers: { key: 'trailers', name: 'Trailers', as: 'clips', ask: roll, here: chosen, onpick: (which) => { measure(which); choose(which); }, onlook: measure, clips: item ? clips.map(({ id, name, picture }) => ({ id, name, art: [`${picture}&size=card`, ...picturedAs(picturesOf(item, true), {})] })) : [] },
     // Faces of whoever made it come with what others know, unless the title says who that was.
@@ -189,6 +191,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
       ...(show ? [{ key: 'episodes', as: 'episodes' as const, all: episodes === 'failed' ? 'failed' as const : episodes && list, at: begins, here: chosen, opened, onopened: (which?: string) => { opened = which; }, onpick: choose, onlook: (which: string) => { watched = which; } }] : []),
       // In the order it is seen, each with its number, and what you have seen has its tick whichever badges you picked.
       ...(show ? [] : [{ key: 'members', name: 'In order', as: 'cards' as const, at: Math.min(members.length - 1, Math.floor(reach)), still: true, guide: true, onlook: (which: string) => { watched = which; }, cards: members.map((one, i) => ({ title: shownOf(one), place: i + 1 })) }]),
+      ...talks.rows,
       { key: 'after', name: 'What comes next', as: 'cards', large: true, cards: after.map((one) => ({ title: shownOf(one) })) },
       ...(item.kind === 'movie' ? rowsOf[moment ?? 'new'] : ['friends', 'cast', 'trailers', 'about'] as Row[]).flatMap((which) => (which === 'about' ? [same.row, usual.about] : [usual[which]])),
       ...(visits ? [] : [under(hands, item.kind === 'show' ? 'show' : 'movie', item.id, item)]),

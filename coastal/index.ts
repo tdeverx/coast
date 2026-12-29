@@ -53,6 +53,7 @@ export { default as Lineup } from './elements/Lineup.svelte';
 export { default as Switch } from './elements/Switch.svelte';
 export { default as Slider } from './elements/Slider.svelte';
 export { default as Rating } from './elements/Rating.svelte';
+export { default as Write } from './elements/Write.svelte';
 export { default as Field } from './elements/Field.svelte';
 export { default as Picker } from './elements/Picker.svelte';
 export { default as Card } from './elements/Card.svelte';

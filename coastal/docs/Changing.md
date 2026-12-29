@@ -23,6 +23,7 @@ A few words that change where they stand: how much is left, which episode, wheth
 - When only numbers are different, each digit turns like a counter: past those between, up for more and down for less. What stands round them stays, or moves along.
 - When a word changes too, all of it goes out of focus and the next comes into it, like everything in glass. There is nothing to pick.
 - What it stands in takes the next size along with it, as with [Swap](Swap.md).
+- Only the box around the words tracks that size. The letters inside keep their own measurements as they turn.
 - One change at a time. What comes in while it moves waits, and only the last one is shown.
 - Someone who asked for no movement gets the next words at once, and a screen reader always finds whole words.
 - The badges of a [Card](Card.md) do it by themselves, a [Button](Button.md) with `changes`.

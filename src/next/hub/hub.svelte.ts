@@ -2,6 +2,7 @@
 import { getContext, setContext, type Snippet } from 'svelte';
 import type { Beside } from 'coastal/studio';
 import { api } from '#lib/ui/client.js';
+import type { Editing } from '../profile/edit.svelte';
 import { Friends } from './friends.svelte';
 import { Going } from './going.svelte';
 import { Planning } from '../planning/planning.svelte';
@@ -15,8 +16,9 @@ import { runningOf } from '../settings/backstage/running.svelte';
 
 import type { Someone } from '../makers/leads.svelte';
 import type { Kind } from '../card/badges';
+import type { Talk } from '../together/model';
 
-export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests' | 'planning' | 'list';
+export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests' | 'planning' | 'list' | 'talk' | 'top';
 /** What whoever looks may see and do. */
 export type May = { social: boolean; parties: boolean; /** Parties for later, with friends who are asked first. */ planning: boolean; requests: boolean; admin: boolean };
 type Kept = { miniSidebar?: boolean; pinnedFriends?: string[] };
@@ -55,6 +57,16 @@ export class Hub {
   readonly may: () => May;
   readonly told: () => History | undefined;
   friends: Friends;
+  editing = $state.raw<Editing>();
+  topic = $state.raw<Talk>();
+  talk = (topic: Talk) => {
+    if (!this.may().social) return;
+    this.topic = topic;
+    this.who = false;
+    this.open = true;
+    this.at = [];
+    this.place = 'talk';
+  };
   going: Going;
   requests: Requests;
   planning: Planning;

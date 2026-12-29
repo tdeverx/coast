@@ -3,7 +3,7 @@ import { kinds, type Any, type Choice, type Setting } from '../narrow';
 import { keptOn } from '../narrows.svelte';
 import { alone, type Filter, type Type, type View } from './views';
 
-class Parts {
+export class Parts {
   view = $state<View>('continue');
   /** Those with something in them. Not known until the server said so. */
   filled = $state.raw<View[]>();

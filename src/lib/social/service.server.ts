@@ -1,6 +1,8 @@
 import { requireFeature,lockFeaturePolicyInTransaction } from '#lib/server/features.js';
 import * as v from 'valibot';
 import {and,eq,sql} from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/bun-sql';
+import { requireReadableWord } from './word-access.server';
 import {collectionCTE,collectionRead} from '#lib/collection/query.server.js';
 import {getSql,getDb} from '#lib/server/db/index.js';
 import {socialRecommendations,friendships,notifications,works} from '#lib/server/db/schema.js';
@@ -23,7 +25,10 @@ export async function friends(userId:string,page=1,state:'all'|'accepted'|'pendi
  ${friendLastActiveSql(userId)} as "lastActiveAt",
  case when social_visible(u.id,${userId}::uuid,'details') then case when u.settings->'profile'->>'backgroundMediaId' is null or u.settings->'profile'->>'backgroundMode'='activity' then
  (select a.work_id::text from social_activity a join works w on w.id=a.work_id where a.user_id=u.id and a.date_known and a.event_kind in ('watch','listen','play','played','session','reading-reading','reading-completed') and a.occurred_at<=now() and social_visible(u.id,${userId}::uuid,a.section,w.category) order by a.occurred_at desc,a.id desc limit 1)
- else u.settings->'profile'->>'backgroundMediaId' end end as "backgroundWorkId"
+ else (select w.id::text from works w where w.id = (u.settings->'profile'->>'backgroundMediaId')::uuid
+   and social_visible(u.id, ${userId}, 'details', w.category)
+   and (u.settings->'profile'->'top' is null or social_visible(u.id, ${userId}, 'favourites', w.category)))
+ end end as "backgroundWorkId"
  from friendships f join users u on u.id=case when f.user_a=${userId}::uuid then f.user_b else f.user_a end left join user_presence up on up.user_id=u.id
  where (f.user_a=${userId}::uuid or f.user_b=${userId}::uuid) and coast_feature_enabled(u.id,'social') and coast_feature_enabled(${userId}::uuid,'social') and not u.disabled and f.state in ('pending','accepted') and (${state}='all' or f.state=${state}) and (${userIds===undefined} or u.id=any(${getSql().array(userIds??[],'TEXT')}::uuid[])) order by f.state desc,u.username,f.id limit 61 offset ${(page-1)*60}`;
 }
@@ -78,11 +83,15 @@ export async function requireFriend(userId:string,otherId:string) {
  await requireFriends(userId,[otherId]);
 }
 export async function react(userId:string,raw:unknown) {
- const input=v.parse(v.object({targetKind:v.picklist(['work','activity']),targetId:uuid,emoji:v.nullable(v.picklist(emojis))}),raw);
+ const input=v.parse(v.object({targetKind:v.picklist(['work','activity','word']),targetId:uuid,emoji:v.nullable(v.picklist(emojis))}),raw);
  return getSql().begin(async db=>{
   const config=await requireFeature(userId,'social',db);
   let owner:string|undefined,workId:string;
-  if(input.targetKind==='activity') {
+  if (input.targetKind === 'word') {
+    // Use the reaction's own transaction so that the target cannot disappear during the write.
+    const target = await requireReadableWord(drizzle({ client: db }), userId, input.targetId);
+    workId = target.workId;
+  } else if(input.targetKind==='activity') {
    const [event]=await db`select a.*,w.category from social_activity a join works w on w.id=a.work_id where a.id=${input.targetId} and (a.user_id=${userId}::uuid or coast_feature_enabled(a.user_id,'social')) and social_visible(a.user_id,${userId}::uuid,a.section,w.category)`;
    if(!event||!categoryEnabled(config,event.category))throw new AppError(404,'Activity not found.');owner=event.user_id;workId=event.work_id;
   }else{
@@ -100,12 +109,13 @@ export async function react(userId:string,raw:unknown) {
   return {emoji:input.emoji};
  });
 }
-export async function recommendations(userId:string,page=1,availableOnly=false) {
+export async function recommendations(userId:string,page=1,availableOnly=false,inbox=false) {
  const config=await requireFeature(userId,'social');
  const rows=await collectionRead(sql`${collectionCTE(userId,userId,'all','all','all',config.metadataSource)}
  select r.id,r.state,r.sender_id as "senderId",r.recipient_id as "recipientId",r.work_id as "workId",r.created_at as "createdAt",u.username
  from social_recommendations r join users u on u.id=case when r.sender_id=${userId} then r.recipient_id else r.sender_id end join works w on w.id=r.work_id
  where (r.recipient_id=${userId} or r.sender_id=${userId}) and coast_feature_enabled(u.id,'social') and not u.disabled and ${enabledCategories(sql`w.category`,config)}
+ ${inbox ? sql`and r.recipient_id = ${userId} and r.state = 'pending'` : sql``}
  and exists(select 1 from friendships f where f.state='accepted' and f.user_a=least(r.sender_id,r.recipient_id) and f.user_b=greatest(r.sender_id,r.recipient_id))
  and (${!availableOnly} or exists(select 1 from assessments a where a.id=r.work_id and a.availability in ('available','partial')))
  order by r.created_at desc,r.id desc limit 61 offset ${(page-1)*60}`);

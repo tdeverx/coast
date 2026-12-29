@@ -8,6 +8,7 @@ import { api, change } from '#lib/ui/client.js';
 import { setRelationship } from '#lib/ui/relationships.js';
 import type { RequestDestination } from '#lib/media/requests.js';
 import type { MediaView } from '#lib/ui/types.js';
+import { profilePath } from '#lib/profile/url.js';
 import type { FriendEntry } from '#lib/social/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { LibraryType, LibraryTypeSummary } from '#lib/library-types.js';
@@ -48,8 +49,6 @@ export class Bar {
   path = $state.raw<Item[]>([]);
   /** The answer to what was just done, for a moment, in the bar itself. */
   said = $state('');
-  /** Opens the friends in the sidebar. Not there for whoever has nothing social. */
-  social = $state.raw<() => void>();
   /** What the page can be sorted and filtered by. The page hands that over. */
   narrow = $state.raw<Narrow>();
   input = $state<HTMLInputElement>();
@@ -108,10 +107,14 @@ export class Bar {
   isHere = (item: Item) => item.kind === 'page' && item.id === `page-${this.here?.id}`;
 
   /** The places there are for whoever looks. */
-  readonly places = $derived(placesFor({ ...(page.data as Record<'experimentalMusic' | 'experimentalGaming' | 'experimentalBooks' | 'experimentalComics', boolean>), features: page.data.capabilities, planning: page.data.experiments?.planning }));
+  readonly places = $derived(placesFor({
+    ...(page.data as Record<'experimentalMusic' | 'experimentalGaming' | 'experimentalBooks' | 'experimentalComics', boolean>),
+    features: { ...page.data.capabilities, social: page.data.capabilities.social && !page.data.user?.access?.libraryOnly },
+    planning: page.data.experiments?.planning,
+  }));
   /** The one this page is, if it is one. */
   readonly here = $derived(placeAt(page.url, this.places));
-  /** What this page is about, and the ways to see it: home as For You or what is upcoming, the rest as Discover or as the library. */
+  /** The ways to see Home or the part of the library this page is about. */
   readonly thing = $derived(thingAt(page.url, this.places));
   /** What the title on the page is, said by the page once it knows. */
   kind = $state<string>();
@@ -502,18 +505,24 @@ export class Bar {
 
   /** Home, what is upcoming, every type and the other pages there are, each the same cell with its picture where it has one. */
   pages = (): Item[] => this.places.filter(({ id }) => id !== 'genres').map(({ id, href, name, icon, also, type }) => { const sum = type && this.counts[type]; return { id: `page-${id}`, name, icon, also, note: sum?.total ? String(sum.total) : undefined, art: sum?.item && picturesOf(sum.item, true)[0], kind: 'page', fit: 'row', to: type ? `/discover?kind=${type}` : href }; });
-  /** The lists of genres, studios and networks, a step in, and each one of them. Friends open in the sidebar. */
+  /** The lists of genres, studios and networks, a step in, and each one of them. */
   spots = (): Item[] => [
     ...(['genres', 'studios', 'networks'] as const).flatMap((of) => this.inList(of) ?? []),
     ...this.genres.map(this.asGenre), ...this.walls.studios.map(this.asMaker('studios')), ...this.walls.networks.map(this.asMaker('networks')),
-    ...(this.social ? [{ id: 'page-friends', name: 'Friends', icon: 'friends', also: 'social people', kind: 'page', fit: 'row', run: this.social } satisfies Item] : []),
   ];
   asWorld = ({ id, name, titles, have, seen }: WorldTile): Item => ({ id: `world-${id}`, name, icon: 'orbit', also: 'world universe timeline watch order', note: worldSays({ titles, have, seen }), kind: 'page', fit: 'half', to: `/worlds/${id}` });
-  asPerson = (person: Person): Item => ({ id: `person-${person.id}`, name: person.name, note: person.on, icon: 'user', kind: 'person', fit: 'row', person, to: `/profile/${encodeURIComponent(person.name)}` });
+  /** A direct path to your page, even before you have any friends. */
+  profiles = (): Item[] => {
+    const me = page.data.user;
+    if (!me || !this.places.some(place => place.id === 'friends')) return [];
+    const self = this.asPerson({ id: me.id, name: me.username, on: 'You', art: me.settings.profile?.avatar ?? undefined });
+    return [{ ...self, also: 'me my profile your profile you' }, ...this.#people.map(this.asPerson)];
+  };
+  asPerson = (person: Person): Item => ({ id: `person-${person.id}`, name: person.name, note: person.on, icon: 'user', kind: 'person', fit: 'row', person, to: profilePath(person.name) });
   search(text: string): Item[] {
     const titles = this.#answer?.titles ?? [], { name, find } = sourceOf('watch');
     return arrange(text, {
-      known: [...this.pages(), ...this.spots(), ...this.worlds.map(this.asWorld), ...this.#people.map(this.asPerson), ...this.settings()],
+      known: [...this.pages(), ...this.spots(), ...this.worlds.map(this.asWorld), ...this.profiles(), ...this.settings()],
       here: titles.filter(({ here }) => here).map(this.asTitle), away: titles.filter(({ here }) => !here).map(this.asOutside), before: this.#answer?.text !== text.slice(0, 200), busy: this.busy,
       onward: page.data.capabilities?.screen ? { id: 'elsewhere', name: `Search ${name} for “${text}”`, icon: 'external', kind: 'outside', fit: 'line', href: find(text) } : undefined,
     });

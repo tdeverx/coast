@@ -17,6 +17,7 @@
   import type { Is, Spec } from './sheet';
   import Top from './Top.svelte';
   import Visits from './Visits.svelte';
+  import Together from '../together/Together.svelte';
   let { one, known, onnear, onfilled }: {
     one: Spec;
     known: Known;
@@ -33,7 +34,7 @@
   }
   const near = () => { close = true; onnear?.(); };
   // As one plain word: what is known of them changes the row too, and that must not ask for it all over again.
-  const ids = $derived((one.as === 'cards' ? one.cards.map(({ title }) => title.id) : one.as === 'guide' ? [...one.on.keys()] : []).join());
+  const ids = $derived((one.as === 'cards' ? one.cards.map(({ title }) => title.id) : one.as === 'best' ? one.titles.map(it => it.id) : one.as === 'guide' ? [...one.on.keys()] : []).join());
   $effect(() => (close && ids ? known.show(ids.split(',')) : undefined));
   const wide = $derived(one.as === 'list' && /^(?:later )?music/.test(one.list.id));
   const open = (to: string) => void goto(to);
@@ -49,6 +50,13 @@
   </Section>
 {:else if one.as === 'episodes'}{@const { onopened } = one}
   <Episodes bind:this={parts} all={one.all} from={one.at} chosen={one.here} bind:opened={() => one.opened, onopened} onlook={one.onlook} onchoose={one.onpick} onnear={near} />
+{:else if one.as === 'best'}
+  <Section title={one.name} size="large" high={4} steps onnear={near}>
+    <Rank as="step" spans><Title title={one.titles[0]!} large {known} /></Rank>
+    {#each one.titles.slice(1) as title, i (title.id)}
+      <Rank as="line" place={i + 2}><Title {title} place="side" {known} /></Rank>
+    {/each}
+  </Section>
 {:else if one.as === 'people'}
   <Section title={one.name} href={one.href} steps onnear={near}>{#each one.people as { id, name, line, art, href, onclick } (id)}<Card shape="circle" caption icon="user" {name} {line} {art} {href} {onclick} />{/each}</Section>
 {:else if one.as === 'clips'}{@const { here, onpick, onlook } = one}
@@ -61,6 +69,7 @@
   <Section title={one.name} href={one.href} high={4} steps onnear={near}>{#each one.songs as { id, ...song }, i (id)}<Rank as="line" place={i + 1}><Card place="side" shape="square" caption icon="music" {...song} /></Rank>{/each}</Section>
 {:else if one.as === 'lines'}
   <Section title={one.name} href={one.href} list onnear={near}>{#each one.groups as { label, title, lines } (label)}{#if one.loose}{#each lines as line, i (i)}<Cell {...line} />{/each}{:else if lines.length}<Cells {title} label={title ? undefined : label}>{#each lines as line, i (i)}<Cell {...line} />{/each}</Cells>{/if}{/each}</Section>
+{:else if one.as === 'together'}<Together piece={one.piece} onnear={near} />
 {:else if one.as === 'about'}<About {one} onnear={near} />
 {:else if one.as === 'friends'}{@const { art } = one}
   <Section title="Friends" list onnear={near}>{#each one.friends as { id, says, face } (id)}<Rows label={says} notes={[{ id, title: says, faces: [face], art }]} />{/each}</Section>
@@ -77,7 +86,7 @@
   {#snippet marked(drawn: import('svelte').Snippet, item: import('#lib/ui/shelves/types.js').ShelfItem, before: import('#lib/ui/shelves/types.js').ShelfItem | undefined)}{@const now = mark!(item)}{#if now && (!before || mark!(before) !== now)}<Rank place={now} art={shownOf(item).wide || shownOf(item).tall}>{@render drawn()}</Rank>{:else}{@render drawn()}{/if}{/snippet}
   <ListOf {list} {known} quiet={!waits} steps as={shown} one={mark && marked} onnear={near} onfilled={(is, items) => { onfilled?.(is); if (is) hears?.(items); }} />
 {:else if one.as === 'progress'}{@const { filter, onfilled: hears } = one}
-  <Progress who={page.data.user?.id ?? ''} {known} {revision} {filter} onnear={near} onfilled={(is) => { onfilled?.(is); hears?.(is); }} />
+  <Progress who={page.data.user?.id ?? ''} username={one.username} {known} {revision} {filter} onnear={near} onfilled={(is) => { onfilled?.(is); hears?.(is); }} />
 {:else if one.as === 'places'}<Places onnear={near} {onfilled} />
 {:else if one.as === 'mine'}<Mine {known} onnear={near} {onfilled} />
 {:else if one.as === 'visit'}<Visits visit={one.visit} fixed={one.fixed} {known} onover={near} />{/if}

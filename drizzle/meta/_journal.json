@@ -981,6 +981,48 @@
       "when": 1798487240756,
       "tag": "0140_earned_quota",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1798500482412,
+      "tag": "0141_social_words",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1798501929564,
+      "tag": "0142_heard_before",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1798503488732,
+      "tag": "0143_word_revisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1798505747164,
+      "tag": "0144_retire_review_text",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1798506183969,
+      "tag": "0145_preserve_answers",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1798506361643,
+      "tag": "0146_reply_notices",
+      "breakpoints": true
     }
   ]
 }

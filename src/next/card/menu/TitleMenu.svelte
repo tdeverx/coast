@@ -9,7 +9,7 @@
   import { Button, Cell, Divider, Rating } from 'coastal';
   import { requestStatusLabel } from '#lib/library-feed.js';
   import type { MediaView } from '#lib/ui/types.js';
-  import { emojis, reactionLabels } from '#lib/social/model.js';
+  import Reactions from './Reactions.svelte';
   import { asker } from '../../ask.svelte';
   import { Subtitles } from '../asks/subtitles.svelte';
   import Tongues from '../asks/Tongues.svelte';
@@ -158,9 +158,7 @@
   {/snippet}
   {#snippet reactions()}
     <Opens onopen={() => void it.lookReaction()} />
-    <Cell only label="Reaction">
-      {#each emojis as sign (sign)}<Button bare material="none" {sign} label={reactionLabels[sign]} pressed={it.reaction === sign} passed={!!it.reaction} disabled={it.reaction === undefined || it.working} onclick={() => it.react(sign)} />{/each}
-    </Cell>
+    <Reactions value={it.reaction} disabled={it.reaction === undefined || it.working} onpick={sign => it.react(sign)} />
   {/snippet}
 
   <!-- Asking for it. -->

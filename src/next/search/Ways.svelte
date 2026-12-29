@@ -1,5 +1,5 @@
 <!--
-  The ways to see what someone is at, at the top left: home as For You or what is upcoming, everything else as Discover or as the library. Going from one to the other keeps what it is about.
+  Home has For You, Friends and Upcoming. The other places have Discover and Library.
   Beside it stands the way back to now in what is upcoming. Open, the search takes all of it in.
 -->
 <script lang="ts">

@@ -15,6 +15,7 @@ import { hearing, heardTo } from '../listening/words';
 import { Asked } from '../makers/asked.svelte';
 import { told } from '../notes/told';
 import { sameStory } from '../page/same.svelte';
+import { discussions } from '../together/title.svelte';
 import type { Acts, Fill, Line, Spec } from '../page/sheet';
 import { under } from '../page/under';
 import { picturesOf } from '../pictures';
@@ -61,6 +62,7 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
   const begins = $derived(Math.max(0, issues.findIndex((one) => one.id === id) - 1)); // by hand: with the one before it, to see where you came from
   const choose = (which: string) => { chosen = which === id ? undefined : which; looked = which; hands.up(); };
   const same = sameStory(hands, () => detail && { id, kind, title: run?.name ?? detail.item.title });
+  const talks = discussions(hands, () => card);
   const facts = $derived.by((): Line[] => (!detail ? [] : [
     ...(credits?.answer?.length ? [...Map.groupBy(credits.answer, ({ role }) => role)].map(([role, all]) => ({ label: role.charAt(0).toUpperCase() + role.slice(1), line: all.map(({ name }) => name).join(', '), long: true })) : []),
     ...readingFacts(detail.item).filter(({ label }) => !(label === 'Subjects' || label === 'Series' || label === 'Issue')).map(({ label, value }) => ({ label, line: value, long: true })),
@@ -69,6 +71,7 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
   const rows = $derived.by((): Spec[] => (!detail || !card ? [] : [
     { key: 'run', name: 'In order', as: 'cards', ask: () => around?.once(), at: begins, still: true, guide: true, here: chosen, onpick: choose, onlook: (which) => { looked = which; }, cards: run ? issues.map((one, i) => { const shown = shownOf(one.card); return { place: one.number && Number.isFinite(Number(one.number)) ? one.number : i + 1, title: { ...shown, id: one.id, name: issueName(kind, one, run.name), line: placeIn(issues, i), facts: { ...shown.facts, ...changed.of(one.id) } } }; }) : [] },
     ...(heard ? [{ key: 'chapters', name: 'To listen to', as: 'lines' as const, groups: chaptersOf(heard, hands.can.play) }] : []),
+    ...talks.rows,
     { key: 'friends', as: 'friends', ask: () => { known.show([on]); }, friends: friendsOf(known.social[on], !card.watched), art: picturesOf(card, false)[0] },
     same.row,
     { key: 'about', as: 'about', ask: () => credits?.load(), id: on, story: top?.story, details: facts },

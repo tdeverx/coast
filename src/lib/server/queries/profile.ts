@@ -6,6 +6,7 @@ import { recordedWatches as watches } from '#lib/core/tracking/recorded-watches.
 import { libraryTrackingCondition } from './library';
 import { episodeHasAired } from '#lib/catalogue/metadata/release-date.server.js';
 import { periodStart, type ProfilePeriod } from '#lib/profile/period.js';
+import { favouriteOrder, selectedBackground, sharedPicture } from '#lib/profile/appearance.server.js';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { getDb } from '../db';
@@ -131,7 +132,7 @@ async function profileSummary(
   );
   const shareFavouriteCount=options.kind==='all'&&options.scope==='all';
   if(presentationOnly) return {
-    options, db, config, visibility, activityCategories, progressCategories, history, dates, favouriteMembership, favouriteFilter, ratingFilter, visibleWork,
+    options, db, config, visibility, activityCategories, progressCategories, history, dates, favouriteMembership, favouriteFilter, ratingFilter,
     counts:{favourites:0,categories:[] as string[],total:0},
     rated:{count:0,insightCount:0,categories:[] as string[]},
     historyCounts:[{total:0,unique:0,movies:0,episodes:0,filtered:0}],
@@ -162,7 +163,7 @@ async function profileSummary(
       .where(favouriteFilter),
   ]);
   const favouriteCount=shareFavouriteCount?{count:counts.total!}:favouriteRows[0];
-  return { options, db, config, visibility, activityCategories, progressCategories, counts, rated, historyCounts, historyEvents, favouriteCount, history, dates, favouriteMembership, favouriteFilter, ratingFilter, visibleWork };
+  return { options, db, config, visibility, activityCategories, progressCategories, counts, rated, historyCounts, historyEvents, favouriteCount, history, dates, favouriteMembership, favouriteFilter, ratingFilter };
 }
 type ProfileHistoryCounts = {
   total: number;
@@ -237,7 +238,7 @@ async function readProfile(
   presentationOnly = false
 ) {
   const summary=await profileSummary(userId,input,now,viewerId,true,presentationOnly);
-  const {options,db,config,visibility,activityCategories,progressCategories,counts,rated,historyCounts,historyEvents:events,favouriteCount,favouriteMembership,favouriteFilter,ratingFilter,visibleWork}=summary;
+  const {options,db,config,visibility,activityCategories,progressCategories,counts,rated,historyCounts,historyEvents:events,favouriteCount,favouriteMembership,favouriteFilter,ratingFilter}=summary;
   const [user] = presentation || options.view === 'favourites' && visibility.details ? await db
     .select({ settings: presentation ? s.users.settings : sql<(typeof s.users.$inferSelect)['settings']>`jsonb_build_object('profile', jsonb_build_object(
       'favouriteOrder', ${s.users.settings}->'profile'->'favouriteOrder',
@@ -260,13 +261,6 @@ async function readProfile(
         : historyCounts[0].filtered;
   const { page, pages } = pagination(total, options.page);
   const offset = options.view === 'overview' ? 0 : (page - 1) * PAGE_SIZE;
-  const ordered = (ids: string[]) =>
-    ids.length
-      ? sql`array[${sql.join(
-          ids.map((id) => sql`${id}::uuid`),
-          sql`, `
-        )}]`
-      : sql`array[]::uuid[]`;
   const favourites = presentationOnly || ['history', 'ratings'].includes(options.view)
       ? []
       : await db
@@ -275,12 +269,7 @@ async function readProfile(
           .innerJoin(s.works,eq(s.works.id,s.trackingState.mediaId))
           .leftJoin(s.media,eq(s.media.id,s.works.id))
           .where(favouriteFilter)
-          .orderBy(
-            sql`case when ${s.trackingState.mediaId} = any(${ordered(profile.pinnedFavourites ?? [])}) then 0 else 1 end`,
-            sql`coalesce(array_position(${ordered(profile.favouriteOrder ?? [])}, ${s.trackingState.mediaId}), 2147483647)`,
-            desc(s.trackingState.updatedAt),
-            s.trackingState.mediaId
-          )
+          .orderBy(...favouriteOrder(profile))
           .limit(options.view === 'overview' ? 20 : PAGE_SIZE)
           .offset(options.view === 'favourites' ? offset : 0);
   const ratedItems =
@@ -304,8 +293,13 @@ async function readProfile(
     if(profile.favouriteOrder)profile.favouriteOrder=profile.favouriteOrder.filter(id=>permitted.has(id));
   }
   const [backgroundState]=presentation&&profile.backgroundMediaId?await db.select({id:s.works.id}).from(s.works)
-    .where(and(eq(s.works.id,profile.backgroundMediaId),visibleWork('details'))):[];
-  if(!backgroundState){delete profile.backgroundMediaId;delete profile.backgroundImage;}
+    .where(and(eq(s.works.id,profile.backgroundMediaId),enabledCategories(sql`${s.works.category}`,config),
+      sharedPicture(userId,viewerId,profile))):[];
+  if (!backgroundState) {
+    delete profile.backgroundMediaId;
+    delete profile.backgroundImage;
+  }
+  if (userId !== viewerId) delete profile.top;
   const sharedIds = [
     ...new Set(
       [...favourites, ...ratedItems]
@@ -400,9 +394,6 @@ async function latestBackgroundWork(userId:string,viewerId:string|null,config:Aw
 }
 
 /** Focused rows only need the one visible work used by the profile background. */
-function selectedBackground<T extends {backdrop?:string|null;artwork?:import('#lib/artwork.js').ArtworkImages}>(item:T|null,image?:string|null):T|null{
- return item&&image?{...item,backdrop:image,artwork:{...item.artwork,backdrop:image}}:item;
-}
 export async function profileBackground(
   userId:string, viewerId:string|null, profile:typeof s.users.$inferSelect.settings.profile, now=new Date()
 ) {
@@ -411,8 +402,8 @@ export async function profileBackground(
   let workId:string|undefined;
   if(profile?.backgroundMediaId&&profile.backgroundMode!=='activity'){
     const [work]=await getDb().select({id:s.works.id}).from(s.works)
-      .where(and(eq(s.works.id,profile.backgroundMediaId),sql`${enabledCategories(sql`${s.works.category}`,config)}
-        and social_visible(${userId}::uuid,${viewerId}::uuid,'details',${s.works.category})`));
+      .where(and(eq(s.works.id,profile.backgroundMediaId),enabledCategories(sql`${s.works.category}`,config),
+        sharedPicture(userId,viewerId,profile)));
     workId=work?.id;
   }else workId=await latestBackgroundWork(userId,viewerId,config,now);
   return workId ? selectedBackground((await workCards(userId,viewerId,[workId]))[0]??null,profile?.backgroundMode!=='activity'?profile?.backgroundImage:undefined) : null;

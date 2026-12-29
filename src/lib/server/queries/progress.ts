@@ -17,7 +17,7 @@ import { AppError } from '../security/errors';
 import { requireVisible } from '#lib/social/privacy.server.js';
 import { workAssessments, workCards, workCardsById } from '#lib/collection/query.server.js';
 import { applySequenceEntry, hasPermittedMediaSource, mediaViewsForIds } from './media';
-import { heardBy } from '#lib/audiobooks/access.server.js';
+import { booksHeardBy } from '#lib/audiobooks/access.server.js';
 import { regularProgressItem, viewingRecency } from './viewing-recency';
 import { pagination, PAGE_SIZE } from './pagination';
 import { heroTitleIds } from '#lib/media/hero.js';
@@ -252,7 +252,7 @@ function readingProgressSelection(userId:string,viewerId:string,options:import('
       and (${state}='planned' or exists(select 1 from up_next n where n.user_id=${userId} and n.media_id=${s.readingWorks.id}))
       and coalesce(${state} not in ('reading','paused','completed','dropped'),true)`;
   const available=sql`(exists(select 1 from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id where a.media_id=${s.readingWorks.id} and a.user_id=${viewerId} and c.user_id=${viewerId} and a.state='available' and c.status='connected' and i.enabled)
-    or exists(select 1 from audiobooks b where b.work_id=${s.readingWorks.id} and b.id in (${heardBy(viewerId)})))`;
+    or ${s.readingWorks.id} in (${booksHeardBy(viewerId)}))`;
   const seed=options.view==='watchlist'||options.view==='favourites'?undefined:sql`${s.readingWorks.id} in (select seed.id from ${nativeProgressSeed(userId,'reading',options.view)})`;
   const where=and(seed,enabledCategories(sql`${s.readingWorks.kind}`,config),options.kind==='all'?undefined:eq(s.readingWorks.kind,options.kind as 'book'|'comic'),selection,options.scope==='available'?available:undefined);
   return {where,progressVisible};

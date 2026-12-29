@@ -1,0 +1,68 @@
+import type { Featured } from 'coastal';
+import type { ProfileRows, ProfileTop } from '#lib/profile/top.js';
+import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import type { Known } from '../hub/friends.svelte';
+import type { Spec } from '../page/sheet';
+import { picturesOf } from '../pictures';
+import { daySays } from '../planning/moments';
+import { shownOf } from '../titles';
+
+export type OpenProfile = Extract<ProfileTop, { closed: false }>;
+
+export function featured(one: ProfileTop, friend?: Known, tint?: string, score?: number | null): Featured {
+  const mine = !one.closed && one.mine;
+  const since = one.since && new Date(one.since).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const facts = since ? [`${mine ? 'Here' : 'Friends'} since ${since}`] : [];
+  const id = `top ${one.username}`;
+  if (one.closed) return {
+    id, name: one.username, face: { name: one.username }, facts,
+    story: `${one.username} keeps this page closed for now.`,
+  };
+
+  if (one.canCompare && score != null) facts.unshift(`${score}% alike`);
+  if (one.mine && one.friends != null) facts.push(`${one.friends} ${one.friends === 1 ? 'friend' : 'friends'}`);
+  const posters = one.as === 'wall' ? one.favourites.flatMap(item => picturesOf(item, false).slice(0, 1)) : [];
+  return {
+    id, name: one.name, story: one.story, facts,
+    face: { name: one.username, art: one.avatar ?? undefined, status: friend?.status },
+    note: one.now && friend?.doing ? `Watching ${friend.doing.name}` : undefined,
+    tint: one.as === 'glow' ? tint : undefined,
+    art: one.as === 'picture' && one.picture ? picturesOf(one.picture, true, 'whole') : undefined,
+    wall: posters.length ? Array.from({ length: 18 }, (_, i) => posters[i % posters.length]!) : undefined,
+  };
+}
+
+const cards = (key: string, name: string, items: ShelfItem[]): Spec => ({
+  key, name, as: 'cards', cards: items.map(item => ({ title: shownOf(item, true) })),
+});
+
+/** A person's first favourite of each kind leads. The server already honoured their order and pins. */
+export function bestOf(items: ShelfItem[]): Spec[] {
+  const favourites = [...new Map(items.map(item => [item.id, item])).values()];
+  const best = (key: string, name: string): Spec => ({
+    key, name, as: 'best', titles: favourites.filter(item => item.kind === key).map(item => shownOf(item)),
+  });
+  const decks = favourites.filter(item => ['album', 'artist', 'track'].includes(item.kind)).map(item => {
+    const { id, name, line, href, talls } = shownOf(item);
+    return { id, name, line, href, arts: talls.slice(0, 1) };
+  });
+  return [
+    best('movie', 'Movies'), best('show', 'Shows'),
+    { key: 'music', as: 'records', name: 'Music', decks },
+    cards('reading', 'Books and comics', favourites.filter(item => item.kind === 'book' || item.kind === 'comic')),
+    best('game', 'Games'),
+  ];
+}
+
+export function moreFrom(name: string, rows: ProfileRows): Spec[] {
+  const next = rows.upcoming.map(({ item, date }) => {
+    const day = new Date(`${date}T00:00:00`);
+    return { place: day.getDate(), label: daySays(day), title: shownOf(item) };
+  });
+  return [
+    { key: 'coming', name: 'Looking forward to', as: 'cards', cards: next },
+    cards('both', `You and ${name} both love`, rows.both),
+    cards('apart', 'Where you disagree', rows.apart),
+    cards('fresh', `${name} loves, new to you`, rows.fresh),
+  ];
+}

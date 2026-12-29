@@ -79,6 +79,8 @@ The space at both ends is worked out too (`tokens/ends.css`): a picture or a but
 
 ## Blur, or none
 
+All the glass shares one drawing surface. When copying it is slow and it is more than three times the area the next picture needs, the renderer gives back the spare room straight away. The pieces keep their resolution, shape and blur.
+
 The kit starts without any blur: `blurs.none` (from the kit) is on. Set it to `false` for the blurs, and `blurs.progressive` is then the one switch for every progressive blur. That one is on. Off, every `material="blur"` is one strength, its full one, under a fade that follows the same curve, so it comes in where the blur would have. The browser draws it, in plain CSS, and the glass has nothing to do for it. The glass doesn't see it either: a control that stands on it bends the sharp page. What scrolls away in a `Side`, a `Rail` and a `Chat` then only fades. The app keeps what someone chose and sets it: `blurs.progressive = false`.
 
 With `blurs.none` no blur is drawn at all, and the glass has nothing to do for it. Where a blur would have been there is only the dark, from nothing to `--fill-shade` on the same curve. An `Edge` with `shade` already has that dark, so it keeps just that; a `Hero` gets it over the dark of its own. What scrolls away fades. It beats `blurs.progressive`.

@@ -1,0 +1,40 @@
+{
+  "epoch": "friends-conversations-2026-12-28",
+  "baseline": "e4d5b618a3647e82ab2e63854d5ae5c5e79dc1e7",
+  "blanketAcceptance": false,
+  "review": [
+    "Migration 0141 adds social words, reaction targets and the audience function. It preserves the existing tracking projections, events, ratings and friendships.",
+    "Authenticated reads, replies and reactions share checks for accepted friendships, current permissions, section privacy and the reader's retained progress. The active rewatch controls new comments.",
+    "See 2026-12-28-friends-conversations.md for measured permission, sort and lookup costs and tests/social-words-db.test.ts for data returned over HTTP."
+  ],
+  "files": {
+    "docs/social.md": {
+      "previous": "576a13f9c55529466b42b8c0dea2d7ff14bfc6fc51e3409e8f6f209679994681",
+      "current": "03b762ffcfab65ca964ef4cb5c49a487ca8b1553da5fe0698422fd08c0e09a48"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "490de5f236a016431dc4a16ef6c8c447fe5a7369df304192fd534e1d53930ccd",
+      "current": "9052f3f6689a029a45c7c9f0013a9e6f64fc0b004aa90747c7a44a84a802c856"
+    },
+    "scripts/source-style.ts": {
+      "previous": "e4986c6160c311cacf559dafecfec8bd190f59d23873e1f6c8ba204be19cf49d",
+      "current": "4a5886fbcb8ced750d0dc98044e0828dbad5c65fc7062f1d1d05f0fec97c52e1"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "c8788a5dbf2ed128afeecb1a8111e009c97359df5b40f7998141825d6cc148c8",
+      "current": "eb77e478112d12acaa1defa0c40cbca1919199dd1c0129effdad6b88a3afd386"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "87b10d22127c42afaf79d042f8a5b49fc6f5f6c2e157d0c86e91aa40e9dc3e22",
+      "current": "e51634d27acdc33f512959d03f4c946460b166c4e2e9a48164782fc42e304e5b"
+    },
+    "src/lib/social/taste-root.server.ts": {
+      "previous": "b4956d85808d73983faaed9742034db4f8f803b1da9a7388494104054e70d8f0",
+      "current": "7ef22f8c5a1d3331e249e8bd96211a43c52b2990e0c7b41ed128ede04ba1cb38"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "ed5230b5e9edb0cc83108b68eae90d1cb1701a236bddf9227d54fdf03577058c",
+      "current": "75402664384db6e8046662aa35df037f20426ce9e24f5087c2bce968d7421f37"
+    }
+  }
+}
