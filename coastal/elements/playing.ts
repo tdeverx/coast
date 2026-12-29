@@ -22,6 +22,8 @@ export type Playing = {
   at: number;
   /** How long it is, in seconds, or in pages. */
   length: number;
+  /** When it is over if it plays on from here, in the words of the app, like `Over at 23:40`. Where there is no room for it, it is left out. */
+  ends?: string;
   /** What a song's two steps go to, when that is no song: `chapter` for a book that is read out. */
   one?: string;
   /** Its parts, in order, and where each begins, in seconds. */

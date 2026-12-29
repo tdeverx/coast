@@ -115,7 +115,7 @@
   {:else}<Button bare material="none" icon={back ? 'rewind' : 'forward'} label={back ? `Back ${hops.back} seconds` : `Forward ${hops.on} seconds`} disabled={!!host} onclick={() => go(back ? -hops.back : hops.on)} />{/if}
 {/snippet}
 {#snippet jump(back: boolean)}<Jump shown={back ? backs : ons}>{@render step(back)}</Jump>{/snippet}
-{#snippet where()}<Along id={now.id} name={now.name} line={now.line} at={now.at} rest={now.rest} over={screen.narrow}>
+{#snippet where()}<Along id={now.id} name={now.name} line={now.line} at={now.at} rest={now.rest} ends={playing.kind === 'page' ? undefined : playing.ends} over={screen.narrow}>
   <!-- Someone else has the controls: where it is and what is left stay, the line to go along it does not. -->
   {#if !host}<div {@attach track}><Scrubber tall kind={playing.kind === 'page' ? undefined : playing.kind} label={playing.title} at={playing.at} look={going && (going.look ?? going.at)} step={going && (going.step ?? 1)} says={going && ((to) => going.what(to).name)} length={playing.length} chapters={playing.chapters} segments={playing.segments} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>{/if}
 </Along>{/snippet}

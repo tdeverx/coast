@@ -14,6 +14,8 @@ import { api, change, refreshAfterChange } from '#lib/ui/client.js';
 import type { MediaView, PlaybackView } from '#lib/ui/types.js';
 import { Subtitles } from '../card/asks/subtitles.svelte';
 import { told } from '../notes/told';
+import { minute } from '../card/facts.svelte';
+import { ends, steady } from '../when';
 import { largeOf } from '../pictures';
 import { upNextOf } from '../titles';
 import type { How } from '../plays.svelte';
@@ -26,7 +28,15 @@ const NEXT = 45;
 const BETWEEN = 500;
 
 export class Playback {
-  readonly engine = createPlaybackEngine({ keys: false });
+  readonly engine = createPlaybackEngine({ keys: false, rests: () => {
+    const { session, audioIndex, audioQueue } = this.engine.player, is = this.rests() && audioIndex + 1 < audioQueue.length;
+    if (is) this.#rested = session?.id;
+    return is;
+  } });
+  /** Whoever sleeps says here that nothing comes after what plays now, see `Sleep`. */
+  rests: () => boolean = $state.raw(() => false);
+  /** The song that stayed at its end for that. */
+  #rested = $state<string>();
   /** It has the whole screen. */
   whole = $state(false);
   /** Someone just started it or is stopping it, so it comes and goes where it stands. Between the small player and the whole screen it moves. */
@@ -90,6 +100,12 @@ export class Playback {
       const { outro, player } = this.engine, id = player.session?.id, at = this.engine.current;
       untrack(() => { if (!outro || !id || !this.whole) this.#credits = undefined; else if (this.#credits?.id !== id || at < this.#credits.at) this.#credits = { id, at: Math.max(outro.start, at) }; });
     });
+    // When a film is over: later for as long as it is on hold.
+    $effect(() => {
+      const { engine } = this, left = engine.audioMode || this.#over ? 0 : (engine.duration || engine.player.session?.durationSeconds || 0) - engine.current;
+      if (engine.player.paused) void minute();
+      untrack(() => { this.#ends = left > 0 ? steady(this.#ends, Date.now() + left * 1000) : undefined; });
+    });
     $effect(() => { if (this.#now) this.#last = this.#now; else this.finding = undefined; });
     // The party went somewhere: that is where it is now.
     $effect(() => { void this.engine.partyRoom?.updatedAt; untrack(() => { if (this.#aim !== undefined && !this.#waits) this.#aim = undefined; }); });
@@ -138,6 +154,10 @@ export class Playback {
   #telling: ReturnType<typeof setTimeout> | undefined;
   /** Still collecting presses. */
   #waits = false;
+  /** The moment what plays is over. */
+  #ends = $state<number>();
+  /** The same, as it is said. Nothing for a song. */
+  get over() { return this.#ends; }
   readonly #now = $derived.by((): Playing | undefined => {
     const { engine } = this, session = engine.player.session;
     if (!session || !engine.active) return;
@@ -145,7 +165,7 @@ export class Playback {
     return {
       id: session.mediaId, kind: song ? 'song' : 'film', ...namesOf(session), art: session.artwork ?? (engine.sharedMode ? this.given?.art : undefined) ?? '',
       paused: engine.player.paused, loading: engine.player.loading || !!engine.switchingVideo, wrong: engine.error || undefined,
-      at: Math.min(this.#aim ?? engine.current, length), length,
+      at: Math.min(this.#aim ?? engine.current, length), length, ends: this.#ends ? `Over ${ends((this.#ends - Date.now()) / 60_000)}` : undefined,
       chapters: chaptersOf(session.chapters), segments: session.segments,
     };
   });
@@ -167,10 +187,12 @@ export class Playback {
 
   /** It has come to its end. */
   readonly #over = $derived(this.engine.player.role === 'postplay');
+  /** What plays came to its end, and nothing came after it. */
+  get ended() { const id = this.engine.player.session?.id; return this.#over || (!!id && this.#rested === id); }
   /** The next one starts by itself, when that is how this person has it and enough of this one was seen. */
   readonly #goes = $derived.by(() => {
     const { engine, next } = this, session = engine.player.session;
-    if (!session || !next?.available || next.playbackPending || engine.partyRoom || engine.sharedMode || this.#stays === session.id || !(page.data.user?.settings?.autoplayNext ?? true)) return false;
+    if (!session || !next?.available || next.playbackPending || engine.partyRoom || engine.sharedMode || this.#stays === session.id || this.rests() || !(page.data.user?.settings?.autoplayNext ?? true)) return false;
     const length = session.durationSeconds ?? engine.duration, { credits } = engine;
     return videoAutoplayReached(Math.max(engine.current, credits.reason === 'terminal' ? credits.autoplayAt : length), length, engine.playedSeconds, credits);
   });
@@ -227,6 +249,8 @@ export class Playback {
     const { engine } = this, session = engine.player.session;
     // At its end it starts over, as a new time through.
     if (session && engine.player.role === 'postplay' && !engine.audioMode) return void this.media(session.mediaId, { fromStart: true, sequence: session.sequence });
+    // A song that stayed at its end goes on to the next.
+    if (session && this.#rested === session.id) return this.skip();
     void engine.toggle();
   };
   seek = (at: number) => {

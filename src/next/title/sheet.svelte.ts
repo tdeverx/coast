@@ -9,6 +9,7 @@ import type { ReadingDetailData } from '#lib/reading/presentation.js';
 import { ApiError } from '#lib/ui/client.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { long } from '../card/badges';
+import { minute } from '../card/facts.svelte';
 import { changed } from '../card/menu/changed.svelte';
 import type { Clip } from '../card/trailers';
 import type { Along } from '../foot.svelte';
@@ -24,6 +25,7 @@ import { plays } from '../plays.svelte';
 import { reads } from '../reading/sheet.svelte';
 import { factsOf, heroOf, nameOf, shownOf } from '../titles';
 import { detailsOf, peopleOf, reviewsOf, scoresOf } from './about';
+import { setEnds, showEnds } from './ends';
 import { friendsOf } from './friends';
 import { picturedTop } from './gallery';
 import { gallery } from './gallery.svelte';
@@ -153,13 +155,13 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
     if (clip) return { ...plain, id: `${item.id}-${clip.id}`, art: [clip.picture, ...picturedAs(plain.art, {})], note: clip.name, trailer: { src: clip.url, part: parts[clip.id]?.part, wait: !parts[clip.id] } };
     if (moment === 'halfway' && here) {
       const place = placeAt(nameOf(item), scenes, look ?? here, here, length), art = [place.whole, ...(typeof plain.art === 'string' ? [plain.art] : plain.art ?? [])].filter((src) => src !== undefined);
-      return { ...plain, art, story: look === undefined ? plain.story : undefined, note: look === undefined ? noteOf(detail) : lookNote(place, look, scenes) };
+      return { ...plain, art, story: look === undefined ? plain.story : undefined, note: look === undefined ? noteOf(detail, minute(), hands.can.play) : lookNote(place, look, scenes) };
     }
-    if (!episode) return { ...plain, note: visits ? from.note : moment === 'seen' ? (own.rating ? `You gave it ${own.rating}` : hands.can.rate ? 'What did you think?' : undefined) : noteOf(detail) };
+    if (!episode) return { ...plain, note: visits ? from.note : moment === 'seen' ? (own.rating ? `You gave it ${own.rating}` : hands.can.rate ? 'What did you think?' : undefined) : noteOf(detail, minute(), hands.can.play) };
     const out = episode.releaseDate ?? episode.firstAiredAt;
     return {
       id: episode.id, name: episode.title, art: picturedAs(episode.backdrop ?? plain.art, episode), path: [episode.showTitle ?? item.title, placeOf(episode, many || visits).toLowerCase()].filter(Boolean).join(', '), story: episode.overview ?? undefined,
-      facts: [out ? day(new Date(out)) : '', episode.runtimeMinutes ? long(episode.runtimeMinutes) : ''].filter(Boolean), note: visits ? undefined : episodeNote(episode),
+      facts: [out ? day(new Date(out)) : '', episode.runtimeMinutes ? long(episode.runtimeMinutes) : ''].filter(Boolean), note: visits ? undefined : episodeNote(episode, minute(), hands.can.play),
     };
   });
   /** What the buttons are about, and what plays: the episode that was chosen, else where you go on, else the title itself. */
@@ -208,10 +210,10 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
     if (stage !== 'ready' || !item) return undefined;
     const next = hands.can.play ? detail?.next : undefined, what = { id: item.id, name: nameOf(item), onplay: next ? () => start(next) : undefined };
     if (moment === 'halfway' && here && length > here) return movieLine({ ...what, scenes, here, length, look, onlook: (to) => { look = to; chosen = undefined; } });
-    if (line.length > 1) return showLine({ ...what, all: line, at, look: looked, label: next && factsOf(next).left ? 'Resume' : 'Play', onlook: (to) => { watched = line[to]?.item.id; const which = list.findIndex((one) => one.item.id === watched); if (which >= 0) hands.show('episodes', which); } });
+    if (line.length > 1) return { ...showLine({ ...what, all: line, at, look: looked, label: next && factsOf(next).left ? 'Resume' : 'Play', onlook: (to) => { watched = line[to]?.item.id; const which = list.findIndex((one) => one.item.id === watched); if (which >= 0) hands.show('episodes', which); } }), ends: showEnds(line, episode ?? detail?.next ?? undefined, changed.of) };
     // A movie that is not begun, or seen: the same bar, which only says how far someone is.
     if (item.kind === 'movie' && length) return wholeLine({ ...what, one: 'minute', at: item.watched ? length / 60 : here / 60, length: length / 60, play: item.watched ? 'Play again' : 'Play' });
-    if (members.length > 1) return setLine({ ...what, onplay: coming && hands.can.play ? () => start(coming) : undefined, off: !coming?.available, all: members, at: reach, look: inView, label: begun ? 'Resume' : 'Play', onlook: (to) => { watched = members[to]?.id; hands.show('members', to); } });
+    if (members.length > 1) return { ...setLine({ ...what, onplay: coming && hands.can.play ? () => start(coming) : undefined, off: !coming?.available, all: members, at: reach, look: inView, label: begun ? 'Resume' : 'Play', onlook: (to) => { watched = members[to]?.id; hands.show('members', to); } }), ends: setEnds(members, coming, changed.of) };
     return undefined;
   };
   const acts = (at: string): Acts => {

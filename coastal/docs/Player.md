@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The small player. It opens out from behind the pill, which then stands in its corner and goes on as always. Its own corner never moves. Pinned, as it starts, it stays opened out. Let go, it is only a frame round the pill until someone points at it or taps it.
+The small player. It opens out from behind the pill, which then stands in its corner and goes on as always. Its own corner never moves. Pinned, as it starts, it stays opened out. Let go, it is only a frame round the pill until someone points at it or taps it. Opened out it can be dragged away from the pill, to either side of the screen, and stays there by itself until it is dropped near the pill again.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -12,6 +12,7 @@ The small player. It opens out from behind the pill, which then stands in its co
 | `open` | `boolean` | `$bindable(false)` | Opened out. It does so by itself, under a pointer, a finger or the keyboard. |
 | `pinned` | `boolean` | `$bindable(true)` | Keeps it opened out until it is let go. On a small screen it would cover what else is up there, so there it only stays with `lasting`. |
 | `lasting` | `boolean` | `false` | On a small screen too it stays opened out while it is pinned, for as long as this is on, like during the credits. |
+| `above` | `number` | `0` | Dragged away, it leaves this much free at the foot of the screen, in px, like what the bar of a page takes. |
 | `width` | `number` | `$bindable(0)` | How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Dock` along the top as `leave`. |
 | `over` | `boolean` | `$bindable(false)` | On a small screen, opened out it takes the whole width: let what else is up there step aside. |
 | `host` | `string` |  | Someone else has the controls, by name: there is nothing to play, pause or go along the line with, so those are not there. |
@@ -51,6 +52,10 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 - The pill stays itself. Pointing at it opens the player as well.
 - What comes next waits as a drop: past the player at rest, on its picture when it is open.
 - `aside`: while a side is open it stands beside that instead, on its left, opened out and without the pill and the pin, and goes back when the side closes. On a small screen there is no room beside a side, so there it leaves, and the side shows what is playing.
+- Pulled further than `moves.turns` it comes off the pill and goes along with the hand (`layout/afloat.svelte.ts`). A shorter pull only stretches it, and is no press either. Let go, it goes on at the speed it had and lands at the nearest side of the screen, as high as it was let go, on `push`. It keeps clear of the row at the top, of the side or its rail, and of what stands at the foot, which `above` says the height of.
+- By itself it is the same player, opened out and with its own corner free: without the pill, and with the way back where the pin was. It stays where it was put for whatever plays next, and through the whole screen and back.
+- Let go near its place it flows back round the pill, which is hit by it as by any glass that joins (`rebound`). The button does the same, and so do the arrow keys on its picture: left and down take it off, and up from the top on the right puts it back.
+- A finger drags it too, so on a phone it can stand anywhere between the bar and the foot. There it opens with a tap first.
 - `shown={false}` folds it back into the pill, for when the side shows what is playing. Where the pill goes over to the side, what is left of the frame goes along.
 - The pill tells how much room it takes through `layout/corner.ts`, so nothing has to be passed from one to the other.
 - `onfull`: pressing the opened picture asks for the whole screen. The picture then goes over to a `FullPlayer`, the frame goes back into the pill, and both come back when that closes.

@@ -36,6 +36,8 @@ export function createPlaybackEngine(options: {
   concealed?: () => boolean;
   /** The classic player's own keys: Space, Escape and C. A look that has keys of its own turns them off. */
   keys?: boolean;
+  /** Asked at the end of a song: whether it stays there, and the next one doesn't come. */
+  rests?: () => boolean;
 } = {}) {
   const reportCoverage=playbackCoverage();
   const { api, change } = useClient();
@@ -633,7 +635,7 @@ export function createPlaybackEngine(options: {
       accountPlayed();
       const delivered = await report('ended');
       if(player.session?.id!==sessionId)return;
-      if (!sharedMode && delivered && (!partyRoom||partyHost)) await advanceMusic();
+      if (!sharedMode && delivered && (!partyRoom||partyHost) && !options.rests?.()) await advanceMusic();
       else player.paused = true;
       return;
     }

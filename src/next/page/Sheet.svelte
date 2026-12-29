@@ -57,7 +57,7 @@
   });
   const rows = $derived(all.filter((one) => there(one) && (!loads(one) || asked.has(one.key))));
   /** What the card said that someone came by, until Coast has answered. */
-  const card = untrack(() => cardAt(page.url.pathname)), early = $derived(sheet.waits?.stage === 'loading' ? card : undefined), top = $derived(early ? [earlyHero(early)] : sheet.waits ? undefined : score === undefined || score === '' ? sheet.top : sheet.top?.map((one) => topFits(one, score, reason)));
+  const card = untrack(() => cardAt(page.url.pathname)), early = $derived(sheet.waits?.stage === 'loading' ? card : undefined), top = $derived(early ? [earlyHero(early, { can })] : sheet.waits ? undefined : score === undefined || score === '' ? sheet.top : sheet.top?.map((one) => topFits(one, score, reason)));
   const lost = $derived(sheet.waits && sheet.waits.stage !== 'loading' ? sheet.waits : undefined);
 </script>
 

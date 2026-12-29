@@ -71,6 +71,7 @@ There is one way to move something: `materials/linked.svelte.ts`. It takes each 
 | `useMotion()` → `size` | Its own size, for glass that grows and shrinks round what is in it. Bounces like glass that splits and joins |
 | `useMotion()` → `deepen` | A strip of blur that gets stronger where it is, on refocus, for words that come into focus on it |
 | `useMotion()` → `scroll` | A row goes sideways to a place, by so many px |
+| `useAfloat()`, from `layout/afloat.svelte.ts` | Something taken away from what it stands with by a hand, to a side of the screen, and back. It bounces like glass that splits and joins |
 | `useLink()` → `run(step)` | Any other movement, like a page change or a physics: `step(seconds)` moves it on and says whether it goes on |
 | `useLink()` → `moved([scroller])` | Scrolling, right after it: the glass is drawn there at once |
 
