@@ -5,7 +5,7 @@ import { requireFeature } from '../features';
 import { notify } from '../notifications';
 import { AppError } from '../security/errors';
 import { forgetGates } from './gate.server.js';
-import { lockHomeMembership, protectProfilePin, savePin } from './home-profiles.server';
+import { lockHomeMembership, ownerStays, protectProfilePin, requirePin, savePin } from './home-profiles.server';
 import { recordAccountEvent } from './invites.server';
 import type { SessionUser } from './index';
 import { mailReady } from '../mail/index.server';
@@ -23,12 +23,13 @@ const nameOf = (user: SessionUser) => user.settings.profile?.displayName || user
 const named = (db: Sql, alias: string) => db`coalesce(nullif(${db(alias)}.settings#>>'{profile,displayName}',''),${db(alias)}.username)`;
 
 /** An account a home can open at all. The rest can change until they answer, so only they hear about that. */
-const canBeIn = (db: Sql) => db`m.role='user' AND NOT m.disabled AND coalesce(m.membership_expires_at>now(),true) AND m.password_hash IS NOT NULL
+const canBeIn = (db: Sql) => db`NOT m.owner AND NOT m.disabled AND coalesce(m.membership_expires_at>now(),true) AND m.password_hash IS NOT NULL
   AND m.access_defaults->>'libraryOnly' IS DISTINCT FROM 'true'`;
 
 /** What stands in the way of a yes, in words for whoever was asked, and what they can do about it. Never said to whoever asked. */
 async function inTheWay(db: Sql, memberId: string, steps: () => Promise<unknown[]>): Promise<string | undefined> {
-  const [able] = await db`SELECT 1 FROM users m WHERE m.id=${memberId} AND ${canBeIn(db)}`;
+  const [{ able, owner }] = await db<{ able: boolean; owner: boolean }[]>`SELECT ${canBeIn(db)} AS able,m.owner FROM users m WHERE m.id=${memberId}`;
+  if (owner) return ownerStays;
   if (!able) return 'Your account can’t be in someone else’s home.';
   const [now] = await db<{ home: string | null; managed: boolean }[]>`SELECT CASE WHEN h.member_id=${memberId} THEN ${named(db, 'o')} END AS home,
       EXISTS(SELECT 1 FROM home_profiles p JOIN users u ON u.id=p.member_id WHERE p.owner_id=${memberId} AND u.password_hash IS NULL) AS managed
@@ -84,12 +85,12 @@ export async function lookAtInvitation(member: SessionUser, id: unknown): Promis
   const db = getSql(), invitation = v.parse(uuid, id);
   const one = (await invitedHome(member.id)).find((one) => one.id === invitation);
   if (!one) throw new AppError(404, gone);
-  const [people, [pin], why] = await Promise.all([
+  const [people, [{ pin, admin }], why] = await Promise.all([
     db<{ name: string; avatar: string | null }[]>`SELECT coalesce(nullif(m.settings->>'homeNickname',''),${named(db, 'm')}) AS name,m.settings#>>'{profile,avatar}' AS avatar
       FROM home_invitations i JOIN home_profiles p ON p.owner_id=i.owner_id JOIN users m ON m.id=p.member_id AND NOT m.disabled WHERE i.id=${invitation} ORDER BY p.created_at,p.id`,
-    db`SELECT 1 FROM profile_pins WHERE user_id=${member.id}`, inTheWay(db, member.id, () => secondStepsOf(member.id)),
+    db<{ pin: boolean; admin: boolean }[]>`SELECT EXISTS(SELECT 1 FROM profile_pins WHERE user_id=u.id) AS pin,u.role='admin' AS admin FROM users u WHERE u.id=${member.id}`, inTheWay(db, member.id, () => secondStepsOf(member.id)),
   ]);
-  return { ...one, people: people.map(({ name, avatar }) => ({ name, artwork: profileArtwork(avatar) })), locked: !!pin, why };
+  return { ...one, people: people.map(({ name, avatar }) => ({ name, artwork: profileArtwork(avatar) })), locked: pin, mustLock: admin || undefined, why };
 }
 
 /** The other says yes, and only that puts them in. From then on the home's picker opens their account, so they say who they are first. */
@@ -105,13 +106,14 @@ export async function acceptInvitation(asker: Asker, id: unknown, raw: unknown) 
       WHERE i.id=${invitation} AND i.member_id=${member.id} AND i.declined_at IS NULL AND i.expires_at>now() FOR UPDATE OF i`;
     if (!now) throw new AppError(404, gone);
     await requireFeature(now.owner_id, 'homeProfiles', tx).catch((cause: unknown) => { throw cause instanceof AppError ? new AppError(409, 'This home is closed at the moment.') : cause; });
-    await tx`SELECT id FROM users WHERE id=${member.id} FOR SHARE`;
+    const [{ role }] = await tx<{ role: string }[]>`SELECT role FROM users WHERE id=${member.id} FOR SHARE`;
     const why = await inTheWay(tx, member.id, () => secondStepsHeld(tx, member.id, mail));
     if (why) throw new AppError(409, why);
     const [elsewhere] = await tx`SELECT 1 FROM home_profiles WHERE member_id=${now.owner_id}`;
     if (elsewhere) throw new AppError(409, 'This home is closed at the moment.');
     await tx`INSERT INTO home_profiles(owner_id,member_id) VALUES(${now.owner_id},${member.id})`;
     if (hash) await savePin(tx, member.id, hash);
+    else if (role === 'admin') await requirePin(tx, member.id);
     await dropInvitations(tx, member.id);
     await notify({ userId: now.owner_id, kind: 'home-invitation', sourceKey: answerOf(now.owner_id, member.id), title: `${nameOf(member)} is in your home now`, body: 'They look after their own account.', data: { destination: homeAt() } }, tx);
     await recordAccountEvent(tx, 'home.joined', member.id, now.owner_id);

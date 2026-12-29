@@ -4,8 +4,8 @@ import { componentScript } from './fixtures/ui-script';
 /** `hear` and `serve` of the hub, on their own. */
 async function hub() {
   const source = await Bun.file(new URL('../src/next/hub/hub.svelte.ts', import.meta.url)).text();
-  const part = (name: string) => source.match(new RegExp(`^  ${name} = .*$`, 'm'))![0].replace(/\(side: [^)]*\)/, '(side)').replace(/\(to: HubPlace, at: string\[\] = \[\]\)/, '(to, at = [])').replace('this.#through = false; ', '');
-  return new Function(`return new class { strip = false; open = false; place; at = []; read = 0; told() { return { refresh: () => { this.read++; } }; }\n${['peek', 'serve', 'hear'].map(part).join('\n')} }`)() as { strip: boolean; open: boolean; place?: string; read: number; hear: (side: string) => void };
+  const part = (name: string) => source.match(new RegExp(`^  ${name} = .*$`, 'm'))![0].replace(/\(side: [^)]*\)/, '(side)').replace(/\(to: HubPlace, at: string\[\] = \[\]\)/, '(to, at = [])').replace('this.#through = false; ', '').replace('(run: () => void)', '(run)');
+  return new Function(`return new class { locked = false; proves; may() { return { locked: this.locked }; } strip = false; open = false; place; at = []; read = 0; told() { return { refresh: () => { this.read++; } }; }\n${['#behind', 'peek', 'serve', 'hear'].map(part).join('\n')} }`)() as { locked: boolean; proves?: (run: () => void) => void; serve: () => void; strip: boolean; open: boolean; place?: string; read: number; hear: (side: string) => void };
 }
 
 test('what is about the server opens beside the strip, and in the hub without one', async () => {
@@ -28,4 +28,19 @@ test('what is about the server is said by the very same piece as what is yours',
   const rail = await Bun.file(new URL('../coastal/layout/Rail.svelte', import.meta.url)).text();
   expect(rail).toContain('<Pill foot upright notes={shown ? news : []} {onleave}');
   expect(rail).not.toContain('useSaying');
+});
+
+test('with a PIN only, Backstage opens after they said who they are, and not before', async () => {
+  for (const [strip, way] of [[true, 'serve'], [true, 'hear'], [false, 'hear']] as const) {
+    const it = await hub(); let on: (() => void) | undefined;
+    it.strip = strip; it.locked = true; it.proves = (run) => { on = run; };
+    if (way === 'serve') it.serve(); else it.hear('backstage');
+    expect([it.place, it.open, it.read]).toEqual([undefined, false, 0]);
+    // Asked, and still not certain: it asks again.
+    on!(); expect(it.place).toBeUndefined();
+    it.locked = false; on!();
+    expect(it.place).toBe('backstage');
+    // What happened to themselves was never behind it.
+    it.locked = true; it.hear('activity'); expect(it.place).toBe('activity');
+  }
 });

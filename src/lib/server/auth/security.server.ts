@@ -97,7 +97,9 @@ export async function requireProof(asker: Asker, db: SQL = getSql()) {
   if (!await provedUntil(asker, db)) throw new AppError(403, 'Confirm it’s you first.', 'proof_required');
 }
 export async function markProved(asker: Asker, db: SQL = getSql()) {
-  await db`update sessions set proved_at = now(), proved_by = ${asker.user.id} where id = ${asker.sessionId}`;
+  // It opens an admin's rights too, as long as it is still their profile that is open here.
+  await db`update sessions s set proved_at = now(), proved_by = ${asker.user.id}, admin_locked = admin_locked and
+      coalesce((select member_id from home_profiles where id = s.home_profile_id), s.user_id) <> ${asker.user.id} where id = ${asker.sessionId}`;
 }
 export async function proveByPassword(asker: Asker, password: string, visitor: Visitor) {
   const kept = await keptOf(getSql(), asker.user.id);

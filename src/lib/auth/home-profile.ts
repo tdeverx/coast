@@ -107,6 +107,8 @@ export type OwnProfile = {
   artwork?: ProfileArtwork;
   locked: boolean;
   managed: boolean;
+  /** An admin, who keeps a PIN while they are in someone else's home. */
+  mustLock?: boolean;
   /** Until when this person can take over the home. */
   handover?: string;
   /** Unset for a managed profile, which only has one name. */
@@ -122,8 +124,9 @@ export type HandoverPreview = {
   /** Everyone without an account, and how many of their libraries the new owner can also share. */
   profiles: { name: string; libraries: number; kept: number }[];
   linked: number;
-  /** An admin, or someone with a second step, can't be opened from a home, so they leave it instead of staying in it. */
   stays: boolean;
+  /** Why they can't be opened from a home, so leave it instead of staying in it: they own the server, have a second step, or are an admin without a PIN. */
+  leaves?: 'server' | 'step' | 'pin';
   /** Whether whoever has it now has a PIN. Without one, everyone in the home can open their account from then on. */
   locked: boolean;
 };
@@ -137,6 +140,8 @@ export type HomeInvitation = HomeInvited & {
   people: { name: string; artwork?: ProfileArtwork }[];
   /** They have a PIN already, which comes along. */
   locked: boolean;
+  /** An admin, who can't join without a PIN. */
+  mustLock?: boolean;
   /** Why they can't say yes as things are, and what would change that. */
   why?: string;
 };
@@ -168,7 +173,7 @@ export function initialManagedAccess(): ManagedProfileAccess {
 }
 
 export type ProfileDraft = Profile & { pin?: string };
-export type HomeMemberProof = { name: string; username: string; proof: string; artwork?: ProfileArtwork; /** The account already has a PIN, which it keeps. */ locked?: boolean };
+export type HomeMemberProof = { name: string; username: string; proof: string; artwork?: ProfileArtwork; /** The account already has a PIN, which it keeps. */ locked?: boolean; /** An admin, who can't join without one. */ mustLock?: boolean };
 export type ProfileManagerActions = {
   save: (profile: ProfileDraft) => void | string | Promise<void | string>;
   verifyMember: (username: string, password: string) => HomeMemberProof | Promise<HomeMemberProof>;

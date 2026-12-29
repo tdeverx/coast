@@ -14,7 +14,7 @@
   const look = async () => { failed = ''; try { about = await homes.invitation(id); } catch (cause) { failed = message(cause); } };
   onMount(() => untrack(() => { if (!invited) return; void safe.read(user.id); void look(); }));
   const day = (at: string) => written(new Date(at), { weekday: 'long', day: 'numeric', month: 'long' });
-  const busy = $derived(homes.doing === id || safe.busy === id), good = $derived(!!about && !about.why && (!pin || isPin(pin)));
+  const busy = $derived(homes.doing === id || safe.busy === id), must = $derived(!!about?.mustLock && !about.locked), good = $derived(!!about && !about.why && (must || pin ? isPin(pin) : true));
 </script>
 
 {#if asked}
@@ -27,9 +27,9 @@
 {:else if invited}
   <Stack>
     <Card size="alone" shape="circle" name={invited.home} art={invited.artwork?.image} />
-    <Cells title={`${invited.home} wants you in their home`} state={failed ? 'wrong' : undefined} message={failed || about?.why || (about && !about.locked ? 'Without a PIN, everyone in the home can open your account.' : `You can say yes until ${day(invited.until)}.`)}>
+    <Cells title={`${invited.home} wants you in their home`} state={failed ? 'wrong' : undefined} message={failed || about?.why || (must ? 'An admin needs a PIN to be in someone else’s home.' : about && !about.locked ? 'Without a PIN, everyone in the home can open your account.' : `You can say yes until ${day(invited.until)}.`)}>
       {#if failed}<Cell icon="retry" label="Try again" onclick={() => void look()} />{/if}
-      {#if about && !about.locked && !about.why}<Cell icon="shield" label="PIN"><Field kind="password" length={4} pattern={'[0-9]{4}'} autocomplete="off" note="Optional" placeholder="Four digits" bind:value={pin} /></Cell>{/if}
+      {#if about && !about.locked && !about.why}<Cell icon="shield" label="PIN"><Field kind="password" length={4} pattern={'[0-9]{4}'} autocomplete="off" note={must ? undefined : 'Optional'} placeholder="Four digits" bind:value={pin} /></Cell>{/if}
       <Cell icon="home" label="Join their home" line="You keep your own account" busy={busy || (!about && !failed)} disabled={!good} onclick={() => homes.join(id, pin, onback)} />
       <Cell icon="close" label="No, thanks" disabled={busy} onclick={() => void homes.answerNo(id, onback)} />
     </Cells>

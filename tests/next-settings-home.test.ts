@@ -126,5 +126,9 @@ test('handing over a home says everything it does before anyone says yes', () =>
   const preview = { from: 'Ana', to: 'Theo', until: null, profiles: [{ name: 'Kid', libraries: 2, kept: 1 }, { name: 'Pip', libraries: 0, kept: 0 }], linked: 1, stays: true, locked: false };
   expect(handsOver(preview, true)).toBe('Theo looks after Kid, Pip and 1 person with an account from then on. You stay in it as a profile, and keep your account. Kid loses the libraries Theo doesn’t have. Set a PIN first if not everyone there may open your account. Shared screens have to sign in again. Nothing changes until Theo says yes, within a week.');
   expect(handsOver(preview, false)).toBe('You look after Kid, Pip and 1 person with an account from then on. Ana stays in it. Kid loses the libraries you don’t have. Shared screens have to sign in again.');
+  const leaving = (leaves: 'server' | 'step' | 'pin') => handsOver({ ...preview, profiles: [], linked: 0, stays: false, leaves }, true);
+  expect(leaving('pin')).toContain('an admin needs a PIN to be in someone else’s home. Set one first to stay. You keep your account.');
+  expect(leaving('server')).toContain('whoever owns the server can’t be in someone else’s home');
+  expect(leaving('step')).toContain('someone with a second step can’t be opened on a shared screen');
   expect(handsOver({ ...preview, profiles: [], linked: 0, stays: false }, false)).toBe('You look after the home from then on. Ana leaves it. Shared screens have to sign in again.');
 });

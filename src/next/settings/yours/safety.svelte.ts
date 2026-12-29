@@ -1,7 +1,8 @@
 // How someone gets into Coast and where they are signed in, as Coast keeps it. What decides who gets in asks who they are first, once in ten minutes.
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import type { NoteContent } from 'coastal';
-import { api, message } from '#lib/ui/client.js';
+import { page } from '$app/state';
+import { api, message, refreshRouteDependencies } from '#lib/ui/client.js';
 import { codeOf, shut, type Options } from '../../keys';
 import { told } from '../../notes/told';
 import { inside, moment, type View } from './safe';
@@ -38,7 +39,8 @@ class Security {
   prove = (run: () => unknown) => { if (this.view?.provedUntil && new Date(this.view.provedUntil) > new Date()) void run(); else this.asks = run; };
   /** The server looks at its own clock, so it can still say no. */
   unproved = (cause: unknown, run: () => unknown) => { if (codeOf(cause) !== 'proof_required') return false; this.asks = run; return true; };
-  proved = () => { const run = this.asks; this.asks = undefined; void run?.(); };
+  /** An admin who came in with a PIN is one again from here on, so everything has to know before it goes on. */
+  proved = async () => { const run = this.asks; this.asks = undefined; if (page.data.user?.adminLocked) await refreshRouteDependencies(['session']).catch(() => {}); void run?.(); };
 
   /** One line at a time. What went wrong is said as a note, because a line has no room for it. */
   does = async (line: string, what: string, run: () => Promise<unknown>): Promise<void> => {

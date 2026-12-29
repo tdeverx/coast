@@ -46,7 +46,7 @@ export class House {
         people: (rest?.people.everyone ?? []).map((one) => ({ id: one.id, name: nameOf(one) })), automations: kept.all.map((one) => ({ id: one.id, name: one.name, icon: signOf(one) })),
         services: (rest?.connections.all ?? []).flatMap((one) => { const service = rest!.connections.service(one); return service ? [{ id: one.id, name: one.name, icon: service.icon, note: one.name === service.name ? undefined : service.name }] : []; }),
         webhooks: (rest?.webhooks.all ?? []).map(({ id, name }) => ({ id, name })),
-      })].filter(({ path }) => !path || this.reaches(path.join('/'))) : [],
+      })].filter(({ path }) => !path || this.reaches(path.join('/'))) : has.locked ? served(this.does).slice(0, 1) : [],
       rest: [...sides(has, this.does), ...(this.#lists?.all ?? []).map(({ id, name, many }): Door => ({ id: `list-${id}`, name, note: many === 1 ? '1 title' : `${many} titles`, icon: 'list', also: 'list playlist', to: `/lists?view=${id}` }))],
     };
   });

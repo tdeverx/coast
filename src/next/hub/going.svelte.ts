@@ -47,7 +47,7 @@ export class Going {
   ongone?: (id: string) => void;
 
   /** `can` says what whoever looks may see. `me` is their id. `requests` opens a page about requests, or the one with all of them, `backstage` the server's. */
-  constructor(private can: () => { parties: boolean; requests: boolean; admin: boolean }, private me: () => string | undefined, private leads: { requests: (at?: string[]) => void; backstage: () => void }) {}
+  constructor(private can: () => { parties: boolean; requests: boolean; admin: boolean; locked?: boolean }, private me: () => string | undefined, private leads: { requests: (at?: string[]) => void; backstage: () => void }) {}
 
   #reading: AbortController | undefined;
   /** `only` reads the parties alone, which is all an invite needs. */
@@ -198,7 +198,7 @@ export class Going {
     return { id: 'server', icon: 'server', title: 'Backstage', line: needs ? needs.title : this.watching === undefined || this.watching === null ? undefined : this.watching ? `${this.watching} watching now` : 'Nobody’s watching', news: news || undefined, actions: needs?.actions, open: this.leads.backstage };
   }
   /** What always stands first: the party you are in, any you are asked to, and the way Backstage for whoever looks after the server. `needs` is what cannot wait there, and `news` how much else came. */
-  pinned = (news = 0, needs?: NoteContent): NoteContent[] => [...this.rooms.toSorted((one, other) => Number(other.joined) - Number(one.joined)).map((room) => this.#party(room)), ...(this.can().admin ? [this.#server(news, needs)] : [])];
+  pinned = (news = 0, needs?: NoteContent): NoteContent[] => [...this.rooms.toSorted((one, other) => Number(other.joined) - Number(one.joined)).map((room) => this.#party(room)), ...(this.can().admin || this.can().locked ? [this.#server(news, needs)] : [])];
   readonly #open = $derived(this.asked.items.filter(({ entryId }) => entryId && !this.#answered.includes(entryId)));
   /** Requests that wait for whoever looks after the server, as many as are known here, and how many there are. */
   readonly wanted = $derived(this.#open.map((item) => this.#wanted(item)));

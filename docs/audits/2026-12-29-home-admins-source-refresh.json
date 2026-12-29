@@ -1,0 +1,50 @@
+{
+  "epoch": "home-admins-2026-12-29",
+  "baseline": "81d77c2b69ef844848e99c1479440d457f9e79dc",
+  "blanketAcceptance": false,
+  "review": [
+    "An admin can be in someone else's home only with a PIN and an account of their own, and never when they own the server; the session query opens nobody else",
+    "A profile opened with a PIN is a member to every check until its account is confirmed, so pages and API addresses for admins refuse it the same way",
+    "Confirming clears that for the profile that is open in that session only, and choosing a profile sets it again and ends an earlier confirmation",
+    "One column on sessions with a default, read in the session query that ran already; no query is added to a request",
+    "Checked with made-up accounts on PostgreSQL 16 and in Chromium only"
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "bf02997647d1bfa3f95e43d0d6eb4f82676c7fa1696fb69ce4dbb4150a630909",
+      "current": "7737be097e1b74d9ce90bc22e355c8918989812330ce1f862548b7bcbde6a3a3"
+    },
+    "src/lib/auth/home-profile.ts": {
+      "previous": "5bdea3d7dec28965672aeddd81ee07efb04a4e5cc577f52d74f8c9307f701552",
+      "current": "fb5920d2ea2e02db9915d173c03c34faf9b05aec96cc3dd9324eb77c04c92ea2"
+    },
+    "src/lib/server/auth/home-profiles.server.ts": {
+      "previous": "85ce2b607d4ad39db6ce0fd11b7c34fba45a2b00a75bcaa96829fb9161ec8882",
+      "current": "fe1e55e960fffcf8ebda7c47c49c9224771cd857871ae9d764980a1ac3ef0a9b"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "cb18593067a95e45a4f564601af3762b4768d934be4e563e748c6984fe3df571",
+      "current": "a495113bf0dbae1e884bac47aac60c591f469a48dca3a9f57c23e3ad72a5bb5a"
+    },
+    "src/lib/server/auth/invites.server.ts": {
+      "previous": "4b87d453165aec93b8161b51ba53179da644ad7a4f6ba9e2f2233212a4d411c2",
+      "current": "d4952d58fd6513bffac00f39ea022b56f49088875253abb0dfab77f647742b15"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "b14806e4f8a0a4bbadc8ca0441ec3f395cd46625c39bd4a0ce7d30c2d16cb406",
+      "current": "2d46d2d5c7ab14ac5e94397dd83d0233ff27cac338c99e4d23c29e3a08279da1"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "0ca96324227b5a51190537c5baf3146d140b92e2ca20178a03eb5c3ab6a162ef",
+      "current": "2531073d8d66d903bdb6da253477f776f03df59121d762b8fc0ba2228720f12c"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "a9b21508db69013f499459e1c4b62dcd8deb6687aeedfa4e817152d25bba6002",
+      "current": "bb6dbd836c60a8dadcee94bcf7f01b21c6f5d3a7de7fa16ec86f444742a4637b"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "a33dc85290189fe2eae6e1d078ee36527b22b91231a6dc7328e490f6acbfd3f7",
+      "current": "c646696ed488f1d161cd8a9b490df56fea2d3b754cb146f727be3e0d32e93804"
+    }
+  }
+}
