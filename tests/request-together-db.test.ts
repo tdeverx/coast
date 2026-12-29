@@ -5,6 +5,7 @@ import { getDb, getSql } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { SeerrAdapter, SeerrPermission } from '../src/lib/providers/seerr/adapter.server';
+import * as readers from '../src/lib/providers/seerr/reader.server';
 import * as accounts from '../src/lib/providers/seerr/connection.server';
 import type { getSeerr, SeerrAccountScope } from '../src/lib/providers/seerr/connection.server';
 import { bumpRequest } from '../src/lib/providers/seerr/bumps.server';
@@ -15,6 +16,7 @@ import { ownFollows, ownRequests, requestAbout, waitingRequests } from '../src/l
 import { requestList } from '../src/lib/server/queries/requests';
 import { round } from '../src/lib/server/automations/engine.server';
 import type { SessionUser } from '../src/lib/server/auth';
+import { ProviderHttpError } from '../src/lib/server/security/provider-fetch';
 import { jobExecution } from '../src/lib/server/queue/execution';
 
 const enabled = process.env.COAST_DB_TEST === '1', run = enabled ? test : test.skip, tag = crypto.randomUUID().slice(0, 8);
@@ -47,8 +49,14 @@ function seerrFor(who: Who) {
       held.push(made); return made;
     }
     if (method === 'DELETE') { held = held.filter((entry) => entry.id !== id); return {}; }
+    // As Seerr 3.5.2 does it: only a manager sends it again, and only one that failed.
+    if (method === 'POST' && one && at.endsWith('/retry')) {
+      if (!(account.permissions & SeerrPermission.MANAGE_REQUESTS) || one.status !== 4) throw new Error('Refused');
+      one.status = 2; return one;
+    }
     if (method === 'POST' && one) { one.status = at.endsWith('approve') ? 2 : 3; return one; }
     if (method === 'GET' && one) return one;
+    if (method === 'GET' && at.startsWith('/request/')) throw new ProviderHttpError(404);
     throw new Error(`Unexpected ${method} ${at}`);
   }, 'fixture', me);
   return { adapter, scope: who.scope, instance: seerr, connection: who.connection, account, linkedJellyfinUserId: who.scope.linkedExternalUserId } as unknown as Awaited<ReturnType<typeof getSeerr>>;
@@ -85,7 +93,8 @@ beforeAll(async () => {
     }
   }
   const spy = spyOn(accounts, 'getSeerr').mockImplementation(find as never);
-  restore = () => spy.mockRestore();
+  const own = spyOn(readers, 'readerOf').mockImplementation(async () => seerrFor(boss).adapter);
+  restore = () => { spy.mockRestore(); own.mockRestore(); };
 });
 afterAll(async () => {
   if (!enabled) return;
@@ -288,4 +297,38 @@ run('without the switch nobody is told, and what asks by itself takes the switch
   expect(await tellRemovals()).toBe(0);
   await followShow(ann.user.id, { mediaId: show, on: true, mode: 'auto', removeWatched: true }); await askAhead();
   expect([...await getSql()`select remove_watched as may from media_requests where media_id = ${show}`]).toMatchObject([{ may: true }]);
+});
+
+run('one that failed is sent again as it is, for everyone who wants it, and nothing else is', async () => {
+  for (const [seasons, id] of [[[], movie], [[1], show]] as [number[], string][]) {
+    held = []; for (const table of ['outbox_actions', 'media_requests', 'notifications']) await getSql().unsafe(`delete from ${table}`);
+    await want(ann, seasons, id); await deliver(); await want(ben, seasons, id); await deliver();
+    const [mine] = await theirs(ann), again = (who: Who) => manageRequest(who.user.id, mine!.id, 'again', who.user);
+    await expect(again(ann)).rejects.toMatchObject({ status: 409 });
+    held[0]!.status = 4; await getSql()`update media_requests set state = 'failed'`; calls = [];
+    // Seerr and Coast both take no second one beside it.
+    await expect(want(ann, seasons, id)).rejects.toMatchObject({ status: 409 });
+    await getSql()`insert into notifications(user_id, kind, title, source_key) values(${ann.user.id}, 'request', 'Failed', ${`seerr:${seerr.id}:${mine!.external}:failed`})`;
+    await expect(again(ben)).rejects.toMatchObject({ status: 403 });
+    await again(ann);
+    expect((await theirs(ann))[0]!.state).toBe('approved');
+    await expect(again(ann)).rejects.toMatchObject({ status: 409 });
+    await deliver();
+    expect(calls).toEqual([`POST /request/${mine!.external}/retry`]);
+    expect(held.map(({ status }) => status)).toEqual([2]);
+    expect([...await theirs(ann), ...await theirs(ben)].map(({ state }) => state)).toEqual(['approved', 'approved']);
+    expect(await notes(ann, 'request')).not.toContain('Failed');
+  }
+});
+
+run('one that Seerr has sent again or lost meanwhile isn’t sent twice', async () => {
+  for (const [status, state] of [[2, 'approved'], [undefined, 'cancelled']] as const) {
+    held = []; for (const table of ['outbox_actions', 'media_requests']) await getSql().unsafe(`delete from ${table}`);
+    await want(ann, [], movie); await deliver();
+    if (status) held[0]!.status = status; else held = [];
+    await getSql()`update media_requests set state = 'failed'`; calls = [];
+    await manageRequest(ann.user.id, (await theirs(ann))[0]!.id, 'again', ann.user); await deliver();
+    expect(calls).toEqual([]);
+    expect((await theirs(ann))[0]!.state).toBe(state);
+  }
 });

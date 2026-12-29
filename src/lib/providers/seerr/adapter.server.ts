@@ -577,4 +577,8 @@ export class SeerrAdapter {
       method: action === 'cancel' ? 'DELETE' : 'POST',
     });
   }
+  /** Sends one that failed on its way again. Seerr takes no second request beside it, and lets only whoever manages requests do this. */
+  async retry(requestId: number) {
+    await this.call(`/request/${requestId}/retry`, { method: 'POST' });
+  }
 }
