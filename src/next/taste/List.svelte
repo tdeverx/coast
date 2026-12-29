@@ -43,7 +43,7 @@
     {#each parts as { value, label, lines } (value)}<Cells title={label}>{#each lines as one (one.trait)}<Line {one} />{/each}</Cells>{/each}
     {#if open.length}<Cells title="Say something about">{#each open as one (one.trait)}<Line {one} />{/each}</Cells>{/if}
     <Cells title={all.groups.length ? 'Everything' : undefined} label="Everything" message="Only you see this. It is never on your profile.">
-      {#each all.groups as { name, all } (name)}{#snippet details()}{#each all as one (one.trait)}<Line {one} />{/each}{/snippet}<Cell icon={signOf(all[0]!.trait)} label={name} value={String(all.length)} {details} />
+      {#each all.groups as { name, all: lines } (name)}{#snippet details()}{#each lines as one (one.trait)}<Line {one} />{/each}{/snippet}<Cell icon={signOf(lines[0]!.trait)} label={name} value={String(lines.length)} {details} />
       {:else}<Cell icon="info" label="Nothing to pick from yet" />{/each}
     </Cells>
     {#if not.length}<Cells title="Not interested">{#each not as item (item.id)}

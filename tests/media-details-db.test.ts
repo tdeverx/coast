@@ -30,6 +30,7 @@ beforeAll(async () => {
     provider: 'tmdb',
     externalId: `show-${uid}`,
     kind: 'show',
+    facts: { networks: [{ id: '7', name: 'Harbour Channel' }, { id: '8', name: 'Another' }] },
     title: 'Show',
     cast: [{ id: 1, name: 'Show cast', character: 'Main' }],
   });
@@ -84,6 +85,7 @@ afterAll(async () => {
 run('show details return season posters without hydrating every episode', async () => {
   const data = await detailsData(uid, show);
   expect(data.episodes).toEqual([]);
+  expect(data.maker).toEqual({ kind: 'networks', name: 'Harbour Channel' });
   expect(data.seasons.map((s) => s.item?.id)).toEqual([season]);
   expect(data.cast[0].name).toBe('Show cast');
 });

@@ -43,7 +43,7 @@ Someone can say outright that they love, like, dislike or hate a genre, a theme,
 - **Not interested** takes one title out of every suggestion, for that person only. It says nothing about its genre until they say why. Undoing it brings the title back.
 - With statements alone and no ratings there is a match for every title they touch. Without either there is none.
 
-Cards that Coast picked for someone say one short reason once the match is 60% or more. A title's page says the match and that reason as plain text for every kind of media with a match. “Why this one” in a title's menu lists what speaks for it and against it, and each line can be corrected there.
+Cards that Coast picked for someone say one short reason once the match is 60% or more. A title's page says the match and that reason for every kind of media with a match, and pressing the match opens the same page as “Why this one”. “Why this one” in a title's menu lists what speaks for it and against it, and each line can be corrected there.
 
 ## Cases every candidate should face
 

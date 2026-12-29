@@ -34,7 +34,7 @@ export function features(hands: Hands, all: () => MediaView[]): Required<Pick<Sh
     void trailerOf(id).then((film) => { trailers = { ...trailers, [id]: film ?? null }; }, () => { trailers = { ...trailers, [id]: null }; });
   });
   const filmOf = ({ id, available }: MediaView): Featured['trailer'] => (!hands.can.play || !hands.can.trailers || !available || trailers[id] === null ? undefined : trailers[id] ?? { wait: true });
-  const top = $derived(all().map((item) => heroOf(item, { trailer: filmOf(item) })));
+  const top = $derived(all().map((item) => heroOf(item, { trailer: filmOf(item) }, hands.can.all)));
   return {
     get top() { return top; }, get covered() { return growing.busy; }, onturn: (at) => { up = at; },
     acts: (id): Acts => {

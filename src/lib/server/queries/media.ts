@@ -6,6 +6,7 @@ import { sequenceEntries, sequenceSummaries, nextSequenceEntries, nextSequenceEn
 import { rewatchBoundary, rewatchFields } from '../../core/tracking/rewatch.server';
 import { lifecycle } from '#lib/media/model.js';
 import { tmdbArtworkUrl } from '#lib/providers/tmdb/artwork.server.js';
+import type { MakerKind } from '#lib/media/makers.js';
 import type { CastMember, CatalogueFacts } from '#lib/providers/contracts.js';
 import { artworkKeys, type ArtworkImages } from '#lib/artwork.js';
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, or, sql } from 'drizzle-orm';
@@ -798,12 +799,14 @@ export async function nextPlayable(userId: string, item: MediaView): Promise<Med
   return (await mediaViews(userId, { ids: [candidate.id] }))[0] ?? null;
 }
 
-/** Who was saved with a title, from the first of these that has anyone. */
-export async function savedCast(ids: string[]): Promise<{ cast: CastMember[]; credits: NonNullable<CatalogueFacts['credits']> }> {
+/** Who was saved with a title, from the first of these that has anyone. `made`: its first network and its first studio. */
+export async function savedCast(ids: string[]): Promise<{ cast: CastMember[]; credits: NonNullable<CatalogueFacts['credits']>; made?: Partial<Record<MakerKind, string | null>> }> {
   const [saved] = await getDb()
     .select({
       cast: sql<CastMember[] | null>`${s.metadataSnapshots.raw}->'cast'`,
       credits: sql<CatalogueFacts['credits'] | null>`${s.metadataSnapshots.raw}->'facts'->'credits'`,
+      networks: sql<string | null>`${s.metadataSnapshots.raw}->'facts'->'networks'->0->>'name'`,
+      studios: sql<string | null>`${s.metadataSnapshots.raw}->'facts'->'studios'->0->>'name'`,
     })
     .from(s.metadataSnapshots)
     .where(
@@ -818,7 +821,7 @@ export async function savedCast(ids: string[]): Promise<{ cast: CastMember[]; cr
       desc(s.metadataSnapshots.updatedAt)
     )
     .limit(1);
-  return { cast: saved?.cast ?? [], credits: saved?.credits ?? [] };
+  return { cast: saved?.cast ?? [], credits: saved?.credits ?? [], made: { networks: saved?.networks, studios: saved?.studios } };
 }
 
 /** Every episode of a show in the order they are watched, the specials after all of them. */
@@ -958,6 +961,7 @@ export async function detailsData(userId: string, id: string, includeChildren = 
     ...person,
     portrait: tmdbArtworkUrl(person.portrait, cacheArtwork) ?? undefined,
   }));
+  const makes = item.kind === 'movie' ? 'studios' as const : 'networks' as const, maker = saved.made?.[makes]?.trim();
   return {
     item: { ...item, tmdbId: ids.find((row) => row.provider === 'tmdb')?.externalId },
     episodes,
@@ -965,6 +969,7 @@ export async function detailsData(userId: string, id: string, includeChildren = 
     parents: parents.sort((a, b) => Number(b.kind === 'show') - Number(a.kind === 'show')),
     cast,
     credits: saved.credits,
+    ...(maker ? { maker: { kind: makes, name: maker } } : {}),
     seasons: seasonRows.map((season) => ({
       ...season,
       title: childById.get(season.mediaId)?.title,

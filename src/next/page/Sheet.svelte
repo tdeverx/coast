@@ -15,6 +15,8 @@
   import { useBar } from '../search/bar.svelte';
   import { earlyActs, earlyHero } from './early';
   import { cardAt } from './kept';
+  import { kindAt } from '../places';
+  import { taste as said } from '../taste/taste.svelte';
   import Row from './Row.svelte';
   import { aboutFits, asking, loads, there, topFits, type Fill, type Spec } from './sheet';
   import Top from './Top.svelte';
@@ -56,8 +58,10 @@
     untrack(() => { for (const key of now) if (!asked.has(key)) { asked.add(key); ask(rows.find((one) => one.key === key)); } });
   });
   const rows = $derived(all.filter((one) => there(one) && (!loads(one) || asked.has(one.key))));
+  /** The same as "Why this one" behind the More button. */
+  const whyOf = ({ id, name }: Featured) => { const { title } = sheet.acts?.(id) ?? {}; if (fitting) said.open?.('why', { id: fitting, name: title?.name ?? name, kind: title?.kind ?? kindAt(page.url.pathname) ?? 'film', href: page.url.pathname }); };
   /** What the card said that someone came by, until Coast has answered. */
-  const card = untrack(() => cardAt(page.url.pathname)), early = $derived(sheet.waits?.stage === 'loading' ? card : undefined), top = $derived(early ? [earlyHero(early, { can })] : sheet.waits ? undefined : score === undefined || score === '' ? sheet.top : sheet.top?.map((one) => topFits(one, score, reason)));
+  const card = untrack(() => cardAt(page.url.pathname)), early = $derived(sheet.waits?.stage === 'loading' ? card : undefined), top = $derived(early ? [earlyHero(early, { can })] : sheet.waits ? undefined : score === undefined || score === '' ? sheet.top : sheet.top?.map((one) => topFits(one, score, reason, can.suggest ? () => whyOf(one) : undefined)));
   const lost = $derived(sheet.waits && sheet.waits.stage !== 'loading' ? sheet.waits : undefined);
 </script>
 

@@ -10,7 +10,7 @@ import type { Act, Acts, Hands } from './sheet';
 
 /** The same words as its page has, as far as a card knows them. */
 export function earlyHero({ id, name, line, kind, item, talls, wides, facts }: Shown, { can }: Pick<Hands, 'can'>): Featured {
-  if (item) return heroOf(item, { note: item.kind !== 'movie' ? undefined : facts.watched ? (facts.rating ? `You gave it ${facts.rating}` : 'What did you think?') : noteOf({ item, next: null, seasons: [] }, undefined, can.play) });
+  if (item) return heroOf(item, { note: item.kind !== 'movie' ? undefined : facts.watched ? (facts.rating ? `You gave it ${facts.rating}` : 'What did you think?') : noteOf({ item, next: null, seasons: [] }, undefined, can.play) }, can.all);
   const cover = largeOf(talls[0]);
   if (kind === 'artist') return { id, name, face: { name, art: cover } };
   return { id, name, path: line, ...(kind === 'game' ? { art: wides } : cover ? { cover: { art: cover, as: kind === 'album' ? 'record' : kind === 'comic' ? 'comic' : 'book' } } : {}) };

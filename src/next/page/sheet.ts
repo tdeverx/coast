@@ -132,8 +132,8 @@ export type Hands = {
 };
 export type Fill = (hands: Hands) => Sheet;
 
-/** How well a title fits someone, said as one of its facts: after what it is and its year, so it is there on a narrow screen too. The reason stands beside the buttons where nothing else does. */
-export const topFits = (top: Featured, score: number, why?: string): Featured => ({ ...top, facts: [...(top.facts ?? []).slice(0, 2), `${score}% match`, ...(top.facts ?? []).slice(2)], note: because(why, top.note) });
+/** How well a title fits someone, said as one of its facts: after what it is and its year, so it is there on a narrow screen too. Pressed, it says why. The reason stands beside the buttons where nothing else does. */
+export const topFits = (top: Featured, score: number, why?: string, onclick?: () => void): Featured => ({ ...top, facts: [...(top.facts ?? []).slice(0, 2), onclick ? { label: `${score}% match`, onclick } : `${score}% match`, ...(top.facts ?? []).slice(2)], note: because(why, top.note) });
 /** The same with everything there is to know about it. */
 export const aboutFits = (one: Spec, score: number, why?: string): Spec => (one.as === 'about' ? { ...one, details: [{ icon: 'sparkle', label: 'Match', value: `${score}%`, line: why }, ...(one.details ?? [])] } : one);
 

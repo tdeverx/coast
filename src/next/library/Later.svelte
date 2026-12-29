@@ -96,7 +96,7 @@
 {/snippet}
 {#snippet hero()}
   {#if none}<Nothing id="later" name="Nothing kept yet" story="Keep something for later and it waits here." />
-  {:else if pick}<Hero titles={[heroOf(pick)]} covered={growing.busy} onopen={({ id }) => void goto(`/media/${id}`)} {actions} />
+  {:else if pick}<Hero titles={[heroOf(pick, {}, can.all)]} covered={growing.busy} onopen={({ id }) => void goto(`/media/${id}`)} {actions} />
   {:else}<Hero titles={[{ id: 'later', name: 'One for tonight', loading: true }]}>{#snippet actions()}<Waiting as="buttons" />{/snippet}</Hero>{/if}
 {/snippet}
 {#snippet every()}<Button icon="download" label={`Request all ${missing.length}`} busy={asking} pressed={!missing.length} whenOn={{ icon: 'check', label: 'Requested' }} onclick={() => void ask()} />{/snippet}

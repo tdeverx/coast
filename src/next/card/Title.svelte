@@ -2,7 +2,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Button, Card, type CardBadge } from 'coastal';
+  import { Button, Card, factSays, type CardBadge } from 'coastal';
   import { iconOf, isWide, picturesOf } from '../pictures';
   import { plays } from '../plays.svelte';
   import type { Shown } from '../titles';
@@ -78,7 +78,7 @@
   const now = $derived<Facts>({ ...title.facts, ...changed.of(title.id), friends: faces, friendly: met?.total, match: score, playing: mine.has('playing') && playing.on(work), party: party?.host, told: asks ? told.of(work) : undefined });
   /** What a large one has room for. */
   const hero = $derived(large && title.item ? heroOf(title.item) : undefined);
-  const line = $derived(!large ? reason ?? title.line : kind === 'collection' ? ['Collection', title.line].filter(Boolean).join(', ') : kind === 'episode' || kind === 'season' ? title.line : hero?.facts?.join(', ') || title.line);
+  const line = $derived(!large ? reason ?? title.line : kind === 'collection' ? ['Collection', title.line].filter(Boolean).join(', ') : kind === 'episode' || kind === 'season' ? title.line : hero?.facts?.map(factSays).join(', ') || title.line);
   /** Said on a large one, where a press goes. */
   const leads = $derived(!large ? undefined : kind === 'collection' ? { icon: 'collection' as const, label: 'See all' } : { icon: 'info' as const, label: 'Learn more' });
   // While several are picked, or put into a list, a press picks this one, and nothing else comes up on it.

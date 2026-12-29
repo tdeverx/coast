@@ -80,6 +80,8 @@ test('a match stands with what is always true of a title, and leaves its own not
   expect(topFits(top, 82, 'You love anime')).toMatchObject({ facts: ['Movie', '2001', '82% match', '2 h', 'PG'], note: 'You love anime' });
   expect(topFits({ ...top, note: '40 min left' }, 82, 'You love anime').note).toBe('40 min left');
   expect(topFits({ id: 'b', name: 'B' }, 12).facts).toEqual(['12% match']);
+  const why = () => {};
+  expect(topFits(top, 82, undefined, why).facts?.[2]).toEqual({ label: '82% match', onclick: why });
   expect(aboutFits({ key: 'about', as: 'about', id: 'a', details: [{ label: 'Year' }] }, 82, 'Why')).toMatchObject({ details: [{ label: 'Match', value: '82%', line: 'Why' }, { label: 'Year' }] });
   const cards = { key: 'c', name: 'C', as: 'cards' as const, cards: [] };
   expect(aboutFits(cards, 82)).toBe(cards);

@@ -5,6 +5,7 @@
   "review": [
     "What someone says they love, like, dislike or hate is laid over the learned match when it is read; the learned profile and its publication stay as they were, and with nothing said the number does not change",
     "Statements and turned down titles are read and written for the signed-in person only, are never shown on a profile, and go with the account",
+    "A title's details also name its first network or studio, out of the saved row that is read for its cast already, so there is no further read",
     "Checked with made-up people and titles only; the weights are a first choice"
   ],
   "files": {
@@ -24,6 +25,10 @@
       "previous": "48202d4bb7077811787a49876adfd4bf785dccde4d03cd4f1c3c4b72816e4dc1",
       "current": "095cd005d1c87b585393b1587a198c95f657a916a4715a3a6742a8a45278480a"
     },
+    "src/lib/server/queries/media.ts": {
+      "previous": "489b30e30763e6f02ef686d30072496b2ed8c2ec979240a4728f332cefd3a6ff",
+      "current": "c1a9b782dd4b852d63119d2a3fd7b05144443b61f089a26df895dfb5416cb7bd"
+    },
     "src/lib/social/card-taste.ts": {
       "previous": "6464a9541b6eb7864e9b9b39f894814b40cd783c62d85f2e4fc3c306eefdbe44",
       "current": "a951ddf521f3e7df5452bbf91037d388a40dbd8a8d93364bf8488b812bd6e563"
@@ -38,7 +43,11 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "cd1fbad2ae0007ba87ae545f105224a69492ec98274fc896190790408a56ec6c",
-      "current": "5d6db1455cee80424ee5d08b71a6a2fd0393c15f4017293d10f9518e416875ee"
+      "current": "0b09e7bb57d05fe0fe854f402d6c8e84dad97d9793b27d0b4c94a5a1bdcf6607"
+    },
+    "tests/media-details-db.test.ts": {
+      "previous": "673227e6cca0e4d1888092ec0a0b478912dcccf481a54d2ce923c17cb039f3d1",
+      "current": "d2af456aa21e6ed8d6abfebf42478863112a39652a9ada96da452990af4c75b4"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "a1fb828a09c81d47efe0d701d980359fb788cd3097a9f9f8364a0594ae9e3915",
