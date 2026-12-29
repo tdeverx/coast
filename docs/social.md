@@ -24,11 +24,15 @@ The two audio players replace the seek position as they go. Migration 0142 keeps
 
 One review per person and title shares the existing rating. Friends can see the stars straight away. They see any words and answers once they have finished the title. A rating alone does not create a review. Editing a review's stars keeps the words. Saving a review and changing the rating, its history and export intent are one transaction.
 
+Only the writer can edit or delete a comment. An edit changes the words in place. Deleting a comment removes its words and reactions. If anyone answered, their replies keep the original place and audience. Each reply also respects its own writer's settings. Deleting the text of a review keeps the stars and answers. Removing the stars erases the text too, including during a bulk sync. Rating the title again cannot bring those words back.
+
+Replying to someone else's message notifies the writer of the selected line in Activity, subject to their reaction notification preferences. The notice contains no message text. Coast checks access again when reading the notice and opens the same sidebar conversation as the title, Friends and profile cards.
+
 ## The top of a profile
 
 The owner sets one picture, a poster wall or a colour from a picture. The picture picker uses the owner's enabled favourites in their saved order. A chosen picture keeps its work ID when the order changes. The top of the new profile does not follow recent activity. The owner can also change the introduction and whether to show the date, their friend count and what they are doing now. The last switch cannot override presence privacy.
 
-Pictures selected here respect both the favourites section and the category. Cards use the viewer's own availability. A friend looking at a closed profile can see their existing connection, with no art, introduction or rows. A home member has the same visibility rules as any other account. Managed profiles cannot take part.
+Pictures selected here respect both the favourites section and the category. Cards use the viewer's own availability. Only the owner sees their Friends row. Profiles do not list mutual friends. A closed profile is read-only. A friend looking at it can see their existing connection, with no art, introduction or rows. A home member has the same visibility rules as any other account. Managed profiles cannot take part.
 
 ## Website access and profile audience
 
@@ -129,7 +133,7 @@ Validate existing video/audio/reading parties across real devices and authorized
 ### Optional or undecided
 
 - Friends shelf: possible later, excluded now.
-- Comments/reviews, mentions and spoiler protection: revisit later, excluded now.
+- Mentions remain out of scope.
 - Mute/block: may be revisited; excluded now.
 - Ordinary direct messages: undecided.
 - Following, user discovery/search and reporting: excluded from the selected target.
