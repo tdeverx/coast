@@ -201,8 +201,8 @@
 
 {#snippet whole()}<div class="row" class:upright class:opens={out !== undefined} data-size={size} {@attach out !== undefined && share('--open', () => out, 'push')} {@attach out !== undefined && broad}>
   {#if arrows}<Arrow way="back" label="The one before" onclick={() => go(-1)} />{/if}
-  <!-- `data-lg-segmented` tells the glass that what is written here is recoloured by what passes over it. -->
-  <svelte:element this={leads ? 'nav' : 'div'} class="track" class:flowing data-body role={leads ? undefined : 'radiogroup'} aria-orientation={upright && !leads ? 'vertical' : undefined} aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
+  <!-- It says itself how much ink each has, so what it stands in, like a pill that can be pressed, takes none away. `data-lg-segmented` tells the glass that what is written here is recoloured by what passes over it. -->
+  <svelte:element this={leads ? 'nav' : 'div'} class="track" class:flowing data-body data-ink="whole" role={leads ? undefined : 'radiogroup'} aria-orientation={upright && !leads ? 'vertical' : undefined} aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
     <!-- svelte-ignore a11y_no_static_element_interactions (a hand on it only moves it) -->
     <div class="view" class:scrolls={jelly.scrolls} bind:this={view} onscroll={scrolled} onpointerdown={taken} onwheel={() => { taken(); rests(); }} ontouchstart={() => { finger = true; }} ontouchend={lifts} ontouchcancel={lifts}>
       <div class="list">
