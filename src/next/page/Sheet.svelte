@@ -61,7 +61,7 @@
   const lost = $derived(sheet.waits && sheet.waits.stage !== 'loading' ? sheet.waits : undefined);
 </script>
 
-{#snippet actions({ id }: Featured)}<Top acts={early ? earlyActs(early, { can }) : sheet.acts?.(id) ?? {}} />{/snippet}
+{#snippet actions({ id }: Featured)}<Top acts={early ? earlyActs(early, { can }) : sheet.acts?.(id) ?? {}} match={score === '' ? undefined : score} />{/snippet}
 {#snippet hero()}
   {#if lost}
     <Lost stage={lost.stage} what={lost.what} onretry={lost.again} />

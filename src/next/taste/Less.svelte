@@ -18,7 +18,7 @@
 {#if !answer.ready}
   {#if answer.error}<Empty sky="fog" title="This didn’t load" line={answer.error}><Button material="clear" icon="retry" label="Try again" onclick={() => void load()} /></Empty>{:else}<Waiting as="tiles" />{/if}
 {:else if answer.data.offers.length}<Stack>
-  <Cells title="Less like this" message="Only if you want. The title itself is gone already.">
+  <Cells message="Only if you want. The title itself is gone already.">
     {#each answer.data.offers as one (one.trait)}<Cell icon={signOf(one.trait)} label={`Less ${one.word}`} line={goneSays(one.gone)} pressed={(taste.how(one.trait) ?? 0) < 0} onclick={() => flip(one)} />{/each}
   </Cells>
 </Stack>

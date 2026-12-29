@@ -33,6 +33,14 @@ test('an exception can be said outright, and hate lets nothing else through',()=
  expect(saw).toMatchObject({hidden:true,against:true});
  expect(saw.score).toBeLessThan(15);
 });
+test('an exception someone said outright is one reason, not two',()=>{
+ const one=taste(said(['tag:anime',-1],['studio:studio ghibli',2]),ghibli),ponyo=anime('Ponyo','Studio Ghibli'),all=one.reasonsOf(ponyo,one.matchOf(ponyo,70));
+ expect(all[0]).toMatchObject({trait:'studio:studio ghibli',short:'You love Studio Ghibli',line:'An exception to anime'});
+ expect(new Set(all.map(({trait})=>trait)).size).toBe(all.length);
+ const too=taste(said(['tag:anime',-1],['studio:studio ghibli',2],['genre:fantasy',2]),ghibli);
+ expect(too.reasonsOf(ponyo,too.matchOf(ponyo,70)).map(({trait,line})=>[trait,line])).toEqual(expect.arrayContaining([['genre:fantasy','Counts for less here'],['tag:anime','Hardly counts here, because of the exception']]));
+});
+
 test('high ratings from three makers ask whether it is still true, and count for less until then',()=>{
  const rated=[anime('A','One'),anime('B','Two'),anime('C','Three')].map(one=>({...one,stars:5}));
  const asked=taste(said(['tag:anime',-1]),rated),sure=taste(said(['tag:anime',-1,true]),rated),other=anime('D','Four');

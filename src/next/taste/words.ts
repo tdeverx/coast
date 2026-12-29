@@ -1,8 +1,11 @@
 // How what someone says about their taste is written. No looks in here.
 import type { Reason } from '#lib/social/taste-said.js';
 import type { TasteAnswer, TasteChoice, TasteLine } from '#lib/social/taste-page.js';
+import { picturesOf } from '../pictures';
 import { many } from '../when';
 
+/** The picture that stands for what someone has a taste for. It says nothing about the title it is from, so it is in colour whether that one is there or not. */
+export const faceOf = ({ face }: Pick<TasteChoice, 'face'>) => (face ? picturesOf({ ...face, available: true, canOpen: true }, false) : []);
 export const starsOf = (stars: number) => stars.toFixed(1).replace('.0', '');
 export const exceptSays = (except: TasteLine['except']) => except && `Except ${except.word}${except.many && except.stars !== undefined ? `, ${except.many} rated ${starsOf(except.stars)}` : ''}`;
 export const doubtSays = ({ how, word, many: count, stars }: TasteAnswer['doubts'][number]) => ({ label: `You ${how > 0 ? 'like' : 'dislike'} ${word}`, line: `But you gave ${count} of them ${starsOf(stars)} stars on average` });

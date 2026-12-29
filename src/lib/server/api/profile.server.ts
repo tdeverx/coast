@@ -34,7 +34,11 @@ async function cardTasteResponse({ uid, url, request }: ApiContext) {
    const scores:CardTasteResponse['scores']={},whys:Record<string,string>={};
    const pending:string[]=[];
    for(const [id,match] of matches) {
-     if(match.score!==null){scores[id]=match.score;const why=shortReason(match.score,match.reasons??[]);if(why)whys[id]=why;}
+     if(match.score!==null){
+      scores[id]=match.score;
+      const why=shortReason(match.score,match.reasons??[]);
+      if(why)whys[id]=why;
+     }
      if(match.pending)pending.push(id);
    }
    return Response.json({ scores, ...(Object.keys(whys).length && { whys }), ...(pending.length ? {pending} : {}) }, { headers: { 'Cache-Control': 'private, no-store' } });
@@ -84,7 +88,11 @@ export async function handleProfile(context: ApiContext): Promise<Response | und
      if (how === 'sure') await said.keepTaste(uid, trait); else await said.sayTaste(uid, trait, how, name);
      return Response.json({ ok: true }, kept);
    }
-   if (method === 'POST' && path[2] === 'not') { const { workId, on } = v.parse(turnedDown, body); await said.refuse(uid, workId, on); return Response.json({ ok: true }, kept); }
+   if (method === 'POST' && path[2] === 'not') {
+     const { workId, on } = v.parse(turnedDown, body);
+     await said.refuse(uid, workId, on);
+     return Response.json({ ok: true }, kept);
+   }
    return undefined;
  }
  if(path[0]==='profile' && path[1]==='taste-signals' && path.length===2 && method==='GET') {

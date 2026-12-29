@@ -206,7 +206,7 @@
     "src/next/card/Grown.svelte": 1,
     "src/next/card/menu/CatalogueAsk.svelte": 1,
     "src/next/card/menu/CatalogueMenu.svelte": 2,
-    "src/next/card/menu/Opens.svelte": 23,
+    "src/next/card/menu/Opens.svelte": 25,
     "src/next/card/menu/Reactions.svelte": 3,
     "src/next/card/menu/SeenBy.svelte": 2,
     "src/next/card/menu/TitleAsk.svelte": 1,
@@ -356,6 +356,13 @@
     "src/next/switching/Answer.svelte": 1,
     "src/next/switching/Face.svelte": 2,
     "src/next/switching/Name.svelte": 1,
+    "src/next/taste/Answers.svelte": 3,
+    "src/next/taste/InMenu.svelte": 4,
+    "src/next/taste/Less.svelte": 1,
+    "src/next/taste/Line.svelte": 3,
+    "src/next/taste/List.svelte": 1,
+    "src/next/taste/Wall.svelte": 1,
+    "src/next/taste/Why.svelte": 1,
     "src/next/title/Episodes.svelte": 1,
     "src/next/title/Pictures.svelte": 1,
     "src/next/together/Prompt.svelte": 1,
@@ -823,7 +830,7 @@
     "--white": 58
   },
   "materials": {
-    "clear": 65,
+    "clear": 69,
     "glassDark": 4
   },
   "charts": {

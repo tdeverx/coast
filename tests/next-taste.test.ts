@@ -5,7 +5,7 @@ import { aboutFits, topFits } from '../src/next/page/sheet';
 import { doubtSays, exceptSays, goneSays, openOf, sidesOf } from '../src/next/taste/words';
 import { compileRunes, moduleUrl } from './fixtures/ui-script';
 
-type Asked = { path: string; body?: { trait?: string; how?: number | string | null; workId?: string; on?: boolean }; done: (answer?: unknown) => void; fail: () => void };
+type Asked = { path: string; body?: { trait?: string; name?: string; how?: number | string | null; workId?: string; on?: boolean }; done: (answer?: unknown) => void; fail: () => void };
 type Said = { words: { title: string; line?: string }; undo?: () => Promise<unknown>; also?: { text: string; run: () => void } };
 const asked: Asked[] = [], said: Said[] = [], failed: string[] = [];
 Object.assign(globalThis, { tasteTest: { asked, said, failed } });

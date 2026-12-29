@@ -138,7 +138,7 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
    const {because,from,many,stars,said:told}=exception,name=nameOf(because),good=(told??leans(stars!))>0;
    all.push({trait:because,name,good,how:told,short:told?`You ${saidWords[told]} ${word(because)}`:`You rate ${word(because)} ${good?'high':'low'}`,line:told?`An exception to ${word(from)}`:`${many} rated ${starsOf(stars!)}, an exception to ${word(from)}`});
   }
-  for(const {trait,how,left} of match.said)all.push({trait,name:nameOf(trait),good:how>0,how,short:`You ${saidWords[how]} ${word(trait)}`,line:left<WEAK?'Hardly counts here, because of the exception':left<1?'Counts for less here':'You said so yourself'});
+  for(const {trait,how,left} of match.said)if(trait!==exception?.because)all.push({trait,name:nameOf(trait),good:how>0,how,short:`You ${saidWords[how]} ${word(trait)}`,line:left<WEAK&&exception&&how>0!==all[0]!.good?'Hardly counts here, because of the exception':left<1?'Counts for less here':'You said so yourself'});
   const learned=work.traits.flatMap(trait=>{
    if(said.has(trait)||trait===exception?.because)return [];
    const like=(byTrait.get(trait)??[]).filter(({id})=>id!==work.id);

@@ -1,0 +1,48 @@
+{
+  "epoch": "taste-said-2026-12-29",
+  "baseline": "475c6af43a776d65f42425da7e3d1116cd41b76d",
+  "blanketAcceptance": false,
+  "review": [
+    "What someone says they love, like, dislike or hate is laid over the learned match when it is read; the learned profile and its publication stay as they were, and with nothing said the number does not change",
+    "Statements and turned down titles are read and written for the signed-in person only, are never shown on a profile, and go with the account",
+    "Checked with made-up people and titles only; the weights are a first choice"
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "dfb925c52aeeef9bb4109b8bff4df744a4743d9dc0950cebf6ff06111ba3d0fe",
+      "current": "08bfcad6a03f836f58e31357c959965493e938c7de9aa8d89f40b7793a638cea"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "c495b33372f70eca59497c1c44f2da9537f2742446d7f897c710967501319c00",
+      "current": "6c7ec3f0255c3ddef650d325faf4ed5364c5921184a61056c703c6d174740678"
+    },
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "dad6177a8b7ac771f1519e374ef489c6a37da649b525fddf36472866b2712ba3",
+      "current": "5b50f9f483139d0b57b0dfa29ab924047e792d6ecdf9afdc20cf7524534dd441"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "45ed51aec6c481120e10268e1a48fedd043b604c4d47c9ee357ee56dbc2c9338",
+      "current": "b01fb2062f1c6fbf8b1c4dfc30c24545bd15e7b4317fba6be7b00a1fd69425f6"
+    },
+    "src/lib/social/card-taste.ts": {
+      "previous": "6464a9541b6eb7864e9b9b39f894814b40cd783c62d85f2e4fc3c306eefdbe44",
+      "current": "a951ddf521f3e7df5452bbf91037d388a40dbd8a8d93364bf8488b812bd6e563"
+    },
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "c6d161dddd97a886b3a713d44ba6bb7810e9f915a164f9031e0bee6c2bfc8d56",
+      "current": "0018fafbb2f1f6106da5a2b6fb71b8e8ec76fdad3a6a3cc32b61204abce650e1"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "f3ae30c49953a22e453d423d0ec8cefaad825cd1ad8f2ee97f7d13babc8f3f0d",
+      "current": "c1895b0bc59261b39c89799c4b5b862b64dd7b9d494c1ad669e694b577e44cd9"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "5203f15d65afa34552cabcd15b38544235f251a39c89559f5e2a0a7ca966bb5b",
+      "current": "e89e1fe7e240d1eb0d69ac3eb254fe886518ae34aa79b8f18520331f498513de"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "50697b2bd1f1901bf775fea6987b6324e3cf1f8758567003742bb20cab97970f",
+      "current": "4a119e0a491f7b4faed69506e12ab34b4876b9634388aa312aa7efaea0870a45"
+    }
+  }
+}

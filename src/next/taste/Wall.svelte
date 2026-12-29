@@ -3,9 +3,9 @@
   import { onMount } from 'svelte';
   import { Button, Card, Hero, Page, Section, Segmented, Waiting } from 'coastal';
   import type { Said } from '#lib/social/taste-said.js';
-  import { shownOf } from '../titles';
   import Answers from './Answers.svelte';
   import { answerOf, answers, taste, type What } from './taste.svelte';
+  import { faceOf } from './words';
   onMount(() => void taste.load());
   let brush = $state('2');
   const options = answers.map(({ value, label, icon }) => ({ value: String(value), label, icon }));
@@ -26,7 +26,7 @@
     {#each groups as { name, all }, i (name)}
       <Section title={name} list="cards" end={i ? undefined : end}>{#each all as one (one.trait)}
         {#snippet menu()}<Answers what={one} />{/snippet}
-        <Card name={one.name} art={one.face && shownOf(one.face).talls} icon="sparkle" caption badges={badges(taste.how(one.trait))} corners={{ 'top-left': ['said'] }} {menu} onclick={() => press(one)} />
+        <Card name={one.name} art={faceOf(one)} icon="sparkle" caption badges={badges(taste.how(one.trait))} corners={{ 'top-left': ['said'] }} {menu} onclick={() => press(one)} />
       {/each}</Section>
     {:else}<Section title="Your taste" list="cards" instead={waiting}>{''}</Section>{/each}
   {/if}
