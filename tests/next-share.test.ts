@@ -34,7 +34,7 @@ test('what has no page of its own stands before a wall of its cover', () => {
   expect(new Set(episode.wall)).toEqual(new Set(['c']));
   expect(shownOf({ ...card, kind: 'track', by: 'June Alder', overview: null } as Card)).toMatchObject({ path: 'June Alder', facts: ['Song', '2025', '2 hr 6 min', '12'] });
 });
-test('every answer of the server has its sky', () => { expect([410, 404, 401, 429, 500, undefined].map(troubleOf)).toEqual(['closed', 'wrong', 'wrong', 'full', 'failed', 'failed']); });
+test('every answer of the server has its sky', () => { expect([410, 404, 401, 429, 500, undefined].map((status) => troubleOf(status))).toEqual(['closed', 'wrong', 'wrong', 'full', 'failed', 'failed']); expect(troubleOf(410, 'removed')).toBe('out'); });
 test('a time is said as people say it', () => {
   const now = new Date(2026, 11, 27, 12), at = (day: number, hours: number) => new Date(2026, 11, day, hours).toISOString();
   expect([at(27, 21), at(27, 14), at(28, 9)].map((one) => whenOf(one, now).day)).toEqual(['Tonight', 'Today', 'Tomorrow']);

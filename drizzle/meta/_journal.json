@@ -1058,6 +1058,13 @@
       "when": 1798558368102,
       "tag": "0151_home_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1798560447636,
+      "tag": "0152_link_party_chat",
+      "breakpoints": true
     }
   ]
 }
