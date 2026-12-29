@@ -120,9 +120,10 @@ What several pieces draw in the same way is written once, in `tokens/parts.css`,
 | `data-hit` | What a whole piece is pressed by: it lies over all of it and shows nothing by itself |
 | `data-beside` | Words over or under glass, which start where the words in it do |
 | `data-record` | The disc of a record. In it `data-grooves` for the grooves with the light on them, and `data-label` for the round label in the middle, which holds the cover. See [Vinyl](docs/Vinyl.md) |
+| `data-wall` | The size of a wall of posters, three times as wide as it is high (`--shape-wall`) and lower than a card. `World` and `Waiting` have it, so what is on its way is as large as what comes |
 | `data-line` | The `textarea` of a chat: it grows with what is written, up to a few lines, and then scrolls. When Enter sends it is `sent` in `elements/chat.ts` |
 
-A name with a line under it is a [Named](docs/Named.md). Shapes come from `--shape-poster` and `--shape-wide`, in a sum too. What fits inside a control is `--size-control-small`, and the screen without its edges is `--width-page`. A line that leads from one thing to the next is `--size-thread` thick, `--ink` as far as someone has come and `--fill-ahead` after that. What steps back does so by `--opacity-shade`.
+A name with a line under it is a [Named](docs/Named.md). Shapes come from `--shape-poster`, `--shape-wide`, `--shape-square` and `--shape-wall`, in a sum too. What fits inside a control is `--size-control-small`, and the screen without its edges is `--width-page`. A line that leads from one thing to the next is `--size-thread` thick, `--ink` as far as someone has come and `--fill-ahead` after that. What steps back does so by `--opacity-shade`.
 
 ## Corners
 

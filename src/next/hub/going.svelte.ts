@@ -19,8 +19,6 @@ const and = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${na
 const face = ({ username: name, avatar }: Pick<Member, 'username' | 'avatar'>): Face => ({ name, art: avatar ?? undefined });
 /** What there is on the page of a party. */
 export type PartyPage = { room: Room; name: string; art?: string; /** Everyone who is in it. You stand at the front once you are. */ people: Member[]; /** Asked, and not in it yet. */ asked: Member[]; inside: boolean; /** Its film plays in this browser, so what is said and done in it goes on here. */ here: boolean };
-/** What became of a request, in a few words. */
-const states: Record<string, string> = { Available: 'Ready to watch', Pending: 'Waiting for an answer', Declined: 'Has to wait', Failed: 'Didn’t arrive', Cancelled: 'Cancelled' };
 /** As many requests as stand in the hub. The rest are behind the row that leads to all of them. */
 const few = 3;
 
@@ -47,7 +45,7 @@ export class Going {
   ongone?: (id: string) => void;
 
   /** `can` says what whoever looks may see. `me` is their id. `requests` opens a page about requests, or the one with all of them, `backstage` the server's. */
-  constructor(private can: () => { parties: boolean; requests: boolean; admin: boolean }, private me: () => string | undefined, private leads: { requests: (at?: string[]) => void; backstage: () => void }) {}
+  constructor(private can: () => { parties: boolean; requests: boolean; admin: boolean; locked?: boolean }, private me: () => string | undefined, private leads: { requests: (at?: string[]) => void; backstage: () => void }) {}
 
   #reading: AbortController | undefined;
   /** `only` reads the parties alone, which is all an invite needs. */
@@ -189,26 +187,20 @@ export class Going {
     return { id: `asked-${id}`, title: name, line: this.#refused[id] ?? (who ? `${who.username} asked for it` : 'Asked for'), art: wide, faces: who && [face({ username: who.username, avatar: who.avatar ?? null })], open: () => this.leads.requests(['people', `answer:${id}`]),
       actions: [{ text: `Approve ${name}`, icon: 'check', tone: 'success', run: this.#answer(id, 'approve') }, { text: `Decline ${name}`, icon: 'close', tone: 'danger', run: () => this.leads.requests(['people', `why:${id}`]) }] };
   }
-  /** What became of one of your own. */
-  #own(item: MediaView): NoteContent {
-    const { name, wide } = shownOf(item), state = item.captionStatus?.label ?? '', id = item.entryId!;
-    return { id: `mine-${id}`, title: name, line: this.#refused[id] ?? states[state] ?? 'On its way', art: wide, open: () => this.leads.requests(['list', `one:${id}`]), actions: state === 'Pending' ? [{ text: `Cancel ${name}`, icon: 'close', tone: 'danger', run: this.#answer(id, 'cancel') }] : undefined };
-  }
   #server(news: number, needs?: NoteContent): NoteContent {
     return { id: 'server', icon: 'server', title: 'Backstage', line: needs ? needs.title : this.watching === undefined || this.watching === null ? undefined : this.watching ? `${this.watching} watching now` : 'Nobody’s watching', news: news || undefined, actions: needs?.actions, open: this.leads.backstage };
   }
   /** What always stands first: the party you are in, any you are asked to, and the way Backstage for whoever looks after the server. `needs` is what cannot wait there, and `news` how much else came. */
-  pinned = (news = 0, needs?: NoteContent): NoteContent[] => [...this.rooms.toSorted((one, other) => Number(other.joined) - Number(one.joined)).map((room) => this.#party(room)), ...(this.can().admin ? [this.#server(news, needs)] : [])];
+  pinned = (news = 0, needs?: NoteContent): NoteContent[] => [...this.rooms.toSorted((one, other) => Number(other.joined) - Number(one.joined)).map((room) => this.#party(room)), ...(this.can().admin || this.can().locked ? [this.#server(news, needs)] : [])];
   readonly #open = $derived(this.asked.items.filter(({ entryId }) => entryId && !this.#answered.includes(entryId)));
   /** Requests that wait for whoever looks after the server, as many as are known here, and how many there are. */
   readonly wanted = $derived(this.#open.map((item) => this.#wanted(item)));
   readonly total = $derived(Math.max(this.#open.length, this.asked.total - this.asked.items.length + this.#open.length));
-  /** Whoever looks after the server answers requests, everyone else sees what became of their own, after what the profiles of their home ask for. Both get the way to the rest. */
-  notes = (): NoteContent[] => {
-    const { requests, admin } = this.can(), { total, home } = this.asked;
-    if (!requests) return [];
-    const shown = this.#open.slice(0, few), rest = total - shown.length;
-    const theirs = (home?.items ?? []).filter(({ entryId }) => entryId && !this.#answered.includes(entryId)).slice(0, few);
-    return [...theirs.map((item) => this.#wanted(item)), ...(home && home.total > theirs.length && theirs.length === few ? [{ id: 'asks', icon: 'ticket' as const, title: 'Requests at home', line: `${home.total - few} more waiting`, open: () => this.leads.requests(['people']) }] : []), ...shown.map((item) => (admin ? this.#wanted(item) : this.#own(item))), { id: 'requests', icon: 'ticket', title: admin ? 'Requests' : 'Your requests', line: admin ? (total ? (rest > 0 ? `${rest} more waiting` : undefined) : 'Nothing waits') : total ? (rest > 0 ? `${rest} more` : undefined) : 'Nothing asked for', open: () => this.leads.requests() }];
-  };
+  /** What the profiles of someone's home ask for, and the way to the rest of that. Their own requests have a page, and those of everyone else are Backstage. */
+  readonly home = $derived.by((): NoteContent[] => {
+    const { home } = this.asked;
+    if (!this.can().requests || !home) return [];
+    const theirs = home.items.filter(({ entryId }) => entryId && !this.#answered.includes(entryId)).slice(0, few);
+    return [...theirs.map((item) => this.#wanted(item)), ...(home.total > theirs.length && theirs.length === few ? [{ id: 'asks', icon: 'ticket' as const, title: 'Requests at home', line: `${home.total - few} more waiting`, open: () => this.leads.requests(['people']) }] : [])];
+  });
 }

@@ -1,13 +1,14 @@
 <!-- Everything of your own, by where you are in it. It stands in the sidebar, but it knows nothing of that: it is only lines, one group under the other. -->
 <script lang="ts">
   import { page } from '$app/state';
-  import { Cell, Segmented, Stack } from 'coastal';
+  import { Cell, Cells, Segmented, Stack } from 'coastal';
   import type { SessionUser } from '#lib/server/auth/index.js';
   import { kinds, kindsOf, signs, type Kind } from '../../card/badges';
   import { canOf } from '../../card/menu/can';
   import Where from '../../card/Where.svelte';
   import Lines from '../Lines.svelte';
   import type { Setting } from '../kinds';
+  import { letGoOfPictures } from '../saved';
   import { yours } from '../list';
   import { deeper, deeperOf } from '../yours';
   import type { Yours } from '../yours.svelte';
@@ -58,7 +59,7 @@
 
 {#if path[0] === 'profile' && in1 === 'picture'}<Picture name={about.displayName || user.username} face={about.avatar ?? undefined} pack={path[2]} {wear} onopen={into} />
 {:else if path[0] === 'profile' && in1}{#key in1}{#if homes.waiting(in1)}<Invitation id={in1} {user} onback={() => onopen(['profile'])} />{:else}<Profile path={path.slice(1)} {user} onopen={into} onback={() => onopen(['profile'])} />{/if}{/key}
-{:else if path[0] === 'profile'}<You {settings} {user} {managed} invites={!managed && page.data.capabilities?.social === true && user.role !== 'admin'} onsees={() => onopen(['privacy'])} onopen={into} />
+{:else if path[0] === 'profile'}<You {settings} {user} {managed} invites={!managed && page.data.capabilities?.social === true && user.role !== 'admin' && !user.adminLocked} onsees={() => onopen(['privacy'])} onopen={into} />
 {:else if !managed && path[0] === 'security' && in1 === 'passkeys'}<Passkeys who={user.id} />
 {:else if !managed && path[0] === 'security' && in1 === 'devices'}<Devices who={user.id} />
 {:else if !managed && path[0] === 'security' && in1 === 'apps'}<Apps who={user.id} {settings} />
@@ -85,5 +86,6 @@
         {:else if id === 'season'}<Cell icon="sliders" label="Your own mix" value={on('mix') ? 'On' : 'Off'} opens disabled={!on('weather')} onclick={() => into('mix')} />{/if}
       </Lines>{/if}
     {/each}
+    {#if path[0] === 'library'}<Cells label="Saved pictures"><Cell icon="trash" label="Clear saved pictures" onclick={letGoOfPictures} /></Cells>{/if}
   </Stack>
 {/if}

@@ -8,6 +8,7 @@
   import Planning from '../planning/Page.svelte';
   import Top from '../profile/Top.svelte';
   import Talk from '../together/Talk.svelte';
+  import Outside from '../together/Outside.svelte';
   import { talkId } from '../together/model';
   import Reports from '../reports/Page.svelte';
   import Requests from '../requests/Page.svelte';
@@ -34,7 +35,7 @@
 
 {#snippet settings()}<Yours path={path.slice(1)} user={hub.user()!} settings={hub.settings} themes={hub.themes} managed={hub.settings.account.managed} onopen={(at) => (hub.at = at)} onmake={hub.makes} onsay={hub.says} />{/snippet}
 
-{#if id === 'settings'}<Mini settings={hub.settings} themes={hub.themes} who={hub.user()?.id ?? ''} onopen={(tab) => (hub.at = [tab])} />
+{#if id === 'settings'}<Mini settings={hub.settings} themes={hub.themes} who={hub.user()?.id ?? ''} onopen={(tab) => (tab === 'requests' ? hub.set([tab]) : (hub.at = [tab]))} />
 {:else if path[0] === 'settings' && hub.user()}<!-- Pictures stand in sections, which know their own margins. -->{#if path.includes('picture') || (path[2] === 'taste' && path[3])}{@render settings()}{:else}<Stack>{@render settings()}</Stack>{/if}
 {:else if path[0] === 'requests'}<Requests {hub} at={path[1]!} />
 {:else if path[0] === 'reports'}<Reports {hub} at={path[1]!} />
@@ -43,7 +44,8 @@
 {:else if path[0] === 'planning'}<Planning {hub} at={path[1]!} />
 {:else if id === 'top' && hub.editing && hub.user()?.id === hub.editing.owner.id && hub.may().social}
   <Top editing={hub.editing} />
-{:else if path[0] === 'talk' && hub.may().social && hub.topic && talkId(hub.topic) === id}
+{:else if path[0] === 'talk' && hub.topic?.view === 'outside' && talkId(hub.topic) === id}<Outside topic={hub.topic} />
+{:else if path[0] === 'talk' && hub.topic?.view !== 'outside' && hub.may().social && hub.topic && talkId(hub.topic) === id}
   {#key id}<Talk topic={hub.topic} />{/key}
 {:else if path[0] === 'taste' && taste.about}{#if path[1]!.startsWith('less:')}<Less about={taste.about} />{:else}<Why about={taste.about} onless={() => (hub.at = [...hub.at, `less:${taste.about!.id}`])} />{/if}
 {:else if id === 'list'}<Beside />

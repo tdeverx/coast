@@ -1,12 +1,12 @@
-<!-- A title shows who reviewed it. A profile already says who it is, so the card shows the title. -->
+<!-- What someone said, on the card of its title. On the title's own page it is a `Quote`. -->
 <script lang="ts">
-  import { Bubble, Card, type CardBadge } from 'coastal';
+  import { Bubble, type CardBadge } from 'coastal';
   import Title from '../card/Title.svelte';
   import { useHub } from '../hub/hub.svelte';
   import { about, type Said } from './model';
   import { face, lineOf, placeOf } from './words';
   import { many } from '../when';
-  let { one, on }: { one: Said; on?: 'person' | 'thing' } = $props();
+  let { one, on }: { one: Said; on?: 'person' } = $props();
   const hub = useHub();
   const { title, word } = $derived(one);
   const stars = $derived(many(word.stars ?? 0, 'star'));
@@ -23,9 +23,5 @@
 </script>
 
 {#snippet spoken()}<Bubble line={lineOf(word)} lines={3} you={face(word)} onclick={open} />{/snippet}
-{#if on === 'thing'}
-  <Card shape="circle" caption name={word.username} line={stars} art={word.avatar ?? undefined} icon="user" onclick={open} />
-{:else}
-  <Title title={{ ...title, line }} wide caption onopen={open}
-    more={{ badges, corners: { 'top-left': ['who'], 'top-right': ['stars'] }, nest: word.body ? spoken : undefined, action: undefined }} />
-{/if}
+<Title title={{ ...title, line }} wide caption onopen={open}
+  more={{ badges, corners: { 'top-left': ['who'], 'top-right': ['stars'] }, nest: word.body ? spoken : undefined, action: undefined }} />

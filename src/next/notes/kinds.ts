@@ -153,7 +153,7 @@ function party(entry: NotificationEntry): Told | undefined {
     if (!name) continue;
     const asks = entry.title.endsWith('asks you along'), choose = asks && !at, own = first(/ brings (.+)$/, entry.title) ?? (entry.title.endsWith('suggests something') ? entry.body : undefined), line = own || [title, at ? says(at.toISOString()) : choose && 'say when you can'].filter(Boolean).join(', ') || undefined;
     return {
-      side: 'activity', from: fromOf(entry, 'plans'), waits: asks || undefined, open, words: { faces: who === name ? faces : [{ name }], art, icon: 'party', title: reads(name), line },
+      side: 'activity', from: fromOf(entry, 'plans'), waits: asks || undefined, about: title || undefined, open, words: { faces: who === name ? faces : [{ name }], art, icon: 'party', title: reads(name), line },
       answers: !asks || !id ? undefined : choose ? (open ? [{ text: 'When?', does: { go: open } }] : undefined) : [
         { text: 'I’m in', tone: 'success', does: { send: `planning/parties/${id}`, body: { action: 'answer', answer: 'yes' } }, then: { faces: [{ name }], art, title: 'You’re in', line } },
         { text: 'Can’t go', icon: 'close', tone: 'danger', does: { send: `planning/parties/${id}`, body: { action: 'answer', answer: 'no' } }, then: { faces: [{ name }], art, title: `${name} knows you can’t`, line: title || undefined } },
@@ -226,7 +226,7 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
   const told = (words: Words, more: Partial<Told> = {}): Told => ({ side: 'activity', words, open: entry.destination ?? undefined, ...more });
   switch (entry.kind) {
     case 'synced-invite': return told({ faces, icon: 'party', art, title: `${who} saved you a seat`, line: title || undefined }, {
-      waits: true, caption: true, passes: true, party: subjectId ?? undefined,
+      waits: true, caption: true, passes: true, party: subjectId ?? undefined, about: title || undefined,
       answers: subjectId ? [{ text: 'Join', tone: 'success', does: { join: subjectId }, then: { faces, art, title: 'You’re in', line: [title, entry.actor && `with ${who}`].filter(Boolean).join(', ') || undefined } }] : undefined,
     });
     case 'friend-accepted': {
@@ -249,7 +249,7 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
       const topic = media && { id: media.id, name: media.title, href: media.href, wide: media.artwork ?? '' };
       const what = entry.replyTo === 'review' ? 'your review' : 'your comment';
       return told({ faces, art, icon: 'chat', title: `${who} answered ${what}`, line: title || undefined }, {
-        from: fromOf(entry, 'reactions'),
+        from: fromOf(entry, 'reactions'), about: title || undefined,
         talk: topic ? entry.reviewId ? { view: 'review', title: topic, reviewId: entry.reviewId }
           : { view: 'comments', title: topic } : undefined,
       });
@@ -272,7 +272,7 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     case 'friend-near': {
       const { near, actor } = entry, same = near?.step === 'same', episode = first(/(S\d+ E\d+)$/, entry.body), show = near?.show || entry.body?.split(' · ')[0];
       return told({ faces, art, title: same ? `${who} is on your episode` : `${who} has almost caught up`, line: [show, same ? episode : '1 episode behind you'].filter(Boolean).join(', ') }, {
-        once: true, open: media?.href, same: `near ${actor?.id} ${subjectId}`, from: fromOf(entry, 'near'),
+        once: true, open: media?.href, same: `near ${actor?.id} ${subjectId}`, about: show || undefined, from: fromOf(entry, 'near'),
         // While they can be joined it stays. It goes by itself once they stop.
         ...(can.joins && near?.open && actor?.id ? { waits: true, answers: [{ text: 'Join', tone: 'success', does: { along: actor.id }, then: { faces, art, title: 'You’re in', line: `${show}, with ${who}` } }] } : {}),
       });

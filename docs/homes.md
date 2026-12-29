@@ -9,9 +9,9 @@ A home belongs to one account. In it are **managed** profiles, which have no pas
 There are two ways in for someone who has an account.
 
 - **They sign in on the owner's device** and are in at once.
-- **The owner asks a friend.** The friend gets a note, sees who lives there and says yes or no on their own Coast. Nobody is added without their yes, and saying yes asks who is there first ([proof](sign-in.md)), because the home's picker opens their account from then on. They can set a PIN while saying yes.
+- **The owner asks a friend.** The friend gets a note, sees who lives there and says yes or no on their own Coast. Nobody is added without their yes, and saying yes asks who is there first ([proof](sign-in.md)), because the home's picker opens their account from then on. They can set a PIN while saying yes. An admin has to.
 
-Only friends can be asked, so that asking doesn't tell anyone who has an account. An invitation ends after seven days, up to ten can be open at a time, and the owner can take one back. After a no, that owner can ask them again seven days later. Admins and library-only accounts can't be in a home, which the owner is told at once.
+Only friends can be asked, so that asking doesn't tell anyone who has an account. An invitation ends after seven days, up to ten can be open at a time, and the owner can take one back. After a no, that owner can ask them again seven days later. Library-only accounts and whoever owns the server can't be in someone else's home, which the owner is told at once.
 
 Anything else in the way is told only to the person who was asked, and the invitation stays open while they sort it out:
 
@@ -21,6 +21,16 @@ Anything else in the way is told only to the person who was asked, and the invit
 
 A yes ends every other invitation they were sent or had sent. Handing a home over ends the ones its old owner had sent.
 
+## Admins in someone else's home
+
+An admin can be in a home, and is asked for a PIN by its picker, always:
+
+- They can't join without one, whichever way they come in, and can't turn it off while they are in. They can change it.
+- Someone in a home who becomes an admin gets a note to set one. Until they do, the home can't open their account.
+- Whoever owns the server can have a home, and can't be in someone else's. The server can't be handed to someone who is in one.
+
+A PIN opens Coast, not Backstage. Coast treats an admin who came in that way as a member, on every page and in every answer of the server, until they confirm who they are ([sign-in](sign-in.md#confirm-its-you)). That goes for the owner of a home who opens their own profile with a PIN too. It ends when a profile is chosen again.
+
 ## Giving a home to someone else
 
 The owner offers it on the page of someone in the home who has an account. That person gets a note and says yes or no. The offer ends after seven days, only one can be open at a time, and the owner can take it back. Offering and saying yes both ask who is there first ([proof](sign-in.md)); taking back and saying no do not, because nothing changes.
@@ -28,7 +38,7 @@ The owner offers it on the page of someone in the home who has an account. That 
 With a yes, in one database transaction:
 
 - Everyone in the home moves to the new owner. A link that was handed out for a profile stops working.
-- The old owner stays as a linked profile. Admins, and anyone with a second step, leave the home instead, because opening them from a picker would be a way around that. Their account stays as it was.
+- The old owner stays as a linked profile. Whoever owns the server, an admin without a PIN and anyone with a second step leave the home instead, because opening them from a picker would be a way around that. Both see it before they agree. Their account stays as it was.
 - Managed profiles keep the libraries the new owner can share through their own Jellyfin connection to the same server. Both see before they agree how many each profile keeps.
 - Devices the home was shared on have to sign in again: they were let in on the old owner's account.
 
@@ -88,4 +98,4 @@ Everyone has a picture. New accounts and profiles get one from Coast's packs, an
 
 ## Going back to an older version
 
-Migration 0128 only adds a column and an index, and 0136 only a table. Migration 0151 only adds two columns and functions, and has `social_visible` count friends at home, but an older version doesn't know that a profile's request waits for the owner of its home, so answer those before going back. An older version runs on them and knows nothing of open offers and invitations, which then simply end.
+Migration 0128 only adds a column and an index, and 0136 only a table. Migration 0151 only adds two columns and functions, and has `social_visible` count friends at home, but an older version doesn't know that a profile's request waits for the owner of its home, so answer those before going back. Migration 0156 only adds a column. An older version doesn't open admins from someone else's home, and doesn't ask for more than a PIN before Backstage when an admin opens their own profile. An older version runs on all of them and knows nothing of open offers and invitations, which then simply end.

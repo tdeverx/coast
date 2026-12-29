@@ -161,8 +161,10 @@ export class Planning {
   titleOf = (at: string[]) => { const last = at.at(-1)!, party = isStep(last) ? undefined : this.of(last.split(':')[1]!); return !party ? 'Plan a party' : this.mine(party) ? nameOf(party) : `${party.host.name} asks you along`; };
   asks = (at: string[]) => { const last = at.at(-1)!, party = isStep(last) ? undefined : this.of(last.split(':')[1]!); return !!party && !this.mine(party); };
 
-  /** Large once it is yours or you said yes, small while you are asked. Then the way to a new one. */
-  readonly rows = $derived.by((): NoteContent[] => (!this.can ? [] : [...this.parties.map((party) => this.#row(party)), { id: 'plan', icon: 'party', title: 'Plan a party', line: this.draft && !this.draft.of && !this.draft.blank ? 'Where you left off' : undefined, open: () => this.begin() }]));
+  /** Large once it is yours or you said yes, small while you are asked. */
+  readonly rows = $derived.by((): NoteContent[] => (this.can ? this.parties.map((party) => this.#row(party)) : []));
+  /** The way to a new one. */
+  readonly another = $derived.by((): NoteContent[] => (!this.can ? [] : [{ id: 'plan', icon: 'party', title: 'Plan a party', line: this.draft && !this.draft.of && !this.draft.blank ? 'Where you left off' : undefined, open: () => this.begin() }]));
   #row(party: PlannedParty): NoteContent {
     const { id, host, asked, slots } = party, own = this.own(party), open = () => this.go(`party:${id}`), cover = coverOf(party), art = cover ? shownOf(cover, true).wide || undefined : undefined, base = { id: `planned-${id}`, title: nameOf(party), art, open };
     if (own && own.answer !== 'yes') return { ...base, line: slots.length ? `${host.name} asks when you can` : `${host.name}, ${amid(says(party.startsAt!))}`, faces: [faceOf(host)],

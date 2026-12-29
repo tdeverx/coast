@@ -51,18 +51,18 @@ function said({ id, author, text, rating, spoiler, url }: Review, source: MediaI
 }
 
 export type Fact = { icon: IconName; label: string; value: string };
-/** by hand: two names say enough on one line */
-const few = (names: string) => names.split(', ').slice(0, 2).join(', ');
+/** by hand: the first two say enough. Each stands by itself, so each leads to its own page */
+const few = (names = '') => names.split(', ').filter(Boolean).slice(0, 2);
 /** What is always true of it, and which copy there is. */
 export function detailsOf({ item, availability = [] }: Pick<Detail, 'item' | 'availability'>, tmdb?: MediaInsights | null, now = new Date()): Fact[] {
   const told = new Map(tmdb?.facts.map(({ label, value }) => [label, value])), all: Fact[] = [];
   const add = (icon: IconName, label: string, value?: string) => { if (value) all.push({ icon, label, value }); };
   const date = (value?: string | Date | null) => { const at = value ? new Date(value) : undefined; return at && !Number.isNaN(+at) ? day(at, now) : undefined; };
-  add('calendar', item.kind === 'show' ? 'First aired' : 'Released', date(item.releaseDate ?? told.get('Released')));
+  add('calendar', item.kind === 'show' ? 'First aired' : item.kind === 'episode' ? 'Aired' : 'Released', date(item.releaseDate ?? told.get('Released')));
   if (item.kind === 'show') add('history', 'Last aired', date(told.get('Last aired')));
-  add('globe', 'Language', few(told.get('Languages') ?? ''));
-  add('tv', 'Network', few(told.get('Network') ?? ''));
-  add('film', 'Studio', few(told.get('Production') ?? ''));
+  add('globe', 'Language', few(told.get('Languages')).join(', '));
+  for (const name of few(told.get('Network'))) add('tv', 'Network', name);
+  for (const name of few(told.get('Production'))) add('film', 'Studio', name);
   const width = Math.max(0, ...availability.map(({ width }) => width ?? 0));
   // By its width, since black bars that were cut off make it less high.
   add('hd', 'Your copy', !width ? undefined : width >= 3200 ? '4K' : width >= 1800 ? '1080p' : width >= 1200 ? '720p' : 'Standard');

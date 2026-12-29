@@ -8,6 +8,7 @@ The picture of a film that plays somewhere else, like in a `Reel`. It fills what
 | --- | --- | --- | --- |
 | `of` | `HTMLVideoElement` |  | The film to show. |
 | `whole` | `boolean` | `false` | All of it in sight, with room left over where its shape differs. Without it, it is cut to fill. |
+| `seen` | `boolean` | `$bindable(false)` | Its picture is there. Until then, and while it has none for a moment, what lies under it can be seen. |
 | `onshape` | `(ratio: number) => void` |  | How wide it is for its height, once the film says so. |
 
 <!-- /options -->

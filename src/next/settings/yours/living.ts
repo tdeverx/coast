@@ -31,12 +31,12 @@ export function about(one: Profile, now = Date.now()): string | undefined {
 /** Ana. Ana and Theo. Ana, Theo and Wren. */
 const listed = (all: string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '');
 /** What handing over a home does, said to whoever gives it or to whoever gets it. Nothing in it is a surprise after. */
-export function handsOver({ from, to, profiles, linked, stays, locked }: HandoverPreview, giving: boolean): string {
+export function handsOver({ from, to, profiles, linked, stays, leaves, locked }: HandoverPreview, giving: boolean): string {
   const less = profiles.filter(({ libraries, kept }) => kept < libraries).map(({ name }) => name), many = linked && `${count(linked, 'person', 'people')} with an account`;
   const inside = listed([...profiles.map(({ name }) => name), ...(many ? [many] : [])]);
   return [
     inside ? `${giving ? `${to} looks` : 'You look'} after ${inside} from then on.` : `${giving ? `${to} looks` : 'You look'} after the home from then on.`,
-    stays ? `${giving ? 'You stay in it as a profile, and keep your account.' : `${from} stays in it.`}` : giving ? 'You leave it, because an admin or someone with a second step can’t be opened on a shared screen. You keep your account.' : `${from} leaves it.`,
+    stays ? `${giving ? 'You stay in it as a profile, and keep your account.' : `${from} stays in it.`}` : giving ? `You leave it, because ${leaves === 'server' ? 'whoever owns the server can’t be in someone else’s home' : leaves === 'pin' ? 'an admin needs a PIN to be in someone else’s home. Set one first to stay' : 'someone with a second step can’t be opened on a shared screen'}. You keep your account.` : `${from} leaves it.`,
     less.length ? `${listed(less)} ${less.length === 1 ? 'loses' : 'lose'} the libraries ${giving ? `${to} doesn’t` : 'you don’t'} have.` : '',
     giving && stays && !locked ? 'Set a PIN first if not everyone there may open your account.' : '',
     'Shared screens have to sign in again.', giving ? `Nothing changes until ${to} says yes, within a week.` : '',

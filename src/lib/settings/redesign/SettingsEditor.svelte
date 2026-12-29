@@ -971,12 +971,27 @@
               {#if ownsHome}
                 {@render pageLink('Home profiles', '/home-profiles?manage=1', 'friends')}
               {/if}
-              {#if viewer?.role !== 'admin' || viewer.access?.libraryOnly}
+              {#if viewer?.role !== 'admin' && !viewer?.adminLocked || viewer?.access?.libraryOnly}
                 {@render pageLink(accountPages.invites.label, '/settings/account?view=invites', accountPages.invites.icon)}
               {/if}
               {@render pageLink(accountPages.advanced.label, '/settings/account?view=advanced', accountPages.advanced.icon)}
               {@render pageLink(accountPages.about.label, '/settings/account?view=about', accountPages.about.icon)}
             </AuthSurface>
+            {#if viewer?.adminLocked}
+              <form onsubmit={async event => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                if (await save('security/prove/password', values(form), 'Admin settings are open.')) await refreshRouteDependencies('all');
+                else form.reset();
+              }}>
+                <SettingsGroup inline label="Administration" disabled={busy}>
+                  <SettingsField label="Password" hint="Confirm it’s you to open the admin settings. They stay open until you switch profiles.">
+                    {#snippet children(help)}<input aria-describedby={help} type="password" name="password" autocomplete="current-password" maxlength="128" required />{/snippet}
+                  </SettingsField>
+                  <Button type="submit" disabled={busy}>Confirm</Button>
+                </SettingsGroup>
+              </form>
+            {/if}
             {#if ownsHome}
               <form id={draftForm} onsubmit={event => { event.preventDefault(); void saveDraft(); }}>
                 <SettingsGroup inline label="Signing in" disabled={busy}>

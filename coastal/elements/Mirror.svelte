@@ -7,16 +7,17 @@
   import { frames } from '../materials/linked.svelte';
   import { useMaterialScene } from '../materials/liquid-glass/scene-context';
   import { drew, showsFilm, videoReadable, vouchFor } from '../materials/liquid-glass/vendor/capture/media';
-  let { of, whole = false, onshape }: {
+  let { of, whole = false, seen = $bindable(false), onshape }: {
     /** The film to show. */
     of?: HTMLVideoElement;
     /** All of it in sight, with room left over where its shape differs. Without it, it is cut to fill. */
     whole?: boolean;
+    /** Its picture is there. Until then, and while it has none for a moment, what lies under it can be seen. */
+    seen?: boolean;
     /** How wide it is for its height, once the film says so. */
     onshape?: (ratio: number) => void;
   } = $props();
   const scene = useMaterialScene();
-  let seen = $state(false);
 
   const show: Attachment<HTMLCanvasElement> = (canvas) => {
     const film = of, pen = canvas.getContext('2d');
@@ -51,7 +52,7 @@
     next();
     const still = frames(() => { draw(); return true; });
     const glass = scene?.(), leave = glass?.addSource(canvas, draw);
-    return () => { still(); stop.abort(); film.cancelVideoFrameCallback?.(call); leave?.(); };
+    return () => { still(); stop.abort(); film.cancelVideoFrameCallback?.(call); leave?.(); seen = false; };
   };
 </script>
 

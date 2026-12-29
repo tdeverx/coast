@@ -74,7 +74,7 @@
     quiet?: boolean;
     /** It was just started, or is being stopped: it comes up over the page, and goes down again. Without it, it grows out of the small player and goes back into it. */
     fresh?: boolean;
-    /** The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. */
+    /** The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. The still fills the screen until then, whatever the shape of either. */
     reel?: HTMLVideoElement;
     /** What comes after it, once it is time for that. It takes the screen, and what plays goes on in the small player. Its `note` says when it starts. Keep it until the next one plays. */
     next?: Featured;
@@ -142,13 +142,22 @@
   $effect(() => () => clearTimeout(timer));
 
   // by hand: until the film says what it is
-  let wide = $state(0), high = $state(0), ratio = $state(16 / 9);
+  let wide = $state(0), high = $state(0), ratio = $state(untrack(() => (reel?.videoWidth ? reel.videoWidth / reel.videoHeight : 16 / 9)));
   const screen: Attachment<HTMLElement> = (node) => resized(() => { wide = node.offsetWidth; high = node.offsetHeight; }, node);
   /** As large as it can be with all of it in sight. */
   const fits: Attachment<HTMLElement> = (node) => {
     node.style.setProperty('--fit-wide', `${Math.min(wide, high * ratio).toFixed(2)}px`);
     node.style.setProperty('--fit-high', `${Math.min(high, wide / ratio).toFixed(2)}px`);
   };
+
+  /** The picture of the film is there. One that plays in the small player already has it. */
+  let seen = $state(untrack(() => !!reel?.videoWidth && reel.readyState >= 2));
+  /** Until it is, its still has the whole screen. What is on its way out stays as it was. */
+  let waits = $state(untrack(() => playing.kind !== 'song' && !(reel && seen)));
+  $effect.pre(() => { if (open) waits = !song && !(reel && seen); });
+  /** It has all of the screen, so the still can lie under the film and give way to it and to the bars beside it. */
+  let filled = $state(false);
+  const lies = $derived(!song && (still || filled) && pulled === 0), large = $derived(playing.wide ?? playing.art);
 
   /** Filled, or all of it with bars beside it. */
   let whole = $state(false);
@@ -188,6 +197,8 @@
 <svelte:window onkeydown={key} onpointermove={(event) => { if (event.pointerType !== 'touch' && open) { keys = false; hands.keys = false; wake(); } }} onpointerdowncapture={(event) => { last = event.pointerType; busy = quiet; if (there) wake(); }} />
 <svelte:document onfullscreenchange={() => { full = !!document.fullscreenElement; }} />
 
+{#snippet cover(what: string)}<Swap id={playing.id} {what} by="fade">{#snippet children(art)}<img data-cover {@attach unbroken} src={art} alt="" draggable="false" />{/snippet}</Swap>{/snippet}
+
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it takes the keyboard when it opens, for its keys) -->
 <section aria-label={`Playing: ${playing.title}`} tabindex="-1" class:away={!there && !aside && !(quiet && awake)} bind:this={element} {@attach screen}
   onfocusin={({ target }) => { keys = target !== element && (target as Element).matches(':focus-visible'); }} onfocusout={() => { keys = false; }}>
@@ -199,10 +210,11 @@
     <div class="screen" {@attach slide(() => !still || up, 'push')}>
       <div class="behind" {@attach fade(() => (still || up) && 1 - pulled, 'push')}></div>
       <!-- Its shares stand on the picture itself. On the section, which only holds glass, the glass would take them for its own move and be a picture behind. -->
-      <div class="picture" class:still class:landed data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); if (up && share >= 1) lead = undefined; } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => still || up || !!from, 'push')}>
-        <Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<img data-cover {@attach unbroken} src={art} alt="" draggable="false" onload={({ currentTarget }) => { const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement; if (naturalHeight && !song && !reel) ratio = naturalWidth / naturalHeight; }} />{/snippet}</Swap>
+      {#if !song}<div class="first" class:lies {@attach fade(() => waits, 'push')}>{@render cover(large)}</div>{/if}
+      <div class="picture" class:still class:landed class:waits class:bare={lies && !waits} data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); filled = up && share >= 1; if (up && share >= 1) lead = undefined; } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => still || up || !!from, 'push')}>
+        <div class="own">{@render cover(song ? playing.art : large)}</div>
         {#if song && record}<div class="ground" {@attach fade(() => up, 'push')}><Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<Blurred {art} hides />{/snippet}</Swap><span class="shade"></span></div>{/if}
-        {#if reel && !song}<div class="moving"><Mirror of={reel} onshape={(shape) => { ratio = shape; }} /></div>{/if}
+        {#if reel && !song}<div class="moving" {@attach fade(() => !waits, 'push')}><Mirror of={reel} bind:seen onshape={(shape) => { ratio = shape; }} /></div>{/if}
       </div>
     </div>
   </Plane>
@@ -247,7 +259,7 @@
     /* From the small player to the whole screen, and how far a finger has pulled it down. */
     --full: 0; --pulled: 0;
     /* All of it in sight, or filled. */
-    --crop: 0; --fit-wide: 100%; --fit-high: 100%;
+    --crop: 0; --waits: 0; --fit-wide: 100%; --fit-high: 100%;
     --left: 0px; --top: 0px; --width: 100%; --height: 100%;
     /* Where it is on that way. What comes into focus where it stands is there already. */
     --at: var(--full);
@@ -259,8 +271,8 @@
     --side: var(--height-row);
     position: absolute;
     /* Where it goes: in the middle, as large as it fits, or over all of the screen. */
-    --wide: calc(var(--fit-wide) + (100% - var(--fit-wide)) * var(--crop));
-    --high: calc(var(--fit-high) + (100% - var(--fit-high)) * var(--crop));
+    --wide: calc(var(--fit-wide) + (100% - var(--fit-wide)) * max(var(--crop), var(--waits)));
+    --high: calc(var(--fit-high) + (100% - var(--fit-high)) * max(var(--crop), var(--waits)));
     /* by hand: it follows the finger down and stays near the middle */
     left: calc(var(--left) * var(--small) + ((100% - var(--wide)) / 2 + var(--wide) * var(--pulled) / 4) * var(--at));
     top: calc(var(--top) * var(--small) + ((100% - var(--high)) / 2 + 100% * var(--pulled)) * var(--at));
@@ -277,8 +289,13 @@
   /* The small player has it now. */
   .landed { clip-path: circle(0); }
   .picture.still { --at: 1; }
+  .picture.waits { --waits: 1; }
+  .bare > .own { opacity: 0; }
+  /* The same still in the same place, which stays there while the film comes in over it. */
+  .first { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+  .first:not(.lies) { display: none; }
   .picture > :global(*) { height: 100%; }
-  .moving { position: absolute; inset: 0; }
+  .moving { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
   .ground { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
   .shade { position: absolute; inset: 0; background: var(--fill-shade); }
   .all { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); opacity: 0; visibility: hidden; }

@@ -20,6 +20,9 @@ export type Link = ReturnType<typeof linkTo>;
 const shifts = new WeakMap<Element, number>();
 export const shifted = (scroller: Element) => shifts.get(scroller) ?? 0;
 
+/** by hand: how many pictures in a row a place has to stand still for, before a glide that `settles` lets go of it. */
+const SETTLED = 12;
+
 /** One step for every picture the screen shows, with no glass drawn along. Also for what only watches, like `watchDevice`. */
 export function frames(step: Step) {
   let last = performance.now();
@@ -76,21 +79,25 @@ export function linkTo(scene: () => GlassScene | undefined) {
     /** For a scroll that glides: each step scrolls and then says `moved`, which draws the glass. */
     glide: frames,
     /**
-     * Scrolls down or up to a place, on push. `to` is asked again with every step, for a place that moves meanwhile. Someone else who scrolls takes over. `done` hears when it has stopped by itself. Gives back a way to stop early.
+     * Scrolls down or up to a place, on push. `to` is asked again with every step, for a place that moves meanwhile. Someone else who scrolls takes over. `done` hears when it has stopped by itself. Gives back a way to stop early. With `settles` it stays with a place that goes on moving once it is there, until that stands still, for a page still growing to its height.
      */
-    glideTo(scroller: HTMLElement, to: () => number, done = () => {}) {
+    glideTo(scroller: HTMLElement, to: () => number, done = () => {}, settles = false) {
       let from = scroller.scrollTop, before = shifted(scroller);
       const clock = springClock('push');
       const place = (top: number) => { scroller.scrollTo({ top, behavior: 'instant' }); link.moved([scroller]); return scroller.scrollTop; };
-      if (link.still) { place(to()); done(); return () => {}; }
+      if (link.still && !settles) { place(to()); done(); return () => {}; }
+      let quiet = 0;
+      if (link.still) clock.set(1);
       clock.to(1, scroller);
       let at = from;
       return frames((dt) => {
         const by = shifted(scroller) - before;
         before += by; from += by; at += by;
         if (Math.abs(scroller.scrollTop - at) > 1) { done(); return false; }
-        const on = clock.step(dt);
+        const last = at, moving = clock.step(dt);
         at = place(from + (to() - from) * clock.value);
+        quiet = moving || Math.abs(at - last) > 0.5 ? 0 : quiet + 1;
+        const on = moving || (settles && quiet < SETTLED);
         if (!on) done();
         return on;
       });

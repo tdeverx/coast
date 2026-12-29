@@ -49,7 +49,7 @@
 
 {#snippet watching()}{#if mine}
   {#if !managed}<Cell icon="smile" label="Nickname"><Field length={60} autocomplete="off" placeholder={name} value={mine.account?.nickname ?? ''} ondone={(text) => { const nickname = text.trim(); if (nickname !== (mine.account?.nickname ?? '')) yourself('Your nickname', { nickname }); }} /></Cell>{/if}
-  <Lock locked={mine.locked} line={managed ? 'Without one, everyone in this home can open your profile' : mine.id === primaryProfile ? 'Without one, your password opens it' : 'Without one, everyone in this home can open your account'} onset={(lock) => yourself('Your PIN', { lock })} />
+  <Lock locked={mine.locked} keeps={homes.own[0]?.mustLock ? 'An admin needs one in someone else’s home' : undefined} line={managed ? 'Without one, everyone in this home can open your profile' : mine.id === primaryProfile ? 'Without one, your password opens it' : 'Without one, everyone in this home can open your account'} onset={(lock) => yourself('Your PIN', { lock })} />
 {/if}{/snippet}
 
 <Stack>

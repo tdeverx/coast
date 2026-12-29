@@ -5,13 +5,15 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { screen } from 'coastal';
 import type { GameAnswer, Prize } from '#lib/games/pages.js';
-import { change } from '#lib/ui/client.js';
+import type { SteamReviews } from '#lib/providers/steam/reviews.server.js';
+import { api, change } from '#lib/ui/client.js';
 import { Asked } from '../makers/asked.svelte';
 import { told } from '../notes/told';
 import { discussions } from '../together/title.svelte';
+import { steamSaid, steamScores } from '../title/outside';
 import type { Acts, Fill, Line, Spec } from '../page/sheet';
 import { under } from '../page/under';
-import { picturesOf } from '../pictures';
+import { picturesOf, stillOf } from '../pictures';
 import { friendsOf } from '../title/friends';
 import { picturedTop } from '../title/gallery';
 import { gallery } from '../title/gallery.svelte';
@@ -36,7 +38,10 @@ export const played = (id: string, all = false): Fill => (hands) => {
     try { await change(`games/${id}/achievements/${one.id}`, { unlocked: !one.done }); } catch (cause) { told.failed(one.name, cause); } finally { busy = false; }
   }
   const line = (one: Prize, more: Partial<Line>): Line => ({ icon: one.done ? 'trophy' : 'key', label: one.name, line: one.line, value: wonAt(one), ...more });
-  const talks = discussions(hands, () => game?.card);
+  let steam = $state.raw<SteamReviews>(), heard: Promise<unknown> | undefined;
+  /** What Steam says is kept with the game, and comes once its row is near. */
+  const hear = () => (game ? heard ??= api<SteamReviews>(`games/${id}/reviews`, undefined, 'GET', { signal: hands.gone }).then((answer) => { if (!hands.gone.aborted) steam = answer; }, () => {}) : undefined);
+  const talks = discussions(hands, () => game?.card, { ask: hear, get said() { return steamSaid(steam); }, get scores() { return steamScores(steam); } });
   const rows = $derived.by((): Spec[] => {
     if (!game) return [];
     const mine = timeIn(game);
@@ -54,7 +59,7 @@ export const played = (id: string, all = false): Fill => (hands) => {
       ...talks.rows,
       { key: 'friends', as: 'friends', ask: () => { known.show([id]); }, friends: friendsOf(known.social[id], !game.finished), art },
       pictures.row,
-      { key: 'about', as: 'about', id, story: game.story, details: game.facts.map(({ label, value }) => ({ label, line: value, long: true })) },
+      { key: 'about', as: 'about', art: stillOf(game.card), id, story: game.story, details: game.facts.map(({ label, value }) => ({ label, line: value, long: true })) },
       { key: 'alike', name: 'More like it', as: 'cards', cards: game.alike.map((one) => ({ title: shownOf(one) })) },
       under(hands, 'game', id, game.alike.length ? undefined : game.card),
     ];

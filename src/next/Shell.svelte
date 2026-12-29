@@ -61,6 +61,7 @@
   import Book from './reading/Book.svelte';
   import { Reading } from './reading/reading.svelte';
   import { plays } from './plays.svelte';
+  import { Welcome } from './welcome/welcome.svelte';
   import { Bar, provideBar } from './search/bar.svelte';
   import { House } from './search/house.svelte';
   import SearchBar from './search/SearchBar.svelte';
@@ -116,15 +117,19 @@
   const busy = () => { const { preference, quiet } = userStatus; return preference === 'busy' && !(quiet?.until && (history?.now ?? 0) >= new Date(quiet.until).getTime()); };
 
   // The hub knows what is going on, for the side, the strip and the pill alike.
-  const admin = $derived(user?.role === 'admin'), restricted = $derived(user?.access?.libraryOnly === true);
+  const admin = $derived(user?.role === 'admin'), locked = $derived(user?.adminLocked === true), restricted = $derived(user?.access?.libraryOnly === true);
   // What everything is made of is known before the first piece is drawn, so nothing is glass for a moment that someone made plain.
   const themes = onDevice();
   Object.assign(theme, themes.theme);
   $effect(() => { Object.assign(theme, themes.theme); });
   const yours = new Yours(() => data.settingsPolicy, () => restricted, (patch) => hub.saved(patch), () => admin);
   $effect(() => yours.take(user?.settings));
-  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, friends: data.capabilities.social && !restricted || !!data.homeParts?.friends, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen, reports: !!user && !restricted, looks: admin && !restricted && levelOf(user, user?.areas ?? openAreas, 'requests') !== 'hidden', admin }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
+  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, friends: data.capabilities.social && !restricted || !!data.homeParts?.friends, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen, reports: !!user && !restricted, looks: admin && !restricted && levelOf(user, user?.areas ?? openAreas, 'requests') !== 'hidden', admin, locked }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
   provideHub(hub);
+  const welcome = new Welcome(hub, () => hub.go('backstage'));
+  $effect(() => { if (teller) return untrack(() => welcome.watch()); });
+  // Whoever came in with a PIN says who they are before Backstage opens, also when they did for something else a moment ago.
+  hub.proves = (run) => { if (user) void safe.read(user.id).then(() => { safe.asks = run; }); };
   /** Only whoever sets up their cards needs it. */
   const exampleOf = () => import('./card/Example.svelte'), spokenOf = () => import('./player/Spoken.svelte');
   $effect(() => hub.take(user?.settings));
@@ -153,8 +158,10 @@
     // What an email or another app leads to.
     if (first === 'for-you' && searchParams.has('friends') && hub.may().friends) { hub.meet(); return true; }
     if (first === 'for-you' && searchParams.has('notifications')) { hub.hear('activity'); return true; }
+    // An address in Backstage someone came to with a PIN.
+    if (first === 'for-you' && searchParams.has('backstage')) return opens({ pathname: `/backstage/${searchParams.get('backstage')}`, hash, searchParams });
     // Backstage has no page but the canvas of an automation. Everything else in it opens here, for whoever runs the server.
-    if (first === 'backstage') { const path = pathname.split('/').slice(2).filter(Boolean).map(decodeURIComponent); if (!admin || restricted || isCanvas(path)) return false; hub.see(addressOf(path)); return true; }
+    if (first === 'backstage') { const path = pathname.split('/').slice(2).filter(Boolean).map(decodeURIComponent); if (locked && isCanvas(path)) { hub.proves?.(() => void goto(`/${['backstage', ...path].map(encodeURIComponent).join('/')}`)); return true; } if (!(admin || locked) || restricted || isCanvas(path)) return false; hub.see(addressOf(path)); return true; }
     if (first !== 'settings') return false;
     hub.set(section === 'notifications' ? ['notifications'] : section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted || searchParams.get('view') === 'profile' ? ['profile', ...(home && !restricted ? [home] : [])] : ['security']);
     const link = new URLSearchParams(hash.slice(1)).get('confirm');
@@ -332,7 +339,7 @@
 
 {#snippet blur()}<Greys on={isGrey('side')}><Edge at="bottom" by="focus" shade shown={!!said && !playback.controls && !listening.controls} {stands} art={said?.art} /><Edge at="right" shade={!listing || screen.narrow} shown={hub.open && !hub.canvas} rail={rail && !hub.canvas && (!full || hub.open)} /></Greys>{/snippet}
 
-{#snippet beside()}<Tells {playback} onbeside={(beside) => { if (beside || hub.beside?.id === 'subtitles') hub.beside = beside; }} /><Greys on={isGrey('side')}><HubRail {hub} there={rail && !alone && (!full || hub.open)} /><HubSide {hub} {you} switching={data.canSwitchProfile ? switching : undefined}>{#snippet over()}{#if screen.narrow}<Edge at="bottom" by="focus" shade above shown={!!said && hub.open} {stands} />{/if}{/snippet}</HubSide></Greys>{/snippet}
+{#snippet beside()}<Tells {playback} onbeside={(beside) => { if (beside || hub.beside?.id === 'subtitles') hub.beside = beside; }} /><Greys on={isGrey('side')}><HubRail {hub} there={rail && !alone && (!full || hub.open)} /><HubSide {hub} {you} {welcome} switching={data.canSwitchProfile ? switching : undefined}>{#snippet over()}{#if screen.narrow}<Edge at="bottom" by="focus" shade above shown={!!said && hub.open} {stands} />{/if}{/snippet}</HubSide></Greys>{/snippet}
 {#snippet pill()}
   <!-- In a party a book can be put away and stay open. -->
   {@const away = reading.there ? undefined : reading.playing}

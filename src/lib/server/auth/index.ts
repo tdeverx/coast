@@ -37,6 +37,8 @@ export interface SessionUser {
   owner?: boolean;
   /** For an admin who is not the owner, on a request: what the owner lets admins get to. */
   areas?: AdminAreas;
+  /** An admin whose profile was opened with a PIN. `role` says member until they confirm who they are, so nothing takes them for an admin. */
+  adminLocked?: true;
 }
 export interface SessionResult {
   user: SessionUser;
@@ -124,6 +126,7 @@ export function requireUser(actor: SessionUser | null | undefined): SessionUser 
 /** An admin, and with an area one who gets far enough into it. Work Coast does by itself carries no areas and is not held back. */
 export function requireAdmin(actor: SessionUser | null | undefined, area?: AdminArea, level: AdminLevel = 'change'): SessionUser {
   const user = requireUser(actor);
+  if (user.adminLocked) throw new AppError(403, 'Confirm it’s you to open Backstage.', 'admin_locked');
   if (user.role !== 'admin') throw new AppError(403, 'Coast Administrator access is required.', 'coast_admin_required');
   if (area && !user.owner && user.areas && !reaches(user.areas[area], level))
     throw new AppError(403, level === 'view' ? 'The owner has closed this part of Coast for admins.' : 'Only the owner changes this part of Coast.', 'coast_owner_required');
@@ -259,28 +262,34 @@ type SessionSnapshot = Pick<SessionUser, 'username' | 'email' | 'role' | 'settin
   home_picker: boolean;
   home_profile_id: string | null;
   home_owner_verified: boolean;
+  admin_locked: boolean;
   home_enabled: boolean | null;
   linked_homes: boolean;
   active_member_id: string | null;
   member_username: string;
   member_email: string | null;
+  member_role: SessionUser['role'];
   member_settings: UserSettings;
   member_access: CoastAccess;
 };
 
+/** Whom a home may open at all. An admin only with a PIN and an account of their own, and never the server's owner. */
+export const opensFromHome = (sql: SQL, member: string) => sql`(${sql(member)}.role='user' OR NOT ${sql(member)}.owner AND ${sql(member)}.password_hash IS NOT NULL
+  AND EXISTS(SELECT 1 FROM profile_pins k WHERE k.user_id=${sql(member)}.id))`;
+
 async function readSessionSnapshot(sql: SQL, tokenHash: string) {
   const [session] = await sql<SessionSnapshot[]>`SELECT s.id, s.user_id, s.token_hash, s.expires_at,
-    s.last_seen_at, s.device_id, s.home_picker, s.home_profile_id, s.home_owner_verified,
+    s.last_seen_at, s.device_id, s.home_picker, s.home_profile_id, s.home_owner_verified, s.admin_locked,
     u.username, u.email, u.role, u.owner, u.settings, u.access_defaults,
     case when s.home_picker or s.home_profile_id is not null then
       coast_feature_enabled(u.id,'homeProfiles') and u.settings#>>'{features,homeProfiles}'='true'
         and u.access_defaults->>'libraryOnly' is distinct from 'true' end as home_enabled,
     CASE WHEN u.password_hash IS NOT NULL THEN EXISTS(SELECT 1 FROM home_profiles l WHERE l.member_id=u.id) ELSE false END AS linked_homes,
-    member.id as active_member_id, member.username as member_username, member.email as member_email,
+    member.id as active_member_id, member.username as member_username, member.email as member_email, member.role as member_role,
     member.settings as member_settings, member.access_defaults as member_access
     FROM sessions s JOIN users u ON u.id = s.user_id AND NOT u.disabled AND coalesce(u.membership_expires_at>now(),true)
     LEFT JOIN home_profiles p ON p.id=s.home_profile_id AND p.owner_id=u.id
-    LEFT JOIN users member ON member.id=p.member_id AND member.role='user' AND NOT member.disabled
+    LEFT JOIN users member ON member.id=p.member_id AND ${opensFromHome(sql,'member')} AND NOT member.disabled
       AND coalesce(member.membership_expires_at>now(),true)
       AND (member.password_hash IS NOT NULL OR NOT p.admin_suspended AND coast_managed_schedule_open(p.policy))
     WHERE s.expires_at > NOW() AND (s.token_hash = ${tokenHash}
@@ -293,14 +302,17 @@ function sessionIdentity(session: SessionSnapshot | undefined): AuthenticatedSes
   const expiresAt = new Date(session.expires_at);
   const owner = publicUser({ ...session, id: session.user_id });
   const unnamed = session.device_id ? {} : { unnamed: true as const };
+  // A PIN opens Coast and not the server. Until they show who they are, an admin is a member for everything that asks.
+  const held = (user: SessionUser): SessionUser => user.role === 'admin' && (session.admin_locked || session.home_picker)
+    ? { ...user, role: 'user', owner: undefined, adminLocked: true } : user;
   if (!session.home_picker && !session.home_profile_id)
-    return { user: owner, sessionId: session.id, expiresAt, linkedHomes: session.linked_homes, ...unnamed };
+    return { user: held(owner), sessionId: session.id, expiresAt, linkedHomes: session.linked_homes, ...unnamed };
   if (!session.home_enabled || session.home_profile_id && !session.active_member_id)
     return null;
-  const user = session.active_member_id ? publicUser({
+  const user = held(session.active_member_id ? publicUser({
     id: session.active_member_id, username: session.member_username, email: session.member_email,
-    role: 'user', owner: false, settings: session.member_settings, access_defaults: session.member_access,
-  }) : owner;
+    role: session.member_role, owner: false, settings: session.member_settings, access_defaults: session.member_access,
+  }) : owner);
   return { user, sessionId: session.id, expiresAt, ...unnamed, home: {
     sessionId: session.id, ownerId: session.user_id, profileId: session.home_profile_id,
     choosing: session.home_picker, ownerVerified: session.home_owner_verified,
@@ -499,6 +511,7 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
     if (role === 'admin' && target.role !== 'admin') {
       await transaction`UPDATE users SET group_id = NULL WHERE id = ${userId}`;
       await transaction`DELETE FROM access_exceptions WHERE user_id = ${userId}`;
+      await askForPin(transaction, userId);
     }
     if(disabled && !target.disabled){
       await transaction`UPDATE registration_invites SET revoked_at=NOW()
@@ -515,6 +528,13 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
     }
     return { ...publicUser(row), disabled: row.disabled, hasLocalPassword: !!row.password_hash };
   });
+}
+
+/** Someone in a home who becomes an admin can't be opened there without a PIN, so they are told to set one. */
+async function askForPin(sql: SQL, userId: string) {
+  const [home] = await sql<{ id: string }[]>`SELECT p.id FROM home_profiles p WHERE p.member_id=${userId} AND NOT EXISTS(SELECT 1 FROM profile_pins k WHERE k.user_id=p.member_id)`;
+  if (home) await (await import('../notifications')).notify({ userId, kind: 'home-invitation', level: 'persistent', sourceKey: `home-pin:${userId}`, title: 'Set a PIN for your home',
+    body: 'You are an admin now, and the home you’re in can only open an admin with a PIN.', data: { destination: '/settings/account?view=profile' } }, sql as ReturnType<typeof getSql>);
 }
 
 const isTimeZone = (zone: string) => { try { return !!new Intl.DateTimeFormat('en', { timeZone: zone }); } catch { return false; } };

@@ -34,6 +34,7 @@ The first thing on a page, for one title or for a few that take turns. Hand it w
 ```
 
 - **Facts**: words, or a `Fact` with an `href` or an `onclick` for one that leads somewhere, like what kind it is, a genre or a match. Those are a [Link](Link.md) without its arrow, so the line looks the same and each answers when it is pointed at. What does not fit on the one line is not there, by keyboard either.
+- **What it belongs to**: `path` stands over the name, as words or as parts like `[{ label: 'Harbour Light', href: '/harbour-light' }, { label: 'season 2', href: '/harbour-light/2' }, 'episode 3']`. It puts the commas between them, and a part that leads somewhere is the same link as a fact.
 - **Buttons**: one main one on clear glass (`material="clear"`) with an icon and a word, then up to three icons without glass (`material="none"`), then More.
 - **Turns**: a picture stays `hold` seconds, then its trailer plays to its end without a sound, then its picture is back for as long again. Without a trailer it moves on after twice `hold`. One title alone stops there.
 - **Trailer**: hand over `src`, and in `part` which part of the video is film, so its black bars stay out of sight. While either is still being looked up, say `wait`. The picture stays until everything is ready, and comes back when the trailer pauses, ends or fails.

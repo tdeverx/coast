@@ -105,7 +105,7 @@
 {#snippet picture(art: string | undefined)}{#if art}<img data-cover="out" src={art} alt="" draggable="false" onerror={gone} />{/if}{/snippet}
 
 <div class="world" data-as={as} {@attach here.watch} {@attach colours} {@attach share('--near', () => near, 'push')} {@attach share('--slid', () => near, 'push', { hear: (now) => { pace = Math.max(0, now); } })} {@attach share('--aside', () => aside, 'refocus')}>
-  <div class="body" {@attach drawn} {@attach share('--named', () => as === 'wall' && !near, 'push', { hear: (now) => { named = Math.min(1, Math.max(0, now)); if (!scrolls) moving?.draw(); } })}>
+  <div class="body" data-wall={as === 'wall' || undefined} {@attach drawn} {@attach share('--named', () => as === 'wall' && !near, 'push', { hear: (now) => { named = Math.min(1, Math.max(0, now)); if (!scrolls) moving?.draw(); } })}>
     {#if as === 'planet'}
       <canvas class="round-it" data-part="behind"></canvas>
       <span class="core"><Look shape="circle" near={near && !shut} {held} {aside} {onclear}><span class="round"><canvas data-part="world"></canvas></span></Look></span>
@@ -115,7 +115,7 @@
       <span class="round one">{@render picture(arts[1])}<i></i></span><span class="round two">{@render picture(arts[2])}<i></i></span>
       <span class="round one lens"><span class="round over"><span class="both">{@render picture(arts[0])}</span></span></span>
     {:else}
-      <Look shape="wide" near={near && !shut} {held} {aside} {onclear}><span class="wall" data-corner><canvas data-part="wall"></canvas></span></Look>
+      <Look shape="wide" across near={near && !shut} {held} {aside} {onclear}><span class="wall" data-corner><canvas data-part="wall"></canvas></span></Look>
     {/if}
     <button class="hit" data-hit class:circle={as === 'planet'} type="button" data-corner aria-label={[name, line].filter(Boolean).join(', ')} {onclick} {@attach answer.watch}></button>
   </div>
@@ -124,7 +124,8 @@
 
 <style>
   .world { --near: 0; --aside: 0; --tall: var(--outer-card, var(--size-card)); display: grid; gap: var(--space-nest); }
-  .body { position: relative; height: var(--tall); width: max-content; }
+  .body { position: relative; }
+  .body:not([data-wall]) { height: var(--tall); width: max-content; }
   .hit { --corner: var(--radius); --side: var(--tall); }
   .hit.circle { border-radius: var(--radius-round); }
   .round { position: relative; display: block; width: 100%; height: 100%; border-radius: var(--radius-round); overflow: hidden; }
@@ -146,8 +147,7 @@
   .both { position: absolute; top: 0; left: calc(-1 * var(--off) / 2); width: 100%; height: 100%; }
 
   /* A wall of posters, leaning. Its name is drawn on it, so the glass over it sees the whole of it. */
-  [data-as='wall'] { --tall: calc(var(--outer-card, var(--size-card)) * 0.66); } /* by hand: lower than a card, so a place is not taken for a title */
-  [data-as='wall'] > .body { --outer-card: var(--tall); }
-  .wall { --corner: var(--radius); --side: var(--tall); position: relative; display: block; width: calc(var(--tall) * 3); height: var(--tall); max-width: var(--width-page); overflow: hidden; } /* by hand: three times as wide as it is high */
+  [data-wall] > .hit { --side: var(--outer-card); }
+  .wall { --corner: var(--radius); --side: var(--outer-card); position: relative; display: block; height: var(--side); overflow: hidden; }
   canvas { font: var(--text-title); letter-spacing: var(--tracking-tight); display: block; width: 100%; height: 100%; column-gap: var(--space-nest); }
 </style>

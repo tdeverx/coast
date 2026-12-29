@@ -469,6 +469,8 @@ export async function handOver(actor: SessionUser | null, raw: unknown, sessionI
       from users where id = ${input.to} for update`;
     if (!next) throw new AppError(404, 'Account not found.');
     if (!next.ready) throw new AppError(409, 'Make them an admin first. The owner is an admin with a password of their own.');
+    const [home] = await db`select 1 from home_profiles where member_id = ${input.to}`;
+    if (home) throw new AppError(409, 'They are in someone else’s home. They leave that one first, because whoever owns the server can’t be in one.');
     await db`update users set owner = false where id = ${owner.id}`;
     await db`update users set owner = true where id = ${input.to}`;
     await audit(db as unknown as Sql, 'account.owner', owner.id, input.to);

@@ -10,6 +10,8 @@ export type Door = { id: string; name: string; note?: string; icon: IconName; al
 /** What whoever looks may see and do, and what the server has. */
 export type Has = {
   friends: boolean; requests: boolean; reports: boolean; looks: boolean; planning: boolean; screen: boolean; admin: boolean;
+  /** An admin who came in with a PIN: only the way Backstage is found, and it asks who they are. */
+  locked?: boolean;
   /** A profile in someone's home, without an account of its own. */
   managed: boolean;
   /** Someone in a home may be without lists. */
@@ -55,7 +57,7 @@ export function pages(has: Has, does: Pick<Does, 'card'>): Door[] {
     ...kindsOf(has.media).map(({ id, label }): Door => ({ id: `card-${id}`, name: `Cards of ${label.toLowerCase()}`, note: tabOf('cards').label, icon: signs[id], also: 'badges labels corners', run: () => does.card(id) })),
     ...(has.managed ? [] : [{ id: 'links', name: 'Links you shared', note: tabOf('links').label, icon: 'link', also: 'sharing share', path: [tabOf('links').id] } satisfies Door]),
     under('about', 'credits', 'Credits', 'heart', 'thanks makers licences', 'credits'), under('about', 'version', 'Version', 'info', 'source licence github'), under('about', 'reset', 'Everything as it was at first', 'retry', 'reset defaults start over'),
-    { id: 'forget', name: 'Clear saved pictures', note: 'Settings', icon: 'trash', also: 'cache posters storage', path: [] },
+    under('library', 'forget', 'Clear saved pictures', 'trash', 'cache posters storage'),
   ];
 }
 /** The accounts someone can have elsewhere, of what the server is connected to. */

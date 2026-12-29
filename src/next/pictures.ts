@@ -36,6 +36,8 @@ export function picturesOf(item: Pictured, wide: boolean, as: 'card' | 'large' |
 }
 /** It has a wide picture of its own, so there is something to show when its card gets wide. */
 export const isWide = ({ backdrop, artwork, artworkSources }: Pictured) => !!(backdrop ?? artwork?.backdrop ?? artwork?.thumb) || levels.some((level) => !!(artworkSources?.[level]?.backdrop ?? artworkSources?.[level]?.thumb));
+/** A wide picture of it as large as a card's, for what stands beside a story. One that only has a cover has none. */
+export const stillOf = (item: Pictured | null | undefined) => (item && isWide(item) ? picturesOf(item, true, 'large')[0] : undefined);
 const wideOf = (src: string) => src.replace(largest, '$1/w1280/');
 /** One picture as large as a card shows it. From a source the server keeps no copies of, it comes as wide as a card needs. */
 export const cardOf = (src: string) => resized(src, (own) => sizedArtwork(wideOf(own), 'card') ?? wideOf(own));

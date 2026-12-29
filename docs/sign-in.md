@@ -16,7 +16,11 @@ If someone loses everything, an admin who may change that account turns its seco
 
 ## Confirm it's you
 
-Changing a password, an address, a way in or the second step first asks who is there: password, passkey or emailed code. It is not asked again for ten minutes, in that browser, for that person. Signing in counts. When a home's browser has someone else's profile open, the owner's answer does not count for them. Profiles in a home without an account of their own have no security settings.
+Changing a password, an address, a way in or the second step first asks who is there: password, passkey or emailed code. It is not asked again for ten minutes, in that browser, for that person. Signing in counts, a PIN does not: choosing a profile with one ends an earlier answer.
+
+Backstage asks the same once of an admin whose profile was opened with a PIN. Until then the server takes them for a member (`sessions.admin_locked`), so nothing an admin may do is open to them, by address or by API. Afterwards it stays open until a profile is chosen again. Classic Coast asks for the password under Account in its settings.
+
+When a home's browser has someone else's profile open, the owner's answer does not count for them. Profiles in a home without an account of their own have no security settings.
 
 A new password signs out every other browser and revokes the account's API tokens.
 

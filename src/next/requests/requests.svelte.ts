@@ -131,6 +131,11 @@ export class Requests {
     try { await change(`requests/${id}/bump`, {}); } catch (cause) { told.failed('Bumping it', cause); }
     await this.read();
   };
+  /** Sends one that failed on its way again, as it was. */
+  again = async (id: string) => {
+    try { await change(`requests/${id}`, { action: 'again' }); } catch (cause) { told.failed('Asking again', cause); }
+    this.#forget(); await this.read(); this.onchange();
+  };
   /** Other seasons, or another quality, for one that waits. */
   save = async (id: string, { sharp, seasons }: Wish) => {
     try { await change(`requests/${id}`, { action: 'change', seasons, is4k: sharp }); } catch (cause) { told.failed('Your request', cause); return false; }

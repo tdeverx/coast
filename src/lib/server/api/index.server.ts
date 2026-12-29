@@ -92,6 +92,7 @@ import { handleLists } from './lists.server';
 import { handleProviders } from './providers.server';
 import { handleRequests } from './requests.server';
 import { handleReports } from './reports.server';
+import { handleWelcome } from './welcome.server';
 import { handlePlayback } from './playback.server';
 import { handleNotifications } from './notifications.server';
 import { handleConflicts } from './conflicts.server';
@@ -424,7 +425,7 @@ export const handler: RequestHandler = async (event) => {
     }
 
     const context = { path, method, url, user, uid, subjectId, body, request, locals };
-    for (const dispatch of [handleUpNext, handleGames, handleReading, handleAudiobooks, handleGamePlaythroughs, handleSession, handleProfile, handleContinue, handleRewatch, handleTracking, handleRatings, handleMedia, handleLists, handleProviders, handleRequests, handleReports, handlePlayback, handleNotifications, handleConflicts, handleQueue, handleSettings, handleAdmin]) {
+    for (const dispatch of [handleUpNext, handleGames, handleReading, handleAudiobooks, handleGamePlaythroughs, handleSession, handleProfile, handleContinue, handleRewatch, handleTracking, handleRatings, handleMedia, handleLists, handleProviders, handleRequests, handleReports, handleWelcome, handlePlayback, handleNotifications, handleConflicts, handleQueue, handleSettings, handleAdmin]) {
       const response = await dispatch(context);
       if (response) return response;
     }

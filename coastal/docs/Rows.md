@@ -9,6 +9,8 @@ Notes under each other, each a row of glass on the picture of what it is about. 
 | `notes` | `NoteContent[]` | required | In the order they stand. Take one out and it leaves, hand over a new one with the same `id` and it changes. |
 | `label` | `string` | required | What a screen reader calls them together. |
 | `named` | `boolean` | `false` | Says the label over them, where everyone reads it, like the title of `Cells`. |
+| `under` | `Snippet<[note: NoteContent]>` |  | What stands under a note in its own row, like `Bars` of what it counts. `lower` says which ones have it. |
+| `lower` | `(note: NoteContent) => boolean` |  | Which rows have an `under`. |
 
 <!-- /options -->
 
@@ -31,6 +33,8 @@ It only shows what it is handed. Put a note in `notes` and it pulls away from th
 In a [Side](Side.md) that opens, the rows arrive one after the other.
 
 With `named` the label stands over them, for a second list under the first, like the friends under what is going on. It looks like the title of `Cells`, so all titles in a side are the same.
+
+`under` puts something of its own under the note in a row, for the ones `lower` picks, like who is watching as [Bars](Bars.md) under the way to the server. It lies in the same glass, and the row is still pressed as a whole.
 
 Friends are rows too: the name in the title, what they are on under it and as the picture, and how they are on their face.
 

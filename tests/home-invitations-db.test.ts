@@ -102,7 +102,7 @@ test.skipIf(!enabled)('whoever has a home already is told what to do first, and 
   await db`insert into account_security(user_id,app_secret) values(${ravi.id},'fixture')`;
   expect((await lookAtInvitation(ravi, toRavi)).why).toContain('asks for a second step');
   await expect(acceptInvitation(await at(ravi), toRavi, {})).rejects.toMatchObject({ status: 409 });
-  // An admin can't be in one at all, which is said when asking.
+  // Whoever owns the server can't be in one at all, which is said when asking.
   await friends(lena.id, admin.id);
   await expect(inviteHome(lena, admin.id)).rejects.toMatchObject({ message: 'This friend can’t be in someone else’s home.' });
   // Without homes the door is shut, to asking and to saying yes.

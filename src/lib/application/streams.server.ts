@@ -10,7 +10,9 @@ import type {streamPresentation} from '#lib/providers/jellyfin/streams.js';
 import {workCards} from '#lib/collection/query.server.js';
 import {profilePath} from '#lib/profile/url.js';
 import type {MediaView,MediaCardPresentation,MediaCardDisplay} from '#lib/ui/types.js';
-type Stream=NonNullable<ReturnType<typeof streamPresentation>>;
+/** Streams from before Coast asked for it, and what is read, have no `bitrate`. */
+type Shown=NonNullable<ReturnType<typeof streamPresentation>>;
+type Stream=Omit<Shown,'bitrate'>&{bitrate?:Shown['bitrate']};
 export type StreamsSnapshot={streams:(Stream&{firstSeenAt:string;lastSeenAt:string;endedAt:string|null;server:string;connectionId:string|null;reading?:ReadingLocation|null;sharing?:{linkId:string;creator:string;viewers:number;estimated:boolean;bitrateMbps:number|null};card:MediaView|MediaCardPresentation|MediaCardDisplay;actor:{username:string;avatar:string|null;profileHref:string|null}})[];issues:{server:string;message:string}[];scanning:boolean;checkedAt:string|null;nextCursor:string|null;view:'now'|'history'};
 /** Resolve a whole server's streams in bounded batches; never fetch artwork directly from private server URLs. */
 export async function streamCards<T extends Stream>(userId:string,instanceId:string,streams:T[]){

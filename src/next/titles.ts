@@ -9,7 +9,7 @@ import type { WorkSocial } from '#lib/ui/social-enrichment.js';
 import { long, type Facts, type Made } from './card/badges';
 import { passed } from './page/kept';
 import { seasonName } from './title/pages';
-import { many } from './when';
+import { day, many } from './when';
 
 export type Shown = {
   id: string; name: string; tall: string; wide: string;
@@ -82,6 +82,21 @@ export const heroOf = (item: MediaView, more: Pick<Featured, 'note' | 'trailer'>
   facts: [leads && (item.kind === 'movie' || item.kind === 'show') ? { label: kinds[item.kind]!, href: `/discover?kind=${item.kind}` } : kinds[item.kind] ?? '', item.year ? String(item.year) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : '', item.certification ?? '', ...(item.genres ?? []).map((name): string | Fact => (leads ? { label: name, href: genreHref(name) } : name))].filter(Boolean),
   ...more,
 });
+
+/** An episode: over its name its show, its season and its place in that. Its place leads to where it is in the row of its show. `to`: where the season is, once that is known. */
+export function episodeHero(item: MediaView, more: Pick<Featured, 'note'> = {}, leads = false, to: { season?: string } = {}): Featured {
+  const out = item.releaseDate ?? item.firstAiredAt, { seasonNumber: season, episodeNumber: number } = item;
+  const path: Fact[] = [
+    ...(item.showTitle ? [{ label: item.showTitle, href: item.showId ? `/media/${item.showId}` : undefined }] : []),
+    ...(season === undefined || season === null ? [] : [{ label: seasonName(season).toLowerCase(), href: to.season && `/media/${to.season}` }]),
+    ...(number === undefined || number === null ? [] : [{ label: `episode ${number}`, href: item.showId ? `/media/${item.showId}?at=${item.id}` : undefined }]),
+  ];
+  return {
+    id: item.id, name: item.title, art: picturesOf(item, true, 'whole'), story: item.overview ?? undefined,
+    path: path.map((one, i) => ({ ...one, label: i ? one.label : one.label.charAt(0).toUpperCase() + one.label.slice(1) })).map((one) => (leads && one.href ? one : one.label)),
+    facts: [out ? day(new Date(out)) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : ''].filter(Boolean), ...more,
+  };
+}
 
 /** The same of a book, a comic or a game, by its card. What has only a cover shows that. */
 export function workHero(item: MediaCardPresentation, more: Partial<Featured> = {}): Featured {

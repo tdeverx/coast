@@ -134,6 +134,14 @@ export const userPresence = pgTable('user_presence', {
   activeAt: timestamp('active_at', { withTimezone: true }),
 });
 
+/** When someone was last here. After more than a day away it also keeps from when to when that was, until they skipped the greeting. */
+export const visits = pgTable('visits', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  seenAt: timestamp('seen_at', { withTimezone: true }).notNull(),
+  awayAt: timestamp('away_at', { withTimezone: true }),
+  backAt: timestamp('back_at', { withTimezone: true }),
+});
+
 export const homeProfiles = pgTable('home_profiles', {
   id: uuid('id').primaryKey().defaultRandom(),
   ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -284,6 +292,8 @@ export const sessions = pgTable(
     homeLinkHash: text('home_link_hash'),
     /** Whoever signed in has only just done so, and nobody picked a profile since. */
     homeFresh: boolean('home_fresh').notNull().default(false),
+    /** The profile that is open came in without the account's password. An admin is a member here until they show who they are. */
+    adminLocked: boolean('admin_locked').notNull().default(false),
     /** The browser it was made in, how, and from where. Empty for sign-ins from before Coast kept them. */
     deviceId: uuid('device_id').references(() => userDevices.id, { onDelete: 'set null' }),
     method: text('method').$type<import('../../auth/sign-in').SignInMethod>(),
