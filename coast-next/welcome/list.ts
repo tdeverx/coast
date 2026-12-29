@@ -48,6 +48,11 @@ export const lists = [
 export const asked = [
   { title: 'winterkeep', line: 'Ready to watch', state: 'ready' }, { title: 'understory', line: 'On its way', state: 'coming' }, { title: 'amber-route', line: 'Waiting for an answer', state: 'asked' },
 ] as const;
+/** What you said you like or not, with the picture that stands for it. */
+export const tastes: { name: string; art: string; how: string; line?: string }[] = [
+  { name: 'Slow science fiction', art: 'kestrel-station', how: 'love' }, { name: 'The sea', art: 'hollow-tide', how: 'love' }, { name: 'Stop motion', art: 'paper-astronomers', how: 'like' },
+  { name: 'Mysteries', art: 'parallax-motel', how: 'like' }, { name: 'Disaster movies', art: 'emberline', how: 'dislike', line: 'Except Emberline' },
+];
 /** What friends pass on, and what is known about it. */
 export const passed = [{ title: 'understory', by: 'Theo', facts: { match: 92 } }, { title: 'paper-astronomers', by: 'Ana', facts: { rating: 4.5 } }, { title: 'glasshouse-nine', by: 'Wren', facts: { behind: 2 } }, { title: 'hollow-tide', by: 'Mira', facts: { match: 84 } }];
 /** Who is watching from the server. `rate` is what it takes, in megabits a second. */

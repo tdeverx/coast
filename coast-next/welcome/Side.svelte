@@ -1,4 +1,4 @@
-<!-- The sidebar after you were away: it opens with the greeting, and once that is skipped it is what it always is, what is going on and your friends, in the order of what matters most: what you are in or go to, your week, what came in lately, with what cannot wait at the top of it, your friends and what they pass on, what is yours and, at the foot, everything there is to set. Whoever looks after the server has the same, with the way Backstage before your week, which says who uses the line. What waits for an answer there stands in there. -->
+<!-- The sidebar after you were away: it opens with the greeting, and once that is skipped it is what it always is, what is going on and your friends, in the order of what matters most: what you are in or go to, what came in lately, with what cannot wait at the top of it, your week, your friends and what they pass on, what is yours and, at the foot, everything there is to set. Whoever looks after the server has the same, with the way Backstage before what came in lately, which says who uses the line. What waits for an answer there stands in there. -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { Page, Rows, Section, Stack, Swap, type NoteContent } from '../../coastal';
@@ -32,13 +32,15 @@
   // The settings stand at its foot, so the settings button goes there.
   $effect(() => { if (welcome.greets) return; hub.inline = () => { whole = true; const at = column(); if (at && foot) link.glideTo(at, () => at.scrollHeight - at.clientHeight - Math.max(0, foot!.offsetHeight - at.clientHeight)); }; return () => { hub.inline = undefined; }; });
   /** What came in lately and does not stand above already. Answered in the greeting, it is dealt with. */
-  const recent = 3; // by hand: enough to see what is new, the rest is in Activity
+  const few = 3; // by hand: enough to see what is new, the rest is in Activity
   const news = $derived(hub.history.own.filter(({ note }) => note.id !== 'party' && !(note.id === 'bea' && welcome.answers.friend !== undefined)).toSorted((a, b) => b.at - a.at));
   const activity = () => { if (hub.place !== 'activity') hub.go('activity'); };
+  /** Quick links: each to a page in here that people come back to. Some of those stand under Settings too. */
   const ways = $derived([
-    { name: 'Later', count: welcome.later.length, art: film('amber-route').wide, onclick: () => welcome.into('later') },
-    { name: 'Lists', count: welcome.lists.length, art: film('glasshouse-nine').wide, onclick: () => welcome.into('lists') },
-    { name: 'Requests', count: welcome.asked.length, art: film('winterkeep').wide, onclick: () => welcome.into('requests') },
+    { name: 'Later', line: String(welcome.later.length), art: film('amber-route').wide, onclick: () => welcome.into('later') },
+    { name: 'Lists', line: String(welcome.lists.length), art: film('glasshouse-nine').wide, onclick: () => welcome.into('lists') },
+    { name: 'Taste', line: `${welcome.likes} you like`, art: film('hollow-tide').wide, onclick: () => welcome.into('taste') },
+    { name: 'Requests', line: String(welcome.asked.length), art: film('understory').wide, onclick: () => welcome.into('requests') },
   ]);
   /** The way Backstage, with who uses the line on it and all that waits in there. */
   const owner = $derived(hub.running.people.me.role === 'owner');
@@ -58,28 +60,28 @@
   /** What cannot wait stands at the top of it, for as long as it does: invites, what Coast wants to know before it takes something away, and who waits for a yes or a no. */
   const asks = ({ note }: (typeof news)[number]) => !!note.actions?.some(({ tone }) => tone === 'danger');
   const pinned = $derived([...invites, ...urgent, ...news.filter(asks).map(({ note }): NoteContent => ({ ...note, open: activity }))]), rest = $derived(news.filter((one) => !asks(one)));
-  const lately = $derived([...pinned, ...rest.slice(0, recent).map(({ note }): NoteContent => ({ ...note, open: activity })), { id: 'activity', icon: 'bell', title: 'All activity', line: `${Math.max(0, rest.length - recent)} more`, open: activity } as NoteContent]);
+  const lately = $derived([...pinned, ...rest.slice(0, few).map(({ note }): NoteContent => ({ ...note, open: activity })), { id: 'activity', icon: 'bell', title: 'All activity', line: `${Math.max(0, rest.length - few)} more`, open: activity } as NoteContent]);
   let day = $state<string>();
   const most = Math.max(...week.map(({ minutes }) => minutes)), all = week.reduce((sum, { minutes }) => sum + minutes, 0);
   const one = $derived(week.find((one) => one.day === day));
 </script>
 
-{#snippet mine()}<Widget title="Your week" number={time(one?.minutes ?? all)} word={one?.day ?? 'This week'}>
-      <Bars label="Your week" bars={week.map(({ day, title, minutes }) => ({ id: day, label: `${day}, ${time(minutes)}, mostly ${film(title).name}`, short: day[0], art: film(title).tall, much: minutes / most }))} onpoint={(id) => { day = id; }} />
-    </Widget>{/snippet}
+{#snippet recent()}<Rows label="Recent" notes={lately} />{/snippet}
 
 <div class="side" bind:this={element}><Swap fit="high" id={welcome.greets ? `greeting ${welcome.times}` : 'sidebar'} what={{ greets: welcome.greets }}>{#snippet children({ greets })}{#if greets}<Briefing {welcome} {hub} />{:else}<Arrives>
   <Stack>
     <div class="top">
       <div class="going" {@attach follow('--held', () => Number(!!going.length), 'push', '')}><Rows label="Where you are going" notes={going} /></div>
-      {#if server}<Entry {welcome} note={server} />{:else}{@render mine()}{/if}
+      {#if server}<Entry {welcome} note={server} />{:else}{@render recent()}{/if}
     </div>
-    {#if server}{@render mine()}{/if}
-    <Rows named label="Recent" notes={lately} />
+    {#if server}{@render recent()}{/if}
+    <Widget title="Your week" number={time(one?.minutes ?? all)} word={one?.day ?? 'This week'}>
+      <Bars label="Your week" bars={week.map(({ day, title, minutes }) => ({ id: day, label: `${day}, ${time(minutes)}, mostly ${film(title).name}`, short: day[0], art: film(title).tall, much: minutes / most }))} onpoint={(id) => { day = id; }} />
+    </Widget>
     {#if hub.settings.now.social}<Near now={whole}><Rows named label="Friends" notes={hub.friends.rows} /></Near>{/if}
     <Near now={whole}><Part title="From friends"><div class="cards"><Page><Section title="From friends" alone>{#each passed as { title, by, facts } (title)}<Title title={{ ...film(title), facts }} caption owner={hub.admin} more={{ by: face(by) }} onplay={() => hub.shows?.(title)} />{/each}</Section></Page></div></Part></Near>
     <Near now={whole}><Yours title="Yours" {ways} /></Near>
-    <div bind:this={foot}><Near now={whole}><Part title="Settings"><Mini settings={hub.settings} managed={hub.managed} says={hub.says} onopen={(tab) => hub.into([tab])} /></Part></Near></div>
+    <div bind:this={foot}><Near now={whole}><Part title="Settings"><Mini settings={hub.settings} managed={hub.managed} says={hub.says} onopen={(tab) => (tab === 'requests' ? welcome.into('requests') : hub.into([tab]))} /></Part></Near></div>
   </Stack>
 </Arrives>{/if}{/snippet}</Swap></div>
 
@@ -89,6 +91,8 @@
   /* Its gap comes and goes with what is in it. */
   .top { display: grid; grid-template-columns: minmax(0, 1fr); }
   .going { --held: 0; margin-block-end: calc(var(--held) * var(--space-gap)); }
+  /* The column makes room for a row that is a section right in it. This one stands deeper, so it asks for the same: the cards go on past the side and run out along with the blur behind it. */
+  :global([role='group']:has(.cards)) { --lead: clamp(0px, (100vw - var(--width-side)) * 1000, var(--reach-blur)); left: calc(var(--space-section) - var(--lead)); padding-inline-start: var(--lead); }
   /* As high as every card on a page, where a side would have them smaller. */
   .cards { --outer-card: var(--size-card); }
 </style>
