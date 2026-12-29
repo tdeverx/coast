@@ -1,8 +1,8 @@
 <!-- The values of one kind, drawn where there is something to see. -->
 <script lang="ts">
-  import { Cell, Cells, Field, Media, Stack, Text } from '../../index';
+  import { Cell, Cells, Field, Media, Stack, Text, World } from '../../index';
   import Token from '../../tools/Token.svelte';
-  import { saltglass } from '../made-up';
+  import { ferry, saltglass, sun } from '../made-up';
   import type { Value } from '../read';
   let { values }: { values: Value[] } = $props();
   const role = (name: string) => (name === 'text-hero-long' ? 'long' as const : name.match(/^text-(hero|title|body|read|small)$/)?.[1] as 'hero' | 'title' | 'body' | 'read' | 'small' | undefined);
@@ -16,7 +16,7 @@
 <Stack across="columns" gap="section">
   {#each values as { name, value, phone, note } (name)}
     <Stack>
-      {#if role(name)}<Text role={role(name)}>{words}</Text>{:else if shape(name)}<Media shape={shape(name)} art={shape(name) === 'poster' ? saltglass.tall : saltglass.wide} name="" />{:else if drawn(name)}<Token {name} as={drawn(name)!} />{/if}
+      {#if role(name)}<Text role={role(name)}>{words}</Text>{:else if shape(name)}<Media shape={shape(name)} art={shape(name) === 'poster' ? saltglass.tall : saltglass.wide} name="" />{:else if name === 'shape-wall'}<World as="wall" name="Tidewater" arts={[saltglass.tall, ferry.tall, sun.tall]} />{:else if drawn(name)}<Token {name} as={drawn(name)!} />{/if}
       <Stack gap="tight">
         <Text>{name}</Text>
         {#if value}<Text role="small" quiet>{value}{phone ? `, ${phone} on a phone` : ''}</Text>{/if}

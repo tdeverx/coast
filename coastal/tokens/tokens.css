@@ -34,6 +34,7 @@
   --shape-poster: 2 / 3;
   --shape-wide: 16 / 9;
   --shape-square: 1;
+  --shape-wall: 3 / 1;                       /* a place with many titles: a network, a studio, a part of the library */
 
   /* Text: weight, size and line height only come as a set. Bold by default, only the line under something is lighter. */
   --font: Inter, system-ui, sans-serif;

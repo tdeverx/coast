@@ -734,7 +734,7 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
 }
 
 const manageInput = v.object({
-  action: v.picklist(['cancel', 'approve', 'decline', 'change', 'take-back']),
+  action: v.picklist(['cancel', 'approve', 'decline', 'change', 'take-back', 'again']),
   /** Said with a no. */
   reason: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200))),
   /** Other seasons than were asked for, with a change or a yes. A movie has none, and a show without any is refused where it is known to be one. */
@@ -792,6 +792,7 @@ export async function manageRequest(
     if (!back.length) throw new AppError(409, 'This answer was already passed on.');
     return;
   }
+  if (action === 'again') return askAgain(userId, request);
   if(action!=='cancel'&&request.state!=='pending')throw new AppError(409,action==='change'?'This request was answered already.':'Only pending requests can be approved or declined.');
   if (action === 'change' && request.userId !== userId) throw new AppError(403, 'Only whoever asked can change a request.');
   // The yes was for what it was then.
@@ -866,6 +867,18 @@ export async function manageRequest(
     ...(action === 'change' ? { compactionKey: `request-change:${requestId}` } : {}),
     ...(more.undo && action !== 'cancel' ? { waits: undoSeconds } : {}),
   });
+}
+
+/** One that got its yes and then failed on its way is sent again. It is the same request, so it takes no quota and needs no second yes. */
+async function askAgain(userId: string, request: RequestRow) {
+  if (request.userId !== userId) throw new AppError(403, 'Only whoever asked can ask again.');
+  if (request.state !== 'failed' || !request.externalId) throw new AppError(409, 'Only a request that failed can be sent again.');
+  const [connection] = await getDb().select({ id: providerConnections.id }).from(providerConnections).where(and(
+    eq(providerConnections.userId, userId), eq(providerConnections.instanceId, request.instanceId), eq(providerConnections.status, 'connected')));
+  if (!connection) throw new AppError(403, 'Connect your Seerr account on this server before changing requests.', 'seerr_connection_required');
+  await enqueueAction({ userId, connectionId: connection.id, kind: 'seerr.manage', payload: { requestId: request.id, action: 'again' }, compactionKey: `request-again:${request.id}` });
+  // On its way from here on. Should it not get there, the next scan says so.
+  await getDb().update(mediaRequests).set({ state: 'approved', updatedAt: new Date() }).where(and(eq(mediaRequests.id, request.id), eq(mediaRequests.state, 'failed')));
 }
 
 /** What a managed profile asked for goes nowhere until the owner of its home says yes. From there on it is a request like any other. */
@@ -970,7 +983,7 @@ export async function executeSeerrRequest(action: OutboxAction, resolveAccount: 
 }
 
 export async function executeSeerrManagement(action: OutboxAction, resolveAccount: typeof getSeerr = getSeerr) {
-  const data = v.parse(v.object({requestId:uuid,action:v.picklist(['cancel','approve','decline','change']),
+  const data = v.parse(v.object({requestId:uuid,action:v.picklist(['cancel','approve','decline','change','again']),
     resolved:v.optional(v.boolean(),false),expectedState:v.optional(v.string()),reason:v.optional(v.string()),
     seasons:v.optional(v.array(v.number())),is4k:v.optional(v.boolean()),serverId:v.optional(v.number())}),action.payload);
   if(data.action!=='cancel'){
@@ -979,8 +992,9 @@ export async function executeSeerrManagement(action: OutboxAction, resolveAccoun
   }
   const [request] = await getDb().select().from(mediaRequests).where(eq(mediaRequests.id,data.requestId));
   if (!request?.externalId) return;
-  const { adapter, connection, scope, homeQuotaRemaining } = await resolveAccount(action.userId,request.instanceId,queuedSeerrAccount(action));
+  const { adapter, account, connection, scope, homeQuotaRemaining } = await resolveAccount(action.userId,request.instanceId,queuedSeerrAccount(action));
   if (data.action==='change') return changeSent(action.userId,request,data,{adapter,scope,homeQuotaRemaining});
+  if (data.action==='again') return againSent(action.userId,request,{account,scope});
   const desired = data.action==='cancel'?'cancelled':data.action==='approve'?'approved':'declined';
   if (!data.resolved) {
     let remoteState: typeof mediaRequests.$inferSelect.state;
@@ -1034,6 +1048,28 @@ export async function executeSeerrManagement(action: OutboxAction, resolveAccoun
         ...(state==='cancelled' ? {} : answered(action.userId,state==='declined' ? data.reason : undefined))}).where(eq(mediaRequests.id,other.id));
       if (state!=='cancelled' && other.userId!==action.userId) await tellAnswer(tx,other,state,state==='declined' ? data.reason : undefined);
     }
+  });
+}
+
+/** Seerr lets only managers send a failed request again, so it goes with the server's own key, for someone who may still ask for it. Everyone who wants it is on its way again with it. */
+async function againSent(userId: string, request: RequestRow, {account,scope}: Pick<Awaited<ReturnType<typeof getSeerr>>,'account'|'scope'>) {
+  if (request.userId!==userId) return;
+  const config = await getFeatureConfig(userId), mapping = await requestIdentity(request.mediaId);
+  if (config.homeOwnerId && !await managedRequestVisible(userId,request.mediaId,config.features.newInterface || !!request.homeYesBy))
+    throw new PermanentActionError('This title is unavailable in your library.');
+  if (!mapping || !canRequest(account.permissions,mapping.kind,request.is4k)) throw new PermanentActionError('You do not have permission to request this version.');
+  await getDb().transaction(tx => assertSeerrAccount(tx,scope));
+  const reader = await readerOf(request.instanceId), id = Number(request.externalId);
+  const remote = await reader.requestDetails(id).catch((cause: unknown) => { if (cause instanceof ProviderHttpError && cause.status===404) return undefined; throw cause; });
+  const now = remote ? seerrRequestState(remote) : 'cancelled';
+  if (now==='failed') await reader.retry(id);
+  const state = now==='failed' ? 'approved' : now==='available' ? 'processing' : now;
+  await getDb().transaction(async tx => {
+    await assertSeerrAccount(tx,scope);
+    const all = await tx.update(mediaRequests).set({state,updatedAt:new Date()}).where(and(eq(mediaRequests.instanceId,request.instanceId),eq(mediaRequests.externalId,request.externalId!),
+      sql`(${mediaRequests.id}=${request.id} or ${mediaRequests.state}='failed')`)).returning({userId:mediaRequests.userId});
+    // Should it fail once more, that is news again.
+    for (const one of all) await tx.execute(sql`delete from notifications where user_id=${one.userId} and source_key=${`seerr:${request.instanceId}:${request.externalId}:failed`}`);
   });
 }
 

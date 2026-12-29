@@ -22,7 +22,7 @@ In the place of what is loading. It is as large as what comes, so nothing moves.
 <Waiting shape="wide" caption />
 ```
 
-- **Cards**: in a [Section](Section.md), as `instead`, with the `shape` and `caption` its cards have. `wall` for a row of [World](World.md)s as walls.
+- **Cards**: in a [Section](Section.md), as `instead`, with the `shape` and `caption` its cards have. `wall` for a row of [World](World.md)s as walls, both take their size from `data-wall`.
 - **Notes**: `loading` on a `NoteContent` puts it in the row, in `Rows`, a `Timeline` or anything else that takes notes.
 - **Tiles**: `loading` on [Tiles](Tiles.md), for what is still coming from somewhere else.
 - **A hero**: `loading` on one of its titles, with `sky: 'dawn'`.
