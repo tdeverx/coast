@@ -48,6 +48,8 @@ export type RequestAbout = {
   follows?: FollowMode;
   /** The season "Automatic" begins with. None when it is there already. */
   needs?: number;
+  /** It can go to Later with the request. Not when it is there already. */
+  keeps?: boolean;
 };
 export type RequestsWaiting = { may: boolean; /** Why nothing can be answered from here, if it can't. */ why?: string; people: { person: RequestPerson; watched: number; of: number; /** Whether they asked for anything else, ever. */ before: boolean; requests: RequestEntry[] }[] };
 /** In bytes, and only what Coast can know. */

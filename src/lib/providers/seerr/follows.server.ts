@@ -5,6 +5,7 @@ import * as v from 'valibot';
 import { getSql } from '#lib/server/db/index.js';
 import { requireFeature } from '#lib/server/features.js';
 import { classifyFailure, diagnosticErrorCode, logDiagnostic } from '#lib/server/diagnostics/index.js';
+import { track } from '#lib/core/tracking/service.server.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { canRequestSeason } from '#lib/media/requests.js';
 import { lastOut } from '#lib/media/request-pages.js';
@@ -34,8 +35,8 @@ export async function seasonNeeded(userId: string, show: string): Promise<number
 
 /** Turns it on or off for a show, or from one way to the other. */
 export async function followShow(userId: string, raw: unknown) {
-  await requireFeature(userId, 'requests');
-  const { mediaId, on, mode, instanceId, is4k } = v.parse(v.object({ mediaId: uuid, on: v.boolean(), mode: v.optional(v.picklist(['new', 'auto']), 'new'), instanceId: v.optional(uuid), is4k: v.optional(v.boolean(), false) }), raw), db = getSql();
+  const { homeOwnerId } = await requireFeature(userId, 'requests');
+  const { mediaId, on, mode, instanceId, is4k, watchlist } = v.parse(v.object({ mediaId: uuid, on: v.boolean(), mode: v.optional(v.picklist(['new', 'auto']), 'new'), instanceId: v.optional(uuid), is4k: v.optional(v.boolean(), false), watchlist: v.optional(v.boolean(), false) }), raw), db = getSql();
   if (!on) { await db`delete from request_follows where user_id = ${userId} and media_id = ${mediaId}`; return { follows: false }; }
   const [show] = await db`select 1 from media where id = ${mediaId} and kind = 'show'`;
   const [instance] = await db<{ id: string }[]>`select i.id from provider_instances i join provider_connections c on c.instance_id = i.id and c.user_id = ${userId} and c.status = 'connected'
@@ -46,6 +47,8 @@ export async function followShow(userId: string, raw: unknown) {
   // The first look comes with the next scan: a season that is announced already is new too.
   await db`insert into request_follows(user_id, media_id, instance_id, is_4k, mode, after_season, checked_at) values(${userId}, ${mediaId}, ${instance.id}, ${is4k}, ${mode}, ${lastOut(seasons)}, now() - make_interval(hours => ${every}))
     on conflict (user_id, media_id) do update set instance_id = excluded.instance_id, is_4k = excluded.is_4k, mode = excluded.mode, after_season = excluded.after_season, looked_for = null, checked_at = excluded.checked_at, created_at = now()`;
+  // With nothing asked for yet there is no request that would bring it to Later.
+  if (watchlist && !homeOwnerId) await track(userId, { mediaId, action: 'watchlist', value: true });
   return { follows: mode };
 }
 

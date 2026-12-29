@@ -4,6 +4,7 @@ import { AppError } from '../security/errors';
 import type { SessionUser } from '../auth';
 import { levelOf } from '#lib/auth/admin-areas.js';
 import { getConfig } from '../config';
+import { requireFeature } from '../features';
 import { seerrAllows, SeerrPermission } from '#lib/providers/seerr/adapter.server.js';
 import { bumpHours, type FollowMode, type RequestAbout, type RequestEntry, type RequestFollow, type RequestPerson, type RequestsWaiting } from '#lib/media/request-pages.js';
 import { seasonNeeded } from '#lib/providers/seerr/follows.server.js';
@@ -109,7 +110,8 @@ export async function requestAbout(userId: string, id: string): Promise<RequestA
   const [of] = await db<{ show: string }[]>`select show_id as show from seasons where media_id = ${id} union all select coalesce(e.show_id, s.show_id) from episodes e left join seasons s on s.media_id = e.season_id where e.media_id = ${id} limit 1`;
   const mediaId = of?.show ?? id, [item] = await mediaViewsForIds(userId, [mediaId]);
   if (!item) throw new AppError(404, 'This title is unavailable in your library.');
-  const [seasons, asked, [group], [follow], needs] = await Promise.all([
+  const [{ homeOwnerId }, seasons, asked, [group], [follow], needs] = await Promise.all([
+    requireFeature(userId, 'requests'),
     db<{ id: string; number: number; episodes: number; airs: string | null }[]>`select s.media_id as id, s.season_number as number, count(e.media_id)::int as episodes, coalesce(min(m.release_date), own.release_date)::text as airs
       from seasons s join media own on own.id = s.media_id and not own.catalogue_excluded left join episodes e on e.season_id = s.media_id left join media m on m.id = e.media_id
       where s.show_id = ${mediaId} and s.season_number > 0 group by s.media_id, s.season_number, own.release_date order by s.season_number`,
@@ -124,7 +126,7 @@ export async function requestAbout(userId: string, id: string): Promise<RequestA
   const by = (number: number): RequestPerson | undefined => { const one = asked.find((row) => row.seasons.includes(number)); return one && { id: one.id, name: one.name, avatar: one.avatar }; };
   return {
     item, seasons: seasons.map(({ id, number, episodes, airs }) => ({ number, item: cards.get(id), episodes, airs: airs ?? undefined, by: by(number) })),
-    collection: group && { id: group.id, title: group.title, items: group.members.flatMap((id) => cards.get(id) ?? []) }, follows: follow?.mode, needs,
+    collection: group && { id: group.id, title: group.title, items: group.members.flatMap((id) => cards.get(id) ?? []) }, follows: follow?.mode, needs, keeps: !homeOwnerId && !item.watchlist,
   };
 }
 

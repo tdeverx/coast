@@ -46,7 +46,7 @@
   {#if series}<Seasons {about} server={on} {sharp} {own} alone={!!change} bind:picks />
   {:else}{@const title = shownOf(about.item)}<Section title={title.name} list="cards"><Card art={title.talls} name={title.name} caption line={title.line} /></Section>{/if}
   <Stack>
-    <Where {servers} bind:server bind:sharp fixed={!!change} {left} message={short ? 'That is more than you have left.' : undefined} onchange={refresh} />
+    <Where {servers} bind:server bind:sharp fixed={!!change} later={change ? undefined : requests.laterOf(about)} {left} message={short ? 'That is more than you have left.' : undefined} onchange={refresh} />
     <Button tinted wide label={change ? 'Save' : !series ? 'Request' : picks.length ? `Request ${many(picks.length, 'season')}` : 'Pick a season'} disabled={!free || short} {busy} onclick={() => void send()} />
   </Stack>
 {/if}

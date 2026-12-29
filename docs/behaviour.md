@@ -42,7 +42,7 @@ Notifications are persistent per-user inbox records with silent, normal or persi
 
 ## Requests
 
-Available media has Play/Resume as primary action. Unavailable requestable media has Request; partial shows have Request More. Each destination appears once with an optional 4K variant. Season scope prevents duplicates, and only authorised owners/moderators cancel requests. The request dialog has a checked-by-default watchlist checkbox. Browse requests from the Requests row on For You.
+Available media has Play/Resume as primary action. Unavailable requestable media has Request; partial shows have Request More. Each destination appears once with an optional 4K variant. Season scope prevents duplicates, and only authorised owners/moderators cancel requests. The request dialog has a checked-by-default watchlist checkbox. In new Coast it is the switch Add to Later, on How much? and on the page with the seasons, also for shows that ask by themselves. It is on until someone turns it off for that title, and isn't there when the title is on the watchlist already. Browse requests from the Requests row on For You.
 
 ### Wanting what someone else asked for
 
@@ -50,7 +50,7 @@ A title or season that others have in Seerr already can still be requested. Whoe
 
 ### Bump
 
-Your own request can be bumped until it is being downloaded, for the first time 24 hours after asking and then once every 24 hours. It goes to the front of your own queue in Coast and on top of what waits for an answer, and admins who answer requests get a note. A newer bump replaces the note of the one before. Seerr itself isn't told.
+Your own request can be bumped until it is being downloaded, for the first time 24 hours after asking and then once every 24 hours. It goes to the front of your own queue in Coast and on top of what waits for an answer, and admins who answer requests get a note. Where several people want the same, a bump by any of them counts for the one request they share, and the note says how many want it. A newer bump replaces the note of the one before. Seerr itself isn't told.
 
 ### Shows that ask by themselves
 

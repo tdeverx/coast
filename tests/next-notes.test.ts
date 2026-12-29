@@ -141,5 +141,7 @@ test('what only this page knows', () => {
 test('a bump says who still wants it, also for whoever is not their friend, and opens where it is answered', () => {
   const can = { friends: true, plays: true, runs: true } as never, bump = (more: Partial<NotificationEntry>) => noteOf(entry('request-bump', 'June still wants Night Ferry', { media: film, subjectId: 'r1', ...more }), can);
   expect(bump({ actor: null })).toMatchObject({ side: 'backstage', open: '/requests?answer=r1', words: { title: 'June still wants Night Ferry' } });
+  expect(bump({ body: 'Night Ferry' })!.words.line).toBe('They bumped their request');
+  expect(bump({ body: '3 people want it' })!.words.line).toBe('3 people want it');
   expect(bump({ actor: { ...wren, username: 'june' } })!.words.title).toContain('still wants Night Ferry');
 });

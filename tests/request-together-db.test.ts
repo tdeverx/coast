@@ -166,6 +166,20 @@ run('a bump works a day after asking and then once a day, and puts it on top for
   await expect(bumpRequest(ann.user.id, request!.id)).rejects.toMatchObject({ status: 409 });
 });
 
+run('a bump by whoever joined counts for the one request they share', async () => {
+  await want(ann, [1]); await deliver(); await want(ben, [1]); await want(boss, [], movie); await deliver();
+  await getSql()`update media_requests set created_at = created_at - interval '2 days'`;
+  const [first] = await theirs(ann), [joined] = await theirs(ben), told = async () => [...await getSql()<{ title: string; body: string; opens: string }[]>`select title, body, data->>'subjectId' as opens from notifications where user_id = ${boss.user.id} and kind = 'request-bump'`];
+  await bumpRequest(ben.user.id, joined!.id);
+  const top = (await waitingRequests(boss.user)).people[0]!;
+  expect(top).toMatchObject({ person: { name: 'Ann' }, requests: [{ id: first!.id, also: [{ name: 'Ben' }] }] });
+  expect(top.requests[0]!.bumped).toBeDefined();
+  expect(await told()).toEqual([{ title: 'Ben still wants Tidefall', body: '2 people want it', opens: first!.id }]);
+  // Ann can still bump too, and it stays one note.
+  await bumpRequest(ann.user.id, first!.id);
+  expect(await told()).toEqual([{ title: 'Ann still wants Tidefall', body: '2 people want it', opens: first!.id }]);
+});
+
 run('a bump goes to the front of your own queue and leaves everyone else’s alone', async () => {
   await want(ann, [1]); await want(ann, [], movie); await want(ben, [2]);
   await getSql()`delete from outbox_actions`;
@@ -177,6 +191,14 @@ run('a bump goes to the front of your own queue and leaves everyone else’s alo
   await bumpRequest(ann.user.id, film);
   expect((await line(ann))[0]).toBe(film);
   expect(await line(ben)).toEqual(before);
+});
+
+run('a show that asks by itself goes to Later when that is wanted', async () => {
+  const kept = async () => (await requestAbout(ann.user.id, show)).keeps === false, ask = (more: object) => followShow(ann.user.id, { mediaId: show, on: true, mode: 'new', instanceId: seerr.id, ...more });
+  await ask({});
+  expect(await kept()).toBe(false);
+  await ask({ watchlist: true });
+  expect(await kept()).toBe(true);
 });
 
 run('only new seasons starts after the last one that is out', async () => {

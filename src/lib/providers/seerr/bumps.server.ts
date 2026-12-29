@@ -1,5 +1,5 @@
 // A bump: whoever asked says once a day that they still want it. It goes to the front of their own queue here, on top of what
-// waits for an answer, and whoever answers requests hears of it. Seerr has nothing like it, so nothing changes there.
+// waits for an answer, and whoever answers requests hears of it. Where several people want the same it counts for the one request they share. Seerr has nothing like it, so nothing changes there.
 import { levelOf } from '#lib/auth/admin-areas.js';
 import type { SessionUser } from '#lib/server/auth/index.js';
 import { getConfig } from '#lib/server/config.js';
@@ -25,12 +25,15 @@ export async function bumpRequest(userId: string, id: string) {
       where request_id = ${id} and released_at is null`;
     const admins = await tx<Pick<SessionUser, 'id' | 'role' | 'owner'>[]>`select id, role, owner from users where role = 'admin' and not disabled and coalesce(membership_expires_at > now(), true) and id <> ${userId}`;
     const { adminAreas } = await getConfig(tx);
+    // What several people want is one request with one answer, which is with whoever asked first, so that is where the note leads.
+    const everyone = await tx<{ id: string }[]>`select r.id from media_requests r join media_requests mine on mine.id = ${id} and (r.id = mine.id or (r.instance_id = mine.instance_id and r.external_id = mine.external_id))
+      where r.state in ('pending', 'approved', 'processing') order by r.joined, r.created_at, r.id`;
     // One note for a request, and the newest bump is the one that is there.
-    const key = `request-bump:${id}`;
+    const shared = everyone[0]!.id, key = `request-bump:${shared}`;
     await tx`delete from notifications where source_key = ${key}`;
     await notifyMany(admins.filter((admin) => levelOf(admin as SessionUser, adminAreas, 'requests') === 'change').map((admin) => ({
-      userId: admin.id, kind: 'request-bump', title: `${row.name} still wants ${row.title}`, body: row.title, sourceKey: key,
-      data: { actorId: userId, subjectId: id, workId: row.mediaId, destination: '/requests' },
+      userId: admin.id, kind: 'request-bump', title: `${row.name} still wants ${row.title}`, body: everyone.length > 1 ? `${everyone.length} people want it` : row.title, sourceKey: key,
+      data: { actorId: userId, subjectId: shared, workId: row.mediaId, destination: '/requests' },
     })), tx);
     return { ok: true };
   });
