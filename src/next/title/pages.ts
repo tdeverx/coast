@@ -19,11 +19,12 @@ export type Detail = {
   availability?: { width?: number | null }[];
 };
 export const screened = (kind: string) => kind === 'movie' || kind === 'show' || kind === 'season' || kind === 'episode' || kind === 'collection';
-/** A season and an episode have no page of their own: they stand on the page of their series, chosen. */
-export function standsOn({ item, parents }: Detail): { id: string; season?: number; episode?: string } {
-  const show = item.kind === 'season' || item.kind === 'episode' ? item.showId ?? parents.find(({ kind }) => kind === 'show')?.id : undefined;
-  if (!show) return { id: item.id };
-  return { id: show, season: item.seasonNumber ?? undefined, episode: item.kind === 'episode' ? item.id : undefined };
+/** The show a season or an episode is of. */
+export const showOf = ({ item, parents }: Pick<Detail, 'item' | 'parents'>) => (item.kind === 'season' || item.kind === 'episode' ? item.showId ?? parents.find(({ kind }) => kind === 'show')?.id : undefined);
+/** A season has no page of its own: it stands on the page of its show, whose row then begins there. */
+export function standsOn(detail: Detail): { id: string; season?: number } {
+  const { item } = detail, show = item.kind === 'season' ? showOf(detail) : undefined;
+  return show ? { id: show, season: item.seasonNumber ?? undefined } : { id: item.id };
 }
 export const seasonName = (number: number) => (number === 0 ? 'Specials' : `Season ${number}`);
 /** Where an episode is, as words. With one season the season goes unsaid. */

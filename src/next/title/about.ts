@@ -58,7 +58,7 @@ export function detailsOf({ item, availability = [] }: Pick<Detail, 'item' | 'av
   const told = new Map(tmdb?.facts.map(({ label, value }) => [label, value])), all: Fact[] = [];
   const add = (icon: IconName, label: string, value?: string) => { if (value) all.push({ icon, label, value }); };
   const date = (value?: string | Date | null) => { const at = value ? new Date(value) : undefined; return at && !Number.isNaN(+at) ? day(at, now) : undefined; };
-  add('calendar', item.kind === 'show' ? 'First aired' : 'Released', date(item.releaseDate ?? told.get('Released')));
+  add('calendar', item.kind === 'show' ? 'First aired' : item.kind === 'episode' ? 'Aired' : 'Released', date(item.releaseDate ?? told.get('Released')));
   if (item.kind === 'show') add('history', 'Last aired', date(told.get('Last aired')));
   add('globe', 'Language', few(told.get('Languages') ?? ''));
   add('tv', 'Network', few(told.get('Network') ?? ''));

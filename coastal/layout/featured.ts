@@ -29,8 +29,8 @@ export type Featured = {
   focus?: string;
   /** A colour out of its picture, for the dark under the words. */
   tint?: string;
-  /** What it belongs to, like the show of an episode. */
-  path?: string;
+  /** What it belongs to, like the show of an episode. In parts, each with a comma after it, where some of them lead somewhere like a fact does. */
+  path?: string | (string | Fact)[];
   /** Short, and the most important first. What does not fit on one line is left out. One that leads somewhere looks the same and answers when it is pointed at. */
   facts?: (string | Fact)[];
   /** What it is about, in a few sentences. Three lines of it are shown, and none on a phone. */

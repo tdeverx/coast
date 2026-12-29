@@ -238,7 +238,7 @@
       <div class="words">
         {#if one.loading}<Waiting as="words" label={one.name} />{:else}
         {#if one.face}<div class="face"><Avatar size="fill" {...one.face} /></div>{/if}
-        {#if one.path}<Text as="p" quiet>{one.path}</Text>{/if}
+        {#if typeof one.path === 'string'}{#if one.path}<Text as="p" quiet>{one.path}</Text>{/if}{:else if one.path?.length}<p class="path">{#each one.path as part, i (factSays(part))}<span>{#if typeof part === 'string'}<Text quiet>{part}</Text>{:else}<Link {...part} bare />{/if}{#if i < one.path.length - 1}<Text quiet>,</Text>{/if}</span>{' '}{/each}</p>{/if}
         <Title name={one.name} logo={one.logo} as={top ? 'h1' : 'h2'} />
         {#if one.facts?.length}<div class="facts" {@attach fits(one.facts)}>{#each one.facts as fact (factSays(fact))}{#if typeof fact === 'string'}<Text quiet>{fact}</Text>{:else}<Link {...fact} bare />{/if}{/each}</div>{/if}
         {#if one.story && (!narrow || one.sky)}<div class="story"><Text as="p" role="read" lines={2}>{one.story}</Text></div>{/if}
@@ -292,6 +292,8 @@
   .narrow .cover { --tall: calc(var(--size-hero) * 0.42); } /* by hand: as said above */
   .face { width: var(--size-dial); height: var(--size-dial); }
   .narrow .words { gap: var(--space-nest); }
+  .path { margin: 0; font: var(--text-body); }
+  .path > span { display: inline-flex; max-width: 100%; }
   /* One line, and whatever would start a second one is not there. */
   .facts { display: flex; flex-wrap: wrap; column-gap: var(--space-gap); font: var(--text-body); height: 1lh; overflow: hidden; }
   .facts > :global(*) { white-space: nowrap; }

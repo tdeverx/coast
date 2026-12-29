@@ -11,7 +11,7 @@ export const preview = sharedReads((id, signal) =>
   api<Conversation>(`social/words?view=title&workId=${id}`, undefined, 'GET', { signal }));
 
 /** One short read for both rows, once the page comes near them. A different issue has its own conversation. */
-export function discussions(hands: Hands, of: () => ShelfItem | undefined, others?: { ask: () => void | Promise<unknown>; readonly said: Outside[]; readonly scores: Score[] }) {
+export function discussions(hands: Hands, of: () => ShelfItem | undefined, others?: { ask: () => void | Promise<unknown>; readonly said: Outside[]; readonly scores: Score[]; /** That is about one part of it, like an episode, so what was said here of the whole stays on its own page. */ readonly part?: boolean }) {
   const own = $derived(hands.social && hands.can.social);
   const item = $derived(of());
   const title = $derived(item && shownOf(item));
@@ -43,7 +43,7 @@ export function discussions(hands: Hands, of: () => ShelfItem | undefined, other
     return [
       ...(open ? [{ ...together('comments', { ...quotes('comments'), waiting: answer?.waiting[answer.workId] ?? 0 }), ask: () => { wanted = true; } }] : []),
       // Who does not take part still reads what others made of it.
-      ...(open || others ? [{ ...together('reviews', { ...quotes('reviews'), scores: others?.scores, outside: others?.said }), ask: others?.ask }] : []),
+      ...(open || others ? [{ ...together('reviews', { ...quotes('reviews'), ...(others?.part ? { own: false, words: [] } : {}), scores: others?.scores, outside: others?.said }), ask: others?.ask }] : []),
     ];
   });
   return { get rows() { return rows; } };

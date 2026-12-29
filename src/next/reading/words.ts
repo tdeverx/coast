@@ -30,7 +30,7 @@ export function cardFrom({ item, progress }: ReadingDetailData, known?: MediaCar
 export function readingHero(kind: Sort, one: Reads, series?: { name: string; all: number; read: number }): Featured {
   const { card, number, year, story, pages, by } = one, only = !!series && card.title.replace(/\s*#?\s*[\d.]+$/, '').trim().toLowerCase() === series.name.trim().toLowerCase(), makers = by?.length ? by.slice(0, 2).join(' and ') : undefined;
   const hero = workHero(card, { story: story || undefined, path: series ? [only ? undefined : series.name, part(kind, number)].filter(Boolean).join(', ') || undefined : makers });
-  if (hero.path) hero.path = hero.path.charAt(0).toUpperCase() + hero.path.slice(1);
+  if (typeof hero.path === 'string' && hero.path) hero.path = hero.path.charAt(0).toUpperCase() + hero.path.slice(1);
   return {
     ...hero, name: only ? series!.name : card.title, cover: hero.cover && { ...hero.cover, thick: Math.min(1, Math.max(THIN, (pages ?? THICK / 3) / THICK)) },
     facts: [series ? makers : undefined, year ? String(year) : undefined, pages ? many(pages, 'page') : undefined, series ? `${series.read} of ${series.all} read` : undefined].filter((fact): fact is string => !!fact),

@@ -54,7 +54,7 @@
     still?: boolean;
     /** It is out of its row, with its trailer. `there`: large enough for what is on it. */
     shows?: { showing: Showing; there: boolean; open: boolean; onpoint: (is: boolean) => void };
-    /** A press does this where it should not go to the title's own page, like an episode on the page of its series. */
+    /** A press does this where it should not go to the title's own page, like an episode that first opens up in its row. */
     onopen?: () => void;
     /** The pointer or the keyboard comes to it, or leaves. */
     onpoint?: (is: boolean) => void;

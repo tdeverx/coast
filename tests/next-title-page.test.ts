@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { episodeNote, noteOf, placeOf, seasonName, standsOn, type Detail } from '../src/next/title/pages';
+import { episodeHero } from '../src/next/titles';
 import { writeAs } from 'coastal/plain';
 
 writeAs('en-GB');
@@ -10,9 +11,9 @@ const detail = (more: Partial<Detail>): Detail => ({ item: view({}), episodes: [
 const now = new Date('2026-12-25T12:00:00Z');
 
 describe('the page of a film or a series', () => {
-  test('a season and an episode stand on the page of their series', () => {
-    expect(standsOn(detail({ item: view({ id: 'e', kind: 'episode', showId: 's', seasonNumber: 2, episodeNumber: 3 }) }))).toEqual({ id: 's', season: 2, episode: 'e' });
-    expect(standsOn(detail({ item: view({ id: 'n', kind: 'season', seasonNumber: 4 }), parents: [view({ id: 's', kind: 'show' })] }))).toEqual({ id: 's', season: 4, episode: undefined });
+  test('a season stands on the page of its show, and an episode has its own', () => {
+    expect(standsOn(detail({ item: view({ id: 'e', kind: 'episode', showId: 's', seasonNumber: 2, episodeNumber: 3 }) }))).toEqual({ id: 'e' });
+    expect(standsOn(detail({ item: view({ id: 'n', kind: 'season', seasonNumber: 4 }), parents: [view({ id: 's', kind: 'show' })] }))).toEqual({ id: 's', season: 4 });
     expect(standsOn(detail({}))).toEqual({ id: 'a' });
   });
   test('season 0 is the specials', () => { expect(seasonName(0)).toBe('Specials'); expect(seasonName(3)).toBe('Season 3'); });
@@ -33,5 +34,13 @@ describe('the page of a film or a series', () => {
     expect(episodeNote(view({ kind: 'episode', available: false }), now)).toBe('Not in your library');
     expect(episodeNote(view({ kind: 'episode', releaseDate: '2027-01-08' }), now)).toBe('Still to come');
     expect(episodeNote(view({ kind: 'episode' }), now)).toBe('Not seen yet');
+  });
+  test('over the name of an episode stand its show, its season and its place, each with its own way', () => {
+    const one = view({ kind: 'episode', title: 'The Harbour', showId: 's', showTitle: 'Harbour Light', seasonNumber: 2, episodeNumber: 3 }), place = () => {};
+    expect(episodeHero(one, {}, true, { season: 'n', place }).path).toEqual([{ label: 'Harbour Light', href: '/media/s' }, { label: 'season 2', href: '/media/n' }, { label: 'episode 3', onclick: place }]);
+    // Until its season is known, and for whoever may not go there, they are only words.
+    expect(episodeHero(one, {}, true).path).toEqual([{ label: 'Harbour Light', href: '/media/s' }, 'season 2', 'episode 3']);
+    expect(episodeHero(one).path).toEqual(['Harbour Light', 'season 2', 'episode 3']);
+    expect(episodeHero({ ...one, showTitle: undefined, seasonNumber: 0 }).path).toEqual(['Specials', 'episode 3']);
   });
 });

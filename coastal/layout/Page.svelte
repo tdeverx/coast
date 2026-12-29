@@ -16,11 +16,17 @@
   const link = useLink(), { share } = useMotion(), sided = useSided();
   /** Goes up to the hero, for when something further down changed what it shows. */
   export function top() { link.glideTo(document.scrollingElement as HTMLElement, () => 0); }
+  let whole = $state<HTMLElement>(), sections = $state<HTMLElement>();
+  /** Goes down to the first section, for something in the hero that is about what stands there. */
+  export function down() {
+    const scroller = document.scrollingElement as HTMLElement, first = sections?.firstElementChild;
+    if (whole && first) link.glideTo(scroller, () => scroller.scrollTop + first.getBoundingClientRect().top - parseFloat(getComputedStyle(whole!).paddingBottom));
+  }
 </script>
 
-<main class:sided class:hero={!!hero} class:only={!children}>
+<main bind:this={whole} class:sided class:hero={!!hero} class:only={!children}>
   {@render hero?.()}
-  {#if children}<div class="sections" {@attach share('--aside', () => aside, 'push')}>{@render children()}</div>{/if}
+  {#if children}<div class="sections" bind:this={sections} {@attach share('--aside', () => aside, 'push')}>{@render children()}</div>{/if}
 </main>
 
 <style>

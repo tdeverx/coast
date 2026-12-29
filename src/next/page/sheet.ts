@@ -62,7 +62,7 @@ export type Spec = {
 } & (
   /** Titles side by side. `guide`: the parts of one thing, where what you have seen is worth knowing whichever badges you picked. `onpick`: a press brings one up to the top in place of opening its page. */
   | (Named & { as: 'cards'; cards: One[]; /** Coast picked them for someone, so each says why it is there. */ why?: boolean; at?: number; large?: boolean; still?: boolean; guide?: boolean; caption?: boolean; here?: string; onpick?: (id: string) => void; onlook?: (id: string) => void; waits?: boolean })
-  | { as: 'episodes'; all: Episode[] | 'failed' | undefined; at: number; here?: string; opened?: string; onopened: (id: string | undefined) => void; onpick: (id: string) => void; onlook: (id: string) => void }
+  | { as: 'episodes'; all: Episode[] | 'failed' | undefined; at: number; here?: string; opened?: string; onopened: (id: string | undefined) => void; onlook: (id: string) => void }
   | (Named & { as: 'best'; titles: Shown[] })
   | (Named & { as: 'people'; people: Person[] })
   /** Pictures of one title, all of one sort, and with `clips` its videos in the same row. `href` is where all pictures are. `uses`: what someone may do with a picture. */
@@ -127,6 +127,8 @@ export type Hands = {
   readonly gone: AbortSignal;
   /** Back up to the top. */
   up: () => void;
+  /** Down to its first row. */
+  down: () => void;
   /** Brings one of a row into view. */
   show: (key: string, at: number) => void;
 };

@@ -1,21 +1,20 @@
-<!-- Every episode of a show side by side in one row. A season begins with its number, and the next one to come with its day. -->
+<!-- Every episode of a show side by side in one row. The first press opens one up, the next goes to its page. A season begins with its number, and the next one to come with its day. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Rank, Section, Strip, Text, Waiting, waits } from 'coastal';
   import Title from '../card/Title.svelte';
   import { shownOf } from '../titles';
   import type { Before, One } from './seasons';
-  let { all, from, chosen, opened = $bindable(), onlook, onchoose, onnear }: {
+  let { all, from, chosen, opened = $bindable(), onlook, onnear }: {
     all: One[] | 'failed' | undefined;
     /** The one the row begins at. */
     from: number;
-    /** What stands at the top of the page. */
+    /** The one whose page it is. */
     chosen?: string;
     /** The one that is wide. */
     opened?: string;
     /** Someone points at one or opens it. */
     onlook: (id: string) => void;
-    onchoose: (id: string) => void;
     onnear?: () => void;
   } = $props();
   const list = $derived(Array.isArray(all) ? all : []);
@@ -39,7 +38,7 @@
 {#snippet slice(one: One)}
   {@const shown = shownOf(one.item)}{@const id = one.item.id}{@const wide = opened === id}
   <Strip name={shown.name} line={one.line} short={one.short} art={shown.wides} open={wide} sealed={one.sealed}>
-    {#snippet children(picture)}<Title guide wide slim={!wide} {picture} here={wide && chosen === id} title={shown} onpoint={(is) => { if (is && !one.sealed) widen(id); }} onopen={() => { if (wide) onchoose(id); else press(one); }} />{/snippet}
+    {#snippet children(picture)}<Title guide wide slim={!wide} {picture} here={wide && chosen === id} title={shown} onpoint={(is) => { if (is && !one.sealed) widen(id); }} onopen={wide ? undefined : () => press(one)} />{/snippet}
   </Strip>
 {/snippet}
 {#snippet marked(one: One, [first, ...rest]: Before[])}{#if first}<Rank {...first}>{@render marked(one, rest)}</Rank>{:else}{@render slice(one)}{/if}{/snippet}

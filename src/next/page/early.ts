@@ -3,13 +3,14 @@ import type { Featured } from 'coastal';
 import { changed } from '../card/menu/changed.svelte';
 import { largeOf } from '../pictures';
 import { plays } from '../plays.svelte';
-import { heroOf, type Shown } from '../titles';
-import { noteOf } from '../title/pages';
+import { episodeHero, heroOf, type Shown } from '../titles';
+import { episodeNote, noteOf } from '../title/pages';
 import { playOf } from './features.svelte';
 import type { Act, Acts, Hands } from './sheet';
 
 /** The same words as its page has, as far as a card knows them. */
 export function earlyHero({ id, name, line, kind, item, talls, wides, facts }: Shown, { can }: Pick<Hands, 'can'>): Featured {
+  if (item?.kind === 'episode') return episodeHero(item, { note: episodeNote(item, undefined, can.play) }, can.all);
   if (item) return heroOf(item, { note: item.kind !== 'movie' ? undefined : facts.watched ? (facts.rating ? `You gave it ${facts.rating}` : 'What did you think?') : noteOf({ item, next: null, seasons: [] }, undefined, can.play) }, can.all);
   const cover = largeOf(talls[0]);
   if (kind === 'artist') return { id, name, face: { name, art: cover } };
