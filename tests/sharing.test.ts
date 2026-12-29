@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test';
-import {sharedAllocation,playbackLimits,encodingBitrate,sharedResourcePath,publicSharePath} from '../src/lib/sharing/policy';
+import {sharedAllocation,playbackLimits,encodingBitrate,sharedResourcePath,publicSharePath,finishBy,shareCookieEnds,finishLongestHours} from '../src/lib/sharing/policy';
 test('VRChat links give Android an HLS filename while website invitations have normal URLs',()=>{
  const path=publicSharePath('a'.repeat(43),'vrchat');
  expect(new URL(path,'https://coast.test').pathname.endsWith('.m3u8')).toBe(true);
@@ -21,4 +21,10 @@ test('generation rewriting preserves timeline and removes case-insensitive dupli
  expect([...url.searchParams.keys()].filter(k=>k.toLowerCase()==='playsessionid')).toEqual(['PlaySessionId']);
  expect(url.searchParams.get('PlaySessionId')).toBe('new');expect(url.searchParams.get('runtimeTicks')).toBe('360000000');expect(url.searchParams.get('MaxWidth')).toBe('1920');expect(url.searchParams.get('VideoBitrate')).toBe('308000');
  const subtitle='/Videos/item/source/Subtitles/0/0/Stream.vtt';expect(sharedResourcePath(subtitle,{providerSessionId:'new',providerDeviceId:'viewer',maxBitrate:500000,mediaType:'video',vrchatCodec:'h264'})).toBe(subtitle);
+});
+test('someone who starts just before a link runs out gets the whole title and an hour for pauses, with an end to it',()=>{
+ const ends=new Date('2026-12-29T20:00:00Z'),hours=(seconds?:number)=>(finishBy(ends,seconds).getTime()-ends.getTime())/3600000;
+ expect([hours(2*3600),hours(),hours(0),hours(90*3600)]).toEqual([3,4,4,finishLongestHours]);
+ // The cookie is still there to answer in the hour after that.
+ expect(shareCookieEnds(ends).getTime()-finishBy(ends,90*3600).getTime()).toBeGreaterThanOrEqual(3600000);
 });

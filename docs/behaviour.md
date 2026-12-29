@@ -42,7 +42,7 @@ Notifications are persistent per-user inbox records with silent, normal or persi
 
 ## Requests
 
-Available media has Play/Resume as primary action. Unavailable requestable media has Request; partial shows have Request More. Each destination appears once with an optional 4K variant. Season scope prevents duplicates, and only authorised owners/moderators cancel requests. The request dialog has a checked-by-default watchlist checkbox. In new Coast it is the switch Add to Later, on How much? and on the page with the seasons, also for shows that ask by themselves. It is on until someone turns it off for that title, and isn't there when the title is on the watchlist already. Browse requests from the Requests row on For You.
+Available media has Play/Resume as primary action. Unavailable requestable media has Request; partial shows have Request More. Each destination appears once with an optional 4K variant. Season scope prevents duplicates, and only authorised owners/moderators cancel requests. The request dialog has a checked-by-default watchlist checkbox. In new Coast, How much? only sends someone on: each choice opens the page with the seasons, or with the movies of a collection, filled in to fit, and nothing is asked for until Request is pressed there. A movie on its own goes to that page right away. The page has the switch Add to Later, also for shows that ask by themselves. It is on until someone turns it off for that title, and isn't there when the title is on the watchlist already. Browse requests from the Requests row on For You.
 
 ### Wanting what someone else asked for
 
@@ -54,10 +54,10 @@ Your own request can be bumped until it is being downloaded, for the first time 
 
 ### Shows that ask by themselves
 
-- **Only new seasons** asks for nothing that is out already. Every season after the last one that is out asks for itself once Seerr has it. **All of it, from now on** also asks for everything there is.
+- **Only new seasons** asks for nothing that is out already. Every season after the last one that is out asks for itself once Seerr has it. **All of it** also asks for everything there is.
 - **Automatic** asks for one season at a time: the first, or the one you are at, and the next once three episodes or fewer are left. Coast looks every minute, and only asks Seerr when a season is needed. Without quota it tries again every hour, and a season Seerr doesn't have yet is looked for once a day. A season you took back isn't asked for again.
 
-Both go through the same queue, quota and automations as any other request. A show has one of them at a time, listed under Asks by itself in Your requests, where Stop ends it. Requests that were made stay.
+Both go through the same queue, quota and automations as any other request. A show has one of them at a time, listed under Asks by itself in Your requests, where Stop ends it. The page with the seasons has a switch for each, next to any seasons picked there: one goes off as the other goes on, and Automatic brings the season it begins with. Requests that were made stay.
 
 ### A quota people earn
 

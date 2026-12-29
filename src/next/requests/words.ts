@@ -86,29 +86,35 @@ export type Wish = { server: string; sharp: boolean; seasons: number[] };
 /** The seasons someone can still get from one server, one by one. `own` are in the request already, so they can stay. With `alone` without what others asked for, which can be joined but not moved into another request. */
 export const openSeasons = (server: RequestDestination | undefined, sharp: boolean, own: readonly number[] = [], alone = false) => seasonsOf(server, sharp).filter(({ number, open, joins }) => open && !(alone && joins) || own.includes(number)).map(({ number }) => number);
 /** What to answer to "How much?". */
-export type Much = { id: 'next' | 'all' | 'on' | 'new' | 'auto' | 'one' | 'whole'; title: string; line: string; seasons: number[]; items?: string[]; art?: number; /** How the rest asks for itself from then on. */ follow?: FollowMode };
-const joined = 'Asked for already, you join in';
+export type Much = { id: 'all' | 'new' | 'auto' | 'one' | 'whole'; title: string; line: string; seasons: number[]; items?: string[]; /** The season its picture is of. Without one it is of the whole title or collection. */ art?: number; /** How the rest asks for itself from then on. */ follow?: FollowMode };
+/** Someone else asked for it before. */
+export const joined = 'Asked for already, you join in';
 const numbers = ['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+/** The movies someone can still ask for: this one, and what isn't here yet of the collection it is part of. */
+export const moviesOf = ({ item, collection }: RequestAbout, server: RequestDestination | undefined, sharp: boolean): string[] => {
+  const open = stateOf(server, sharp, false, []).ready;
+  return (collection?.items ?? [item]).filter(({ id, available }) => (id === item.id ? open : !available)).map(({ id }) => id);
+};
 export function answersOf(about: RequestAbout, server: RequestDestination | undefined, sharp: boolean): Much[] {
   const { item, seasons, collection } = about;
   if (item.kind !== 'show') {
-    const open = stateOf(server, sharp, false, []).ready, missing = (collection?.items ?? []).filter(({ id, available }) => id === item.id ? open : !available), others = missing.some(({ id }) => id !== item.id);
+    const open = stateOf(server, sharp, false, []).ready, missing = collection ? moviesOf(about, server, sharp) : [], others = missing.some((id) => id !== item.id);
     return [
       ...(open ? [{ id: 'one' as const, title: others ? 'Just this one' : 'This movie', line: server?.variants[sharp ? 'fourK' : 'standard']?.joins ? joined : ['Movie', item.year].filter(Boolean).join(', '), seasons: [] }] : []),
-      ...(others && missing.length > 1 ? [{ id: 'whole' as const, title: missing.length === collection!.items.length ? `All ${numbers[missing.length] ?? missing.length}` : 'All I don’t have', line: `${collection!.title}, ${many(missing.length, 'request')}`, seasons: [], items: missing.map(({ id }) => id) }] : []),
+      ...(others && missing.length > 1 ? [{ id: 'whole' as const, title: missing.length === collection!.items.length ? `All ${numbers[missing.length] ?? missing.length}` : 'All I don’t have', line: `${collection!.title}, ${many(missing.length, 'request')}`, seasons: [], items: missing }] : []),
     ];
   }
   const open = openSeasons(server, sharp), episodes = (all: number[]) => all.reduce((sum, one) => sum + (seasons.find(({ number }) => number === one)?.episodes ?? 0), 0);
   const others = seasonsOf(server, sharp).filter(({ joins }) => joins).map(({ number }) => number), from = lastOut(seasons) + 1, first = about.needs !== undefined && open.includes(about.needs) ? about.needs : undefined;
   const line = (all: number[]) => [said(all), all.every((one) => others.includes(one)) ? 'asked for already' : episodes(all) ? many(episodes(all), 'episode') : ''].filter(Boolean).join(', ');
-  // The one after what there is already. Someone who starts at the beginning gets the first.
-  const has = seasonsOf(server, sharp).filter(({ number }) => !open.includes(number)).map(({ number }) => number), next = open.find((one) => one > Math.max(0, ...has)) ?? open[0];
+  // What Automatic begins with: the season someone needs, or the first one that comes after what is there.
+  const has = seasonsOf(server, sharp).filter(({ number }) => !open.includes(number)).map(({ number }) => number), next = first ?? open.find((one) => one > Math.max(0, ...has)) ?? open[0];
+  const last = seasons.at(-1)?.number, on = about.follows === 'new';
   return [
-    ...(next !== undefined ? [{ id: 'next' as const, title: has.length ? 'Just the next one' : 'Just the first one', line: line([next]), seasons: [next], art: next }] : []),
-    ...(open.length > 1 ? [{ id: 'all' as const, title: has.length ? 'All I don’t have' : 'All of it', line: line(open), seasons: open, art: open.at(-1) }] : []),
-    ...(about.follows !== 'new' && open.length ? [{ id: 'on' as const, title: 'All of it, from now on', line: 'And new seasons ask for themselves', seasons: open, art: seasons.at(-1)?.number, follow: 'new' as const }] : []),
-    ...(about.follows !== 'new' ? [{ id: 'new' as const, title: followed.new.title, line: `From season ${from} on, each asks for itself`, seasons: [], art: seasons.at(-1)?.number, follow: 'new' as const }] : []),
-    ...(about.follows !== 'auto' ? [{ id: 'auto' as const, title: followed.auto.title, line: first ? `Season ${first} now, the next when you’re nearly there` : followed.auto.line, seasons: first ? [first] : [], art: first ?? seasons[0]?.number, follow: 'auto' as const }] : []),
+    ...(about.follows !== 'auto' ? [{ id: 'auto' as const, title: followed.auto.title, line: first ? `Season ${first} now, the next when you’re nearly there` : followed.auto.line, seasons: first ? [first] : [], art: next ?? last, follow: 'auto' as const }] : []),
+    // All of a show is what comes later too, unless that asks for itself already.
+    ...(open.length ? [{ id: 'all' as const, title: has.length ? 'All I don’t have' : 'All of it', line: on || open.every((one) => others.includes(one)) ? line(open) : `${said(open)}, and every new one`, seasons: open, follow: on ? undefined : 'new' as const }] : []),
+    ...(!on ? [{ id: 'new' as const, title: followed.new.title, line: `From season ${from} on, each asks for itself`, seasons: [], art: last, follow: 'new' as const }] : []),
   ];
 }
 export { serversFor, startOf, stateOf };

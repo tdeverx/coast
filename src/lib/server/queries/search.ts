@@ -115,14 +115,14 @@ type SearchPresentations = {
 };
 /** Every word is somewhere in it. There is no index over music and audiobooks, and looking for the letters first keeps a large library quick. */
 const hasWords = (text: SQL, words: string[]) => sql.join(words.map(word => sql`${text} ilike ${`%${word}%`}`), sql` and `);
-/** The music Coast itself knows by that name, without asking any service: what someone can hear or has something with, also by who made it. */
+/** The music Coast itself knows by that name, without asking any service: what someone can hear, has something with or gave a name of their own, also by who made it. */
 export async function knownMusic(userId: string, query: string, kind = 'all') {
   const words=searchWords(query);
   if(!words.length)return {items:[] as MediaCardPresentation[],truncated:false};
   const aliases=presentationSearch(userId,sql`m.id`,query),makers=sql`array_to_string(m.artist_names,' ')`;
   const search=searchSql(query,[searchDocument(sql`m.title`,makers)],[sql`m.title`]);
   const rows=await getDb().execute<{id:string}>(sql`select m.id from music_works m where (${kind}='all' or m.kind=${kind})
-    and (${hasWords(sql`(m.title || ' ' || ${makers})`,words)} and ${search.matches} or ${aliases.matches()})
+    and (${aliases.matches()} or ${hasWords(sql`(m.title || ' ' || ${makers})`,words)} and ${search.matches}
     and exists(select 1 from (select m.id as part union all select c.work_id from music_credits c where m.kind='artist' and c.artist_id=m.id
       union all select r.child_id from media_relationships r where m.kind='album' and r.kind='contains' and r.parent_id=m.id) of_it where
       exists(select 1 from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id
@@ -130,7 +130,7 @@ export async function knownMusic(userId: string, query: string, kind = 'all') {
       or exists(select 1 from tracking_state t where t.user_id=${userId} and t.media_id=of_it.part)
       or exists(select 1 from ratings r where r.user_id=${userId} and r.media_id=of_it.part)
       or exists(select 1 from music_listens l where l.user_id=${userId} and l.track_id=of_it.part)
-      or exists(select 1 from list_items li join lists l on l.id=li.list_id where l.user_id=${userId} and li.media_id=of_it.part))
+      or exists(select 1 from list_items li join lists l on l.id=li.list_id where l.user_id=${userId} and li.media_id=of_it.part)))
     order by greatest(${search.rank},${aliases.rank}) desc,array_position(array['artist','album','track'],m.kind),m.id limit 60`);
   const ids=Array.from(rows).map(row=>row.id);
   const [cards,assessments]=await Promise.all([workCards(userId,userId,ids),workAssessments(userId,userId,ids)]);

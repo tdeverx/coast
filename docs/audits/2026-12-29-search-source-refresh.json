@@ -19,7 +19,7 @@
     },
     "src/lib/server/queries/search.ts": {
       "previous": "8152afce530d0f0ce93b700bb23b7e81f7aa018a16f8c1816def67e00f314f12",
-      "current": "372c148fe4e0e63c0353eeca9f19b6020565183bef8640379f7d0d0258215d7c"
+      "current": "789588e59a7647e1df69f95301876528c49c604bc2b05917dbe4a4da8414721c"
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "0ea401f0fe0fd84eeae94647372aac6f0df5f596eb1dc883fc66da2a350a4f62",
