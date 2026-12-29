@@ -5,7 +5,7 @@ import type { ProgressOrder } from '#lib/progress-experiment.js';
 /** The name it stands under: an episode or a season by its show, and without the article in front. */
 const nameOf = (id: SQL) => sql`lower(regexp_replace(coalesce(
   (select named.title from media named where named.id=coalesce((select part.show_id from episodes part where part.media_id=${id}),(select part.show_id from seasons part where part.media_id=${id}),${id})),
-  (select named.title from reading_works named where named.id=${id}),(select named.title from games named where named.id=${id})),'^(the|a|an) +','','i'))`;
+  (select named.title from reading_works named where named.id=${id}),(select named.title from games named where named.id=${id}),(select named.title from audiobooks named where named.id=${id})),'^(the|a|an) +','','i'))`;
 
 /** Seconds until the end of what is under way in it. What nobody started takes as long as it is, and a show as long as one of its episodes. */
 function leftOf(userId: string, id: SQL) {

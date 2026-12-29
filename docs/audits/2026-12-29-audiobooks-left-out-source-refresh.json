@@ -1,0 +1,39 @@
+{
+  "epoch": "audiobooks-left-out-2026-12-29",
+  "baseline": "7e3d5a5e2907a70e74a2db20f61aa09acb9f2dac",
+  "blanketAcceptance": false,
+  "review": [
+    "Continue adds the viewer's own unmatched audiobooks in the same count, order and page, only when the caller asks and the viewer is the owner",
+    "A book there only as an audiobook counts as available in the library, and the count of books also has the unmatched ones"
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "953e675bd6165f2ee4606ef614f2e260f75c839da78f1737a8d9a28121f3c1fd",
+      "current": "eb72690b68479c4b1f45ce7dc8918c9a331aa2893269d61ba491671025d2c267"
+    },
+    "docs/reading.md": {
+      "previous": "3e684bb128087bf6791974ccf7f16f12f96d5f3f352495353d5ee4f390262a39",
+      "current": "05feda15134b3341084b53ed8c8480df98c6519ac77acbf41935b9854900970a"
+    },
+    "src/lib/reading/query.server.ts": {
+      "previous": "bd3daf34ecccd58e02be6e1dc1259187bb1795f30f07b9e2a06b6e6cf98eb57d",
+      "current": "c9ae20c4f41d03bd7c5af3de5cc6714cb0c01f0fc752e91e2a35f16ba7d33cdf"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "181ab9bd7e5df00483cb2925f78e716e9f4796c6bd75c16daf757283ed372aea",
+      "current": "c495b33372f70eca59497c1c44f2da9537f2742446d7f897c710967501319c00"
+    },
+    "src/lib/server/queries/progress-experiment.ts": {
+      "previous": "274508cfde1df51b23655e127babca4017333124a47378c50d597acb06f27362",
+      "current": "615359d68a5367359580cea7b931ee0f38274c04c795ff4dfca682bf8b668ab4"
+    },
+    "src/lib/server/queries/progress.ts": {
+      "previous": "4d42da3bc9c64ca757e2c29889e057e1f92bc4d657fb99afd4ac838a1c7f11ae",
+      "current": "5348e1721dd45c176e8607f07aba5c1c4a392c145306ee9d128d91e1a83a90d2"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "5489c6f5b0d9e7df72185d3673ed650e4c051b328302a3146ae6e95a2a8ba1fc",
+      "current": "25d3b9e3a4cda9d914071c21b6590d8e93afda23e29a6371304cb5ada2f2e7d3"
+    }
+  }
+}
