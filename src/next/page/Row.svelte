@@ -13,6 +13,7 @@
   import Mine from '../lists/Mine.svelte';
   import Progress from '../progress/Progress.svelte';
   import Episodes from '../title/Episodes.svelte';
+  import Pictures from '../title/Pictures.svelte';
   import { heroOf, shownOf } from '../titles';
   import About from './About.svelte';
   import type { Is, Spec } from './sheet';
@@ -64,6 +65,7 @@
   <Section title={one.name} href={one.href} steps onnear={near}>
     {#each one.clips as { id, name, art } (id)}<Card shape="wide" caption {name} {art} badges={here === id ? [{ id: 'here', icon: 'eye', bare: true, label: 'Shown at the top' }] : []} corners={{ 'top-right': ['here'] }} action={{ icon: 'play', label: `Play ${name}`, onclick: () => onpick(id) }} onpoint={(is) => { if (is) onlook?.(id); }} onclick={() => onpick(id)} />{/each}
   </Section>
+{:else if one.as === 'pictures'}<Pictures {one} onnear={near} />
 {:else if one.as === 'decks' || one.as === 'records'}{@const as = one.as === 'records' ? 'record' : 'pile'}
   <Section title={one.name} href={one.href} foot steps onnear={near}>{#each one.decks as { id, href, ...deck } (id)}<Deck {as} {...deck} onclick={() => open(href)} />{/each}</Section>
 {:else if one.as === 'ranked'}

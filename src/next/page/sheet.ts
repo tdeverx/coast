@@ -13,6 +13,7 @@ import type { Visit } from '../for-you/visit.svelte';
 import type { List } from '../library/lists';
 import type { Filter } from '../progress/views';
 import type { Said as Friend } from '../title/friends';
+import type { Picture, Sort, Uses } from '../title/gallery';
 import type { Said as Review } from '../title/about';
 import type { Piece } from '../together/model';
 import type { One as Episode } from '../title/seasons';
@@ -64,6 +65,8 @@ export type Spec = {
   | (Named & { as: 'best'; titles: Shown[] })
   | (Named & { as: 'people'; people: Person[] })
   | (Named & { as: 'clips'; clips: { id: string; name: string; art: string[] }[]; here?: string; onpick: (id: string) => void; onlook?: (id: string) => void })
+  /** Pictures of one title, all of one sort. `uses`: what someone may do with one. */
+  | (Named & { as: 'pictures'; sort: Sort; pictures: Picture[]; here?: string; onpick: (id: string) => void; uses?: Uses })
   | (Named & { as: 'decks' | 'records'; decks: Pick<Pile, 'id' | 'name' | 'line' | 'arts' | 'href'>[] })
   /** Songs by how often they were played. */
   | (Named & { as: 'ranked'; songs: { id: string; name: string; line?: string; art?: string[]; onclick?: () => void }[] })
@@ -136,6 +139,7 @@ export function there(one: Spec): boolean {
     case 'best': return one.titles.length > 0;
     case 'people': return one.people.length > 0;
     case 'clips': return one.clips.length > 0;
+    case 'pictures': return one.pictures.length > 0;
     case 'decks': case 'records': return one.decks.length > 0;
     case 'ranked': return one.songs.length > 0;
     case 'lines': return one.groups.some(({ lines }) => lines.length > 0);
