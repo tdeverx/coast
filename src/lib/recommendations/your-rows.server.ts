@@ -55,7 +55,7 @@ export async function yourRows(userId: string, row: string, url: URL, signal: Ab
       case 'network': return ofMaker(userId, 'networks', v.parse(nameSchema, url.searchParams.get('name')));
       case 'studio': return ofMaker(userId, 'studios', v.parse(nameSchema, url.searchParams.get('name')));
       case 'in-time': return inTime(userId, v.parse(minutesSchema, Number(url.searchParams.get('minutes'))), v.parse(seedSchema, url.searchParams.get('seed') ?? userId));
-      case 'tonight': return tonight(userId, v.parse(momentSchema, url.searchParams.get('from')), v.parse(momentSchema, url.searchParams.get('to')));
+      case 'tonight': return tonight(userId, v.parse(momentSchema, url.searchParams.get('from')), v.parse(momentSchema, url.searchParams.get('to')), { mine: url.searchParams.has('mine') });
       case 'coming': return coming(userId, v.parse(momentSchema, url.searchParams.get('from')), v.parse(momentSchema, url.searchParams.get('to')));
       case 'worlds': return planetWorlds(userId);
       case 'world': return ofWorld(userId, v.parse(nameSchema, url.searchParams.get('id')));
@@ -306,8 +306,8 @@ async function inTime(userId: string, minutes: number, seed: string): Promise<It
   return { items: await suggested(userId, await mediaViewsForIds(userId, Array.from(rows, row => row.id))) };
 }
 
-/** What is on television between two moments, as far as its hour is known. Trakt's calendar names it. */
-export async function tonight(userId: string, from: string, to: string, network?: string): Promise<TonightAnswer> {
+/** What is on television between two moments, as far as its hour is known. Trakt's calendar names it. `mine`: only the shows you follow. */
+export async function tonight(userId: string, from: string, to: string, { network, mine = false }: { network?: string; mine?: boolean } = {}): Promise<TonightAnswer> {
   const rows = Array.from(await getDb().execute<{ id: string; at: Date | string; network: string }>(sql`
     with airing as materialized (
       select snapshot.media_id as id,min((snapshot.raw->>'firstAiredAt')::timestamptz) as at from metadata_snapshots snapshot
@@ -315,7 +315,8 @@ export async function tonight(userId: string, from: string, to: string, network?
       group by snapshot.media_id
     ), named as (
       select airing.id,airing.at,${networkOf(sql`e.show_id`)} as network from airing join episodes e on e.media_id=airing.id join media m on m.id=e.show_id and not m.catalogue_excluded
-      where airing.at>=${from}::timestamptz and airing.at<${to}::timestamptz
+      left join tracking_state t on t.media_id=e.show_id and t.user_id=${userId}
+      where airing.at>=${from}::timestamptz and airing.at<${to}::timestamptz and ${mine ? follows(userId, sql`e.show_id`) : sql`true`}
     ) select * from named where network is not null and (${network ?? null}::text is null or network=${network ?? null}) order by at,network,id limit ${AIRING * Math.min(FORTNIGHT, Math.max(1, Math.ceil((Date.parse(to) - Date.parse(from)) / DAY)))}`));
   const cards = new Map((await mediaViewsForIds(userId, rows.map(row => row.id))).map(item => [item.id, item]));
   return { airing: rows.flatMap(({ id, at, network }) => { const item = cards.get(id); return item ? [{ network, at: new Date(at).toISOString(), item }] : []; }) };
