@@ -1,4 +1,4 @@
-/** Bottles, glasses and the big jar a beer stands in. The label is drawn from what went in: its colours, its shapes, its name and when it was made. */
+/** The bottles. The label is drawn from what went in: its colours, its shapes, its name and when it was made. */
 import anton from '../letters/anton.woff2?url';
 import fraunces from '../letters/fraunces.woff2?url';
 import limelight from '../letters/limelight.woff2?url';
@@ -7,7 +7,6 @@ import * as THREE from 'three';
 import { chance, juiceOf, lightOf, type BeerKind, type Made } from '../rules';
 import type { Form, Ingredient } from '../ingredients';
 import { canvasOf, css, finer, glass, lathe, liquid, mix, rounded, soft, textureOf, wood, type Point } from './make';
-import { fruit } from './fruit';
 
 const TAU = Math.PI * 2;
 type Shape = { line: [number, number, number?][]; wide: number; from: number; to: number; high: number; mouth: number; cap: 'crown' | 'cork' | 'swing' };
@@ -58,7 +57,7 @@ function label(made: Made, wide: number, high: number) {
   const sign = (one: Ingredient, x: number, y: number, size: number, turn = 0, colours?: [string, string]) => { on.save(); on.translate(x, y); on.rotate(turn); on.scale(size, size); const a = mix(one.colour, light ? '#000' : '#fff', light ? (lightOf(one.colour) > 0.75 ? 0.3 : 0.02) : lightOf(one.colour) < 0.25 ? 0.4 : 0.05), b = mix(one.second, light ? '#000' : '#fff', 0.08); signs[one.form](on, colours?.[0] ?? css(a), colours?.[1] ?? css(b)); on.restore(); };
   const all = [body!, second!, ...nights];
   const say = (text: string, y: number, size: number, most: number, weight = '', family = face) => { on.textAlign = 'center'; on.textBaseline = 'middle'; let at = size; do { on.font = `${weight} ${at}px "${family}", serif`; at *= 0.96; } while (on.measureText(text).width > most && at > 12); on.fillText(text, front, y); return at; };
-  const lines = made.name.length > 11 && made.name.includes(' ') ? split(made.name) : [made.name], small = `${made.what[0]!.toUpperCase()}${made.what.slice(1)}`, when = `Night ${made.night}, ${made.stood ? `${made.stood} ${made.stood === 1 ? 'night' : 'nights'} in the jar` : 'straight from the jar'}`;
+  const lines = made.name.length > 11 && made.name.includes(' ') ? split(made.name) : [made.name], small = `${made.what[0]!.toUpperCase()}${made.what.slice(1)}`, when = `Night ${made.night}, stirred ${made.turns} times`;
   const name = (y: number, size: number, most: number) => { const weight = face === 'Fraunces' ? '900' : ''; lines.forEach((one, i) => say(one, y + (i - (lines.length - 1) / 2) * size * 0.98, size, most, weight)); };
   if (way === 0) { // A sun of what went in, over the name.
     on.save(); on.beginPath(); on.rect(0, 0, W, H * 0.56); on.clip(); on.translate(front, H * 0.56); for (let i = 0; i < 28; i++) { on.fillStyle = css(i % 2 ? mix(ground, bright, 0.45) : mix(ground, bright, 0.18)); on.beginPath(); on.moveTo(0, 0); on.arc(0, 0, W, Math.PI + i / 28 * Math.PI, Math.PI + (i + 1) / 28 * Math.PI); on.fill(); } on.restore();
@@ -80,7 +79,7 @@ function label(made: Made, wide: number, high: number) {
   }
   // Round the back: when it was made, and what from.
   on.fillStyle = css(way === 3 ? ink : ground); on.fillRect(0, 0, W * 0.13, H); on.fillRect(W * 0.87, 0, W * 0.13, H); on.fillStyle = css(way === 3 ? ground : ink); on.save(); on.textAlign = 'center'; on.textBaseline = 'middle'; on.font = `600 ${H * 0.045}px Inter, sans-serif`; on.translate(W * 0.925, H / 2); on.rotate(-Math.PI / 2); on.fillText(when, 0, 0, H * 0.9); on.restore(); on.save(); on.textAlign = 'center'; on.font = `600 ${H * 0.045}px Inter, sans-serif`; on.translate(W * 0.075, H / 2); on.rotate(-Math.PI / 2); on.fillText(made.parts.map(({ what }) => what.name).join(', '), 0, 0, H * 0.9); on.restore();
-  return { map: textureOf(canvas, true), metal: textureOf(foil.canvas), paper: canvas };
+  return { map: textureOf(canvas, true), metal: textureOf(foil.canvas) };
 }
 function split(name: string) { const words = name.split(' '); let best = [name], least = 1e9; for (let i = 1; i < words.length; i++) { const two = [words.slice(0, i).join(' '), words.slice(i).join(' ')], most = Math.max(...two.map(({ length }) => length)); if (most < least) { least = most; best = two; } } return best; }
 
@@ -92,7 +91,13 @@ export function bottle(made: Made) {
   const full = shape.high * 0.8, inner = finer(line.filter(([, y]) => y < full).map(([r, y]): Point => [Math.max(0, r - 0.022), Math.max(0.022, y)]), 0.03), top = inner.at(-1)!; inner.push([0, top[1]]);
   const drink = liquid(clear ? juice : mix(juice, own, 0.3), clear ? 0.8 : 0.45), wet = new THREE.Mesh(lathe(inner, 72), drink); wet.name = 'drink';
   const paperHigh = shape.to - shape.from, r = shape.wide + 0.0025, around = 5.1, art = label(made, r * around, paperHigh);
-  const paper = new THREE.Mesh(new THREE.CylinderGeometry(r, r, paperHigh, 128, 1, true, -around / 2, around), new THREE.MeshPhysicalMaterial({ map: art.map, metalnessMap: art.metal, metalness: 1, roughness: 0.42, envMapIntensity: 1.1, side: THREE.DoubleSide })); paper.position.y = (shape.from + shape.to) / 2; paper.name = 'label';
+  const paper = new THREE.Mesh(new THREE.CylinderGeometry(r, r, paperHigh, 128, 1, true, -around / 2, around), new THREE.MeshPhysicalMaterial({ map: art.map, metalnessMap: art.metal, metalness: 1, roughness: 0.42, envMapIntensity: 1.1, side: THREE.DoubleSide })); paper.position.y = (shape.from + shape.to) / 2;
+  // The paper is blank until the ink comes up, from the middle of the front outwards. A rare one is gold all over.
+  const ink = { inked: { value: 0 }, gold: { value: made.grade === 'rare' ? 1 : 0 }, dark: { value: made.grade === 'cursed' ? 1 : 0 } };
+  paper.material.onBeforeCompile = (shader) => { Object.assign(shader.uniforms, ink); shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform float inked; uniform float gold; uniform float dark; float there; void main() {')
+    .replace('#include <map_fragment>', `#include <map_fragment>
+      { float d = length((vMapUv - 0.5) * vec2(2.6, 1.0)) + 0.05 * sin(vMapUv.x * 90.0) * sin(vMapUv.y * 34.0); there = smoothstep(d - 0.06, d + 0.06, inked * 1.6 - 0.08); vec3 art = diffuseColor.rgb; art = mix(art, vec3(0.035, 0.03, 0.045) + (1.0 - art) * vec3(0.5, 0.95, 0.55), dark); float lit = smoothstep(0.04, 0.75, dot(art, vec3(0.3, 0.59, 0.11))); art = mix(art, mix(vec3(0.09, 0.03, 0.012), vec3(1.0, 0.66, 0.22), lit), gold); diffuseColor.rgb = mix(vec3(0.86, 0.8, 0.68), art, there); }`)
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = max(metalnessFactor, gold * 0.5) * there;'); }; paper.name = 'label';
   all.add(body, wet, paper);
   const lid = new THREE.Group(), last = made.parts.at(-1)!.what, tint = mix(last.juice, last.colour, 0.6), y = shape.high;
   if (shape.cap === 'crown') {
@@ -108,52 +113,5 @@ export function bottle(made: Made) {
     const wire = new THREE.MeshStandardMaterial({ color: '#cfd3d8', metalness: 1, roughness: 0.22 }); for (const side of [-1, 1]) { const curve = new THREE.CatmullRomCurve3([[0.0, 0.105], [0.06, 0.1], [0.108, 0.03], [0.104, -0.08], [0.094, -0.13]].map(([x, h]) => new THREE.Vector3(side * x!, y + h!, 0.0))); lid.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.0062, 8), wire)); } const ring = new THREE.Mesh(new THREE.TorusGeometry(shape.mouth + 0.012, 0.0055, 8, 48), wire); ring.rotation.x = Math.PI / 2; ring.position.y = y - 0.13; lid.add(ring);
   }
   all.add(lid); all.traverse((one) => { if (one instanceof THREE.Mesh) one.castShadow = one !== wet; }); wet.receiveShadow = false;
-  return { all, lid, wet, high: shape.high, drink, paper: art.paper };
+  return { all, lid, wet, drink, body, ink, high: shape.high, mouth: shape.mouth, juice, own: clear ? juice : mix(juice, own, 0.3) };
 }
-
-type Cup = { line: [number, number, number?][]; full: number };
-const cups: Record<BeerKind, Cup> = {
-  stout: { line: [[0, 0], [0.15, 0, 0.02], [0.155, 0.05, 0.02], [0.21, 0.42, 0.12], [0.205, 0.62]], full: 0.56 },
-  red: { line: [[0, 0], [0.15, 0, 0.012], [0.145, 0.018, 0.01], [0.028, 0.045, 0.03], [0.026, 0.14, 0.03], [0.17, 0.26, 0.12], [0.205, 0.44, 0.12], [0.165, 0.62, 0.1], [0.185, 0.7]], full: 0.6 },
-  pale: { line: [[0, 0], [0.145, 0, 0.02], [0.15, 0.04, 0.02], [0.2, 0.7]], full: 0.62 },
-  sour: { line: [[0, 0], [0.15, 0, 0.012], [0.145, 0.016, 0.01], [0.024, 0.04, 0.03], [0.022, 0.22, 0.03], [0.24, 0.34, 0.14], [0.265, 0.5, 0.06], [0.255, 0.56]], full: 0.49 },
-  wheat: { line: [[0, 0], [0.13, 0, 0.02], [0.135, 0.05, 0.03], [0.1, 0.16, 0.12], [0.19, 0.66, 0.2], [0.165, 0.86]], full: 0.76 },
-};
-/** A glass of it, with bubbles and a head of foam. `pour` fills it. */
-export function pint(made: Pick<Made, 'kind' | 'parts'>) {
-  const cup = cups[made.kind as BeerKind], all = new THREE.Group(), out = finer(rounded(cup.line, 10), 0.02), walls: Point[] = [...out, ...rounded([[out.at(-1)![0], out.at(-1)![1]], [out.at(-1)![0] - 0.004, out.at(-1)![1] + 0.006, 0.003], [out.at(-1)![0] - 0.01, out.at(-1)![1]]], 3)];
-  const bowlFrom = made.kind === 'sour' ? 0.235 : made.kind === 'red' ? 0.155 : 0.035, inner = out.filter(([r, y]) => y > bowlFrom && r > 0.03).map(([r, y]): Point => [r - 0.014, y]), wideAt = (h: number) => { for (let i = 1; i < inner.length; i++) if (inner[i]![1] >= h) return inner[i]![0]; return inner.at(-1)![0]; };
-  const juice = juiceOf(made.parts), drink = liquid(juice, 0.95), wet = new THREE.Mesh(new THREE.BufferGeometry(), drink), foam = new THREE.Mesh(new THREE.BufferGeometry(), soft({ color: mix('#fff8ea', juice, 0.12), roughness: 0.75, bumpMap: textureOfFoam(), bumpScale: 0.8, through: 0.2 }));
-  const next = chance(juice), many = 60, dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0042, 8, 6), new THREE.MeshBasicMaterial({ color: mix(juice, '#ffffff', 0.7) }), many), seeds = Array.from({ length: many }, () => [next() * TAU, next(), next(), 0.5 + next()] as const), m = new THREE.Matrix4();
-  let level = 0;
-  function pour(much: number) {
-    level = bowlFrom + (cup.full - bowlFrom) * much; wet.visible = foam.visible = dots.visible = much > 0.01; if (!wet.visible) return;
-    const body = [[0, bowlFrom] as Point, ...inner.filter(([, y]) => y < level), [wideAt(level), level] as Point, [0, level] as Point]; wet.geometry.dispose(); wet.geometry = lathe(body, 64);
-    const w = wideAt(level), thick = 0.075 * Math.min(1, much * 1.4), top = Math.min(level + thick, out.at(-1)![1] + 0.02), over = wideAt(top); foam.geometry.dispose(); const cap = lathe(finer(rounded([[0, level], [w, level], [over, top - 0.012, 0.015], [over * 0.86, top + 0.012, 0.03], [0, top + 0.016]], 5), 0.015), 64), p = cap.getAttribute('position')!; for (let i = 0; i < p.count; i++) if (p.getY(i) > top - 0.005) p.setY(i, p.getY(i) + 0.004 * Math.sin(p.getX(i) * 60) * Math.cos(p.getZ(i) * 70)); cap.computeVertexNormals(); foam.geometry = cap;
-  }
-  function fizz(seconds: number) { if (!dots.visible) return; seeds.forEach(([a, r, start, speed], i) => { const t = (start + seconds * 0.16 * speed) % 1, y = bowlFrom + t * (level - bowlFrom), w = wideAt(y) - 0.002; m.makeTranslation(Math.cos(a) * w * (0.86 + 0.14 * r), y, Math.sin(a) * w * (0.86 + 0.14 * r)); dots.setMatrixAt(i, m); }); dots.instanceMatrix.needsUpdate = true; }
-  const body = new THREE.Mesh(lathe(walls, 96), glass('#ffffff', { attenuationDistance: 4, thickness: 0.03 }));
-  all.add(body, wet, foam, dots); foam.castShadow = body.castShadow = true; pour(1); fizz(0);
-  return { all, pour, fizz, drink, high: out.at(-1)![1] };
-}
-let bubbled: THREE.Texture | undefined;
-function textureOfFoam() { if (bubbled) return bubbled; const { canvas, on } = canvasOf(256), next = chance('foam'); on.fillStyle = '#aaa'; on.fillRect(0, 0, 256, 256); for (let i = 0; i < 1400; i++) { const x = next() * 256, y = next() * 256, r = 1 + next() ** 3 * 6; on.fillStyle = `rgba(${next() > 0.5 ? '255,255,255' : '60,60,60'},.4)`; on.beginPath(); on.arc(x, y, r, 0, TAU); on.fill(); } bubbled = textureOf(canvas); bubbled.repeat.set(3, 1); return bubbled; }
-
-/** The jar it stands in for a few nights, with what went in floating in it. */
-export function jar() {
-  const all = new THREE.Group(), line = rounded([[0, 0], [0.5, 0, 0.09], [0.53, 0.55, 0.2], [0.42, 0.92, 0.2], [0.13, 1.06, 0.1], [0.125, 1.26, 0.02], [0.145, 1.28, 0.01], [0.145, 1.31]], 12), body = new THREE.Mesh(lathe(finer(line, 0.03), 144), glass('#e8f6f0', { attenuationDistance: 2.4, thickness: 0.05 }));
-  const drink = liquid('#d9b25a', 0.85), wet = new THREE.Mesh(new THREE.BufferGeometry(), drink), foam = new THREE.Mesh(new THREE.BufferGeometry(), soft({ color: '#f6ead2', roughness: 0.8, bumpMap: textureOfFoam(), bumpScale: 1, through: 0.2 })), inner = finer(line, 0.03).map(([r, y]): Point => [Math.max(0, r - 0.022), Math.max(0.022, y)]);
-  const wideAt = (h: number) => { for (let i = 1; i < inner.length; i++) if (inner[i]![1] >= h && inner[i]![0] > 0.05) return inner[i]![0]; return 0.1; };
-  const next = chance('jar'), many = 160, dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshStandardMaterial({ color: '#fff', roughness: 0.1, transparent: true, opacity: 0.8 }), many), seeds = Array.from({ length: many }, () => [next() * TAU, next(), next(), 0.5 + next()] as const), m = new THREE.Matrix4();
-  const cork = new THREE.Mesh(lathe(finer(rounded([[0.08, 1.2], [0.118, 1.22, 0.01], [0.13, 1.37, 0.012], [0, 1.37]], 5), 0.02), 48), soft({ color: '#c79a66', roughness: 0.9, bumpMap: wood(), bumpScale: 1, through: 0.06 }));
-  const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 1.3, 0], [0, 1.5, 0], [0.045, 1.57, 0], [0.09, 1.5, 0], [0.09, 1.44, 0], [0.135, 1.4, 0], [0.18, 1.46, 0], [0.18, 1.62, 0]].map(([x, y, z]) => new THREE.Vector3(x, y, z))), 90, 0.02, 14), new THREE.MeshStandardMaterial({ color: '#dc9a68', metalness: 1, roughness: 0.22 })), bulbs = [[0.0, 1.47], [0.09, 1.47], [0.18, 1.53]].map(([x, y]) => { const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.046, 28, 20), tube.material); bulb.position.set(x!, y!, 0); return bulb; });
-  all.add(body, wet, foam, dots, cork, tube, ...bulbs); body.castShadow = cork.castShadow = true;
-  const floats = new THREE.Group(); all.add(floats);
-  let level = 0;
-  return { all, floats, drink, high: 1.62,
-    fill(much: number, head = 0.3) { level = 0.022 + much * 0.8; wet.visible = foam.visible = much > 0.01; dots.visible = wet.visible && head > 0; if (!wet.visible) return; wet.geometry.dispose(); wet.geometry = lathe([[0, 0.022], ...inner.filter(([, y]) => y > 0.022 && y < level), [wideAt(level), level], [0, level]] as Point[], 96); const top = level + 0.012 + head * 0.12; foam.geometry.dispose(); const cap = lathe(finer(rounded([[0, level], [wideAt(level) - 0.002, level], [wideAt(top) - 0.004, top, 0.02], [0, top + 0.01]], 5), 0.02), 96), p = cap.getAttribute('position')!; for (let i = 0; i < p.count; i++) if (p.getY(i) > top - 0.01) p.setY(i, p.getY(i) + 0.007 * (Math.sin(p.getX(i) * 34) * Math.cos(p.getZ(i) * 29) + Math.sin(p.getX(i) * 71 + 2))); cap.computeVertexNormals(); foam.geometry = cap; },
-    float(all: Ingredient[]) { floats.clear(); all.forEach((one, k) => { for (let i = 0; i < 3; i++) { const thing = fruit(one, 0.52), a = (k + i / 3) / all.length * TAU + i * 2.1, r = 0.41 - (i % 2) * 0.04; thing.userData = { a, r, y: 0.14 + ((k * 3 + i) * 0.37 % 1) * 0.52, spin: i }; floats.add(thing); } }); },
-    /** Everything in it that moves: bubbles go up along the glass, what floats turns. */
-    stir(seconds: number, busy = 1) { seeds.forEach(([a, r, start, speed], i) => { const t = (start + seconds * 0.12 * speed * busy) % 1, y = 0.05 + t * (level - 0.06), w = wideAt(y) - 0.012; m.makeScale(0.5 + r * 0.9, 0.5 + r * 0.9, 0.5 + r * 0.9).setPosition(Math.cos(a + t * 0.3) * w, y, Math.sin(a + t * 0.3) * w); dots.setMatrixAt(i, m); }); dots.instanceMatrix.needsUpdate = true; for (const thing of floats.children) { const { a, r, y, spin } = thing.userData as { a: number; r: number; y: number; spin: number }, at = a + seconds * 0.06; const h = Math.min(y, level - 0.08) + Math.sin(seconds * 0.5 + a * 3) * 0.02, w = wideAt(h) - 0.058; void r; thing.visible = level > 0.1; thing.position.set(Math.cos(at) * w, h, Math.sin(at) * w); thing.rotation.set(Math.sin(seconds * 0.3 + spin) * 0.5, -at + Math.PI / 2 + spin, Math.cos(seconds * 0.25 + a) * 0.5); } } };
-}
-export { shapes as bottles };

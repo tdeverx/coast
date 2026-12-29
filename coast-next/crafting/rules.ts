@@ -1,7 +1,7 @@
 /**
- * How watching becomes something to share. All of it is worked out: any three things bake, any two brew, and no recipe is written down anywhere.
+ * How watching becomes something to share. All of it is worked out: anything goes in, and no recipe is written down anywhere.
  */
-import { allowed, genres, ingredients, plain, type Effect, type Ingredient, type Taste } from './ingredients';
+import { allowed, genres, ingredients, plain, type Effect, type Ingredient } from './ingredients';
 import type { Watch } from './titles';
 
 /** One of something, with the exact tag it came from and the title that had it. */
@@ -18,35 +18,31 @@ export function givesOf({ tags, genres: kinds, year }: Pick<Watch, 'tags' | 'gen
   return [{ what: plain(year), tag: `${Math.floor(year / 10) * 10}s` }];
 }
 /** What falls once it is over. A title seen before starts further along its list, so a long show never gives the same twice in a row. */
-export function dropsOf(title: Watch, seen: number, many = 4): Drop[] {
+export function dropsOf(title: Watch, seen: number, many = 5): Drop[] {
   const all = givesOf(title);
   return Array.from({ length: Math.min(many, all.length) }, (_, i) => { const one = all[(seen * (many + 1) + i) % all.length]!; return { id: `${title.id}-${seen}-${i}`, ...one, from: title.id, title: title.name }; });
 }
 
 /* What it does. */
-export const effects: Record<Effect, { name: string; says: string; line: string }> = {
-  big: { name: 'Big reactions', says: 'every reaction comes in as big as a head', line: 'Reactions arrive as fruit and bounce off the table.' },
-  ember: { name: 'Glow', says: 'the room turns warm and sparks drift up', line: 'Warm light, and sparks over the picture.' },
-  frost: { name: 'Snow', says: 'it snows, on the table too', line: 'Snow falls, and settles on whatever stands there.' },
-  tide: { name: 'Rain', says: 'rain runs down behind the picture', line: 'Rain, and light like water over the table.' },
-  hush: { name: 'Hush', says: 'everything but the picture goes dark', line: 'The room goes dark and nobody can type.' },
-  luck: { name: 'Luck', says: 'there is one better card in the next pack for each of you', line: 'One better card in everyone’s next pack.' },
-  echo: { name: 'Echo', says: 'everyone at the table gets the same card', line: 'The same card for all who stay until the end.' },
-  dare: { name: 'Who is it?', says: 'a light picks one of you, who wins something', line: 'A light looks for one of you, and stops at the credits.' },
+export const effects: Record<Effect, string> = {
+  big: 'every reaction comes in as big as a head',
+  ember: 'the room turns warm and sparks drift up',
+  frost: 'it snows, on the table too',
+  tide: 'rain runs down behind the picture',
+  hush: 'everything but the picture goes dark',
+  luck: 'there is one better card in everyone’s next pack',
+  echo: 'everyone at the table gets the same card',
+  dare: 'a light picks one of you, who wins something',
 };
-export const twists: Record<Taste, { name: string; says: string; gives: string }> = {
-  sweet: { name: 'All along', says: 'from the first minute to the credits', gives: 'right away' },
-  sour: { name: 'In bursts', says: 'each time someone reacts', gives: 'once three of you have reacted' },
-  bitter: { name: 'In the dark', says: 'but only in the dark scenes', gives: 'but it stays a secret until the credits' },
-  warm: { name: 'Slowly', says: 'a little more with every minute', gives: 'if you stay until the credits' },
-  cool: { name: 'Again', says: 'and once more the next time you meet', gives: 'and once more the next time you meet' },
+/** What can go wrong. Funny, never mean, and gone by the credits. */
+export type Curse = 'over' | 'jumps' | 'stares' | 'tiny';
+export const curses: Record<Curse, { like: string; says: string }> = {
+  over: { like: 'Upside-down', says: 'Whoever drinks it sees the movie the wrong way up' },
+  jumps: { like: 'Hiccuping', says: 'Nothing on the table will stand still' },
+  stares: { like: 'Staring', says: 'It looks back at you, and nobody knows why' },
+  tiny: { like: 'Tiny', says: 'Everyone who drinks it is this small until the credits' },
 };
-/** These hand something out. The others change the room. */
-export const givesSomething = (does: Effect) => does === 'luck' || does === 'echo' || does === 'dare';
-/** When it works, in the words that fit what it does. */
-export const whenOf = (does: Effect, twist: Taste) => twists[twist][givesSomething(does) ? 'gives' : 'says'];
-export type Strength = 'gentle' | 'good' | 'strong';
-export const strengths: Record<Strength, string> = { gentle: 'Gentle', good: 'Good', strong: 'Strong' };
+export type Grade = 'plain' | 'rare' | 'cursed';
 
 /* How it is called. */
 const words = (text: string) => text.replace(/(^|[ -])\p{L}/gu, (letter) => letter.toUpperCase());
@@ -56,51 +52,26 @@ const thing: Record<string, string> = { night: 'Night', grief: 'Goodbye', storm:
 export const likeOf = (tag: string) => like[tag] ?? words(tag);
 export const thingOf = (tag: string) => thing[tag] ?? words(tag);
 
-export type CakeKind = 'layer' | 'torte' | 'dome' | 'ring' | 'naked';
 export type BeerKind = 'stout' | 'red' | 'pale' | 'sour' | 'wheat';
 export type Made = {
   id: string;
-  place: 'bakery' | 'brewery';
   name: string;
-  /** What it is, like a layer cake or a stout. */
+  /** What it is, like a stout. */
   what: string;
-  kind: CakeKind | BeerKind;
+  kind: BeerKind;
   parts: Drop[];
   does: Effect;
-  /** A second thing it does, because what went in did not agree. */
+  /** A second thing it does. Only a rare one does both. */
   also?: Effect;
-  twist: Taste;
-  strength: Strength;
+  grade: Grade;
+  curse?: Curse;
   night: number;
-  /** How many nights it stood, for a beer. */
-  stood: number;
-  /** Slices, or bottles, that are left. */
-  left: number;
+  /** How often it was stirred. */
+  turns: number;
 };
 
-const cakes: Record<CakeKind, string> = { layer: 'Layer Cake', torte: 'Torte', dome: 'Dome', ring: 'Ring Cake', naked: 'Sponge' };
-/** What goes on top decides the shape, because it has to hold it. */
-const holds: Record<Ingredient['form'], CakeKind> = { crystal: 'layer', berry: 'layer', bramble: 'naked', leaf: 'naked', rose: 'dome', blossom: 'dome', citrus: 'ring', stick: 'torte', anise: 'torte', bean: 'torte', chilli: 'layer', comb: 'naked', pearl: 'dome', nut: 'ring', thread: 'torte' };
 const beers: Record<BeerKind, string> = { stout: 'stout', red: 'red ale', pale: 'pale ale', sour: 'sour', wheat: 'wheat beer' };
 
-/** Two that taste alike make it stronger, and so does something only few titles have. Three that have nothing in common do a second thing instead. */
-function mixed(parts: Drop[], rare: (id: string) => boolean) {
-  const tastes = parts.map(({ what }) => what.taste), kinds = new Set(tastes).size;
-  const points = Number(kinds < tastes.length) + Number(parts.some(({ what }) => rare(what.id))) + Number(new Set(parts.map(({ from }) => from)).size === parts.length);
-  const strength: Strength = points > 2 ? 'strong' : points > 0 ? 'good' : 'gentle';
-  return { strength, odd: kinds === tastes.length };
-}
-const other = (parts: Drop[], not: Effect) => parts.map(({ what }) => what.does).reverse().find((one) => one !== not);
-
-/** What a cake would be: the sponge says what it does, the filling when, the top how it looks. */
-export function bake(parts: Drop[], night: number, rare: (id: string) => boolean = () => false): Made {
-  const [sponge, filling, top] = parts as [Drop, Drop, Drop], kind = holds[top.what.form], { strength, odd } = mixed(parts, rare);
-  return {
-    id: `cake-${parts.map(({ id }) => id).join('.')}`, place: 'bakery', kind, what: cakes[kind],
-    name: `${likeOf(top.tag)} ${sponge.what.short} ${cakes[kind]}`,
-    parts, does: sponge.what.does, also: odd ? other(parts, sponge.what.does) : undefined, twist: filling.what.taste, strength, night, stood: 0, left: 8,
-  };
-}
 const hex = (colour: string) => [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16) / 255) as [number, number, number];
 /** Colours in a drink darken each other, as in a real one, and the last one in still shows most. */
 export function juiceOf(parts: { what: Ingredient }[]): string {
@@ -118,23 +89,32 @@ export function beerOf(parts: { what: Ingredient }[]): BeerKind {
   if (r > 0.55 && light < 0.5) return 'red';
   return b > 0.45 ? 'wheat' : 'pale';
 }
-/** Two things and some water. What is watched while it stands goes in too, one a night. */
-export function brew(parts: Drop[], night: number, rare: (id: string) => boolean = () => false): Made {
-  const [body, second, ...nights] = parts as [Drop, Drop, ...Drop[]], { strength } = mixed(parts, rare), kind = beerOf(parts), last = nights.at(-1) ?? second;
-  const again = nights.some(({ what }) => what.does === body.what.does), also = other(nights, body.what.does);
+/** The first thing in says what it does, the last one gives it its name and its style. Nothing is written down per recipe. */
+export function brew(parts: Drop[], { night = 1, turns = 0, fate = { grade: 'plain' } as Fate } = {}): Made {
+  const first = parts[0]!, last = parts.at(-1)!, kind = beerOf(parts), { grade, curse } = fate;
   return {
-    id: `beer-${parts.map(({ id }) => id).join('.')}`, place: 'brewery', kind, what: `${last.what.short} ${beers[kind]}`,
-    name: `${likeOf(last.tag)} ${thingOf(body.tag)}`,
-    parts, does: body.what.does, also: again ? undefined : also, twist: second.what.taste, strength: again || nights.length > 2 && strength === 'good' ? 'strong' : strength, night, stood: nights.length, left: 1,
+    id: `${parts.map(({ id }) => id).join('.')} ${turns} ${curse ?? grade}`, kind, what: `${last.what.short} ${beers[kind]}`, name: `${curse ? curses[curse].like : likeOf(last.tag)} ${thingOf(first.tag)}`,
+    parts, does: first.what.does, also: parts.map(({ what }) => what.does).reverse().find((one) => one !== first.what.does), grade, curse, night, turns,
   };
 }
-/** All of it in a sentence. */
-export const saysOf = ({ does, also, twist }: Pick<Made, 'does' | 'also' | 'twist'>) => { const says = effects[does].says; return `${says[0]!.toUpperCase()}${says.slice(1)}, ${whenOf(does, twist)}.${also ? ` And ${effects[also].says}.` : ''}`; };
-/** How many titles in the library could give each one. What only one in ten can is rare here, whatever it is elsewhere. */
-export function rareIn(all: Pick<Watch, 'tags' | 'genres' | 'year'>[]) {
-  const counts = new Map<string, number>();
-  for (const title of all) for (const { what } of givesOf(title)) counts.set(what.id, (counts.get(what.id) ?? 0) + 1);
-  return (id: string) => (counts.get(id) ?? 0) * 10 <= all.length;
+/** What someone who drinks it is in for, in a sentence. */
+export const saysOf = ({ does, also, grade, curse }: Pick<Made, 'does' | 'also' | 'grade' | 'curse'>) => curse ? `${curses[curse].says}.` : `Pour it at a party and ${effects[does]}${grade === 'rare' && also ? `, and ${effects[also]}` : ''}.`;
+
+/* Luck. Every turn of the spoon turns it into something else, so what counts is when someone stops. */
+export type Fate = { grade: Grade; curse?: Curse };
+/** Turns it takes before it can be poured. */
+export const least = 2;
+/** The turn at which it boils over. Never before the sixth, and nobody can know. */
+export const boilsAt = (seed: string) => 6 + Math.floor(chance(`${seed} boils`)() * 5);
+/**
+ * What it would be if someone stopped now. After every ordinary one the next is a little likelier to be something, and the longer it is stirred
+ * the likelier that is a curse. The pot shows that there is something, never which.
+ */
+export function fateAt(seed: string, turn: number, dull = 0): Fate {
+  const next = chance(`${seed} turn ${turn}`), pick = () => (Object.keys(curses) as Curse[])[Math.floor(next() * 4)]!;
+  if (turn >= boilsAt(seed)) return { grade: 'cursed', curse: pick() };
+  if (turn < least || next() > 0.24 + Math.min(dull, 3) * 0.16) return { grade: 'plain' };
+  return next() < 0.68 - turn * 0.03 ? { grade: 'rare' } : { grade: 'cursed', curse: pick() };
 }
 /** Always the same for the same thing, so a cake looks the same tomorrow. */
 export function chance(seed: string) {
