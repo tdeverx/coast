@@ -14,12 +14,14 @@
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   import Title from './Title.svelte';
-  let { shape = 'poster', small = false, large = false, near = false, held = false, picked, aside = false, inside = false, name, logo, line, raised = false, clears = false, hushed, onroom, onclear, children }: {
+  let { shape = 'poster', small = false, large = false, across = false, near = false, held = false, picked, aside = false, inside = false, name, logo, line, raised = false, clears = false, hushed, onroom, onclear, children }: {
     shape?: 'poster' | 'wide' | 'square' | 'circle';
     /** It stands in a line. There it only steps back, and the line itself answers: the rim of the glass would be most of the picture. */
     small?: boolean;
     /** As large as a panel. The name in its foot is a title there, and the line under it always stays. */
     large?: boolean;
+    /** As wide as what it stands in. */
+    across?: boolean;
     /** Pointed at, or reached by keyboard. */
     near?: boolean;
     held?: boolean;
@@ -59,7 +61,7 @@
   const round = $derived(shape === 'circle'), corner = $derived(round ? undefined : '');
 </script>
 
-<span class="look" class:small class:round class:clears data-lg-capture-edge>
+<span class="look" class:small class:round class:clears class:across data-lg-capture-edge>
   <!-- Only on what uses it, not on the whole of it: the glass and the words in it would be worked out again with every step. -->
   <span class="face" {@attach colours} {@attach clears && share('--near', () => near, 'carry')}>
     {@render children()}
@@ -79,6 +81,7 @@
 <style>
   .look { --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); position: relative; display: block; width: max-content; flex: none; }
   .look { --tall: var(--side); }
+  .across { width: 100%; }
   .small { --side: var(--outer-height, var(--size-control)); }
   .face, .more { --near: 0; }
   .face { position: relative; display: block; }

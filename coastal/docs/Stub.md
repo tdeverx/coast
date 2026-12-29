@@ -25,6 +25,7 @@ Approved, for a watch party and nothing else. Stands round a wide [Card](Card.md
 ```
 
 - `wide` is for the page of one party.
+- The ticket keeps room below the stub for the far end to drop when someone points at it. The row needs no extra padding.
 - `faces` are only the others. What someone saw alone gets no ticket.
 - `art` gives it its colour. Without it the paper is plain grey. There is no other colour to pick: a ticket always looks like what is on.
 - It is not glass: a row of tickets would be two pieces of it for each, and glass has no holes.

@@ -41,7 +41,8 @@
 </div>
 
 <style>
-  .ticket { --near: 0; --aside: 0; --main: 0px; --foot: 0px; width: max-content; text-align: start; }
+  /* Its stub hangs lower at the far end when it comes loose, further than a row leaves free, so the ticket keeps that room itself. */
+  .ticket { --near: 0; --aside: 0; --main: 0px; --foot: 0px; width: max-content; padding-block-end: var(--space-gap); text-align: start; }
   /* The card is as high as its shape is at that width. */
   .wide { --outer-card: calc((var(--size-panel) - 2 * var(--space-nest)) / (var(--shape-wide))); width: auto; }
   .part { position: relative; }

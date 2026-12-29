@@ -33,7 +33,7 @@
   import type { Part } from './crop';
   import Changing from './Changing.svelte';
   import Named from './Named.svelte';
-  let { name, art, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, aloud, trailer, hushed, badges = [], corners = {}, slim = false, action, menu, place = 'page', kind, picked, aside: told = false, same, as, href, onclick, onpoint, onrest, out = false }: {
+  let { name, art, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, across = false, nest, aloud, trailer, hushed, badges = [], corners = {}, slim = false, action, menu, place = 'page', kind, picked, aside: told = false, same, as, href, onclick, onpoint, onrest, out = false }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     /** Its picture, or several to try in turn, see `Media`. */
@@ -54,6 +54,10 @@
     line?: string;
     /** What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. */
     leads?: { icon: IconName; label: string };
+    /** A `large` one takes the whole width of what it stands in, at the page's usual distance from its sides: the feature row as a card. For one thing a `Section` is about, with `list="whole"`. */
+    across?: boolean;
+    /** What was said about it, standing in its foot: a `Bubble` or a few. In one that goes `across` they stand at its far end, as wide as a panel. It is pressed by itself, the rest of the card opens the card. Not with a name `inside`, which stands there. */
+    nest?: Snippet;
     /** `Button`s without glass, beside the one it `leads` with, on a `large` one: what else to do with it. In place of the `action` in the middle, which would be in the way of a trailer. */
     does?: Snippet;
     /** A `Button` at the other end of that line, like the sound of its trailer. */
@@ -94,7 +98,7 @@
     out?: boolean;
   } = $props();
   const { focus, follow, share } = useMotion();
-  const large = $derived(size === 'large' && place === 'page'), caption = $derived(large ? 'inside' : named);
+  const large = $derived(size === 'large' && place === 'page'), spans = $derived(large && across), caption = $derived(large ? 'inside' : named);
   const live = $derived(!!href || !!onclick || !!action || !!menu);
   const whole = useWhole(() => live, undefined, () => kept), answer = useAnswer(() => live, () => false);
   let more = $state<HTMLElement>();
@@ -214,8 +218,8 @@
 {#snippet corner(where: Corner)}<Swap id={shown[where]?.id} what={shown[where]}>{#snippet children(it)}{@render badge(it, where)}{/snippet}</Swap>{/snippet}
 
 {#snippet picture()}
-  <div class="picture" class:out data-shape={shape} {@attach round && follow('--wide', () => wide || undefined, 'push')} {@attach whole} {@attach attend} {@attach watch} {@attach onrest && waitsFor}>
-    <Look {shape} {large} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} clears={!!action && !does && !slim} onroom={(px) => { room = px; }}>{#if drawn}{@render drawn()}{:else}<Media {art} {name} {shape} {icon} large={size === 'alone'} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{/if}{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
+  <div class="picture" class:out class:spans data-shape={shape} {@attach round && follow('--wide', () => wide || undefined, 'push')} {@attach whole} {@attach attend} {@attach watch} {@attach onrest && waitsFor}>
+    <Look {shape} {large} across={spans} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} clears={!!action && !does && !slim} onroom={(px) => { room = px; }}>{#if drawn}{@render drawn()}{:else}<Media {art} {name} {shape} {icon} across={spans} large={size === 'alone'} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{/if}{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
     {#if href}<a class="open" data-hit data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" data-hit type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near || at}
@@ -228,6 +232,7 @@
         {#if !round}<div class="corner" bind:this={spots['bottom-right']}>{@render corner('bottom-right')}</div>{/if}
       </div>
     {/if}
+    {#if nest && place === 'page' && size !== 'small'}<Plane><div class="nest" class:quiets inert={hushed} {@attach quietly}>{@render nest()}</div></Plane>{/if}
     {#if large && leads && picked === undefined && (near || at)}<Plane><div class="leads" class:quiets inert={hushed} {@attach quietly}><Button material="clear" icon={leads.icon} label={leads.label} {href} {onclick} />{@render does?.()}{#if aloud}<div class="aloud">{@render aloud()}</div>{/if}</div></Plane>{/if}
     {#if made}
       <div class="controls" inert={!here || hushed || slim} {@attach focus(() => here && !hushed && !slim, 'carry', { gone })} {@attach still}>
@@ -252,7 +257,7 @@
     </span></Surface>
   </div>
 {:else}
-<div class="card" class:small={size === 'small' && place === 'page'} class:large class:alone={size === 'alone'}>
+<div class="card" class:small={size === 'small' && place === 'page'} class:spans class:large class:alone={size === 'alone'}>
   {#if menu}<Options label={name} {menu} onopen={ask}>{@render picture()}</Options>{:else}{@render picture()}{/if}
   {#if caption && caption !== 'inside'}<Named as="p" {name} {line} under center={shape === 'circle'} />{/if}
 </div>
@@ -289,6 +294,11 @@
   .controls { inset: 0; opacity: 0; visibility: hidden; }
   .leads { position: absolute; inset: auto var(--space-gap) var(--space-gap); display: flex; align-items: center; gap: var(--space-tight); pointer-events: none; }
   .leads > :global(*) { pointer-events: auto; }
+  /* As wide as what it stands in. What is nested stands at its far end, from its foot up, a panel wide and never over the name. */
+  .card.spans, .picture.spans { width: 100%; }
+  .nest { position: absolute; inset: var(--in); display: grid; align-content: end; justify-items: start; pointer-events: none; }
+  .spans .nest { inset: var(--space-gap) var(--space-gap) var(--space-gap) auto; width: var(--size-panel); max-width: 100%; }
+  .nest > :global(*) { pointer-events: auto; }
   .aloud { margin-inline-start: auto; }
   .quiets { opacity: 0; visibility: hidden; }
   .film { --corner: var(--radius); --side: var(--outer-card, var(--size-card)); position: absolute; inset: 0; overflow: clip; pointer-events: none; }

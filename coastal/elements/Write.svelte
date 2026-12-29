@@ -1,0 +1,69 @@
+<!--
+  The line of a `Chat`, where a conversation stands by itself: in a side, or on a page. The same glass and the same line to write in, with the same button nested at its end: it turns the line into reactions, and with something written it sends that.
+  It stays where it is put and is always open. A `Chat` is the one over the screen, which comes out of a pill.
+-->
+<script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity';
+  import { useLink } from '../materials/linked.svelte';
+  import Swap from '../materials/Swap.svelte';
+  import Button from './Button.svelte';
+  import { reactions as usual, type Reaction } from './chat';
+  import Surface from './Surface.svelte';
+
+  let { hint = 'Say something', reactions = usual, first = false, onsend, onreact }: {
+    /** Stands in the empty line, and says what is written to. */
+    hint?: string;
+    /** What can be felt in one press. */
+    reactions?: Reaction[];
+    /** Takes the keyboard as soon as it is there, for a line that was opened to write in. Not under a finger, where half the screen would go to the keyboard. Only one in a page. */
+    first?: boolean;
+    /** Return false if the words could not be saved. They stay in the line for another try. */
+    onsend: (text: string) => void | boolean | Promise<void | boolean>;
+    /** Someone presses a reaction. Without it there is nothing here to feel something about, and the button is only there to send. */
+    onreact?: (sign: string) => void;
+  } = $props();
+
+  let draft = $state(''), picking = $state(false), input = $state<HTMLTextAreaElement>();
+  const text = $derived(draft.trim()), view = $derived(picking ? 'pick' : 'write'), sends = $derived(view === 'write' && !!text);
+  let sending = false;
+  async function send() {
+    if (sending || !text) return;
+    const written = draft;
+    sending = true;
+    try {
+      if (await onsend(text) !== false && draft === written) draft = '';
+    } finally {
+      sending = false;
+    }
+  }
+  function key(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    void send();
+  }
+  function press() { if (sends) void send(); else picking = !picking; }
+  function feel(sign: string) { onreact?.(sign); picking = false; }
+  // As a `Field` does: what it stands in may still be on its way in, and takes no keyboard until it is there.
+  const link = useLink(), finger = new MediaQuery('pointer: coarse');
+  $effect(() => { if (first && !finger.current) { let left = 1; return link.glide((dt) => { input?.focus({ preventScroll: true }); return document.activeElement !== input && (left -= dt) > 0; }); } });
+</script>
+
+<Surface material="glass" size="panel" shape="pill" nest holds label={hint} onclick={() => { if (!picking) input?.focus(); }}>
+  <div class="in">
+    <div class="line"><Swap id={view} what={view} fit>{#snippet children(view)}
+      {#if view === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
+      {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<Button bare material="none" {sign} {label} onclick={() => feel(sign)} />{/each}</div>{/if}
+    {/snippet}</Swap></div>
+    {#if onreact || sends}<div class="end"><Button bare icon={picking ? 'chat' : sends ? 'send' : 'smile'} label={picking ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} /></div>{/if}
+  </div>
+</Surface>
+
+<style>
+  /* The line takes what room there is, and the button stands at its end, on its last line. */
+  .in { display: flex; align-items: end; gap: var(--space-nest); }
+  .line { flex: 1; min-width: 0; }
+  .write, .pick { display: flex; align-items: center; min-height: var(--size-control); }
+  .pick { justify-content: space-between; }
+  .end { --outer-height: var(--size-control); }
+  textarea { flex: 1; min-width: 0; max-height: var(--width-least); margin-block: 0; padding: 0; border: 0; outline: none; background: none; color: inherit; font: var(--text-body); appearance: none; resize: none; field-sizing: content; overscroll-behavior: contain; scrollbar-width: none; }
+</style>
