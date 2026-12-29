@@ -1,0 +1,20 @@
+{
+  "epoch": "title-pictures-2026-12-29",
+  "baseline": "3c6360d6e3c60c30c354a2f6ea32578d80c11236",
+  "blanketAcceptance": false,
+  "review": [
+    "The page of a movie, a show, a collection or a game has a row of pictures, asked for when that row comes near and never before. It draws 24 at first and more as its end comes near. All of them, with posters and logos, are on a page of their own.",
+    "It reads and writes through the gallery endpoint the classic interface uses, which is unchanged: only an admin changes a picture for everyone, and a picture is only taken from what the server found itself. Someone who came by a shared link gets no pictures.",
+    "Tried in Chromium at desktop and phone size with made-up titles. An admin's change to a game went through the real server. Setting a profile picture and a movie's picture were answered by a stand-in, as there is no TMDB key here. Not checked: real TMDB, IGDB and Steam pictures, Safari, Firefox."
+  ],
+  "files": {
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "2275ee0b9994a5e029c13e2e05895c394fba9aa91f0e3417aeaa95310a51ce80",
+      "current": "aef0cdbca875bc74ab19525fc603c80054e52d07cf0c71409724ebc3f6236b47"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "8535f9bcf949d2f9cbddf2e3007cb130bc73712c7924aea4035ee6d24c83c93e",
+      "current": "6bce778094f7fe24f62fcc8443c11656f0c955baa9a7ce498e1d42a946672c09"
+    }
+  }
+}

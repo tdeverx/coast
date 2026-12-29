@@ -21,7 +21,10 @@ export async function requestList(userId: string, requestedPage = 1, requestId?:
   const scope = and(
     filters.allUsers?undefined:eq(s.mediaRequests.userId, userId),
     requestId ? eq(s.mediaRequests.id, requestId) : undefined,
-    filters.kind&&filters.kind!=='all'?eq(s.media.kind,filters.kind):undefined
+    filters.kind&&filters.kind!=='all'?eq(s.media.kind,filters.kind):undefined,
+    // One request in Seerr that several people want is one to answer, so it is there once.
+    filters.allUsers&&filters.state==='pending'?sql`not(${s.mediaRequests.joined} and exists(select 1 from media_requests first where first.instance_id=${s.mediaRequests.instanceId} and first.external_id=${s.mediaRequests.externalId}
+      and first.state='pending' and (not first.joined or (first.created_at,first.id)<(${s.mediaRequests.createdAt},${s.mediaRequests.id}))))`:undefined
   );
   const where = and(scope, selectedState);
   const [count] = await db
@@ -48,7 +51,7 @@ export async function requestList(userId: string, requestedPage = 1, requestId?:
     .innerJoin(s.users,eq(s.users.id,s.mediaRequests.userId))
     .innerJoin(s.providerInstances, eq(s.mediaRequests.instanceId, s.providerInstances.id))
     .where(where)
-    .orderBy(desc(s.mediaRequests.createdAt), asc(s.mediaRequests.id))
+    .orderBy(...(filters.allUsers&&filters.state==='pending'?[sql`${s.mediaRequests.bumpedAt} desc nulls last`]:[]),desc(s.mediaRequests.createdAt), asc(s.mediaRequests.id))
     .limit(pageSize)
     .offset((page - 1) * pageSize);
   signal?.throwIfAborted();

@@ -86,12 +86,12 @@ export async function habitOf(db: Sql, person: string, last: number, days: numbe
   const watched = rows.reduce((sum, row) => sum + partOf(row, one), 0);
   return { watched, of: rows.length };
 }
-/** What they did with the requests nobody has counted yet: a watched one counts right away, any other once it has been ready for so many days. */
+/** What they did with the requests nobody has counted yet. What others asked for already took none of theirs, so it doesn't count. A watched one counts right away, any other once it has been ready for so many days. */
 export async function latelyOf(db: Sql, person: string, days: number, one: number) {
   const rows = await db<{ id: string; kind: string; due: boolean; watched: boolean | null; position: number | null; episodes: number | null }[]>`
     select r.id, m.kind, r.ready_at <= now() - make_interval(days => ${days}) as due, t.watched, t.position_seconds as position, t.completed_episodes as episodes from media_requests r join media m on m.id = r.media_id
     left join tracking_state t on t.user_id = r.user_id and t.media_id = r.media_id
-    where r.user_id = ${person} and r.state = 'available' and r.ready_at is not null and r.counted_at is null`;
+    where r.user_id = ${person} and r.state = 'available' and r.ready_at is not null and r.counted_at is null and not r.joined`;
   const all = rows.map((row) => ({ ...row, part: partOf(row, one) })).filter(({ due, part }) => due || part === 1);
   return { ids: all.map(({ id }) => id), watched: all.reduce((sum, { part }) => sum + part, 0) };
 }

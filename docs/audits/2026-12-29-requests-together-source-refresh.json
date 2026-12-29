@@ -1,0 +1,81 @@
+{
+  "epoch": "requests-together-2026-12-29",
+  "baseline": "40196756fb931fc7bbb706d4eface44bd45d0ab5",
+  "blanketAcceptance": false,
+  "review": [
+    "0149 adds two columns to media_requests and three to request_follows. No rows are rewritten: every request there is stays its owner's, and a show that asks for new seasons goes on doing so.",
+    "Someone who wants what others have in Seerr already gets a row that points at the same request. It is made only when the queued job delivers, after the same account and lease checks, takes no quota, and can't change or cancel anything in Seerr. An answer is spread to those rows in the transaction that saves it.",
+    "How joined requests stand is read with the server's key, only for requests the person's own rows name. Automatic looks in the database each minute and asks Seerr only for a season that is needed, five at most, through the same command, queue and quota as a request by hand.",
+    "Checked with new database tests against a stand-in Seerr and by hand in the running app. A real Seerr was not used."
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "04319a59fe23f4fa6b794f2e4fb219635111600c79cffd0cf130498ca29e007e",
+      "current": "3bd75e74768b47ef570b627168f7495f683be2b749f84a2eae2b290ddedd7118"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "6c565822f7339c6d24900e4830905db2b04ad1bb94135323b07eadd84a796564",
+      "current": "59feb1634e9615cb8f23defd38af853487d7d891070ccc2ecad4e33546c217b8"
+    },
+    "src/lib/media/requests.ts": {
+      "previous": "33285c7be73ecf45c572d8487ffc0d96dc7e5b6353ad8dfc0e9f1db8c57635ae",
+      "current": "3cb04d30cb54411b64d8b0a206b680818425fa7e53249a7899d926c8c2da1f36"
+    },
+    "src/lib/notifications/model.ts": {
+      "previous": "7125341fa3b8c1fb7959e1dfc19ea5bda5250ed204c89f92ed5dae6122f7da47",
+      "current": "7fb29bc61fb98a9e264ce869bdcc42cbd99ecdff1ee68083dfca83fee0247318"
+    },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "54fed4ef69d07f4c8b5bef141ff723d81f913eb7abb26835b23eb8cdb991bfa9",
+      "current": "4029f16bc947974dbc17793b9f14b2a5c664f1f3648249bf61fd46e7ec4dfc1f"
+    },
+    "src/lib/providers/seerr/adapter.server.ts": {
+      "previous": "a3e21014bb12f3b35c17aaaf59a95feb4bfb0ca0c5f960ee1d81b75f5b67439e",
+      "current": "61000987c748b4e46b327bb6d3b7a9f5e1a641fb3ee536aa79f8bd5b071eabbf"
+    },
+    "src/lib/providers/seerr/requests.server.ts": {
+      "previous": "7a8c24e1b0b991f54a06b0df042c1d39e4bbc057105dab65bdfafcedf93c0c78",
+      "current": "25ce363ce5f78d678c5dc8b39f09204736c980bd8fd652d40b8b9da1e122db9b"
+    },
+    "src/lib/server/api/requests.server.ts": {
+      "previous": "e6ffdf2f93f13e5a4c60b957ffa9fc46f5368f15a05e5d2734431381fdabb43f",
+      "current": "05af12c80c23b17f752e8ba85b05d22937a2b2f2877285edfcbfe901a1173ebb"
+    },
+    "src/lib/server/automations/engine.server.ts": {
+      "previous": "657d4b2815483c0d9c4a68f00d1585dfa3dc46360212bb9827c3cc58c6270bee",
+      "current": "e4603d3b7f3c4d15cfc14948e110f40d352c0da1763d640de0e78d955401ba34"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "faa75b5ab8299e7e12120ed9d97fa8a5cab796134b2058bd6f4bed70347b2b9d",
+      "current": "5cbe1d336446fbd21d1258d9446440a2098e48b107eed3e1050cf464befb61c5"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "1849fd3c60ef5d2df5deb7826af78b69c2284441acf652a60c9a70497019baaa",
+      "current": "65ddde40b6ad54bd35260b9d27652aa11b7b71e927f6cb04a838f3265f95c8b8"
+    },
+    "src/lib/server/queries/requests.ts": {
+      "previous": "5aac68d9b802bd4d92e0031d3252843437ddc5b68cef9538c36a938e9c17cc35",
+      "current": "7a388c6b06f0bc76585001d0b1d542e0802d0be07c0b424db39db3f548362a06"
+    },
+    "src/lib/ui/components/RequestDialog.svelte": {
+      "previous": "e90619adcbaa4b140ac1a6a44a9b07c1f59759da450992e97df9a0fbdb0111c9",
+      "current": "f060675008eea9176e69ce36778460918809f59df26c1ab56c299d71a150746b"
+    },
+    "tests/maintenance-lifecycle.test.ts": {
+      "previous": "982c1f2f9ffbb575715d26449523f0b41c860ce3727b81b2d3cb7ad0fcec998d",
+      "current": "4e7c540a141fbcc1dff74af93dfb933e120126e71369a4a41a145aa472abe262"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "6bce778094f7fe24f62fcc8443c11656f0c955baa9a7ce498e1d42a946672c09",
+      "current": "b103f847442033c28a11b218b38d3423e29f8092c8525dfc9acf0f7bdb04b595"
+    },
+    "tests/request-availability.test.ts": {
+      "previous": "cba59c65144c256eed8636c5b933eeeb37dbf58be27cbf9238c79c075f006e2a",
+      "current": "374b6c6fc54067741e521689f39d7510fa9081f72a3d0b37a4614d710d310c7b"
+    },
+    "tests/request-dialog-lifetime.test.ts": {
+      "previous": "b539a574e7c1d6f4cb57c5311f1680e41279463fd5602c90cdbe598516eb80e4",
+      "current": "f73ffd297315546a2df0f3eb49c75d3b36c7bbbfa7a2c7d832fb4749a49dd235"
+    }
+  }
+}

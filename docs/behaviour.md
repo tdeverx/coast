@@ -44,11 +44,26 @@ Notifications are persistent per-user inbox records with silent, normal or persi
 
 Available media has Play/Resume as primary action. Unavailable requestable media has Request; partial shows have Request More. Each destination appears once with an optional 4K variant. Season scope prevents duplicates, and only authorised owners/moderators cancel requests. The request dialog has a checked-by-default watchlist checkbox. Browse requests from the Requests row on For You.
 
+### Wanting what someone else asked for
+
+A title or season that others have in Seerr already can still be requested. Whoever does joins that request: it takes none of their quota, never waits in the queue, moves along with the original, and one answer is for everyone. Seasons nobody asked for go to Seerr as a request of their own. Whoever joined can leave, which changes nothing in Seerr, and can't change its seasons. When the first person takes it back, the others ask for it themselves. When someone who answers requests takes it back, that is for everyone. Whoever answers sees it once, with everyone who wants it.
+
+### Bump
+
+Your own request can be bumped until it is being downloaded, for the first time 24 hours after asking and then once every 24 hours. It goes to the front of your own queue in Coast and on top of what waits for an answer, and admins who answer requests get a note. A newer bump replaces the note of the one before. Seerr itself isn't told.
+
+### Shows that ask by themselves
+
+- **Only new seasons** asks for nothing that is out already. Every season after the last one that is out asks for itself once Seerr has it. **All of it, from now on** also asks for everything there is.
+- **Automatic** asks for one season at a time: the first, or the one you are at, and the next once three episodes or fewer are left. Coast looks every minute, and only asks Seerr when a season is needed. Without quota it tries again every hour, and a season Seerr doesn't have yet is looked for once a day. A season you took back isn't asked for again.
+
+Both go through the same queue, quota and automations as any other request. A show has one of them at a time, listed under Asks by itself in Your requests, where Stop ends it. Requests that were made stay.
+
 ### A quota people earn
 
 The automation "Quota they earn" moves what someone may ask for in Seerr by one, once a week. It is off until an admin turns it on, and starts by only writing what it would do. Watched most of what they asked for gives one more, most of it left unwatched takes one away, anything in between changes nothing. The movie limit and the season limit both move by one, each stays between the floor and the ceiling of its step, and the number of days Seerr counts over never changes.
 
-- A request counts once: as soon as it was watched, or as left unwatched 30 days after it became available. A show with at least one watched episode counts half. A week in which nothing new counts changes nothing.
+- A request counts once: as soon as it was watched, or as left unwatched 30 days after it became available. A show with at least one watched episode counts half. One that only joined someone else's doesn't count. A week in which nothing new counts changes nothing.
 - A number or a standing set by hand wins until an admin gives it back. Coast keeps the limits from before its first change and can put them back.
 - Someone without a limit in Seerr stays without one, and the floor is never below one, because Seerr reads zero as no limit.
 - A managed profile never gets more than the owner of its home.

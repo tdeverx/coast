@@ -255,6 +255,8 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     }
     case 'planning': return plan(entry, can);
     case 'request': return request(entry, can);
+    // Someone says once a day that they still want what they asked for. It opens where it can be answered. The title has their name, also for whoever isn't friends with them.
+    case 'request-bump': return told({ faces, icon: 'ticket', art, title: entry.actor && title ? `${who} still wants ${title}` : entry.title, line: 'They bumped their request' }, { side: 'backstage', from: { kind: 'requests' }, open: subjectId ? `/requests?answer=${subjectId}` : '/requests', same: `bump ${subjectId}`, about: title || undefined });
     case 'availability': {
       const name = media?.title ?? first(/^(.+) was added to your library$/, entry.title) ?? 'Something new';
       return told({ art, icon: 'collection', title: `${name} is here`, line: 'You kept it for later' }, { kin: 'here', about: name, from: { kind: 'new' }, answers: play(entry, name, can) });

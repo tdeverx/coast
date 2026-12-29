@@ -129,8 +129,8 @@
   function opens({ pathname, searchParams, hash }: { pathname: string; hash: string; searchParams: Pick<URLSearchParams, 'get' | 'has'> }) {
     const [, first, section] = pathname.split('/'), service = searchParams.get('service'), home = searchParams.get('home');
     if (first === 'requests' && hub.may().requests) {
-      const ask = searchParams.get('ask'), one = searchParams.get('one'), mine = searchParams.has('mine');
-      if (ask) asking.open(ask); else if (one) hub.ask('list', `one:${one}`); else hub.ask(admin && !mine ? 'people' : 'list');
+      const ask = searchParams.get('ask'), one = searchParams.get('one'), answer = searchParams.get('answer'), mine = searchParams.has('mine');
+      if (ask) asking.open(ask); else if (one) hub.ask('list', `one:${one}`); else if (answer && admin) hub.ask('people', `answer:${answer}`); else hub.ask(admin && !mine ? 'people' : 'list');
       return true;
     }
     // The search has no page: it opens over the one someone is on.

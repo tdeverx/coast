@@ -1,0 +1,37 @@
+// A bump: whoever asked says once a day that they still want it. It goes to the front of their own queue here, on top of what
+// waits for an answer, and whoever answers requests hears of it. Seerr has nothing like it, so nothing changes there.
+import { levelOf } from '#lib/auth/admin-areas.js';
+import type { SessionUser } from '#lib/server/auth/index.js';
+import { getConfig } from '#lib/server/config.js';
+import { getSql } from '#lib/server/db/index.js';
+import { requireFeature } from '#lib/server/features.js';
+import { notifyMany } from '#lib/server/notifications/index.js';
+import { AppError } from '#lib/server/security/errors.js';
+import { bumpHours } from '#lib/media/request-pages.js';
+
+export async function bumpRequest(userId: string, id: string) {
+  await requireFeature(userId, 'requests');
+  return getSql().begin(async (tx) => {
+    const [row] = await tx<{ mediaId: string; title: string; name: string; state: string }[]>`update media_requests r set bumped_at = now() from media m, users u
+      where r.id = ${id} and r.user_id = ${userId} and m.id = r.media_id and u.id = r.user_id and r.state in ('pending', 'approved', 'processing')
+        and greatest(r.created_at, r.bumped_at) <= now() - make_interval(hours => ${bumpHours})
+      returning r.media_id as "mediaId", r.state, m.title, coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as name`;
+    if (!row) {
+      const [own] = await tx<{ state: string }[]>`select state from media_requests where id = ${id} and user_id = ${userId}`;
+      if (!own) throw new AppError(404, 'This request is no longer there.');
+      throw new AppError(409, ['pending', 'approved', 'processing'].includes(own.state) ? 'You can bump a request once every 24 hours.' : 'This request no longer waits.');
+    }
+    await tx`update request_holds set turn = (select min(h.turn) from request_holds h join media_requests r on r.id = h.request_id where r.user_id = ${userId} and h.released_at is null) - interval '1 millisecond'
+      where request_id = ${id} and released_at is null`;
+    const admins = await tx<Pick<SessionUser, 'id' | 'role' | 'owner'>[]>`select id, role, owner from users where role = 'admin' and not disabled and coalesce(membership_expires_at > now(), true) and id <> ${userId}`;
+    const { adminAreas } = await getConfig(tx);
+    // One note for a request, and the newest bump is the one that is there.
+    const key = `request-bump:${id}`;
+    await tx`delete from notifications where source_key = ${key}`;
+    await notifyMany(admins.filter((admin) => levelOf(admin as SessionUser, adminAreas, 'requests') === 'change').map((admin) => ({
+      userId: admin.id, kind: 'request-bump', title: `${row.name} still wants ${row.title}`, body: row.title, sourceKey: key,
+      data: { actorId: userId, subjectId: id, workId: row.mediaId, destination: '/requests' },
+    })), tx);
+    return { ok: true };
+  });
+}
