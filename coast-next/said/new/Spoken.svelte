@@ -3,13 +3,13 @@
   import { Avatar, Bubble, Group, Media, Shade, Swap, Text } from '../../../coastal';
   import { pointed } from '../../../coastal/materials/pointed';
   import { line, MINUTES, type Episode } from '../said';
-  let { episode, as, onclick }: { episode: Episode; as: 'spoken' | 'line'; onclick: () => void } = $props();
+  let { episode, as, bare = false, onclick }: { episode: Episode; as: 'spoken' | 'line'; /** On its own page: without the still. */ bare?: boolean; onclick: () => void } = $props();
   let at = $state(0);
   const one = $derived(episode.comments[at]!), x = $derived(one.at / MINUTES);
 </script>
 
-<div class="all" data-as={as} data-corner>
-  <img src={episode.art} alt="" draggable="false" /><Shade edge="bottom" />
+<div class="all" data-as={as} class:bare data-corner={bare ? undefined : ''}>
+  {#if !bare}<img src={episode.art} alt="" draggable="false" /><Shade edge="bottom" />{/if}
   {#if as === 'spoken'}
     <button class="says" type="button" {onclick}><Swap id={one.id} what={one}>{#snippet children(now)}<span class="words"><Text role="title">{now.text}</Text></span>{/snippet}</Swap></button>
   {:else}
@@ -20,7 +20,7 @@
     {#each episode.comments as { id, from, on, at: minute }, i (id)}<button class="face" type="button" style:--at={minute / MINUTES} aria-label={on ? from.name : `${from.name}, minute ${minute}`} aria-pressed={i === at} onclick={() => (at = i)} {@attach (node) => pointed(node, (is) => { if (is) at = i; })}><Avatar {...from} /></button>{/each}
   </div>
 </div>
-<div class="under"><Text>{episode.n}. {episode.name}</Text><Text quiet counts>{one.on ? one.from.name : `${one.from.name}, ${one.at} min in`}</Text></div>
+<div class="under" class:center={bare && as === 'spoken'}>{#if !bare}<Text>{episode.n}. {episode.name}</Text>{/if}<Text quiet counts>{one.on ? one.from.name : `${one.from.name}, ${one.at} min in`}</Text></div>
 
 <style>
   .all { --corner: var(--radius); --side: var(--size-panel); position: relative; flex: none; width: calc(1.5 * var(--size-panel)); aspect-ratio: var(--shape-wide); overflow: hidden; }
@@ -40,4 +40,12 @@
   /* Over its minute, and never past either side. */
   .over { position: absolute; bottom: calc(var(--space-edge) + var(--size-control) + var(--space-gap)); left: calc(var(--space-edge) + var(--at) * (100% - 2 * var(--space-edge) - var(--size-panel))); width: var(--size-panel); container-type: inline-size; min-height: var(--size-control); }
   .under { display: grid; gap: var(--space-tight); padding-top: var(--space-nest); }
+  .bare { width: 100%; height: calc(var(--height-row) + var(--size-control) + var(--space-gap)); aspect-ratio: auto; overflow: visible; }
+  .bare .says { inset: 0 0 auto; }
+  .bare[data-as='spoken'] .faces { bottom: 0; }
+  .bare[data-as='line'] { height: calc(2 * var(--height-row)); }
+  .bare[data-as='line'] .faces { inset-inline: calc(var(--size-control) / 2); bottom: 0; }
+  .bare .track { inset-inline: calc(-1 * var(--size-control) / 2); }
+  .bare .over { bottom: calc(var(--size-control) + var(--space-nest)); left: calc(var(--at) * (100% - var(--size-panel))); }
+  .center { justify-items: center; }
 </style>

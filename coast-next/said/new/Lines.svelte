@@ -3,12 +3,12 @@
   import { Avatar, Text } from '../../../coastal';
   import { useNearby } from '../../../coastal/elements/nearby.svelte';
   import { type Face } from '../../../coastal';
-  let { from, text, place, art, onclick }: { from: Face; text: string; place: string; art: string; onclick: () => void } = $props();
+  let { from, text, place, art, onclick }: { from: Face; text: string; place: string; /** Left out on its own page. */ art?: string; onclick: () => void } = $props();
   const here = useNearby();
 </script>
 
 <button type="button" data-corner class:aside={here.aside} {onclick} {@attach here.watch}>
-  <Avatar {...from} /><span class="words"><Text lines={3}>{text}</Text><Text quiet lines={1}>{place}</Text></span><img src={art} alt="" draggable="false" />
+  <Avatar {...from} /><span class="words"><Text lines={3}>{text}</Text><Text quiet lines={1}>{place}</Text></span>{#if art}<img src={art} alt="" draggable="false" />{/if}
 </button>
 
 <style>
@@ -17,4 +17,5 @@
   .aside { opacity: var(--opacity-rest); }
   .words { flex: 1; min-width: 0; display: grid; gap: var(--space-tight); }
   img { height: 100%; aspect-ratio: var(--shape-wide); object-fit: cover; border-radius: calc(var(--radius) - var(--space-nest)); }
+  button:not(:has(img)) { --side: var(--height-row); height: auto; min-height: var(--height-row); padding: var(--space-gap); }
 </style>

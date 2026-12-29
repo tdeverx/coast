@@ -1,20 +1,22 @@
-<!-- Ten ideas for a review and a comment on a card, under each other, with how they are now on top, and each again for what comes from outside. A press opens the conversation in the sidebar, which stays as it is. -->
+<!-- Ten ideas for a review and a comment on a card, under each other, with how they are now on top, and each again for what comes from outside. The third part has them on a title's own page, without artwork. A press opens the conversation in the sidebar, which stays as it is. -->
 <script lang="ts">
-  import { Bubble, Button, Card, Dock, Edge, Frame, Group, Named, Page, Pill, Rank, Section, Segmented, Side, Stack, Text, Write } from '../../coastal';
+  import { Bubble, Button, Card, Cell, Cells, Dock, Edge, Frame, Group, Named, Page, Pill, Rank, Section, Segmented, Side, Stack, Text, Write } from '../../coastal';
   import Beside from './new/Beside.svelte';
   import Landed from './new/Landed.svelte';
   import Lines from './new/Lines.svelte';
   import Opens from './new/Opens.svelte';
   import Paper from './new/Paper.svelte';
+  import Plain from './new/Plain.svelte';
+  import Score from './new/Score.svelte';
   import Spoken from './new/Spoken.svelte';
   import Stars from './new/Stars.svelte';
   import Under from './new/Under.svelte';
-  import { outside, serviceOf, sharedOutside, spoken as heard, type Source } from './outside';
+  import { onGame, onMovie, outside, serviceOf, sharedOutside, spoken as heard, type Source } from './outside';
   import { episodes, line, reviews, shared, show, gave, still, wait, type Comment, type Episode, type Review } from './said';
 
-  const read = () => (Number(location.hash.slice(1)) > 5 || location.hash === '#comments' ? 'comments' : 'reviews');
+  const read = () => (location.hash === '#page' ? 'page' : Number(location.hash.slice(1)) > 5 || location.hash === '#comments' ? 'comments' : 'reviews');
   /** `from`: the services it came from, which is where it is answered too. */
-  let part = $state(read()), reading = $state.raw<{ name: string; lines: Comment[]; from?: Source[] }>(), opened = $state(['r1', 'o1']), room = $state(0);
+  let part = $state(read()), reading = $state.raw<{ name: string; lines: Comment[]; from?: Source[] }>(), opened = $state(['r1', 'o1', 's3', 'o1']), room = $state(0);
   const all = episodes.flatMap(({ comments }) => comments), first = episodes[0]!;
   /** What Trakt has on the same episodes, and one of those after what friends said. */
   const theirs = episodes.map((episode, i) => ({ ...episode, comments: heard[i]! })), both = { ...first, comments: [...first.comments, heard[0]![0]!] };
@@ -23,6 +25,11 @@
   const review = (one: Review) => { reading = { name: `${one.title.name}, ${gave(one)}`, from: one.on && [one.on], lines: [{ id: one.id, from: one.from, text: one.words ?? wait, at: 0 }] }; };
   const everyone = (those: Review[], from?: Source[]) => () => { reading = { name: those[0]!.title.name, from, lines: those.map((one) => ({ id: one.id, from: one.from, text: one.words ?? gave(one), at: 0 })) }; };
   const press = (one: Review) => { const row = one.on ? 1 : 0; if (opened[row] === one.id) review(one); else opened[row] = one.id; };
+  /** Everything said about one episode, by friends and on Trakt. */
+  const mixed = episodes.map((episode, i) => ({ ...episode, comments: [...episode.comments, ...heard[i]!] })), whole = mixed[0]!;
+  const open = (one: Review, row: number) => { if (opened[row] === one.id) review(one); else opened[row] = one.id; };
+  const friends = (those: Review[]) => those.filter(({ on }) => !on), found = (those: Review[], on: Source) => those.find((one) => one.on === on)!;
+  const middle = (those: Review[]) => String(Math.round((those.reduce((sum, { stars }) => sum + stars, 0) / those.length) * 10) / 10);
   const more = $derived(reading?.lines ?? []);
   const close = () => { reading = undefined; };
   const turn = (to: string) => { part = to as typeof part; scrollTo(0, 0); };
@@ -85,9 +92,36 @@
   <Section title="10. One line each" list>{@render lined(episodes)}</Section>
   <Section title="10. From outside" list>{@render lined(theirs)}</Section>
 {/snippet}
-{#snippet content()}<Page>{#if part === 'reviews'}{@render given()}{:else}{@render spoken()}{/if}</Page>{/snippet}
+{#snippet scored(those: Review[], from: Source[])}
+  <Score score={middle(friends(those))} from="Friends" one={friends(those).find(({ words }) => words)!} onclick={everyone(friends(those))} />
+  {#each from as source (source)}{@const one = found(those, source)}<Score score={`${one.all}%`} from={serviceOf(source)} {one} onclick={everyone(those.filter(({ on }) => on === source), [source])} />{/each}
+{/snippet}
+{#snippet own()}
+  <Section title="Reviews, as they are now" list><Cells label="Reviews">{#each onMovie.filter(({ on }) => on) as one (one.id)}<Cell label={one.from.name} line={one.words} long value={String(one.stars)} onclick={() => review(one)} />{/each}</Cells></Section>
+  <Section title="1. The words are the card">{#each onMovie as one (one.id)}<Plain {one} as="tile" onclick={() => review(one)} />{/each}</Section>
+  <Section title="1. On a game">{#each onGame as one (one.id)}<Plain {one} as="tile" onclick={() => review(one)} />{/each}</Section>
+  <Section title="2. Only the words">{#each onMovie as one (one.id)}<Plain {one} as="open" onclick={() => review(one)} />{/each}</Section>
+  <Section title="2. On a game">{#each onGame as one (one.id)}<Plain {one} as="open" onclick={() => review(one)} />{/each}</Section>
+  <Section title="3. The score first">{@render scored(onMovie, ['trakt', 'tmdb'])}</Section>
+  <Section title="3. On a game">{@render scored(onGame, ['steam'])}</Section>
+  <Section title="4. Opens like a cover">{#each onMovie as one (one.id)}<Opens {one} bare open={opened[2] === one.id} onclick={() => open(one, 2)} />{/each}</Section>
+  <Section title="4. On a game">{#each onGame as one (one.id)}<Opens {one} bare open={opened[3] === one.id} onclick={() => open(one, 3)} />{/each}</Section>
+  <Section title="5. Where everyone landed" list="whole"><Landed all={onMovie} bare onclick={everyone(onMovie)} /></Section>
+  <Section title="6. Said like a subtitle" list="whole"><Spoken episode={whole} as="spoken" bare onclick={talk} /></Section>
+  <Section title="7. At its minute" list="whole"><Spoken episode={both} as="line" bare onclick={talk} /></Section>
+  <Section title="8. Side by side" list>
+    <Stack><Text>Friends</Text><Group down>{#each all.slice(2, 6) as one (one.id)}{@render bubble(one, talk)}{/each}</Group><Write hint="Say something" onsend={() => true} /></Stack>
+    <Stack><Text>Trakt</Text><Group down>{#each heard.flat().slice(0, 4) as one (one.id)}{@render bubble(one, listen(heard.flat()))}{/each}</Group><Button icon="external" label="Open on Trakt" onclick={() => {}} /></Stack>
+  </Section>
+  <Section title="9. Under each episode">{#each mixed as { n, name, comments } (n)}
+    {#snippet card()}<Text>{n}. {name}</Text>{/snippet}
+    <Under {card}><Group down>{#each comments as one (one.id)}{@render bubble(one, one.on ? listen(comments.filter(({ on }) => on)) : talk)}{/each}</Group></Under>
+  {/each}</Section>
+  <Section title="10. One line each" list>{#each mixed as { n, comments } (n)}{#each comments as { id, from, text, on } (id)}<Lines {from} {text} place={`${on ? from.name.split(' on ')[0] : from.name}, episode ${n}`} onclick={on ? listen(comments.filter(({ on }) => on)) : talk} />{/each}{/each}</Section>
+{/snippet}
+{#snippet content()}<Page>{#if part === 'page'}{@render own()}{:else if part === 'reviews'}{@render given()}{:else}{@render spoken()}{/if}</Page>{/snippet}
 
-{#snippet start()}<Segmented label="Which cards" options={[{ value: 'reviews', label: 'Reviews', icon: 'star' }, { value: 'comments', label: 'Comments', icon: 'chat' }]} value={part} onchange={turn} />{/snippet}
+{#snippet start()}<Segmented label="Which cards" options={[{ value: 'reviews', label: 'Reviews', icon: 'star' }, { value: 'comments', label: 'Comments', icon: 'chat' }, { value: 'page', label: 'On a title’s page', icon: 'film' }]} value={part} onchange={turn} />{/snippet}
 {#snippet bar()}<Dock at="top" {start} />{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={!!reading} />{/snippet}
 {#snippet hub()}<Side label="Comments" open={!!reading} onclose={close}><Stack><Text as="h2" role="title">{reading?.name}</Text><Group down>{#each more as one (one.id)}<Bubble line={line(one)} />{/each}</Group>{#each reading?.from ?? [] as source (source)}<Button icon="external" label={`Open on ${serviceOf(source)}`} onclick={() => {}} />{:else}<Write hint="Answer" onsend={() => true} />{/each}</Stack></Side>{/snippet}

@@ -2,7 +2,7 @@
 import real from 'virtual:library';
 import type { Face } from '../../coastal';
 import type { Title } from '../search/brain/library';
-import { MINUTES, reviews, type Comment, type Review } from './said';
+import { MINUTES, reviews, shared, type Comment, type Review } from './said';
 
 export type Source = 'steam' | 'tmdb' | 'trakt';
 /** Their own marks, as Simple Icons draws them (CC0), each on its own colours. They stand where a friend has a face. */
@@ -31,10 +31,13 @@ export const outside: Review[] = [
 /** The same title, wherever it was rated. */
 export const sharedOutside: Review[] = [
   { ...outside[2]!, id: 'p1', stars: 1.5, words: 'Two hours of people shouting in good light.' },
-  { ...outside[2]!, id: 'p2', on: 'trakt', from: by('trakt', 'oldprojector'), stars: 3, words: 'Not for me, though I see why it is for you.' },
+  { ...outside[2]!, id: 'p2', all: 79, on: 'trakt', from: by('trakt', 'oldprojector'), stars: 3, words: 'Not for me, though I see why it is for you.' },
   { ...outside[2]!, id: 'p3', stars: 4, words: 'The cast carries what the script forgets.' },
-  { ...outside[2]!, id: 'p4', on: 'trakt', from: by('trakt', 'northlight'), stars: 5, words: 'I walked home the long way after this one.' },
+  { ...outside[2]!, id: 'p4', all: 79, on: 'trakt', from: by('trakt', 'northlight'), stars: 5, words: 'I walked home the long way after this one.' },
 ];
+/** What stands on a movie's own page, friends and services after each other, and on a game's. */
+export const onMovie: Review[] = [shared[2]!, sharedOutside[3]!, shared[3]!, sharedOutside[2]!, shared[1]!, sharedOutside[1]!, { ...shared[4]!, words: 'Better the second time.' }, sharedOutside[0]!, shared[0]!];
+export const onGame: Review[] = [outside[0]!, { ...reviews[4]!, id: 'g1', words: 'Finished it, sat there, started again.' }, outside[3]!, { ...reviews[2]!, id: 'g2', words: 'Great until the last boss, and then it is only stairs.' }, { ...outside[0]!, id: 'g3', words: 'Runs well, plays better. Turn the hints off.' }].map((one) => ({ ...one, title: game(0) }));
 /** Only Trakt has comments on episodes, and it never says at which minute, so they stand at the end. Two for each episode. */
 export const spoken: Comment[][] = [
   ['The whole room went quiet at the end.', 'Slow start, and then I forgot to breathe.'], ['This is where it stops being a show about work.', 'Best line of the season, and it is a whisper.'],
