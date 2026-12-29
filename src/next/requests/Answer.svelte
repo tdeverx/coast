@@ -22,7 +22,7 @@
       if (one.seasons.length) void requests.choices(one.item.id).then((all) => { ({ about, servers } = all); }, () => {});
     })();
   });
-  const habit = $derived(requests.waits?.people.find(({ person }) => person.id === one?.person?.id)), may = $derived(!!requests.waits?.may), title = $derived(one && shownOf(one.item));
+  const habit = $derived(requests.waits?.people.find(({ person }) => person.id === one?.person?.id)), may = $derived(!!requests.waits?.may || !!one?.home), title = $derived(one && shownOf(one.item));
   const server = $derived(servers.find(({ variants }) => variants[one?.is4k ? 'fourK' : 'standard']?.seasons.some(({ number, requested }) => requested && one!.seasons.includes(number))) ?? servers[0]);
   const same = $derived(!!one && picks.length === one.seasons.length && picks.every((season) => one!.seasons.includes(season)));
   const takes = $derived(roomSaid(room.each, room.free, picks));

@@ -60,6 +60,7 @@ import { streamComicCover } from '#lib/providers/comic-vine/artwork.server.js';
 import {streamGameLogo} from '#lib/games/artwork.server.js';
 import { isHttpError, type RequestHandler } from '@sveltejs/kit';
 import * as v from 'valibot';
+import { guardManagedAddress } from '#lib/server/auth/managed-library.server.js';
 import { getDb, getSql } from '#lib/server/db/index.js';
 import { requireUser, requireAdmin } from '#lib/server/auth/index.js';
 import { works } from '#lib/server/db/schema.js';
@@ -139,6 +140,7 @@ export const handler: RequestHandler = async (event) => {
     }
     const user = requireUser(locals.user),
       uid = user.id;
+    if (user.access?.libraryOnly) await guardManagedAddress(uid, path, url.searchParams);
     if (path[0] === 'security') return await handleSecurity(event, path.slice(1));
     const subjectId =
       method === 'GET' &&

@@ -4,6 +4,7 @@ import {librarySegmentCondition} from './library-segments';
 import {librarySortValues,librarySegmentValues} from '#lib/library.js';
 import {libraryOrder} from './library-order';
 import { getFeatureConfig } from '#lib/server/features.js';
+import { homeLimit } from '#lib/server/auth/home-limits.server.js';
 import { rewatchBoundary, rewatchFields } from '../../core/tracking/rewatch.server';
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -118,7 +119,8 @@ async function libraryRead(userId:string,rawOptions:unknown,firstPage?:number,si
     input.kind === 'all' ? inArray(s.media.kind, ['movie', 'show']) : eq(s.media.kind, input.kind),
     permittedSource,
     tracking,
-    genre
+    genre,
+    await homeLimit(userId, sql`${s.media.id}`)
   );
   const join = and(eq(s.trackingState.mediaId, s.media.id), eq(s.trackingState.userId, userId));
   const db = getDb();

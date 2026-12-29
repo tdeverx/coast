@@ -116,7 +116,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions (Escape goes one step back from anything in it) -->
 <div class="switcher" onkeydown={key} bind:this={root}>
   <Dock at="top" shown={!open} {leave}>{#snippet start()}
-    <button type="button" class="name" bind:this={name} data-ink={inkOf(answer.steps)} {@attach answer.watch} {@attach (node) => pointed(node, (is) => (near = is))} aria-expanded={open} aria-label={`${me.name}, ${word}. Switch profile`} onclick={show}><Text role={long ? 'body' : 'title'} lines={1}>{me.name}</Text><span class="line">{#if said}<Dot tone={said.tone} />{/if}<Text role="small" quiet lines={1}>{word}</Text></span></button>
+    <button type="button" class="name" bind:this={name} data-ink={inkOf(answer.steps)} {@attach answer.watch} {@attach (node) => pointed(node, (is) => (near = is))} aria-expanded={open} aria-label={`${[me.name, word].filter(Boolean).join(', ')}. Switch profile`} onclick={show}><Text role={long ? 'body' : 'title'} lines={1}>{me.name}</Text><span class="line">{#if said}<Dot tone={said.tone} />{/if}<Text role="small" quiet lines={1}>{word}</Text></span></button>
   {/snippet}</Dock>
 
   <div class="back" inert={!open} {@attach focus(() => open)}><Button bare icon="left" label="Back" onclick={hide} /></div>

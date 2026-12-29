@@ -1,4 +1,5 @@
 import { getFeatureConfig } from '#lib/server/features.js';
+import { homeLimit, visibleTitles } from '#lib/server/auth/home-limits.server.js';
 import { booksHeardBy } from '#lib/audiobooks/access.server.js';
 import type { SequenceSource } from '../../media/sequence';
 import { sequenceEntries, sequenceSummaries, nextSequenceEntries, nextSequenceEntry, type SequenceEntry } from '../../core/lists/sequence.server';
@@ -172,6 +173,8 @@ export async function screenWorkSummaries(userId: string, ids: string[], viewerI
   if (!ids.length || !(await getFeatureConfig(viewerId)).features.screen) return [];
   if (viewerId === null) return (await (await import('#lib/social/public.server.js')).publicMedia(ids))
     .map(item => ({id:item.id, kind:item.kind, title:item.title, year:item.year}));
+  ids=await visibleTitles(viewerId,ids);
+  if(!ids.length)return [];
   const db=getDb();
   const [rows,snapshots,overrides,locks,preferences,userRows,config]=await Promise.all([
     db.select({id:s.media.id,kind:s.media.kind,title:s.media.title,originalTitle:s.media.originalTitle,
@@ -235,6 +238,7 @@ export async function mediaViews(
       sql`${s.media.id} in (select mo.media_id from metadata_overrides mo where ${match(sql`mo.title`, sql`mo.original_title`)})`,
       sql`${s.media.id} in (select mp.media_id from user_metadata_preferences mp where mp.user_id=${viewerId} and ${match(sql`mp.title`)})`);
   }
+  const limit = await homeLimit(viewerId, sql`${s.media.id}`);
   const readRows = (fallback = false) => db
     .select()
     .from(s.media)
@@ -247,7 +251,8 @@ export async function mediaViews(
           : options.ids
             ? undefined
             : inArray(s.media.kind, ['movie', 'show', 'collection']),
-        searchMatches(fallback)
+        searchMatches(fallback),
+        limit
       )
     )
     .orderBy(
@@ -780,7 +785,8 @@ export async function nextPlayable(userId: string, item: MediaView): Promise<Med
         eq(s.episodes.isSpecial, false),
         sql`${s.episodes.seasonNumber}>0`,
         episodeHasAired(sql`${id}`, metadataSource),
-        sql`exists (select 1 from availability a join provider_connections c on c.id = a.connection_id join provider_instances p on p.id = c.instance_id where a.media_id = ${id} and a.user_id = ${userId} and c.user_id = ${userId} and a.state = 'available' and c.status = 'connected' and p.enabled and (a.source->>'coastPlaybackState') is distinct from 'pending')`
+        sql`exists (select 1 from availability a join provider_connections c on c.id = a.connection_id join provider_instances p on p.id = c.instance_id where a.media_id = ${id} and a.user_id = ${userId} and c.user_id = ${userId} and a.state = 'available' and c.status = 'connected' and p.enabled and (a.source->>'coastPlaybackState') is distinct from 'pending')`,
+        await homeLimit(userId, sql`${id}`)
       )
     )
     .orderBy(

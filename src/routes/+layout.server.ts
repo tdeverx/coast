@@ -32,7 +32,7 @@ export const load = (async ({ locals, depends,params,url }) => {
     ? import('#lib/social/taste-cache.server.js').then(({cardTastePublication})=>cardTastePublication(userId)) : null;
   const [notifications,unreadNotifications,friendRequestCount,revision,activeShareUntil,tastePublication] = user && !user.access?.libraryOnly
     ? await Promise.all([notificationToasts(user,config.experimentalRichToasts),notificationUnread(user),config.features.social?incomingFriendRequests(user.id):0,contentRevision(user.id,viewedUsername),regularUser?activeShareExpiry(regularUser):null,publication])
-    : [membershipToasts,user?await notificationUnread(user):0,0,null,null,null] as const;
+    : [membershipToasts,user?await notificationUnread(user):0,0,user&&config.features.newInterface?await contentRevision(user.id):null,null,null] as const;
   return {
     analyticsEnabled: analyticsPeriod !== null,
     analyticsPeriod,
@@ -55,7 +55,7 @@ export const load = (async ({ locals, depends,params,url }) => {
     experimentalCardTasteScores: config.experimentalCardTasteScores,
     tastePublication,
     experiments:{planning:config.experimentalPlanning},
-    worlds: !!user && config.worlds && config.features.screen,
+    worlds: !!user && config.worlds && config.features.screen && !config.libraryOnly,
     playbackSharing:!!user && config.features.sharing,
     activeShareUntil,
     allowVrchatHevc:config.allowVrchatHevc,

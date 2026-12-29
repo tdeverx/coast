@@ -14,18 +14,18 @@ export type Begins = { heroes: MediaView[]; featured: boolean; screen: boolean }
 export const forYou = (data: () => Begins): Fill => (hands) => {
   const bar = useBar(), picked = picks(() => data().heroes, () => data().featured), some = features(hands, picked);
   // The rows and what is in them outlive the page, so whoever opens a title and comes back finds them where they were.
-  const had = untrack(() => visited(hands.me, 'yours')), visit = untrack(() => visitOf(hands.me, hands.personal, 'yours', { rows: (plan) => yours(plan) }));
+  const had = untrack(() => visited(hands.me, 'yours')), visit = untrack(() => (hands.can.all ? visitOf(hands.me, hands.personal, 'yours', { rows: (plan) => yours(plan) }) : undefined));
   /** Whether the progress row has anything in it. Not known at first. */
   let going = $state<boolean>();
   /** Nothing at all to show: an account that has not started, on a server with nothing on it yet. */
-  const bare = $derived(!picked().length && (going === false || !data().screen) && visit.planned && !visit.items.length && !Object.values(bar.counts).some((one) => one?.total));
+  const bare = $derived(!picked().length && (going === false || !data().screen) && (!visit || visit.planned && !visit.items.length) && !Object.values(bar.counts).some((one) => one?.total));
   const rows = $derived.by((): Spec[] => (bare ? [] : [
     ...(data().screen ? [{ key: 'progress', as: 'progress' as const, filter: { type: 'all' as const, here: false }, onfilled: (filled: boolean) => { going = filled; } }] : []),
-    { key: 'places', as: 'places' }, { key: 'yours', as: 'visit', visit: () => visit, had },
-    ...keptFor(bar.places).map((list) => ({ key: list.id, as: 'list' as const, list })),
+    { key: 'places', as: 'places' }, ...(visit ? [{ key: 'yours', as: 'visit' as const, visit: () => visit, had }] : []),
+    ...(hands.can.all ? keptFor(bar.places) : []).map((list) => ({ key: list.id, as: 'list' as const, list })),
   ]));
   return {
-    get top() { return bare ? [{ id: 'empty', name: 'Nothing here yet', story: 'Play, save or rate something and this page starts to fill.', sky: 'clear' as const }] : some.top; },
+    get top() { return bare ? [{ id: 'empty', name: 'Nothing here yet', story: `${hands.can.all ? 'Play, save or rate' : 'Play'} something and this page starts to fill.`, sky: 'clear' as const }] : some.top; },
     acts: (id) => (bare ? { main: [{ icon: 'search', label: 'Find something', onclick: () => void bar.show() }] } : some.acts(id)),
     get covered() { return some.covered; }, onturn: some.onturn, get rows() { return rows; },
   };

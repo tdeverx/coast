@@ -67,6 +67,8 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
       user.feature_permissions?.requests===true;
     for (const [key] of featureDefinitions) if (!user.home_open || !owner.features.homeProfiles || !owner.features[key]
       || key==='requests' && !homeRequestsGranted || !homeProfileFeatures.some(feature => feature === key)) deny(key,'household');
+    // Everyone in a home uses the interface its owner chose. There a profile asks for titles, and the owner answers.
+    if (user.home_open && !user.disabled && owner.features.homeProfiles && owner.features.newInterface) { features.newInterface = true; delete featureDenials.newInterface; }
   }
   if (!features.social) {deny('presence','social');deny('parties','social');}
   if (!features.playback) deny('sharing','playback');

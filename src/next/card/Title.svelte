@@ -82,10 +82,10 @@
   // While several are picked, or put into a list, a press picks this one, and nothing else comes up on it.
   const target = $derived(targetOf(title)), putting = $derived(making.on), picking = $derived(picks.on || putting), picked = $derived(picking && !!target && (putting ? making : picks).has(target.id));
   const flip = () => { if (!target) return; if (putting) making.flip(target.id, title); else picks.flip(target); };
-  const onpick = $derived(target && (() => picks.start(target)));
+  const onpick = $derived(target && can.all ? () => picks.start(target) : undefined);
   // Someone stays on it. One in a row comes out of it, large, and one that is large already shows its trailer where it stands.
   const me = {}, own = untrack(() => (large && !shows ? new Showing() : undefined)), showing = $derived(shows?.showing ?? own);
-  const film = $derived(filmed(title, can.play)), grows = $derived(!still && !small && !shows && !guide && !here && !onopen && !picking && !!title.item && (large ? !!film : kind !== 'collection' && isWide(title.item)));
+  const film = $derived(filmed(title, can.play && can.all)), grows = $derived(!still && !small && !shows && !guide && !here && !onopen && !picking && !!title.item && (large ? !!film : kind !== 'collection' && isWide(title.item)));
   let rests = $state(false);
   // Someone who asked for less movement gets none that they did not start.
   const rest = (picture: HTMLElement, on?: HTMLElement) => {

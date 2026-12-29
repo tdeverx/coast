@@ -69,6 +69,7 @@ const all: Row[] = [
   ['an invitation into a home', entry('home-invitation', 'Rowan wants you in their home', { subjectId: 'i', body: 'You keep your own account.', destination: '/settings/account?view=profile&home=i' }), 'Rowan wants you in their home', 'You keep your own account.', { waits: true }],
   ['an answer to one', entry('home-invitation', 'Mara is in your home now', { subjectId: null, body: 'They look after their own account.' }), 'Mara is in your home now', 'They look after their own account.'],
   ['someone who asks for access', entry('access-request', 'Ana asks for library access', { body: 'For Kid, who gets their own account.' }), 'Ana asks for library access', 'For Kid, who gets their own account.', { side: 'backstage', waits: true }],
+  ['a profile that asks', entry('home-request', 'Kid wants Night Ferry', { subjectId: 'r', media: film }), 'Kid wants Night Ferry', 'Needs your yes'],
   ['what an admin said', entry('access-answer', 'Kid gets library access', { body: 'It starts with their own account.' }), 'Kid gets library access', 'It starts with their own account.'],
   ['an old failure', entry('action-feedback', 'Could not save.'), 'Could not save.', undefined, { out: true }],
   ['something new', entry('comet', 'A comet passed', { body: 'Look up' }), 'A comet passed', 'Look up'],

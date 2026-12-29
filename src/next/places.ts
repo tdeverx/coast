@@ -30,9 +30,10 @@ export const types: readonly (Place & { type: LibraryType })[] = libraryTypes.ma
 const all = [...pages, ...types];
 
 /** What of it someone has: a type that is switched off is not there, neither are genres without movies and shows, and neither is what is coming when nobody plans. */
-export type Has = MediumFeatures & { features: { planning?: boolean; social?: boolean }; planning?: boolean };
+export type Has = MediumFeatures & { features: { planning?: boolean; social?: boolean }; planning?: boolean; /** A profile that only gets what its home allows has For You and its library. */ limited?: boolean };
 export const placesFor = (has: Has): Place[] => [
   ...pages.filter(({ id }) => {
+    if (has.limited) return id === 'for-you';
     if (id === 'friends') return !!has.features.social;
     if (id === 'upcoming' || id === 'calendar') return has.planning && has.features.planning !== false;
     return id !== 'genres' || libraryTypeEnabled(has, 'movie');
@@ -75,7 +76,8 @@ export function thingAt({ pathname, searchParams }: Address, among: readonly Pla
     });
     return { key: 'home', home: true, way: place.id, ways };
   }
-  const ways = (rows: string, grid: string): Way[] => [{ value: 'discover', label: 'Discover', icon: 'discover', href: rows }, { value: 'library', label: 'Library', icon: 'grid', href: grid }];
+  // Later is there for everyone but a limited profile, which has nothing to discover either.
+  const ways = (rows: string, grid: string): Way[] => [...(among.some(({ id }) => id === 'later') ? [{ value: 'discover', label: 'Discover', icon: 'discover' as const, href: rows }] : []), { value: 'library', label: 'Library', icon: 'grid', href: grid }];
   if ((pathname === '/library' || pathname === '/discover') && place?.type && !searchParams.get('username') && !searchParams.get('of')) return { key: `type ${place.type}`, way: pathname.slice(1), ways: ways(`/discover?kind=${place.type}`, place.href) };
   if (one.test(pathname)) return { key: pathname, way: searchParams.get('view') === 'library' ? 'library' : 'discover', ways: ways(pathname, `${pathname}?view=library`) };
   return undefined;

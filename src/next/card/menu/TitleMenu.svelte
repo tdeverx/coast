@@ -37,7 +37,7 @@
     entry?: { first?: boolean; last?: boolean; onmove: (by: -1 | 1) => void; onremove: () => void };
     /** Starts picking several, with this one. Only where the cards round it can be picked too. */
     onpick?: () => void;
-    /** Gets the whole menu, for each badge the part of it that the badge is about, and how to ask for it right away, for a whole movie or show. Without `can.use` there is no menu. */
+    /** Gets the whole menu, for each badge the part of it that the badge is about, and how to ask for it right away, for a whole movie or show. Without `can.use` there is no menu, and without `can.all` nothing to keep or rate it with. */
     children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined, it: Screen | undefined, /** Asks who to send it to. */ send: (() => void) | undefined]>;
   } = $props();
   const settings = $derived(page.data.user?.settings);
@@ -257,20 +257,24 @@
   {/snippet}
   {#snippet kept()}<Opens onopen={it.open} onclose={it.close} />{@render keeps()}<Cell icon="list" label="Lists" menu={lists} />{/snippet}
 
+  {#snippet asks()}
+    {#if active.kind !== 'collection' && can.request && active.seasonNumber !== 0}
+      {#if it.answers || !it.unaskable}<Cell icon="download" label={whole ? 'Request' : 'Request season'} value={now.request === 'asked' ? 'Requested' : now.request === 'coming' ? 'On its way' : undefined} disabled={it.busy} opens={!it.answers} menu={it.answers ? requests : undefined} onclick={it.answers ? undefined : wants} />
+      {:else}<Cell icon="download" label="Request" hint={it.unaskable} disabled onclick={() => {}} />{/if}
+    {/if}
+  {/snippet}
   {#snippet actions()}
     <Opens onopen={it.open} onclose={it.close} />
     {@render starts()}
     {#if can.checkIn}{@render checkins()}{/if}
     <Divider />
+    {#if !can.all}{@render asks()}{:else}
     {@render stars()}
     <Divider />
     <Cell icon="check" label="Mark as watched" disabled={it.busy} menu={logs} />
     {#if active.watched || it.again || it.rewatching}<Cell icon="replay" label={it.rewatching ? 'Rewatch' : 'Start rewatch'} value={it.rewatching ? `Since ${day(it.rewatching)}` : undefined} disabled={it.busy} menu={agains} />{/if}
     {#if can.social}<Cell icon="smile" label="Reaction" value={it.reaction ?? undefined} menu={reactions} />{/if}
-    {#if active.kind !== 'collection' && can.request && active.seasonNumber !== 0}
-      {#if it.answers || !it.unaskable}<Cell icon="download" label={whole ? 'Request' : 'Request season'} value={now.request === 'asked' ? 'Requested' : now.request === 'coming' ? 'On its way' : undefined} disabled={it.busy} opens={!it.answers} menu={it.answers ? requests : undefined} onclick={it.answers ? undefined : wants} />
-      {:else}<Cell icon="download" label="Request" hint={it.unaskable} disabled onclick={() => {}} />{/if}
-    {/if}
+    {@render asks()}
     <Cell icon="sliders" label="Manage" disabled={it.loading} menu={manage} />
     <Divider />
     <Cell only label="Keep">
@@ -282,6 +286,7 @@
     {#if linked || can.social || can.plan || can.admin}<Divider />{/if}
     {#if linked || can.social || can.plan}<Cell icon="share" label="Share" menu={share} />{/if}
     {#if can.admin}<Cell icon="shield" label="Admin" menu={admin} />{/if}
+    {/if}
   {/snippet}
   <!-- In a list someone ordered, its place there comes first and the title's own actions one step in. -->
   {#snippet menu()}
@@ -296,7 +301,7 @@
   {/snippet}
 
   {@render children(can.use ? menu : undefined,
-    can.use ? { rating: rated, match: taste, friends: seenBy, left: plays, behind: plays, seen: plays, new: plays, ends: plays, stopped: plays, playing: plays, finale: plays, subtitles: plays, notes: plays, gaps: can.request ? requests : undefined, planned: ahead, ahead: seenBy, wanted: seenBy, popular: seenBy, soon: ahead, back: ahead, request: now.request === 'ready' ? plays : can.request ? requests : undefined, comes: ahead, watched: behindYou, saved: kept } : {},
-    can.use && can.request && ['film', 'series'].includes(title.kind) && !now.request ? wants : undefined, can.use ? it : undefined, can.use && can.social ? () => open('recommend') : undefined)}
+    can.use ? { ...(can.all ? { rating: rated, match: taste, friends: seenBy, planned: ahead, ahead: seenBy, wanted: seenBy, popular: seenBy, soon: ahead, back: ahead, comes: ahead, watched: behindYou, saved: kept } : {}), left: plays, behind: plays, seen: plays, new: plays, ends: plays, stopped: plays, playing: plays, finale: plays, subtitles: plays, notes: plays, gaps: can.request ? requests : undefined, request: now.request === 'ready' ? plays : can.request ? requests : undefined } : {},
+    can.use && can.request && ['film', 'series'].includes(title.kind) && !now.request ? wants : undefined, can.use && can.all ? it : undefined, can.use && can.social ? () => open('recommend') : undefined)}
   {#if ask}<TitleAsk {it} {ask} {now} {subs} onclose={() => (ask = undefined)} />{/if}
 {:else}{@render children(undefined, {}, undefined, undefined, undefined)}{/if}

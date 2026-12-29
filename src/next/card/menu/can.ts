@@ -4,6 +4,8 @@
 export type Can = {
   /** Anything at all. Without it a card only opens: signed out, or on a profile that is only looked at. */
   use: boolean;
+  /** More than playing and asking: keeping it, rating it, saying it was seen, putting it on a list, its trailers and what else is known of it. Not for a profile that only gets what its home allows. */
+  all: boolean;
   play: boolean;
   /** Look for subtitles that are not there yet. */
   subtitles: boolean;
@@ -35,7 +37,7 @@ export function canOf({ user, capabilities, experiments, experimentalParties, pl
   const use = !!user && !looking, on = (what: 'playback' | 'social' | 'presence' | 'requests') => use && capabilities?.[what] !== false;
   const plan = use && !!experiments?.planning;
   return {
-    use, play: on('playback'), subtitles: on('playback') && !user?.access?.libraryOnly, checkIn: on('presence'), social: on('social'),
+    use, all: use && !user?.access?.libraryOnly, play: on('playback'), subtitles: on('playback') && !user?.access?.libraryOnly, checkIn: on('presence'), social: on('social'),
     plan, parties: plan && !!experimentalParties, request: on('requests'), links: use && !!playbackSharing, admin: use && user?.role === 'admin',
   };
 }

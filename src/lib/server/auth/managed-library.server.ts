@@ -1,6 +1,7 @@
 import { jellyfinArtworkReference } from '#lib/providers/jellyfin/artwork-reference.js';
 import type { MediaCardPresentation, MediaView } from '#lib/ui/types.js';
 import { getSql } from '../db';
+import { visibleTitles } from './home-limits.server';
 import { AppError } from '../security/errors';
 import { is, pipe, string, uuid } from 'valibot';
 import { libraryOnlySettings } from '#lib/settings/sections.js';
@@ -146,6 +147,26 @@ export async function managedDetails(userId:string, workId:string, after:string|
     order by coalesce(r.position,0),m.id limit ${pageSize+1}`;
   const list=work.kind==='album' ? tracks : episodes;
   return {work,episodes:episodes.slice(0,pageSize),tracks:tracks.slice(0,pageSize),next:list.length>pageSize ? list[pageSize-1].id : null};
+}
+
+const id = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+/** The pages of the new interface a managed profile gets to. Their classic namesakes stay closed. */
+const nextPages = /^\/(?:for-you|requests|progress|search)$/;
+const nextReads = new RegExp(`^(?:library(?:/(?:types|shelf|cards|recent))?|progress/experiment|search|heroes|cards(?:/${id}/parents)?|media/${id}(?:/(?:episodes|next|playable|actions))?|playback/${id}/(?:continuation|segments)`
+  + `|requests/(?:mine|follows|moving|about|${id})|requests|artwork/[0-9a-f-]{36}/[0-9a-f-]{32,36}/[a-z]+|artwork/tmdb/[^/]+/[^/]+|artwork/fallback/${id}/[a-z]+)$`);
+const nextWrites = new RegExp(`^requests/(?:follow|${id}(?:/bump)?)$`);
+/** What is open to a managed profile in the new interface, on top of `managedRoute`. Every one of these reads through `coast_home_may_see`: see \`homeLimit\`. */
+export function managedNextRoute(path:string, method:string):'page'|'api'|undefined {
+  const reads=method==='GET'||method==='HEAD';
+  if (nextPages.test(path)) return reads ? 'page' : undefined;
+  if (!path.startsWith('/api/v1/')) return;
+  return (reads ? nextReads.test(path.slice(8)) : method==='POST' && nextWrites.test(path.slice(8))) ? 'api' : undefined;
+}
+/** A title named in an address is there for a managed profile only when its home lets it see that. Nobody else's things are. */
+export async function guardManagedAddress(userId:string, path:string[], search:URLSearchParams) {
+  if (search.has('username')) throw new AppError(404,'This page is unavailable for this profile.');
+  const title=path[0]==='media'||path[0]==='cards' ? path[1] : path[0]==='artwork'&&path[1]==='fallback' ? path[2] : undefined;
+  if (title && is(validId,title) && !(await visibleTitles(userId,[title])).length) throw new AppError(404,'This title is unavailable in your library.');
 }
 
 /** Unknown surfaces stay closed for a restricted viewer, even when addressed directly. */

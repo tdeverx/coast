@@ -30,10 +30,10 @@ export function features(hands: Hands, all: () => MediaView[]): Required<Pick<Sh
   let trailers = $state.raw<Record<string, Film | null>>({});
   $effect(() => {
     const one = all()[up], id = one?.id;
-    if (!id || !one.available || !hands.can.play || untrack(() => id in trailers)) return;
+    if (!id || !one.available || !hands.can.play || !hands.can.all || untrack(() => id in trailers)) return;
     void trailerOf(id).then((film) => { trailers = { ...trailers, [id]: film ?? null }; }, () => { trailers = { ...trailers, [id]: null }; });
   });
-  const filmOf = ({ id, available }: MediaView): Featured['trailer'] => (!hands.can.play || !available || trailers[id] === null ? undefined : trailers[id] ?? { wait: true });
+  const filmOf = ({ id, available }: MediaView): Featured['trailer'] => (!hands.can.play || !hands.can.all || !available || trailers[id] === null ? undefined : trailers[id] ?? { wait: true });
   const top = $derived(all().map((item) => heroOf(item, { trailer: filmOf(item) })));
   return {
     get top() { return top; }, get covered() { return growing.busy; }, onturn: (at) => { up = at; },

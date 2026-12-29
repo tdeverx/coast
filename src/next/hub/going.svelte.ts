@@ -13,7 +13,7 @@ import { readyNote, unready } from './party';
 type Member = { userId: string; username: string; joined: boolean; avatar: string | null };
 /** A party as Coast lists it. */
 export type Room = { id: string; host: string; hostId: string; joined: boolean; paused: boolean; playingItem: MediaView | null; backgroundArtwork?: string; participants?: Member[] };
-type Asked = { total: number; items: MediaView[] };
+type Asked = { total: number; items: MediaView[]; /** What the profiles of their home wait for, for an owner who isn't an admin. */ home?: { total: number; items: MediaView[] } };
 
 const and = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names[0]} and ${names.length - 1} others`);
 const face = ({ username: name, avatar }: Pick<Member, 'username' | 'avatar'>): Face => ({ name, art: avatar ?? undefined });
@@ -203,11 +203,12 @@ export class Going {
   /** Requests that wait for whoever looks after the server, as many as are known here, and how many there are. */
   readonly wanted = $derived(this.#open.map((item) => this.#wanted(item)));
   readonly total = $derived(Math.max(this.#open.length, this.asked.total - this.asked.items.length + this.#open.length));
-  /** Whoever looks after the server answers requests, everyone else sees what became of their own. Both get the way to the rest. */
+  /** Whoever looks after the server answers requests, everyone else sees what became of their own, after what the profiles of their home ask for. Both get the way to the rest. */
   notes = (): NoteContent[] => {
-    const { requests, admin } = this.can(), { total } = this.asked;
+    const { requests, admin } = this.can(), { total, home } = this.asked;
     if (!requests) return [];
     const shown = this.#open.slice(0, few), rest = total - shown.length;
-    return [...shown.map((item) => (admin ? this.#wanted(item) : this.#own(item))), { id: 'requests', icon: 'ticket', title: admin ? 'Requests' : 'Your requests', line: admin ? (total ? (rest > 0 ? `${rest} more waiting` : undefined) : 'Nothing waits') : total ? (rest > 0 ? `${rest} more` : undefined) : 'Nothing asked for', open: () => this.leads.requests() }];
+    const theirs = (home?.items ?? []).filter(({ entryId }) => entryId && !this.#answered.includes(entryId)).slice(0, few);
+    return [...theirs.map((item) => this.#wanted(item)), ...(home && home.total > theirs.length && theirs.length === few ? [{ id: 'asks', icon: 'ticket' as const, title: 'Requests at home', line: `${home.total - few} more waiting`, open: () => this.leads.requests(['people']) }] : []), ...shown.map((item) => (admin ? this.#wanted(item) : this.#own(item))), { id: 'requests', icon: 'ticket', title: admin ? 'Requests' : 'Your requests', line: admin ? (total ? (rest > 0 ? `${rest} more waiting` : undefined) : 'Nothing waits') : total ? (rest > 0 ? `${rest} more` : undefined) : 'Nothing asked for', open: () => this.leads.requests() }];
   };
 }

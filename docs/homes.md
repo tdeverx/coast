@@ -34,6 +34,18 @@ With a yes, in one database transaction:
 
 The new owner must be allowed home profiles by an admin. Jellyfin is told after the transaction. If it is silent then, the answer names the profiles, and saving them again tells it once more. Until then Coast already keeps to the new limits.
 
+## What a managed profile sees in new Coast
+
+A managed profile uses the interface of the owner of its home. In new Coast it has For You with its progress, Movies, Shows, search, the page of each title, Your requests and its own settings. It can play and ask for titles. Later, favourites, ratings, lists, trailers, people, genres, Discover, friends and parties aren't there for it.
+
+The server holds every page and address to the limits of the profile, so a link leads no further than the interface does:
+
+- In the library it sees what its home shares with it: the chosen libraries, up to its age limit, and the allowed or blocked tags.
+- Outside the library a title is there only when its rating is known and within the age limit. One without a rating is there only when the profile doesn't hide unrated titles, and one Coast couldn't look up never is. Tags aren't known outside the library, so a profile with allowed or blocked tags finds and asks for nothing there.
+- Any other title answers as if it didn't exist. A page or address that isn't open to managed profiles leads back to the library.
+
+What it asks for waits for the owner of the home, see [Requests](behaviour.md#what-a-home-profile-asks-for). A home whose owner uses classic Coast keeps what it had: the library, and requests without this step.
+
 ## A managed profile gets an account
 
 The owner makes a link on the profile's page. It works once, for 24 hours, and opens `/home-profiles/claim`, where the person chooses a username, a password and, if they like, an address and a PIN. They stay in the home as a linked profile, with their history, lists and picture.
@@ -58,4 +70,4 @@ Everyone has a picture. New accounts and profiles get one from Coast's packs, an
 
 ## Going back to an older version
 
-Migration 0128 only adds a column and an index, and 0136 only a table. An older version runs on them and knows nothing of open offers and invitations, which then simply end.
+Migration 0128 only adds a column and an index, and 0136 only a table. Migration 0151 only adds two columns and functions, but an older version doesn't know that a profile's request waits for the owner of its home, so answer those before going back. An older version runs on them and knows nothing of open offers and invitations, which then simply end.

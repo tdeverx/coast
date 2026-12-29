@@ -10,6 +10,7 @@
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { ProgressExperimentContent } from '#lib/progress-experiment.js';
   import { Known } from '../card/known.svelte';
+  import { canOf } from '../card/menu/can';
   import Title from '../card/Title.svelte';
   import NoneLike from '../library/NoneLike.svelte';
   import Nothing from '../library/Nothing.svelte';
@@ -25,7 +26,7 @@
   $effect(() => known.stop);
   const revision = $derived(contentRevisionKey(page.data, ['tracking', 'social']));
 
-  const own = untrack(() => alone(type)), views = untrack(() => viewsOf(false, type)), parts = untrack(() => partsFor(me, type)), set = watching(me), sorted = keptOn<{ order: Order }>(untrack(() => hrefOf(type)), me, { order: 'last' });
+  const own = untrack(() => alone(type)), views = untrack(() => viewsOf(false, type, canOf(page.data).all)), parts = untrack(() => partsFor(me, type)), set = watching(me), sorted = keptOn<{ order: Order }>(untrack(() => hrefOf(type)), me, { order: 'last' });
   untrack(() => { const view = named(page.url.searchParams.get('view')); if (view && views.includes(view)) parts.view = view; });
   // A link may name a part. From then on the segments say which, so coming back finds the last one and not that.
   onMount(() => { if (page.url.searchParams.has('view')) void goto(hrefOf(type), { replace: true, reset: false }); });

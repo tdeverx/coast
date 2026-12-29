@@ -56,6 +56,7 @@ test('several badges are kept per corner in their order, and nothing else', () =
 });
 test('the progress row has the five parts, named as the server names them', () => {
   expect(viewsOf(false)).toEqual(['continue', 'next', 'paused', 'later', 'favourites']);
+  expect(viewsOf(false, 'all', false)).toEqual(['continue', 'next', 'paused']);
   expect(asked('later')).toBe('watchlist');
   expect(viewOf('watchlist')).toBe('later');
   expect(partsOf(viewsOf(false), ['continue', 'later'], 'paused').filter(({ disabled }) => !disabled).map(({ value }) => value)).toEqual(['continue', 'paused', 'later']);

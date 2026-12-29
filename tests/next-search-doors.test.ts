@@ -14,9 +14,9 @@ const finds = (text: string) => doors.filter(({ name, also }) => matches(`${name
 
 describe('what else the search opens', () => {
   test('nobody finds what is not for them', () => {
-    expect(ids(sides(little, does))).toEqual(['activity', 'settings', 'list', 'who', 'leave', 'classic']);
+    expect(ids(sides(little, does))).toEqual(['activity', 'settings', 'who', 'leave', 'classic']);
     expect(ids(sides({ ...everything, admin: false }, does))).not.toContain('asking');
-    expect(ids(pages(little, does)).filter((id) => ['password', 'email', 'passkeys', 'devices', 'keys', 'home'].includes(id))).toEqual([]);
+    expect(ids(pages(little, does)).filter((id) => ['password', 'email', 'passkeys', 'devices', 'keys', 'home', 'links'].includes(id))).toEqual([]);
     expect(ids(pages(little, does))).not.toContain('card-game');
   });
   test('each leads somewhere, and none is there twice', () => {

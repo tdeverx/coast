@@ -137,7 +137,7 @@ export class Bar {
   readonly places = $derived(placesFor({
     ...(page.data as Record<'experimentalMusic' | 'experimentalGaming' | 'experimentalBooks' | 'experimentalComics', boolean>),
     features: { ...page.data.capabilities, social: page.data.capabilities.social && !page.data.user?.access?.libraryOnly },
-    planning: page.data.experiments?.planning,
+    planning: page.data.experiments?.planning, limited: page.data.user?.access?.libraryOnly,
   }));
   /** The one this page is, if it is one. */
   readonly here = $derived(placeAt(page.url, this.places));
@@ -174,7 +174,7 @@ export class Bar {
   /** Asked for when the search opens or a page shows them, and again only once something changed. */
   chart = async () => {
     const now = contentRevisionKey(page.data, ['tracking']);
-    if (this.#walled === now || !page.data.capabilities?.screen) return;
+    if (this.#walled === now || !page.data.capabilities?.screen || page.data.user?.access?.libraryOnly) return;
     this.#walled = now;
     const [studios, networks] = await Promise.allSettled((['studios', 'networks'] as const).map((of) => api<MakersAnswer>(`for-you/${of}`, undefined, 'GET')));
     if (studios.status === 'rejected' && networks.status === 'rejected') this.#walled = '';
@@ -460,7 +460,7 @@ export class Bar {
     const found = this.#inside(text).filter((item) => partOf(item) === part), had = new Set(found.flatMap(({ id, title }) => [id, title?.work ?? id]));
     return ranked([...found, ...held.filter(({ id, title }) => !had.has(title?.work ?? id))], text);
   };
-  #beyond = (text: string, part: string, medium: SearchSurface) => [...this.#away(medium).flat().filter((item) => partOf(item) === part), ...(this.#answers.settled(medium) && !this.#answers.goesOn(medium) ? [this.onward(text, medium)] : [])];
+  #beyond = (text: string, part: string, medium: SearchSurface) => [...this.#away(medium).flat().filter((item) => partOf(item) === part), ...(this.#answers.settled(medium) && !this.#answers.goesOn(medium) && !this.#limited ? [this.onward(text, medium)] : [])];
   /** The way to all of one part, when there is more than it shows. What was typed goes along. */
   more = (part: string, many: number, out: boolean): Item => {
     const place = this.places.find((one): one is Place & { type: LibraryType } => !!one.type && one.name === part), medium = this.#mediumOf[part], base = { id: `more-${out ? 'out-' : ''}${part}`, name: part === 'In Coast' ? 'More in Coast' : `More ${part.toLowerCase()}`, note: out ? undefined : String(many), keeps: part, kind: 'page', fit: 'line' } as const;
@@ -566,12 +566,14 @@ export class Bar {
   };
   asPerson = (person: Person): Item => ({ id: `person-${person.id}`, name: person.name, note: person.on, icon: 'user', kind: 'person', fit: 'row', person, to: profilePath(person.name) });
   /** A way to go on looking outside, for what is not found here. */
+  /** A limited profile isn't sent on to a site its home has no say in. */
+  readonly #limited = $derived(!!page.data.user?.access?.libraryOnly);
   onward = (text: string, medium: SearchSurface): Item => { const { name, find } = sourceOf(medium); return { id: 'elsewhere', name: `Search ${name} for “${text}”`, icon: 'external', kind: 'outside', fit: 'line', href: find(text) }; };
   #knows = (text: string) => ({ known: [...this.pages(), ...this.spots(), ...this.worlds.map(this.asWorld), ...this.profiles(), ...this.doors(), ...this.settings()], here: this.#answers.here.map(this.asTitle), before: !this.#answers.fits(text) });
   #inside = (text: string) => inside(text, this.#knows(text));
   search(text: string): Item[] {
     const [medium] = this.mediums;
-    return arrange(text, { ...this.#knows(text), away: this.#away(), more: this.more, onward: medium && this.#answers.settled() ? this.onward(text, medium) : undefined });
+    return arrange(text, { ...this.#knows(text), away: this.#away(), more: this.more, onward: medium && !this.#limited && this.#answers.settled() ? this.onward(text, medium) : undefined });
   }
 }
 

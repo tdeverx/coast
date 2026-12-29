@@ -94,7 +94,7 @@
   // Everything Coast tells whoever looks: the pill says it, and Activity keeps it. Read anew when the count of what is unread changes.
   // One for each account: `user` is another object after every look at the session, and a new one takes what just came as already there.
   let history: History | undefined = $state.raw();
-  const teller = $derived(user?.access?.libraryOnly ? undefined : user?.id);
+  const teller = $derived(user?.id);
   $effect(() => {
     if (!teller) return;
     const now = untrack(() => new History({ runs: () => user?.role === 'admin', news: () => ({ unread: data.unreadNotifications, asks: data.friendRequestCount }), go,
@@ -116,7 +116,7 @@
   $effect(() => { Object.assign(theme, themes.theme); });
   const yours = new Yours(() => data.settingsPolicy, () => restricted, (patch) => hub.saved(patch), () => admin);
   $effect(() => yours.take(user?.settings));
-  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen && !restricted, admin }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
+  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen, admin }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
   provideHub(hub);
   /** Only whoever sets up their cards needs it. */
   const exampleOf = () => import('./card/Example.svelte');
@@ -130,7 +130,7 @@
     const [, first, section] = pathname.split('/'), service = searchParams.get('service'), home = searchParams.get('home');
     if (first === 'requests' && hub.may().requests) {
       const ask = searchParams.get('ask'), one = searchParams.get('one'), answer = searchParams.get('answer'), mine = searchParams.has('mine');
-      if (ask) asking.open(ask); else if (one) hub.ask('list', `one:${one}`); else if (answer && admin) hub.ask('people', `answer:${answer}`); else hub.ask(admin && !mine ? 'people' : 'list');
+      if (ask) asking.open(ask); else if (one) hub.ask('list', `one:${one}`); else if (answer) hub.ask('people', `answer:${answer}`); else hub.ask(admin && !mine ? 'people' : 'list');
       return true;
     }
     // The search has no page: it opens over the one someone is on.
