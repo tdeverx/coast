@@ -67,6 +67,13 @@ describe('a whole show in one row', () => {
     expect(all.map(({ day }) => day && [day.place, day.label])).toEqual([undefined, undefined, undefined, undefined, [8, 'January'], undefined, undefined]);
     expect(all[5]!.line).toBe('Episode 4, 15 January 2027');
   });
+  test('a season still to begin has one number and its day in the words over it', () => {
+    const from = (releaseDate: string) => allOf([one('a', 1, 1, { watched: true }), one('b', 17, 1, { available: false, releaseDate }), one('c', 17, 2, { available: false, releaseDate: '2027-02-28' })], [], undefined, now).map(({ season, day }) => [season?.place, season?.label, day?.place]);
+    expect(from('2027-02-21')).toEqual([[1, undefined, undefined], [17, '21 February', undefined], [undefined, undefined, undefined]]);
+    expect(from('2026-12-28')[1]).toEqual([17, 'Tomorrow', undefined]);
+    // It has begun: the day goes, and stands before the next one to come as it always did.
+    expect(from('2026-12-20')).toEqual([[1, undefined, undefined], [17, undefined, undefined], [undefined, undefined, 28]]);
+  });
   test('what you have not begun stays sealed', () => expect(all.map(({ sealed }) => sealed)).toEqual([false, false, false, true, true, true, true]));
   test('the line counts episodes without the specials, and lies in the one you are in', () => {
     expect(line).toHaveLength(6);
