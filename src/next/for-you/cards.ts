@@ -62,10 +62,10 @@ export const and = (names: string[]) => (names.length > 2 ? `${names[0]} and ${n
 
 /** A day as the calendar has it, whatever the time zone. */
 export const dateOf = (text: string | null | undefined) => { const [year, month, day] = (text ?? '').slice(0, 10).split('-').map(Number); return year && month && day ? new Date(year, month - 1, day) : undefined; };
-/** What stands over the number of a day: how near it is, or else its weekday or its month. */
-export function overDay(date: Date, now = new Date()) {
+/** What stands over the number of a day: how near it is, or else its weekday or its month. `alone` when no number of the day is under it, so the month has its day with it. */
+export function overDay(date: Date, now = new Date(), alone = false) {
   const away = Math.round((date.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
-  return away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : away === -1 ? 'Yesterday' : written(date, Math.abs(away) < 7 ? { weekday: 'long' } : { month: 'long' });
+  return away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : away === -1 ? 'Yesterday' : written(date, Math.abs(away) < 7 ? { weekday: 'long' } : { month: 'long', ...(alone && { day: 'numeric' }) });
 }
 /** What comes when, one card for each title and day, with the day before the first of it. */
 export function daysOf(items: ShelfItem[], now = new Date()): One[] {

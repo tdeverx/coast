@@ -65,7 +65,7 @@ export class Hub {
   editing = $state.raw<Editing>();
   topic = $state.raw<Talk>();
   talk = (topic: Talk) => {
-    if (!this.may().social) return;
+    if (!this.may().social && topic.view !== 'outside') return;
     this.topic = topic;
     this.who = false;
     this.open = true;

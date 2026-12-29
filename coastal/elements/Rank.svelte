@@ -18,7 +18,7 @@
     as?: 'window' | 'step' | 'tuck' | 'votes' | 'line' | 'joined';
     /** What shows through the number. */
     art?: string;
-    /** A few words over a `window`, like which month, or under who is `joined`. */
+    /** A few words over a `window`, like which month, or under who is `joined`. Over a `window` they make room for themselves when they are wider than the number. */
     label?: string;
     /** How large the card is, where 1 is as large as any in this row. For `step` and `votes`. */
     size?: number;
@@ -33,7 +33,7 @@
 </script>
 
 <div class="rank" data-as={as} data-spans={spans ? '' : undefined} {@attach here.watch} {@attach colours} {@attach as === 'tuck' && share('--near', () => here.near, 'push')} {@attach (as === 'step' || as === 'votes') && follow('--much', () => size, 'push', '')}>
-  {#if as === 'window' && place !== undefined}<span class="number">{#if label}<Text>{label}</Text>{/if}<span class="cut"><Cutout as="number" text={String(place)} {art} aside={here.aside} /></span></span>{/if}
+  {#if as === 'window' && place !== undefined}<span class="number">{#if label}<span class="over"><Text>{label}</Text></span>{/if}<span class="cut"><Cutout as="number" text={String(place)} {art} aside={here.aside} /></span></span>{/if}
   {#if as === 'line' && place !== undefined}<span class="first"><Text role="title" counts>{place}</Text></span>{/if}
   {#if as === 'votes' && faces.length}<span class="votes"><Heads {faces} upright /></span>{/if}
   <div class="card">{@render children()}</div>
@@ -48,7 +48,9 @@
   /* The number stands behind its card, on the foot of its picture, whatever is said under that. by hand: as high as leaves the card the taller of the two */
   [data-as='window'] { display: flex; align-items: start; }
   .number { display: grid; align-content: end; height: var(--tall); gap: var(--space-nest); justify-items: start; }
-  .cut { display: block; height: calc(var(--tall) * 0.72); } /* by hand: as said above */
+  /* Words wider than the number make room for themselves, so the card never covers them. The number stays behind the card. */
+  .over { margin-inline-end: calc(var(--space-gap) + var(--space-nest)); white-space: nowrap; }
+  .cut { display: block; justify-self: end; height: calc(var(--tall) * 0.72); } /* by hand: as said above */
   [data-as='window'] > .number + .card { position: relative; margin-inline-start: calc(-1 * var(--space-gap)); }
 
   [data-as='step'] > .card, [data-as='votes'] > .card { --outer-card: calc(var(--tall) * var(--much)); }

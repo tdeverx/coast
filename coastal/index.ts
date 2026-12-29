@@ -156,6 +156,7 @@ export { default as Guide } from './elements/Guide.svelte';
 export { default as Week } from './elements/Week.svelte';
 export { default as Strip } from './elements/Strip.svelte';
 export { default as Stub } from './elements/Stub.svelte';
+export { default as Quote } from './elements/Quote.svelte';
 export { default as Weeks } from './elements/Weeks.svelte';
 export { default as Changing } from './elements/Changing.svelte';
 export { default as Sign } from './elements/Sign.svelte';

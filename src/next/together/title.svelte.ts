@@ -3,6 +3,7 @@ import { api, ApiError, sharedReads } from '#lib/ui/client.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { Hands, Spec } from '../page/sheet';
 import { shownOf } from '../titles';
+import type { Outside, Score } from '../title/outside';
 import { about, together } from './model';
 
 /** The title sheet and the review editor both use this preview. */
@@ -10,8 +11,9 @@ export const preview = sharedReads((id, signal) =>
   api<Conversation>(`social/words?view=title&workId=${id}`, undefined, 'GET', { signal }));
 
 /** One short read for both rows, once the page comes near them. A different issue has its own conversation. */
-export function discussions(hands: Hands, of: () => ShelfItem | undefined) {
-  const item = $derived(hands.social && hands.can.social ? of() : undefined);
+export function discussions(hands: Hands, of: () => ShelfItem | undefined, others?: { ask: () => void | Promise<unknown>; readonly said: Outside[]; readonly scores: Score[] }) {
+  const own = $derived(hands.social && hands.can.social);
+  const item = $derived(of());
   const title = $derived(item && shownOf(item));
   const id = $derived(title && about(title).id);
   let wanted = $state(false);
@@ -20,7 +22,7 @@ export function discussions(hands: Hands, of: () => ShelfItem | undefined) {
 
   $effect(() => {
     const revision = hands.socialRevision;
-    const work = id;
+    const work = own ? id : undefined;
     answer = undefined;
     missing = false;
     if (!wanted || !work) return;
@@ -35,16 +37,13 @@ export function discussions(hands: Hands, of: () => ShelfItem | undefined) {
   });
 
   const rows = $derived.by((): Spec[] => {
-    if (!title || missing) return [];
-    const words = answer?.words ?? [];
-    const round = {
-      title, bare: true, words: words.filter(word => word.kind === 'comment'),
-      waiting: answer?.waiting[answer.workId] ?? 0,
-    };
-    const said = words.filter(word => word.kind === 'review').map(word => ({ title, word }));
+    if (!title) return [];
+    const words = answer?.words ?? [], open = own && !missing;
+    const quotes = (which: 'reviews' | 'comments') => ({ as: 'quotes' as const, of: which, title, own: open, words: words.filter(word => `${word.kind}s` === which) });
     return [
-      { ...together('comments', { as: 'comments', round }), ask: () => { wanted = true; } },
-      together('reviews', { as: 'words', name: 'Reviews from friends', said, on: 'thing', review: about(title) }),
+      ...(open ? [{ ...together('comments', { ...quotes('comments'), waiting: answer?.waiting[answer.workId] ?? 0 }), ask: () => { wanted = true; } }] : []),
+      // Who does not take part still reads what others made of it.
+      ...(open || others ? [{ ...together('reviews', { ...quotes('reviews'), scores: others?.scores, outside: others?.said }), ask: others?.ask }] : []),
     ];
   });
   return { get rows() { return rows; } };

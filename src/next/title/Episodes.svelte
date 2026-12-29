@@ -1,4 +1,4 @@
-<!-- Every episode of a show side by side in one row. A season begins with its number, and the next one to come with its day. -->
+<!-- Every episode of a show side by side in one row. A season begins with its number, and the next one to come with its day, unless it begins a season: then the day is in the words over that number. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Rank, Section, Strip, Text, Waiting, waits } from 'coastal';
@@ -42,8 +42,8 @@
     {#snippet children(picture)}<Title guide wide slim={!wide} {picture} here={wide && chosen === id} title={shown} onpoint={(is) => { if (is && !one.sealed) widen(id); }} onopen={() => { if (wide) onchoose(id); else press(one); }} />{/snippet}
   </Strip>
 {/snippet}
-{#snippet marked(one: One, [first, ...rest]: Before[])}{#if first}<Rank {...first}>{@render marked(one, rest)}</Rank>{:else}{@render slice(one)}{/if}{/snippet}
+{#snippet marked(one: One, before: Before | undefined)}{#if before}<Rank {...before}>{@render slice(one)}</Rank>{:else}{@render slice(one)}{/if}{/snippet}
 
 <Section title="Episodes" bind:this={row} at={from} {onnear} instead={list.length ? undefined : waiting}>
-  {#each list as one (one.item.id)}{@render marked(one, [one.season, one.day].filter((before) => before !== undefined))}{/each}
+  {#each list as one (one.item.id)}{@render marked(one, one.season ?? one.day)}{/each}
 </Section>
