@@ -987,6 +987,8 @@ async function applyPlaybackReport(
       .where(eq(playbackSessions.id, sessionId));
     return { complete: !!completed || complete, qualified:completionQualified, state };
 }
+// Jellyfin lists every three seconds in about 750 bytes, so a five-hour film takes over 4 MB.
+const maxPlaylistBytes = 16 * 1024 * 1024;
 /** Rewrite every HLS URI into an encrypted capability scoped to this authorised session. */
 export async function rewriteHlsManifest(
   text: string,
@@ -1090,7 +1092,7 @@ export async function streamPlayback(
     fetchConfig,
     path,
     { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers, signal: request.signal },
-    { stream: true, maxBytes: requestedPlaylist ? 2 * 1024 * 1024 : 128 * 1024 ** 3 }
+    { stream: true, maxBytes: requestedPlaylist ? maxPlaylistBytes : 128 * 1024 ** 3 }
   );
   try { await resources?.headersReceived?.(); }
   catch (cause) { await response.body?.cancel(); throw cause; }
@@ -1126,7 +1128,7 @@ export async function streamPlayback(
   outgoing.set('Content-Security-Policy', "default-src 'none'; sandbox");
   if (playlist && request.method !== 'HEAD') {
     const body = await response.text();
-    if (body.length > 2 * 1024 * 1024) throw new Error('The HLS manifest is too large.');
+    if (body.length > maxPlaylistBytes) throw new Error('The HLS manifest is too large.');
     const rewritten = await rewriteHlsManifest(body, async (reference) => {
       const child = playbackResourcePath(serverUrl, item.externalId, reference, path,session.mediaType,instance.baseUrl);
       const url=await playbackResourceUrl(session.id, child, session.expiresAt) + (start > 0 && /\.m3u8(?:\?|$)/i.test(child) ? `&start=${start}` : '');
