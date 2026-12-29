@@ -3,12 +3,13 @@ import real from 'virtual:library';
 import type { ChatLine, Face } from '../../coastal';
 import * as pool from '../row-styles/pool';
 import type { Title } from '../search/brain/library';
+import type { Source } from './outside';
 
 const who = (name: string): Face => pool.faces.find((face) => face.name === name)!;
 /** Someone's stars, and their words. Without words they gave only stars, and `sealed` ones wait until you have finished it. */
-export type Review = { id: string; title: Title; from: Face; stars: number; words?: string; sealed?: boolean };
+export type Review = { id: string; title: Title; from: Face; stars: number; words?: string; sealed?: boolean; on?: Source; yes?: boolean; all?: number };
 /** Something said at a minute of an episode. */
-export type Comment = { id: string; from: Face; text: string; at: number; signs?: ChatLine['signs'] };
+export type Comment = { id: string; from: Face; text: string; at: number; signs?: ChatLine['signs']; on?: Source };
 export type Episode = { n: number; name: string; art: string; comments: Comment[] };
 
 export const still = (title: Title) => title.large ?? pool.wideOf(title);
@@ -42,4 +43,6 @@ export const episodes: Episode[] = parts.slice(0, said.length).map(({ name, art 
 export const MINUTES = 52;
 export const line = ({ id, text, from, signs }: Comment): ChatLine => ({ id, text, from: { name: from.name, art: from.art }, signs });
 export const wait = 'The words wait until you finish it';
+/** What they gave it, in words. */
+export const gave = (one: Review) => (one.yes === undefined ? starsOf(one.stars) : one.yes ? 'Recommended' : 'Not recommended');
 export const starsOf = (stars: number) => `${stars} ${stars === 1 ? 'star' : 'stars'}`;

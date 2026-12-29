@@ -13,8 +13,8 @@
   <span class="ground"><Blurred art={still(one.title)} /></span>
   <img src={pool.tallOf(one.title)} alt={one.title.name} draggable="false" />
   <span class="says">
-    <Stars stars={one.stars} />
-    <span class="words">{#if one.words}<Text role="title">{one.words}</Text>{:else}<Text quiet>{wait}</Text>{/if}</span>
+    <Stars {one} />
+    <span class="words">{#if one.words}<Text role="title" lines={3}>{one.words}</Text>{:else}<Text quiet>{wait}</Text>{/if}</span>
     <span class="who"><Avatar {...one.from} /><Text lines={1}>{one.from.name}</Text></span>
   </span>
 </button>

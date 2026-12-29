@@ -17,10 +17,10 @@
   {/if}
   <div class="faces" role="group" aria-label="Who said something">
     {#if as === 'line'}<span class="track"></span>{/if}
-    {#each episode.comments as { id, from, at: minute }, i (id)}<button class="face" type="button" style:--at={minute / MINUTES} aria-label={`${from.name}, minute ${minute}`} aria-pressed={i === at} onclick={() => (at = i)} {@attach (node) => pointed(node, (is) => { if (is) at = i; })}><Avatar {...from} /></button>{/each}
+    {#each episode.comments as { id, from, on, at: minute }, i (id)}<button class="face" type="button" style:--at={minute / MINUTES} aria-label={on ? from.name : `${from.name}, minute ${minute}`} aria-pressed={i === at} onclick={() => (at = i)} {@attach (node) => pointed(node, (is) => { if (is) at = i; })}><Avatar {...from} /></button>{/each}
   </div>
 </div>
-<div class="under"><Text>{episode.n}. {episode.name}</Text><Text quiet counts>{one.from.name}, {one.at} min in</Text></div>
+<div class="under"><Text>{episode.n}. {episode.name}</Text><Text quiet counts>{one.on ? one.from.name : `${one.from.name}, ${one.at} min in`}</Text></div>
 
 <style>
   .all { --corner: var(--radius); --side: var(--size-panel); position: relative; flex: none; width: calc(1.5 * var(--size-panel)); aspect-ratio: var(--shape-wide); overflow: hidden; }

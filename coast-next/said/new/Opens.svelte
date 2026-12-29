@@ -12,11 +12,11 @@
 <button type="button" data-corner aria-expanded={open} {onclick} {@attach share('--open', () => open, 'push')}>
   <span class="ground"><Blurred art={still(one.title)} /></span>
   <img src={pool.tallOf(one.title)} alt={one.title.name} draggable="false" />
-  <span class="mark" {@attach focus(() => !open, 'push')}><Avatar {...one.from} /><Stars stars={one.stars} /></span>
+  <span class="mark" {@attach focus(() => !open, 'push')}><Avatar {...one.from} /><Stars {one} /></span>
   <span class="says" {@attach focus(() => open, 'push')}>
-    <span class="who"><Avatar {...one.from} /><Text>{one.from.name}</Text></span>
-    <Text role="title">{one.words ?? wait}</Text>
-    <Stars stars={one.stars} />
+    <span class="who"><Avatar {...one.from} /><Text lines={1}>{one.from.name}</Text></span>
+    <Text role="title" lines={3}>{one.words ?? wait}</Text>
+    <Stars {one} />
   </span>
 </button>
 
