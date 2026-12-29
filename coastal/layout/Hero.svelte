@@ -35,7 +35,8 @@
   import { moves, lasts, waits } from '../tokens/hands';
   import { useAside } from './aside.svelte';
   import { useDialogs } from './dialogs.svelte';
-  import type { Featured } from './featured';
+  import { factSays, type Featured } from './featured';
+  import Leads from './Leads.svelte';
   import { useAnyMenu } from './menus.svelte';
   import { takeTurn, type Phase } from './turn';
 
@@ -237,7 +238,7 @@
         {#if one.face}<div class="face"><Avatar size="fill" {...one.face} /></div>{/if}
         {#if one.path}<Text as="p" quiet>{one.path}</Text>{/if}
         <Title name={one.name} logo={one.logo} as={top ? 'h1' : 'h2'} />
-        {#if one.facts?.length}<div class="facts">{#each one.facts as fact (fact)}<Text quiet>{fact}</Text>{/each}</div>{/if}
+        {#if one.facts?.length}<div class="facts">{#each one.facts as fact (factSays(fact))}{#if typeof fact === 'string'}<Text quiet>{fact}</Text>{:else}<Leads {...fact} />{/if}{/each}</div>{/if}
         {#if one.story && (!narrow || one.sky)}<div class="story"><Text as="p" role="read" lines={2}>{one.story}</Text></div>{/if}
         {/if}
       </div>

@@ -2,6 +2,11 @@ import type { Face } from '../elements/note';
 import type { Part } from '../elements/crop';
 import type { SkyName } from '../tokens/sky';
 
+/** A fact that leads somewhere: to a page with `href`, or to whatever `onclick` opens. */
+export type Fact = { label: string; href?: string; onclick?: () => void };
+/** A fact in words alone, for where nothing can be pressed. */
+export const factSays = (fact: string | Fact) => (typeof fact === 'string' ? fact : fact.label);
+
 /** What a `Hero` shows of one thing. Only what there is: what is left out leaves no gap. */
 export type Featured = {
   id: string;
@@ -26,8 +31,8 @@ export type Featured = {
   tint?: string;
   /** What it belongs to, like the show of an episode. */
   path?: string;
-  /** Short, and the most important first. What does not fit on one line is left out. */
-  facts?: string[];
+  /** Short, and the most important first. What does not fit on one line is left out. One that leads somewhere looks the same and answers when it is pointed at. */
+  facts?: (string | Fact)[];
   /** What it is about, in a few sentences. Three lines of it are shown, and none on a phone. */
   story?: string;
   /** A few words beside the buttons, like why it is here or how far in you are. */

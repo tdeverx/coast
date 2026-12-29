@@ -4,7 +4,7 @@ export { default as Page } from './layout/Page.svelte';
 export { default as Pages } from './layout/Pages.svelte';
 export type { Turned } from './layout/pages';
 export { default as Hero } from './layout/Hero.svelte';
-export type { Featured } from './layout/featured';
+export { factSays, type Fact, type Featured } from './layout/featured';
 export { default as Section } from './layout/Section.svelte';
 export { default as Grows } from './layout/Grows.svelte';
 export { default as Stops } from './layout/Stops.svelte';
