@@ -1,4 +1,4 @@
-// What happened while you were away. One list, which both forms tell. The most pressing first, since the sidebar starts with the first few. All made up.
+// What happened while you were away. The most pressing first. All made up.
 export type Away = 'day' | 'week' | 'quiet';
 /** A name in a sentence. It opens who or what it is. */
 export type Word = { text: string; who?: string; title?: string };

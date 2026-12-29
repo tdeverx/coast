@@ -10,7 +10,7 @@
   import type { Hub, HubPlace } from './sidebar.svelte';
   import { statuses } from '../settings/list.svelte';
   import { people, unlock } from './people';
-  let { hub, first = [], rows, instead }: {
+  let { hub, first = [], rows, instead, foot: own }: {
     hub: Hub;
     /** What stands before the rest of what is going on, like what is playing. */
     first?: NoteContent[];
@@ -18,6 +18,8 @@
     rows?: NoteContent[];
     /** Stands in the place of what is going on, or of a page, while there is nothing in it. */
     instead?: Partial<Record<'rows' | 'activity', Snippet>>;
+    /** Stays put at the foot under what is going on while it is `shown`, like a way past a greeting. */
+    foot?: { shown: boolean; content: Snippet };
   } = $props();
   // What someone chose for a slow device reaches every blur in the kit. Until then there is none. On Automatic a device held in the hand fades what scrolls away and keeps every blur that stands, and so does one that struggles.
   const held = new MediaQuery('pointer: coarse');
@@ -32,6 +34,10 @@
   type Feed = NonNullable<Hub['feed']>;
   const feeds = $state<Partial<Record<Feed, Timeline>>>({}), ahead = $state<Partial<Record<Feed, number>>>({});
   const none = () => {};
+  /** Whose foot it is. The one that leaves stays what it was until it is out of sight. */
+  const standing = $derived(!!own?.shown && !hub.place);
+  let ours = $state(true);
+  $effect.pre(() => { if (standing) ours = false; else if (hub.feed) ours = true; });
   /** What is set up on the page, or was opened from here, stays in use beside it, where there is room for both. */
   const beside = $derived(hub.open && !hub.place ? hub.beside : undefined), stays = $derived((!!hub.beside || !!hub.along) && !screen.narrow);
   /** What the bell and the settings button bring, in the place of the rows. */
@@ -57,8 +63,8 @@
 {#snippet line(here: boolean)}<Timeline bind:this={feeds.activity} label="Activity" moments={hub.history.own} now={hub.history.now} bind:looked={hub.looked.activity} bind:ahead={ahead.activity} shown={here && hub.open} />{/snippet}
 {#snippet theirs(here: boolean)}<Timeline bind:this={feeds.backstage} label="Backstage activity" moments={hub.history.backstage} now={hub.history.now} bind:looked={hub.looked.backstage} bind:ahead={ahead.backstage} shown={here && hub.open} />{/snippet}
 
-<Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={screen.narrow ? beside?.preview : undefined} {deeper} {back} footed={!!hub.feed && ahead[hub.feed] !== undefined}>
-  {#snippet foot()}{@const more = hub.feed && ahead[hub.feed]}<Button icon="down" label={more ? `${more} new` : 'Now'} onclick={() => hub.feed && feeds[hub.feed]?.forward()} />{/snippet}
+<Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={screen.narrow ? beside?.preview : undefined} {deeper} {back} footed={standing || (!!hub.feed && ahead[hub.feed] !== undefined)}>
+  {#snippet foot()}{#if own && !ours}{@render own.content()}{:else}{@const more = hub.feed && ahead[hub.feed]}<Button icon="down" label={more ? `${more} new` : 'Now'} onclick={() => hub.feed && feeds[hub.feed]?.forward()} />{/if}{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}
     <Switcher {people} bind:value={hub.me} bind:open={hub.who} {unlock} bind:status={hub.status} {statuses} leave={hub.room}>

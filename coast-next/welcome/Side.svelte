@@ -1,6 +1,7 @@
-<!-- Welcome back in the sidebar: the briefing first, then what is yours, your week and what friends pass on. Whoever looks after the server has that under it. -->
+<!-- The sidebar after you were away: it opens with the greeting, and once that is skipped it is what it always is: what is yours, your week and what friends pass on. Whoever looks after the server has that under it. -->
 <script lang="ts">
-  import { Card, Cell, Cells, Page, Rows, Section, Stack, Text, type NoteContent } from '../../coastal';
+  import { Card, Cell, Cells, Page, Rows, Section, Stack, Swap, Text, type NoteContent } from '../../coastal';
+  import { useLink } from '../../coastal/materials/linked.svelte';
   import { from } from '../for-you/media';
   import { face } from '../hub-rows/going.svelte';
   import type { Hub } from '../hub/sidebar.svelte';
@@ -13,6 +14,10 @@
   let { welcome, hub }: { welcome: Welcome; hub: Hub } = $props();
   const film = (id: string) => from(0).find((title) => title.id === id)!;
   const time = (minutes: number) => [minutes >= 60 && `${Math.floor(minutes / 60)}h`, minutes % 60 && `${minutes % 60}m`].filter(Boolean).join(' ');
+  const link = useLink();
+  let element = $state<HTMLElement>();
+  // What comes in its place starts at its top.
+  $effect(() => { if (welcome.greets) return; const column = element?.closest<HTMLElement>('[role="group"]'); if (column?.scrollTop) return link.glideTo(column, () => 0); });
   let day = $state<string>(), stream = $state<string>();
   const most = Math.max(...week.map(({ minutes }) => minutes)), all = week.reduce((sum, { minutes }) => sum + minutes, 0);
   const one = $derived(week.find((one) => one.day === day)), line = $derived(welcome.playing.find(({ who }) => who === (stream ?? welcome.picked)));
@@ -34,8 +39,7 @@
 
 {#snippet named()}<span data-beside data-ends="all"><Text>From friends</Text></span>{/snippet}
 
-<Stack gap="section">
-  {#key welcome.times}<Briefing {welcome} {hub} />{/key}
+<div bind:this={element}><Swap fit="high" id={welcome.greets ? `greeting ${welcome.times}` : 'sidebar'} what={{ greets: welcome.greets }}>{#snippet children({ greets })}{#if greets}<Briefing {welcome} {hub} />{:else}
   <Stack gap="gap">
     <Yours title="Yours" ways={yours.map(({ name, count, title }) => ({ name, count, art: film(title).wide, onclick: () => hub.shows?.(title) }))} />
     <Widget title="Your week" number={time(one?.minutes ?? all)} word={one?.day ?? 'This week'}>
@@ -55,4 +59,4 @@
       </Cells>
     {/if}
   </Stack>
-</Stack>
+{/if}{/snippet}</Swap></div>

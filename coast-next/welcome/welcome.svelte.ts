@@ -1,18 +1,14 @@
-// What Welcome back is on. Both forms read this one, so an answer given in one is given in the other.
+// Where Welcome back is: the greeting the sidebar opens with, or skipped to what the sidebar always shows.
 import type { Hub } from '../hub/sidebar.svelte';
 import { stories, streams, type Away, type Story } from './list';
 
-export type Form = 'full' | 'side';
 type Stream = (typeof streams)[number] & { now: number };
 /** How long Undo is there, in seconds. */
 const undo = 6;
 
 export class Welcome {
-  form = $state<Form>('full');
-  /** It is there, in whichever form. */
-  on = $state(true);
-  /** Closed before the end, so the hub keeps a row that leads back. */
-  left = $state(false);
+  /** The greeting is what the sidebar shows. Closing the sidebar leaves it there for the next time, only a skip ends it. */
+  greets = $state(true);
   /** How often it was opened, so each time it is told from the start. */
   times = $state(0);
   away = $state<Away>('day');
@@ -34,12 +30,11 @@ export class Welcome {
   readonly playing = $derived(this.streams.filter(({ who }) => who !== this.stopped));
   readonly rate = $derived(this.playing.reduce((all, { now }) => all + now, 0));
 
-  show(form: Form) { this.times += 1; this.form = form; this.on = true; this.left = false; if (form === 'side') { this.hub.home(); this.hub.who = false; this.hub.open = true; } else this.hub.open = false; }
-  /** Read to the end. */
-  done = () => { this.on = false; this.left = false; };
-  close = () => { this.on = false; this.left = true; };
+  /** The sidebar opens with it. */
+  show() { this.times += 1; this.greets = true; this.hub.home(); this.hub.who = false; this.hub.open = true; }
+  skip = () => { this.greets = false; };
   /** Starts over, for trying it. */
-  start(away = this.away) { this.away = away; this.answers = {}; this.kept = {}; this.show(this.form); }
+  start(away = this.away) { this.away = away; this.answers = {}; this.kept = {}; this.show(); }
   answer(story: Story, yes: boolean) {
     this.answers = { ...this.answers, [story.id]: yes };
     const { going } = this.hub;
