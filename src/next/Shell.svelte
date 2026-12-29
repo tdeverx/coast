@@ -55,6 +55,7 @@
   import { Reading } from './reading/reading.svelte';
   import { plays } from './plays.svelte';
   import { Bar, provideBar } from './search/bar.svelte';
+  import { House } from './search/house.svelte';
   import SearchBar from './search/SearchBar.svelte';
   import Face from './switching/Face.svelte';
   import { Switching } from './switching/switching.svelte';
@@ -132,6 +133,8 @@
       if (ask) asking.open(ask); else if (one) hub.ask('list', `one:${one}`); else hub.ask(admin && !mine ? 'people' : 'list');
       return true;
     }
+    // The search has no page: it opens over the one someone is on.
+    if (first === 'search') { if (page.url.pathname !== '/search') void search.seek(searchParams); return true; }
     if (first === 'planning' && hub.planning.can && searchParams.has('party')) { void hub.planning.read(); hub.plan(`party:${searchParams.get('party')}`); return true; }
     // What an email or another app leads to.
     if (first === 'for-you' && searchParams.has('friends') && hub.may().social) { hub.meet(); return true; }
@@ -150,7 +153,7 @@
   // An address of the classic settings, which signing in to Trakt or Steam comes back to, opens the same place in the sidebar.
   $effect(() => {
     const { url } = page;
-    untrack(() => { if (opens(url)) void goto('/for-you', { replaceState: true }); });
+    untrack(() => { if (opens(url)) void goto('/for-you', { replaceState: true }).then(() => { if (url.pathname === '/search') void search.seek(url.searchParams); }); });
   });
   // The search finds the settings too, and sets the simple ones where it stands.
   search.sets = {
@@ -158,7 +161,7 @@
     // Backstage is found by an admin, area by area as the owner left them open.
     reaches: (path) => (path[0] === 'you' ? built(path[1]!, yours.account.managed) !== false
       : admin && !restricted && sees(path.slice(1).join('/'), (area) => levelOf(user, user?.areas ?? openAreas, area))),
-    leads: (path) => { search.hide(); if (path[0] === 'you') hub.set(path.slice(1)); else hub.see(path.slice(1).join('/')); },
+    leads: (path) => { search.hide(); if (path[0] === 'you') hub.set(path.slice(1)); else hub.see((path[1] === 'services' && path[2] ? ['services', search.house!.serviceOf(path[2]), ...path.slice(3)] : path.slice(1)).join('/')); },
   };
   let counted: number | undefined;
   $effect(() => { const unread = data.unreadNotifications; if (counted !== undefined && unread > counted && hub.may().parties) untrack(() => { void hub.going.read(); void hub.planning.read(); }); counted = unread; });
@@ -175,6 +178,11 @@
   // Everyone in the home, and the whole screen that asks who is watching. Whoever just came in starts on it, and it lets them go once the page is there.
   const switching = new Switching(() => hub.close(), () => admin || !data.activeHomeProfile), { picking } = switching;
   onMount(() => { void switching.arrive(); });
+  // Whatever else there is to open is found by the search as well.
+  search.house = new House(hub, () => ({ ...hub.may(), planning: hub.planning.can, screen: data.capabilities.screen === true, admin: admin && !restricted, managed: yours.account.managed, media: data }), {
+    activity: () => hub.hear('activity'), settings: () => hub.set([]), friends: () => hub.meet(), asked: () => hub.ask('list'), asking: () => hub.ask('people'), plan: () => hub.planning.begin(), list: () => making.begin(),
+    who: () => void switching.widen(), leave: () => { hub.open = hub.who = true; }, classic: () => location.assign('/classic'), backstage: () => hub.see(''), served: () => hub.hear('backstage'), card: (kind) => hub.makes?.(kind),
+  }, (address) => search.sets!.reaches(['server', ...address.split('/')]));
 
   /** The kind of card that is being set up, over the page. Its options stand in the hub, and closing that is the way back. */
   let dressed = $state<Kind>(), dressing = $state(false);

@@ -1,7 +1,7 @@
 // What the search can find and in which order it stands. No looks and no asking in here, so all of it can be tested.
 import type { ComponentProps } from 'svelte';
 import type { IconName, Segmented, Turned } from 'coastal';
-import { rankSearch } from '#lib/search.js';
+import { rankSearch, searchScore, type SearchLabels } from '#lib/search.js';
 import { searchSurface, type SearchSurface } from '#lib/search-selection.js';
 import { canRequestSeason, requestSeasonStatus, type RequestDestination } from '#lib/media/requests.js';
 import { statusLabels } from '#lib/social/status.js';
@@ -22,6 +22,8 @@ export type Title = {
   id: string; kind: string; medium: SearchSurface; name: string; original?: string; by?: string; year?: number;
   /** In the library, or only known. */
   here: boolean;
+  /** They have something with it: seen, begun, kept or liked, in the library or not. */
+  mine: boolean;
   /** Opens in Coast's reader. */
   reads?: string;
   /** How far in you are, 0 to 1, and the minutes that are left. */
@@ -58,6 +60,10 @@ export type Item = {
   above?: string;
   /** A place to search in. Picked, nothing is listed until something is typed. */
   bare?: boolean;
+  /** What was typed goes along into it, and this is what it is called there. */
+  keeps?: string;
+  /** What is known outside is looked up in it too, of this medium. */
+  medium?: SearchSurface;
   /** Asks for its card, while only its name is known. */
   needs?: () => void;
   /** Its own picture, wide, for a place. */
@@ -79,13 +85,13 @@ export const noteOf = (title: Title) => (title.left ? `${long(title.left)} left`
 
 const whole = (item: ShelfItem): item is MediaView => !('href' in item);
 /** An answer of the server as the search knows it. */
-export function titleOf(item: ShelfItem): Title {
+export function titleOf(item: ShelfItem, mine = false): Title {
   const view = whole(item) ? item : undefined, { name, tall, wide, href, facts, thing } = shownOf(item);
   const part = view && !view.watched && view.progress > 0 && view.duration > view.progress ? view.progress / view.duration : undefined;
   return {
     id: item.id, kind: item.kind, medium: searchSurface(item.kind) ?? 'watch', name, original: view?.originalTitle ?? (view && name !== view.title ? view.title : undefined),
     by: view ? undefined : item.captionCredits?.map((one) => one.name).join(', ') || item.captionSubtitle, year: item.year ?? undefined,
-    here: item.available === true, reads: thing?.available && (thing.kind === 'book' || thing.kind === 'comic') ? thing.workId : undefined, done: part, left: view?.kind === 'movie' ? facts.left : undefined, tall, wide, href,
+    here: item.available === true, mine, reads: thing?.available && (thing.kind === 'book' || thing.kind === 'comic') ? thing.workId : undefined, done: part, left: view?.kind === 'movie' ? facts.left : undefined, tall, wide, href,
     saved: view && view.kind !== 'collection' ? view.watchlist : undefined, tmdb: view?.tmdbId,
     asks: !!view?.tmdbId && !view.available && (view.kind === 'movie' || view.kind === 'show'),
   };
@@ -111,32 +117,46 @@ export const lookOf = ({ medium, kind, tmdb, name }: Title) => (medium === 'watc
 
 /** What it stands under. Every type has its own part, so the pictures in one have one shape and their names line up. */
 const types: Record<string, string> = { movie: 'Movies', show: 'Shows', season: 'Seasons', episode: 'Episodes', album: 'Music', artist: 'Music', track: 'Music', book: 'Books', comic: 'Comics', game: 'Games', collection: 'Collections' };
-const partOf = ({ kind, title }: Item) => (title ? types[title.kind] ?? 'More' : kind === 'person' ? 'People' : 'In Coast');
+export const partOf = ({ kind, title }: Item) => (title ? types[title.kind] ?? 'More' : kind === 'person' ? 'People' : 'In Coast');
 /** How many of one part before the next has its turn. */
 const most = (part: string) => (part === 'People' || part === 'In Coast' ? 4 : 3);
-/** The best answer is the big one, when there is a picture to be big with. The rest stands by type, the one with the best answer first. */
-function split(list: Item[]): Item[] {
-  const best = list[0]?.kind === 'title' && list[0].title?.wide ? { ...list[0], fit: 'banner' as const } : undefined, parts = new Map<string, Item[]>();
-  for (const item of best ? list.slice(1) : list) {
-    const part = partOf(item), all = parts.get(part) ?? [];
-    if (all.length < most(part)) parts.set(part, [...all, all.length ? item : { ...item, above: part }]);
-  }
-  return [...(best ? [best] : []), ...[...parts.values()].flat()];
+/** A type with more than there is room for ends on a line that leads to all of it. `out`: what is not in the library. */
+export type More = (part: string, many: number, out: boolean) => Item;
+/** By type, the one with the best answer first. */
+function byPart(list: Item[], more: More | undefined, out = false): Item[] {
+  const parts = new Map<string, Item[]>();
+  for (const item of list) { const part = partOf(item), all = parts.get(part); if (all) all.push(item); else parts.set(part, [item]); }
+  return [...parts].flatMap(([part, all]) => { const [first, ...rest] = all.slice(0, most(part)); return [{ ...first!, above: out ? `${part} not in your library` : part }, ...rest, ...(more && all.length > most(part) ? [more(part, all.length, out)] : [])]; });
+}
+/** The best answer is the big one, when it is a good one and there is a picture to be big with. The rest stands by type. */
+function split(list: Item[], text: string, more?: More): Item[] {
+  const best = list[0]?.kind === 'title' && list[0].title?.wide && searchScore(text, labelsOf(list[0])) >= GOOD ? { ...list[0], fit: 'banner' as const } : undefined;
+  return [...(best ? [best] : []), ...byPart(best ? list.slice(1) : list, more)];
 }
 const wordsOf = (item: Item) => [item.name, item.also, item.title?.original, item.title?.by].filter(Boolean).join(' ');
-const ranked = (list: Item[], text: string) => rankSearch(list.map((item) => ({ item, title: item.name, originalTitle: item.title?.original, authors: item.title?.by ? [item.title.by] : [], captionSubtitle: item.also })), text).map(({ item }) => item);
+const labelsOf = (item: Item): SearchLabels => ({ title: item.name, originalTitle: item.title?.original, authors: item.title?.by ? [item.title.by] : [], captionSubtitle: item.also });
+/** by hand: the name itself, and a good answer, as `searchScore` counts them */
+const EXACT = 1000, GOOD = 550;
+/** The best answer first. Among titles their own come before what is only there, but never before the very name that was typed, and a poor answer stays a poor one. */
+export function ranked(list: Item[], text: string): Item[] {
+  const all = rankSearch(list.map((item) => ({ item, ...labelsOf(item) })), text), step = (one: (typeof all)[number]) => { const score = searchScore(text, one); return score >= EXACT ? 0 : score < GOOD ? 3 : one.item.title!.mine ? 1 : 2; };
+  const titles = all.filter(({ item }) => item.title).map((one, at) => ({ one, at, step: step(one) })).sort((a, b) => a.step - b.step || a.at - b.at);
+  let next = 0;
+  return all.map((one) => (one.item.title ? titles[next++]!.one : one).item);
+}
 
+type Knows = { known: Item[]; here: Item[]; /** The titles are the answer to what was typed before, so they are looked through here. */ before?: boolean };
+/** What is theirs and what is here, the best answer first. The server says which titles fit, also by a name they have elsewhere, so those stay. */
+export function inside(text: string, { known, here, before = false }: Knows): Item[] {
+  const fits = (item: Item) => matches(wordsOf(item), text);
+  return ranked([...known.filter(fits).map((item): Item => (item.fit === 'half' ? { ...item, fit: 'line' } : item)), ...(before ? here.filter(fits) : here)], text);
+}
 /**
- * Everything it found, in order: the best answer, then what is here by type, then what is not in the library, and last a way to go on looking.
- * The server says which titles fit, also by a name they have elsewhere, so those stay. Only while they are the answer to what was typed `before` are they looked through here.
- * What is not in the library waits until all of it is in (`busy`), so nothing jumps and the keys never stand on what cannot be seen.
+ * Everything it found, in order: the best answer, then what is theirs or here by type, then what is not in the library, and last a way to go on looking.
+ * What is not in the library comes one medium after the other (`away`), each at the end once all of it is in, so nothing above it jumps.
  */
-export function arrange(text: string, { known, here, away, before = false, busy = false, onward }: { known: Item[]; here: Item[]; away: Item[]; before?: boolean; busy?: boolean; onward?: Item }): Item[] {
-  const fits = (item: Item) => matches(wordsOf(item), text), still = (list: Item[]) => (before ? list.filter(fits) : list);
-  const inside = ranked([...known.filter(fits).map((item): Item => (item.fit === 'half' ? { ...item, fit: 'line' } : item)), ...still(here)], text);
-  const outside = busy ? [] : [...ranked(still(away), text).slice(0, 3), ...(onward ? [onward] : [])];
-  if (outside[0]) outside[0] = { ...outside[0], above: 'Not in your library' };
-  return [...split(inside), ...outside];
+export function arrange(text: string, { away, onward, more, ...knows }: Knows & { away: Item[][]; onward?: Item; more?: More }): Item[] {
+  return [...split(inside(text, knows), text, more), ...away.flatMap((list) => byPart(ranked(list, text), more, true)), ...(onward ? [onward] : [])];
 }
 
 const spans = { tile: 1, half: 2, line: 4, row: 4, banner: 4 };

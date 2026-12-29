@@ -36,7 +36,7 @@
     item, id: `bar-${item.id}`, label: item.name, line: item.note, icon: item.icon, fit: item.fit, href: item.href, above: item.above, ...picture(item),
     person: item.person && { name: item.person.name, status: item.person.status },
     done: item.kind === 'title' || item.fit === 'banner' ? item.title?.done : undefined,
-    bare: item.kind === 'outside', here: bar.isHere(item), opens: !!item.next && !item.to && !item.control,
+    bare: item.kind === 'outside', here: bar.isHere(item), opens: (!!item.next || !!item.find) && !item.to && !item.control,
     says: [item.name, item.note, item.href && (item.title ? `opens ${sourceOf(item.title.medium).name}` : 'opens in a new tab')].filter(Boolean).join(', '),
   });
   /** A title is the card it is everywhere, as a line. A person keeps the picture that says how they are, and what stands in Coast, a collection and what is not here are no cards. */
@@ -69,5 +69,5 @@
   query={bar.query} hint="Search" path={bar.path} list={bar.query.trim() || bar.listed ? tiles : undefined} view={`${bar.query ? 'found' : 'open'} ${bar.path.map((item) => item.id).join(' ')}`}
   active={instead || !bar.current ? undefined : `bar-${bar.current.id}`} bind:input={bar.input} bind:element={bar.button}
   onopen={bar.show} onclose={bar.hide} ontype={bar.type} onback={bar.back} onkeydown={bar.keydown}>
-  {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(bar.cursor, list.length - 1)} empty={instead ?? 'Nothing called that'} loading={instead ? 0 : bar.loading} onpick={({ item }) => bar.pick(item)} onpoint={(at) => (bar.cursor = at)} {end} {under} {card} {carded} lower={({ item }) => item.control?.type === 'choice'} />{/snippet}
+  {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(bar.cursor, list.length - 1)} empty={instead ?? 'Nothing called that'} loading={instead ? 0 : bar.loading} onend={bar.further} onpick={({ item }) => bar.pick(item)} onpoint={(at) => (bar.cursor = at)} {end} {under} {card} {carded} lower={({ item }) => item.control?.type === 'choice'} />{/snippet}
 </Search>

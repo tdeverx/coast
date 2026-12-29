@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
-import { about, arrange, linesOf, lookOf, matches, noteOf, personOf, titleOf, trailed, wayOf, type Item, type Step } from '../src/next/search/found';
+import { about, arrange, linesOf, lookOf, matches, noteOf, personOf, ranked, titleOf, trailed, wayOf, type Item, type Step } from '../src/next/search/found';
 
 const film = (id: string, title: string, more: Partial<MediaView> = {}): MediaView => ({
   id, kind: 'movie', title, year: 2020, available: true, progress: 0, duration: 6000, watched: false, playCount: 0, watchlist: false, favourite: false, collected: false, dropped: false, rating: null, poster: `/${id}.jpg`, backdrop: `/${id}-wide.jpg`, tmdbId: '7', ...more,
@@ -48,18 +48,19 @@ describe('what an answer of the server becomes', () => {
 describe('the order', () => {
   const here = [row(film('far', 'The Old Harbour')), row(film('best', 'Harbour'))], away = [row(film('out', 'Harbour Lights', { available: false }))];
   test('the best one is big, then the rest, then what is not in the library under its own words', () => {
-    const list = arrange('harbour', { known: [page('Library'), person('harbour-master')], here, away, onward });
+    const list = arrange('harbour', { known: [page('Library'), person('harbour-master')], here, away: [away], onward });
     expect(ids(list)).toEqual(['best', 'person-harbour-master', 'far', 'out', 'elsewhere']);
     expect(list.map(({ fit }) => fit)).toEqual(['banner', 'row', 'row', 'row', 'line']);
-    expect(list.map(({ above }) => above)).toEqual([undefined, 'People', 'Movies', 'Not in your library', undefined]);
+    expect(list.map(({ above }) => above)).toEqual([undefined, 'People', 'Movies', 'Movies not in your library', undefined]);
   });
   test('without a wide picture nothing is big', () => {
     expect(arrange('harbour', { known: [], here: [row(film('a', 'Harbour', { poster: '/a.jpg', backdrop: null }))].map((item) => ({ ...item, title: { ...item.title!, wide: '' } })), away: [] })[0]!.fit).toBe('row');
   });
-  test('no more than three of a type, four people and three from outside', () => {
+  test('no more than three of a type, four people and three of a type from outside, and then the way to all of them', () => {
     const many = (count: number, more?: Partial<MediaView>) => Array.from({ length: count }, (_, i) => row(film(`${more ? 'x' : 't'}${i}`, `Tide ${i}`, more)));
-    const list = arrange('tide', { known: Array.from({ length: 7 }, (_, i) => person(`tide${i}`)), here: many(9), away: many(9, { available: false }), onward });
+    const list = arrange('tide', { known: Array.from({ length: 7 }, (_, i) => person(`tide${i}`)), here: many(9), away: [many(9, { available: false })], onward, more: (part, many, out) => ({ id: `more ${part} ${many}${out ? ' out' : ''}`, name: part, icon: 'film', kind: 'page' }) });
     expect(['title', 'person', 'outside'].map((kind) => list.filter((item) => item.kind === kind).length)).toEqual([4, 4, 4]);
+    expect(ids(list).filter((id) => id.startsWith('more')).sort()).toEqual(['more Movies 8', 'more Movies 9 out', 'more People 7']);
   });
   test('every type stands on its own, the one with the best answer first', () => {
     const list = arrange('tide', { known: [], here: [row(film('film', 'Tide')), row(film('book', 'Tide Books', { kind: 'book' as MediaView['kind'] })), row(film('comic', 'Tide Comics', { kind: 'comic' as MediaView['kind'] })), row(film('more', 'Tide Turns')), row(film('show', 'The Tide', { kind: 'show' }))], away: [] });
@@ -71,11 +72,25 @@ describe('the order', () => {
     expect(ids(arrange('verre', { known: [], here: other, away: [], before: true }))).toEqual([]);
     expect(ids(arrange('gla', { known: [], here: other, away: [], before: true }))).toEqual(['a']);
   });
-  test('what is outside waits until all of it is in', () => {
-    expect(ids(arrange('harbour', { known: [], here, away, onward, busy: true }))).toEqual(['best', 'far']);
+  test('what is not here comes one medium after the other, each by type, in the order it came in', () => {
+    const out = (id: string, kind: string) => row(film(id, `Harbour ${id}`, { available: false, kind: kind as MediaView['kind'] }));
+    const list = arrange('harbour', { known: [], here, away: [[out('comic', 'comic'), out('book', 'book')], [out('film', 'movie'), out('show', 'show')]] });
+    expect(ids(list)).toEqual(['best', 'far', 'comic', 'book', 'film', 'show']);
+    expect(list.slice(2).map(({ above }) => above)).toEqual(['Comics not in your library', 'Books not in your library', 'Movies not in your library', 'Shows not in your library']);
+  });
+  test('their own come before what is only there, but not before the very name, and a poor answer stays last', () => {
+    const one = (id: string, title: string, mine: boolean): Item => { const item = row(film(id, title)); return { ...item, title: { ...item.title!, mine } }; };
+    const all = [one('name', 'Glass Harbour', false), one('there', 'Glass Harbour Two', false), one('mine', 'The Glass Harbour', true), one('poor', 'Glass', true)];
+    expect(ids(ranked(all, 'glass harbour'))).toEqual(['name', 'mine', 'there', 'poor']);
+    expect(ids(ranked([page('Glass Harbour Page'), ...all], 'glass harbour'))[1]).toBe('page-Glass Harbour Page');
   });
   test('a page takes a whole line once it is found', () => {
     expect(arrange('lib', { known: [page('Library'), page('Discover')], here: [], away: [] })).toMatchObject([{ name: 'Library', fit: 'line' }]);
+  });
+  test('only a good answer is the big one', () => {
+    const wide = (name: string): Item => row(film(name, name, { available: true }));
+    expect(arrange('quill', { known: [], here: [wide('A Quiet Orbit')], away: [] })).toMatchObject([{ name: 'A Quiet Orbit', above: 'Movies' }]);
+    expect(arrange('quite', { known: [], here: [wide('Quiet')], away: [] })[0]).toMatchObject({ fit: 'banner' });
   });
   test('every word has to be there, give or take a slip', () => {
     expect(matches('The Glass Harbour', 'har gla')).toBe(true);
