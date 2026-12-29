@@ -126,7 +126,7 @@ export async function change<T = unknown>(path: string, body?: unknown, method =
   const accepted = actionAttribution(path, body, method);
   const result = await api<T>(path, body, method,options);
   accepted?.(result);
-  await acknowledgeRefresh(() => refreshAfterChange(path));
+  await acknowledgeRefresh(() => refreshAfterChange(path, body));
   return result;
 }
 type ChangeCommand = string | { path: string; body: unknown };
@@ -171,9 +171,10 @@ async function acknowledgeRefresh(refresh: () => Promise<void>) {
       browserDiagnostic('browser.request-failed',{stage:'after-change-refresh',failure:cause instanceof TypeError?'network':'unexpected'});
   }
 }
-export async function refreshAfterChange(path: string) {
+export async function refreshAfterChange(path: string, body?: unknown) {
   const domain = path.split('/')[0];
   const dependencies = /^media\/[0-9a-f-]{36}\/gallery$/.test(path) ? ['session','tracking','social']
+    : path === 'social/words' && body && typeof body === 'object' && 'kind' in body && body.kind === 'review' ? ['tracking', 'social']
     : path === 'settings/card-layout' ? ['session']
     : domain === 'planning' ? ['planning'] : domain === 'social' ? ['social', 'notifications']
     : domain === 'notifications' ? ['notifications']

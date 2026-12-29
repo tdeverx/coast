@@ -17,6 +17,7 @@
   import type { Is, Spec } from './sheet';
   import Top from './Top.svelte';
   import Visits from './Visits.svelte';
+  import Together from '../together/Together.svelte';
   let { one, known, onnear, onfilled }: {
     one: Spec;
     known: Known;
@@ -61,6 +62,7 @@
   <Section title={one.name} href={one.href} high={4} steps onnear={near}>{#each one.songs as { id, ...song }, i (id)}<Rank as="line" place={i + 1}><Card place="side" shape="square" caption icon="music" {...song} /></Rank>{/each}</Section>
 {:else if one.as === 'lines'}
   <Section title={one.name} href={one.href} list onnear={near}>{#each one.groups as { label, title, lines } (label)}{#if one.loose}{#each lines as line, i (i)}<Cell {...line} />{/each}{:else if lines.length}<Cells {title} label={title ? undefined : label}>{#each lines as line, i (i)}<Cell {...line} />{/each}</Cells>{/if}{/each}</Section>
+{:else if one.as === 'together'}<Together piece={one.piece} onnear={near} />
 {:else if one.as === 'about'}<About {one} onnear={near} />
 {:else if one.as === 'friends'}{@const { art } = one}
   <Section title="Friends" list onnear={near}>{#each one.friends as { id, says, face } (id)}<Rows label={says} notes={[{ id, title: says, faces: [face], art }]} />{/each}</Section>

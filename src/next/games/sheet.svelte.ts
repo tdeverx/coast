@@ -9,6 +9,7 @@ import { change } from '#lib/ui/client.js';
 import { Asked } from '../makers/asked.svelte';
 import { told } from '../notes/told';
 import { sameStory } from '../page/same.svelte';
+import { discussions } from '../together/title.svelte';
 import type { Acts, Fill, Line, Spec } from '../page/sheet';
 import { under } from '../page/under';
 import { picturesOf } from '../pictures';
@@ -34,6 +35,7 @@ export const played = (id: string, all = false): Fill => (hands) => {
   }
   const line = (one: Prize, more: Partial<Line>): Line => ({ icon: one.done ? 'trophy' : 'key', label: one.name, line: one.line, value: wonAt(one), ...more });
   const same = sameStory(hands, () => game && { id, kind: 'game', title: game.name });
+  const talks = discussions(hands, () => game?.card);
   const rows = $derived.by((): Spec[] => {
     if (!game) return [];
     const mine = timeIn(game);
@@ -48,6 +50,7 @@ export const played = (id: string, all = false): Fill => (hands) => {
       { key: 'time', name: 'Your time in it', as: 'lines', groups: [{ label: 'Your time in it', lines: mine }] },
       { key: 'prizes', name: `${got} of ${prizes.length} achievements`, as: 'mosaic', href: whole, art, pieces: prizes, onpick: (which) => void goto(`${whole}?at=${which}`) },
       { key: 'last', name: 'The last ones you got', as: 'lines', loose: true, groups: [{ label: 'The last ones you got', lines: prizes.filter(({ done }) => done).slice(0, LAST).map((one) => line(one, { href: `${whole}?at=${one.id}` })) }] },
+      ...talks.rows,
       { key: 'friends', as: 'friends', ask: () => { known.show([id]); }, friends: friendsOf(known.social[id], !game.finished), art },
       same.row,
       { key: 'about', as: 'about', id, story: game.story, details: game.facts.map(({ label, value }) => ({ label, line: value, long: true })) },

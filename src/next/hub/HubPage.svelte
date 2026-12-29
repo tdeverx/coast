@@ -6,6 +6,8 @@
   import Mini from '../settings/Mini.svelte';
   import Yours from '../settings/yours/Yours.svelte';
   import Planning from '../planning/Page.svelte';
+  import Talk from '../together/Talk.svelte';
+  import { talkId } from '../together/model';
   import Requests from '../requests/Page.svelte';
   import Everyone from './Everyone.svelte';
   import type { Hub } from './hub.svelte';
@@ -33,6 +35,8 @@
 {:else if id === 'backstage'}<Quick {hub} />
 {:else if path[0] === 'backstage' && hub.may().admin}<Deep {hub} at={path.slice(1).join('/')} />
 {:else if path[0] === 'planning'}<Planning {hub} at={path[1]!} />
+{:else if path[0] === 'talk' && hub.may().social && hub.topic && talkId(hub.topic) === id}
+  {#key id}<Talk topic={hub.topic} />{/key}
 {:else if id === 'list'}<Beside />
 {:else if party}<Party {hub} {party} {strip} />
 {:else if path[0] === 'person'}<PersonSide id={Number(path[1])} someone={hub.someone} {whole} />

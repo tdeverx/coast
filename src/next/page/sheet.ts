@@ -14,6 +14,7 @@ import type { List } from '../library/lists';
 import type { Filter } from '../progress/views';
 import type { Said as Friend } from '../title/friends';
 import type { Said as Review } from '../title/about';
+import type { Piece } from '../together/model';
 import type { One as Episode } from '../title/seasons';
 import type { Shown } from '../titles';
 
@@ -73,6 +74,7 @@ export type Spec = {
   | (Named & { as: 'mosaic'; art?: string; pieces: { id: string; name: string; line?: string; done?: boolean }[]; here?: string; says?: { name: string; line: string }; onpick: (id: string) => void })
   | (Named & { as: 'guide'; days: Channel[]; start: number; on: Map<string, MediaView> })
   | { as: 'across'; item: MediaView }
+  | { as: 'together'; piece: Piece }
   /** What asks for itself: a list page by page, what someone is in the middle of, the places of the library, and the lists someone made. */
   | { as: 'list'; list: List; shown?: (item: ShelfItem) => Shown; /** What stands before one, when that is another than before the last. */ mark?: (item: ShelfItem) => string | undefined; onfilled?: (items: ShelfItem[]) => void; /** It holds its place while it is asked for. */ waits?: boolean }
   | { as: 'progress'; filter: Filter; onfilled?: (filled: boolean) => void }
@@ -99,6 +101,8 @@ export type Sheet = {
   readonly hold?: number;
   acts?: (id: string) => Acts;
   readonly rows: Spec[];
+  /** A long feed keeps only the rows near the screen mounted. */
+  onend?: () => void;
   /** What the bar at the foot goes along. */
   along?: () => Along | undefined;
 };
@@ -112,6 +116,7 @@ export type Hands = {
   readonly personal: boolean; readonly taste: boolean; readonly social: boolean;
   /** Changes when what someone watched, kept or liked has. */
   readonly revision: string;
+  readonly socialRevision: string;
   /** Ends when the page goes. */
   readonly gone: AbortSignal;
   /** Back up to the top. */
