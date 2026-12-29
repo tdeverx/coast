@@ -21,7 +21,7 @@
     },
     "src/lib/providers/seerr/requests.server.ts": {
       "previous": "25ce363ce5f78d678c5dc8b39f09204736c980bd8fd652d40b8b9da1e122db9b",
-      "current": "7efaae4dab0b1aaa91e57299597e357d7cc9b35d9ea6620ebe61bc0fd07f1a69"
+      "current": "59d14e040d8ffa4373c96b9da98c645a2501cb048ee0a0281bd044fe315e8c58"
     },
     "src/lib/server/db/schema.ts": {
       "previous": "f78bbc20974827c2a2a0f71e3db1d0aa5f1d4ddce8731b721f46721d2a75c881",

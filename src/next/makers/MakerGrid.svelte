@@ -5,7 +5,7 @@
   import { Page } from 'coastal';
   import type { MakerKind, MakerPart } from '#lib/media/makers.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
-  import { Known } from '../card/known.svelte';
+  import { Known, fits } from '../card/known.svelte';
   import Grid from '../library/Grid.svelte';
   import { settingsOf } from '../library/sentence';
   import { makerOf } from '../library/shelf.svelte';
@@ -14,7 +14,7 @@
   import Rest from './Rest.svelte';
   import { everythingOf, parts } from './makers';
   let { kind, name }: { kind: MakerKind; name: string } = $props();
-  const known = new Known(() => ({ friends: !!page.data.capabilities.social, taste: !!page.data.experimentalCardTasteScores && !!page.data.tastePublication, scope: contentRevisionKey(page.data, ['social']) }));
+  const known = new Known(() => ({ friends: !!page.data.capabilities.social, taste: fits(page.data), scope: contentRevisionKey(page.data, ['social']) }));
   $effect(() => known.stop);
   const who = untrack(() => page.data.user?.id ?? ''), shelf = untrack(() => makerOf(kind, name, who)), set = untrack(() => keptOn<{ which: MakerPart }>(`${kind} ${name}`, who, { which: 'here' }));
   const revision = $derived(contentRevisionKey(page.data, ['tracking']));

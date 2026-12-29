@@ -16,9 +16,11 @@ import { completeShare, recordShareSegment } from './progress.server';
 import { answerGraceMinutes, nextShare, togetherGraceMinutes } from './guest-policy';
 import { finishing, finishingPage } from './finishing.server';
 import { guestState, tellFriend } from './guests.server';
+import { closeRoom } from '#lib/playback/synced/lines.server.js';
 import { readingShareSource } from '#lib/reading/sessions.server.js';
 
 const uuid=v.pipe(v.string(),v.uuid());
+const takenOut='The host took you out of this party.';
 export const shareCookie='coast_share_viewer';
 export async function createShare(actor:SessionUser|null,input:unknown){
  const user=requireUser(actor),config=await getFeatureConfig(user.id);
@@ -79,6 +81,7 @@ export async function listShares(actor:SessionUser|null){const user=requireUser(
 export async function revokeShare(actor:SessionUser|null,id:string){
  const user=requireUser(actor),rows=await getSql()`update playback_shares set revoked_at=coalesce(revoked_at,now()),encrypted_token=null where id=${v.parse(uuid,id)} and owner_id=${user.id} returning id`;
  if(!rows.length)throw new AppError(404,'Link not found.');
+ closeRoom(id,'ended');
  await (await import('./reading.server')).closeReadingShare(user.id,id);
  const viewers=await getSql()<{id:string}[]>`select id from share_viewers where share_id=${id} and ended_at is null limit 64`;
  for(let i=0;i<viewers.length;i+=2)await Promise.allSettled(viewers.slice(i,i+2).map(viewer=>releaseViewer(user.id,viewer.id)));
@@ -97,6 +100,8 @@ export async function claimShare(input:unknown,actor:SessionUser|null,previous?:
   if(!share)throw new AppError(404,'This playback invitation is unavailable.');
   await assertShare(share,tx);
   const host=actor?.id===share.owner_id;
+  // Whoever the host took out does not come back in with the same browser or the same account.
+  if(!host){const [out]=await tx`select id from share_viewers where share_id=${share.id} and removed_at is not null and (token_hash=${previous?await hashToken(previous):null} or user_id=${actor?.id??null}::uuid) limit 1`;if(out)throw new AppError(410,takenOut,'removed');}
   if(previous){const [existing]=await tx`select id from share_viewers where token_hash=${await hashToken(previous)} and share_id=${share.id} and host=${host}`;if(existing){
    const [known]=!host&&actor?await tx`update share_viewers set user_id=${actor.id} where id=${existing.id} and user_id is null returning id`:[];
    return {token:previous,expiresAt:share.expires_at,shareId:share.id,viewerId:existing.id,record:!host&&share.target==='website',told:known?friendly(share):undefined};
@@ -130,8 +135,9 @@ export async function assertShare(share:Record<string,any>,db=getSql(),after?:Ex
 }
 export async function shareViewer(token?:string,after?:AfterEnd){
  if(!token||!/^[A-Za-z0-9_-]{43}$/.test(token))throw new AppError(401,'Open a valid playback invitation.');
- const [row]=await getSql()`select s.*,v.id as viewer_id,v.host,v.ended_at,v.playback_id,v.reading_session_id,w.kind,p.state as playback_state,coalesce(m.title,a.title,r.title) as title from share_viewers v join playback_shares s on s.id=v.share_id join works w on w.id=s.work_id left join media m on m.id=s.work_id left join music_works a on a.id=s.work_id left join reading_works r on r.id=s.work_id left join playback_sessions p on p.id=v.playback_id where v.token_hash=${await hashToken(token)}`;
+ const [row]=await getSql()`select s.*,v.id as viewer_id,v.host,v.user_id,v.coming_at,v.removed_at,v.ended_at,v.playback_id,v.reading_session_id,w.kind,p.state as playback_state,coalesce(m.title,a.title,r.title) as title from share_viewers v join playback_shares s on s.id=v.share_id join works w on w.id=s.work_id left join media m on m.id=s.work_id left join music_works a on a.id=s.work_id left join reading_works r on r.id=s.work_id left join playback_sessions p on p.id=v.playback_id where v.token_hash=${await hashToken(token)}`;
  if(!row)throw new AppError(401,'Open a valid playback invitation.');
+ if(row.removed_at)throw new AppError(410,takenOut,'removed');
  // What someone thought still arrives for a while after the link ran out, they finished, or it closed by itself at the end. It opens nothing.
  const closed=Date.now()-Math.min(Math.max(Number(new Date(row.expires_at)),Number(new Date(row.ended_at??0))),row.revoked_at?Number(new Date(row.revoked_at)):Infinity);
  if(!(after==='answer'&&row.page==='next'&&row.target==='website'&&closed>0&&closed<answerGraceMinutes*60000&&(!row.revoked_at||row.completed_at)))await assertShare(row,undefined,after==='answer'?undefined:after);
@@ -141,6 +147,8 @@ export async function sharedState(token?:string){const row=await shareViewer(tok
 export async function startShared(token:string|undefined,input:unknown,signal?:AbortSignal){
  signal?.throwIfAborted();
  const viewer=await shareViewer(token);
+ // Whoever plays along is there, so the others see them and the host can take them out.
+ if(viewer.page==='next'&&viewer.together&&!viewer.host&&!viewer.coming_at)await getSql()`update share_viewers set coming_at=now() where id=${viewer.viewer_id} and coming_at is null and removed_at is null`;
  return prepareShared(viewer,input,signal);
 }
 export async function prepareShared(viewer:Awaited<ReturnType<typeof shareViewer>>,input:unknown,signal?:AbortSignal){

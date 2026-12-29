@@ -23,8 +23,6 @@ export class Hands {
   talks = $state(false);
   /** What is open in it, by its id. */
   page = $state<string>();
-  /** How far from the start of the pill the middle of what chooses in it is, in px, for the panel over that. */
-  spot = $state<number>();
   /** Where the line is dragged to, and what is pointed at on it, in seconds. */
   moving = $state<number>();
   pointing = $state<number>();
@@ -46,7 +44,7 @@ export type Held = {
   /** Who has the controls, when that is someone else. */
   host?: string;
   /** What opens in the pill, each with a button of its own, like the subtitles or the episodes. */
-  pages?: { id: string; icon: IconName; label: string; /** What it opens over the pill. */ content?: Snippet; /** Or the lines of a menu it opens instead. */ menu?: Snippet; /** Or what a press does right away. */ onclick?: () => void; pressed?: boolean; disabled?: boolean; /** An experiment, see `coast-next/queue`: as wide as a panel, or in the pill itself. */ as?: 'panel' | 'row'; /** With `as: 'panel'`, also an experiment: what the panel can show. These come out of its button in the bar, as the line for the volume does out of its own, and the panel stands over them. */ choices?: { value: string; label: string; icon: IconName }[]; choice?: string; onchoose?: (value: string) => void }[];
+  pages?: { id: string; icon: IconName; label: string; /** What it opens over the pill. */ content?: Snippet; /** Or the lines of a menu it opens instead. */ menu?: Snippet; /** Or what a press does right away. */ onclick?: () => void; pressed?: boolean; disabled?: boolean }[];
   /** From 0 to 100. Without it there is no volume. */
   volume?: number;
   muted?: boolean;

@@ -12,7 +12,8 @@ const client = moduleUrl('export const api = (path, body, method, { signal }) =>
 const enrichment = moduleUrl(compileRunes(await read('lib/ui/social-enrichment.ts')));
 const known = moduleUrl(compileRunes(await read('next/card/known.svelte.ts'))
   .replace('#lib/ui/client.js', client).replace('#lib/ui/social-enrichment.js', enrichment)
-  .replace('#lib/ui/card-taste-batch.js', moduleUrl('export const createCardTasteBatch = () => ({ watch: () => () => {}, dispose() {} });')));
+  .replace('../taste/taste.svelte', moduleUrl('export const taste = { revision: 0, begun: false };'))
+  .replace('#lib/ui/card-taste-batch.js', moduleUrl('export const createCardTasteBatch = () => ({ watch: () => () => {}, refresh() {}, dispose() {} });')));
 const { Known }: typeof import('../src/next/card/known.svelte') = await import(known);
 const { rig } = await import(moduleUrl(compileRunes(`import { flushSync } from 'svelte';
 export function rig(Known, ids) {

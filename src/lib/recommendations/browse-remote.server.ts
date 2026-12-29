@@ -21,7 +21,7 @@ export async function providerCards(userId: string | null, kind: DynamicKind, va
     const result = await screenListings(kind,order,genre,signal);
     if (!result.items.length && result.failed) throw new AppError(502,'Discovery providers could not load this row. Try again.','discovery_unavailable');
     const ids = await persistScreenListings(result.items,signal);
-    return discoveryScreenCards(userId,ids);
+    return discoveryScreenCards(userId,ids,signal);
   }
   if (!userId) return [];
   const tag = getProviderGenre(genre);

@@ -1,6 +1,9 @@
 import { jellyfinArtworkReference } from '#lib/providers/jellyfin/artwork-reference.js';
 import type { MediaCardPresentation, MediaView } from '#lib/ui/types.js';
+import type { HomePart, HomeParts } from '#lib/features.js';
 import { getSql } from '../db';
+import { getFeatureConfig, requireHomePart } from '../features';
+import { visibleTitles } from './home-limits.server';
 import { AppError } from '../security/errors';
 import { is, pipe, string, uuid } from 'valibot';
 import { libraryOnlySettings } from '#lib/settings/sections.js';
@@ -146,6 +149,50 @@ export async function managedDetails(userId:string, workId:string, after:string|
     order by coalesce(r.position,0),m.id limit ${pageSize+1}`;
   const list=work.kind==='album' ? tracks : episodes;
   return {work,episodes:episodes.slice(0,pageSize),tracks:tracks.slice(0,pageSize),next:list.length>pageSize ? list[pageSize-1].id : null};
+}
+
+const id = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+/** The pages of the new interface a managed profile gets to. Their classic namesakes stay closed. */
+const nextPages = /^\/(?:for-you|requests|progress|search)$/;
+const nextReads = new RegExp(`^(?:library(?:/(?:types|shelf|cards|recent))?|progress/experiment|search|heroes|cards(?:/${id}/parents)?|media/${id}(?:/(?:episodes|next|playable|actions))?|playback/${id}/(?:continuation|segments)`
+  + `|requests/(?:mine|follows|moving|about|${id})|requests|artwork/[0-9a-f-]{36}/[0-9a-f-]{32,36}/[a-z]+|artwork/tmdb/[^/]+/[^/]+|artwork/fallback/${id}/[a-z]+)$`);
+const nextWrites = new RegExp(`^requests/(?:follow|${id}(?:/bump)?)$`);
+/** What each part a home gives a profile opens, and only that part. The rest of the address stays closed without it. */
+const nextParts: { part:HomePart; reads?:RegExp; writes?:RegExp; changes?:RegExp }[] = [
+  { part:'later', reads:/^lists\/later$/, writes:/^tracking$/ },
+  { part:'ratings', writes:/^ratings$/ },
+  { part:'lists', reads:new RegExp(`^(?:lists/(?:rows|cards|${id}/whole)|collection/${id}/lists)$`), writes:new RegExp(`^lists(?:/${id}/(?:items|arrange))?$`), changes:new RegExp(`^lists/${id}(?:/items)?$`) },
+  { part:'trailers', reads:new RegExp(`^(?:media/${id}/trailers?|trailer/${id}(?:/(?:picture|crop))?)$`) },
+  { part:'friends', reads:/^social\/(?:friends|checkins)$/, writes:new RegExp(`^social/friends(?:/${id})?$`) },
+  { part:'discover', reads:/^discover(?:\/(?:feed|row|recommendations|browse))?$/ },
+];
+const isRead = (method:string) => method==='GET'||method==='HEAD';
+const partAt = (path:string, method:string) => nextParts.find(({reads,writes,changes}) => (isRead(method) ? reads : method==='POST' ? writes : ['PATCH','DELETE'].includes(method) ? changes : undefined)?.test(path))?.part;
+/** What is open to a managed profile in the new interface, on top of `managedRoute`, with the `parts` its home gives it. Every one of these reads through `coast_home_may_see`: see `homeLimit`. */
+export function managedNextRoute(path:string, method:string, parts?:HomeParts):'page'|'api'|undefined {
+  const reads=isRead(method);
+  if (nextPages.test(path) || path==='/lists' && (parts?.later || parts?.lists) || path==='/discover' && parts?.discover) return reads ? 'page' : undefined;
+  if (!path.startsWith('/api/v1/')) return;
+  const at=path.slice(8), part=partAt(at,method);
+  return (reads ? nextReads.test(at) : method==='POST' && nextWrites.test(at)) || part && parts?.[part] ? 'api' : undefined;
+}
+/** A title named in an address is there for a managed profile only when its home lets it see that. Nobody else's things are. */
+export async function guardManagedAddress(userId:string, path:string[], search:URLSearchParams, method='GET') {
+  if (search.has('username')) throw new AppError(404,'This page is unavailable for this profile.');
+  const kept=path[0]==='progress' && ['watchlist','favourites'].includes(search.get('view') ?? ''), part=kept ? 'later' : partAt(path.join('/'),method);
+  if (part) await requireHomePart(userId,part);
+  const title=['media','cards','trailer','collection'].includes(path[0]!) ? path[1] : path[0]==='artwork'&&path[1]==='fallback' ? path[2] : undefined;
+  if (title) await requireVisibleTitles(userId,[title]);
+}
+async function requireVisibleTitles(userId:string, titles:unknown[]) {
+  const ids=[...new Set(titles.filter(title => is(validId,title)))];
+  if ((await visibleTitles(userId,ids)).length<ids.length) throw new AppError(404,'This title is unavailable in your library.');
+}
+/** The same for a title someone sends along. Of everything that is kept about a title, a profile only gets to keep it for later and to like it. */
+export async function guardManagedBody(userId:string, path:string[], body:Record<string,unknown>) {
+  if (!['tracking','ratings','lists'].includes(path[0]!) || !(await getFeatureConfig(userId)).homeOwnerId) return;
+  if (path[0]==='tracking' && !['watchlist','favourite'].includes(String(body.action))) throw new AppError(403,'This is unavailable for this profile.','feature_disabled');
+  await requireVisibleTitles(userId,[body.mediaId,...(Array.isArray(body.mediaIds) ? body.mediaIds : [])]);
 }
 
 /** Unknown surfaces stay closed for a restricted viewer, even when addressed directly. */

@@ -31,7 +31,7 @@
   import { handKeys } from './keyboard';
   import { useAnyMenu } from './menus.svelte';
 
-  let { playing, open, onclose, ongone, onplay, onseek, host, words, lines, record, look, volume = $bindable(), muted = $bindable(false), covered = false, beside = false, quiet = false, under = 0, fresh = false, hands, reel, next, onnext, onstay, controls = $bindable(false), stands = $bindable(0) }: {
+  let { playing, open, onclose, ongone, onplay, onseek, host, words, lines, record, look, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, fresh = false, hands, reel, next, onnext, onstay, controls = $bindable(false), stands = $bindable(0) }: {
     /** What is playing. */
     playing: Playing;
     /** Whether it has the whole screen. While it goes back into the small player it is still drawn, until `ongone`. */
@@ -68,8 +68,6 @@
     under?: number;
     /** Something else has the screen for a moment, like the side. It plays on, and its controls and keys wait. */
     covered?: boolean;
-    /** A side stands over its right for something that is seen on it, like how its subtitles look. They stand in the middle of what that leaves. */
-    beside?: boolean;
     /** Someone is busy with something else over it, like writing to friends. The controls stay away whatever the pointer does, and come back when it is asked for again. Its keys still work. */
     quiet?: boolean;
     /** It was just started, or is being stopped: it comes up over the page, and goes down again. Without it, it grows out of the small player and goes back into it. */
@@ -210,7 +208,7 @@
   <Edge at="bottom" by="focus" shade shown={there && song} stands={high} />
   <Plane>
     {#each [false, true] as top (top)}
-      <div class="said" class:top {@attach share('--beside', () => beside, 'push')} {@attach follow('--rise', () => rise, 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !under && top === hands.talks)}>{#if words}<Words {...look}>{words}</Words>{/if}</div>
+      <div class="said" class:top {@attach follow('--rise', () => rise, 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !under && top === hands.talks)}>{#if words}<Words {...look}>{words}</Words>{/if}</div>
     {/each}
     <div class="all" class:small={screenOf.phone} inert={!there} {@attach focus(() => there)}>
       <div class="corner"><Button bare material="clear" icon="down" label="Back to the page" onclick={onclose} /></div>
@@ -293,7 +291,7 @@
   .small > .record > .sung { left: 0; top: calc(100% * 0.56); padding-inline: var(--space-edge); } /* by hand: as said above */
   .pill { --clear: 0px; grid-row: 2; height: var(--clear); }
   /* How high the controls stand that it makes way for. */
-  .said { --rise: 0px; --beside: 0; position: absolute; inset: auto calc(var(--space-edge) + var(--beside) * var(--width-side)) calc(max(var(--rise), var(--space-edge)) + var(--space-gap)); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }
+  .said { --rise: 0px; position: absolute; inset: auto var(--space-edge) calc(max(var(--rise), var(--space-edge)) + var(--space-gap)); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }
   /* Under the corners, while friends talk where it stood. */
   .said.top { inset-block: calc(var(--space-edge) + var(--size-control) + var(--space-gap)) auto; }
   /* In the middle of what the controls leave free, as large as a panel or as fits. */

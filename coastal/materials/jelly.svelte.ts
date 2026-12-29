@@ -31,7 +31,7 @@ const CLEAR: Rgba = [0, 0, 0, 0];
  * `track` is the box of glass, `choices` finds what can be chosen in it, in order. Attach `answer` to the track.
  * Call it while the piece is being made.
  */
-export function useJelly({ track, view, lists = () => 1, choices, colours, at, pick, flow, upright = () => false, live = () => false, joins = () => false, fits = () => false, onhold }: {
+export function useJelly({ track, view, lists = () => 1, choices, colours, at, pick, flow, upright = () => false, live = () => false, joins = () => false, onhold }: {
   track: () => HTMLElement | undefined;
   view?: () => HTMLElement | undefined;
   choices: (track: HTMLElement) => HTMLElement[];
@@ -48,8 +48,6 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   live?: () => boolean;
   /** It flows into another glass of its group, or out of it. Only then the group draws it: what it says goes along with its own glass and not with that of a group. */
   joins?: () => boolean;
-  /** There is room for all of them, also while it is still on its way to that. */
-  fits?: () => boolean;
   /** A hand is on it, or has let go. */
   onhold?: (on: boolean) => void;
 }) {
@@ -172,7 +170,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
     items = choices(node);
     const row = view?.();
     const up = upright();
-    scrolls = !!row && !fits() && (up ? row.scrollHeight / lists() > row.clientHeight + 1 : row.scrollWidth / lists() > row.clientWidth + 1);
+    scrolls = !!row && (up ? row.scrollHeight / lists() > row.clientHeight + 1 : row.scrollWidth / lists() > row.clientWidth + 1);
     const long = up ? node.offsetHeight : node.offsetWidth;
     layout = {
       bar: lie({ x: 0, y: 0, width: node.offsetWidth, height: node.offsetHeight }),

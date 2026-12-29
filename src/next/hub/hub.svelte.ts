@@ -18,9 +18,9 @@ import type { Someone } from '../makers/leads.svelte';
 import type { Kind } from '../card/badges';
 import type { Talk } from '../together/model';
 
-export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests' | 'planning' | 'list' | 'talk' | 'top';
+export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests' | 'planning' | 'list' | 'talk' | 'top' | 'taste';
 /** What whoever looks may see and do. */
-export type May = { social: boolean; parties: boolean; /** Parties for later, with friends who are asked first. */ planning: boolean; requests: boolean; admin: boolean };
+export type May = { social: boolean; /** Has friends in the hub. A profile without an account can have those of its home, and nothing else of `social`. */ friends: boolean; parties: boolean; /** Parties for later, with friends who are asked first. */ planning: boolean; requests: boolean; admin: boolean };
 type Kept = { miniSidebar?: boolean; pinnedFriends?: string[] };
 
 export class Hub {
@@ -161,12 +161,14 @@ export class Hub {
   more = () => { this.at = [this.at[0]!, 'more']; };
   /** A page about requests, with those before it that back leads to. */
   ask = (...at: string[]) => { if (this.place === 'backstage') this.#trail = this.at; this.#served = this.under === 'backstage'; this.open = true; this.who = false; this.place = 'requests'; this.at = at; };
+  /** Why a title fits them, or what they want less of. `id`: of the title, so another one is another page. */
+  weigh = (...at: string[]) => { this.open = true; this.who = false; this.place = 'taste'; this.at = at; };
   /** A party for later: the questions it asks, or the page of one everyone is asked to. */
   plan = (...at: string[]) => { this.open = true; this.who = false; this.place = 'planning'; this.at = at; };
   /** The list that is being made or changed. */
   list = () => { this.open = true; this.who = false; this.place = 'list'; this.at = []; };
   /** One step out: what is open in its page, the page, then the hub. */
-  out = () => { if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' || this.place === 'planning' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place === 'requests' && this.#served) { this.home(); this.place = 'backstage'; this.at = this.#trail; } else if (this.place) this.home(); else if (this.return) this.return(); else this.close(); };
+  out = () => { if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' || this.place === 'planning' || this.place === 'taste' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place === 'requests' && this.#served) { this.home(); this.place = 'backstage'; this.at = this.#trail; } else if (this.place) this.home(); else if (this.return) this.return(); else this.close(); };
   /** Reads what is going on for as long as the hub or its strip can be seen. `strip` says whether that is there. Gives back how to stop. */
   #looked = 0;
   /** The side opens: what it shows is read again, unless it just was. Closed, nothing reads it, so it can be half a minute and more behind. */
@@ -174,12 +176,12 @@ export class Hub {
     if (Date.now() - this.#looked < 5000) return;
     this.#looked = Date.now();
     void this.going.read(); void this.planning.read();
-    if (this.may().social) void this.friends.read();
+    if (this.may().friends) void this.friends.read();
   }
   watch = (strip: () => boolean) => {
     this.#looked = Date.now();
-    const seen = () => this.open || strip(), { social } = this.may();
-    const stops = [this.going.watch(seen, () => this.open), this.planning.watch(seen, () => this.open && this.place === 'planning'), ...(this.may().requests ? [this.requests.watch(() => this.open && this.place === 'requests')] : []), ...(social ? [this.friends.watch(seen)] : [])];
+    const seen = () => this.open || strip(), { friends } = this.may();
+    const stops = [this.going.watch(seen, () => this.open), this.planning.watch(seen, () => this.open && this.place === 'planning'), ...(this.may().requests ? [this.requests.watch(() => this.open && this.place === 'requests')] : []), ...(friends ? [this.friends.watch(seen)] : [])];
     return () => stops.forEach((stop) => stop());
   };
 }

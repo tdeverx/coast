@@ -6,7 +6,7 @@ import { getDb, getSql } from '../db';
 import { enqueueInTransaction } from '#lib/sync/changes.server.js';
 import { featureChoicesSchema, getFeatureConfig, requireFeature } from '../features';
 import { decryptCredential, encryptCredential } from '../security/credentials';
-import { homeProfileFeatures } from '#lib/features.js';
+import { homeParts, homeProfileFeatures } from '#lib/features.js';
 import { emptyInviteDefaults, memberPreferencesSchema, memberTimeZoneSchema, type InviteDefaults } from '#lib/auth/invites.js';
 import { homeJellyfinConfigurationSchema, homeJellyfinInheritedFlags, homeJellyfinOptionalFlags, homeJellyfinPolicySchema, jellyfinSettingsSchema, syncPlayOptions, provisioningAccessWindows } from '#lib/auth/jellyfin-preset.js';
 import { applyJellyfinPreset, provisionHouseholdJellyfin, provisioningKeyAuthority, validatePresetLibraries } from '#lib/providers/jellyfin/provisioning.server.js';
@@ -30,7 +30,7 @@ const uuid = v.pipe(v.string(), v.uuid());
 const pinSchema = v.pipe(v.string(), v.regex(/^\d{4}$/));
 const libraryId = v.pipe(v.string(), v.regex(/^[a-f0-9-]{36}:[a-f0-9]{32}$/));
 const homeAccessSchema = v.pipe(v.object({
-  permissions:featureChoicesSchema,preferences:featureChoicesSchema,defaults:memberPreferencesSchema,
+  permissions:featureChoicesSchema,preferences:featureChoicesSchema,parts:v.optional(v.partial(v.object(v.entriesFromList(homeParts,v.boolean())))),defaults:memberPreferencesSchema,
   jellyfin:homeJellyfinPolicySchema,jellyfinConfiguration:v.optional(homeJellyfinConfigurationSchema),jellyfinTimeZone:memberTimeZoneSchema,
   expiresAt:v.nullable(v.pipe(v.string(),v.isoTimestamp())),suspended:v.boolean(),
 }), v.check(value => !value.jellyfin.AccessSchedules?.length || !!value.jellyfinTimeZone,'Choose a time zone for access hours.'));
@@ -158,7 +158,7 @@ export async function homeProfilePicker(ownerId: string, manage=false, session?:
         'defaults',jsonb_strip_nulls(jsonb_build_object('theme',member.settings->'theme','originalTitles',member.settings->'originalTitles',
           'notificationLevel',member.settings->'notificationLevel','subtitlesAlways',member.settings->'subtitlesAlways',
           'subtitlePrompt',member.settings->'subtitlePrompt','subtitleLanguages',member.settings->'subtitleLanguages')),
-        'jellyfin',p.policy->'jellyfin','jellyfinConfiguration',coalesce(p.policy->'jellyfinConfiguration','{}'::jsonb),'jellyfinTimeZone',p.policy->'jellyfinTimeZone','expiresAt',member.membership_expires_at,
+        'jellyfin',p.policy->'jellyfin','jellyfinConfiguration',coalesce(p.policy->'jellyfinConfiguration','{}'::jsonb),'jellyfinTimeZone',p.policy->'jellyfinTimeZone','parts',coalesce(p.policy->'parts','{}'::jsonb),'expiresAt',member.membership_expires_at,
         'suspended',member.disabled,'adminSuspended',p.admin_suspended) END AS access
     FROM home_profiles p JOIN users member ON member.id=p.member_id
     LEFT JOIN profile_pins pin ON pin.user_id=member.id
@@ -246,7 +246,7 @@ async function writeManagedAccess(db:ReturnType<typeof getSql>,memberId:string,p
     throw new AppError(403,'The playback limit cannot exceed the owner’s.');
   if (access.jellyfin.EnableVideoPlaybackTranscoding && !scope.allowTranscoding)
     throw new AppError(403,'Transcoding is unavailable to the owner.');
-  const [current] = await db`SELECT u.disabled,u.settings,p.admin_suspended FROM users u JOIN home_profiles p ON p.member_id=u.id
+  const [current] = await db`SELECT u.disabled,u.settings,p.admin_suspended,p.policy->'parts' AS parts FROM users u JOIN home_profiles p ON p.member_id=u.id
     WHERE u.id=${memberId} AND p.id=${profileId} AND u.password_hash IS NULL FOR UPDATE OF u,p`;
   if (!current) throw new AppError(404,profileMissing);
   const allowed = new Set<string>(homeProfileFeatures.filter(key=>scope.features[key]));
@@ -259,7 +259,8 @@ async function writeManagedAccess(db:ReturnType<typeof getSql>,memberId:string,p
   const preferences = {...current.settings.features,...access.preferences};
   for (const key of managedKeys as (keyof typeof permissions)[]) if (permissions[key]===false) preferences[key]=false;
   const suspended = access.suspended || current.admin_suspended && !asAdmin;
-  await db`UPDATE home_profiles SET policy=${{jellyfin:access.jellyfin,jellyfinConfiguration:access.jellyfinConfiguration,jellyfinTimeZone:access.jellyfinTimeZone}}::jsonb,
+  await db`UPDATE home_profiles SET policy=${{jellyfin:access.jellyfin,jellyfinConfiguration:access.jellyfinConfiguration,jellyfinTimeZone:access.jellyfinTimeZone,
+      parts:access.parts ?? current.parts ?? undefined}}::jsonb,
     admin_suspended=CASE WHEN ${asAdmin} THEN ${access.suspended} ELSE admin_suspended END WHERE id=${profileId}`;
   const preferenceKeys=Object.keys(memberPreferencesSchema.entries);
   await db`UPDATE users SET settings=(settings-${db.array(preferenceKeys,'TEXT')}::text[]) ||

@@ -7,14 +7,14 @@
   import type { PastKind } from '#lib/history-shelf.js';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
-  import { Known } from '../card/known.svelte';
+  import { Known, fits } from '../card/known.svelte';
   import Grid from '../library/Grid.svelte';
   import { pastSettings } from '../library/sentence';
   import { historyOf } from '../library/shelf.svelte';
   import { shownOf } from '../titles';
   import { askedOf, historyPath, lineOf } from './words';
   let { username, onname }: { username: string; /** Hears what the page is called, for the name of the tab. */ onname?: (name: string) => void } = $props();
-  const known = new Known(() => ({ friends: !!page.data.capabilities.social, taste: !!page.data.experimentalCardTasteScores && !!page.data.tastePublication, scope: contentRevisionKey(page.data, ['social']) }));
+  const known = new Known(() => ({ friends: !!page.data.capabilities.social, taste: fits(page.data), scope: contentRevisionKey(page.data, ['social']) }));
   $effect(() => known.stop);
   const shelf = untrack(() => historyOf(username, page.data.user?.id ?? '')), revision = $derived(contentRevisionKey(page.data, ['tracking', 'social']));
   // An older link can ask for a part of it. After that it is what someone set.

@@ -1,6 +1,6 @@
 import type { MemberPreferences } from './invites';
 import type { HomeJellyfinPolicy, JellyfinConfiguration } from './jellyfin-preset';
-import type { FeatureChoices, FeaturePermissions, FeatureValues } from '../features';
+import type { FeatureChoices, FeaturePermissions, FeatureValues, HomeParts } from '../features';
 
 export type ProfileArtwork = { name: string; image: string };
 
@@ -146,6 +146,8 @@ export const primaryProfile = 'owner';
 export type ManagedProfileAccess = {
   permissions: FeaturePermissions;
   preferences: FeatureChoices;
+  /** What of the new interface is theirs. What isn't said is as it starts out. */
+  parts?: Partial<HomeParts>;
   defaults: MemberPreferences;
   jellyfin: HomeJellyfinPolicy;
   jellyfinConfiguration?: Omit<JellyfinConfiguration,'EnableLocalPassword'>;

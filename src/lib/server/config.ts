@@ -112,6 +112,7 @@ export type FeatureSubject = {
   home_owner_id: string | null;
   home_open: boolean | null;
   home_transcoding: boolean | null;
+  home_parts: Partial<import('#lib/features.js').HomeParts> | null;
 };
 
 const requestConfig = new AsyncLocalStorage<{
@@ -180,7 +181,7 @@ export async function refreshDiagnosticConfig() {
 // Same managed-member inputs feed request reads and transactional feature commands.
 export const homeFeatureSubject = `
   home.owner_id as home_owner_id, (not home.admin_suspended and coast_managed_schedule_open(home.policy)) as home_open,
-  (home.policy#>>'{jellyfin,EnableVideoPlaybackTranscoding}')::boolean as home_transcoding,
+  (home.policy#>>'{jellyfin,EnableVideoPlaybackTranscoding}')::boolean as home_transcoding, home.policy->'parts' as home_parts,
   least(nullif((select active_defaults#>>'{jellyfin,RemoteClientBitrateLimit}' from onboarding_provisioning p where p.user_id=u.id),'0')::integer,
     nullif(home.policy#>>'{jellyfin,RemoteClientBitrateLimit}','0')::integer,
     (select ((settings->>'personalBitrateMbps')::numeric*1000000)::integer from users where id=home.owner_id)

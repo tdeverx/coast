@@ -8,7 +8,7 @@ import { AppError } from '#lib/server/security/errors.js';
 import { discoverIgdb } from '#lib/providers/igdb/service.server.js';
 import { providerGameCards } from '#lib/games/presentation.server.js';
 import { workCards } from '#lib/collection/query.server.js';
-import { discoverMedia } from '#lib/catalogue/service.server.js';
+import { discoverMedia, judged } from '#lib/catalogue/service.server.js';
 import { mediaViewsForIds } from './media';
 import { publicMedia } from '#lib/social/public.server.js';
 import type { DiscoveryContent, DiscoverySection, DiscoverySurface } from '#lib/discovery.js';
@@ -60,10 +60,11 @@ async function screenDiscovery(userId:string|null,section:DiscoverySection,signa
   const data=await discoverMedia(userId,section,signal);
   signal?.throwIfAborted();
   const ids=section==='recent'?data.recent:data.trending;
-  return {items:await discoveryScreenCards(userId,ids),failure:data.providerUnavailable&&!ids.length?'Discovery providers are unavailable. Please try again.':''};
+  return {items:await discoveryScreenCards(userId,ids,signal),failure:data.providerUnavailable&&!ids.length?'Discovery providers are unavailable. Please try again.':''};
 }
-export async function discoveryScreenCards(userId:string|null,ids:string[]){
+export async function discoveryScreenCards(userId:string|null,ids:string[],signal?:AbortSignal){
   if(!ids.length)return [];
+  if(userId)await judged(userId,ids,signal);
   return userId?mediaViewsForIds(userId,ids):publicMedia(ids);
 }
 

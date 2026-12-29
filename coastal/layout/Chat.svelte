@@ -83,8 +83,7 @@
   const kept = $derived(player ? (latest = player) : latest);
   const hands = $derived(player?.hands), held = $derived(!!player && (!aside || going));
   const all = $derived(held && view === 'rest' && (going || (!!hands?.there && grown)));
-  const row = $derived(all ? player?.pages?.find(({ id, as }) => as === 'row' && id === hands?.page) : undefined);
-  const form = $derived(view !== 'rest' || !held ? view : row ? 'row' : all ? 'all' : 'basic'), plays = $derived(form === 'all' || form === 'basic' || form === 'row');
+  const form = $derived(view !== 'rest' || !held ? view : all ? 'all' : 'basic'), plays = $derived(form === 'all' || form === 'basic');
   // The way out of what plays is a button of its own at the very end, only with all the controls. On a phone in company there is no room for it, and the way out is in the hub.
   const leaves = $derived(!!player && !going && !(screen.phone && !alone)), quits = $derived(form === 'all');
   const place = $derived(at), edge = $derived(place === 'left' ? 'left' : 'right');
@@ -92,21 +91,11 @@
   $effect(() => { if (hands && (!hands.there || !plays)) { grown = false; hands.keys = false; } });
   // In the middle, or on a phone, it stands over the subtitles.
   $effect(() => { if (hands) hands.talks = (open || feed.rows.length > 0) && (place === 'middle' || screen.narrow); });
-  // What chooses in the bar and its panel are one thing: they go once a mouse has left both, unless it is in a menu of theirs or still holds something.
-  let strayed = $state(false), down = false;
-  $effect(() => {
-    if (!strayed || !opened?.choices) return;
-    const timer = setInterval(() => { if (hands && !down && !hands.holds && !document.querySelector('[role=menu]')) hands.page = undefined; }, waits.leaves);
-    return () => clearInterval(timer);
-  });
   const pressing: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
     node.addEventListener('focusin', ({ target }) => { const to = hands, is = (target as Element).matches(':focus-visible'); if (to && plays) queueMicrotask(() => { to.keys = is; }); }, { signal });
     node.addEventListener('focusout', () => { const to = hands; if (to) queueMicrotask(() => { to.keys = false; }); }, { signal });
-    node.addEventListener('pointerdown', () => { down = true; }, { signal, capture: true });
-    for (const name of ['pointerup', 'pointercancel']) window.addEventListener(name, () => { down = false; }, { signal, capture: true });
-    const off = pointed(node, (is) => { strayed = !is; });
-    return () => { stop.abort(); off(); };
+    return () => stop.abort();
   };
   /** Pressed with the keyboard, that stays in it: what was pressed is gone once all of it is there. */
   async function grow() {
@@ -121,7 +110,7 @@
   const ahead = new Drop<ReturnType<typeof placeIn> & { spot: number }>(), sheet = new Drop<NonNullable<Held['pages']>[number]>();
   const aim = $derived(all && !hands?.page ? hands?.moving ?? hands?.pointing : undefined), opened = $derived(all ? player?.pages?.find(({ id }) => id === hands?.page) : undefined);
   $effect.pre(() => { const seconds = aim, now = player?.playing; untrack(() => ahead.set(seconds === undefined || !now ? undefined : { ...placeIn(now, seconds), spot: seconds })); });
-  $effect.pre(() => { const next = opened?.as === 'row' ? undefined : opened; untrack(() => sheet.set(next)); });
+  $effect.pre(() => { const next = opened; untrack(() => sheet.set(next)); });
   // A way past an intro and the like, for as long as that is on. The controls have it among them, see `Controls`. With the chat in the pill it is a button of its own, beside the pill, on the side that has room, and without any there it comes out of the top, and waits for what else does.
   const aid = new Drop<{ label: string; end: number; last?: true; beside: boolean }>(), past = $derived(player && !player.host && !going ? skippable(player.playing, !!player.onskip) : undefined), label = $derived(past?.label), end = $derived(past?.end), last = $derived(past?.last), news = $derived(past && `${player!.playing.id} ${past.start}`);
   let offering = $state(false), wide = $state(0);
@@ -137,12 +126,10 @@
   /** Where it stands now. */
   const aids = $derived(aid.what?.beside);
   $effect.pre(() => {
-    const next = label && end !== undefined && up && held && form !== 'basic' && form !== 'all' && form !== 'row' && (beside || !(opened || aim !== undefined)) ? { label, end, last, beside } : undefined, now = aids;
+    const next = label && end !== undefined && up && held && form !== 'basic' && form !== 'all' && (beside || !(opened || aim !== undefined)) ? { label, end, last, beside } : undefined, now = aids;
     // To its other place it goes through the pill.
     untrack(() => aid.set(now !== undefined && next && now !== next.beside ? undefined : next));
   });
-  /** A panel stands over what chose it. */
-  const spotted: Attachment<HTMLElement> = (node) => node.style.setProperty('--spot', `${(sheet.what?.choices && hands?.spot) || 0}px`);
   const aided: Attachment<HTMLElement> = (node) => resized(() => { wide = node.offsetWidth; node.closest<HTMLElement>('.one')?.style.setProperty('--its', `${wide}px`); }, node);
   let tallest = $state(0), size = $state({ wide: 0, high: 0 });
   const sized: Attachment<HTMLElement> = (node) => resized(() => { tallest = node.offsetHeight; }, node), broad: Attachment<HTMLElement> = (node) => resized(() => { size = { wide: node.offsetWidth, high: node.offsetHeight }; }, node);
@@ -299,7 +286,7 @@
       </div>
       <div class="foot">
         <div class="home" bind:this={home} {@attach pressing} {@attach high}>
-          {#if sheet.what}<div class="sheet" class:panel={sheet.what.as === 'panel'} inert={!sheet.out} {@attach spotted} {@attach follow('--sheet', () => (sheet.out ? tallest : 0), 'push', 'px')}><div class="up" {@attach sized}><Surface material="glass" size="panel" nest={sheet.what.as === 'panel' ? 'tight' : false} connected={!sheet.out} onjoin={sheet.joined}>
+          {#if sheet.what}<div class="sheet" inert={!sheet.out} {@attach follow('--sheet', () => (sheet.out ? tallest : 0), 'push', 'px')}><div class="up" {@attach sized}><Surface material="glass" size="panel" connected={!sheet.out} onjoin={sheet.joined}>
             <Swap fit="high" id={sheet.what.id} what={sheet.what}>{#snippet children(page)}<div class="page" role="group" aria-label={page.label}>{@render page.content?.()}</div>{/snippet}</Swap>
           </Surface></div></div>{/if}
           <div class="way" {@attach follow('--way', () => (ahead.out && feed.rows.length ? size.high : 0), 'push', 'px')}>{#if ahead.what}<div class="ahead" aria-hidden="true" inert {@attach broad} {@attach placed}><Surface material="glass" size="panel" nest fit connected={!ahead.out} onjoin={ahead.joined}>
@@ -308,16 +295,15 @@
           </Surface></div>{/if}</div>
           <div class="one" class:paired={aid.what?.beside} {@attach follow('--aid', () => Number(aid.out), 'push', '')}>
           {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player && pass(player, aid.what!)} /></div></div>{/if}
-          <Surface material="glass" size="panel" shape="pill" nest holds anchored={!!player} connected={away} interactive={form !== 'all' && form !== 'row'} label={open ? 'Write' : held ? 'Controls' : ['Chat', feed.unseen && `${feed.unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
+          <Surface material="glass" size="panel" shape="pill" nest holds anchored={!!player} connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', feed.unseen && `${feed.unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
           <div class="in">
-            <Swap id={form === 'row' ? `row ${row?.id}` : form === 'basic' && past ? 'past' : form} what={{ form, row, past: form === 'basic' || form === 'all' ? past : undefined }} fit shareWidth={!!player} stands={place}>{#snippet children({ form, past, row })}
+            <Swap id={form === 'basic' && past ? 'past' : form} what={{ form, past: form === 'basic' || form === 'all' ? past : undefined }} fit shareWidth={!!player} stands={place}>{#snippet children({ form, past })}
               {#if form === 'all' || form === 'basic'}{#if player && kept}<Controls player={kept} all={form === 'all'} {past} at={place} social={!alone} {leaves} />{/if}
-              {:else if form === 'row'}<div class="line-up" class:social={!alone} role="group" aria-label={row?.label}>{@render row?.content?.()}</div>
               {:else if form === 'rest'}<div class="rest" data-ends>{#if feed.unseen}<Badge icon="chat" count={feed.unseen} />{:else}<Icon name="chat" />{/if}</div>
               {:else if form === 'write'}<div class="write" data-ends><textarea data-line rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
               {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
             {/snippet}</Swap>
-            {#if player && (going ? player.play : player.playing.kind !== 'book')}{@const still = player.playing.kind === 'page' || player.playing.paused}<div class="play" inert={!plays || form === 'row' || !!player.host} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays && form !== 'row' && !player.host, 'push')}><Button bare icon={still ? 'play' : 'pause'} label={still ? player.play ?? 'Play' : 'Pause'} disabled={!!player.host || player.off} onclick={player.onplay} /></div>{/if}
+            {#if player && (going ? player.play : player.playing.kind !== 'book')}{@const still = player.playing.kind === 'page' || player.playing.paused}<div class="play" inert={!plays || !!player.host} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays && !player.host, 'push')}><Button bare icon={still ? 'play' : 'pause'} label={still ? player.play ?? 'Play' : 'Pause'} disabled={!!player.host || player.off} onclick={player.onplay} /></div>{/if}
             {#if !alone || leaves}<div class="end" {@attach share('--end', () => open || all, 'push')} {@attach share('--apart', () => quits, 'push')} {@attach follow('--between', () => player?.hands.between, 'push')}>{#if !alone}{#if held && view !== 'pick'}<Button bare icon={plays ? 'chat' : 'sliders'} count={plays ? feed.unseen : 0} label={!plays ? 'Controls' : feed.unseen ? `Chat, ${feed.unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} />{/if}{#if leaves && player}<div class="leave" inert={!quits} {@attach share('--out', () => quits, 'push')}><div {@attach focus(() => quits, 'push')}><Button bare icon="exit" tinted danger label={player.playing.kind === 'book' ? 'Close' : player.host ? 'Leave' : 'Stop'} onclick={player.onstop} /></div></div>{/if}</div>{/if}
           </div>
         </Surface></div></div>
@@ -403,10 +389,7 @@
   .play { right: auto; left: calc(-1 * var(--less)); opacity: 0; visibility: hidden; }
   .home, .one { position: relative; display: grid; justify-items: inherit; }
   /* Both start out in the pill, and come up out of its top. */
-  .sheet { --sheet: 0px; --spot: 0px; position: relative; width: var(--broad); height: var(--sheet); }
-  .panel { --wide-as: min(var(--size-panel), var(--broad)); width: var(--wide-as); margin-inline-start: clamp(0px, var(--spot) - var(--wide-as) / 2, var(--broad) - var(--wide-as)); }
-  .line-up { width: calc(var(--broad) - 2 * var(--space-nest)); min-height: var(--size-control); }
-  .line-up.social { --clear: calc(var(--ends) + var(--space-nest)); }
+  .sheet { --sheet: 0px; position: relative; width: var(--broad); height: var(--sheet); }
   .up { position: absolute; inset: 0 0 auto; padding-block-end: var(--space-gap); }
   /* What stands in it stands side by side. */
   .page { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-nest); }

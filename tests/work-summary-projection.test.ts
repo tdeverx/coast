@@ -27,7 +27,7 @@ test('identity metadata retains original-title, viewer preference, locks and pro
    [s.userMetadataPreferences,alias===null?[]:[{mediaId:id,title:alias}]],[s.users,[{originalTitles}]],
   ]);
   const getDb=()=>({select:()=>({from:(table:unknown)=>{expect(tables.has(table)).toBe(true);reads.push(table);return{where:async()=>tables.get(table)};}})});
-  const read=compile(mediaOwner,{v,uuidSchema:v.pipe(v.string(),v.uuid()),PAGE_SIZE:60,getFeatureConfig:async()=>({features:{screen:true}}),getDb,s,sql,and,eq,inArray,groupBy,resolveMetadata,getConfig:async()=>({metadataSource:policy})},'screenWorkSummaries');
+  const read=compile(mediaOwner,{v,uuidSchema:v.pipe(v.string(),v.uuid()),PAGE_SIZE:60,getFeatureConfig:async()=>({features:{screen:true}}),getDb,s,sql,and,eq,inArray,groupBy,resolveMetadata,visibleTitles:async(_viewer:string,ids:string[])=>ids,getConfig:async()=>({metadataSource:policy})},'screenWorkSummaries');
   expect(await read(id,[id],id)).toEqual([{id,kind:'movie',title,year}]);expect(reads).toHaveLength(6);
  }
 });

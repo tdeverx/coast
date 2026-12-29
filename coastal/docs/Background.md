@@ -27,6 +27,6 @@ Goes with a [Studio](Studio.md), in one of the groups of its options. Both hold 
 </Studio>
 ```
 
-- The picture is that of the thing itself. Hand it `arts` for a choice of several, and look up `ground.art` for the `art` of the `Studio`.
+- The picture is that of the thing itself. Hand it `arts` for a choice of several, and look up `ground.art` for the `art` of the `Studio`. What has no picture gets `arts={[]}`, and starts on something else with `start`.
 - A pattern shows best how glass bends and blurs, so it is what a piece of the kit starts on. Its colour, marks, light and spacing are lines that come along with it.
-- The dots are those of a [Flow](Flow.md), drawn by [Dots](Dots.md). On a dark side they would stop, so an app leaves its [Edge](Edge.md) out there, as with any canvas.
+- The dots are those of a [Flow](Flow.md), drawn by [Dots](Dots.md). On a canvas that moves the marks of a pattern go along, and its light stays. On a dark side they would stop, so an app leaves its [Edge](Edge.md) out there, as with any canvas.

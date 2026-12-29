@@ -14,21 +14,27 @@
   import Parts from '../listening/Parts.svelte';
   import Among from './Among.svelte';
   import AskSubtitles from '../card/asks/AskSubtitles.svelte';
+  import Nap from './Nap.svelte';
   import Queue from './Queue.svelte';
   import Sets from './Sets.svelte';
   import { choicesFor } from './sets';
+  import type { Sleep } from './sleep.svelte';
+  import type { along as bar } from '../foot.svelte';
+  import Ends from '../title/Ends.svelte';
   import type { Talk } from './talk.svelte';
-  let { playback, reading, listening, talk, you, part, along, covered = false, under = 0, above = 0, aside = false, at = 'middle', shown = true }: {
+  let { playback, reading, listening, sleep, talk, you, part, along, covered = false, under = 0, above = 0, aside = false, at = 'middle', shown = true }: {
     playback: Playback;
     /** What someone reads. It has the pill while it is there. */
     reading?: Reading;
     /** The audiobook someone listens to. It has the pill while it has the whole screen. */
     listening?: Listening;
+    /** The sleep timer of whatever plays. */
+    sleep?: Sleep;
     /** What is said in the party, and you beside what you say. */
     talk: Talk; you?: Who;
     part: 'stage' | 'pill';
     /** What the page goes along, while nothing has the whole screen. */
-    along?: Held;
+    along?: typeof bar.is;
     /** Something else has the screen for a moment, like the hub. */
     covered?: boolean;
     /** How high what is said above the controls is, in px. */
@@ -46,8 +52,10 @@
   const volume = $derived(Math.round(engine.volume * 100));
   const loud = (to: number) => { engine.volume = Math.max(0, Math.min(1, to / 100)); if (engine.player.muted) setPlaybackMuted(false); };
   const quality = $derived(engine.videoQuality), tracks = $derived((quality?.audioTracks.length ?? 0) > 1 || (!!quality && (['audioChannels', 'audioCodec'] as const).some((kind) => choicesFor(quality, kind).length > 1))), sharp = $derived(!!quality || engine.editions.length > 1);
+  /** Lit for as long as it is set. */
+  const naps = $derived(sleep?.can ? [{ id: 'sleep', icon: 'moon' as const, label: 'Sleep timer', pressed: !!sleep.rest, menu: nap }] : []);
   // Each has its own button and its own menu. A phone has no room for three, so there one menu leads to them.
-  const choices = $derived(screen.phone ? [{ id: 'set', icon: 'sliders' as const, label: 'Subtitles, sound and quality', menu: sets }]
+  const choices = $derived(screen.phone ? [{ id: 'set', icon: 'sliders' as const, label: sleep?.can ? 'Subtitles, sound, quality and sleep timer' : 'Subtitles, sound and quality', menu: sets }]
     : [{ id: 'subtitles', icon: 'subtitles' as const, label: 'Subtitles', menu: subtitles }, ...(tracks ? [{ id: 'sound', icon: 'headphones' as const, label: 'Sound', menu: sound }] : []), ...(sharp ? [{ id: 'quality', icon: 'hd' as const, label: 'Quality', menu: sharpness }] : [])]);
   const read = $derived.by((): Held | undefined => {
     if (!reading?.there || !reading.playing) return;
@@ -62,14 +70,16 @@
     return { hands, playing: now, host: playback.host, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: playback.flip, onstop: playback.stop, onseek: playback.seek,
       onback: song ? playback.back : undefined, // While the next one has the screen, that has the button to go on.
       onskip: song || (playback.next?.available && !playback.upNext) ? playback.skip : undefined, onvolume: loud, onmute: () => setPlaybackMuted(!engine.player.muted),
-      pages: song ? (engine.sharedMode ? [] : [...(table.has ? [{ id: 'lyrics', icon: 'subtitles' as const, label: 'Lyrics', pressed: table.wanted, onclick: table.flip }] : []), { id: 'queue', icon: 'list' as const, label: 'Queue', content: queue }]) : [...choices, ...(playback.among && !playback.host ? [{ id: 'list', icon: 'list' as const, label: 'Episodes', content: list }] : [])] };
+      pages: song ? (engine.sharedMode ? [] : [...(table.has ? [{ id: 'lyrics', icon: 'subtitles' as const, label: 'Lyrics', pressed: table.wanted, onclick: table.flip }] : []), { id: 'queue', icon: 'list' as const, label: 'Queue', content: queue }, ...naps]) : [...choices, ...(screen.phone ? [] : naps), ...(playback.among && !playback.host ? [{ id: 'list', icon: 'list' as const, label: 'Episodes', content: list }] : [])] };
   });
   const book = $derived.by((): Held | undefined => {
     if (!listening?.whole || !listening.playing) return;
     return { hands: listening.hands, playing: listening.playing, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: listening.flip, onstop: listening.stop, onseek: listening.seek, onback: listening.back, onskip: listening.skip, onvolume: loud, onmute: listening.mute,
-      pages: (listening.book?.chapters.length ?? 0) > 1 ? [{ id: 'chapters', icon: 'list', label: 'Chapters', content: parts }] : [] };
+      pages: [...((listening.book?.chapters.length ?? 0) > 1 ? [{ id: 'chapters', icon: 'list' as const, label: 'Chapters', content: parts }] : []), ...naps] };
   });
-  const held = $derived(read ?? film ?? book ?? along);
+  /** The bar of a page, with a button that says when someone is done who starts now. */
+  const ends = $derived(along?.ends ?? []), page = $derived<Held | undefined>(along && ends.length ? { ...along, pages: [...(along.pages ?? []), { id: 'ends', icon: 'clock', label: 'When you finish', menu: finish }] } : along);
+  const held = $derived(read ?? film ?? book ?? page);
 </script>
 
 {#snippet subtitles()}<Sets {playback} of="subtitles" />{/snippet}
@@ -79,7 +89,10 @@
   <Cell icon="subtitles" label="Subtitles" menu={subtitles} />
   {#if tracks}<Cell icon="headphones" label="Sound" menu={sound} />{/if}
   {#if sharp}<Cell icon="hd" label="Quality" menu={sharpness} />{/if}
+  {#if sleep?.can}<Cell icon="moon" label="Sleep timer" menu={nap} />{/if}
 {/snippet}
+{#snippet nap()}{#if sleep}<Nap {sleep} />{/if}{/snippet}
+{#snippet finish()}<Ends {ends} />{/snippet}
 {#snippet contents()}{#if reading}<Contents {reading} />{/if}{/snippet}
 {#snippet finds()}{#if reading}<Find {reading} />{/if}{/snippet}
 {#snippet looks()}{#if reading}<Look {reading} />{/if}{/snippet}

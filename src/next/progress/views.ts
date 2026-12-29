@@ -8,8 +8,8 @@ export type Filter = { type: Type; here: boolean };
 const labels: Record<View, string> = { continue: 'Continue', next: 'Next', paused: 'Paused', later: 'Later', favourites: 'Favourites', finished: 'Finished', dropped: 'Dropped' };
 /** What is behind you is only on a profile. Favourites have a row of their own there. */
 const mine: View[] = ['continue', 'next', 'paused', 'later', 'favourites'], profile: View[] = ['continue', 'next', 'paused', 'later', 'finished', 'dropped'];
-/** Nothing comes next of what has no episodes. */
-export const viewsOf = (onProfile: boolean, type: Type = 'all') => (onProfile ? profile : mine).filter((view) => view !== 'next' || kindOf[type].category === 'screen');
+/** Nothing comes next of what has no episodes. `keeps`: whether whoever looks can keep a title at all. */
+export const viewsOf = (onProfile: boolean, type: Type = 'all', keeps = true) => (onProfile ? profile : mine).filter((view) => (keeps || (view !== 'later' && view !== 'favourites')) && (view !== 'next' || kindOf[type].category === 'screen'));
 
 /** A still of where you are, or the poster of what it is. A book has no still. */
 export const lies = (view: View, type: Type = 'all') => kindOf[type].category !== 'reading' && (view === 'continue' || view === 'paused' || view === 'later');

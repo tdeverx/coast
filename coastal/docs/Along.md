@@ -11,6 +11,7 @@ The middle of a bar that goes along something: what it is and where, over the li
 | `line` | `string` |  | What is said about it, where there is room. |
 | `at` | `string` | required | Where it is. |
 | `rest` | `string` | required | And what is left. |
+| `ends` | `string` |  | And when that is over. The first thing to go where there is little room. |
 | `over` | `boolean` | `false` | It stands over the buttons, as on a phone, and not between them. |
 | `children` | `Snippet` |  | The line: a `Scrubber`, `tall`. |
 

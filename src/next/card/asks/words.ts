@@ -101,6 +101,7 @@ export function partsOf(match: Match, kind: Made): Line[] {
       return { id: `${dimension} ${id} ${groupExample ?? ''}`, label: groupExample ? `${family} overall` : name, value: points(contribution), line: join([family, many(works, 'title'), `${rated} rated`, `${Math.round(affinity)}% affinity`, groupExample && `Strongest: ${groupExample}`]) };
     }),
     ...(match.native != null && match.rule && match.rule !== 'personal' ? [{ id: 'native', label: 'Before adjustment', value: `${match.native}%`, line: `Then: ${selectedRuleLabels[match.rule]}` }] : []),
+    ...(match.learned != null && match.learned !== match.score ? [{ id: 'said', label: 'What you said', value: points(match.score - match.learned) }] : []),
   ];
 }
 /** What it was made from, for an admin. */

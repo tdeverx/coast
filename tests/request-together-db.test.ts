@@ -113,6 +113,20 @@ run('someone who wants what another asked for joins it, and only the rest is ask
   await expect(want(ben, [1, 2])).rejects.toBeDefined();
 });
 
+run('what may go once it is watched may go in every part it is split into', async () => {
+  await want(ann, [1]); await deliver();
+  await requestMedia(ben.user.id, { mediaId: show, instanceId: seerr.id, is4k: false, seasons: [1, 2], addToWatchlist: false, removeWatched: true }); await deliver();
+  const rows = await getDb().select().from(s.mediaRequests).where(eq(s.mediaRequests.userId, ben.user.id));
+  expect(rows.map(({ joined, removeWatched }) => [joined, removeWatched]).sort()).toEqual([[false, true], [true, true]]);
+});
+
+run('seasons someone left don’t come back with the next ones they join', async () => {
+  await want(ann, [1, 2]); await deliver(); await want(ben, [1]); await deliver();
+  await manageRequest(ben.user.id, (await theirs(ben))[0]!.id, 'cancel', ben.user); await deliver();
+  await want(ben, [2]); await deliver();
+  expect(await theirs(ben)).toMatchObject([{ joined: true, state: 'pending', seasons: [2] }]);
+});
+
 run('a movie can be wanted by several, and Seerr hears of it once', async () => {
   await want(ann, [], movie); await deliver(); calls = [];
   await want(ben, [], movie); await deliver();

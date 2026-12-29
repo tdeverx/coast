@@ -1,6 +1,6 @@
 <!-- What the menu of a title has to ask first: a day. The longer questions stand in files of their own. -->
 <script module lang="ts">
-  export type Ask = 'watched' | 'again' | 'link' | 'vrchat' | 'recommend' | 'plan' | 'past' | 'metadata' | 'taste' | 'match' | 'subtitles';
+  export type Ask = 'watched' | 'again' | 'link' | 'vrchat' | 'recommend' | 'plan' | 'past' | 'metadata' | 'taste' | 'subtitles';
 </script>
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -15,13 +15,12 @@
   import AskSubtitles from '../asks/AskSubtitles.svelte';
   import AskTaste from '../asks/AskTaste.svelte';
   import type { Subtitles } from '../asks/subtitles.svelte';
-  import type { Facts } from '../badges';
   import type { Screen } from './screen.svelte';
-  let { it, ask, now, subs, onclose }: {
+  let { it, ask, subs, onclose }: {
     it: Screen;
     /** What is asked, and what the menu already knows about it: the language of subtitles. */
     ask: { what: Ask; tongue?: string };
-    now: Facts; subs?: Subtitles;
+    subs?: Subtitles;
     onclose: () => void;
   } = $props();
   let open = $state(true);
@@ -63,5 +62,5 @@
 {:else if ask.what === 'link' || ask.what === 'vrchat'}<AskLink {...rest} target={ask.what === 'vrchat' ? 'vrchat' : 'website'} onsaid={said} />
 {:else if ask.what === 'past'}<AskHistory {...rest} onsaid={(text) => { said(text); void it.load(); }} />
 {:else if ask.what === 'metadata'}<AskMetadata {...rest} />
-{:else if ask.what === 'taste' || ask.what === 'match'}<AskTaste {...rest} rating={active.rating} card={now.match} admin={ask.what === 'taste'} />
+{:else if ask.what === 'taste'}<AskTaste {...rest} rating={active.rating} />
 {:else if ask.what === 'subtitles' && subs}<AskSubtitles subtitles={subs} name={it.spoken?.title ?? name} tongue={ask.tongue} {onclose} />{/if}

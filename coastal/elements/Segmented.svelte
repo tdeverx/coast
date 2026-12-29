@@ -14,7 +14,7 @@
   import Icon, { type IconName } from './Icon.svelte';
   import Text from './Text.svelte';
   type Choice = { value: string; label: string; icon?: IconName; disabled?: boolean; href?: string; tone?: 'success' | 'warning' | 'info' | 'danger' };
-  let { label, options, value = $bindable(), arrows = false, upright = false, size = 'control', bare = false, live = false, connected, from, out, item, onhold, onchange }: {
+  let { label, options, value = $bindable(), arrows = false, upright = false, size = 'control', bare = false, live = false, connected, from, item, onhold, onchange }: {
     /** For a screen reader. */
     label: string;
     /** With `href` they are links, and the whole is a way to get round the app. With a `tone` it is in that colour while it is chosen. */
@@ -34,8 +34,6 @@
     connected?: boolean;
     /** What it is one with while `connected`, when that is not the nearest. */
     from?: HTMLElement;
-    /** For one that comes out of a button: it opens from its middle to both sides, and closes back into that. It has all of its width from the start, and then its choices never flow. */
-    out?: boolean;
     /** Draws a choice in its own way. Words, icons and small pictures, nothing that can be pressed. */
     item?: Snippet<[option: Choice]>;
     /** A hand is on it, or has let go. */
@@ -43,11 +41,9 @@
     /** Hears which, and whether that was back (-1) or on (1). */
     onchange?: (value: string, direction: -1 | 1) => void;
   } = $props();
-  const id = $props.id(), { scroll, share } = useMotion(), link = useLink(), scene = useMaterialScene();
+  const id = $props.id(), { scroll } = useMotion(), link = useLink(), scene = useMaterialScene();
   /** On its way into another glass, or one with it. */
   let flowing = $state(untrack(() => connected ?? false));
-  /** With `out`: as wide as its choices, which it is only once it is open. */
-  const broad = (node: HTMLElement) => { const list = view!.firstElementChild as HTMLElement; return resized(() => node.style.setProperty('--whole', `${list.offsetWidth}px`), list); };
   const connect = connecting(() => connected ?? false, link, () => scene?.(), undefined, () => from, (on) => { flowing = on; });
   let track = $state<HTMLElement>(), view = $state<HTMLElement>();
   /** Which way they go. */
@@ -61,7 +57,7 @@
   let turn = $state(0);
   const list = (node: HTMLElement) => [...node.querySelectorAll<HTMLElement>('[data-lg-segment]')];
   const jelly = useJelly({ track: () => track, view: () => view, lists: () => copies, colours: () => slots.map(({ option }) => (option.tone ? `var(--${option.tone})` : undefined)), choices: list, at: () => (at < 0 ? -1 : turn * options.length + at), pick: (index) => pick(index % options.length, undefined, Math.floor(index / options.length)),
-    upright: () => upright, live: () => live, joins: () => flowing, fits: () => out !== undefined, onhold: (on) => onhold?.(on),
+    upright: () => upright, live: () => live, joins: () => flowing, onhold: (on) => onhold?.(on),
     flow: { by: (px) => { if (!view) return; view[along] += px; link.moved([view]); wrap(); if (live) passes(); jelly.place(false); }, land } });
   // by hand: one before it, one after it
   const copies = $derived(jelly.scrolls && options.length > 1 ? 3 : 1);
@@ -199,10 +195,10 @@
 
 {#snippet inside(option: Choice)}{#if item}{@render item(option)}{:else}{#if option.icon}<Icon name={option.icon} size={size === 'small' ? 'small' : undefined} />{/if}{#if !(bare && option.icon)}<Text role={size === 'small' ? 'small' : 'body'} counts={upright}>{option.label}</Text>{/if}{/if}{/snippet}
 
-{#snippet whole()}<div class="row" class:upright class:opens={out !== undefined} data-size={size} {@attach out !== undefined && share('--open', () => out, 'push')} {@attach out !== undefined && broad}>
+{#snippet whole()}<div class="row" class:upright data-size={size}>
   {#if arrows}<Arrow way="back" label="The one before" onclick={() => go(-1)} />{/if}
-  <!-- It says itself how much ink each has, so what it stands in, like a pill that can be pressed, takes none away. `data-lg-segmented` tells the glass that what is written here is recoloured by what passes over it. -->
-  <svelte:element this={leads ? 'nav' : 'div'} class="track" class:flowing data-body data-ink="whole" role={leads ? undefined : 'radiogroup'} aria-orientation={upright && !leads ? 'vertical' : undefined} aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
+  <!-- `data-lg-segmented` tells the glass that what is written here is recoloured by what passes over it. -->
+  <svelte:element this={leads ? 'nav' : 'div'} class="track" class:flowing data-body role={leads ? undefined : 'radiogroup'} aria-orientation={upright && !leads ? 'vertical' : undefined} aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
     <!-- svelte-ignore a11y_no_static_element_interactions (a hand on it only moves it) -->
     <div class="view" class:scrolls={jelly.scrolls} bind:this={view} onscroll={scrolled} onpointerdown={taken} onwheel={() => { taken(); rests(); }} ontouchstart={() => { finger = true; }} ontouchend={lifts} ontouchcancel={lifts}>
       <div class="list">
@@ -239,11 +235,6 @@
     -webkit-user-select: none;
   }
   [data-size='small'] .track { --high: var(--size-control-small); }
-  /* It is a circle at first, in the middle of the room all of it takes. */
-  .opens { --open: 0; --whole: 0px; justify-content: center; max-width: none; width: calc(var(--whole) + 2 * var(--space-tight)); height: var(--outer-height, var(--size-control)); }
-  .opens .track { flex: none; width: calc(var(--high) + max(0, var(--open)) * (var(--whole) + 2 * var(--space-tight) - var(--high))); }
-  .opens .view { display: flex; justify-content: center; }
-  .opens .list { flex: none; }
   .view { height: 100%; border-radius: inherit; overflow: hidden; }
   .view.scrolls { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
   /* Each as wide as what it says but never narrower than it is high, and the whole as wide as they are together. */

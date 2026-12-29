@@ -39,6 +39,8 @@ const fixtureUrl=moduleUrl(`
   export const profileProgressPresence=async()=>({finished:false,dropped:false});
   export const screenProgressHistoryIds=async()=>{fixture.state.historyReads++;return fixture.ids();};
   export const decorateProgressCards=()=>{};
+  // Nobody here is a profile in someone's home. tests/home-new-coast-db.test.ts has those.
+  export const homeLimit=async()=>undefined;
   export const workCards=async(_owner,viewer,ids)=>{fixture.state.viewers.push(viewer);fixture.state.hydrated.push(ids);return ids.map(id=>({id,title:id,kind:fixture.state.comic?'comic':'movie'}));};
 `);
 const progressQuery=import.meta.resolve('../src/lib/server/queries/progress');
@@ -51,7 +53,7 @@ const mediaFixtureUrl=moduleUrl(`export * from ${JSON.stringify(import.meta.reso
   import {fixture} from ${JSON.stringify(fixtureUrl)};
   export const permittedWorkSources=async(_viewer,ids)=>{fixture.state.sources.push(ids);return new Set(ids);};`);
 code=code.replaceAll('from "./progress"',`from ${JSON.stringify(progressFixtureUrl)}`);
-for(const path of ['#lib/collection/query.server.js','../features','../db','./lists','./paused-progress','./profile'])code=code.replaceAll(`from "${path}"`,`from ${JSON.stringify(fixtureUrl)}`);
+for(const path of ['#lib/collection/query.server.js','../features','../db','../auth/home-limits.server','./lists','./paused-progress','./profile'])code=code.replaceAll(`from "${path}"`,`from ${JSON.stringify(fixtureUrl)}`);
 const resolve:Record<string,string>={
   'valibot':import.meta.resolve('valibot'),'drizzle-orm':import.meta.resolve('drizzle-orm'),
   '#lib/experimental.js':import.meta.resolve('../src/lib/experimental'),

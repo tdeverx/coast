@@ -20,7 +20,7 @@
   onMount(() => {
     // A row whose answer does not come just says nothing: its page says what is wrong.
     if (built('security', settings.account.managed)) void safe.read(who);
-    void accounts.read().then(() => { if (accounts.ready) last = { who, on: accounts.all.filter(({ login }) => isOn(login)).length }; });
+    if (built('services', settings.account.managed)) void accounts.read().then(() => { if (accounts.ready) last = { who, on: accounts.all.filter(({ login }) => isOn(login)).length }; });
     return accounts.stop;
   });
   const said = $derived(says({ now: (id) => settings.of(all.filter((one) => one.id === id)).length ? settings.now(id) : undefined, theme: themes.now?.name, twice: safe.view?.twice, connected: last?.who === who ? last.on : undefined }));

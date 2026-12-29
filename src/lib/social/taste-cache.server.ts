@@ -32,7 +32,10 @@ export async function cardTastePublication(userId:string) {
   from user_taste_match_models p join users u on u.id=p.user_id
   where u.id=${userId}::uuid and not u.disabled and p.fold=-1 and ${readableTasteProfileSql}
   and right(p.revision,length(${personalMatchVersion}::text)+1)=':'||${personalMatchVersion}::text`);
- return row?.scope && row.revision ? {scope:row.scope,revision:row.revision} : null;
+ if(row?.scope && row.revision) return {scope:row.scope,revision:row.revision};
+ // What someone said counts before Coast has learned anything about them.
+ const [said]=await getDb().execute<{one:number}>(query`select 1 as one from taste_statements where user_id=${userId}::uuid limit 1`);
+ return said ? {scope:'said',revision:'said'} : null;
 }
 export const tasteRevisionSql=query`${tastePolicySql}||':'||md5(concat_ws(':',coalesce(u.settings->>'region','GB'),
  coalesce((select revision::text from content_revisions where scope=u.id::text and domain='tracking'),'0'),

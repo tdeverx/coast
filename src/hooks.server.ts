@@ -2,7 +2,7 @@ import { compressed } from '#lib/server/compression.js';
 import { redirect, error, isRedirect, isHttpError } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { getFeatureConfig } from '#lib/server/features.js';
-import {managedRoute} from '#lib/server/auth/managed-library.server.js';
+import {managedNextRoute, managedRoute} from '#lib/server/auth/managed-library.server.js';
 import {onboardingPending} from '#lib/server/auth/onboarding.js';
 import {isPublicReadPath} from '#lib/social/public.server.js';
 import { context, diagnosticRequest, logDiagnostic, classifyFailure, diagnosticStore, diagnosticErrorCode } from '#lib/server/diagnostics/index.js';
@@ -97,8 +97,14 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
     redirect(303,door ? '/login' + (next && next !== '/' ? '?' + new URLSearchParams({ next }) : '') : '/home-profiles');
   }
   if (event.locals.user?.access?.libraryOnly && event.url.pathname !== '/setup' && !signsIn && !asksWho && !claims && !homeRoute && !managedRoute(event.url.pathname,event.request.method)) {
-    if (event.url.pathname.startsWith('/api/')) return Response.json({error:'This route is unavailable to Library-only accounts.'},{status:403});
-    redirect(303,'/library');
+    // More is open to a profile whose home uses the new interface. A page only as that interface has it: a browser that isn't on it yet is sent there below, and gets no data of the classic page.
+    const {features,homeParts} = await getFeatureConfig(event.locals.user.id), more = managedNextRoute(event.url.pathname,event.request.method,homeParts);
+    const open = !!more && features.newInterface &&
+      (more === 'api' || !!event.route.id?.startsWith('/(next)') || event.request.method === 'GET' && !event.isDataRequest);
+    if (!open) {
+      if (event.url.pathname.startsWith('/api/')) return Response.json({error:'This route is unavailable to Library-only accounts.'},{status:403});
+      redirect(303,'/library');
+    }
   }
   if (opensShare(event.url.pathname) || event.url.pathname.startsWith('/share/') || event.url.pathname.startsWith('/api/share/')) {
     const response=await resolve(event);

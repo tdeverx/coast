@@ -16,7 +16,6 @@ One of a few, side by side, on one piece of glass. A press sends clear glass ove
 | `live` | `boolean` | `false` | For what is there at once, like a place in a list: a hand anywhere on it takes the glass along, and each it comes to is chosen right away. What is chosen from outside slides there without coming up. |
 | `connected` | `boolean` |  | One with its neighbour in a `Group`, like a `Button`: it flows into what opens beside it, and back out. |
 | `from` | `HTMLElement` |  | What it is one with while `connected`, when that is not the nearest. |
-| `out` | `boolean` |  | For one that comes out of a button: it opens from its middle to both sides, and closes back into that. It has all of its width from the start, and then its choices never flow. |
 | `item` | `Snippet<[option: Choice]>` |  | Draws a choice in its own way. Words, icons and small pictures, nothing that can be pressed. |
 | `onhold` | `(on: boolean) => void` |  | A hand is on it, or has let go. |
 | `onchange` | `(value: string, direction: -1 \| 1) => void` |  | Hears which, and whether that was back (-1) or on (1). |

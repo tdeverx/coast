@@ -10,7 +10,7 @@
   import { untrack, type ComponentProps, type Snippet } from 'svelte';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import { intoParty } from '../hub/going.svelte';
-  import { badges, badgesOf, type BadgeId, type Facts, type Kind } from './badges';
+  import { MATCH, badges, badgesOf, type BadgeId, type Facts, type Kind } from './badges';
   import { looksUp, minute, parties, playing, told } from './facts.svelte';
   import { filmed, growing, Showing } from './growing.svelte';
   import type { Known } from './known.svelte';
@@ -22,7 +22,7 @@
   import TitleMenu from './menu/TitleMenu.svelte';
   import { picks, targetOf } from './picks.svelte';
   import { places } from './places.svelte';
-  let { title, wide: lies = false, large = false, small = false, aside = false, caption, guide = false, known, here = false, still = false, slim, shows, place, picture, more, onopen, onpoint }: {
+  let { title, wide: lies = false, large = false, small = false, aside = false, caption, guide = false, known, here = false, still = false, why = false, slim, shows, place, picture, more, onopen, onpoint }: {
     title: Shown;
     /** A card about someone: their face, their words and the one thing to do with them. */
     more?: Pick<ComponentProps<typeof Card>, 'badges' | 'corners' | 'nest' | 'action' | 'by'>;
@@ -44,6 +44,8 @@
     here?: boolean;
     /** In a line of a row that has several, or in the side: a small card with its name beside it. */
     place?: 'side';
+    /** Coast picked it for them, so under it stands why, once it fits them well enough to say so. */
+    why?: boolean;
     /** Whether it is closed, in a row of `Strip`s. The tick is a button there, and closed it is all there is on it. */
     slim?: boolean;
     /** Drawn in place of its picture, for a row that shows its cards in another way. */
@@ -71,21 +73,21 @@
   $effect(() => (mine.has('join') ? parties.show() : undefined));
   const party = $derived(mine.has('join') ? parties.of(work) : undefined);
   // Each on its own: the answers for a whole page come in one, and a card nothing changed for is not made anew.
-  const met = $derived(known?.social[title.id]), faces = $derived(facesOf(met)), score = $derived(known?.matches[title.id]);
+  const met = $derived(known?.social[title.id]), faces = $derived(facesOf(met)), score = $derived(known?.matches[title.id]), reason = $derived(why && score !== undefined && score >= MATCH.some ? known?.whys[title.id] : undefined);
   // What its menu changed since comes over what the row said.
   const now = $derived<Facts>({ ...title.facts, ...changed.of(title.id), friends: faces, friendly: met?.total, match: score, playing: mine.has('playing') && playing.on(work), party: party?.host, told: asks ? told.of(work) : undefined });
   /** What a large one has room for. */
   const hero = $derived(large && title.item ? heroOf(title.item) : undefined);
-  const line = $derived(!large ? title.line : kind === 'collection' ? ['Collection', title.line].filter(Boolean).join(', ') : kind === 'episode' || kind === 'season' ? title.line : hero?.facts?.join(', ') || title.line);
+  const line = $derived(!large ? reason ?? title.line : kind === 'collection' ? ['Collection', title.line].filter(Boolean).join(', ') : kind === 'episode' || kind === 'season' ? title.line : hero?.facts?.join(', ') || title.line);
   /** Said on a large one, where a press goes. */
   const leads = $derived(!large ? undefined : kind === 'collection' ? { icon: 'collection' as const, label: 'See all' } : { icon: 'info' as const, label: 'Learn more' });
   // While several are picked, or put into a list, a press picks this one, and nothing else comes up on it.
   const target = $derived(targetOf(title)), putting = $derived(making.on), picking = $derived(picks.on || putting), picked = $derived(picking && !!target && (putting ? making : picks).has(target.id));
   const flip = () => { if (!target) return; if (putting) making.flip(target.id, title); else picks.flip(target); };
-  const onpick = $derived(target && (() => picks.start(target)));
+  const onpick = $derived(target && can.all ? () => picks.start(target) : undefined);
   // Someone stays on it. One in a row comes out of it, large, and one that is large already shows its trailer where it stands.
   const me = {}, own = untrack(() => (large && !shows ? new Showing() : undefined)), showing = $derived(shows?.showing ?? own);
-  const film = $derived(filmed(title, can.play)), grows = $derived(!still && !small && !shows && !guide && !here && !onopen && !picking && !!title.item && (large ? !!film : kind !== 'collection' && isWide(title.item)));
+  const film = $derived(filmed(title, can.play && can.trailers)), grows = $derived(!still && !small && !shows && !guide && !here && !onopen && !picking && !!title.item && (large ? !!film : kind !== 'collection' && isWide(title.item)));
   let rests = $state(false);
   // Someone who asked for less movement gets none that they did not start.
   const rest = (picture: HTMLElement, on?: HTMLElement) => {
@@ -104,7 +106,7 @@
   });
   /** Whether you have seen it, as something to press. What still has to come cannot have been seen. */
   const tick = (it: Screen): CardBadge => ({ id: 'watched', icon: now.watched ? 'checkCircle' : 'check', on: !!now.watched, bare: true, large: true, asks: !now.watched, tone: now.watched && places.coloured('watched') ? badges.find(({ id }) => id === 'watched')?.tone : undefined, label: now.watched ? 'Watched' : 'Mark as watched', onclick: () => { if (!it.working) void (now.watched ? it.unwatched() : it.watched('now')); } });
-  const ticks = $derived(slim !== undefined && !picking && !now.comes);
+  const ticks = $derived(slim !== undefined && can.all && !picking && !now.comes);
 </script>
 
 <svelte:window onpointermove={own && rests ? own.stir : undefined} />
@@ -117,7 +119,7 @@
       : title.away && request ? { icon: 'download' as const, label: `Request ${title.name}`, onclick: request } : undefined}
     {#snippet does()}
       {#if action}<Button bare material="none" icon={action.icon} label={action.label} onclick={action.onclick} />{/if}
-      {#if it}
+      {#if it && can.keep}
         <Button bare material="none" icon="bookmark" label="Keep for later" pressed={it.active.watchlist} whenOn={{ label: 'Kept for later' }} disabled={it.working} onclick={() => it.keep('watchlist')} />
         <Button bare material="none" icon="heart" label="Like" pressed={it.active.favourite} whenOn={{ label: 'Liked' }} disabled={it.working} onclick={() => it.keep('favourite')} />
       {/if}
@@ -129,4 +131,4 @@
       out={growing.is(me)} onrest={grows ? rest : undefined} onpoint={point} does={plain && !picking ? does : undefined} aloud={plain && showing?.film ? aloud : undefined} hushed={shows ? !shows.there || !!showing?.clear : own ? own.clear : undefined}
       trailer={showing?.film && plain ? { ...showing.film, play: (shows ? shows.there && shows.open : rests) && !growing.covered && !showing.over, sound: growing.sound, onplay: showing.starts, onend: showing.ends, onfail: showing.fails } : undefined} {...(picking ? undefined : more)} {...(!picking && more?.badges && { badges: more.badges.map((badge) => ({ menu: behind[badge.id as BadgeId], ...badge })) })} />
   {/snippet}
-{#if title.thing}<CatalogueMenu thing={title.thing} {onpick} children={card} />{:else}<TitleMenu {title} {now} {can} {onpick} children={card} />{/if}
+{#if title.thing}<CatalogueMenu thing={title.thing} match={score} {onpick} children={card} />{:else}<TitleMenu {title} {now} {can} {onpick} children={card} />{/if}
