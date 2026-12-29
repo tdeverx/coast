@@ -28,7 +28,7 @@
   /* As wide as the blur of a side. On a phone that is the whole screen. */
   .behind { position: absolute; inset: var(--space-section) var(--space-section) var(--space-section) auto; width: min(100vw, var(--reach-side)); opacity: 0; visibility: hidden; }
   /* The page shows none of itself through, so what is let through here is the dark, and words can be read on any picture. */
-  img { opacity: var(--opacity-rest); }
+  img { opacity: var(--opacity-shade); }
   .ground, .over { position: absolute; inset: 0; }
   .ground { background: var(--canvas); }
   .top { position: absolute; inset: 0 0 auto; height: var(--reach-blur); }

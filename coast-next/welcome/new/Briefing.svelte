@@ -17,6 +17,8 @@
   let { welcome, hub }: { welcome: Welcome; hub: Hub } = $props();
   const name = $derived(people.find(({ id }) => id === hub.me)!.name), now = useNow();
   const { focus } = useMotion();
+  // by hand: more letters than this do not fit beside each other at the size of a hero
+  const LONG = 9;
   let list = $state<HTMLElement>();
   /** The one that stands where you read, and the one that is pointed at or reached with the keyboard, which goes first. */
   let near = $state<string>(), over = $state<string>();
@@ -43,7 +45,7 @@
 </script>
 
 <Arrives><div class="briefing">
-  <div data-arrives><div class="hello" {@attach focus(() => !welcome.deep)}><Text as="h1" role={name.length > 9 ? 'long' : 'hero'}>{now.greeting},<br />{name}.</Text><Text as="p" role="title">{since[welcome.away]}</Text></div></div>
+  <div data-arrives><div class="hello" {@attach focus(() => !welcome.deep)}><Text as="h1" role={name.length > LONG ? 'long' : 'hero'}>{now.greeting},<br />{name}.</Text><Text as="p" role="title">{since[welcome.away]}</Text></div></div>
   <div class="lines" role="list" aria-label="While you were away" bind:this={list}>{#each welcome.stories as story (story.id)}<div role="presentation" {@attach points(story.id)} onfocusin={() => { over = story.id; }} onfocusout={() => { over = undefined; }}><Line {story} {welcome} {hub} /></div>{/each}</div>
 </div></Arrives>
 
