@@ -1,6 +1,6 @@
 {
   "epoch": "requests-together-2026-12-29",
-  "baseline": "3c6360d6e3c60c30c354a2f6ea32578d80c11236",
+  "baseline": "40196756fb931fc7bbb706d4eface44bd45d0ab5",
   "blanketAcceptance": false,
   "review": [
     "0149 adds two columns to media_requests and three to request_follows. No rows are rewritten: every request there is stays its owner's, and a show that asks for new seasons goes on doing so.",
@@ -66,8 +66,8 @@
       "current": "4e7c540a141fbcc1dff74af93dfb933e120126e71369a4a41a145aa472abe262"
     },
     "tests/performance-audit-register.test.ts": {
-      "previous": "8535f9bcf949d2f9cbddf2e3007cb130bc73712c7924aea4035ee6d24c83c93e",
-      "current": "d4951e14288acc57c808248cfd3db6b1224bf7afb93314f3cfc70f416d2e2293"
+      "previous": "6bce778094f7fe24f62fcc8443c11656f0c955baa9a7ce498e1d42a946672c09",
+      "current": "b103f847442033c28a11b218b38d3423e29f8092c8525dfc9acf0f7bdb04b595"
     },
     "tests/request-availability.test.ts": {
       "previous": "cba59c65144c256eed8636c5b933eeeb37dbf58be27cbf9238c79c075f006e2a",
