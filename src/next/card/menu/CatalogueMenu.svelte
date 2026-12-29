@@ -12,6 +12,7 @@
   import { asker } from '../../ask.svelte';
   import { entryOf, making } from '../../lists/making.svelte';
   import { told } from '../../notes/told';
+  import { telling } from '../../reports/telling';
   import { plays } from '../../plays.svelte';
   import type { BadgeId } from '../badges';
   import { canOf } from './can';
@@ -45,6 +46,8 @@
   const now = $derived(it.now), can = $derived(it.can), round = $derived(now.rounds.find(({ id }) => id === now.round));
 
   const about = $derived(thing.workId ? { id: thing.workId, name: thing.name, kind: thing.kind } : undefined), suggest = $derived(canOf(page.data).suggest);
+  /** Not a whole artist or a series of comics, which have nothing of their own to be wrong. */
+  const reports = $derived(!!thing.workId && kind !== 'artist' && kind !== 'volume' && canOf(page.data).report);
   let ask = $state.raw<Wonder>();
   const open = (what: Wonder) => { ask = what; };
   const day = (date?: Date) => date && written(date, { day: 'numeric', month: 'short' });
@@ -204,8 +207,9 @@
         {#if can.background}<Button bare material="none" icon="image" label="Set as profile background" pressed={it.behind} whenOn={{ icon: 'check', label: 'Your profile background' }} disabled={it.busy} onclick={() => run(it.background())} />{/if}
       </Cell>
     {/if}
-    {#if can.link || can.recommend || can.plan || can.admin}<Divider />{/if}
+    {#if can.link || can.recommend || can.plan || reports || can.admin}<Divider />{/if}
     {#if can.link || can.recommend || can.plan}<Cell icon="share" label="Share" menu={share} />{/if}
+    {#if reports}<Cell icon="flag" label="Report a problem" opens onclick={() => telling.open(thing.workId!)} />{/if}
     {#if can.admin && (it.refreshes || can.metadata || can.taste)}<Cell icon="shield" label="Admin" menu={admin} />{/if}
   {/if}
 {/snippet}

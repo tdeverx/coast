@@ -163,6 +163,7 @@ const nextParts: { part:HomePart; reads?:RegExp; writes?:RegExp; changes?:RegExp
   { part:'ratings', writes:/^ratings$/ },
   { part:'lists', reads:new RegExp(`^(?:lists/(?:rows|cards|${id}/whole)|collection/${id}/lists)$`), writes:new RegExp(`^lists(?:/${id}/(?:items|arrange))?$`), changes:new RegExp(`^lists/${id}(?:/items)?$`) },
   { part:'trailers', reads:new RegExp(`^(?:media/${id}/trailers?|trailer/${id}(?:/(?:picture|crop))?)$`) },
+  { part:'taste', reads:/^profile\/(?:taste(?:\/(?:find|not|less))?|taste-match|card-taste)$/, writes:/^profile\/taste(?:\/not)?$/ },
   { part:'friends', reads:/^social\/(?:friends|checkins)$/, writes:new RegExp(`^social/friends(?:/${id})?$`) },
   { part:'discover', reads:/^discover(?:\/(?:feed|row|recommendations|browse))?$/ },
 ];
@@ -183,6 +184,7 @@ export async function guardManagedAddress(userId:string, path:string[], search:U
   if (part) await requireHomePart(userId,part);
   const title=['media','cards','trailer','collection'].includes(path[0]!) ? path[1] : path[0]==='artwork'&&path[1]==='fallback' ? path[2] : undefined;
   if (title) await requireVisibleTitles(userId,[title]);
+  if (part==='taste') await requireVisibleTitles(userId,[search.get('workId')]);
 }
 async function requireVisibleTitles(userId:string, titles:unknown[]) {
   const ids=[...new Set(titles.filter(title => is(validId,title)))];
@@ -190,9 +192,9 @@ async function requireVisibleTitles(userId:string, titles:unknown[]) {
 }
 /** The same for a title someone sends along. Of everything that is kept about a title, a profile only gets to keep it for later and to like it. */
 export async function guardManagedBody(userId:string, path:string[], body:Record<string,unknown>) {
-  if (!['tracking','ratings','lists'].includes(path[0]!) || !(await getFeatureConfig(userId)).homeOwnerId) return;
+  if (!['tracking','ratings','lists'].includes(path[0]!) && !(path[0]==='profile' && path[1]==='taste') || !(await getFeatureConfig(userId)).homeOwnerId) return;
   if (path[0]==='tracking' && !['watchlist','favourite'].includes(String(body.action))) throw new AppError(403,'This is unavailable for this profile.','feature_disabled');
-  await requireVisibleTitles(userId,[body.mediaId,...(Array.isArray(body.mediaIds) ? body.mediaIds : [])]);
+  await requireVisibleTitles(userId,[body.mediaId,body.workId,...(Array.isArray(body.mediaIds) ? body.mediaIds : [])]);
 }
 
 /** Unknown surfaces stay closed for a restricted viewer, even when addressed directly. */

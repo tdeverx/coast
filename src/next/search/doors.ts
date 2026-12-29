@@ -9,7 +9,7 @@ export type Door = { id: string; name: string; note?: string; icon: IconName; al
 
 /** What whoever looks may see and do, and what the server has. */
 export type Has = {
-  friends: boolean; requests: boolean; planning: boolean; screen: boolean; admin: boolean;
+  friends: boolean; requests: boolean; reports: boolean; looks: boolean; planning: boolean; screen: boolean; admin: boolean;
   /** A profile in someone's home, without an account of its own. */
   managed: boolean;
   /** Someone in a home may be without lists. */
@@ -18,7 +18,7 @@ export type Has = {
   media: Parameters<typeof kindsOf>[0];
 };
 /** What the sidebar and the page do. */
-export type Does = Record<'activity' | 'settings' | 'friends' | 'asked' | 'asking' | 'plan' | 'list' | 'who' | 'leave' | 'classic' | 'backstage' | 'served', () => void> & { card: (kind: ReturnType<typeof kindsOf>[number]['id']) => void };
+export type Does = Record<'activity' | 'settings' | 'friends' | 'asked' | 'asking' | 'told' | 'reports' | 'plan' | 'list' | 'who' | 'leave' | 'classic' | 'backstage' | 'served', () => void> & { card: (kind: ReturnType<typeof kindsOf>[number]['id']) => void };
 
 /** What opens in the sidebar, and the pages that are in no menu. */
 export const sides = (has: Has, does: Does): Door[] => [
@@ -30,6 +30,8 @@ export const sides = (has: Has, does: Does): Door[] => [
   ...(has.planning ? [{ id: 'plan', name: 'Plan a party', icon: 'party', also: 'watch together invite schedule event', run: does.plan } satisfies Door] : []),
   ...(has.requests ? [{ id: 'asked', name: 'Your requests', icon: 'ticket', also: 'asked for seerr wanted', run: does.asked } satisfies Door] : []),
   ...(has.requests && has.admin ? [{ id: 'asking', name: 'Requests', note: 'Backstage', icon: 'ticket', also: 'approve answer waiting seerr people', run: does.asking } satisfies Door] : []),
+  ...(has.reports ? [{ id: 'told', name: 'Your reports', icon: 'flag', also: 'problem issue wrong broken reported', run: does.told } satisfies Door] : []),
+  ...(has.looks ? [{ id: 'reports', name: 'Reports', note: 'Backstage', icon: 'flag', also: 'problem issue wrong broken fix answer', run: does.reports } satisfies Door] : []),
   { id: 'who', name: 'Who’s watching', icon: 'fullscreen', also: 'switch change account profile user home', run: does.who },
   { id: 'leave', name: 'Log out', icon: 'logout', also: 'sign out leave', run: does.leave },
   { id: 'classic', name: 'Classic Coast', icon: 'left', also: 'old interface', run: does.classic },

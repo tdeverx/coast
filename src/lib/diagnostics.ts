@@ -76,7 +76,7 @@ const jobKinds = new Set([
   ...serviceTraversalKinds, 'feature.reconcile', 'benchmark.run', 'webhook.deliver', 'planning.reminder', 'social.checkin-complete',
   'jellyfin.member-policy', 'jellyfin.reconcile', 'jellyfin.user-state', 'jellyfin.scrobble',
   'trakt.checkin', 'trakt.progress', 'trakt.scrobble', 'trakt.list-delete', 'trakt.list-export', 'trakt.export',
-  'seerr.manage', 'seerr.request', 'history.remove',
+  'seerr.manage', 'seerr.report', 'seerr.request', 'history.remove',
 ]);
 const requestActions = [
   'prepare', 'restore', 'progress', 'player-error', 'stream', 'subtitles', 'trailer', 'share-stream',
@@ -87,7 +87,7 @@ export type DiagnosticRequestAction = typeof requestActions[number];
 export const diagnosticOperations = new Set([
   'application', 'artwork', 'auth', 'mail', 'sign-in', 'security', 'admin', 'backup', 'catalogue', 'collection', 'conflicts', 'continue', 'discover',
   'for-you', 'games', 'library', 'lists', 'media', 'music', 'notifications', 'people', 'planning',
-  'playback', 'profile', 'progress', 'providers', 'queue', 'ratings', 'reading', 'requests',
+  'playback', 'profile', 'progress', 'providers', 'queue', 'ratings', 'reading', 'reports', 'requests',
   'search', 'session', 'settings', 'sharing', 'social', 'synced', 'tracking', 'worlds', 'up-next', 'webhooks', 'other',
 ]);
 export const eventMessages: Record<DiagnosticEvent, string> = {
@@ -202,7 +202,7 @@ export function safeFields(input: Record<string, unknown> = {}) {
   if (typeof input.operation === 'string' && diagnosticOperations.has(input.operation)) result.operation = input.operation;
   if (
     [
-      'retention', 'analytics-maintenance', 'watch-order', 'server-webhooks', 'emails',
+      'retention', 'analytics-maintenance', 'watch-order', 'server-webhooks', 'emails', 'reports', 'report-queue',
       'runtime', 'reserve', 'reservation', 'queue', 'heartbeat', 'maintenance',
       'connection', 'database-sample', 'after-change-refresh',
       'avatar-cleanup', 'share-cleanup', 'share-progress', 'reader-manifest',

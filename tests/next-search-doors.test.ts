@@ -5,8 +5,8 @@ import { lines, parts } from '../src/next/settings/backstage/parts';
 import { all, yours } from '../src/next/settings/list';
 import { titleOf } from '../src/next/settings/yours/tabs';
 
-const everything: Has = { friends: true, lists: true, requests: true, planning: true, screen: true, admin: true, managed: false, media: { experimentalBooks: true, experimentalComics: true, experimentalGaming: true } };
-const little: Has = { friends: false, lists: false, requests: false, planning: false, screen: false, admin: false, managed: true, media: {} };
+const everything: Has = { friends: true, lists: true, requests: true, reports: true, looks: true, planning: true, screen: true, admin: true, managed: false, media: { experimentalBooks: true, experimentalComics: true, experimentalGaming: true } };
+const little: Has = { friends: false, lists: false, requests: false, reports: false, looks: false, planning: false, screen: false, admin: false, managed: true, media: {} };
 const does = new Proxy({} as Does, { get: () => () => {} });
 const ids = (list: { id: string }[]) => list.map(({ id }) => id);
 const doors = [...sides(everything, does), ...pages(everything, does), ...served(does)];
@@ -16,6 +16,7 @@ describe('what else the search opens', () => {
   test('nobody finds what is not for them', () => {
     expect(ids(sides(little, does))).toEqual(['activity', 'settings', 'who', 'leave', 'classic']);
     expect(ids(sides({ ...everything, admin: false }, does))).not.toContain('asking');
+    expect(ids(sides({ ...everything, looks: false }, does)).filter((id) => ['told', 'reports'].includes(id))).toEqual(['told']);
     expect(ids(pages(little, does)).filter((id) => ['password', 'email', 'passkeys', 'devices', 'keys', 'home', 'links'].includes(id))).toEqual([]);
     expect(ids(pages(little, does))).not.toContain('card-game');
   });
@@ -28,7 +29,7 @@ describe('what else the search opens', () => {
     for (const id of ['theme', 'grey', 'mix', 'passkeys', 'devices', 'credits']) { const one = pages(everything, does).find((door) => door.id === id)!; expect(titleOf(one.path!)).toBe(one.name); }
   });
   test('people find it by the words they would use', () => {
-    for (const [text, id] of [['notifications', 'activity'], ['log out', 'leave'], ['sign out', 'leave'], ['switch profile', 'who'], ['2fa', 'second'], ['avatar', 'picture'], ['dark', 'theme'], ['playlist', 'list'], ['watch party', 'plan'], ['discord', 'webhooks'], ['jobs', 'tasks'], ['cache', 'forget']] as const) expect(finds(text)).toContain(id);
+    for (const [text, id] of [['notifications', 'activity'], ['log out', 'leave'], ['sign out', 'leave'], ['switch profile', 'who'], ['2fa', 'second'], ['avatar', 'picture'], ['dark', 'theme'], ['playlist', 'list'], ['watch party', 'plan'], ['discord', 'webhooks'], ['jobs', 'tasks'], ['broken', 'told'], ['cache', 'forget']] as const) expect(finds(text)).toContain(id);
   });
   test('only accounts the server knows are there', () => {
     expect(accounts(['trakt']).map(({ name, path }) => [name, path])).toEqual([['Trakt', ['services', 'trakt']]]);

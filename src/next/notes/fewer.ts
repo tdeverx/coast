@@ -35,6 +35,7 @@ export function wordsFor({ kind, id, name }: From): { ask: string; about: string
     case 'near': return who ? { ask: `Fewer from ${who}?`, about: `When ${who} is on your episode` } : { ask: 'Fewer of these?', about: 'Friends on your episode' };
     case 'friends': return { ask: 'Fewer about friends?', about: 'New friends' };
     case 'requests': return { ask: 'Fewer about requests?', about: 'What you asked for' };
+    case 'reports': return { ask: 'Fewer about reports?', about: 'What you reported' };
     case 'new': return { ask: 'Fewer about your list?', about: 'New on your list' };
     case 'episodes': return { ask: 'Fewer about new episodes?', about: 'New episodes' };
     case 'sync': return { ask: 'Fewer about Trakt?', about: 'Trakt' };

@@ -23,7 +23,7 @@
   let { fill, onname }: { fill: Fill; /** Hears what the page is about, for the name of the tab. */ onname?: (name: string) => void } = $props();
   const may = $derived<Partial<NonNullable<typeof page.data.capabilities>>>(page.data.capabilities ?? {}), can = $derived(canOf(page.data)), me = $derived(page.data.user?.id ?? ''), revision = $derived(contentRevisionKey(page.data, ['tracking']));
   // As plain answers: the session check every minute brings new data that says the same, and nothing is asked for again because of it.
-  const personal = $derived(!!may.personalisation), social = $derived(!!may.social), taste = $derived(fits(page.data));
+  const personal = $derived(can.all && !!may.personalisation), social = $derived(!!may.social), taste = $derived(fits(page.data));
   const known = new Known(() => ({ friends: social, taste, scope: contentRevisionKey(page.data, ['social']) }));
   const socialRevision = $derived(contentRevisionKey(page.data, ['social', 'tracking']));
   $effect(() => known.stop);

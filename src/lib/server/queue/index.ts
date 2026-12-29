@@ -99,7 +99,7 @@ function accountOrderBlockedSql(action:string,_connection:string,cached=true) {
 }
 
 function featureTransitionBlockedSql(action:string) {
-  return `(${action}.kind in ('webhook.deliver','planning.reminder','jellyfin.sync','catalogue.user-scan','tmdb.refresh','trakt.import','trakt.lists-import','trakt.export','trakt.list-export','trakt.progress','trakt.collection-project','trakt.collection-review','jellyfin.live','steam.live','trakt.live','trakt.scrobble','trakt.checkin','social.checkin-complete','seerr.request','seerr.sync','steam.sync','steam.achievements','steam.appinfo','igdb.steam-metadata','igdb.game-credits','trakt.recommendations','tmdb.recommendations','igdb.recommendations','trakt.air-schedule','taste.refresh') and exists(
+  return `(${action}.kind in ('webhook.deliver','planning.reminder','jellyfin.sync','catalogue.user-scan','tmdb.refresh','trakt.import','trakt.lists-import','trakt.export','trakt.list-export','trakt.progress','trakt.collection-project','trakt.collection-review','jellyfin.live','steam.live','trakt.live','trakt.scrobble','trakt.checkin','social.checkin-complete','seerr.request','seerr.report','seerr.sync','steam.sync','steam.achievements','steam.appinfo','igdb.steam-metadata','igdb.game-credits','trakt.recommendations','tmdb.recommendations','igdb.recommendations','trakt.air-schedule','taste.refresh') and exists(
     select 1 from outbox_actions transition where transition.kind='feature.reconcile' and transition.state in ('pending','running','failed')
       and (transition.payload->>'subjectId' is null or transition.payload->>'subjectId'=${action}.user_id::text)
       and ${action}.created_at<=(transition.payload->>'cutoff')::timestamptz))`;

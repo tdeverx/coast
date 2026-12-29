@@ -28,11 +28,11 @@ export const load = (async ({ locals, depends,params,url }) => {
   const membershipToasts=user?.access?.libraryOnly ? await notificationToasts(user) : [];
   const userId=user?.id;
   const home = locals.home;
-  const publication=userId&&config.experimentalCardTasteScores&&config.features.personalisation&&!config.libraryOnly
+  const publication=userId&&config.experimentalCardTasteScores&&config.features.personalisation&&(!config.libraryOnly||config.homeParts?.taste)
     ? import('#lib/social/taste-cache.server.js').then(({cardTastePublication})=>cardTastePublication(userId)) : null;
   const [notifications,unreadNotifications,friendRequestCount,revision,activeShareUntil,tastePublication] = user && !user.access?.libraryOnly
     ? await Promise.all([notificationToasts(user,config.experimentalRichToasts),notificationUnread(user),config.features.social?incomingFriendRequests(user.id,config.features.newInterface):0,contentRevision(user.id,viewedUsername),regularUser?activeShareExpiry(regularUser):null,publication])
-    : [membershipToasts,user?await notificationUnread(user):0,user&&config.homeParts?.friends?await incomingFriendRequests(user.id,true):0,user&&config.features.newInterface?await contentRevision(user.id):null,null,null] as const;
+    : [membershipToasts,user?await notificationUnread(user):0,user&&config.homeParts?.friends?await incomingFriendRequests(user.id,true):0,user&&config.features.newInterface?await contentRevision(user.id):null,null,await publication] as const;
   return {
     analyticsEnabled: analyticsPeriod !== null,
     analyticsPeriod,

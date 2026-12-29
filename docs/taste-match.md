@@ -42,6 +42,7 @@ Someone can say outright that they love, like, dislike or hate a genre, a theme,
 - High ratings from three makers or more against something they said make Coast ask “Still true?”. It counts for less until they answer, and Coast never changes it by itself.
 - **Not interested** takes one title out of every suggestion, for that person only. It says nothing about its genre until they say why. Undoing it brings the title back.
 - With statements alone and no ratings there is a match for every title they touch. Without either there is none.
+- **Managed profiles** have all of this when the owner of their home gives it to them, and only titles they may see count for what is offered, matched and said. See `docs/homes.md`.
 
 Cards that Coast picked for someone say one short reason once the match is 60% or more. A title's page says the match and that reason for every kind of media with a match, and pressing the match opens the same page as “Why this one”. “Why this one” in a title's menu lists what speaks for it and against it, and each line can be corrected there.
 
