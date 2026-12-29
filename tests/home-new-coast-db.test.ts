@@ -176,7 +176,7 @@ run('no open address tells of a title that is not allowed', async () => {
   // Even what was asked for before the limit was set.
   await getDb().insert(s.mediaRequests).values({ userId: child.id, instanceId: seerr.id, mediaId: titles.fine!, seasons: [], homeWaits: true });
   const all = Object.values(titles).join(','), found: string[] = [], answers: Record<string, number> = {};
-  for (const address of [...lists, `library/cards?ids=${all}`, `cards?ids=${all}`, `heroes?ids=${all}`]) {
+  for (const address of [...lists, `library/cards?ids=${all}`, `cards?ids=${all}`, `heroes?ids=${all}`, `playback/queued?ids=${all}`]) {
     const { status, text } = await call(child, 'GET', address);
     expect(managedNextRoute(`/api/v1/${address.split('?')[0]}`, 'GET'), address).toBe('api');
     answers[address] = status;
@@ -184,6 +184,10 @@ run('no open address tells of a title that is not allowed', async () => {
   }
   expect(found).toEqual([]);
   expect(Object.entries(answers).filter(([, status]) => status !== 200)).toEqual([]);
+  // Neither is a song its home doesn't share.
+  const [song] = await getSql()<{ id: string }[]>`with work as (insert into works(category, kind) values ('music', 'track') returning id) select id from work`;
+  await getSql()`insert into music_works(id, kind, title) values (${song!.id}, 'track', ${`${marker} song`})`;
+  expect((await call(child, 'GET', `playback/queued?ids=${song!.id},${titles.kept}`)).json().map(({ id }: { id: string }) => id)).toEqual([titles.kept]);
   // What is allowed is there, so the lists above aren't only empty.
   expect((await call(child, 'GET', 'search?q=lantern&scope=library')).text).toContain('Lantern Bay');
   expect((await call(child, 'GET', 'library/shelf?kind=movie')).text).toContain(titles.kept!);
@@ -224,6 +228,8 @@ run('everything else stays closed', () => {
     expect([path, !!at(`/api/v1/${path}`)]).toEqual([path, false]);
   for (const path of ['library', 'search', `media/${id}`, 'cards', 'heroes', 'requests/mine', `library/shelf`]) expect([path, !!at(`/api/v1/${path}`, 'POST')]).toEqual([path, false]);
   expect(at('/for-you', 'POST')).toBeFalsy();
+  // What comes after what plays, to look at. Only its home changes what is there.
+  expect([at(`/api/v1/playback/${id}/queue`), at(`/api/v1/playback/${id}/queue`, 'POST'), at('/api/v1/playback/queued', 'POST')].map(Boolean)).toEqual([true, false, false]);
 });
 
 run('what a profile asks for waits for the owner of its home, and nobody else hears of it', async () => {

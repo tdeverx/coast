@@ -4,6 +4,7 @@
   "blanketAcceptance": false,
   "review": [
     "The queue of a movie or episode is read for the person who plays it: twenty before it and up to a hundred and thirty after it, and titles by id are only given back when that person may see them",
+    "A home profile may read the queue of what it plays, and nothing its home does not let it see",
     "A party keeps one queue for movies and episodes as it did for songs; only whoever may edit it changes it, what plays has to stay in it, and every entry is checked to be a movie or episode",
     "A change that meets a newer state of the party is sent again only while its order is still the one it was made from",
     "How subtitles look stays on the device; nothing new is stored on the server and there is no migration",
@@ -28,7 +29,11 @@
     },
     "src/lib/server/api/playback.server.ts": {
       "previous": "3fc0a832487401dac7feca2bdedba2357250d427273d1256117ead8aa5b840ef",
-      "current": "08c28d018586612955bb3c7b9eb5bb204a0dc734d06deb03e4fd845513c7c9a7"
+      "current": "49698c205eca442b61b2cb17b8c0a30b0bde7e1d2bb57bdb08ddad8ec92fa0b2"
+    },
+    "src/lib/server/auth/managed-library.server.ts": {
+      "previous": "f507d3168fbced377993f6d812d1bd3a34c8e1ec12ae31fe450fe1b953b0fe8c",
+      "current": "2b782c69404fa170944dbddae718e0d6b41f3472c8850d47efb32dbc8edb9950"
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "ef20aaacc29dba6fe9b172f7221dc5f90d9d224070b95691210d8408d5c426d6",
