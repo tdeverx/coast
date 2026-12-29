@@ -61,7 +61,7 @@ export function profileTop(viewer: string, username: string, signal?: AbortSigna
       where u.id = ${owner.id} and coast_feature_enabled(u.id, 'social')`);
     if (!access || !access.visible && !access.friend) throw new AppError(404, 'Profile not found.');
     const since = look.since && access.since ? new Date(access.since).toISOString() : undefined;
-    if (!access.visible) return { username: owner.username, closed: true, since, asked: !asFriend && access.asked };
+    if (!access.visible) return { username: owner.username, closed: true, since, asked: !asFriend && access.asked || undefined };
 
     // A hidden favourite cannot come back through a colour, the poster wall or a fixed picture.
     const category = enabledCategories(sql`${works.category}`, config);

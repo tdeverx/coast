@@ -265,7 +265,7 @@
       <span class="about"><Named {name} line={says} /></span>
       <!-- Few enough to take in at a glance: one with words in the side, only signs in a search. -->
       {#each known.slice(0, who ? 1 : 2) as it, i (it.id)}<span class="know">{#if it.faces}<Heads faces={it.faces.slice(0, 2)} />{:else}{#if it.sign}<Sign {...it.sign} tone={it.tone} size="small" />{:else if it.icon}<Icon name={it.icon} size="small" on={it.on} tone={it.tone} />{/if}{#if it.bare !== true && (place === 'side' ? i === 0 : !it.icon && !it.sign)}<Text role="small">{it.label}</Text>{/if}{/if}</span>{/each}
-      {#if who}<span class="know held">{@render heads(shown[who]!)}</span>{/if}
+      {#if who}<span class="know held"><span></span>{@render heads(shown[who]!)}<span></span></span>{/if}
       {#if picked}<span class="know"><Icon name="checkCircle" size="small" /></span>{/if}
     </span></Surface>
     {#if who}<div class="who" bind:this={spots[who]}><Surface material="none" shape="round" size="small" nest="tight" fit label={shown[who]!.label} hint={shown[who]!.label} tells={{ opens: 'menu', open: doors[who].open }} onclick={() => show(who)}>{@render heads(shown[who]!)}</Surface></div>{/if}
@@ -287,8 +287,8 @@
   .row { --outer-height: calc(var(--height-row) - var(--space-nest)); flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-nest); }
   .about { flex: 1; min-width: 0; margin-inline-start: var(--space-tight); }
   .know { display: flex; flex: none; align-items: center; gap: var(--space-tight); }
-  /* Only the room they take: they stand over it, so they can be pressed. */
-  .held { --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); visibility: hidden; padding-inline: var(--space-tight); }
+  /* Only the room they take, with the gap on both sides: they stand over it, so they can be pressed. */
+  .held { --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); visibility: hidden; }
   .who { position: absolute; inset: 0 var(--space-nest) 0 auto; display: grid; align-items: center; pointer-events: none; }
   .who > :global(*) { pointer-events: auto; }
   .entry { position: relative; --corner: var(--outer-corner, var(--radius)); pointer-events: auto; border-radius: var(--corner); }

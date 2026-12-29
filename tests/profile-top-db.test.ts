@@ -1,9 +1,11 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { updateProfile } from '../src/lib/core/profile/service.server';
+import { askProfile } from '../src/lib/profile/ask.server';
 import { profileRows } from '../src/lib/profile/rows.server';
 import { profileTop } from '../src/lib/profile/top.server';
 import { getSql } from '../src/lib/server/db';
 import { profileData, profileBackground } from '../src/lib/server/queries/profile';
+import { notificationInbox } from '../src/lib/server/notifications/inbox';
 import { friends } from '../src/lib/social/service.server';
 
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
@@ -83,6 +85,31 @@ run('a comparison needs accepted friendship, shared insights and the matching se
   expect(stranger).toMatchObject({ both: [], apart: [], fresh: [] });
 });
 
+run('the owner sees the profile as a friend does, with nothing about that friend', async () => {
+  const db = getSql();
+  const as = () => profileTop(owner, 'fixture-owner', undefined, true);
+  await db`update users set settings = jsonb_set(settings, '{social}', '{"sections":{"favourites":"private","ratings":"private"}}') where id = ${owner}`;
+  const seen = await as();
+  expect(seen).toMatchObject({ mine: false, favourites: [], canCompare: false, shares: { ratings: [], activity: expect.arrayContaining(['screen']), whole: true } });
+  expect(JSON.stringify(seen)).not.toContain('fixture-friend');
+  expect(await profileRows(owner, 'fixture-owner', undefined, true)).toMatchObject({ upcoming: [{ item: { id: second } }], best: [], both: [], apart: [], fresh: [] });
+  await expect(profileTop(friend, 'fixture-owner', undefined, true)).rejects.toThrow('Profile not found');
+  await db`update users set settings = jsonb_set(settings, '{social}', '{"audience":"private"}') where id = ${owner}`;
+  expect(JSON.parse(JSON.stringify(await as()))).toEqual({ username: 'fixture-owner', closed: true });
+  await db`update users set settings = jsonb_set(settings, '{social}', '{}') where id = ${owner}`;
+});
+
+run('without a favourite their highest stars give the picture, unless those are hidden', async () => {
+  const db = getSql();
+  await db`update tracking_state set favourite = false where user_id = ${owner}`;
+  await db`update users set settings = settings || '{"profile":{},"social":{}}' where id = ${owner}`;
+  expect(await read(friend)).toMatchObject({ picture: { id: first }, favourites: [] });
+  await db`update users set settings = jsonb_set(settings, '{social}', '{"sections":{"ratings":"private"}}') where id = ${owner}`;
+  expect(JSON.stringify(await read(friend))).not.toContain(first);
+  await db`update tracking_state set favourite = true where user_id = ${owner}`;
+  await db`update users set settings = settings || ${{ profile: { displayName: 'Fixture', bio: 'After', backgroundMediaId: first, top: { as: 'picture', since: false, friends: true, now: false } }, social: {} }}::jsonb where id = ${owner}`;
+});
+
 run('a hidden favourite never becomes a profile picture, colour or poster through another read', async () => {
   const db = getSql();
   for (const privacy of [{ sections: { favourites: 'private' } }, { categories: { screen: 'private' } }]) {
@@ -101,6 +128,17 @@ run('a hidden favourite never becomes a profile picture, colour or poster throug
   await db`update users set settings = jsonb_set(settings, '{social}', '{"audience":"private"}') where id = ${owner}`;
   expect(JSON.parse(JSON.stringify(await read(friend)))).toEqual({ username: 'fixture-owner', closed: true });
   await expect(profileRows(friend, 'fixture-owner')).rejects.toThrow('private');
+  // Asking tells the owner once, and is over as soon as the profile is open.
+  const asks = async () => (await notificationInbox(person)).items.filter(item => item.kind === 'profile-ask');
+  const person = { id: owner, username: 'fixture-owner', role: 'member' } as unknown as Parameters<typeof notificationInbox>[0];
+  const ask = { username: 'fixture-owner' };
+  await expect(askProfile(home, ask)).rejects.toThrow('Profile not found');
+  await Promise.all([askProfile(friend, ask), askProfile(friend, ask)]);
+  expect(await read(friend)).toMatchObject({ closed: true, asked: true });
+  expect(await asks()).toMatchObject([{ actor: { username: 'fixture-friend' }, media: null }]);
+  await db`update users set settings = jsonb_set(settings, '{social}', '{"audience":"friends"}') where id = ${owner}`;
+  expect(await asks()).toEqual([]);
+  await expect(askProfile(friend, ask)).rejects.toThrow('open');
   await db`update users set password_hash = null where id = ${owner}`;
   await expect(read(friend)).rejects.toThrow('Profile not found');
   await expect(updateProfile(owner, top)).rejects.toThrow();
