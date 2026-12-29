@@ -26,4 +26,4 @@ It keeps the strips along the top and the foot free at rest, for the bar and the
 
 In a `Side` a page is only its sections: the side has the room at both ends itself.
 
-`top()` glides back up to the hero, for when something pressed further down changes what stands there. Bind the page to call it: `bind:this={page}`, then `page.top()`. `down()` glides to the first section, clear of the bar, for something in the hero that is about what stands there.
+`top()` glides back up to the hero, for when something pressed further down changes what stands there. Bind the page to call it: `bind:this={page}`, then `page.top()`.

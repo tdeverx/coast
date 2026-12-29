@@ -1,5 +1,5 @@
 // What the page of a movie, a show or a collection has: the top is the only place that tells you something, so a trailer that is chosen further down comes up there.
-// A movie's page is another one before you see it, in the middle of it and after. A show is one row and one line, however many seasons it has, and each of its episodes has a page with that same row and line. No looks in here.
+// A movie's page is another one before you see it, in the middle of it and after. A show is one row and one line, however many seasons it has, and each of its episodes has a page of its own, with a line that says how far you are in that one. No looks in here.
 import { untrack } from 'svelte';
 import { goto } from '$app/navigation';
 import { clock, type Featured, type Part } from 'coastal';
@@ -36,8 +36,8 @@ import { coast, type Source } from './source';
 
 /** What is kept of it for whoever comes back. */
 type Had = { detail?: Detail; at?: { id: string; season?: number }; reading?: ReadingDetailData };
-/** `from`: where it gets what it says, for a page that is not for someone who is signed in. */
-export const titled = (id: string, from: Source = coast): Fill => (hands) => {
+/** `from`: where it gets what it says, for a page that is not for someone who is signed in. `came`: the episode of a show someone came here for. */
+export const titled = (id: string, from: Source = coast, came?: string): Fill => (hands) => {
   const visits = !!from.visits, { known: others, gone } = hands;
   /** Everything around it that leads on to more: not for who came by a link, and not for a profile that only gets what its home allows. */
   const wide = $derived(!visits && hands.can.all);
@@ -88,7 +88,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   let seen: string | undefined;
   $effect(() => { const now = hands.revision; untrack(() => { if (seen !== undefined && seen !== now && stage === 'ready') void load(true); seen = now; }); });
   // The episodes come right after the page itself, and all at once: they are one row.
-  const above = $derived(detail?.item.kind === 'episode' && !visits ? showOf(detail) : undefined), show = $derived(detail?.item.kind === 'show' && detail.seasons.length ? detail.item.id : above);
+  const above = $derived(detail?.item.kind === 'episode' && !visits ? showOf(detail) : undefined), show = $derived(detail?.item.kind === 'show' && detail.seasons.length ? detail.item.id : undefined);
   $effect(() => {
     const which = above;
     void round;
@@ -106,13 +106,13 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
     const take = (list: MediaView[]) => {
       // It begins with the one you came for, or are in the middle of.
       if (!Array.isArray(episodes)) {
-        const own = above && id;
+        const own = list.find((one) => one.id === came)?.id;
         opened = own ?? list.find((one) => one.id === detail?.next?.id && !!factsOf(one).left)?.id;
         watched = own ?? (asked === undefined ? undefined : list.find(({ seasonNumber }) => seasonNumber === asked)?.id);
       }
       episodes = list;
     };
-    // The page of the show and those of its episodes have the same row, so from one to the other it is there at once.
+    // Whoever comes back from one of them finds the row there at once.
     untrack(() => { const had = visits ? undefined : kept<MediaView[]>(at); if (had && !Array.isArray(episodes)) take(had); });
     from.episodes(which, going.signal).then((list) => { if (going.signal.aborted) return; take(list); if (!visits) keep(at, list); }, () => { if (!going.signal.aborted && !Array.isArray(untrack(() => episodes))) episodes = 'failed'; });
     return () => going.abort();
@@ -163,7 +163,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   const pictures = gallery(hands, () => (wide ? item?.id : undefined), () => chosen, choose, { ask: roll, get clips() { return { all: videos, onpick: (which: string) => { measure(which); choose(which); }, onlook: measure }; } }), picture = $derived(pictures.of(chosen));
   const plain = $derived.by((): Featured | undefined => {
     if (!item) return undefined;
-    if (episode) return episodeHero(episode, {}, wide, { season: seasons.find(({ seasonNumber }) => seasonNumber === episode.seasonNumber)?.mediaId ?? detail?.parents.find(({ kind }) => kind === 'season')?.id, place: list.length ? hands.down : undefined });
+    if (episode) return episodeHero(episode, {}, wide, { season: seasons.find(({ seasonNumber }) => seasonNumber === episode.seasonNumber)?.mediaId ?? detail?.parents.find(({ kind }) => kind === 'season')?.id });
     const one = heroOf(item, {}, wide), [kind, year, ...rest] = one.facts ?? [], by = detail?.maker, maker = by && (wide ? { label: by.name, href: makerHref(by.kind, by.name) } : by.name), count = seasons.filter(({ seasonNumber }) => seasonNumber > 0).length;
     // Who made it stands with its genres, after what is only said.
     const told = rest.length - (item.genres?.length ?? 0);
@@ -210,7 +210,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   const rows = $derived.by((): Spec[] => {
     if (stage !== 'ready' || !item) return [];
     return [
-      ...(show ? [{ key: 'episodes', as: 'episodes' as const, all: episodes === 'failed' ? 'failed' as const : episodes && list, at: begins, here: episode?.id, opened, onopened: (which?: string) => { opened = which; }, onlook: (which: string) => { watched = which; } }] : []),
+      ...(show ? [{ key: 'episodes', as: 'episodes' as const, all: episodes === 'failed' ? 'failed' as const : episodes && list, at: begins, opened, onopened: (which?: string) => { opened = which; }, onlook: (which: string) => { watched = which; } }] : []),
       // In the order it is seen, each with its number, and what you have seen has its tick whichever badges you picked.
       ...(show ? [] : [{ key: 'members', name: 'In order', as: 'cards' as const, at: Math.min(members.length - 1, Math.floor(reach)), still: true, guide: true, onlook: (which: string) => { watched = which; }, cards: members.map((one, i) => ({ title: shownOf(one), place: i + 1 })) }]),
       ...talks.rows,
@@ -222,11 +222,11 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   const along = (): Along | undefined => {
     if (book && reading) return book.along?.();
     if (stage !== 'ready' || !item) return undefined;
-    const next = hands.can.play ? (episode ? series : detail)?.next : undefined, whole = series?.item ?? item, what = { id: whole.id, name: nameOf(whole), onplay: next ? () => start(next) : undefined };
+    const next = hands.can.play ? (episode ? (episode.available ? episode : undefined) : detail?.next) : undefined, what = { id: item.id, name: nameOf(item), onplay: next ? () => start(next) : undefined };
     if (moment === 'halfway' && here && length > here) return movieLine({ ...what, scenes, here, length, look, onlook: (to) => { look = to; chosen = undefined; } });
-    if (line.length > 1) return { ...showLine({ ...what, all: line, at, look: looked, label: next && factsOf(next).left ? 'Resume' : 'Play', onlook: (to) => { watched = line[to]?.item.id; const which = list.findIndex((one) => one.item.id === watched); if (which >= 0) hands.show('episodes', which); } }), ends: showEnds(line, episode ?? series?.next ?? undefined, changed.of) };
-    // A movie that is not begun, or seen: the same bar, which only says how far someone is.
-    if (item.kind === 'movie' && length) return wholeLine({ ...what, one: 'minute', at: item.watched ? length / 60 : here / 60, length: length / 60, play: item.watched ? 'Play again' : 'Play' });
+    if (line.length > 1) return { ...showLine({ ...what, all: line, at, look: looked, label: next && factsOf(next).left ? 'Resume' : 'Play', onlook: (to) => { watched = line[to]?.item.id; const which = list.findIndex((one) => one.item.id === watched); if (which >= 0) hands.show('episodes', which); } }), ends: showEnds(line, detail?.next ?? undefined, changed.of) };
+    // An episode, and a movie that is not begun, or seen: the same bar, which only says how far someone is.
+    if ((item.kind === 'movie' || (episode && !visits)) && length) return wholeLine({ ...what, one: 'minute', at: item.watched ? length / 60 : here / 60, length: length / 60, play: item.watched ? 'Play again' : 'Play' });
     if (members.length > 1) return { ...setLine({ ...what, onplay: coming && hands.can.play ? () => start(coming) : undefined, off: !coming?.available, all: members, at: reach, look: inView, label: begun ? 'Resume' : 'Play', onlook: (to) => { watched = members[to]?.id; hands.show('members', to); } }), ends: setEnds(members, coming, changed.of) };
     return undefined;
   };

@@ -5,12 +5,10 @@
   import Title from '../card/Title.svelte';
   import { shownOf } from '../titles';
   import type { Before, One } from './seasons';
-  let { all, from, chosen, opened = $bindable(), onlook, onnear }: {
+  let { all, from, opened = $bindable(), onlook, onnear }: {
     all: One[] | 'failed' | undefined;
     /** The one the row begins at. */
     from: number;
-    /** The one whose page it is. */
-    chosen?: string;
     /** The one that is wide. */
     opened?: string;
     /** Someone points at one or opens it. */
@@ -38,7 +36,7 @@
 {#snippet slice(one: One)}
   {@const shown = shownOf(one.item)}{@const id = one.item.id}{@const wide = opened === id}
   <Strip name={shown.name} line={one.line} short={one.short} art={shown.wides} open={wide} sealed={one.sealed}>
-    {#snippet children(picture)}<Title guide wide slim={!wide} {picture} here={wide && chosen === id} title={shown} onpoint={(is) => { if (is && !one.sealed) widen(id); }} onopen={wide ? undefined : () => press(one)} />{/snippet}
+    {#snippet children(picture)}<Title guide wide slim={!wide} {picture} title={shown} onpoint={(is) => { if (is && !one.sealed) widen(id); }} onopen={wide ? undefined : () => press(one)} />{/snippet}
   </Strip>
 {/snippet}
 {#snippet marked(one: One, before: Before | undefined)}{#if before}<Rank {...before}>{@render slice(one)}</Rank>{:else}{@render slice(one)}{/if}{/snippet}

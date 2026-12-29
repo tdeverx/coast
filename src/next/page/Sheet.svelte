@@ -34,7 +34,7 @@
   const drawn: Record<string, Row | undefined> = $state({});
   const sheet = untrack(() => fill({
     get socialRevision() { return socialRevision; },
-    known, gone: going.signal, up: () => whole?.top(), down: () => whole?.down(), show: (key, at) => drawn[key]?.show(at),
+    known, gone: going.signal, up: () => whole?.top(), show: (key, at) => drawn[key]?.show(at),
     get can() { return can; }, get me() { return me; }, get personal() { return personal; }, get taste() { return taste; }, get social() { return social; }, get revision() { return revision; },
   }));
 
