@@ -25,7 +25,7 @@ export const waitingFor = (count: number) => `${count} ${count === 1 ? 'comment 
 
 export function lineOf(word: Word): ChatLine {
   return {
-    id: word.id, text: word.body ?? '', from: word.mine ? undefined : face(word),
+    id: word.id, text: word.body ?? '', from: word.mine ? undefined : face(word), removes: word.mine,
     signs: word.reactions.map(({ emoji, count, by }) => ({
       sign: emoji, count, by: by.map(who => who.mine ? undefined : face(who)),
     })),

@@ -85,7 +85,7 @@ export function conversation(topic: Talk) {
     });
   }
 
-  async function send(body: string) {
+  async function send(body: string, parentId?: string) {
     if (!data) return false;
     if (topic.view === 'write') {
       if (stars) return rate(stars, body);
@@ -94,9 +94,18 @@ export function conversation(topic: Talk) {
     }
     const input: WordInput = {
       kind: 'comment', workId: data.workId, body,
-      parentId: topic.view === 'review' ? topic.reviewId : undefined,
+      parentId: parentId ?? (topic.view === 'review' ? topic.reviewId : undefined),
     };
     return save('Your comment', () => change('social/words', input));
+  }
+
+  function edit(id: string, body: string) {
+    return save('Your comment', () => change(`social/words/${id}`, { body }, 'PATCH'));
+  }
+
+  function remove(word: Word) {
+    return save(word.kind === 'review' ? 'Your review' : 'Your comment',
+      () => change(`social/words/${word.id}`, undefined, 'DELETE'));
   }
 
   function react(word: Word, sign: string) {
@@ -112,6 +121,6 @@ export function conversation(topic: Talk) {
     get sending() { return sending; },
     get review() { return review; },
     get stars() { return stars; },
-    send, rate, react, more: () => void load(), again: () => void load(true),
+    send, rate, react, edit, remove, more: () => void load(), again: () => void load(true),
   };
 }

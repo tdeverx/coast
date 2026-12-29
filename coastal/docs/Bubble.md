@@ -13,6 +13,8 @@ One thing someone said, in a drop of glass. It stands in a `Group`: it splits of
 | `connected` | `boolean \| number` |  | One with the glass it came out of, or pulled away from it. |
 | `reactions` | `Reaction[]` |  | What can be felt about it. While they are handed to it they stand in it, in place of the words. |
 | `onreact` | `(sign: string) => void` |  | One of those is pressed. |
+| `onreply` | `() => void` |  | Offers Reply alongside the reactions. The conversation chooses the line for Write. |
+| `onedit` | `() => void` |  | Offers Edit for a line its author can change. |
 | `onremove` | `() => void` |  | Takes it away for good. It stands left of the reactions, for a line that `removes`. The app asks whether they are sure. |
 | `onjoin` | `() => void` |  | It has flowed back, and is out of sight. |
 | `onclick` | `() => void` |  | Pressed, for a reaction to it, or to leave it at that. |
@@ -37,3 +39,4 @@ Something said, in a `Group` with the glass it comes out of. `Chat` does all of 
 - `signs` on a line come up inside it, opposite the picture, and the glass grows for them. With `by` they have the heads of up to three who felt it, and a number once there are more.
 - With `writing` there are three dots with the shimmer of what is busy, and it cannot be pressed. The words come into focus in their place, and the glass grows for them.
 - What it stands in is a size container where it is narrower than a panel, so long words break within that space. A card can set `lines` for a preview. Leave it out in the conversation to show the whole message.
+- For comments, pass `onreply` to choose a line to answer in `Write`. Offer `onedit` only on the author’s own lines. A line with `removes` also needs `onremove`, which asks for confirmation before deleting it. Where the controls need more room the reactions wrap together below them.

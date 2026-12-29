@@ -4,6 +4,7 @@
   import { goto } from '$app/navigation';
   import { Bubble, Button, Cell, Cells, Empty, Group, Lazy, Rating, Rows, Stack, Text, Waiting, Write } from 'coastal';
   import type { Word } from '#lib/social/words.js';
+  import { asker } from '../ask.svelte';
   import { useHub } from '../hub/hub.svelte';
   import { conversation } from './conversation.svelte';
   import type { Talk } from './model';
@@ -21,7 +22,10 @@
   const waiting = $derived(talk.data?.waiting[talk.data.workId] ?? 0);
   const about = $derived(writing ? 'Your review, for your friends' : theirs
     ? theirs.mine ? 'Your review' : `${theirs.username}’s review` : `You are at ${here}`);
-  const hint = $derived(writing ? 'What you thought of it' : theirs
+  let field = $state<ReturnType<typeof Write>>();
+  let draft = $state('');
+  let choice = $state<{ id: string; edit: true; draft: string } | { id: string; edit: false; name: string }>();
+  const hint = $derived(choice ? choice.edit ? 'Edit your comment' : `Answer ${choice.name}` : writing ? 'What you thought of it' : theirs
     ? theirs.mine ? 'Add to it' : `Answer ${theirs.username}` : `Comment at ${here}`);
   let feeling = $state<string>();
   const lines = $derived((talk.data?.words ?? []).filter(word => word.kind === 'comment').map((word, i, all) => ({
@@ -35,9 +39,40 @@
     feeling = undefined;
     void talk.react(word, sign);
   }
+  function choose(word: Word, edit = false) {
+    if (talk.sending || choice?.edit) return;
+    feeling = undefined;
+    choice = edit ? { id: word.id, edit: true, draft: word.body ?? '' } : { id: word.id, edit: false, name: word.username };
+    void field?.focus();
+  }
+  function cancel() {
+    choice = undefined;
+  }
+  async function send(text: string) {
+    const to = choice;
+    if (!to) return talk.send(text);
+    const written = to.edit ? to.draft : draft;
+    const saved = await (to.edit ? talk.edit(to.id, text) : talk.send(text, to.id));
+    if (saved && to === choice && written === (to.edit ? to.draft : draft)) cancel();
+    return saved;
+  }
+  function remove(word: Word) {
+    feeling = undefined;
+    const review = word.kind === 'review';
+    asker.now = {
+      title: review ? 'Delete your review text?' : 'Delete this comment?',
+      message: review ? 'Your stars and any replies stay. You can’t get the words back.'
+        : 'Your words go away for everyone. Replies stay where they are. This can’t be undone.',
+      yes: 'Delete', danger: true,
+      run: () => void talk.remove(word).then(removed => { if (removed && choice?.id === word.id) cancel(); }),
+    };
+  }
 </script>
 
 {#snippet retry()}<Button icon="retry" label="Try again" onclick={talk.again} />{/snippet}
+{#snippet erase(word: Word)}
+  {#if word.mine && word.body}<Cell icon="trash" label="Delete review text" danger onclick={() => remove(word)} />{/if}
+{/snippet}
 {#if talk.missing}
   <Empty icon="eyeOff" title="This conversation isn’t available" />
 {:else if talk.data}
@@ -48,7 +83,7 @@
         <Cell only label="Your stars">
           <Rating bind:value={() => talk.stars, value => void talk.rate(value)} disabled={talk.sending} />
         </Cell>
-        {#if review?.body}<Cell icon="chat" label="You wrote" long line={review.body} />{/if}
+        {#if review?.body}<Cell icon="chat" label="You wrote" long line={review.body} />{@render erase(review)}{/if}
       </Cells>
     {:else}
       {#if theirs}
@@ -56,6 +91,7 @@
           <Cell only label={`${theirs.stars} stars`}><Rating value={theirs.stars ?? 0} disabled /></Cell>
           <Cell icon={theirs.sealed ? 'eyeOff' : 'chat'} label={theirs.sealed ? 'The words wait' : theirs.body ? `${theirs.username} wrote` : 'No words'}
             long line={theirs.sealed ? 'You read them once you have finished it.' : theirs.body ?? undefined} />
+          {@render erase(theirs)}
         </Cells>
       {/if}
       {#if lines.length}
@@ -64,6 +100,9 @@
             <Stack gap="nest">
               {#if place}<Text quiet>{place}</Text>{/if}
               <Group down><Bubble line={lineOf(word)} {you} reactions={feeling === word.id ? reactions : undefined}
+                onreply={word.canReply && !choice?.edit ? () => choose(word) : undefined}
+                onedit={word.mine && !choice?.edit ? () => choose(word, true) : undefined}
+                onremove={() => remove(word)}
                 onreact={sign => react(word, sign)} onclick={() => { feeling = feeling === word.id ? undefined : word.id; }} /></Group>
             </Stack>
           {/snippet}
@@ -73,7 +112,9 @@
     {/if}
     {#if talk.failed}{@render retry()}{/if}
     {#if !theirs || theirs.canReply}
-      <Write {hint} first {reactions} onsend={talk.send} onreact={theirs ? sign => react(theirs, sign) : undefined} />
+      <Write bind:this={field} {hint} first {reactions} onsend={send} editing={choice?.edit} oncancel={choice ? cancel : undefined}
+        bind:draft={() => choice?.edit ? choice.draft : draft, value => { if (choice?.edit) choice.draft = value; else draft = value; }}
+        onreact={theirs && !choice ? sign => react(theirs, sign) : undefined} />
     {/if}
   </Stack>
 {:else if talk.failed}
