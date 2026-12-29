@@ -204,14 +204,17 @@
   $effect(() => { void here; untrack(() => measures.top?.()); });
 </script>
 
+{#snippet heads({ faces = [], of = faces.length }: CardBadge)}
+  <Heads faces={faces.slice(0, of > 2 ? 1 : 2)} />
+  {#if of > 2}<span class="count"><Text role="small" counts>+{of - 1}</Text></span>{/if}
+{/snippet}
+
 {#snippet badge(it: CardBadge, where: Corner)}
   {@const short = drops(it, where)}
   {@const press = it.menu ? () => show(where) : it.onclick}
   {#if it.faces?.length}
-    {@const many = (it.of ?? it.faces.length) > 2}
     <Surface material="clear" shape="round" size="small" nest="tight" fit label={press && it.label} hint={it.label} tells={{ opens: it.menu ? 'menu' : undefined, open: it.menu ? doors[where].open : undefined }} onclick={press}>
-      <Heads faces={it.faces.slice(0, many ? 1 : 2)} />
-      {#if many}<span class="count"><Text role="small" counts>+{(it.of ?? it.faces.length) - 1}</Text></span>{/if}
+      {@render heads(it)}
     </Surface>
   {:else if it.sign}
     <Surface material="clear" shape={short ? 'circle' : 'round'} size="small" fit={!short} leads label={press && it.label} hint={it.label} tells={{ opens: it.menu ? 'menu' : undefined, open: it.menu ? doors[where].open : undefined }} onclick={press}>
@@ -253,15 +256,19 @@
 {#if place !== 'page'}
   <!-- The same card as a line: its picture as high as a row without its gaps, its name, and what it knows without glass, since it stands on glass. -->
   {@const says = place === 'search' ? [kind, line].filter(Boolean).join(', ') : line}
-  {@const known = Object.values(shown)}
+  <!-- Who it is about stands last and answers by itself, over the end of the line: a button cannot hold another. -->
+  {@const who = place === 'side' && picked === undefined ? all.find((where) => shown[where]?.faces?.length && shown[where]?.menu) : undefined}
+  {@const known = all.flatMap((where) => (shown[where] && where !== who ? [shown[where]] : []))}
   <div class="entry" data-lg-whole {@attach attend}>
     <Surface material="line" size="row" nest label={[name, says, ...known.map(({ label }) => label)].filter(Boolean).join(', ')} tells={{ named: true }} pointed={as !== undefined} pressed={picked || undefined} {onclick}><span class="row" data-ends>
       <Look {shape} small near={used} held={down} {picked} {aside}><Media {art} {name} {shape} {icon} size="control" /></Look>
       <span class="about"><Named {name} line={says} /></span>
       <!-- Few enough to take in at a glance: one with words in the side, only signs in a search. -->
-      {#each known.slice(0, 2) as it, i (it.id)}<span class="know">{#if it.faces}<Heads faces={it.faces.slice(0, 2)} />{:else}{#if it.sign}<Sign {...it.sign} tone={it.tone} size="small" />{:else if it.icon}<Icon name={it.icon} size="small" on={it.on} tone={it.tone} />{/if}{#if it.bare !== true && (place === 'side' ? i === 0 : !it.icon && !it.sign)}<Text role="small">{it.label}</Text>{/if}{/if}</span>{/each}
+      {#each known.slice(0, who ? 1 : 2) as it, i (it.id)}<span class="know">{#if it.faces}<Heads faces={it.faces.slice(0, 2)} />{:else}{#if it.sign}<Sign {...it.sign} tone={it.tone} size="small" />{:else if it.icon}<Icon name={it.icon} size="small" on={it.on} tone={it.tone} />{/if}{#if it.bare !== true && (place === 'side' ? i === 0 : !it.icon && !it.sign)}<Text role="small">{it.label}</Text>{/if}{/if}</span>{/each}
+      {#if who}<span class="know held">{@render heads(shown[who]!)}</span>{/if}
       {#if picked}<span class="know"><Icon name="checkCircle" size="small" /></span>{/if}
     </span></Surface>
+    {#if who}<div class="who" bind:this={spots[who]}><Surface material="none" shape="round" size="small" nest="tight" fit label={shown[who]!.label} hint={shown[who]!.label} tells={{ opens: 'menu', open: doors[who].open }} onclick={() => show(who)}>{@render heads(shown[who]!)}</Surface></div>{/if}
   </div>
 {:else}
 <div class="card" class:small={size === 'small' && place === 'page'} class:spans class:large class:alone={size === 'alone'}>
@@ -280,7 +287,11 @@
   .row { --outer-height: calc(var(--height-row) - var(--space-nest)); flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-nest); }
   .about { flex: 1; min-width: 0; margin-inline-start: var(--space-tight); }
   .know { display: flex; flex: none; align-items: center; gap: var(--space-tight); }
-  .entry { --corner: var(--outer-corner, var(--radius)); pointer-events: auto; border-radius: var(--corner); }
+  /* Only the room they take: they stand over it, so they can be pressed. */
+  .held { --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); visibility: hidden; padding-inline: var(--space-tight); }
+  .who { position: absolute; inset: 0 var(--space-nest) 0 auto; display: grid; align-items: center; pointer-events: none; }
+  .who > :global(*) { pointer-events: auto; }
+  .entry { position: relative; --corner: var(--outer-corner, var(--radius)); pointer-events: auto; border-radius: var(--corner); }
   .picture { --in: var(--space-nest); position: relative; width: max-content; }
   /* No corners, so a badge stands in the middle on top and in the foot, far enough in for its ends to stay clear of the round edge. */
   .picture[data-shape='circle'] { --in: var(--space-gap); --wide: 0px; }

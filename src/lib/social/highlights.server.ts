@@ -92,7 +92,7 @@ export function friendHighlights(viewer: string, signal?: AbortSignal) {
           order by u.id, mine.started_at desc
         ) latest where at < now() - interval '21 days' order by at, username limit 12`),
     ]);
-    const sent = incoming.slice(0, 60).map(({ id, workId, username }) => ({ id, workId, username }));
+    const sent = incoming.slice(0, 60).map(({ id, workId, username, note }) => ({ id, workId, username, note }));
     const ids = new Set([...week.map(row => row.id), ...sent.map(row => row.workId), ...recent.map(row => row.id),
       ...near.map(row => row.id), ...nights.map(row => row.id)]);
     const titles = await workCardsById(viewer, viewer, [...ids]);

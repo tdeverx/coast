@@ -19,8 +19,18 @@ export type ProfileLook = {
 };
 export const firstLook: ProfileLook = { as: 'picture', since: true, friends: true, now: true };
 
+export const shared = ['activity', 'progress', 'ratings', 'insights'] as const;
+export type Shares = Record<typeof shared[number], string[]> & {
+  /** Every kind of media they use shows how far they are. */
+  whole: boolean;
+};
+
 /** The switches and the picture picker belong to the owner. Other people get only what is shown. */
-export type ProfileTop = { username: string; closed: true; since?: string } | {
+export type ProfileTop = {
+  username: string; closed: true; since?: string;
+  /** They already asked to see it, not long ago. */
+  asked?: boolean;
+} | {
   username: string;
   closed: false;
   id: string;
@@ -37,4 +47,6 @@ export type ProfileTop = { username: string; closed: true; since?: string } | {
   canCompare: boolean;
   favourites: ShelfItem[];
   edit?: ProfileLook;
+  /** Only for the owner who looks as a friend does: which kinds of media each part shares. */
+  shares?: Shares;
 };

@@ -27,7 +27,7 @@
     /** Starts picking several, with this one. Only where the cards round it can be picked too. */
     onpick?: () => void;
     /** Gets the whole menu and, for each badge, the part of it that the badge is about, and last what it knows, for a page with buttons of its own. Without anything to do there is no menu. */
-    children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined, screen: undefined, it: Catalogue]>;
+    children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined, screen: undefined, it: Catalogue, /** Asks who to send it to. */ send: (() => void) | undefined]>;
   } = $props();
   // One for a title, however often the row it stands in is read again: what its menu knows and shows stays.
   let last: { key: string; it: Catalogue } | undefined;
@@ -154,7 +154,7 @@
 <!-- Passing it on. -->
 {#snippet share()}
   {#if can.link}<Cell icon="link" label="Create a link" line="No sign-in, and it expires" opens onclick={() => open('link')} /><Divider />{/if}
-  {#if can.recommend}<Cell icon="user" label="Recommend to a friend" opens onclick={() => open('recommend')} />{/if}
+  {#if can.recommend}<Cell icon="user" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
   {#if can.plan}<Cell icon="calendar" label={say.plan} opens onclick={() => open('plan')} />{/if}
 {/snippet}
 {#snippet admin()}
@@ -215,6 +215,6 @@
   {:else}{@render all()}{/if}
 {/snippet}
 
-{#snippet seenBy()}{#if thing.workId}<SeenBy id={thing.workId} {kind} />{/if}{#if can.recommend}<Divider /><Cell icon="user" label="Recommend to a friend" opens onclick={() => open('recommend')} />{/if}{/snippet}
-{@render children(can.use ? menu : undefined, can.use && kind !== 'volume' && thing.workId ? { rating: rated, saved: kept, friends: seenBy, page: far, trophies: far, nearly: far, playing: far, repeat: far, unheard: far } : {}, undefined, undefined, it)}
+{#snippet seenBy()}{#if thing.workId}<SeenBy id={thing.workId} {kind} />{/if}{#if can.recommend}<Divider /><Cell icon="user" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}{/snippet}
+{@render children(can.use ? menu : undefined, can.use && kind !== 'volume' && thing.workId ? { rating: rated, saved: kept, friends: seenBy, page: far, trophies: far, nearly: far, playing: far, repeat: far, unheard: far } : {}, undefined, undefined, it, can.recommend ? () => open('recommend') : undefined)}
 {#if ask}<CatalogueAsk {it} {ask} onclose={() => { ask = undefined; }} />{/if}

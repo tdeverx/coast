@@ -6,23 +6,24 @@ import { PAGE_SIZE } from '#lib/server/queries/pagination.js';
 import { requireVisible } from '#lib/social/privacy.server.js';
 import { neutralRating } from '#lib/social/taste-rating-model.js';
 import { wordPlaces } from '#lib/social/word-place.server.js';
-import { profileFor } from './top.server';
+import { eyesOf, profileFor } from './top.server';
 import type { ProfileRows } from './top';
 
 type Pair = { id: string; part: 'both' | 'apart' | 'fresh' };
 
 /** Sharing a collection admits forthcoming releases. Only friends who share insights can be compared. */
-export function profileRows(viewer: string, username: string, signal?: AbortSignal) {
+export function profileRows(viewer: string, username: string, signal?: AbortSignal, asFriend = false) {
   return withReadCancellation(signal, async (): Promise<ProfileRows> => {
     const { owner } = await profileFor(viewer, username);
     const who = owner.id;
-    await requireVisible(who, viewer, 'details');
+    const eyes = await eyesOf(viewer, who, asFriend);
+    await requireVisible(who, eyes, 'details');
     const db = getDb();
     const upcoming = db.execute<{ id: string; date: string }>(sql`
       with shared as materialized (
         select c from unnest(array['screen','game','music','book','comic']) c
-        where social_visible(${who}, ${viewer}, 'collection', c)
-          and social_visible(${who}, ${viewer}, 'details', c)
+        where social_visible(${who}, ${eyes}, 'collection', c)
+          and social_visible(${who}, ${eyes}, 'details', c)
           and coast_category_enabled(${viewer}, c) and coast_feature_enabled(${who}, 'social')
       )
       select w.id, coalesce(m.release_date, g.release_date, b.release_date, a.release_date)::text as date
@@ -63,7 +64,7 @@ export function profileRows(viewer: string, username: string, signal?: AbortSign
           and (mine.value - ${neutralRating}) * (theirs.value - ${neutralRating}) < 0
         order by abs(mine.value - theirs.value) desc, w.id limit ${PAGE_SIZE}
       )`) : [];
-    const [releases, pairs, best] = await Promise.all([upcoming, compared, bestOf(who, viewer)]);
+    const [releases, pairs, best] = await Promise.all([upcoming, compared, bestOf(who, eyes)]);
     const ids = [...new Set([...releases, ...pairs, ...best].map(row => row.id))];
     const cards = await workCardsById(viewer, viewer, ids);
     const group = (part: Pair['part']) => pairs.flatMap(row => row.part === part ? cards.get(row.id) ?? [] : []);

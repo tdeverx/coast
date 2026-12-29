@@ -153,9 +153,9 @@ export function homeRows(
   }
   const known = new Map(friends.map(person => [person.name, person]));
   const face = (name: string): Face => name === me.name ? me : { name, art: known.get(name)?.art };
-  const sent = highlights.sent.flatMap(({ id, workId, username }) => {
+  const sent = highlights.sent.flatMap(({ id, workId, username, note }) => {
     const item = titles[workId];
-    return item ? [{ id, title: shownOf(item, true), by: { ...face(username), href: profilePath(username), did: 'sent it to you' } }] : [];
+    return item ? [{ id, title: { ...shownOf(item, true), ...(note && { line: `“${note}”` }) }, by: { ...face(username), href: profilePath(username), did: 'sent it to you' } }] : [];
   });
   if (sent.length) rows.push(together('sent', { as: 'events', name: 'Sent to you', items: sent }));
   next();

@@ -1,5 +1,6 @@
 import type { Featured } from 'coastal';
-import type { ProfileRows, ProfileTop } from '#lib/profile/top.js';
+import type { ProfileRows, ProfileTop, Shares } from '#lib/profile/top.js';
+import type { WordCards } from '#lib/social/words.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { Known } from '../hub/friends.svelte';
 import type { Spec } from '../page/sheet';
@@ -8,6 +9,16 @@ import { daySays } from '../planning/moments';
 import { shownOf } from '../titles';
 
 export type OpenProfile = Extract<ProfileTop, { closed: false }>;
+
+const categories: Partial<Record<ShelfItem['kind'], string>> = { album: 'music', artist: 'music', track: 'music', book: 'book', comic: 'comic', game: 'game' };
+/** Which kind of media it is, as sharing names them. */
+const categoryOf = ({ kind }: ShelfItem) => categories[kind] ?? 'screen';
+/** What someone did, as their friends see it. Stars are shared by themselves. */
+export const didSeen = (items: ShelfItem[], shares: Shares) => items.filter(item => shares[item.captionActivity?.kind === 'rating' ? 'ratings' : 'activity'].includes(categoryOf(item)));
+/** What someone said, as their friends see it: comments go with what they do, reviews with their stars. */
+export const saidSeen = (page: WordCards, shares: Shares): WordCards => ({
+  ...page, waiting: {}, words: page.words.filter(({ kind, workId }) => page.titles[workId] && shares[kind === 'review' ? 'ratings' : 'activity'].includes(categoryOf(page.titles[workId]))),
+});
 
 export function featured(one: ProfileTop, friend?: Known, tint?: string, score?: number | null): Featured {
   const mine = !one.closed && one.mine;
