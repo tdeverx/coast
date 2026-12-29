@@ -55,7 +55,7 @@ function groupedServiceTasks(provider: string): ServiceTask[] {
               'trakt.list-delete',
               'history.remove',
             ]
-          : ['seerr.request', 'seerr.manage'],
+          : ['seerr.request', 'seerr.manage', 'seerr.report'],
   };
   const catalogue: ServiceTask = { id: 'catalogue', title: 'User catalogue', description: 'Add missing shared TMDB titles directly referenced by connected accounts. No recommendations or personal tracking changes.', kinds: ['catalogue.user-scan'], scope: 'catalogue', interval: 'catalogueIntervalMinutes', enabled: 'catalogueEnabled' };
   const recommendations:ServiceTask={id:'recommendations',title:'Recommendations',description:'Cache provider suggestions for For You. Metadata only; no personal tracking changes.',kinds:[`${provider}.recommendations`],scope:provider==='trakt'?'tracking':'metadata',interval:'recommendationsIntervalMinutes',enabled:'recommendationsEnabled'};
@@ -162,7 +162,7 @@ export function serviceTasks(provider: string): ServiceTask[] {
     'trakt.collection-cleanup': 'Collection cleanup', 'trakt.collection-review': 'Collection review',
     'trakt.progress': 'Progress delivery', 'trakt.scrobble': 'Playback reports',
     'trakt.list-export': 'List delivery', 'trakt.list-delete': 'List removal',
-    'seerr.request': 'Request delivery', 'seerr.manage': 'Request management',
+    'seerr.request': 'Request delivery', 'seerr.manage': 'Request management', 'seerr.report': 'Report delivery',
   };
   return groupedServiceTasks(provider).flatMap(task => task.kinds.length <= 1 ? [task] : task.kinds.map(kind => ({
     ...task, id: kind, title: titles[kind] ?? task.title, kinds: [kind],

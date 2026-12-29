@@ -15,13 +15,15 @@
   import { useBar } from '../search/bar.svelte';
   import { earlyActs, earlyHero } from './early';
   import { cardAt } from './kept';
+  import { kindAt } from '../places';
+  import { taste as said } from '../taste/taste.svelte';
   import Row from './Row.svelte';
   import { aboutFits, asking, loads, there, topFits, type Fill, type Spec } from './sheet';
   import Top from './Top.svelte';
   let { fill, onname }: { fill: Fill; /** Hears what the page is about, for the name of the tab. */ onname?: (name: string) => void } = $props();
   const may = $derived<Partial<NonNullable<typeof page.data.capabilities>>>(page.data.capabilities ?? {}), can = $derived(canOf(page.data)), me = $derived(page.data.user?.id ?? ''), revision = $derived(contentRevisionKey(page.data, ['tracking']));
   // As plain answers: the session check every minute brings new data that says the same, and nothing is asked for again because of it.
-  const personal = $derived(!!may.personalisation), social = $derived(!!may.social), taste = $derived(fits(page.data));
+  const personal = $derived(can.all && !!may.personalisation), social = $derived(!!may.social), taste = $derived(fits(page.data));
   const known = new Known(() => ({ friends: social, taste, scope: contentRevisionKey(page.data, ['social']) }));
   const socialRevision = $derived(contentRevisionKey(page.data, ['social', 'tracking']));
   $effect(() => known.stop);
@@ -56,8 +58,10 @@
     untrack(() => { for (const key of now) if (!asked.has(key)) { asked.add(key); ask(rows.find((one) => one.key === key)); } });
   });
   const rows = $derived(all.filter((one) => there(one) && (!loads(one) || asked.has(one.key))));
+  /** The same as "Why this one" behind the More button. */
+  const whyOf = ({ id, name }: Featured) => { const { title } = sheet.acts?.(id) ?? {}; if (fitting) said.open?.('why', { id: fitting, name: title?.name ?? name, kind: title?.kind ?? kindAt(page.url.pathname) ?? 'film', href: page.url.pathname }); };
   /** What the card said that someone came by, until Coast has answered. */
-  const card = untrack(() => cardAt(page.url.pathname)), early = $derived(sheet.waits?.stage === 'loading' ? card : undefined), top = $derived(early ? [earlyHero(early, { can })] : sheet.waits ? undefined : score === undefined || score === '' ? sheet.top : sheet.top?.map((one) => topFits(one, score, reason)));
+  const card = untrack(() => cardAt(page.url.pathname)), early = $derived(sheet.waits?.stage === 'loading' ? card : undefined), top = $derived(early ? [earlyHero(early, { can })] : sheet.waits ? undefined : score === undefined || score === '' ? sheet.top : sheet.top?.map((one) => topFits(one, score, reason, can.suggest ? () => whyOf(one) : undefined)));
   const lost = $derived(sheet.waits && sheet.waits.stage !== 'loading' ? sheet.waits : undefined);
 </script>
 

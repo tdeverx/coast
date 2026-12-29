@@ -23,7 +23,9 @@ export const genre = (name: string): Fill => (hands) => {
     if (picked.length) return;
     const lists = visit.items.slice(0, 2).map(({ line }) => (line?.all?.cards ?? []).flatMap(({ title }) => (title.item?.backdrop ? [title.item] : [])));
     if (visit.items.slice(0, 2).some(({ line }) => line && line.filled === undefined)) return;
-    picked = Array.from({ length: TURNS }, (_, i) => lists.flatMap((list) => list[i] ?? [])).flat().slice(0, TURNS);
+    const all = Array.from({ length: TURNS }, (_, i) => lists.flatMap((list) => list[i] ?? [])).flat().slice(0, TURNS);
+    // Another empty list would count as a change, and this would never come to rest.
+    if (all.length) picked = all;
   });
   const some = features(hands, () => picked), waits = $derived(!picked.length && !visit.over && (!visit.planned || visit.items.slice(0, 2).some(({ line }) => line?.filled === undefined)));
   return {

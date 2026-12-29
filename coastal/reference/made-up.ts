@@ -46,7 +46,7 @@ export const trailer = { src: moving, part: { x: 0, y: 44, width: 640, height: 2
 
 /** The titles a hero has: one with a trailer, one with only a picture, and one with neither. */
 export const featured: Featured[] = [
-  { id: saltglass.id, name: saltglass.name, art: saltglass.wide, facts: ['Movie', '2026', '1 h 54'], story: 'A lamp keeper finds the sea has kept a copy of every light she ever lit.', note: 'On your watchlist', trailer },
+  { id: saltglass.id, name: saltglass.name, art: saltglass.wide, facts: [{ label: 'Movie', href: '#movies' }, '2026', '1 h 54', { label: 'Mystery', href: '#mystery' }], story: 'A lamp keeper finds the sea has kept a copy of every light she ever lit.', note: 'On your watchlist', trailer },
   { id: ferry.id, name: ferry.name, art: ferry.wide, facts: ['Movie', '2025'], story: 'The last boat of the season leaves with one passenger too many.' },
   { id: 'without', name: 'The Lighthouse Keeper’s Almanac of Lost Ships', tint: 'var(--info)', facts: ['Show'] },
 ];

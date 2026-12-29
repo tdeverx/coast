@@ -6,6 +6,7 @@
   import { profilePath } from '#lib/profile/url.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { Known } from '../card/known.svelte';
+  import { canOf } from '../card/menu/can';
   import Title from '../card/Title.svelte';
   import { clock } from '../when';
   import { type One } from '../for-you/cards';
@@ -80,7 +81,7 @@
 {:else if one.as === 'guide'}{@const { on } = one}
   <Section title={one.name} onnear={near}><Guide channels={one.days} start={one.start} says={clock}>{#snippet children(slot, picture)}{@const item = on.get(slot.id)}{#if item}<Title title={shownOf(item, true)} wide still {picture} {known} />{/if}{/snippet}</Guide></Section>
 {:else if one.as === 'across'}{@const { item } = one}
-  <Hero place="across" titles={[heroOf(item)]} onopen={() => open(`/media/${item.id}`)}>{#snippet actions()}<Top acts={{ title: shownOf(item), main: [{ icon: 'info', label: 'Learn more', onclick: () => open(`/media/${item.id}`) }] }} />{/snippet}</Hero>
+  <Hero place="across" titles={[heroOf(item, {}, canOf(page.data).all)]} onopen={() => open(`/media/${item.id}`)}>{#snippet actions()}<Top acts={{ title: shownOf(item), main: [{ icon: 'info', label: 'Learn more', onclick: () => open(`/media/${item.id}`) }] }} />{/snippet}</Hero>
 {:else if one.as === 'list'}{@const { list, shown, mark, onfilled: hears, waits } = one}
   {#snippet marked(drawn: import('svelte').Snippet, item: import('#lib/ui/shelves/types.js').ShelfItem, before: import('#lib/ui/shelves/types.js').ShelfItem | undefined)}{@const now = mark!(item)}{#if now && (!before || mark!(before) !== now)}<Rank place={now} art={shownOf(item).wide || shownOf(item).tall}>{@render drawn()}</Rank>{:else}{@render drawn()}{/if}{/snippet}
   <ListOf {list} {known} quiet={!waits} as={shown} one={mark && marked} onnear={near} onfilled={(is, items) => { onfilled?.(is); if (is) hears?.(items); }} />

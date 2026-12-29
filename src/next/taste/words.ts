@@ -13,7 +13,9 @@ export const goneSays = (gone: number) => (gone ? `${many(gone, 'other suggestio
 /** by hand: as many reasons on either side as someone reads */
 const FEW = 4;
 export const sidesOf = (reasons: readonly Reason[]) => ({ good: reasons.filter(({ good }) => good).slice(0, FEW), bad: reasons.filter(({ good }) => !good).slice(0, FEW) });
-/** by hand: a few of each to begin with, as the page has all of them */
+/** by hand: a few of each to begin with, as all of them stand further down */
 const EACH = 3;
+/** One of the groups by its place in an address, like `studios`. */
+export const groupOf = ({ groups }: Pick<TasteAnswer, 'groups'>, id: string) => groups.find(({ name }) => name.toLowerCase() === id);
 /** What someone hasn't said anything about yet, a few of each group. */
 export const openOf = ({ groups }: TasteAnswer, said: (trait: TasteChoice['trait']) => unknown) => groups.flatMap(({ all }) => all.filter(({ trait }) => !said(trait)).slice(0, EACH)).slice(0, 2 * EACH);

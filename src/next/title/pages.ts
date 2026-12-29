@@ -1,5 +1,6 @@
 // What the page of a film or a series makes of what Coast says about it. Nothing is asked from here, and nothing is a look.
 import type { CastMember, CatalogueFacts } from '#lib/providers/contracts.js';
+import type { MakerKind } from '#lib/media/makers.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { factsOf } from '../titles';
 import { long } from '../card/badges';
@@ -12,6 +13,8 @@ export type Detail = {
   /** The collections it is in, each with all of its titles in order. */
   collections?: { id: string; title: string; items: MediaView[] }[];
   cast?: CastMember[]; credits?: NonNullable<CatalogueFacts['credits']>;
+  /** The network of a show or the studio of a movie, the first that is named. */
+  maker?: { kind: MakerKind; name: string };
   /** Which copies of it there are for you. */
   availability?: { width?: number | null }[];
 };

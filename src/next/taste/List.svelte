@@ -7,8 +7,9 @@
   import { api } from '#lib/ui/client.js';
   import { nameOf, shownOf } from '../titles';
   import Line from './Line.svelte';
-  import { answers, taste } from './taste.svelte';
+  import { answers, signOf, taste } from './taste.svelte';
   import { doubtSays, openOf } from './words';
+  let { onopen }: { /** All of one group, on a page of its own. */ onopen: (group: string) => void } = $props();
   onMount(() => void taste.again());
   let query = $state(''), found = $state.raw<TasteChoice[]>();
   /** by hand: how long someone stops typing before it is looked up, in milliseconds */
@@ -41,9 +42,10 @@
       </Cells>
     {/each}
     {#each parts as { value, label, lines } (value)}<Cells title={label}>{#each lines as one (one.trait)}<Line {one} />{/each}</Cells>{/each}
-    <Cells title={open.length ? 'Say something about' : undefined} label={open.length ? undefined : 'More'} message="Only you see this. It is never on your profile.">
-      {#each open as one (one.trait)}<Line {one} />{/each}
-      <Cell icon="grid" label="See everything" opens onclick={() => void goto('/for-you?view=taste')} />
+    {#if open.length}<Cells title="Say something about">{#each open as one (one.trait)}<Line {one} />{/each}</Cells>{/if}
+    <Cells title={all.groups.length ? 'Everything' : undefined} label="Everything" message="Only you see this. It is never on your profile.">
+      {#each all.groups as { name, all: lines } (name)}<Cell icon={signOf(lines[0]!.trait)} label={name} value={String(lines.length)} opens onclick={() => onopen(name.toLowerCase())} />
+      {:else}<Cell icon="info" label="Nothing to pick from yet" />{/each}
     </Cells>
     {#if not.length}<Cells title="Not interested">{#each not as item (item.id)}
       {#snippet menu()}<Cell icon="undo" label="Suggest it again" onclick={() => void taste.allow(item.id)} /><Cell icon="info" label="Its page" onclick={() => void goto(shownOf(item).href)} />{/snippet}

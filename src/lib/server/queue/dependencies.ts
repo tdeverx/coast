@@ -20,6 +20,7 @@ export function dependencyScopeSql(action: string) {
         and p.user_id=${action}.user_id and p.connection_id=${action}.connection_id),'*')
     when ${action}.kind in ('trakt.list-export','trakt.list-delete') then coalesce('list:'||lower(${action}.payload->>'listId'),'*')
     when ${action}.kind in ('seerr.request','seerr.manage') then coalesce('request:'||(${action}.payload->>'requestId'),'*')
+    when ${action}.kind='seerr.report' then coalesce('report:'||(${action}.payload->>'reportId'),'*')
     when ${action}.kind='trakt.checkin' then coalesce('checkin:'||lower(${action}.payload->>'checkinId'),'*')
     else '*' end`;
 }

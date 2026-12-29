@@ -5,7 +5,7 @@ import type { HomeParts } from '#lib/features.js';
 export type Can = {
   /** Anything at all. Without it a card only opens: signed out, or on a profile that is only looked at. */
   use: boolean;
-  /** Everything an account of its own has, such as saying it was seen. A profile that only gets what its home allows has playing, asking and the four after this, each as its home says. */
+  /** Everything an account of its own has, such as saying it was seen. A profile that only gets what its home allows has playing, asking, the four after this and `suggest`, each as its home says. */
   all: boolean;
   /** Keep it for later, and like it. */
   keep: boolean;
@@ -24,6 +24,8 @@ export type Can = {
   parties: boolean;
   /** Ask for a title. Whether this one can be asked for, and how many more this week, comes with the title. */
   request: boolean;
+  /** Say that something is wrong with it. A profile in someone's home tells whoever runs that. */
+  report: boolean;
   /** Links that play without signing in. */
   links: boolean;
   /** Coast suggests things to them, so they can say what they want less of. */
@@ -49,6 +51,6 @@ export function canOf({ user, capabilities, experiments, experimentalParties, pl
   const plan = use && !!experiments?.planning, all = use && !user?.access?.libraryOnly, part = (which: keyof HomeParts) => all || use && !!homeParts?.[which];
   return {
     use, all, keep: part('later'), rate: part('ratings'), lists: part('lists'), trailers: part('trailers'), play: on('playback'), subtitles: on('playback') && !user?.access?.libraryOnly, checkIn: on('presence'), social: on('social'),
-    plan, parties: plan && !!experimentalParties, request: on('requests'), links: use && !!playbackSharing, suggest: all && capabilities?.personalisation === true, admin: use && user?.role === 'admin',
+    plan, parties: plan && !!experimentalParties, request: on('requests'), report: all, links: use && !!playbackSharing, suggest: part('taste') && capabilities?.personalisation === true, admin: use && user?.role === 'admin',
   };
 }

@@ -23,7 +23,7 @@ import { under } from '../page/under';
 import { cardOf, picturedAs, picturesOf } from '../pictures';
 import { plays } from '../plays.svelte';
 import { reads } from '../reading/sheet.svelte';
-import { factsOf, heroOf, nameOf, shownOf } from '../titles';
+import { factsOf, genreHref, heroOf, nameOf, shownOf } from '../titles';
 import { detailsOf, peopleOf, reviewsOf, scoresOf } from './about';
 import { setEnds, showEnds } from './ends';
 import { friendsOf } from './friends';
@@ -146,8 +146,10 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   const pictures = gallery(hands, () => (wide ? item?.id : undefined), () => chosen, choose, { ask: roll, get clips() { return { all: videos, onpick: (which: string) => { measure(which); choose(which); }, onlook: measure }; } }), picture = $derived(pictures.of(chosen));
   const plain = $derived.by((): Featured | undefined => {
     if (!item) return undefined;
-    const one = heroOf(item), [kind, year, ...rest] = one.facts ?? [], count = seasons.filter(({ seasonNumber }) => seasonNumber > 0).length;
-    return count ? { ...one, facts: [kind, year, `${count} season${count > 1 ? 's' : ''}`, ...rest].filter((fact): fact is string => !!fact) } : one;
+    const one = heroOf(item, {}, wide), [kind, year, ...rest] = one.facts ?? [], by = detail?.maker, maker = by && (wide ? { label: by.name, href: makerHref(by.kind, by.name) } : by.name), count = seasons.filter(({ seasonNumber }) => seasonNumber > 0).length;
+    // Who made it stands with its genres, after what is only said.
+    const told = rest.length - (item.genres?.length ?? 0);
+    return { ...one, facts: [kind, year, count ? `${count} season${count > 1 ? 's' : ''}` : undefined, ...rest.slice(0, told), maker, ...rest.slice(told)].flatMap((fact) => fact || []) };
   });
   const lead = $derived.by((): Featured | undefined => {
     if (!plain || !detail || !item) return undefined;
@@ -180,7 +182,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   const details = $derived.by((): Line[] => {
     if (!detail || !item || !known) return [];
     const [genre] = item.genres ?? [], to: Record<string, (name: string) => string> = { Network: (name) => makerHref('networks', name), Studio: (name) => makerHref('studios', name) };
-    return [...detailsOf(visits ? { ...detail, availability: [] } : detail, tmdb).map(({ value, ...one }) => ({ ...one, value, href: wide ? to[one.label]?.(value.split(', ')[0]!) : undefined })), ...(genre && !visits ? [{ icon: 'layers' as const, label: 'Genre', value: genre, href: wide ? `/genres/${encodeURIComponent(genre)}` : undefined }] : [])];
+    return [...detailsOf(visits ? { ...detail, availability: [] } : detail, tmdb).map(({ value, ...one }) => ({ ...one, value, href: wide ? to[one.label]?.(value.split(', ')[0]!) : undefined })), ...(genre && !visits ? [{ icon: 'layers' as const, label: 'Genre', value: genre, href: wide ? genreHref(genre) : undefined }] : [])];
   });
   const people = $derived(detail ? peopleOf(detail, tmdb?.crew) : []), story = $derived(episode ? episode.overview : plain?.story);
   const same = sameStory(hands, () => (!wide || item?.kind === 'collection' ? undefined : item));

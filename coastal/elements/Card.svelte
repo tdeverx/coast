@@ -78,7 +78,7 @@
     slim?: boolean;
     /** The one thing to do with it right here, in the middle. A finger finds it in the menu. */
     action?: { icon: IconName; label: string; onclick: () => void };
-    /** `Cell`s, behind a button in the corner, a right click or a long press. */
+    /** `Cell`s, behind a button in the corner, a right click or a long press. Without `href`, `onclick` and `action` a press on the card opens it too. */
     menu?: Snippet;
     /** On a page or in a row of cards, in a line of the side, or in what a search found. It keeps its shape and what it knows. */
     place?: 'page' | 'side' | 'search';
@@ -105,8 +105,10 @@
   const large = $derived(size === 'large' && place === 'page'), spans = $derived(large && across), caption = $derived(large ? 'inside' : named);
   const live = $derived(!!href || !!onclick || !!action || !!menu);
   const whole = useWhole(() => live, undefined, () => kept), answer = useAnswer(() => live, () => false);
-  let more = $state<HTMLElement>();
-  const opener = useOpener(() => ({ label: name, menu, element: more?.querySelector('button') ?? undefined }));
+  let more = $state<HTMLElement>(), body = $state<HTMLElement>();
+  /** With a menu and nothing else to do, a press on it anywhere opens that. */
+  const presses = $derived(!!menu && !href && !onclick && !action);
+  const opener = useOpener(() => ({ label: name, menu, element: more?.querySelector('button') ?? body }));
 
   // Each corner opens what is behind its badge.
   const spots = $state<Partial<Record<Corner, HTMLElement>>>({});
@@ -231,7 +233,8 @@
   <div class="picture" class:out class:spans data-shape={shape} {@attach spans && nest && measureNest} {@attach round && follow('--wide', () => wide || undefined, 'push')} {@attach whole} {@attach attend} {@attach watch} {@attach onrest && waitsFor}>
     <Look {shape} {large} across={spans} beside={spans && !!nest && !above} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} clears={!!action && !does && !slim} onroom={(px) => { room = px; }}>{#if drawn}{@render drawn()}{:else}<Media {art} {name} {shape} {icon} across={spans} large={size === 'alone'} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{/if}{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
     {#if href}<a class="open" data-hit data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
-    {:else if onclick}<button class="open" data-hit type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
+    {:else if onclick}<button class="open" data-hit type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>
+    {:else if presses}<button class="open" data-hit type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint bind:this={body} {@attach answer.watch} aria-label={says} aria-haspopup="menu" aria-expanded={opener.open} onclick={() => opener.toggle()}></button>{/if}
     {#if near || at}
       <div class="top" class:quiets class:both={!!shown['top-left'] && !!shown['top-right']} {@attach quietly} {@attach fits('top', [shown['top-left'], shown['top-right']])}>
         <div class="corner" class:aside={round} bind:this={spots['top-left']} {@attach round && share('--aside', () => here && !!menu && !slim, 'carry')} {@attach round && !!shown['top-left'] && reach}>{@render corner('top-left')}</div>

@@ -27,7 +27,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `corners` | `Corners` | `{}` | Which of those stand where. This is what a person sets, once for all cards of a kind. |
 | `slim` | `boolean` | `false` | It is as narrow as one button now, like a closed `Strip`: nothing comes up in its middle or beside its badge. A right click and a long press still open its menu. |
 | `action` | `{ icon: IconName; label: string; onclick: () => void }` |  | The one thing to do with it right here, in the middle. A finger finds it in the menu. |
-| `menu` | `Snippet` |  | `Cell`s, behind a button in the corner, a right click or a long press. |
+| `menu` | `Snippet` |  | `Cell`s, behind a button in the corner, a right click or a long press. Without `href`, `onclick` and `action` a press on the card opens it too. |
 | `place` | `'page' \| 'side' \| 'search'` | `'page'` | On a page or in a row of cards, in a line of the side, or in what a search found. It keeps its shape and what it knows. |
 | `kind` | `string` |  | What it is, like Movie. A search finds all sorts, so there it says so. |
 | `picked` | `boolean` |  | Whether it is one of those picked. Leave it out while nothing is being picked. |
@@ -55,6 +55,7 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 
 - Under a pointer or the keyboard the card lifts, gets a sheet of glass over it, and `action`, as the large button, and the button for `menu` come into focus. They are glass, so they are only made then.
 - A finger opens the card with a tap and the same `menu` with a long press. Put the `action` in the menu too, or a finger cannot reach it.
+- A card that leads nowhere and has only a `menu` opens that on a press or a tap anywhere on it, for something to be answered about and not opened, like a genre.
 - While a menu of it is open, from its button, a badge or a right click, the card stays as it was: lifted, with its glass and its buttons.
 - `caption` is for a picture that does not say its own name, like a still or an album. A poster does.
 
