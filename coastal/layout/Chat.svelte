@@ -92,11 +92,21 @@
   $effect(() => { if (hands && (!hands.there || !plays)) { grown = false; hands.keys = false; } });
   // In the middle, or on a phone, it stands over the subtitles.
   $effect(() => { if (hands) hands.talks = (open || feed.rows.length > 0) && (place === 'middle' || screen.narrow); });
+  // What chooses in the bar and its panel are one thing: they go once a mouse has left both, unless it is in a menu of theirs or still holds something.
+  let strayed = $state(false), down = false;
+  $effect(() => {
+    if (!strayed || !opened?.choices) return;
+    const timer = setInterval(() => { if (hands && !down && !hands.holds && !document.querySelector('[role=menu]')) hands.page = undefined; }, waits.leaves);
+    return () => clearInterval(timer);
+  });
   const pressing: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
     node.addEventListener('focusin', ({ target }) => { const to = hands, is = (target as Element).matches(':focus-visible'); if (to && plays) queueMicrotask(() => { to.keys = is; }); }, { signal });
     node.addEventListener('focusout', () => { const to = hands; if (to) queueMicrotask(() => { to.keys = false; }); }, { signal });
-    return () => stop.abort();
+    node.addEventListener('pointerdown', () => { down = true; }, { signal, capture: true });
+    for (const name of ['pointerup', 'pointercancel']) window.addEventListener(name, () => { down = false; }, { signal, capture: true });
+    const off = pointed(node, (is) => { strayed = !is; });
+    return () => { stop.abort(); off(); };
   };
   /** Pressed with the keyboard, that stays in it: what was pressed is gone once all of it is there. */
   async function grow() {

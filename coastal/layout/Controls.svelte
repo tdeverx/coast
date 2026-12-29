@@ -78,6 +78,12 @@
     const half = control + gap, ends = Math.max(0, Math.min(half, clear(Number(flips)))), line = 2 * half - ends;
     return { ends, line, room: Math.max(0, line - clear(pages.length)) };
   });
+  /** What chooses comes out of its button the same way, to both sides of it. */
+  const splits = $derived.by(() => {
+    const { control, icon, nest } = sizes, clear = (signs: number) => signs * (icon + between) + (icon - control) / 2 + between - nest;
+    const half = Math.max(0, (pickers - control) / 2), ends = Math.max(0, Math.min(half, clear(Number(player.volume !== undefined) + Number(flips)))), line = 2 * half - ends;
+    return { ends, line, room: screen.narrow ? 0 : Math.max(0, line - clear(0)) };
+  });
   const room: Attachment<HTMLElement> = (node) => resized(() => {
     const style = getComputedStyle(node), size = (name: string) => parseFloat(style.getPropertyValue(name));
     sizes = { width: node.offsetWidth, control: size('--size-control'), icon: size('--size-icon'), gap: size('--space-gap'), nest: size('--space-nest') };
@@ -112,11 +118,13 @@
   const go = (by: number) => player.onseek(Math.min(playing.length, Math.max(0, playing.at + by)));
   /** A page that closes gives the keyboard back to its button. */
   function turn(id: string, { currentTarget }: MouseEvent) { const button = currentTarget as HTMLElement, box = button.getBoundingClientRect(); hands.spot = box.left + box.width / 2 - (button.closest('.all')?.getBoundingClientRect().left ?? 0) + sizes.nest; hands.page = hands.page === id ? undefined : id; void tick().then(() => button.isConnected && button.matches(':focus-visible') && button.focus()); }
-  /** What chooses goes from the end of its button towards the line, with room round it as glass has. */
+  /** The panel stands over the middle of it. */
   const spots: Attachment<HTMLElement> = (node) => resized(() => {
     pickers = node.offsetWidth;
     const all = node.closest('.all'), many = node.closest('.many');
-    if (all && many) hands.spot = many.getBoundingClientRect().right - all.getBoundingClientRect().left + sizes.nest - (sizes.control - sizes.icon) / 2 - pickers / 2;
+    if (!all || !many) return;
+    const box = many.getBoundingClientRect();
+    hands.spot = untrack(() => box.left + box.width / 2 - all.getBoundingClientRect().left + sizes.nest + (screen.narrow ? 0 : (splits.ends - splits.line) / 2));
   }, node);
   /** The one that is on, pressed again, sends the panel away. */
   const again = ({ clientX }: PointerEvent) => {
@@ -150,16 +158,16 @@
         {#if over.what}<Jump round shown={over.out} off={loud} gone={over.joined}><Button bare icon="skip" label={over.what.label} tinted onclick={() => pass(player, over.what!)} /></Jump>{/if}
       </div>
     </div>
-    <div class="some" {@attach follow('--room', () => (loud ? spread.room : 0), 'push')}>
-      {#each pages as { id, icon, label, menu, onclick, pressed, disabled, choices, choice, onchoose }, i (id)}{#if choices?.length}<div class="many" inert={loud} {@attach share('--picks', () => picks, 'push')} {@attach follow('--pickers', () => pickers || undefined, 'push', 'px')} {@attach focus(() => !loud || i < pages.length - 2, 'push')}>
+    <div class="some" {@attach follow('--room', () => (loud ? spread.room : picks ? splits.room : 0), 'push')}>
+      {#each pages as { id, icon, label, menu, onclick, pressed, disabled, choices, choice, onchoose }, i (id)}{#if choices?.length}<div class="many" inert={loud} {@attach share('--picks', () => makes, 'push')} {@attach follow('--pickers', () => pickers || undefined, 'push', 'px')} {@attach follow('--aside', () => (screen.narrow ? 0 : splits.ends - splits.line), 'push')} {@attach focus(() => !loud || i < pages.length - 2, 'push')}>
         <div class="opens" inert={picks} {@attach focus(() => !picks, 'push')}><Button bare material="none" {icon} {label} {disabled} open={picks} onclick={(event) => turn(id, event)} /></div>
-        {#if choosing.what}<div class="picks" inert={!picks} onpointerdowncapture={again} {@attach spots} {@attach focus(() => picks, 'push', { gone: choosing.joined })}><Segmented {label} bare options={choices} bind:value={() => choice ?? '', (to) => onchoose?.(to)} /></div>{/if}
+        {#if choosing.what}<div class="picks" inert={!picks} onpointerdowncapture={again} {@attach spots} {@attach focus(() => picks, 'push', { gone: choosing.joined })}><Segmented {label} bare out={picks} options={choices} bind:value={() => choice ?? '', (to) => onchoose?.(to)} /></div>{/if}
       </div>{:else}<span class="by" inert={loud} {@attach focus(() => !loud || i < pages.length - 2, 'push')}>{#if menu}<Button bare material="none" {icon} {label} {menu} {pressed} {disabled} />{:else if onclick}<Button bare material="none" {icon} {label} {pressed} {disabled} {onclick} />{:else}<Button bare material="none" {icon} {label} pressed={hands.page === id} onclick={(event) => turn(id, event)} />{/if}</span>{/if}{/each}
-      {#if player.volume !== undefined}<div class="volume" {@attach follow('--left', () => spread.line, 'push')} {@attach follow('--right', () => spread.ends, 'push')} {@attach around} {@attach share('--loud', () => loud, 'push')}>
-        <div class="mute"><Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label="Volume" open={loud} onclick={() => { left = false; sound.set(true); }} /></div>
+      {#if player.volume !== undefined}<div class="volume" inert={picks && !screen.narrow} {@attach follow('--left', () => spread.line, 'push')} {@attach follow('--right', () => spread.ends, 'push')} {@attach around} {@attach share('--loud', () => loud, 'push')}>
+        <div class="mute" {@attach focus(() => !picks || screen.narrow, 'push')}><Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label="Volume" open={loud} onclick={() => { left = false; sound.set(true); }} /></div>
         {#if sound.what}<div class="loud" inert={!loud} {@attach focus(() => loud, 'push', { gone: sound.joined })}><Surface material="glass" shape="round"><div class="level"><Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label={player.muted ? 'Sound on' : 'Mute'} onclick={() => player.onmute?.()} /><Slider label="Volume" bind:value={() => (player.muted ? 0 : player.volume!), (to) => player.onvolume?.(to)} says={(to) => `${Math.round(to)} percent`} /></div></Surface></div>{/if}
       </div>{/if}
-      {#if hands.full !== undefined}<Jump shown={flips} off={loud}><Button bare material="none" icon="fullscreen" label={hands.full ? 'Leave full screen' : 'Full screen'} pressed={hands.full} onclick={hands.flip} /></Jump>{/if}
+      {#if hands.full !== undefined}<Jump shown={flips} off={loud || (picks && !screen.narrow)}><Button bare material="none" icon="fullscreen" label={hands.full ? 'Leave full screen' : 'Full screen'} pressed={hands.full} onclick={hands.flip} /></Jump>{/if}
     </div>
     {#if social || leaves}<span class="hole ends" data-more={Number(social) * 2 + Number(leaves)}></span>{/if}
   </div>
@@ -207,12 +215,15 @@
   .loud { position: absolute; inset: 0 calc(-1 * var(--out) * var(--right)) 0 calc(-1 * var(--out) * var(--left)); pointer-events: auto; opacity: 0; visibility: hidden; }
   /* The button for the sound is a circle in the round end of the glass, as close to its edge all round. The line takes the rest. */
   .level { display: flex; align-items: center; flex: 1; min-width: 0; margin-inline-start: calc(-1 * var(--space-gap)); }
-  /* As wide as its button, and then as what comes out of that. */
-  .many { --picks: 0; --pickers: 0px; --out: max(0, var(--picks)); position: relative; flex: none; height: var(--size-control); width: calc(var(--size-control) + var(--out) * (var(--pickers) - var(--size-control))); margin-inline: calc(var(--sign) + var(--out) * (var(--between) / 2 - var(--sign))); }
-  .opens, .picks { position: absolute; inset: 0 0 auto auto; opacity: 0; visibility: hidden; }
+  /* As wide as its button. What comes out of that lies over what stands beside it, and on a narrow screen the row makes room for it. */
+  .many { --picks: 0; --pickers: 0px; --aside: 0px; --out: max(0, var(--picks)); position: relative; flex: none; height: var(--size-control); width: calc(var(--size-control) + var(--out) * (var(--pickers) - var(--size-control))); margin-inline: calc(var(--sign) + var(--out) * (var(--between) / 2 - var(--sign))); }
+  .picks { left: calc((100% + var(--aside) - var(--pickers)) / 2); }
+  .opens { left: calc((100% - var(--size-control)) / 2); }
+  .opens, .picks { position: absolute; top: 0; opacity: 0; visibility: hidden; }
   /* While it is out nothing else in the row takes a press, so one that misses its line never lands on what lies under the glass. */
   /* What lies right under the glass goes out of sight meanwhile, or it would show through the line. */
   .by { display: flex; opacity: 0; visibility: hidden; }
+  .mute { opacity: 0; visibility: hidden; }
   /* What it lacks at the side of the line it takes from there. */
   .some { --room: 0px; margin-inline-start: var(--room); }
 </style>
