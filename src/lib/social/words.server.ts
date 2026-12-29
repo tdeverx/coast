@@ -4,13 +4,13 @@ import { workCardsById } from '#lib/collection/query.server.js';
 import { getDb } from '#lib/server/db/index.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
 import { requireFeature } from '#lib/server/features.js';
-import { PAGE_SIZE, pageNumberSchema } from '#lib/server/queries/pagination.js';
+import { PAGE_SIZE, pageNumberSchema, requestedPageInterval } from '#lib/server/queries/pagination.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { conversationTitle, visibleLines, wordAccess } from './word-access.server';
 import { currentPlace, type WordTitle } from './word-place.server';
 import type { Conversation, WordCards, WordPage, WordPlace } from './words';
 
-type Read = { where: SQL; page: number; title?: WordTitle; preview?: boolean; replies?: boolean };
+type Read = { where: SQL; page: number; limit: number; title?: WordTitle; preview?: boolean; replies?: boolean };
 const speaker = (viewer: string) => sql`jsonb_build_object(
   'username', u.username, 'avatar', u.settings->'profile'->>'avatar', 'mine', u.id = ${viewer})`;
 
@@ -56,7 +56,7 @@ function selection(viewer: string, read: Read) {
     select a.* from lines a
     ${part(sql`a`, sql`a.work_id`)}
     order by ${placeOrder}, a.line_id <> a.id, a.sent, a.line_id
-    limit ${PAGE_SIZE + 1} offset ${(read.page - 1) * PAGE_SIZE}`;
+    limit ${read.limit + 1} offset ${(read.page - 1) * PAGE_SIZE}`;
 }
 
 const placeOrder = sql`(a.place_id is null and a.finished), coalesce(episode.season_number, 0),
@@ -103,27 +103,29 @@ async function readWords(viewer: string, read: Read): Promise<Answer> {
         select work_id, count(*)::int as hidden from allowed
         where kind = 'comment' and not reached group by work_id
       ) waiting), '{}') as waiting,
-      (select count(*) > ${PAGE_SIZE} from ${title ? sql`selected` : sql`scoped`}) as more,
+      (select count(*) > ${read.limit} from ${title ? sql`selected` : sql`scoped`}) as more,
       info.* from (${title ? here(viewer, title) : sql`select null as here, null as stars`}) info`);
   return result as Answer;
 }
 
 export async function conversation(viewer: string, id: string, options: {
-  view: 'title' | 'comments' | 'review'; reviewId?: string; page?: number;
+  view: 'title' | 'comments' | 'review'; reviewId?: string; page?: number; firstPage?: number;
 }, signal?: AbortSignal): Promise<Conversation> {
   return withReadCancellation(signal, async () => {
     await requireFeature(viewer, 'social');
     const title = await conversationTitle(getDb(), viewer, id);
-    const page = v.parse(pageNumberSchema, options.page ?? 1);
+    const last = options.page ?? 1;
+    const page = requestedPageInterval(last, options.firstPage)?.firstPage ?? last;
+    const limit = (last - page + 1) * PAGE_SIZE;
     const preview = options.view === 'title';
     const filter = preview ? sql`true` : options.view === 'comments' ? sql`w.kind = 'comment'`
       : sql`w.kind = 'review' and w.id = ${v.parse(v.pipe(v.string(), v.uuid()), options.reviewId)}`;
     const answer = await readWords(viewer, {
-      where: sql`w.work_id = ${title.id} and ${filter}`, page, preview, replies: !preview,
+      where: sql`w.work_id = ${title.id} and ${filter}`, page, limit, preview, replies: !preview,
       title: { workId: title.id, kind: title.kind },
     });
     if (options.view === 'review' && page === 1 && !answer.words.length) throw new AppError(404, 'This review is unavailable.');
-    return { ...answer, workId: title.id, words: preview ? answer.words : answer.words.slice(0, PAGE_SIZE) };
+    return { ...answer, workId: title.id, words: preview ? answer.words : answer.words.slice(0, limit) };
   });
 }
 
@@ -136,7 +138,7 @@ export async function wordCards(viewer: string, options: { ownerId?: string; pag
       select case when user_a = ${viewer} then user_b else user_a end from friendships
       where state = 'accepted' and ${viewer}::uuid in (user_a, user_b))`;
     const { words, waiting, more } = await readWords(viewer, {
-      where: sql`(${where}) and (w.kind = 'review' or w.body is not null)`, page,
+      where: sql`(${where}) and (w.kind = 'review' or w.body is not null)`, page, limit: PAGE_SIZE,
     });
     const ids = [...new Set([...words.map(word => word.workId), ...Object.keys(waiting)])];
     const titles = await workCardsById(viewer, viewer, ids);

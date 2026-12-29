@@ -7,8 +7,8 @@ const id = v.pipe(v.string(), v.uuid());
 const page = v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(100000)));
 const reading = v.variant('view', [
   v.strictObject({ view: v.literal('title'), workId: id }),
-  v.strictObject({ view: v.literal('comments'), workId: id, page }),
-  v.strictObject({ view: v.literal('review'), workId: id, reviewId: id, page }),
+  v.strictObject({ view: v.literal('comments'), workId: id, page, firstPage: page }),
+  v.strictObject({ view: v.literal('review'), workId: id, reviewId: id, page, firstPage: page }),
   v.strictObject({ view: v.literal('friends'), page }),
   v.strictObject({ view: v.literal('profile'), ownerId: id, page }),
 ]);

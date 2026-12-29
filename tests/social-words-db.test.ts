@@ -68,7 +68,8 @@ run('only reached words cross the HTTP boundary, including answers, profiles and
   await position(reader, 119);
   const own = await title(author);
   expect(own.words.map(w => w.place.at)).toEqual([19, 120]);
-  for (const path of ['view=title&workId=' + movie, 'view=comments&workId=' + movie, 'view=profile&ownerId=' + author, 'view=friends']) {
+  for (const path of ['view=title&workId=' + movie, 'view=comments&workId=' + movie,
+    'view=comments&firstPage=1&page=3&workId=' + movie, 'view=profile&ownerId=' + author, 'view=friends']) {
     const response = await get(path);
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toContain('no-store');
@@ -80,6 +81,8 @@ run('only reached words cross the HTTP boundary, including answers, profiles and
     expect(result.waiting).toEqual({ [movie]: 1 });
   }
   expect((await get('view=comments&workId=' + movie + '&ahead=true')).status).toBe(400);
+  expect((await get('view=comments&workId=' + movie + '&firstPage=1&page=4')).status).toBe(400);
+  expect((await get('view=comments&workId=' + movie + '&firstPage=3&page=2')).status).toBe(400);
   expect((await get('view=comments&workId=' + movie, null)).ok).toBe(false);
   await expect(comment(reader, 'Jump ahead', future.id)).rejects.toThrow('unavailable');
   await expect(feel(reader, future.id, '😂')).rejects.toThrow('unavailable');
@@ -290,6 +293,28 @@ run('cascading account or title cleanup also removes reactions to answers withou
   expect(await db`select from social_reactions where target_id = ${reply.id}`).toHaveLength(0);
   expect(await db`select from social_words where id = ${reply.id}`).toHaveLength(0);
   expect(await db`select from tracking_state where user_id = ${reader} and media_id = ${movie} and watched`).toHaveLength(1);
+});
+
+run('refreshing the pages already read preserves their order and drops words that are no longer shared', async () => {
+  const db = getSql();
+  const workId = crypto.randomUUID();
+  await db`insert into media(id, kind, title) values (${workId}, 'movie', 'Long conversation')`;
+  await db`insert into movies(media_id) values (${workId})`;
+  await db`insert into social_words(user_id, work_id, kind, body, created_at)
+    select ${author}, ${workId}, 'comment', concat('Line ', i), now() + i * interval '1 second'
+    from generate_series(1, 182) i`;
+  const read = (page: number, firstPage?: number) => conversation(reader, workId, { view: 'comments', page, firstPage });
+  const first = await read(1), second = await read(2), thirdPage = await read(3);
+  expect(first.words).toHaveLength(60);
+  const refreshed = await read(3, 1);
+  expect(refreshed.more).toBe(true);
+  expect(refreshed.words).toEqual([...first.words, ...second.words, ...thirdPage.words]);
+  const end = await read(4, 3);
+  expect(end.more).toBe(false);
+  expect(end.words.map(word => word.body)).toEqual(Array.from({ length: 62 }, (_, i) => 'Line ' + (i + 121)));
+  await db`update users set settings = '{"social":{"audience":"private"}}' where id = ${author}`;
+  expect(await read(3, 1)).toMatchObject({ words: [], waiting: {}, more: false });
+  await db`update users set settings = '{}' where id = ${author}`;
 });
 
 run('the next page never contributes a visible or waiting card to this one', async () => {
