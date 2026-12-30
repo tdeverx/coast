@@ -1,0 +1,118 @@
+{
+  "epoch": "topics-pages-2026-12-30",
+  "baseline": "9fd46217f4af486b0763729e88e6e472d1cec0bb",
+  "blanketAcceptance": false,
+  "review": [
+    "Use the existing sheets, search items, facts, About lines and answer menus to navigate shared pages. Deliberate topic pages keep even a single match per enabled kind, while automatic feeds keep their minimum. Check old addresses, manual labels and the library switch. The Mac and phone layouts use only existing Coastal components."
+  ],
+  "files": {
+    "src/next/for-you/Own.svelte": {
+      "previous": "eab6e6ef30cc1857241d8197eab66eb00c2c6ed8b87af4c1ef8a606e5eb1b398",
+      "current": "0cfd38999a0523890e2507b47b9c0419bda0a120a850630341cc58d261681406"
+    },
+    "src/next/for-you/asks.ts": {
+      "previous": "532c980047cd4b95268133b8b54565a221777634fd722b2a6d46fc979aced4e5",
+      "current": "87cf44bb258afc1bcf61b96a2da8e6b947ce474e2d16070b609496206bc6567b"
+    },
+    "src/next/for-you/cards.ts": {
+      "previous": "6573e4a23fcbb4946168325bb307c30c3387faf451f6a92d01094b2599615a0a",
+      "current": "cad671d378b6e56c94c91eafc81d292303d79f986c008c0f79c7b25607c657b0"
+    },
+    "src/next/for-you/visit.svelte.ts": {
+      "previous": "68fba1b69e401b5f4b9904f2ca669132f4958bcc59836e02f3d0e755d42e1a78",
+      "current": "c13dcae30a9267adbf4933dfc0a0d9b44c889eff4cebf2e719932ff2cb2a57fa"
+    },
+    "src/next/games/sheet.svelte.ts": {
+      "previous": "251ef3e3d773354dfd1cba2c2a0170bc696897891173a43f45e2a08e0becd795",
+      "current": "7fa50d9f091360f1b068de5fdd479ad34be3b80a6e0887d0a0b4401fdeb3f347"
+    },
+    "src/next/games/words.ts": {
+      "previous": "a858be4f755636f37e6536a5c7fd2bed152595d58db851c28cfcc370885d090c",
+      "current": "bb8f070da3924573c50079141638cc6d014731dcae6d4d0f26ede7f3f4763021"
+    },
+    "src/next/genres/Genre.svelte": {
+      "previous": "a4baf0c8506b9b69d86928eb11c7506e1f1b79b3c1218da8fec6f5230cf5daf4",
+      "current": "a27c3ee6434c4cd327a7ce7a237fb6c831d62a4bd73305959c568304cb787a81"
+    },
+    "src/next/genres/sheet.svelte.ts": {
+      "previous": "f5d30f95fecf5f9cec1abc34eb2288ca32b5e64e368190deea05f4f4160ef0f9",
+      "current": "aa006d22925ba4f9be16db73eee0999b77e07e1bbd0046121686fcdc97e60f66"
+    },
+    "src/next/library/shelf.svelte.ts": {
+      "previous": "73454bd03102b0e6e9be03c90f547ad5c6ac398beee93d28de44642a4776b7c4",
+      "current": "70a2b55e0a493cfd79e08a6a51a6ed94b2812274fd6ddc5ab437846c82f8de62"
+    },
+    "src/next/music/sheet.svelte.ts": {
+      "previous": "b5f46409424aa75dc5cbfac0d03d44c22c87b5484ab6a2ab807c43912659daf8",
+      "current": "6f9d962e2bfa0b2c759ef9312e254b09e4ac4a5d04401ff9832fe2dd3d0fe932"
+    },
+    "src/next/music/words.ts": {
+      "previous": "d2a50a74028159949dfb4d7eb988e1e07ee99792b1f29833be6ed2145bbb8735",
+      "current": "701768fea3e2dd8c84bf856a45732fed2a679272de81f5de46b6fb3480459067"
+    },
+    "src/next/page/About.svelte": {
+      "previous": "6933d35524bbf4e1b8f7bb7baaa92b331be78db72da6b69fe66d6cb53e323d8d",
+      "current": "bca2d1f58f7a1a0c37074a4d87647407d7750cc8bc3463b13899a80314cb172d"
+    },
+    "src/next/page/facts.ts": {
+      "previous": "278e2e26f99ce0f8034f1a75732232d4a81eed0f8f905919531449f8f54b8e77",
+      "current": "1d96a8262a94e0b282cb03cdc043c05abe2df5bfa638ded7e6628aeaeafef087"
+    },
+    "src/next/page/outside.svelte.ts": {
+      "previous": "48d03a25711b73005250e9c85a39405c73669bb583ea357f68dfd4e3ac8368fa",
+      "current": "c9f75a0525b73a784116db12d2013980823321a571ddedf8d3e3afd2f52eef99"
+    },
+    "src/next/page/under.ts": {
+      "previous": "d3b3f6cbfea40f0dbd7c9d312c691476b989c58351f3a54f0631a32c68d1fa2e",
+      "current": "ce7257ecb3d2c772261e4d15d15b5de153ed3106676e27880e771b450b01a2b8"
+    },
+    "src/next/places.ts": {
+      "previous": "f1b4a175e6e02919baf57c00b87ee2917aed0f9fd6956fbf73f4bd301efe3f9c",
+      "current": "512a14f19604e1cd6774bfeaf3ffc0309522617d963bc9a31037dde491d93423"
+    },
+    "src/next/reading/sheet.svelte.ts": {
+      "previous": "e7c3efeef8d6559e0b38e56e0e7ad6deb7dd0acc985e5152580f23303dfefe84",
+      "current": "489e1e39974186f28ecc9c43d3a38b656c7d86bcbf98743ab7da7939531d18a9"
+    },
+    "src/next/reading/words.ts": {
+      "previous": "210df62ebcd3134d84349c5945cf9c534650a3f8566c47b7e446b20ea7e49880",
+      "current": "b9cb9e74c992be5c520df97082733085a89a6a603bf3cd3801608f967ce1410f"
+    },
+    "src/next/search/bar.svelte.ts": {
+      "previous": "139ab6ea930a9cfd0c5af1c2b24f37772b7078840e6160d03c1ef26ea2c07536",
+      "current": "eeecb50ef5f34a6106a35d91f051ca30b8ef4a525e05ac0320c1a357e0b73a41"
+    },
+    "src/next/taste/Answers.svelte": {
+      "previous": "7226deca0b9b037291bb5f770eb52700fd0c9c8185b8f2c4f559e3f402ca77fd",
+      "current": "9d367e3fae4be532aa82c4000e4643dd19c288fb4fd2d4e1431cefe34ebbd97d"
+    },
+    "src/next/title/sheet.svelte.ts": {
+      "previous": "c68f7fbf5b0ce5fa56c2b330757e68ee3ad92e0eb41413d722d8fb22924f95fb",
+      "current": "ce64130f4971af498fe83b53e95e1351f7a70098e3e49857a62eb999bf596c81"
+    },
+    "src/next/titles.ts": {
+      "previous": "94c54410491c1b6ee14db0341a59c996ec26645c3aad21df6b033b9a1b00be8a",
+      "current": "d70a0435e81783bc5d1d3db560efa5c923e01d2b35f049194477a688986a181a"
+    },
+    "src/routes/(next)/next/genres/[name]/+page.svelte": {
+      "previous": "a3a7270e8f4429d4febf61f5f7b413d0058f704d008ff725ef0c376e406283d4",
+      "current": "72a030a9438ea939bf03dbf966cb9400fad71de21ebdac86e21a02f9959088fd"
+    },
+    "tests/next-game-page.test.ts": {
+      "previous": "a6553f4112eddaea2498768c05e756701edc590ad91683a8db952f3f341d2ac1",
+      "current": "67c8db29735d8ba7df6788d287b73af040902529516ae8c243855b4a0652c85b"
+    },
+    "tests/next-places.test.ts": {
+      "previous": "b2c89e82da05f062ce7225175b4e52084ad01c7faefb37e98d2eff3e695185c3",
+      "current": "1488fc68f69b92f04386ab0f4c98eac35a1dbc8622f4058c8277f0fdd09955b9"
+    },
+    "tests/next-up-next.test.ts": {
+      "previous": "072ac5b0ad55c213afde0f2ee0f4adbbb8d8a9cf2915fcd0f615095fd74ead72",
+      "current": "ebfec3c26cc94ed0c2d9de330a73e3e72019974468013d63e2239428f916d98d"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "fc71da3d0815f57181fef73d5096b1a7693d052cbbcbeabd1b9096c821d19bce",
+      "current": "1291524cea69e33596355d44bc9b89e6e292e555760220242a9f80467eb19987"
+    }
+  }
+}

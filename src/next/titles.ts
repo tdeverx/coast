@@ -7,6 +7,8 @@ import { thingOf } from './card/menu/catalogue-shape';
 import type { MediaCardPresentation, MediaView } from '#lib/ui/types.js';
 import type { WorkSocial } from '#lib/ui/social-enrichment.js';
 import { long, type Facts, type Made } from './card/badges';
+import { resolveTopics } from '#lib/topics.js';
+import { topicFacts } from './page/facts';
 import { passed } from './page/kept';
 import { seasonName } from './title/pages';
 import { day, many } from './when';
@@ -75,11 +77,12 @@ export function shownOf(item: ShelfItem, episode = false): Shown {
 }
 
 const kinds: Record<string, string> = { movie: 'Movie', show: 'Show', collection: 'Collection' };
-export const genreHref = (name: string) => `/genres/${encodeURIComponent(name)}`;
+/** A remote result may have provider genres only. Local titles also have tag evidence. */
+export const screenTopics = (item: Pick<MediaView, 'genres' | 'topics'>) => item.topics ?? resolveTopics({ genres: item.genres }).map(topic => topic.name);
 /** What the hero shows of it. Only what there is. `leads`: what it is and its genres go to their own pages, for whoever may open those. */
 export const heroOf = (item: MediaView, more: Pick<Featured, 'note' | 'trailer'> = {}, leads = false): Featured => ({
   id: item.id, name: nameOf(item), logo: item.logo ?? undefined, art: picturesOf(item, true, 'whole'), story: item.overview ?? undefined,
-  facts: [leads && (item.kind === 'movie' || item.kind === 'show') ? { label: kinds[item.kind]!, href: `/discover?kind=${item.kind}` } : kinds[item.kind] ?? '', item.year ? String(item.year) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : '', item.certification ?? '', ...(item.genres ?? []).map((name): string | Fact => (leads ? { label: name, href: genreHref(name) } : name))].filter(Boolean),
+  facts: [leads && (item.kind === 'movie' || item.kind === 'show') ? { label: kinds[item.kind]!, href: `/discover?kind=${item.kind}` } : kinds[item.kind] ?? '', item.year ? String(item.year) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : '', item.certification ?? '', ...topicFacts(screenTopics(item), leads)].filter(Boolean),
   ...more,
 });
 

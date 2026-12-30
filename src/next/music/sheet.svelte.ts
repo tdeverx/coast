@@ -13,6 +13,7 @@ import { plays } from '../plays.svelte';
 import { friendsOf } from '../title/friends';
 import { picturedTop } from '../title/gallery';
 import { gallery } from '../title/gallery.svelte';
+import { topicLines } from '../page/facts';
 import { shownOf } from '../titles';
 import { many } from '../when';
 import { albumHero, artistHero, lined, sizeOf } from './words';
@@ -23,7 +24,7 @@ const friends = ({ known }: Hands, { id, item }: { id: string; item: AlbumAnswer
 /** An album: every song with its number, and what goes well with it. A press on a song plays the album from there on. */
 function album(one: AlbumAnswer, hands: Hands, pictures: Spec, talks: Spec[]): { rows: Spec[]; acts: Acts } {
   const discs = discsOf(one.songs), all = discs.flatMap(({ songs }) => songs), first = all.findIndex(({ here }) => here), maker = one.by.find(({ id }) => id), can = hands.can.play;
-  const seconds = all.every((song) => song.seconds) ? all.reduce((sum, song) => sum + song.seconds!, 0) : 0, [genre] = one.genres;
+  const seconds = all.every((song) => song.seconds) ? all.reduce((sum, song) => sum + song.seconds!, 0) : 0;
   return {
     acts: { title: shownOf(one.item), main: can && first >= 0 ? [{ icon: 'play', label: 'Play', onclick: () => void plays.songs(all, first) }] : [], more: can && first >= 0 ? [shuffle('album', one.id)] : [] },
     rows: [
@@ -32,7 +33,7 @@ function album(one: AlbumAnswer, hands: Hands, pictures: Spec, talks: Spec[]): {
       ...talks, friends(hands, one), pictures,
       { key: 'about', as: 'about', id: one.id, story: one.story, details: [
         ...one.by.map(({ id, name }) => ({ icon: 'user' as const, label: 'By', value: name, href: id ? `/music/work/${id}` : undefined })), ...(one.year ? [{ icon: 'calendar' as const, label: 'Released', value: String(one.year) }] : []),
-        ...(seconds ? [{ icon: 'clock' as const, label: 'Length', value: long(Math.max(1, Math.round(seconds / 60))) }] : []), ...(genre ? [{ icon: 'layers' as const, label: 'Genre', value: genre }] : []),
+        ...(seconds ? [{ icon: 'clock' as const, label: 'Length', value: long(Math.max(1, Math.round(seconds / 60))) }] : []), ...topicLines(one.genres, hands.can.all),
       ] },
       { key: 'after', name: 'Goes well after it', as: 'records', decks: one.after.map((item) => { const { id, name, line, talls, href } = shownOf(item); return { id, name, line, arts: talls.slice(0, 1), href }; }) },
       under(hands, 'album', one.id),
@@ -68,7 +69,7 @@ export const music = (id: string): Fill => (hands) => {
   return {
     get name() { return one?.name; }, lives: 'album',
     get waits() { return one ? undefined : { stage: asked.stage === 'ready' ? 'loading' as const : asked.stage, what: 'music', again: () => void asked.load() }; },
-    get top() { if (!one) return undefined; const own = one.kind === 'album' ? albumHero(one) : artistHero(one); return [picture ? picturedTop(own, picture) : own]; },
+    get top() { if (!one) return undefined; const own = one.kind === 'album' ? albumHero(one, undefined, hands.can.all) : artistHero(one); return [picture ? picturedTop(own, picture) : own]; },
     get fits() { return picture ? undefined : one?.id; },
     acts: () => ({ ...made?.acts, ...(picture && { back: { icon: 'close', label: `Back to ${one?.name}`, onclick: () => { picked = undefined; } } }) }), get rows() { return made?.rows ?? []; },
   };

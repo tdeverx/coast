@@ -5,7 +5,7 @@ import type { MediaView } from '#lib/ui/types.js';
 import type { Face, Featured } from 'coastal';
 import { long } from '../card/badges';
 import { picturesOf } from '../pictures';
-import { nameOf, shownOf, type Shown } from '../titles';
+import { nameOf, screenTopics, shownOf, type Shown } from '../titles';
 import { dayInWeek, month, time } from '../when';
 import { written } from 'coastal/plain';
 
@@ -52,9 +52,9 @@ export function featuredOf({ items, counts }: Pick<CollectionsAnswer, 'items' | 
   return Array.from({ length: Math.min(LINES, fit.length) }, (_, i) => fit[(day + i) % fit.length]!);
 }
 /** What it has in common with all of these, by what the catalogue says it is. */
-export const shares = (item: MediaView, ...all: MediaView[]) => upper((item.genres ?? []).filter((genre) => all.every(({ genres }) => genres?.includes(genre))).slice(0, 2).join(', ').toLowerCase());
+export const shares = (item: MediaView, ...all: MediaView[]) => upper(screenTopics(item).filter(genre => all.every(other => screenTopics(other).includes(genre))).slice(0, 2).join(', ').toLowerCase());
 /** What it is like and how long, or what its card says of it anyway. */
-export const made = (item: ShelfItem) => { if (!known(item)) return undefined; const { genres, runtimeMinutes, year } = item; return [genres?.[0], runtimeMinutes ? long(runtimeMinutes) : year && String(year)].filter(Boolean).join(', '); };
+export const made = (item: ShelfItem) => { if (!known(item)) return undefined; const { runtimeMinutes, year } = item; return [screenTopics(item)[0], runtimeMinutes ? long(runtimeMinutes) : year && String(year)].filter(Boolean).join(', '); };
 export const card = (item: ShelfItem, line: string | undefined, more: Omit<One, 'title'> = {}): One => ({ title: { ...shownOf(item), ...(line ? { line } : known(item) && { line: item.year ? String(item.year) : undefined }) }, ...more });
 
 /** Two by name, more as how many. */

@@ -2,6 +2,7 @@
 import type { Featured, IconName } from 'coastal';
 import type { GameAnswer, Prize } from '#lib/games/pages.js';
 import { long } from '../card/badges';
+import { topicFacts } from '../page/facts';
 import { workHero } from '../titles';
 import { day, lately } from '../when';
 
@@ -10,10 +11,10 @@ const ROUND = 600;
 export const time = (minutes: number) => long(minutes < ROUND ? minutes : Math.round(minutes / 60) * 60);
 export const gotOf = (prizes: Prize[]) => prizes.filter(({ done }) => done).length;
 
-export function gameHero({ card, story, year, genres, takes, minutes, last, finished }: GameAnswer, now = new Date()): Featured {
+export function gameHero({ card, story, year, genres, takes, minutes, last, finished }: GameAnswer, now = new Date(), leads = true): Featured {
   const left = takes && minutes && takes > minutes && !finished ? takes - minutes : undefined;
   return workHero(card, {
-    story, facts: [year ? String(year) : '', ...genres.slice(0, 2), takes ? `Takes about ${time(takes)}` : ''].filter(Boolean),
+    story, facts: [year ? String(year) : '', ...topicFacts(genres.slice(0, 2), leads), takes ? `Takes about ${time(takes)}` : ''].filter(Boolean),
     note: finished ? 'You finished it' : minutes || last ? [last && `Played ${lately(last, now)}`, left && `about ${time(left)} to go`].filter(Boolean).join(', ') || `${time(minutes)} played` : card.available ? undefined : 'Not in your library',
   });
 }

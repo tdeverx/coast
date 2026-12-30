@@ -22,7 +22,7 @@
   $effect(() => answer.dispose);
   const match = $derived(answer.data.match);
   const said = $derived(!fits || !answer.ready || !match || !('pending' in match) ? [] : match.pending ? ['Updating your match…']
-    : whySays(match.score ?? fits.score, match.reasons ?? [], ({ trait, name }, text) => ({ text, href: trait && traitHref(trait, name), onclick: fits.onwhy })));
+    : whySays(match.score ?? fits.score, match.reasons ?? [], ({ trait, name }, text) => ({ text, href: can.all && trait ? traitHref(trait, name) : undefined, onclick: fits.onwhy })));
   const facts = $derived<FactContent[]>([
     ...(rates && can.rate ? [{ icon: 'star' as const, label: 'You', control: stars }] : []),
     ...(fits ? [{ icon: 'sparkle' as const, label: 'Match', value: `${match?.score ?? fits.score}%`, onclick: fits.onwhy }] : []),

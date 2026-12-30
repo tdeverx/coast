@@ -6,7 +6,7 @@ import { traitsOf } from '#lib/social/taste-said.js';
 import { Row } from '../rows.svelte';
 import { suggests, taste } from '../taste/taste.svelte';
 import { Asks } from './asks';
-import { ENOUGH, doingsOf, endings, type Choice, type Filled } from './cards';
+import { doingsOf, endings, type Choice, type Filled } from './cards';
 import { isOf } from '../narrow';
 import { aboutOf, keyOf, mediumOf, onward, soon, spread, type Fixed, type Kind, type Own, type Spread } from './spread';
 
@@ -44,7 +44,7 @@ export class Line {
       const asked = this.ask();
       this.#asked = undefined;
       let answer = await asked;
-      if (answer && this.seen && !answer.piles && !answer.next) { const cards = answer.cards.filter(({ title }) => !this.seen!.has(title.id)); answer = cards.length < ENOUGH || (this.own.row === 'mixed' && doingsOf(cards).length < 2) ? undefined : { ...answer, cards }; }
+      if (answer && this.seen && !answer.piles && !answer.next) { const cards = answer.cards.filter(({ title }) => !this.seen!.has(title.id)); answer = cards.length < this.asks.minimum || (this.own.row === 'mixed' && doingsOf(cards).length < 2) ? undefined : { ...answer, cards }; }
       if (answer && this.chooses) this.#given[which] = answer;
       if (which !== this.choice) return;
       // Nothing for what it begins with is no row. Once someone chose, it says so.
@@ -53,11 +53,11 @@ export class Line {
   }
 }
 /** A row that is only about something they said they don't like. */
-const unwanted = (own: Own) => 'genre' in own && !!own.genre && traitsOf({ genres: [own.genre] }).some((trait) => (taste.how(trait) ?? 0) < 0);
+const unwanted = (own: Own) => !('general' in own && own.general) && 'genre' in own && !!own.genre && traitsOf({ genres: [own.genre], manual: true }).some((trait) => (taste.how(trait) ?? 0) < 0);
 export type Item = { key: string; one: Fixed; line?: undefined } | { key: string; one: Own; line: Line };
 
 /** What a page of rows is about. Without anything it is all there is, and never ends. */
-export type About = { /** Only this. */ kind?: Kind; /** Not this one: the rows stand on its own page. */ but?: string; /** No more than this many rows. */ many?: number; /** These rows first, and then right on to those about its kind, once through and without the ones a page of its own begins with. */ first?: Own[]; /** Not made for whoever looks: the server isn't asked for a plan of theirs. */ plain?: boolean; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[]; /** These rows, made from what the server says someone has, and then no more. Each is asked for as it comes near. */ rows?: (plan: RowPlan | undefined) => Own[] };
+export type About = { /** In a catalogue even one matching title counts. */ minimum?: number; /** Only this. */ kind?: Kind; /** Not this one: the rows stand on its own page. */ but?: string; /** No more than this many rows. */ many?: number; /** These rows first, and then right on to those about its kind, once through and without the ones a page of its own begins with. */ first?: Own[]; /** Not made for whoever looks: the server isn't asked for a plan of theirs. */ plain?: boolean; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[]; /** These rows, made from what the server says someone has, and then no more. Each is asked for as it comes near. */ rows?: (plan: RowPlan | undefined) => Own[] };
 /** by hand: how many rows are asked for at once, which of those further down is a larger one, after how many others a row may come again, and how long someone can be away and find the page as it was */
 const AT_ONCE = 4, LARGE = 6, APART = 8, KEPT = 30 * 60000;
 /** by hand: how many pages of rows are held on to. Every title has some under it, and nobody goes back through all of those */
@@ -100,7 +100,7 @@ export class Visit {
   #shown = 0;
   /** Rows that did not answer. They are not asked for again further down. */
   #broken = new Set<string>();
-  constructor(readonly who: string, personal: boolean, readonly about: About = {}) { this.asks = new Asks(this.seed, this.#gone.signal, personal); }
+  constructor(readonly who: string, personal: boolean, readonly about: About = {}) { this.asks = new Asks(this.seed, this.#gone.signal, personal, about.minimum); }
 
   async start() {
     if (this.about.own) return this.#own(this.about.own);
@@ -219,7 +219,7 @@ export class Visit {
     const { filled } = line, { kind } = this.about;
     if (typeof filled !== 'object') return;
     // Books and comics come together from the server. On the page of one of them the other does not make a row.
-    if (kind && !filled.piles && filled.cards.filter(({ title }) => isOf(title.kind, kind)).length < ENOUGH) { line.filled = 'none'; return; }
+    if (kind && !filled.piles && filled.cards.filter(({ title }) => isOf(title.kind, kind)).length < this.asks.minimum) { line.filled = 'none'; return; }
     this.#shown += 1; this.#lately = [...this.#lately, keyOf(line.own)].slice(-APART);
     this.#found += 1;
     for (const { title } of filled.cards) this.#seen.add(title.id);

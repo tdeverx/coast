@@ -18,6 +18,7 @@ import { friendsOf } from '../title/friends';
 import { picturedTop } from '../title/gallery';
 import { gallery } from '../title/gallery.svelte';
 import { wholeLine } from '../title/lines';
+import { detailsWithTopics } from '../page/facts';
 import { shownOf } from '../titles';
 import { gameHero, gotOf, timeIn, wonAt } from './words';
 
@@ -59,7 +60,7 @@ export const played = (id: string, all = false): Fill => (hands) => {
       ...talks.rows,
       { key: 'friends', as: 'friends', ask: () => { known.show([id]); }, friends: friendsOf(known.social[id], !game.finished), art },
       pictures.row,
-      { key: 'about', as: 'about', art: stillOf(game.card), id, story: game.story, details: game.facts.map(({ label, value }) => ({ label, line: value, long: true })) },
+      { key: 'about', as: 'about', art: stillOf(game.card), id, story: game.story, details: detailsWithTopics(game.facts, game.genres, hands.can.all) },
       { key: 'alike', name: 'More like it', as: 'cards', cards: game.alike.map((one) => ({ title: shownOf(one) })) },
       under(hands, 'game', id, game.alike.length ? undefined : game.card),
     ];
@@ -75,7 +76,7 @@ export const played = (id: string, all = false): Fill => (hands) => {
   return {
     get name() { return game && (all ? `Achievements in ${game.name}` : game.name); }, lives: 'game',
     get waits() { return game ? undefined : { stage: asked.stage === 'ready' ? 'loading' as const : asked.stage, what: 'game', again: () => void asked.load() }; },
-    get top() { if (!game) return undefined; const own = gameHero(game); return [prize ? { ...own, id: prize.id, logo: undefined, name: prize.name, path: game.name, facts: [], story: prize.line, note: wonAt(prize) ?? 'Still to get' } : picture ? picturedTop(own, picture) : own]; },
+    get top() { if (!game) return undefined; const own = gameHero(game, undefined, hands.can.all); return [prize ? { ...own, id: prize.id, logo: undefined, name: prize.name, path: game.name, facts: [], story: prize.line, note: wonAt(prize) ?? 'Still to get' } : picture ? picturedTop(own, picture) : own]; },
     get fits() { return game && !all && !prize && !picture ? id : undefined; },
     acts, get rows() { return rows; },
     // The same bar as every page has: how far someone is, in hours, of how long it takes most people. Coast starts no games, so it has no button.

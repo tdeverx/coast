@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { libraryOptionsSchema } from '#lib/server/queries/library.js';
 import { libraryTypeOf, libraryTypeQuery, libraryTypes } from '#lib/library-types.js';
-import { homeOf, pages, placeAt, placesFor, thingAt, types, type Has } from '../src/next/places';
+import { labelPath } from '#lib/topics.js';
+import { homeOf, nameAt, pages, placeAt, placesFor, thingAt, types, type Has } from '../src/next/places';
 import { laterOf } from '../src/next/library/lists';
 import * as v from 'valibot';
 
@@ -11,6 +12,15 @@ const at = (href: string, among = placesFor(all)) => placeAt(new URL(href, 'http
 const names = (has: Has) => placesFor(has).map(({ name }) => name);
 
 describe('the places in the menu', () => {
+  test('old genre names and exact manual labels keep their destinations when changing views', () => {
+    const before = new URL('/genres/Sci-Fi%20%26%20Fantasy', 'https://example.invalid/');
+    expect(nameAt(before.pathname, before.searchParams)).toBe('Science fiction');
+    expect(thingAt(before)?.ways.map(one => one.href)).toEqual(['/genres/Science%20fiction','/genres/Science%20fiction?view=library']);
+    const manual = new URL(labelPath('War & Politics'), before);
+    expect(nameAt(manual.pathname, manual.searchParams)).toBe('War & Politics');
+    expect(thingAt(manual)?.ways[1]?.href).toBe('/genres/War%20%26%20Politics?exact=1&view=library');
+    expect(nameAt('/studios/Sci-Fi')).toBe('Sci-Fi');
+  });
   test('the shared places, then one for each type', () => {
     expect(names(all)).toEqual(['For You', 'Friends', 'Later', 'Lists', 'Genres', 'Upcoming', 'Calendar', 'Movies', 'Shows', 'Music', 'Books', 'Comics', 'Games']);
   });
@@ -22,7 +32,8 @@ describe('the places in the menu', () => {
   });
   test('what is switched off is not there', () => {
     expect(names(none)).toEqual(['For You', 'Later', 'Lists', 'Genres', 'Movies', 'Shows']);
-    expect(names({ ...all, features: { screen: false, planning: false, book: false } as Has['features'] })).toEqual(['For You', 'Later', 'Lists', 'Music', 'Comics', 'Games']);
+    expect(names({ ...all, features: { screen: false, planning: false, book: false } as Has['features'] })).toEqual(['For You', 'Later', 'Lists', 'Genres', 'Music', 'Comics', 'Games']);
+    expect(names({ ...none, features: { screen: false } as Has['features'] })).not.toContain('Genres');
   });
   test('a profile that only gets what its home allows has For You, its library and what that says, and Discover only then', () => {
     const limited = { ...none, limited: true, features: { social: true }, planning: true };

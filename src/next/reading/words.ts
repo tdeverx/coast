@@ -7,11 +7,12 @@ import type { MediaCardPresentation } from '#lib/ui/types.js';
 import type { Along } from '../foot.svelte';
 import { cardOf, picturesOf } from '../pictures';
 import { row } from '../title/lines';
+import { topicFacts } from '../page/facts';
 import { workHero } from '../titles';
 import { many } from '../when';
 
 /** What the top of the page is about: the one someone came for, or another of its series. */
-export type Reads = { id: string; card: MediaCardPresentation; number?: string; year?: number; story?: string; pages?: number; by?: string[] };
+export type Reads = { id: string; card: MediaCardPresentation; number?: string; year?: number; story?: string; pages?: number; by?: string[]; topics?: string[] };
 export type Sort = 'book' | 'comic';
 const at = (card: MediaCardPresentation) => card.trackingProgress?.value ?? 0;
 export const begun = (card: MediaCardPresentation) => !card.watched && at(card) > 0;
@@ -27,13 +28,13 @@ export function cardFrom({ item, progress }: ReadingDetailData, known?: MediaCar
   };
 }
 /** Its number says enough where its name is only that of the series. */
-export function readingHero(kind: Sort, one: Reads, series?: { name: string; all: number; read: number }): Featured {
+export function readingHero(kind: Sort, one: Reads, series?: { name: string; all: number; read: number }, leads = true): Featured {
   const { card, number, year, story, pages, by } = one, only = !!series && card.title.replace(/\s*#?\s*[\d.]+$/, '').trim().toLowerCase() === series.name.trim().toLowerCase(), makers = by?.length ? by.slice(0, 2).join(' and ') : undefined;
   const hero = workHero(card, { story: story || undefined, path: series ? [only ? undefined : series.name, part(kind, number)].filter(Boolean).join(', ') || undefined : makers });
   if (typeof hero.path === 'string' && hero.path) hero.path = hero.path.charAt(0).toUpperCase() + hero.path.slice(1);
   return {
     ...hero, name: only ? series!.name : card.title, cover: hero.cover && { ...hero.cover, thick: Math.min(1, Math.max(THIN, (pages ?? THICK / 3) / THICK)) },
-    facts: [series ? makers : undefined, year ? String(year) : undefined, pages ? many(pages, 'page') : undefined, series ? `${series.read} of ${series.all} read` : undefined].filter((fact): fact is string => !!fact),
+    facts: [...[series ? makers : undefined, year ? String(year) : undefined, pages ? many(pages, 'page') : undefined, series ? `${series.read} of ${series.all} read` : undefined].filter((fact): fact is string => !!fact), ...topicFacts(one.topics?.slice(0, 2) ?? [], leads)],
     note: hero.note ?? (card.available || card.listens ? undefined : 'Not in your library'),
   };
 }

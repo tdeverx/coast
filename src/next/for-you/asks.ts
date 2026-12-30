@@ -7,7 +7,8 @@ import type { DynamicMedium, DynamicRow } from '#lib/recommendations/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import { isWide, picturedAs, picturesOf } from '../pictures';
 import type { Detail } from '../title/pages';
-import { heroOf, nameOf, shownOf } from '../titles';
+import { isBucket } from '#lib/topics.js';
+import { heroOf, nameOf, screenTopics, shownOf } from '../titles';
 import { ENOUGH, MANY, MORE, and, card, channelsOf, dateOf, daysOf, doingsOf, featuredOf, known, made, minuteOf, nightOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
 import { idOf, mediumOf, shared, type Kind, type Own, type Said } from './spread';
 import { clock, many as count } from '../when';
@@ -25,7 +26,7 @@ export class Asks {
   #collections?: Promise<CollectionsAnswer>;
   #music?: Promise<MusicRows>;
   /** `personal`: this person has rows of their own. Without it the server answers for everyone. */
-  constructor(private seed: string, private signal: AbortSignal, readonly personal = true) {}
+  constructor(private seed: string, private signal: AbortSignal, readonly personal = true, readonly minimum = ENOUGH) {}
   /** What was asked for in this visit. The same question further down has the same answer, so it is asked once. */
   #had = new Map<string, Promise<unknown>>();
   #get = <Answer>(path: string, query: Record<string, string> = {}): Promise<Answer> => {
@@ -80,20 +81,20 @@ export class Asks {
     return { yours: rows(yours), general: general.flatMap(rows) };
   }
   /** Titles of one genre. */
-  #genre = ({ kind, genre, reason = 'liked', here, general }: { kind?: Kind; genre: string; reason?: string; here?: boolean; general?: boolean }, round: number) => this.#all(`${this.personal && !general ? 'experiments' : 'discover'}/row`, { category: kind ? mediumOf(kind) : 'screen', genre, reason, page: String(round + 1), seed: `${this.seed}${round}`, ...(kind && { kind }), ...(here && { available: 'true' }) });
+  #genre = ({ kind, genre, reason = 'liked', here, general }: { kind?: Kind; genre: string; reason?: string; here?: boolean; general?: boolean }, round: number) => this.#all(`${this.personal && !general ? 'experiments' : 'discover'}/row`, { category: kind ? mediumOf(kind) : 'screen', genre, ...(isBucket(genre) && { exact: '1' }), reason, page: String(round + 1), seed: `${this.seed}${round}`, ...(kind && { kind }), ...(here && { available: 'true' }) });
   /** Where a row is asked for: what is picked for you, or what is the same for everyone. */
   #from = (own: Own) => (this.personal && !('general' in own && own.general) ? 'experiments' : 'discover');
   /** Nothing when there is too little for a row. `choice`: for a row that has something to choose in its title. `round`: how often the page came past it before, so it goes on where it was. */
   async fill(own: Own, choice: Choice = '', round = 0): Promise<Filled | undefined> {
     const filled = await this.#fill(own, choice, round);
     if (own.row === 'music') return filled && (filled.piles ?? filled.cards).length ? filled : undefined;
-    return own.row === 'stars' || own.row === 'in-time' || filled?.channels || (filled && (filled.piles ?? filled.cards).length >= ENOUGH) ? filled : undefined;
+    return own.row === 'stars' || own.row === 'in-time' || filled?.channels || (filled && (filled.piles ?? filled.cards).length >= this.minimum) ? filled : undefined;
   }
   async #fill(own: Own, choice: Choice, round: number): Promise<Filled | undefined> {
     switch (own.row) {
       case 'top': {
         const items = (await this.#items('discover/browse', { category: 'screen', variant: 'provider-popular', kind: own.kind })).slice(0, 10);
-        return items.length < 10 ? undefined : { cards: items.map((item, at) => card(item, [item.genres?.[0], item.year].filter(Boolean).join(', '), { place: at + 1 })) };
+        return items.length < 10 ? undefined : { cards: items.map((item, at) => card(item, [screenTopics(item)[0], item.year].filter(Boolean).join(', '), { place: at + 1 })) };
       }
       case 'because': case 'like': return { cards: (await this.#like(own.seed)).slice(0, MANY).map((item) => card(item, known(item) && known(own.seed.item) ? shares(item, own.seed.item) : undefined)) };
       case 'meets': {

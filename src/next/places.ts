@@ -1,4 +1,5 @@
 import type { IconName } from 'coastal';
+import { labelPath, topicAt } from '#lib/topics.js';
 import type { MediumFeatures } from '#lib/experimental.js';
 import type { HomeParts } from '#lib/features.js';
 import { libraryTypeEnabled, libraryTypeOf, libraryTypes, type LibraryType } from '#lib/library-types.js';
@@ -19,7 +20,7 @@ export const pages: readonly Place[] = [
   { id: 'friends', href: '/for-you?view=friends', name: 'Friends', icon: 'friends', also: 'home together comments reviews social people' },
   { id: 'later', href: '/lists', name: 'Later', icon: 'bookmark', core: true, also: 'watchlist kept' },
   { id: 'lists', href: '/lists?view=all', name: 'Lists', icon: 'list', also: 'playlist playlists ranked' },
-  { id: 'genres', href: '/genres', name: 'Genres', icon: 'layers', also: 'genre mood' },
+  { id: 'genres', href: '/genres', name: 'Genres', icon: 'layers', also: 'genre theme mood' },
   { id: 'upcoming', href: '/planning?view=releases', name: 'Upcoming', icon: 'calendar', also: 'releases soon guide home' },
   { id: 'calendar', href: '/planning?view=calendar', name: 'Calendar', icon: 'calendar', core: true, also: 'releases month' },
 ];
@@ -30,14 +31,14 @@ const called: Record<LibraryType, Pick<Place, 'name' | 'icon' | 'also'>> = {
 export const types: readonly (Place & { type: LibraryType })[] = libraryTypes.map((type) => ({ id: type, type, href: `/library?kind=${type}`, ...called[type] }));
 const all = [...pages, ...types];
 
-/** What of it someone has: a type that is switched off is not there, neither are genres without movies and shows, and neither is what is coming when nobody plans. */
+/** What of it someone has: a type that is switched off is not there, neither are genres without a library, and neither is what is coming when nobody plans. */
 export type Has = MediumFeatures & { features: { planning?: boolean; social?: boolean }; planning?: boolean; /** A profile that only gets what its home allows has For You, its library, and what `parts` says. */ limited?: boolean; parts?: HomeParts | null };
 export const placesFor = (has: Has): Place[] => [
   ...pages.filter(({ id }) => {
     if (has.limited) return id === 'for-you' || (id === 'later' || id === 'lists') && !!has.parts?.[id];
     if (id === 'friends') return !!has.features.social;
     if (id === 'upcoming' || id === 'calendar') return has.planning && has.features.planning !== false;
-    return id !== 'genres' || libraryTypeEnabled(has, 'movie');
+    return id !== 'genres' || libraryTypes.some(type => libraryTypeEnabled(has, type));
   }),
   ...types.filter(({ type }) => libraryTypeEnabled(has, type)),
 ];
@@ -79,8 +80,16 @@ export function thingAt({ pathname, searchParams }: Address, among: readonly Pla
   }
   const ways = (rows: string, grid: string): Way[] => [...(discovers ? [{ value: 'discover', label: 'Discover', icon: 'discover' as const, href: rows }] : []), { value: 'library', label: 'Library', icon: 'grid', href: grid }];
   if ((pathname === '/library' || pathname === '/discover') && place?.type && !searchParams.get('username') && !searchParams.get('of')) return { key: `type ${place.type}`, way: pathname.slice(1), ways: ways(`/discover?kind=${place.type}`, place.href) };
-  if (one.test(pathname)) return { key: pathname, way: searchParams.get('view') === 'library' ? 'library' : 'discover', ways: ways(pathname, `${pathname}?view=library`) };
+  if (one.test(pathname)) {
+    const href = pathname.startsWith('/genres/') ? labelPath(nameAt(pathname, searchParams)!) : pathname;
+    return { key: href, way: searchParams.get('view') === 'library' ? 'library' : 'discover', ways: ways(href, href + (href.includes('?') ? '&' : '?') + 'view=library') };
+  }
   return undefined;
 }
 /** What one genre, studio, network or person is called by its address, where the address says it. */
-export const nameAt = (pathname: string) => { const [, of, name] = one.exec(pathname) ?? []; return of && of !== 'people' ? decodeURIComponent(name!) : undefined; };
+export function nameAt(pathname: string, params?: Address['searchParams']) {
+  const [, of, name] = one.exec(pathname) ?? [];
+  if (!name || of === 'people') return;
+  const label = decodeURIComponent(name);
+  return of === 'genres' ? topicAt(label, params) : label;
+}
