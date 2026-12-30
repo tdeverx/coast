@@ -45,6 +45,14 @@ The library's starting block (`scan`) also holds how often everything is read ag
 
 A queued job carries `_startedAt` from its first claim until it succeeds, fails or is recovered. It survives yields, so the time shown is that of the whole job and not of its last part. `running.server.ts` puts jobs, rounds and backups together for `GET /api/v1/admin/automations/running`, which Backstage shows under Now: what goes on, what failed, what comes next, and how many runs wait.
 
+### Slower tasks
+
+A queued job works in pieces of ten seconds at most and then yields (`jobCheckpoint`). A slow one (`pace.server.ts`) rests after each piece for three times as long as the piece took, between five seconds and a minute, and only one slow job is at it at a time. So a task takes about a quarter of the time it otherwise would, and the rest of the queue goes on as before.
+
+- "Run a task" marks the jobs it starts (`_pace`): always slow, or slow while somebody watches. A task that goes in one piece, like a backup or artwork copies, always runs at full speed, and the automation says so.
+- "Slow all tasks down" is kept in `system_settings` as `automation-pace` and holds for everything Coast schedules itself, never for what someone started by hand, live activity, changes from Jellyfin, emails or webhooks. Set to "A stop", scheduled jobs stay on the queue and nothing new is scheduled. It ends once nobody watches any more, when its time is up, or when its automation is turned off. Backups go on in any case.
+
+- `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-pace-db.test.ts` checks this against the real queue.
 - `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-tasks-db.test.ts` checks these timings, the locked and event-started tasks, waiting until it's quiet, the time a job keeps across yields, and the running view.
 
 ## Jobs in Backstage
