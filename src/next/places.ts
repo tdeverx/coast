@@ -93,3 +93,7 @@ export function nameAt(pathname: string, params?: Address['searchParams']) {
   const label = decodeURIComponent(name);
   return of === 'genres' ? topicAt(label, params) : label;
 }
+
+const classic = /^\/(?:discover|for-you|games|library|lists|media\/[^/]+|music|people\/[^/]+|personalise|planning|profile\/[^/]+|progress|search|settings|synced\/[^/]+)(?:\/|$)/;
+/** Whether the classic interface has a page for an address that has none here, so nobody is sent there for nothing. What comes out soon is there only where the server has it, and then it is here too. */
+export const inClassic = ({ pathname, searchParams }: Address) => classic.test(pathname) && !(pathname === '/planning' && ['releases', 'calendar'].includes(searchParams.get('view') ?? ''));
