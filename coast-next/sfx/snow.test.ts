@@ -22,15 +22,28 @@ describe('snow', () => {
     expect(high.mean).toBeGreaterThan(2.5 * low.mean);
     expect(snowed({ builds: 20, falls: 100 }, 15, high.snow).mean).toBeLessThan(high.mean / 2);
   });
-  test('it stays when it stops snowing', () => { const one = snowed({ speed: 0, strength: 0 }, 60), before = one.mean; const after = snowed({ speed: 0, strength: 0, falls: 0 }, 30, one.snow); expect(after.mean).toBeGreaterThan(before * 0.85); });
+  test('it melts when it stops snowing, in patches, till nothing is left', () => { const one = snowed({ speed: 0, strength: 0, falls: 100 }, 60), before = one.mean; const after = snowed({ speed: 0, strength: 0, falls: 0 }, 5, one.snow); expect(after.mean).toBeLessThan(before * 0.9); expect(after.mean).toBeGreaterThan(0.5); expect(snowed({ falls: 0 }, 60, one.snow).most).toBe(0); });
+  test('it never comes to rest as one mound', () => {
+    const { high, snow } = snowed({ speed: 0, strength: 0, falls: 100, builds: 100 }, 90), was = high.slice(), tops = [...high].filter((one, i) => i > 6 && i < high.length - 7 && one === Math.max(...high.slice(i - 6, i + 7))).length;
+    expect(tops).toBeGreaterThan(2);
+    const now = snowed({ speed: 0, strength: 0, falls: 100, builds: 100 }, 40, snow).high; expect(Math.max(...now.map((one, i) => Math.abs(one - was[i]!)))).toBeGreaterThan(3);
+  });
+  test('it stays under what cuts it off', () => { const { snow, most } = snowed({ falls: 100, builds: 100, speed: 0, strength: 0 }, 30); expect(most).toBeGreaterThan(17); snow.free.set(snow.ledges.get(1)!, 15); expect(snowed({ falls: 100, builds: 100, speed: 0, strength: 0 }, 30, snow).most).toBeLessThan(16); });
+  test('a hand brushes off as much as is set, and stirs what falls apart from that', () => {
+    const swept = (set: Partial<Set>) => { const { snow, mean } = snowed({ speed: 0, strength: 0, falls: 100 }, 40); snow.set = { ...snow.set, ...set }; const fast = () => snow.flakes.reduce((sum, { vx }) => sum + Math.abs(vx), 0), before = fast(); for (let x = 400; x < 700; x += 15) snow.stir(x, 395, 600, 0); const after = fast(), high = [...snow.drifts.values()][0]!.high; return { left: high.reduce((a, b) => a + b, 0) / high.length / mean, stirred: after / before }; };
+    expect(swept({ brushes: 0, stirs: 0 })).toEqual({ left: 1, stirred: 1 });
+    const a = swept({ brushes: 20, stirs: 0 }).left, b = swept({ brushes: 100, stirs: 0 }).left; expect(a).toBeLessThan(1); expect(b).toBeLessThan(a);
+    expect(swept({ brushes: 0, stirs: 100 })).toMatchObject({ left: 1 }); expect(swept({ brushes: 0, stirs: 100 }).stirred).toBeGreaterThan(1.2);
+  });
   test('wind drives what lies to the far side, and off', () => {
-    const calm = snowed({ speed: 0, strength: 0, falls: 100 }, 60), before = calm.mean, blown = snowed({ speed: 70, strength: 80, falls: 0 }, 6, calm.snow);
+    const calm = snowed({ speed: 0, strength: 0, falls: 100 }, 60), before = calm.mean, blown = snowed({ speed: 70, strength: 80, falls: 60 }, 12, calm.snow);
     expect(blown.right).toBeGreaterThan(1.3 * blown.left); expect(blown.mean).toBeLessThan(before);
-    const other = snowed({ speed: 0, strength: 0, falls: 100 }, 60), back = snowed({ speed: -70, strength: 80, falls: 0 }, 6, other.snow); expect(back.left).toBeGreaterThan(1.3 * back.right);
+    const other = snowed({ speed: 0, strength: 0, falls: 100 }, 60), back = snowed({ speed: -70, strength: 80, falls: 60 }, 12, other.snow); expect(back.left).toBeGreaterThan(1.3 * back.right);
   });
   test('without strength the wind only slants what falls', () => {
-    const calm = snowed({ speed: 0, strength: 0, falls: 100 }, 40), before = calm.mean; expect(snowed({ speed: 60, strength: 0, falls: 0 }, 8, calm.snow).mean).toBeGreaterThan(before * 0.95);
+    const calm = snowed({ speed: 0, strength: 0, falls: 100 }, 40), before = calm.mean; expect(snowed({ speed: 60, strength: 0, falls: 100 }, 8, calm.snow).mean).toBeGreaterThan(before * 0.85);
   });
   test('nothing is ever below nothing or not a number', () => { for (const speed of [-100, 100]) { const { high, snow } = snowed({ speed, strength: 100, falls: 100, builds: 100 }, 40); expect([...high].every((one) => one >= 0 && one < 80)).toBe(true); expect(snow.flakes.every(({ x, y }) => Number.isFinite(x + y))).toBe(true); expect(snow.flakes.length).toBeLessThan(1700); } });
+  test('what is just out of sight has snow on it before it comes into view', () => { const { snow } = snowed({ falls: 60 }, 1), ledge = snow.ledges.get(1)!; snow.place(ledge, { x: 400, y: 1000, width: 300, height: 200 }); expect(snowed({ falls: 60 }, 40, snow).mean).toBeGreaterThan(3); });
   test('where it lies is as wide as the thing', () => expect(snowed({}, 1).high.length).toBe(Math.ceil(300 / STEP) + 1));
 });

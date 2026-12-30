@@ -3,7 +3,7 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Button, Cell, Cells, Edge, Frame, Hero, Icon, Page, Pill, screen, Section, Segmented, Side, Slider, Stack, Swap, Switch, Text } from '../../coastal';
+  import { Button, Cell, Cells, Edge, Frame, Hero, Icon, Page, Pill, screen, Section, Segmented, Side, Slider, Stack, Swap, Text } from '../../coastal';
   import { Background, startGround, Studio, type Beside } from '../../coastal/studio';
   import { hero } from '../for-you/media';
   import { featured, heroOf, titles } from '../search/brain/library';
@@ -18,7 +18,7 @@
 
 <svelte:window onkeydown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented) open = false; }} />
 
-{#snippet amount(label: string, what: 'falls' | 'builds' | 'speed' | 'strength', min = 0)}
+{#snippet amount(label: string, what: keyof Set, min = 0)}
   <Cell {label} value={`${set[what]}`} onreset={set[what] === usual[what] ? undefined : () => (set[what] = usual[what])}><Slider bind:value={set[what]} {min} max={100} step={5} /></Cell>
 {/snippet}
 {#snippet options()}
@@ -26,7 +26,10 @@
     <Cells title="Snow">
       {@render amount('Falls', 'falls')}
       {@render amount('Builds up', 'builds')}
-      <Cell label="Reacts to the pointer"><Switch bind:on={set.reacts} /></Cell>
+    </Cells>
+    <Cells title="Pointer">
+      {@render amount('Falling snow', 'stirs')}
+      {@render amount('Lying snow', 'brushes')}
     </Cells>
     <Cells title="Wind" message="Speed is how far it carries the snow, to the left below 0. Strength is how hard it gusts, and how much lying snow it takes along.">
       {@render amount('Speed', 'speed', -100)}

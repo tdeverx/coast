@@ -19,6 +19,11 @@ void main() {
   // Smeared along its way when it is fast. A crystal also turns in space, so it is narrow now and then.
   float r = more.z, blur = more.y, px = 1. / (r * DENSE); vec2 q = vec2(at.x, sign(at.y) * max(0., abs(at.y) - more.w)) / r;
   float k = cos(self.x), s = sin(self.x), d0 = length(q); q = mat2(k, s, -s, k) * q; float flat_ = mix(.3, 1., abs(self.y)); vec2 p = vec2(q.x, q.y / flat_); float d = length(p);
+  if (self.w > .5) {
+    // Dust: a grain, or a wisp of many that are too fine to tell apart.
+    float e = length(at / vec2(r, r + more.w)), there = r > 2. ? exp(-3. * e * e) * smoothstep(1.7, .9, e) : smoothstep(1.3, .2, e);
+    colour = vec4(.9, .95, 1., 1.) * there * more.x; return;
+  }
   if (r > 2.) {
     // Six arms the same, each with branches of its own length: no two crystals look alike.
     float turn = atan(p.y, p.x), arm = floor(turn / 1.0472 + .5), a = turn - arm * 1.0472; vec2 f = d * vec2(cos(a), abs(sin(a)));
@@ -48,7 +53,7 @@ void main() {
   colour = (vec4(c * there, there) + vec4(vec3(.7) * glitter * exp(-1.6 * d0 * d0), 0.)) * more.x;
 }`.replace('DENSE', '2.') };
 const drift = { names: ['screen', 'box', 'corner_', 'heights', 'last', 'much', 'time', 'seed', 'lean'], vertex: `${head}${place}uniform vec4 box; out vec2 p;
-void main() { p = (corner() * .5 + .5) * (box.zw + vec2(24., 84.)) - vec2(12., 72.); gl_Position = spot(box.xy + p); }`, fragment: `${head}
+void main() { p = (corner() * .5 + .5) * (box.zw + vec2(24., 120.)) - vec2(12., 72.); gl_Position = spot(box.xy + p); }`, fragment: `${head}
 in vec2 p; uniform vec4 box; uniform float corner_, much, time, seed, last, lean; uniform sampler2D heights; out vec4 colour;
 float hash1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash1(i), hash1(i + vec2(1, 0)), f.x), mix(hash1(i + vec2(0, 1)), hash1(i + vec2(1, 1)), f.x), f.y); }
@@ -60,7 +65,7 @@ void main() {
   float x = clamp(p.x, 0., box.z), h = high(x), base = down(x); if (h < .12) discard;
   float slope = (high(x + 3.) - high(x - 3.)) / 6. - (down(x + 1.) - down(x - 1.)) * .5, top = base - h - (soft(vec2(p.x * .9, seed)) - .5) * .9 * min(1., h / 3.);
   // It hangs over in lobes, further on the side the wind blows it to.
-  float lip = min(min(7., box.w * .1), h * .36) * (.2 + 1.15 * soft(vec2(p.x / 11., seed * 3.))) * (1. + .5 * lean * (x / box.z * 2. - 1.));
+  float lip = min(min(9., box.w * .1), h * .5) * (.2 + 1.15 * soft(vec2(p.x / 11., seed * 3.))) * (1. + .8 * lean * (x / box.z * 2. - 1.));
   float out_ = max(0., abs(p.x - box.z * .5) - box.z * .5); lip -= out_ * 2.; top += out_ * out_ * .8;
   float under = base + lip, there = smoothstep(-.6, .6, (p.y - top) / sqrt(1. + slope * slope)) * smoothstep(.6, -.6, p.y - under) * smoothstep(.1, 1.2, h);
   float deep = clamp((p.y - top) / (h + lip), 0., 1.), body = smoothstep(under - 4.5, under, p.y);
@@ -71,11 +76,11 @@ void main() {
   c += vec3(.1, .12, .16) * exp(-(p.y - top) / 3.);
   float r = hash1(floor(p / 1.3) + seed), glint = step(.982, r) * pow(.5 + .5 * sin(r * 1300. + time * .8), 18.);
   // What it stands on is in its shadow.
-  float shade = .42 * exp(-max(0., p.y - under) / 6.) * step(under, p.y) * smoothstep(0., 8., h) * clamp(.5 - rounded(p - box.zw * .5, box.zw * .5, corner_), 0., 1.);
+  float shade = .42 * exp(-max(0., p.y - under) / 5.) * smoothstep(14., 4., p.y - under) * step(under, p.y) * smoothstep(0., 8., h) * clamp(.5 - rounded(p - box.zw * .5, box.zw * .5, corner_), 0., 1.);
   colour = (vec4(min(c + glint, 1.) * there, there) + vec4(0., 0., 0., shade * (1. - there))) * much;
 }` };
 /** How much room a drift has on its picture round what it lies on. */
-export const ROOM = { side: 12, over: 72, under: 12 };
+export const ROOM = { side: 12, over: 72, under: 48 };
 const WIDEST = 1024;
 
 /** Draws one drift, wherever that is said to be. */
@@ -88,7 +93,7 @@ function lies(gl: WebGL2RenderingContext) {
     gl.useProgram(shader); gl.bindVertexArray(plain); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights);
     row.set(high.subarray(0, count)); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, count, 1, gl.RED, gl.FLOAT, row);
     gl.uniform2f(at.screen!, screen[0] / by, screen[1] / by); gl.uniform4f(at.box!, x / by, y / by, wide, ledge.own!.height); gl.uniform1f(at.corner_!, corner); gl.uniform1f(at.last!, count - 1);
-    gl.uniform1f(at.much!, much); gl.uniform1f(at.time!, snow.now); gl.uniform1f(at.seed!, ledge.seed % 50); gl.uniform1f(at.lean!, Math.max(-1, Math.min(1, (snow.set.speed * snow.set.strength) / 2500)));
+    gl.uniform1f(at.much!, much); gl.uniform1f(at.time!, snow.now); gl.uniform1f(at.seed!, ledge.seed % 50); gl.uniform1f(at.lean!, snow.lean);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
 }
@@ -119,22 +124,37 @@ export function falling(canvas: HTMLCanvasElement) {
           // The further from where it is sharp, the softer and the less of it.
           rows.set([one.x, one.y, one.vx / speed, one.vy / speed, one.here * (depth >= NEAR ? 0.62 - 0.3 * near : depth < FAR ? 0.62 - 0.36 * far : 0.95), depth >= NEAR ? 0.7 + 0.3 * near : depth < FAR ? 0.6 + 0.4 * far : 0, r, Math.max(0, speed - 110) * 0.009 * (r > 2 ? 0.45 : 1), turn + age * spin, Math.cos(age * sway * 1.3 + turn * 3), (turn * 13.7) % 1, 0], 12 * count++);
         }
+        put(count);
+      };
+      const put = (count: number) => {
         if (!count) return;
         gl.useProgram(made.flakes.program); gl.uniform2f(made.flakes.at.screen!, width, height); gl.uniform1f(made.flakes.at.time!, snow.now); gl.bindVertexArray(made.array); gl.bindBuffer(gl.ARRAY_BUFFER, made.buffer);
         gl.bufferData(gl.ARRAY_BUFFER, rows.subarray(0, 12 * count), gl.STREAM_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+      };
+      const smoke = () => {
+        let count = 0;
+        for (const { x, y, vx, vy, r, age, lasts, much } of snow.dust) {
+          const speed = Math.hypot(vx, vy) || 1, at = age / lasts, wisp = r > 2;
+          rows.set([x, y, vx / speed, vy / speed, much * Math.min(1, age * 12) * (1 - at) * (wisp ? 0.16 : 0.6), 0, r * (wisp ? 1 + 1.4 * at : 1), speed * (wisp ? 0.09 : 0.005), 0, 1, 0, 1], 12 * count++);
+        }
+        put(count);
       };
       const cut = (all: Cover[]) => { if (!all.length) return; made.cuts.clear(); for (const one of all) made.cuts.cover(one); made.cuts.draw(width, height, density); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); };
       // What is far away falls behind what stands on the page.
       some(({ depth }) => depth < FAR);
       cut(page.filter(({ box, share }) => share && box.width && box.y < height && box.y + box.height > 0));
-      some(({ depth }) => depth >= FAR && depth < NEAR); some(({ depth }) => depth >= NEAR);
+      some(({ depth }) => depth >= FAR && depth < NEAR); smoke(); some(({ depth }) => depth >= NEAR);
       cut(covers.filter(({ shows }) => !shows));
       for (const ledge of over) { const one = snow.drifts.get(ledge); if (one && ledge.share) made.lies(one, ledge.box.x, ledge.box.y, ledge.by || 1, [width, height], ledge.share, snow); }
     },
   };
 }
 
-type Spot = { canvas: HTMLCanvasElement; wide: number; density: number; x: number; y: number; at: number; bare: boolean; shown: Float32Array };
+type Spot = { canvas: HTMLCanvasElement; wide: number; density: number; x: number; y: number; at: number; bare: boolean; shown: Float32Array; cut?: HTMLElement };
+/** What cuts off a thing on the page above, like a row that moves sideways. The page itself does not: what is gone there is out of sight. */
+function cuts(node: HTMLElement) {
+  for (let at = node.parentElement; at && !at.dataset.layer; at = at.parentElement) if (getComputedStyle(at).overflowY !== 'visible' && at.scrollHeight <= at.clientHeight + 1) return at;
+}
 /** The most drifts that get a new picture at once, and after how many seconds one does: soon when its snow has changed, and now and then for its glints. */
 const TURNS = 2, SOON = 0.05, GLINTS = 0.25;
 /**
@@ -148,9 +168,9 @@ export function lying() {
   const card = onCard(press as unknown as HTMLCanvasElement, gl, () => (paint = lies(gl)));
   const stand = (node: HTMLElement): Spot => {
     const canvas = document.createElement('canvas'), { overflowX, overflowY } = getComputedStyle(node), glass = node.firstElementChild;
-    canvas.setAttribute('data-lg-ignore', ''); canvas.setAttribute('data-settled', ''); canvas.setAttribute('aria-hidden', 'true'); canvas.className = 'coastal-settled';
+    canvas.setAttribute('data-lg-ignore', ''); canvas.setAttribute('data-settled', ''); canvas.setAttribute('aria-hidden', 'true'); canvas.className = 'coastal-settled'; canvas.style.zIndex = '1';
     if (overflowX !== 'visible' || overflowY !== 'visible') node.after(canvas); else if (glass?.matches('[data-lg-canvas]')) glass.after(canvas); else node.prepend(canvas);
-    return { canvas, wide: 0, density: 0, x: 0, y: 0, at: -1, bare: true, shown: new Float32Array(0) };
+    return { canvas, wide: 0, density: 0, x: 0, y: 0, at: -1, bare: true, shown: new Float32Array(0), cut: cuts(node) };
   };
   const leave = (node: HTMLElement, { canvas }: Spot) => { canvas.width = canvas.height = 0; canvas.remove(); spots.delete(node); };
   const high = ROOM.over + ROOM.under;
@@ -160,11 +180,13 @@ export function lying() {
       // Read everything first and write after that, or the page is laid out again for each.
       for (const { node, ledge } of found) {
         const one = snow.drifts.get(ledge), { box } = ledge;
-        if (!one || box.y < -400 || box.y > snow.height + 400 || box.x > snow.width + 300 || box.x + box.width < -300 || !(spots.has(node) || one.high.some((lies) => lies > 0.12))) continue;
+        if (!one || box.y < -snow.height / 2 || box.y > snow.height * 1.5 || box.x > snow.width * 1.5 || box.x + box.width < -snow.width / 2 || !(spots.has(node) || one.high.some((lies) => lies > 0.12))) continue;
         gone.delete(node);
         let spot = spots.get(node);
         if (!spot) spots.set(node, (spot = stand(node)));
         const at = spot.canvas.getBoundingClientRect(), by = spot.wide && at.width ? at.width / spot.wide : 1;
+        // Lifted it is a little nearer to that for a moment, which does not count.
+        if (spot.cut && Math.abs((ledge.by || 1) - 1) < 0.002) snow.free.set(ledge, Math.max(4, (box.y - spot.cut.getBoundingClientRect().y) / (ledge.by || 1) - 1));
         now.push({ spot, one, dx: (box.x - ROOM.side * by - at.x) / by, dy: (box.y - ROOM.over * by - at.y) / by });
       }
       for (const [node, spot] of gone) leave(node, spot);
