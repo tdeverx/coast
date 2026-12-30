@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Cell, Cells, Rows, Stack } from 'coastal';
+  import Again from '../../Again.svelte';
   import { asker } from '../../ask.svelte';
   import { how, moment, pictured, type Device } from './safe';
   import { safe } from './safety.svelte';
@@ -26,7 +27,7 @@
 <Stack>
   {#if notes.length}<Rows label="To look at" {notes} />{/if}
   <Cells label="Signed in" state={safe.failed ? 'wrong' : undefined} message={safe.failed || undefined}>
-    {#each live as one (one.id)}{@render line(one)}{:else}{#if safe.failed}<Cell icon="retry" label="Try again" onclick={() => void safe.read()} />{:else}<Cell icon="laptop" label="Looking" busy />{/if}{/each}
+    {#each live as one (one.id)}{@render line(one)}{:else}{#if safe.failed}<Again onretry={() => void safe.read()} />{:else}<Cell icon="laptop" label="Looking" busy />{/if}{/each}
   </Cells>
   {#if over.length}<Cells title="Has to sign in again" message="Signed out, or not used for so long that the time ran out.">{#each over as one (one.id)}{@render line(one)}{/each}</Cells>{/if}
   {#if live.length > 1}<Cells label="All of them"><Cell icon="logout" label="Sign out everywhere else" danger busy={safe.busy === 'others'} onclick={() => (asker.now = { title: 'Sign out everywhere else?', message: 'Every other device has to sign in again. Your apps keep their keys.', yes: 'Sign out', danger: true, run: () => void safe.does('others', 'Signing out', () => safe.send('devices/others')) })} /></Cells>{/if}

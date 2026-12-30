@@ -1,6 +1,7 @@
 <!-- Someone's request, as they saw it when they asked. Which seasons can still be changed before the yes. -->
 <script lang="ts">
-  import { Button, Card, Cell, Cells, Empty, Rows, Section, Stack, Text, Waiting } from 'coastal';
+  import { Button, Card, Cell, Cells, Rows, Section, Stack, Text, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { RequestAbout, RequestEntry, RequestRoom } from '#lib/media/request-pages.js';
   import type { RequestDestination } from '#lib/media/requests.js';
   import { api } from '#lib/ui/client.js';
@@ -29,7 +30,7 @@
   const approve = async () => { busy = true; try { if (await requests.answer([one!], 'approve', same ? {} : { seasons: picks })) onanswered(); } finally { busy = false; } };
 </script>
 
-{#if gone}<Stack><Empty icon="info" title="This request is gone" line="It was cancelled or answered meanwhile." /></Stack>
+{#if gone}<Stack><Trouble stage="gone" what="request" line="It was cancelled or answered meanwhile." /></Stack>
 {:else if !one || !title}<Stack><Waiting as="note" /><Waiting caption /></Stack>
 {:else}
   <Stack><Rows label="Who asked" notes={[{ id: 'who', title: one.person ? everyone(one.person.name, one.also) : 'You', line: one.also ? 'One answer for all of them' : habit && watchedSaid(habit), faces: one.person && [one.person, ...one.also ?? []].map(({ name, avatar }) => ({ name, art: avatar ?? undefined })) }]} /></Stack>

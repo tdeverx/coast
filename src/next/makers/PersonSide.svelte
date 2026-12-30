@@ -3,7 +3,8 @@
   import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Cell, Cells, Empty, Profile, Stack, Waiting } from 'coastal';
+  import { Cell, Cells, Profile, Stack, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import { personKey } from '#lib/social/taste-people.js';
@@ -26,7 +27,7 @@
 
 <Stack>
   <Profile name={who?.name ?? ''} art={who?.art} line={who?.line} href={whole} />
-  {#if failed}<Empty icon="warning" title="This didn’t load" line="Coast did not answer. Try again in a moment." />
+  {#if failed}<Trouble />
   {:else if !read}<Waiting as="tiles" />
   {:else}{@render cells('In your library', here)}{@render cells('Not yet', away)}{/if}
   <Cells label="More">{#if id > 0 && who && canOf(page.data).suggest}<Taste what={{ trait: personKey(id), name: who.name }} line />{/if}<Cell icon="friends" label="Everything they made" opens onclick={() => void goto(whole)} /></Cells>

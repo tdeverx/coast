@@ -2,7 +2,8 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import { page } from '$app/state';
-  import { Button, Empty, Section, Waiting } from 'coastal';
+  import { Empty, Section, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import type { Known } from '../card/known.svelte';
@@ -42,7 +43,7 @@
 </script>
 
 {#snippet waiting()}<Waiting {shape} caption />{/snippet}
-{#snippet away()}<Empty sky="fog" title="This didn’t load" line="Coast or the server behind it did not answer."><Button material="clear" icon="retry" label="Try again" busy={pages.busy} onclick={pages.again} /></Empty>{/snippet}
+{#snippet away()}<Trouble line="Coast or the server behind it did not answer." busy={pages.busy} onretry={pages.again} />{/snippet}
 
 {#snippet nothing()}<Empty sky="clear" title={none!} />{/snippet}
 

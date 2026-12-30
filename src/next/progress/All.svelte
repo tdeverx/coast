@@ -6,7 +6,8 @@
   import { onMount, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Button, Empty, Page, Section, Segmented, Waiting } from 'coastal';
+  import { Empty, Page, Section, Segmented, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { ProgressExperimentContent } from '#lib/progress-experiment.js';
   import { Known, fits } from '../card/known.svelte';
@@ -56,7 +57,7 @@
 
 {#snippet segments()}<Segmented label="Progress" options={partsOf(views, parts.filled, parts.view)} bind:value={() => parts.view, (value) => (parts.view = value as View)} />{/snippet}
 {#snippet waiting()}<Waiting shape={lies(parts.view, type) ? 'wide' : 'poster'} caption />{/snippet}
-{#snippet away()}<Empty caption sky="fog" title="This didn’t load" line="Nothing of yours is lost."><Button material="clear" icon="retry" label="Try again" busy={pages.busy} onclick={pages.again} /></Empty>{/snippet}
+{#snippet away()}<Trouble caption busy={pages.busy} onretry={pages.again} />{/snippet}
 {#snippet nothing()}{#if some}<NoneLike onclear={set.clear} />{:else}<Empty caption sky="clear" title="Nothing here now" />{/if}{/snippet}
 {#snippet hero()}<Nothing id="progress" name="Nothing here yet" story="Play, keep or like something and it shows here." />{/snippet}
 

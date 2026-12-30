@@ -1,6 +1,6 @@
 <!-- The theme: the ready ones and your own as a grid, each three rounds made of it, and one press takes it. What one of your own is made of is one step further in, all three materials laid open. A ready one stays as it is, and New theme makes one of your own from it. -->
 <script lang="ts">
-  import { Cell, Cells, Field, Picker, Slider, Stack, Themes as Grid, type Finish } from 'coastal';
+  import { Cell, Cells, Field, Picker, Slider, Stack, Themes as Grid, lasts, type Finish } from 'coastal';
   import { extras, plain } from 'coastal/plain';
   import { colours, said } from '../colours';
   import { slots } from '../slots';
@@ -16,7 +16,7 @@
   const all = colours();
   const muchOf = (finish: Finish) => (finish.kind === 'glass' ? finish.amount : finish.opacity);
   let copied = $state(false), asks = $state(false), wrong = $state(false), line = $state('');
-  const copy = async () => { if (themes.now && await themes.copy(themes.now)) { copied = true; setTimeout(() => (copied = false), 1600); } };
+  const copy = async () => { if (themes.now && await themes.copy(themes.now)) { copied = true; setTimeout(() => (copied = false), lasts.brief * 1000); } };
   const take = (words: string) => { wrong = !themes.paste(words); if (!wrong) { asks = false; line = ''; } };
   const paste = async () => { try { if (themes.paste(await navigator.clipboard.readText())) return; } catch { /* asked for by hand below */ } asks = !asks; wrong = false; };
 </script>
@@ -39,7 +39,7 @@
     <Grid label="Themes" themes={themes.all} value={themes.now?.id} {art} onpick={themes.pick} />
     {#if themes.mine}<Cells><Cell icon="layers" label="Materials" opens onclick={() => onopen('materials')} /></Cells>{/if}
     <Cells title="This theme" state={wrong ? 'wrong' : undefined} message={wrong ? 'That is not a theme.' : undefined}>
-      {#if themes.mine && themes.now}{#key themes.now.id}<Cell icon="file" label="Name"><Field value={themes.now.name} length={longest} ondone={themes.rename} /></Cell>{/key}{/if}
+      {#if themes.mine && themes.now}{#key themes.now.id}<Cell icon="uppercase" label="Name"><Field value={themes.now.name} length={longest} ondone={themes.rename} /></Cell>{/key}{/if}
       <Cell icon="plus" label="New theme" onclick={themes.add} />
       <Cell icon={copied ? 'check' : 'copy'} label={copied ? 'Copied' : 'Copy'} disabled={!themes.now} onclick={copy} />
       <Cell icon="download" label="Paste" onclick={paste} />

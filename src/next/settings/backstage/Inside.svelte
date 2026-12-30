@@ -3,7 +3,9 @@
   import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Cell, Cells, Empty, screen, Stack } from 'coastal';
+  import { Cell, Cells, screen, Stack } from 'coastal';
+  import Trouble from '../../Trouble.svelte';
+  import Again from '../../Again.svelte';
   import { levelOf, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
   import type { Hours as Played, Window } from '#lib/auth/rights.js';
   import All from '../../automations/All.svelte';
@@ -86,7 +88,7 @@
 {#snippet autos(of: 'requests' | 'playback' | 'messages' | 'tasks' | 'own', title: string)}{#if may('automations') !== 'hidden' && kept.stage === 'ready'}<Kind {of} {title} {kept} onopen={auto} onmake={made} />{/if}{/snippet}
 {#snippet hours(value: Played, disabled: boolean, onchange: (value: Played) => void)}<Hours value={value.windows as Schedule[]} zone={value.zone ?? ''} {disabled} onchange={(windows, zone) => onchange({ windows: windows as Window[], zone: zone || undefined })} />{/snippet}
 {#snippet joins()}<Cells title="Joining">{#each lotOf('New people').filter(({ id }) => ['people/joining', 'people/changes'].includes(id)) as one (one.id)}{@render line(one)}{/each}</Cells><JoiningLines {joining} onopen={toPeople} />{/snippet}
-{#snippet gone(what: string, to: string)}<Empty sky="clear" title="Not here any more" line="Someone may have deleted it."><Cells label="Where to"><Cell icon="left" label={what} onclick={() => instead(to)} /></Cells></Empty>{/snippet}
+{#snippet gone(thing: string, what: string, to: string)}<Trouble stage="gone" what={thing}><Cells label="Where to"><Cell icon="left" label={what} onclick={() => instead(to)} /></Cells></Trouble>{/snippet}
 
 {#if part === 'now'}<Now {hub} {running} may={there} onopen={go} />
 {:else if part === 'library'}<Stack>
@@ -106,7 +108,7 @@
 {:else if part === 'messages'}<Stack>
     {@render lot('', 'From you')}
     {#if there('services')}<Cells title="Webhooks">
-      {#if webhooks.stage === 'failed'}<Cell icon="retry" label="Try again" onclick={() => void webhooks.load()} />
+      {#if webhooks.stage === 'failed'}<Again what="Your webhooks" onretry={() => void webhooks.load()} />
       {:else}
         {#each webhooks.all as one (one.id)}<Cell icon={formatOf(one.format).icon} label={one.name} line={one.host} value={stateOf(one)} opens onclick={() => go(`services/webhook-${one.id}`)} />{/each}
         <Cell icon="plus" label="Add a webhook" line="News of your server, sent to Discord and more" busy={webhooks.stage === 'loading'} opens onclick={() => go('services/webhook')} />
@@ -115,7 +117,7 @@
     {@render autos('messages', 'By itself')}
   </Stack>
 {:else if part === 'upkeep'}<Stack>{@render lot('The server')}{@render autos('tasks', 'Tasks')}{@render autos('own', 'Your own automations')}{@render lot('Automations', 'All of them')}</Stack>
-{:else if !there(address)}<Empty sky="fog" title="Not open to you" line="The owner decides which parts of the server an admin sees." />
+{:else if !there(address)}<Trouble stage="closed" />
 {:else if address === 'people/joining'}<Until stage={settings.stage} what="These settings" again={() => void settings.load()}><Stack><Lines of="joining" alone {settings} /></Stack></Until>
 {:else if address === 'people/invites'}<Invites {joining} onopen={(id) => toPeople('invites', id)} oninvite={() => toPeople('invite')} />
 {:else if address === 'people/invite'}<Inviting {joining} ondone={() => instead('people/invites')} />
@@ -127,10 +129,10 @@
     {#if address === 'automations'}<All {kept} onopen={auto} onmake={made} />
     {:else if kind === 'waiting'}<Standing {kept} />
     {:else if automation}<Automation one={automation} {kept} there={canvas === canvasOf(kind)} oncanvas={onCanvas} onopen={(id) => instead(`automations/${id}`)} ongone={() => { hub.out(); if (canvas === canvasOf(kind)) void goto('/for-you'); }} />
-    {:else}{@render gone('All automations', 'automations')}{/if}
+    {:else}{@render gone('automation', 'All automations', 'automations')}{/if}
   </Until>
 {:else if kind.startsWith('webhook')}<Until stage={webhooks.stage} what="The webhooks" again={() => void webhooks.load()}>
-    {#if hook || kind === 'webhook'}<Stack><Webhook one={hook} {webhooks} onopen={(id) => instead(`services/webhook-${id}`)} onback={hub.out} /></Stack>{:else}{@render gone('Messages', 'messages')}{/if}
+    {#if hook || kind === 'webhook'}<Stack><Webhook one={hook} {webhooks} onopen={(id) => instead(`services/webhook-${id}`)} onback={hub.out} /></Stack>{:else}{@render gone('webhook', 'Messages', 'messages')}{/if}
   </Until>
 {:else}<Until stage={settings.stage} what="These settings" again={() => void settings.load()}><Stack>
     {#if kind === 'mail'}<Mail />
@@ -140,6 +142,6 @@
     {:else if kind === 'log'}<Lines of="log" alone {settings}><Cell icon="download" label="Download the log" href="/api/v1/diagnostics?download" /></Lines>
     {:else if group}<Lines of={group.id} alone {settings} />
     {:else}<Until stage={connections.stage} what="The services" again={() => void connections.load()}>
-      {#if service && (one || connections.may(service))}<Stack><Connection {service} {one} {connections} onopen={(id) => instead(`services/${id}`)} onback={hub.out} /></Stack>{:else}{@render gone('Library', 'library')}{/if}
+      {#if service && (one || connections.may(service))}<Stack><Connection {service} {one} {connections} onopen={(id) => instead(`services/${id}`)} onback={hub.out} /></Stack>{:else}{@render gone('service', 'Library', 'library')}{/if}
     </Until>{/if}
   </Stack></Until>{/if}

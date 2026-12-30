@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { Button, Card, Cell, Cells, Dialog, Field, Picker, Stack, Switch } from 'coastal';
+  import Again from '../../Again.svelte';
   import { profileArtwork, ratings, type Profile } from '#lib/auth/home-profile.js';
   import { asker } from '../../ask.svelte';
   import Hours from '../../people/Hours.svelte';
@@ -61,7 +62,7 @@
   </Stack>
 {:else if !one}
   <Stack><Cells label={whose ? `${whose}’s home` : 'Your home'} state={homes.failed ? 'wrong' : undefined} message={homes.failed || undefined}>
-    {#if homes.failed}<Cell icon="retry" label="Try again" busy={homes.busy} onclick={() => void homes.read()} />
+    {#if homes.failed}<Again busy={homes.busy} onretry={() => void homes.read()} />
     {:else}<Cell icon="user" label={homes.ready ? 'This profile is no longer there' : 'Looking'} busy={!homes.ready} />{/if}
   </Cells></Stack>
 {:else if who === 'you'}

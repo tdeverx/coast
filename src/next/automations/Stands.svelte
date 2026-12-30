@@ -1,6 +1,7 @@
 <!-- How one person stands and how much they may ask for, both worked out or set by hand. What Seerr says is asked for once their line is opened. -->
 <script lang="ts">
   import { Cell, Field } from 'coastal';
+  import Again from '../Again.svelte';
   import type { Kept } from './kept.svelte';
   import { days, inDays, levels, levelWord, quotaKinds, standsAt, watchedLine, type Quota, type Stands } from './words';
   let { one, kept, open = $bindable(false) }: { one: Stands; kept: Kept; open?: boolean } = $props();
@@ -16,7 +17,7 @@
 {#snippet menu()}{#each levels as { value, label } (value)}<Cell {label} pressed={standsAt(one) === value} onclick={() => void kept.stand(one, value)} />{/each}{/snippet}
 {#snippet details()}
   <Cell icon="userCheck" label="Standing" value={levelWord(standsAt(one))} line={one.byHand ? 'Set by hand' : undefined} onreset={one.byHand && !still ? () => void kept.stand(one, null) : undefined} menu={still ? undefined : menu} />
-  {#if failed}<Cell icon="retry" label="Try again" line="Seerr did not answer" onclick={() => void look()} />
+  {#if failed}<Again line="Seerr did not answer" onretry={() => void look()} />
   {:else if quota === undefined}<Cell icon="ticket" label="Asking Seerr" busy />
   {:else if quota === null}<Cell icon="ticket" label="No account in Seerr yet" />
   {:else if quota.free}<Cell icon="ticket" label="No limit in Seerr" line="They manage users there" />

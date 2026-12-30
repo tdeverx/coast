@@ -48,7 +48,7 @@ export const album = { name: 'Low Sun', art: sun.wide, on: 1, tracks: [{ name: '
 export const verse = [{ at: 62, text: 'The boats come in on borrowed light' }, { at: 70, text: 'And no one asks them where they’ve been' }, { at: 78, text: 'Slow harbour, hold the rope for me' }, { at: 86, text: 'I’ll be along when the wind is thin' }, { at: 95, text: 'There’s salt on every windowsill' }, { at: 104, text: 'A kettle humming on its own' }, { at: 113, text: 'Slow harbour, keep the lantern lit' }, { at: 122, text: 'It’s only dark until we’re home' }];
 export const song: Playing = { id: 'slow-harbour', kind: 'song', title: 'Slow Harbour', line: 'June Alder', art: sun.wide, at: 84, length: 214 };
 export const statuses = [{ value: 'open', label: 'Open', tone: 'info' as const }, { value: 'online', label: 'Online', tone: 'success' as const }, { value: 'away', label: 'Away', tone: 'warning' as const }, { value: 'busy', label: 'Busy', tone: 'danger' as const }];
-/** Any four digits will do, except four zeros, to see a wrong one. */
+/** Any four digits will do, except four zeros, to see a wrong one. by hand: as long as a server takes */
 export const unlock = async (_id: string, digits: string) => { await new Promise((done) => setTimeout(done, 300)); return digits !== '0000'; };
 
 /** Six seconds of a drawing, with black bars like a real one has. */

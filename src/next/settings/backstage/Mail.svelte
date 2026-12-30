@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { Button, Cell, Cells, Field, Picker, Stack } from 'coastal';
+  import Again from '../../Again.svelte';
   import { api, message } from '#lib/ui/client.js';
   import { createOperation } from '#lib/ui/operation.svelte.js';
   import { asker } from '../../ask.svelte';
@@ -22,7 +23,7 @@
 </script>
 
 <Stack onsend={send}>
-  {#if !mail}<Cells label="Mail server" state={failed ? 'wrong' : undefined} message={failed || undefined}>{#if failed}<Cell icon="retry" label="Try again" onclick={() => void read()} />{:else}<Cell icon="mail" label="Looking" busy />{/if}</Cells>
+  {#if !mail}<Cells label="Mail server" state={failed ? 'wrong' : undefined} message={failed || undefined}>{#if failed}<Again what="Your mail server" onretry={() => void read()} />{:else}<Cell icon="mail" label="Looking" busy />{/if}</Cells>
   {:else}
     <Cells label="Mail server" disabled={sending.busy || !mail.address} state={sending.error || !mail.address ? 'wrong' : undefined} message={sending.error || (mail.address ? undefined : 'Set ORIGIN to the address people open Coast at first. Letters carry links to it.')}>
       <Cell icon="globe" label="Address"><Field required length={253} autocomplete="off" placeholder="smtp.example.com" bind:value={post.host} /></Cell>

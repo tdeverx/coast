@@ -1,7 +1,9 @@
 <!-- One invite: what it gives, who sent it, who joined with it and how that went. Still open, it can get a new link or be taken back. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Button, Cell, Cells, Empty, Field, Stack, Waiting } from 'coastal';
+  import { Cell, Cells, Field, Stack, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
+  import Again from '../Again.svelte';
   import { asker } from '../ask.svelte';
   import { told } from '../notes/told';
   import { accountOf, ends, memberFor, nameOf, statusLabel, until, usedOf, went, wentOf, type Claim, type Details } from './joining';
@@ -41,7 +43,7 @@
 {/snippet}
 
 {#if read.stage === 'loading'}<Waiting as="tiles" />
-{:else if read.stage === 'failed'}<Empty sky="fog" title="This invite can’t be reached" line="It may be gone, or Coast did not answer."><Button material="clear" icon="retry" label="Try again" onclick={one.load} /></Empty>
+{:else if read.stage === 'failed'}<Trouble what="This invite" line="It may be gone, or Coast did not answer." onretry={one.load} />
 {:else if invite}
   {@const open = invite.status === 'active'}{@const { presetId, issuerId } = invite}
   <Stack>
@@ -64,7 +66,7 @@
       </Cells>
     {/if}
     <Cells title="Joined with it">
-      {#if joined.stage === 'failed'}<Cell icon="warning" tone="warning" label="This didn’t load" line="Try again" onclick={() => joined.load()} />
+      {#if joined.stage === 'failed'}<Again onretry={() => joined.load()} />
       {:else if joined.stage === 'ready' && !joined.items.length}<Cell icon="user" label="Nobody yet" />{/if}
       {#each joined.items as claim (claim.id)}{@render who(claim)}{/each}
       {#if joined.next}<Cell icon="down" label="Show more" busy={joined.busy} onclick={joined.more} />{/if}
