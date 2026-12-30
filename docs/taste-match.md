@@ -33,6 +33,12 @@ Count a canonical movie or show once as an opinion. Keep independently meaningfu
 
 The core profile must work with nobody else’s ratings and with provider audience scores absent. A provider average is a separate optional input to test for incremental value. Any social comparison is a separately identifiable feature with its own permissions. A small private server needs the same personal scoring contract as a larger one.
 
+## A first match in another medium
+
+Before someone has any history in a medium, `taste-transfer.ts` can supply a cautious positive estimate from their other enabled media. Count one rating per family and look for unusually frequent four-star or better ratings on the same topic in at least two media. A medium with negative net evidence vetoes that topic. Use exact labels and the existing subject vocabulary. No fuzzy matches, friend evidence or borrowed negative ratings.
+
+The estimate cannot exceed 75, and confidence cannot exceed 50. Statements can still adjust it. It never replaces an established profile or fills a deliberately withheld fold. A new publication with local history retires the estimate. Changes to category access or home restrictions invalidate it before the next refresh. See the [comparison of three ways to share topics](audits/2026-12-30-taste-results/transfer.md).
+
 ## What the viewer says
 
 Someone can say outright that they love, like, dislike or hate a genre, a theme, a studio or a person. Coast keeps these statements private in `taste_statements`. Changing, confirming or removing one invalidates that person's saved matches. When scheduled refreshes are enabled, the edit requests a new publication. [Training and replay results](audits/2026-12-30-taste-training/README.md) use made-up viewers only.

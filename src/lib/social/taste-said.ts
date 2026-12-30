@@ -1,5 +1,5 @@
 // Shared statement vocabulary, explanations, suggestion controls and cold-start scoring.
-import {canonicalTrait,subjectsFor,topicOf,topicsFor} from './taste-topics';
+import {canonicalTrait,subjectsFor,topicOf,topicsFor,wordsFor} from './taste-topics';
 import {favouritePattern,fitPatterns} from './taste-patterns';
 
 /** Hate, dislike, like, love. Nothing said is not there at all. */
@@ -20,7 +20,7 @@ export function distinctStatements(statements:readonly Statement[]) {
 }
 export const statedGenres = (statements: readonly Statement[]) => distinctStatements(statements)
   .filter(({trait, how}) => how > 0 && ofOf(trait) === 'genre')
-  .flatMap(({trait}) => topicOf.get(trait)?.words ?? [trait.slice('genre:'.length)]);
+  .flatMap(({trait}) => wordsFor(trait));
 export type Rated={id:string;title:string;stars:number;traits:readonly Trait[];family?:string};
 export type Exception={from:Trait;because:Trait;/** 0 to 1. */strength:number;stars?:number;many:number;said?:Said};
 export type Doubt={trait:Trait;how:Said;many:number;stars:number};

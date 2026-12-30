@@ -26,6 +26,7 @@ test('equivalent science fiction labels work across subjects and genres without 
 test('a compound subject has the same evidence as its two separate topics', () => {
   const apart = traitsOf({genres:['Romance'], tags:['Queer']});
   expect(traitsOf({tags:['Queer romance']})).toEqual(apart);
+  expect(statedGenres(said(['genre:romance',1]))).toContain('queer romance');
   expect(traitsOf({genres:['Romance'], tags:['Gay romance','Queer']})).toEqual(apart);
   expect(traitsOf({tags:['Queer']})).not.toContain('genre:romance');
 });

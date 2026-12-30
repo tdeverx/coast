@@ -13,7 +13,11 @@ import * as v from 'valibot';
 import {assertJobLease,jobCheckpoint,readJobCheckpoint,saveJobCheckpoint} from '#lib/server/queue/execution.js';
 type Tx=Parameters<Parameters<Database['transaction']>[0]>[0];
 // A saved profile can outlive a new watch. A withdrawn evidence source takes effect on the next read.
-const tastePolicySql=query`'taste-v13-'||md5(concat_ws(':',coast_feature_enabled(u.id,'social')::text,
+const tastePolicySql=query`'taste-v14-'||md5(concat_ws(':',coast_feature_enabled(u.id,'social')::text,
+ (select string_agg(category,',' order by category) from unnest(array['screen','music','game','book','comic']) category
+  where coast_category_enabled(u.id,category)),
+ (select concat_ws('/',p.owner_id,p.maximum_rating,p.hide_unrated,p.policy,coast_home_limits(u.id))
+  from home_profiles p where p.member_id=u.id and u.password_hash is null),
  coalesce((select revision::text from content_revisions where scope=u.id::text and domain='taste'),'0'),
  coalesce((select string_agg(concat_ws('/',c.id,c.status,c.account_generation,c.sync_account_id,i.enabled),',' order by c.id)
   from provider_connections c join provider_instances i on i.id=c.instance_id where c.user_id=u.id),''),
@@ -23,7 +27,7 @@ export const readableTasteProfileSql=query`coast_feature_enabled(u.id,'personali
  and split_part(p.revision,':',1)=${tastePolicySql}`;
 // Keep old personal evidence readable while the worker republishes. Only serve a warm
 // numeric result if it was calculated with the same scorer used for cache misses.
-const shortlistScoreFormat = 'personal-2';
+const shortlistScoreFormat = 'personal-3';
 /** Presence and ordinary shelf refreshes do not change a published taste profile. */
 export async function cardTastePublication(userId:string) {
  const [row]=await getDb().execute<{scope:string|null;revision:string|null}>(query`
@@ -50,7 +54,7 @@ const hasFreshTasteProfile=query`coalesce((select min(p.updated_at)>now()-interv
  and bool_and(p.scoring is not null) and min(p.revision)=max(p.revision) and min(p.revision)=${tasteRevisionSql}
  from user_taste_profiles p where p.user_id=u.id),false)`;
 const hasFreshShortlist=query`exists(select 1 from user_taste_profiles p where p.user_id=u.id and p.shortlist_revision=${shortlistRevisionSql})`;
-export const personalMatchVersion='personal-v3';
+export const personalMatchVersion='personal-v4';
 export const personalMatchRevision=query`${tasteRevisionSql}||':'||${personalMatchVersion}::text`;
 // A publication updates all admitted media atomically. Empty histories publish an empty model.
 const hasFreshMatches=query`exists(select 1 from user_taste_match_models m where m.user_id=u.id and m.fold=-1

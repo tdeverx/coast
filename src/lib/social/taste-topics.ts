@@ -56,3 +56,7 @@ export const topicsFor=(word:string)=>byWord.get(word.trim().toLowerCase())??[];
 const compounds=new Map(['queer romance','gay romance','lesbian romance'].map(label=>
  [label,[topicOf.get('genre:romance')!,topicOf.get('tag:queer stories')!]]));
 export const subjectsFor=(word:string)=>compounds.get(word.trim().toLowerCase())??topicsFor(word);
+/** The shortlist should find every subject name the scorer recognises. */
+const labels=new Map(topics.map(topic=>[topic.trait,new Set(topic.words)]));
+for(const [label,parts] of compounds)for(const part of parts)labels.get(part.trait)!.add(label);
+export const wordsFor=(key:string)=>[...(labels.get(key as Trait)??[key.slice(key.indexOf(':')+1)])];

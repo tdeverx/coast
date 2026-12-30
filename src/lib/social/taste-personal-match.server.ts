@@ -58,7 +58,7 @@ function keep({model,evidence,stamp,fold,medium}:StoredRow,whole:boolean,localNa
   const {affinities}=model!,compact=whole?undefined:compactTraits(affinities,localNames ?? namesFor(medium));
   // Measured per entry. The names are counted in as well, because they are only given back with the last model.
   const signed=Object.values(model!.signed?.dimensions??{}).reduce((sum,entries)=>sum+Object.keys(entries).length,0);
-  const statementBytes = 2 * JSON.stringify([model!.statements, model!.patterns]).length;
+  const statementBytes = 2 * JSON.stringify([model!.statements, model!.patterns, model!.shared]).length;
   const bytes=statementBytes+(compact?.bytes??0)+signed*BYTES.signed+Object.keys(model!.ordinal?.coefficients??{}).length*BYTES.fitted
     +evidence!.donors.length*BYTES.donor+(fold===-1?affinities.length*BYTES.name:0);
   return {stamp,known:affinities.length>0 || !!model!.statements || !!model!.patterns,bytes,
@@ -158,7 +158,7 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
     const full=primary.get(referenceKey({medium:t.medium,fold:-1}));
     const entry=t.fold===null?full:primary.get(referenceKey({medium:t.medium,fold:t.fold}));
     const pending=!entry||entry.stamp!==full?.stamp||full?.stamp!==t.stamp;
-    if(!pending&&entry.model.works&&entry.known)return true;
+    if(!pending&&(entry.model.works&&entry.known||entry.model.shared))return true;
     result.set(t.id,{root:t.root,withheld:t.fold!==null,pending,score:null,confidence:0,native:null,rule:null,signals:[],
       reason:pending?'Taste profile is being prepared':'Insufficient shared evidence'});
     return false;

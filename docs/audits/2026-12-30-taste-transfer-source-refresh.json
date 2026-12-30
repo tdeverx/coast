@@ -1,0 +1,60 @@
+{
+  "epoch": "taste-transfer-2026-12-30",
+  "baseline": "e392805568830b163eebb9d940837addc17f98c2",
+  "blanketAcceptance": false,
+  "review": [
+    "Share a repeated positive topic with an empty medium only when it stands out against the viewer's rating habits in each of two other media.",
+    "Keep each family to one vote. Do not import negative predictions or replace a held-out model. Enforce the owner's current categories and managed profile restrictions.",
+    "The fictional panels gained favourite placements in both reading feeds. SQL tests cover early withdrawal, access limits, provider-only rebuilds, and the first local rating."
+  ],
+  "files": {
+    "docs/taste-match.md": {
+      "previous": "a26ddf109be7615f86418af5abe5f19f5a0e662827f0881c35aae8f7a7e2b446",
+      "current": "1758d127bc0523bb85ee3c034677aac61c8512af9bdcc4713ab0b58af45043fb"
+    },
+    "scripts/source-style.ts": {
+      "previous": "58ac4a702df43c4e8fcf121f364cb972dd859279d1d6d96f45e45e8477732519",
+      "current": "ef4130ebf1ee88120a8ffa1885ec20651c072f8e1cf0175ad0ad49a8a7645731"
+    },
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "1d8f048ecdfac0bc1e84735e4bc1ad2e29c27df4269b0aa48d5d81e36f4770c1",
+      "current": "c69a6a5d907bf9f70a26d44476988a85b27cd87b7a8c670f0a94e8d9e00fbf73"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "78fd08a97c46359256a95845f81af64f24ae1414b72f99dee779700eff6cfea3",
+      "current": "e598b33f15cc07166d713a5feba2c23a02d98ef9eba373719275fe55f249ff05"
+    },
+    "src/lib/social/taste-personal-publish.server.ts": {
+      "previous": "45f6a5d70edce96ef1c6c5e1c07e0031f5e9f8f683a9d92f64af238400bacbfb",
+      "current": "85d0577fdd66138a58ba89fc06a5407c5c7ee806649ffe794632d608bdc0720f"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "2f3bbbf55f475d017698838cf43d66b6d50bbf82c3de83814821520e769fb623",
+      "current": "45a67dde89c88cdd4da6b383e5d62c3829e11c825edd1a3e29a32c616028fcb3"
+    },
+    "src/lib/social/taste-said.ts": {
+      "previous": "e6297787d8cb884cbf187ea56d4fd720ceef0d20471f0a7e464ddd59173fd457",
+      "current": "12fca69d1153e597182b7bd13b2dd19f788f907d959261e372104d45d9e84895"
+    },
+    "src/lib/social/taste-shortlist.server.ts": {
+      "previous": "1b782f6e2a2e024383df8395457745fe747c2e70b135bea716d4d59050375bab",
+      "current": "ffcc132c172956527c462998b2c3bb9bf85bf5c379fec22857c5c341e3b97a4e"
+    },
+    "src/lib/social/taste-topics.ts": {
+      "previous": "0a209527298a26e0845b5e4931b6e0c5d6d32e18c830b99b258e7948886f4b1e",
+      "current": "8795ab6ee37a62d6ebf355c0d5b14f9cc4380692f38d0f61dbb58c2a9bfbddac"
+    },
+    "src/lib/social/taste-v2.ts": {
+      "previous": "5d331d77c539fd0fc35918746f028951fbadbaf29d1e74952a1b1bd799f1bc8d",
+      "current": "1b9ffa68bf94cdb03fc22be07819cb1e7504fc0b8296f8426b8491d26f20b78a"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "00850989f5195b36915a99d9736e7ca5ee88b89ef94b6b12d7dc0400916f6279",
+      "current": "736cb78e3204514cc97029b0e3245e78910c5fa0048353af64768388b9dd4d52"
+    },
+    "tests/taste-said.test.ts": {
+      "previous": "1ceb02911558fbd3168bf67ef7adacec381762eb335cc2cbd94cfdc3f5564028",
+      "current": "5fd158fe58fe6d029fd99134722d8395905b7f89443888948b331bd5ea301f9a"
+    }
+  }
+}

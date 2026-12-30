@@ -8,8 +8,23 @@ import {rowMatcher} from './taste-personal-match.server';
 import type {Publication} from './taste-personal-publish.server';
 import {savedStatements} from './taste-said.server';
 import {statedGenres, statementRatingMinimum} from './taste-said';
+import type {SharedTopics} from './taste-transfer';
+import {wordsFor} from './taste-topics';
 
 type WarmScore = {workId: string; score: number | null; confidence: number; returnTieBreak: number; trained: boolean};
+
+/** On a provider-only refresh read just the borrowed terms. During the
+ * original build only decode empty models, never the large training folds. */
+async function borrowedTopics(userId: string, publication: Publication | null) {
+  const active = new Set(publication?.members.map(m => m.medium));
+  const borrowed = publication
+    ? publication.models.filter(m => m.fold === -1 && !active.has(m.medium))
+      .map(m => ({medium:m.medium, shared:JSON.parse(m.model).shared as SharedTopics | undefined})).filter(m => m.shared)
+    : await getSql()<{medium:TasteMedium; shared:SharedTopics}[]>`select medium, model->'shared' as shared
+        from user_taste_match_models where user_id=${userId} and fold=-1 and model ? 'shared'`;
+  const words = [...new Set(Object.keys(borrowed[0]?.shared ?? {}).flatMap(wordsFor))];
+  return {media:borrowed.map(m => m.medium), words};
+}
 
 /** Limit each read, not how many matching titles can receive a score. */
 export async function warmTasteScores(userId:string,region:string,config:FeatureConfig,evidence:InterestWork[],
@@ -17,7 +32,8 @@ export async function warmTasteScores(userId:string,region:string,config:Feature
   const sql=getSql();
   const mature = [...profiles].filter(([,row]) => row.profile.ratings >= statementRatingMinimum).map(([medium]) => medium);
   const loved = mature.length ? statedGenres(await savedStatements(userId)) : [];
-  const scoreable=[...profiles].filter(([medium,row])=>Object.keys(row.reference.dimensions).length>0||!!row.reference.selection
+  const borrowed = await borrowedTopics(userId, publication);
+  const scoreable=[...profiles].filter(([medium,row])=>borrowed.media.includes(medium)||Object.keys(row.reference.dimensions).length>0||!!row.reference.selection
     || (loved.length > 0 && mature.includes(medium)));
   const candidateKinds=scoreable.map(([medium])=>medium==='music'?'album':medium);
   const probes=scoreable.flatMap(([medium,{profile}])=>tasteDimensions.flatMap(dimension=>{
@@ -48,6 +64,14 @@ export async function warmTasteScores(userId:string,region:string,config:Feature
    where w.kind=any(${sql.array(candidateKinds,'TEXT')}::text[])
    and coalesce(m.release_date,g.release_date,a.release_date,b.release_date,current_date)<=current_date
    and (p.id is not null or fi.id is not null or exists(select 1 from genre_seeds seed where seed.medium=case when w.category='music' then 'music' else w.kind end and seed.genre=any(coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[])))
+    ${borrowed.words.length ? sql`or (case when w.category='music' then 'music' else w.kind end=any(${sql.array(borrowed.media,'TEXT')}::text[])
+      and (exists(select 1 from unnest(coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[])) word
+        where lower(btrim(word))=any(${sql.array(borrowed.words,'TEXT')}::text[]))
+      or exists(select 1 from work_features f where f.work_id=w.id and f.features ?| array['genres','tags','themes'])
+      or w.kind='comic' and b.catalogue_facts ? 'comicVine'
+      or w.kind='game' and exists(select 1 from game_variants v where v.game_id=w.id)
+      or w.category='screen' and (exists(select 1 from metadata_overrides o where o.media_id=w.id and o.genres is not null)
+        or exists(select 1 from metadata_snapshots s where s.media_id=w.id and cardinality(s.genres)>0))))` : sql``}
     ${loved.length ? sql`or exists(select 1 from unnest(coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[])) word
       where lower(word)=any(${sql.array(loved,'TEXT')}::text[]))` : sql``})
    and not w.id=any(${sql.array(evidence.map(work=>work.id),'UUID')}::uuid[])

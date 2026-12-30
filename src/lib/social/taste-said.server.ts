@@ -79,8 +79,9 @@ export async function personTaste(userId:string):Promise<Person>{
   coalesce((select revision::text from content_revisions where scope=${userId}::text and domain='taste'),'0'),
   (select concat(count(*),max(updated_at)) from ratings where user_id=${userId})) as stamp`);
  // What a managed profile rated before its limits changed counts for nothing while it is out of its sight, and no reason names it.
- const {homeOwnerId}=await getFeatureConfig(userId),seen=homeOwnerId?await visibleTitles(userId,Array.from(await trackReadQuery(()=>sql<{id:string}[]>`select media_id as id from ratings where user_id=${userId} order by media_id`),({id})=>id)):undefined;
- const stamp=seen?mark!.stamp+':'+createHash('sha256').update(seen.join()).digest('hex'):mark!.stamp;
+ const config=await getFeatureConfig(userId),seen=config.homeOwnerId?await visibleTitles(userId,Array.from(await trackReadQuery(()=>sql<{id:string}[]>`select media_id as id from ratings where user_id=${userId} order by media_id`),({id})=>id)):undefined;
+ const allowed=['screen','music','game','book','comic'].filter(category=>categoryEnabled(config,category));
+ const stamp=mark!.stamp+':'+allowed.join()+(seen?':'+createHash('sha256').update(seen.join()).digest('hex'):'');
  const had=people.get(userId);
  if(had?.stamp===stamp&&Date.now()-had.at<FRESH)return had;
  const [statements,refused,rated]=await Promise.all([
@@ -92,7 +93,7 @@ export async function personTaste(userId:string):Promise<Person>{
       where f.work_id=w.id and item->>'id' is not null) as keys,
    case when w.category='music' then 'music' else w.kind end as medium from ratings r join works w on w.id=r.media_id
    left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
-   where r.user_id=${userId} and w.kind in ('movie','show','album','artist','game','book','comic') and coalesce(m.title,g.title,a.title,b.title) is not null and (${!seen} or r.media_id=any(${list(seen??[])}::uuid[])) order by r.updated_at desc limit ${RATED}`),
+   where r.user_id=${userId} and w.category=any(${sql.array(allowed,'TEXT')}::text[]) and w.kind in ('movie','show','album','artist','game','book','comic') and coalesce(m.title,g.title,a.title,b.title) is not null and (${!seen} or r.media_id=any(${list(seen??[])}::uuid[])) order by r.updated_at desc limit ${RATED}`),
  ]);
  const families=buildFamilyAliases(rated);
  const traits=await workTraits(rated.map(({id})=>id)),all=Array.from(rated,({id,title,stars}):Rated=>({id,title,stars:Number(stars),traits:traits.get(id)??[],family:families[id]}));

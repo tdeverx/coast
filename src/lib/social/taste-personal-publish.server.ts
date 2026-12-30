@@ -11,6 +11,7 @@ import {tasteOpportunityIds} from './taste-selection.server';
 import {workTasteFeatures} from './work-features.server';
 import {tasteRootJoin} from './taste-root.server';
 import {savedStatements} from './taste-said.server';
+import {sharedTopics} from './taste-transfer';
 import type {Statement} from './taste-said';
 import {trainPersonalTaste,scorePersonalTaste,preparePersonalCatalogue,type PersonalTasteObservation} from './taste-personal';
 import type {TasteV2Catalogue} from './taste-v2';
@@ -148,6 +149,7 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
   }
   await addRefusals(userId, config, region, history);
   const nonempty=media.filter(m=>history.get(m.value)!.length).map(m=>m.value);
+  const shared = nonempty.length >= 2 && nonempty.length < media.length ? sharedTopics() : undefined;
   const counts=await catalogueCounts(userId,nonempty,config,region);
   const result:Publication={members:[],models:[]};
   const asOf=Date.now();
@@ -159,9 +161,18 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
       for(const [i,m] of batch)metadata.set(i,m);
     }
     const pub=await prepareMedium(medium,observations,metadata,counts.get(medium)??preparePersonalCatalogue(medium,[]),asOf,statements);
+    // prepareMedium has resolved the transitive family aliases for these works.
+    shared?.absorb(medium, observations);
     result.members.push(...pub.members);
     result.models.push(...pub.models);
     history.delete(medium);
+  }
+  const hints = shared?.result();
+  if (hints) for (const row of result.models) {
+    // Never fill a withheld fold with evidence from outside its training set.
+    if (row.fold === -1 && !nonempty.includes(row.medium)) {
+      row.model = JSON.stringify({...JSON.parse(row.model), shared:hints});
+    }
   }
   return result;
 }

@@ -6,6 +6,7 @@ import {asFit, fitOrderedRatings, fromStars, orderedValue, type OrderedModel, ty
 import type {TasteObservation} from './taste-training';
 import { statementRatingMinimum, type Statement } from './taste-said';
 import { favouritePattern, type TastePatterns } from './taste-patterns';
+import { sharedEstimate, type SharedTopics } from './taste-transfer';
 import { patternTraits, fitPreferences, fitStatements, statementEffect, type StatementFit } from './taste-feedback';
 
 export const tasteV2Version = 1 as const;
@@ -79,6 +80,7 @@ export type TasteV2Profile<M extends TasteMedium = TasteV2Medium> = {
   ordinal?:OrderedModel; contrast?:OrderedModel;
   statements?: StatementFit;
   patterns?: TastePatterns;
+  shared?: SharedTopics;
   /** Stands in for `affinities` on a server that keeps many profiles at hand. Never published. */
   traits?:TasteV2Traits;
 };
@@ -435,6 +437,11 @@ function index(profile:TasteV2Profile<TasteMedium>) {
 
 /** Compact server-side result. Contributions are points on the card's scale. */
 export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:TasteV2Features, options:{details?:boolean; baseline?:boolean}={}):TasteV2Result {
+  if (!profile.works && profile.shared) {
+    const hint = sharedEstimate(profile.shared, features);
+    return hint ? {...hint, signals:[], reason:'Shared personal preferences'}
+      : {score:null, confidence:0, signals:[], reason:'Insufficient shared evidence'};
+  }
   if(profile.stage==='personal' || profile.stage==='contrast' || profile.stage==='balanced' || profile.stage==='calibrated') {
     const lookup=index(profile);
     const supported=profile.dimensions.some(f=>
