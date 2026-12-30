@@ -6,6 +6,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
+  import { blurring } from '../materials/blurring';
   import { outOfFocus, springClock, useLink, useMotion } from '../materials/linked.svelte';
   import { resized } from '../materials/resized';
   import { together } from '../materials/together';
@@ -62,7 +63,7 @@
   function plan(from: string, to: string, left: HTMLElement, came: HTMLElement): Part[] {
     const [old, next] = [left, came].map((line) => line.querySelector<HTMLElement>('.text')!) as [HTMLElement, HTMLElement], places = slots(from, to);
     if (!places) {
-      const blur = (node: HTMLElement, comes: boolean): Part => ({ on: 'push', wait: 0, write: (share) => { const here = comes ? share : 1 - share; node.style.opacity = within(here).toFixed(3); node.style.filter = outOfFocus(here); } });
+      const blur = (node: HTMLElement, comes: boolean): Part => ({ on: 'push', wait: 0, write: (share) => { const here = comes ? share : 1 - share; node.style.opacity = within(here).toFixed(3); blurring(node, outOfFocus(here)); } });
       return [blur(old, false), blur(next, true)];
     }
     // The letters step out for a reel in each place, until everything stands where it should.

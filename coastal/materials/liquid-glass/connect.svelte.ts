@@ -4,6 +4,7 @@ import type { Attachment } from 'svelte/attachments';
 import { createSpring, springSet, springTo, stepSpring } from './vendor';
 import { forecastSprings, lookAhead } from './vendor/scene/ios/forecast';
 import { springOf } from '../../tokens/motion';
+import { blurring } from '../blurring';
 import { outOfFocus, type Link } from '../linked.svelte';
 import type { GlassScene } from './vendor';
 import { meets, rebound } from './press-surface';
@@ -84,7 +85,7 @@ export function connecting(connected: () => boolean | number, link: Link, scene:
       const flat = !!node.querySelector('[data-plain]');
       for (const inside of node.querySelectorAll<HTMLElement>('[data-lg-member] > :not(canvas)')) {
         const share = there(apart), soft = outOfFocus(share);
-        inside.style.filter = apart === 1 ? '' : flat ? `${soft === 'none' ? '' : soft} opacity(${share.toFixed(4)})` : soft;
+        blurring(inside, apart === 1 ? '' : flat ? `${soft === 'none' ? '' : soft} opacity(${share.toFixed(4)})` : soft);
       }
       const poseAt = (value: number) => {
         const scale = grown(value);
