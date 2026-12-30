@@ -42,7 +42,7 @@ CREATE OR REPLACE FUNCTION coast_home_hears(subject_id uuid, book_id uuid) RETUR
     CROSS JOIN coast_managed_catalogue(subject_id) scope
     JOIN audiobook_access mine ON mine.user_id=subject_id AND mine.connection_id=scope.connection_id AND mine.audiobook_id=book_id
     JOIN provider_connections c ON c.instance_id=scope.instance_id AND c.user_id=p.owner_id AND c.status='connected' AND c.credentials IS NOT NULL
-    JOIN audiobook_access theirs ON theirs.user_id=p.owner_id AND theirs.connection_id=c.id AND theirs.audiobook_id=book_id
+    JOIN audiobook_access theirs ON theirs.user_id=p.owner_id AND theirs.connection_id=c.id AND theirs.audiobook_id=book_id AND theirs.verified_at>now()-interval '24 hours'
     WHERE p.member_id=subject_id AND (scope.access_after IS NULL OR mine.verified_at>=scope.access_after)
   )
 $$;--> statement-breakpoint

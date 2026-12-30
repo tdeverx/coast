@@ -197,7 +197,9 @@ test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seer
     if (path==='/Users/'+childExternalId+'/Policy') { childPolicy=data; return {}; }
     if (path==='/Users/AuthenticateByName') return {AccessToken:'fixture-child-playback-token',ServerId:'fixture-server',
       User:{Id:childExternalId,Name:childName}};
-    if (path.startsWith('/UserViews/GroupingOptions?')) return [{Id:folder,Name:'Movies'},{Id:songs,Name:'Songs'},{Id:books,Name:'Books'},{Id:'8'.repeat(32),Name:'Mixed'}];
+    if (path.startsWith('/UserViews/GroupingOptions?')) return [{Id:folder,Name:'Movies'},{Id:'8'.repeat(32),Name:'Mixed'}];
+    // As Jellyfin has it: music and books are only among all views, never among what can be grouped.
+    if (path.startsWith('/UserViews?')) return {Items:[{Id:folder,CollectionType:'movies'},{Id:songs,CollectionType:'music'},{Id:books,CollectionType:'books'},{Id:'8'.repeat(32)}]};
     if (path.startsWith('/Users/') && path.includes('/Items/')) return {Id:'0'.repeat(32),Name:'In library',Type:'Movie'};
     if (path.endsWith('/PlaybackInfo')) return {PlaySessionId:crypto.randomUUID(),MediaSources:[{
       Id:'fixture-source',Container:'mp4',SupportsDirectPlay:true,SupportsDirectStream:true,SupportsTranscoding:true,

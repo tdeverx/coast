@@ -7,6 +7,10 @@ import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { SeerrAdapter, SeerrPermission } from '../src/lib/providers/seerr/adapter.server';
 import * as tmdb from '../src/lib/providers/tmdb/connection.server';
 import { TmdbAdapter } from '../src/lib/providers/tmdb/adapter.server';
+import * as jellyfinAccounts from '../src/lib/providers/jellyfin/connection.server';
+import { JellyfinAdapter } from '../src/lib/providers/jellyfin/adapter.server';
+import { encryptCredential } from '../src/lib/server/security/credentials';
+import * as transport from '../src/lib/server/security/provider-fetch';
 import * as accounts from '../src/lib/providers/seerr/connection.server';
 import { executeSeerrManagement, executeSeerrRequest } from '../src/lib/providers/seerr/requests.server';
 import { askAhead } from '../src/lib/providers/seerr/follows.server';
@@ -620,6 +624,12 @@ run('songs, books and comics only come with their switch, and only as far as the
   await make('strangeNovel', 'book', `${marker} lantern novel`, [child]);
   await make('ownersNovel', 'book', `${marker} lantern diary`, [parent]);
   await make('strip', 'comic', 'Lantern Strip', [parent, child]);
+  await make('strangeStrip', 'comic', `${marker} lantern strip`, []);
+  // One series with an issue of theirs and one that isn't, and one with nothing of theirs at all.
+  for (const [number, title, members] of [[1, 'Lantern Strips', ['strangeStrip', 'strip']], [2, `${marker} lantern strips`, ['strangeStrip']]] as const) {
+    const [group] = await sql<{ id: string }[]>`insert into reading_groups(provider, external_id, kind, title) values ('comic-vine', ${`4050-${number}`}, 'comic', ${title}) returning id`;
+    for (const [position, key] of members.entries()) await sql`insert into reading_group_members(group_id, work_id, position) values (${group!.id}, ${ids[key]!}, ${String(position + 1)})`;
+  }
   await make('told', 'book', 'Lantern Told', []);
   for (const [index, key] of ['song', 'strangeSong'].entries()) await sql`insert into media_relationships(parent_id, child_id, kind, position) values (${ids.record!}, ${ids[key]!}, 'contains', ${10001 + index})`;
   for (const [work, artist, role] of [['record', 'singer', 'album-artist'], ['song', 'singer', 'artist'], ['strangeSong', 'stranger', 'artist']] as const) await sql`insert into music_credits(work_id, artist_id, role) values (${ids[work]!}, ${ids[artist]!}, ${role})`;
@@ -657,7 +667,7 @@ run('songs, books and comics only come with their switch, and only as far as the
   await giving({ music: true, reading: true }); await limits({ maximumRating: 0 });
   expect([await seen(), await asSet()]).toEqual([[...may, ...reads].sort((a, b) => Object.keys(ids).indexOf(a) - Object.keys(ids).indexOf(b)), await seen()]);
   const lists = [...addresses.music.filter((address) => !address.endsWith('/lyrics')), ...addresses.reading, 'library/works?type=music&part=album', 'library/works?type=music&part=track', 'library/works?type=music&part=artist', 'library/works?type=book', 'library/works?type=comic',
-    `library/work-cards?ids=${[...asked, ...Object.values(heard)].join(',')}`, 'library?surface=read&selection=all&kind=book&scope=available&sort=added&page=1', 'library?surface=read&kind=all&scope=all', 'search?q=lantern&scope=library', 'search?q=lantern&scope=all', 'search?q=forbidden&scope=all', 'library/recent', 'library/types'];
+    `library/work-cards?ids=${[...asked, ...Object.values(heard)].join(',')}`, 'library?surface=read&selection=all&kind=book&scope=available&sort=added&page=1', 'library?surface=read&kind=all&scope=all', 'library?surface=read&kind=series&scope=all', 'library?surface=read&kind=series&scope=available', 'search?q=lantern&scope=library', 'search?q=lantern&scope=all', 'search?q=forbidden&scope=all', 'library/recent', 'library/types'];
   const filled: string[] = [];
   for (const address of lists) {
     const { status, text } = await call(child, 'GET', address);
@@ -675,6 +685,49 @@ run('songs, books and comics only come with their switch, and only as far as the
   expect((await call(child, 'POST', `audiobooks/${heard.strange}/place`, { seconds: 5 })).status).toBe(404);
   const plays = async (key: string) => (await sql<{ yes: boolean }[]>`select coast_home_item_allowed(${child.id}, ${own.id}, ${items[key]!}, null) as yes`)[0]!.yes;
   expect(await Promise.all(['song', 'strangeSong', 'novel', 'strangeNovel', 'strip'].map(plays))).toEqual([true, false, true, false, true]);
+  for (const scope of ['all', 'available']) expect((await call(child, 'GET', `library?surface=read&kind=series&scope=${scope}`)).json()).toMatchObject({ total: 1, items: [{ title: 'Lantern Strips', captionSubtitle: '1 issues' }] });
+  // Its own account in Jellyfin may still have what the owner lost. Neither a name nor a picture of that comes through.
+  const files = Object.fromEntries((await sql<{ id: string; external_id: string }[]>`select id, external_id from provider_items where instance_id = ${jellyfin}`).map((item) => [item.id, item.external_id])), looked: string[] = [];
+  const [instance] = await getDb().select().from(s.providerInstances).where(eq(s.providerInstances.id, jellyfin));
+  const fake = spyOn(jellyfinAccounts, 'getJellyfin').mockResolvedValue({ instance, connection: own, adapter: {
+    musicLibrary: async () => ({ total: 2, items: [['song', 'Lantern Song'], ['strangeSong', `${marker} song of lanterns`]].map(([key, title]) => ({ id: files[items[key!]!], kind: 'track', title, artists: [], albumArtists: [], artistNames: ['Robin Sings'], genres: [], externalIds: {}, favourite: false })) }),
+    musicItem: async (_: string, id: string) => { looked.push(id); throw new Error('Looked at in Jellyfin'); },
+  } } as never);
+  try {
+    for (const address of ['library?preview=true&surface=listen&selection=track', 'library?surface=listen&kind=track']) {
+      const { status, text } = await call(child, 'GET', address);
+      expect([address, status, text.includes('Lantern Song'), text.includes(marker)], text).toEqual([address, 200, true, false]);
+    }
+    expect((await call(child, 'GET', `providers/${own.id}/music/${files[items.strangeSong!]}/artwork`)).status).toBe(404);
+    expect(looked).toEqual([]);
+    await call(child, 'GET', `providers/${own.id}/music/${files[items.song!]}/artwork`);
+    expect(looked).toEqual([files[items.song!]!]);
+  } finally { fake.mockRestore(); }
+  // A book is fetched with the server's key when its account can't download, only for the book that is open, and not a moment after the owner lost it.
+  const secret = async (value: object) => encryptCredential(JSON.stringify(value)), book = files[items.novel!]!, policy = { IsDisabled: false, EnableMediaPlayback: true, EnableContentDownloading: false };
+  const keyed = { ...instance!, credentials: await secret({ apiKey: 'server-key' }), settings: { ...instance!.settings, managementKeyGeneration: crypto.randomUUID() } }, fetched: string[] = [];
+  const stands = new JellyfinAdapter(async (path) => path === '/Users/Me' ? { Id: own.externalUserId, ServerId: instance!.serverIdentity, Policy: policy } : { Id: book, Type: 'Book', Name: 'Lantern Novel', Path: '/private/novel.pdf', Etag: 'v1', ProviderIds: {} }, child.id, 'own-token');
+  const reader = spyOn(jellyfinAccounts, 'getJellyfin').mockResolvedValue({ instance: keyed, connection: { ...own, credentials: await secret({ accessToken: 'own-token' }) }, adapter: stands } as never);
+  const transfer = spyOn(transport, 'secureProviderFetch').mockImplementation(async (_config, path, init) => { fetched.push(`${path} ${/(server-key|own-token)/.exec(new Headers(init?.headers).get('authorization') ?? '')?.[0]}`); return new Response('%PDF'); });
+  try {
+    const opened = await call(child, 'POST', `reading/${ids.novel}/session`, { source: 'linked' }), file = `reading/sessions/${opened.json().id}/file`;
+    expect([opened.status, opened.text.includes('server-key'), opened.text.includes('/private/')], opened.text).toEqual([200, false, false]);
+    const got = await call(child, 'GET', file);
+    expect([got.status, got.text, fetched]).toEqual([200, '%PDF', [`/Items/${book}/Download server-key`]]);
+    policy.EnableContentDownloading = true; await call(child, 'GET', file);
+    expect(fetched[1]).toBe(`/Items/${book}/Download own-token`);
+    policy.EnableContentDownloading = false; policy.EnableMediaPlayback = false;
+    expect((await call(child, 'GET', file)).status).toBe(403);
+    policy.EnableMediaPlayback = true;
+    expect((await call(parent, 'GET', file)).status).toBe(410);
+    await sql`update availability set state = 'unavailable' where user_id = ${parent.id} and provider_item_id = ${items.novel!}`;
+    expect((await call(child, 'GET', file)).status).toBeGreaterThanOrEqual(400);
+    await sql`update availability set state = 'available' where user_id = ${parent.id} and provider_item_id = ${items.novel!}`;
+    await giving({ music: true });
+    expect((await call(child, 'GET', file)).status).toBeGreaterThanOrEqual(400);
+    await giving({ music: true, reading: true });
+    expect(fetched).toHaveLength(2);
+  } finally { reader.mockRestore(); transfer.mockRestore(); }
   // The rest of it stays closed: marking, history, logging, and making a change on the server.
   const parts = (await getFeatureConfig(child.id)).homeParts;
   for (const [method, path] of [['POST', `music/${ids.song}/log`], ['GET', `music/${ids.song}/history`], ['GET', 'music/queue/picker'], ['POST', `reading/${ids.novel}/progress`], ['GET', `reading/${ids.novel}/history`], ['POST', `providers/${own.id}/music/${'a'.repeat(32)}/favourite`], ['GET', `providers/${own.id}/music`], ['POST', `audiobooks/${heard.told}/book`], ['GET', 'audiobooks/like']] as const)
@@ -688,13 +741,15 @@ run('songs, books and comics only come with their switch, and only as far as the
   // What the owner loses the profile loses, at once.
   await sql`update availability set state = 'unavailable' where user_id = ${parent.id} and provider_item_id = ${items.song!}`;
   expect(await seen()).toEqual(['singer', 'record', ...reads].sort((a, b) => Object.keys(ids).indexOf(a) - Object.keys(ids).indexOf(b)));
+  await sql`update audiobook_access set verified_at = now() - interval '25 hours' where user_id = ${parent.id}`;
+  expect(await seen()).not.toContain('told');
   await sql`delete from audiobook_access where user_id = ${parent.id}`;
   expect(await seen()).not.toContain('told');
   await updateMemberFeatures(boss, parent.id, { preferences: { book: false } } as never);
   expect(await seen()).toEqual(['singer', 'record', 'strip']);
   await updateMemberFeatures(boss, parent.id, { preferences: { music: false, comic: false } } as never);
   expect([await seen(), (await getFeatureConfig(child.id)).homeParts!.music, (await getFeatureConfig(child.id)).homeParts!.reading]).toEqual([[], false, false]);
-  await sql`delete from works where id = any(${sql.array(asked, 'UUID')})`; await sql`delete from audiobooks`; await limits({ maximumRating: 12 });
+  await sql`delete from works where id = any(${sql.array(asked, 'UUID')})`; await sql`delete from audiobooks`; await sql`delete from reading_groups`; await limits({ maximumRating: 12 });
 });
 
 run('a home on classic Coast keeps to its library', async () => {

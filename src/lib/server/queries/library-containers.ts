@@ -8,6 +8,7 @@ import {requireEnabledCategory} from '../experimental';
 import {hasPermittedWorkSource} from './media';
 import {libraryOrder} from './library-order';
 import {librarySortValues,type LibraryContent} from '#lib/library.js';
+import {homeLimit} from '../auth/home-limits.server';
 import {PAGE_SIZE,pageNumberSchema,pagination,requestedPageInterval} from './pagination';
 import {pageInterval} from '#lib/page-window.js';
 
@@ -21,6 +22,8 @@ export async function libraryContainers(userId:string,url:URL,signal?:AbortSigna
   requireEnabledCategory(await getFeatureConfig(userId),playlist?'music':'comic');
   signal?.throwIfAborted();
   const available=hasPermittedWorkSource(userId);
+  // A managed profile knows a series by the issues its home lets it see, and only by those.
+  const allowed=playlist?undefined:await homeLimit(userId,sql`gm.work_id`),within=allowed?sql`and ${allowed}`:sql``;
   const personal=sql`exists(select 1 from tracking_state t where t.user_id=${userId} and t.media_id=w.id and (t.collected or t.watchlist or t.favourite))
     or exists(select 1 from reading_progress p where p.user_id=${userId} and p.work_id=w.id)
     or exists(select 1 from list_items li join lists l on l.id=li.list_id where l.user_id=${userId} and li.media_id=w.id)`;
@@ -33,9 +36,9 @@ export async function libraryContainers(userId:string,url:URL,signal?:AbortSigna
     select g.id,g.title,min(w.created_at) as created_at,max(r.updated_at) as updated_at
     from reading_groups g join reading_group_members gm on gm.group_id=g.id
       join reading_works r on r.id=gm.work_id join works w on w.id=r.id
-    where g.provider='comic-vine' and g.kind='comic' and exists(
+    where g.provider='comic-vine' and g.kind='comic' ${within} and exists(
       select 1 from reading_group_members candidate join works on works.id=candidate.work_id left join media on media.id=works.id
-      where candidate.group_id=g.id and (${scope}='all' or ${available})
+      where candidate.group_id=g.id ${allowed?sql`and candidate.work_id=gm.work_id`:sql``} and (${scope}='all' or ${available})
         and (${parameters.get('collection')!=='true'} or exists(select 1 from works w where w.id=candidate.work_id and (${personal}))))
     group by g.id,g.title
   `;
@@ -57,9 +60,9 @@ export async function libraryContainers(userId:string,url:URL,signal?:AbortSigna
     select l.id,(select count(*)::int from list_items li where li.list_id=l.id) as members,
       null::text as poster,(select li.media_id from list_items li join music_works m on m.id=li.media_id where li.list_id=l.id order by li.position,li.id limit 1) as cover_id
     from lists l where l.user_id=${userId} and l.id=any(${ids}::uuid[])`:sql`
-    select g.id,(select count(*)::int from reading_group_members gm where gm.group_id=g.id) as members,
+    select g.id,(select count(*)::int from reading_group_members gm where gm.group_id=g.id ${within}) as members,
       (select r.cover_url from reading_group_members gm join reading_works r on r.id=gm.work_id
-        where gm.group_id=g.id and r.cover_url is not null order by gm.position,r.id limit 1) as poster,null::uuid as cover_id
+        where gm.group_id=g.id ${within} and r.cover_url is not null order by gm.position,r.id limit 1) as poster,null::uuid as cover_id
     from reading_groups g where g.id=any(${ids}::uuid[])`) as unknown as Detail[]:[];
   signal?.throwIfAborted();
   const byId=new Map(details.map(item=>[item.id,item]));

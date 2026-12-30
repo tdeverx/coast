@@ -29,12 +29,13 @@ async function cardsOf(userId: string, wanted: string[]): Promise<MusicCard[]> {
   const cards = await workCards(userId, userId, [...new Set(wanted)]), bare = cards.filter((card) => card.kind === 'artist' && !card.poster).map((card) => ('workId' in card && card.workId) || card.id);
   if (!bare.length) return cards;
   const art = (connection: SQL, item: SQL) => sql`'/api/v1/providers/'||${connection}||'/music/'||${item}||'/artwork'`;
+  const allowed = await homeLimit(userId, sql`w.id`);
   const own = new Map(Array.from(await getDb().execute<{ id: string; face: string | null; cover: string | null }>(sql`select work.id,
       (select ${art(sql`c.id`, sql`a.external_id`)} from music_artists a join provider_connections c on c.instance_id=a.instance_id join provider_instances i on i.id=a.instance_id
         where a.work_id=work.id and c.user_id=${userId} and c.status='connected' and i.enabled and i.provider='jellyfin' order by a.id limit 1) as face,
       (select ${art(sql`c.id`, sql`p.external_id`)} from music_credits credit join music_works w on w.id=credit.work_id and w.kind='album' join provider_items p on p.media_id=w.id
         join provider_connections c on c.instance_id=p.instance_id join provider_instances i on i.id=p.instance_id
-        where credit.artist_id=work.id and credit.role='album-artist' and c.user_id=${userId} and c.status='connected' and i.enabled and i.provider='jellyfin' and coalesce(p.snapshot->>'primaryImageTag','')<>''
+        where credit.artist_id=work.id and credit.role='album-artist' and c.user_id=${userId} and c.status='connected' and i.enabled and i.provider='jellyfin' and coalesce(p.snapshot->>'primaryImageTag','')<>'' ${allowed ? sql`and ${allowed}` : sql``}
         order by w.year desc nulls last,w.id limit 1) as cover
     from unnest(${list(bare)}) as work(id)`), (row) => [row.id as string, row]));
   return cards.map((card) => { const found = own.get(('workId' in card && card.workId) || card.id); return found ? { ...card, poster: (found.face ?? found.cover) as string | undefined, backdrop: (found.face ? found.cover : undefined) as string | undefined } : card; });

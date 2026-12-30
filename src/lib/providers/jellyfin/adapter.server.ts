@@ -430,6 +430,11 @@ export class JellyfinAdapter {
     if(ids.some(id=>!/^[a-f0-9]{32}$/.test(id))||new Set(ids).size!==ids.length)throw new Error('Jellyfin returned invalid library identities.');
     return folders.map((folder,index) => ({id:ids[index],name:folder.Name || ids[index]}));
   }
+  /** Everything on the account's own home, music and books too: `visibleLibraries` only knows movies, shows and mixed ones, as those are what Jellyfin groups. */
+  async visibleViews(userId: string) {
+    const {Items}=v.parse(v.object({Items:v.array(v.object({Id:v.string(),CollectionType:v.nullish(v.string())}))}),await this.call(`/UserViews?userId=${encodeURIComponent(userId)}&includeHidden=true&includeExternalContent=false`));
+    return Items.map(view=>({id:jellyfinItemKey(view.Id),type:view.CollectionType?.toLowerCase() ?? ''}));
+  }
   async userPolicy(userId: string) {
     const user = v.parse(
       v.object({

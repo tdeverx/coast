@@ -1,10 +1,11 @@
-import { requireFeature } from '#lib/server/features.js';
+import { getFeatureConfig, requireFeature } from '#lib/server/features.js';
 import { presentationPreferences } from '#lib/catalogue/overrides/presentation.server.js';
 import type { MusicItem } from './model';
 import { and,eq } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import { trackingState,musicProgress } from '#lib/server/db/schema.js';
 import { trackWithExports } from '#lib/sync/changes.server.js';
+import { visibleTitles } from '#lib/server/auth/home-limits.server.js';
 import { observeMusicAccess, observeMusicLibraryAccess, persistMusic } from './persistence.server';
 import * as v from 'valibot';
 import { getJellyfin } from '#lib/providers/jellyfin/connection.server.js';
@@ -17,7 +18,12 @@ export async function musicLibrary(userId: string, connectionId: string, input: 
   const { adapter, connection, instance } = await getJellyfin(userId, connectionId);
   const page=await adapter.musicLibrary(connection.externalUserId!, options,undefined,signal);
   signal?.throwIfAborted();
-  const items=await observeMusicLibraryAccess(userId,connectionId,instance.id,connection.accountGeneration,page.items,signal);
+  let items=await observeMusicLibraryAccess(userId,connectionId,instance.id,connection.accountGeneration,page.items,signal);
+  // A managed profile gets what Coast knows its home lets it have, whatever its account in Jellyfin says.
+  if ((await getFeatureConfig(userId)).homeOwnerId) {
+    const seen = new Set(await visibleTitles(userId, items.flatMap(({ workId }) => workId ?? [])));
+    items = items.filter(({ workId }) => workId && seen.has(workId));
+  }
   return {connectionId:connection.id,...page,items:await personaliseMusicItems(userId,items)};
 }
 

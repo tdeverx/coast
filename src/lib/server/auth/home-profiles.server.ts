@@ -356,8 +356,8 @@ async function givenLibraries(source:Awaited<ReturnType<typeof getJellyfin>>,man
     ...(has.music && features.newInterface && features.music ? ['music'] : []),...(has.reading && features.newInterface && (features.book || features.comic) ? ['books'] : []),
   ]);
   if (!kinds.size) return [];
-  const [folders,theirs] = await Promise.all([manager.virtualFolders(),source.adapter.visibleLibraries(source.connection.externalUserId!)]);
-  const seen = new Set(theirs.map(folder=>folder.id));
+  const [folders,theirs] = await Promise.all([manager.virtualFolders(),source.adapter.visibleViews(source.connection.externalUserId!)]);
+  const seen = new Set(theirs.filter(({type})=>kinds.has(type)).map(({id})=>id));
   return folders.flatMap(folder=>{const id=jellyfinItemKey(folder.ItemId);return kinds.has(folder.CollectionType?.toLowerCase() ?? '') && seen.has(id) ? [id] : [];});
 }
 
