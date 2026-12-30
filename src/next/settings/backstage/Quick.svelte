@@ -1,11 +1,11 @@
 <!-- Backstage in the sidebar, the first page: the first few things that wait for an answer, who watches, the six parts, and what is done in passing. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Badge, Cell, Cells, Rows, Stack, Switch } from 'coastal';
+  import { Arrives, Badge, Cell, Cells, Named, Rows, Stack, Surface } from 'coastal';
   import { levelOf, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
   import { forAdmins } from '../../automations/words';
   import type { Hub } from '../../hub/hub.svelte';
-  import { lines } from './backups';
+  import { shortly } from './backups';
   import { bring } from './bring.svelte';
   import { addressOf, lines as every, parts, partOf, sees } from './parts';
   import { openStage } from '#lib/reports/model.js';
@@ -34,17 +34,17 @@
   const { backups } = $derived(server);
 </script>
 
-<Stack>
+<Arrives><Stack>
   <Stack gap="nest">
     <Rows label="What needs an answer" notes={waits} />
     {#if !waits.length}<Cells label="What needs an answer"><Cell icon="check" label="Nothing waits" /></Cells>{/if}
   </Stack>
   {#if sees('server/watched', may)}<Watches {running} may={(address) => sees(address, may)} onopen={(address) => { hub.at = [address]; }} />{/if}
+  {#if may('automations') !== 'hidden' || may('server') !== 'hidden'}<Stack across>
+    {#if may('automations') !== 'hidden'}<Surface material="glass" size="row" pressed={!!view.paused} disabled={kept.stage !== 'ready' || theirs || !view.may.change} onclick={() => void kept.pause(!view.paused)}><Named name="Pause automations" line={view.developer ? 'Developer mode' : theirs ? 'Paused by the owner' : view.paused ? 'Paused' : view.you.owner ? 'All running' : 'All but the locked'} /></Surface>{/if}
+    {#if may('server') !== 'hidden'}<Surface material="glass" size="row" busy={server.backingUp} disabled={!backups?.available || !backups.policy.recipient || may('server') !== 'change'} onclick={server.backUp}><Named name="Back up now" line={backups && shortly(backups)} /></Surface>{/if}
+  </Stack>{/if}
   <Cells label="Parts">
     {#each parts.filter(({ id }) => sees(id, may)) as { id, label, icon } (id)}{@const many = waiting(id)}<Cell {icon} {label} line={holds(id)} value={many ? `${many} waiting` : undefined} opens onclick={() => (hub.at = [id])}>{#if id === 'now' && !many && told?.news.backstage}<Badge count={told.news.backstage} />{/if}</Cell>{/each}
   </Cells>
-  {#if may('automations') !== 'hidden' || may('server') !== 'hidden'}<Cells title="Quick actions">
-    {#if may('automations') !== 'hidden'}<Cell icon="pause" label={view.you.owner ? 'Pause automations' : 'Pause all but the locked'} line={view.developer ? 'Everything stands still in developer mode' : theirs ? 'The owner paused everything' : undefined} disabled={kept.stage !== 'ready' || theirs || !view.may.change}><Switch bind:on={() => !!view.paused, (on) => void kept.pause(on)} /></Cell>{/if}
-    {#if may('server') !== 'hidden'}<Cell icon="save" label="Back up now" line={backups && lines(backups)} long busy={server.backingUp} disabled={!backups?.available || !backups.policy.recipient || may('server') !== 'change'} onclick={server.backUp} />{/if}
-  </Cells>{/if}
-</Stack>
+</Stack></Arrives>

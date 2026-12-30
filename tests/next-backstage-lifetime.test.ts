@@ -9,6 +9,7 @@ const compiled = compileModule(new Bun.Transpiler({ loader: 'ts' }).transformSyn
 class Kept { said = $state(0); view = $derived(this.said * 2); }
 class Server { said = $state(0); config = $derived(this.said * 2); }
 class Watching {}
+class Works {}
 const parts = [], lineOf = () => undefined;
 ${source}`), { filename: 'running-test.svelte.js', generate: 'client' }).js.code
   .replaceAll('svelte/internal/client', import.meta.resolve('svelte/internal/client'));

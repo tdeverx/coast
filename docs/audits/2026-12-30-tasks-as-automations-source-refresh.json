@@ -6,7 +6,7 @@
     "Maintenance hands the upkeep that never used the queue to one registry with switches, intervals and saved end times. Each kind keeps its own bounded batch, one runs at a time per kind, and a round that fails waits before it tries again.",
     "A queued job carries the time it was first claimed until it ends or is recovered. Claim order, limits, leases, consent and account generations are unchanged.",
     "Matches and game details keep their timing where the scheduler already read it. Game details can be off without turning off recommendations for games.",
-    "Backstage reads what runs, what failed and what comes next from one admin route. Its data now lives as long as the page, not as long as the panel that asked first.",
+    "Backstage reads what runs, what failed and what comes next from one admin route. Its data now lives as long as the page, not as long as the panel that asked first. Its first page has the shapes of the main sidebar, and Now shows that route.",
     "Checked with every database suite except sharing, which needs a private network address this machine has not got. No live provider was contacted and no deployed server was measured."
   ],
   "files": {
@@ -98,9 +98,29 @@
       "previous": "69ff01155a0d460ef50959dd985075a07408f009e1253a036c7efc3005ba0c40",
       "current": "169feb126ba526993bdce86597a687ae1de3f1e786cde015ad475a261223f2cd"
     },
+    "src/next/settings/backstage/Now.svelte": {
+      "previous": "e62cc9989c88da2be2fb1cf74462d699eb6cf8be2475f2bb57c86a058e355131",
+      "current": "8d7d00b42ff711b24e4486e155f1f51e1719a15af2703b1e82a781a35dbce204"
+    },
+    "src/next/settings/backstage/Quick.svelte": {
+      "previous": "3a0e4385bf22070dd4b80ec3f3ff0fb8be18768518d005ff4467a8feb0647512",
+      "current": "e3d832daac8f77c05a3559c7f300eb37c0a8c2516938e78f61ed5192b2612cf0"
+    },
+    "src/next/settings/backstage/Watches.svelte": {
+      "previous": "98bedb6c9aeb507959f67fdc9c836ee8b34ac2386901d7393631f5008d3c639f",
+      "current": "d8f239326eee0c5feca8a9130fca02ffd2522fd4931a90e63cb8b2302fa1f948"
+    },
+    "src/next/settings/backstage/backups.ts": {
+      "previous": "8a9b75e86cc8387bbac4974ea5ba370186697f562932284af59586d045cfde31",
+      "current": "6e9a18e6c230afa59859664abe9ada0be82b0cde94d7b6128df615664e03844c"
+    },
     "src/next/settings/backstage/running.svelte.ts": {
       "previous": "8f691cc7383593fd528573f83973f9ded74ee12949125d6ae83135fc01c1241f",
-      "current": "534975d7446acb4102ed3553138fba4a9cf5b093d68d3e234f58cbf66b6d0447"
+      "current": "7a956e176490a469c507debf0b341f1cd9e184102d99e3924bffa0338f8fc72c"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "18fa54c1fc2a0c6acba798596ca8042ffe860118247cf07db9c4dafd58dcbd38",
+      "current": "1ee26189d62ef69fd224ea71e88923673fbf5916f957ea3fabf5a1ba84a2418d"
     },
     "tests/automations-db.test.ts": {
       "previous": "9c9644ebb3a035dc234ce213248fb13ba117d5dbef139a3621baaebfd062e6cf",

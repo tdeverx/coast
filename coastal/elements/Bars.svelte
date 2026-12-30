@@ -30,7 +30,7 @@
 
 <div class="bars" class:lying data-corner={lying ? '' : undefined} role="group" aria-label={label}>
   {#each bars as bar, i (bar.id)}{@const answer = answerOf(bar.id)}
-    <button type="button" aria-label={bar.label} onclick={() => onpick?.(bar.id)} onfocusin={() => onpoint?.(bar.id)} onfocusout={() => onpoint?.()} {@attach answer.watch} {@attach (node) => pointed(node, (over) => onpoint?.(over ? bar.id : undefined))} {@attach follow('--much', () => (i < grown ? bar.much : 0), 'push', '')}>
+    <button type="button" aria-label={bar.label} onclick={() => onpick?.(bar.id)} onfocusin={({ currentTarget }) => { if (currentTarget.matches(':focus-visible')) onpoint?.(bar.id); }} onfocusout={() => onpoint?.()} {@attach answer.watch} {@attach (node) => pointed(node, (over) => onpoint?.(over ? bar.id : undefined))} {@attach follow('--much', () => (i < grown ? bar.much : 0), 'push', '')}>
       {#if bar.short}<Text role="small" quiet>{bar.short}</Text>{/if}
       <span class="bar" data-corner>{#if bar.art}<img data-cover {@attach unbroken} src={bar.art} alt="" draggable="false" />{/if}<span class="tint" data-tint data-answer={answer.steps}></span></span>
     </button>
