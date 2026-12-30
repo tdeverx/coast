@@ -108,6 +108,7 @@ export const happened: Record<string, (you: boolean, who: string, what: string) 
   finished: (you, who, what) => `${you ? 'You' : who} finished ${what}`,
   dropped: (you, who, what) => `${you ? 'You' : who} dropped ${what}`,
   rated: (you, who, what) => `${you ? 'You' : who} rated ${what}`,
+  quiet: (you, who, what) => `${you ? 'You haven’t' : `${who} hasn’t`} watched ${what}`,
   stuck: (_, __, what) => `${what} is still not here`,
   joined: (you, who) => (you ? 'Welcome to Coast' : `${who} is new here`),
   device: (you, who) => `${you ? 'You' : who} signed in on a new device`,
