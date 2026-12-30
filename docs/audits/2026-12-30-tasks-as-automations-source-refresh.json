@@ -7,7 +7,7 @@
     "A queued job carries the time it was first claimed until it ends or is recovered. Claim order, limits, leases, consent and account generations are unchanged.",
     "Matches and game details keep their timing where the scheduler already read it. Game details can be off without turning off recommendations for games.",
     "Backstage reads what runs, what failed and what comes next from one admin route. Its data now lives as long as the page, not as long as the panel that asked first.",
-    "Checked with 64 database suites around maintenance, the queue, providers, taste, games, analytics and memberships. No live provider was contacted and no deployed server was measured."
+    "Checked with every database suite except sharing, which needs a private network address this machine has not got. No live provider was contacted and no deployed server was measured."
   ],
   "files": {
     "src/lib/analytics/maintenance.server.ts": {
@@ -117,6 +117,10 @@
     "tests/performance-audit-register.test.ts": {
       "previous": "8f094d5b22e9056691cd0785460aed1d21a9cc29ea743609823be7908193f6b6",
       "current": "dc50bba9d72523f3ea2decfb4fd23148ebbebb2882def1c514ec6394fe2333ed"
+    },
+    "tests/platform-db.test.ts": {
+      "previous": "dcdb38db8bf2594a595fa41269064b440af6a151d3e94adf402ee2d8a780c148",
+      "current": "f50f249b90b37a8c84a753a0e20508644a5960217f2cb016d0a3c5ec927fb86c"
     },
     "tests/worlds-db.test.ts": {
       "previous": "ed30412d25879a06f4891e5527c97debe2ec29ae4392cc295d085b5b4b0384ed",
