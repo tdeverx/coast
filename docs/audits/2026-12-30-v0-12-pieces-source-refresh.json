@@ -6,7 +6,8 @@
     "The kit's part of 0.12: waits come from the kit's tokens and kit:check refuses loose ones in the app, one look for what didn't load or isn't here, one icon per action, and the first button on a phone keeps room for its word. No change to access, data or what is sent.",
     "Speed: movements stop once nobody can see the rest, cards off the screen don't dim along, bars of choices rest while the page scrolls, recommendation rows work out each match once, and short searches look at less. The answers stay the same.",
     "One set of cells for the lists in every card's menu, one way for a page to know friends, the top picture's own buttons go away under an open sidebar, and kit:check covers every new page.",
-    "The way through Coast: a new server's library comes in, a request can be answered without an own Seerr account, home profiles can be switched on in new Coast, and titles have a picture for people without them on Jellyfin."
+    "The way through Coast: a new server's library comes in, a request can be answered without an own Seerr account, home profiles can be switched on in new Coast, and titles have a picture for people without them on Jellyfin.",
+    "A home profile may read the log level and report its own browser's errors. The log download refuses library-only accounts itself."
   ],
   "files": {
     "docs/experimental-features.md": {
@@ -36,6 +37,10 @@
     "src/lib/recommendations/query.server.ts": {
       "previous": "5edaf950b7872190e078042b57e777774fd1fe9a54dd4715ab71acd61db52439",
       "current": "bc71b92e39190c29eb44b00c4896199a72039acdbdbd138dafd375baba62961f"
+    },
+    "src/lib/server/auth/managed-library.server.ts": {
+      "previous": "a94be65adfbe85fa2eab1624895acde9c92bd1a5edc5ca9abb1a0649a736d57b",
+      "current": "963d86ae118b39b0c909c5031b344f3ccc8992917d3feb82dce34cd696a4aac1"
     },
     "src/lib/server/queries/media.ts": {
       "previous": "0ecc26b60db456e7342ab9b3f01d3a9068920493b548b2bfb616ef47b9a28f53",

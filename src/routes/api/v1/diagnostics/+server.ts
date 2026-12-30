@@ -6,9 +6,11 @@ import { safeFields, browserDiagnosticLevels } from '#lib/diagnostics.js';
 import { AppError } from '#lib/server/security/errors.js';
 export const GET: RequestHandler = async ({ locals, url }) => {
   try {
-    requireUser(locals.user);
+    const user = requireUser(locals.user);
     if (!url.searchParams.has('download')) return Response.json({ level: diagnosticStore.level });
-    requireAdmin(locals.user, 'server', 'view');
+    // The whole address is open to a home profile, the log never is, whatever its role.
+    if (user.access?.libraryOnly) error(403);
+    requireAdmin(user, 'server', 'view');
     const chunks = diagnosticStore.download();
     const encoder = new TextEncoder();
     return new Response(new ReadableStream({
