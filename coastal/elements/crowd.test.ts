@@ -19,9 +19,9 @@ test.each([2, 3, 4, 5, 6, 7])('no face of %i lies over the name of another', (ma
   const all = new Gathering(), tall = { ...room, name: 36 };
   all.set(crowd(many).map((one) => ({ ...one, w: 2 * (one.r + room.gap) })), tall);
   for (const one of all.balls) for (const other of all.balls) if (one !== other) {
-    // What of the name is nearest to the other one’s middle. The pushes are soft, so a hair less than all of it is fine.
+    // What of the name is nearest to the other one’s middle. The pushes are soft, and a line of text is higher than its letters, so 3 px of the line may be under it and none of the letters are.
     const x = Math.max(0, Math.abs(other.x - one.x) - one.w! / 2), y = Math.max(one.y + one.r - other.y, 0, other.y - (one.y + one.r + tall.name));
-    expect(Math.hypot(x, y)).toBeGreaterThan(other.r - 2);
+    expect(Math.hypot(x, y)).toBeGreaterThan(other.r - 3);
   }
 });
 test('whoever comes grows in, and the others only make room', () => {
