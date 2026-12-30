@@ -35,14 +35,14 @@ The core profile must work with nobody else’s ratings and with provider audien
 
 ## What the viewer says
 
-Someone can say outright that they love, like, dislike or hate a genre, a theme, a studio or a person. It is kept per person in `taste_statements`, only they see it, and it is never on their profile. The rules are in `src/lib/social/taste-said.ts`; the weights in it are a first choice and were tried on made-up people only.
+Someone can say outright that they love, like, dislike or hate a genre, a theme, a studio or a person. Coast keeps these statements private in `taste_statements`. Changing, confirming or removing one invalidates that person's saved matches. When scheduled refreshes are enabled, the edit requests a new publication. [Training and replay results](audits/2026-12-30-taste-training/README.md) use made-up viewers only.
 
-- What they said is laid over the learned match when it is shown. The learned profile stays as it is, and with nothing said the number is the learned one.
-- Something narrow counts for more than something wide: a genre, then a theme, then a studio, then a person.
-- **Exceptions.** Someone who dislikes anime and rates three Studio Ghibli films high keeps Studio Ghibli. An exception takes two rated titles or more, or their own word. One high rating is none.
+- With fewer than 12 direct ratings for the medium in a fit, `taste-said.ts` uses what the viewer said to adjust the match at read time. A like or love can only raise a learned match. A dislike or hate can only lower it.
+- From 12 ratings, `taste-feedback.ts` learns a coefficient for each statement from that medium's ratings. The statement supplies an initial estimate. The model learns how much evidence is already in the prediction and uses the remaining difference before calibration. Cards and rows apply this once. The viewer's words still supply reasons and control exclusions.
+- **Exceptions.** A narrower preference can override a broader one. A studio is more specific than a theme, for instance. The model needs ratings from at least two independent families to learn a narrower exception. Someone who hates anime and rates three separate films from one studio highly can still get a strong match for a fourth from that studio.
 - **Hate** keeps titles out of what Coast suggests, unless an exception holds. They stay in the library and in search.
-- High ratings from three makers or more against something they said make Coast ask “Still true?”. It counts for less until they answer, and Coast never changes it by itself.
-- **Not interested** takes one title out of every suggestion, for that person only. It says nothing about its genre until they say why. Undoing it brings the title back.
+- Contradictory ratings across three makers or more can make Coast ask “Still true?”. Confirmation gives the statement more weight. Coast never changes their answer by itself.
+- **Not interested** removes a title from suggestions immediately. Its canonical work contributes one weak two-star observation at one fifth weight in the next fit. An actual rating or explicit favourite takes priority. Refusals never increase the rating count or appear as example ratings. Undo removes that evidence on refresh.
 - With statements alone and no ratings there is a match for every title they touch. Without either there is none.
 - **Managed profiles** have all of this when the owner of their home gives it to them, and only titles they may see count for what is offered, matched and said. See `docs/homes.md`.
 
@@ -68,7 +68,7 @@ Cards that Coast picked for someone say one short reason once the match is 60% o
 4. **Record the trade-off.** For each candidate record the hypothesis, matched baseline, winners, losers, denominators, uncertainty and concrete examples. A broader spread is useful when it separates tastes more faithfully. A gain confined to one medium can justify a medium-specific experiment. Consistently removing real favourites to eliminate a few false highs needs an explicit product decision.
 5. **Keep an untouched check.** Repeated comparisons on the same history help diagnose errors. Preserve a prediction made before the viewer supplies new feedback to test whether an improvement generalises. Where evidence is sparse, record the result as inconclusive.
 
-The background job can spend time understanding the full history. Item scoring compares that saved personal profile with the item’s current features. Choosing when to run the comparison is an engineering decision. First establish that the comparison predicts personal enjoyment. The refresh job scores all eligible shortlist candidates in batches of 300, including older releases. It stores only the match, confidence and return tie-break for rows. The card reads current metadata, so a metadata edit can change a card before the next refresh.
+The background job can spend time understanding the full history. Item scoring compares that saved personal profile with the item’s current features. Choosing when to run the comparison is an engineering decision. First establish that the comparison predicts personal enjoyment. The refresh job scores all eligible shortlist candidates in batches of 300, including older releases. It stores the match, confidence, return tie-break and whether the fit already includes statements. The card reads current metadata, so a metadata edit can change a card before the next refresh.
 
 
 ## Optional synopsis matching

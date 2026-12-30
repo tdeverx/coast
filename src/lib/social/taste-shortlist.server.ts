@@ -6,14 +6,19 @@ import {tasteDimensions,type LifetimeTasteProfile,type TasteMedium,type TasteRef
 import {tasteReturnTieBreak} from './taste-rating-model';
 import {rowMatcher} from './taste-personal-match.server';
 import type {Publication} from './taste-personal-publish.server';
+import {savedStatements} from './taste-said.server';
+import {statedGenres, statementRatingMinimum} from './taste-said';
 
-type WarmScore = {workId: string; score: number | null; confidence: number; returnTieBreak: number};
+type WarmScore = {workId: string; score: number | null; confidence: number; returnTieBreak: number; trained: boolean};
 
 /** Limit each read, not how many matching titles can receive a score. */
 export async function warmTasteScores(userId:string,region:string,config:FeatureConfig,evidence:InterestWork[],
   profiles:Map<TasteMedium,{profile:LifetimeTasteProfile;reference:TasteReference}>, publication: Publication | null){
   const sql=getSql();
-  const scoreable=[...profiles].filter(([,row])=>Object.keys(row.reference.dimensions).length>0||!!row.reference.selection);
+  const mature = [...profiles].filter(([,row]) => row.profile.ratings >= statementRatingMinimum).map(([medium]) => medium);
+  const loved = mature.length ? statedGenres(await savedStatements(userId)) : [];
+  const scoreable=[...profiles].filter(([medium,row])=>Object.keys(row.reference.dimensions).length>0||!!row.reference.selection
+    || (loved.length > 0 && mature.includes(medium)));
   const candidateKinds=scoreable.map(([medium])=>medium==='music'?'album':medium);
   const probes=scoreable.flatMap(([medium,{profile}])=>tasteDimensions.flatMap(dimension=>{
    if(dimension==='ageRatings')return [];
@@ -42,7 +47,9 @@ export async function warmTasteScores(userId:string,region:string,config:Feature
    from works w left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id left join provider_ids p on p.id=w.id left join feature_ids fi on fi.id=w.id
    where w.kind=any(${sql.array(candidateKinds,'TEXT')}::text[])
    and coalesce(m.release_date,g.release_date,a.release_date,b.release_date,current_date)<=current_date
-   and (p.id is not null or fi.id is not null or exists(select 1 from genre_seeds seed where seed.medium=case when w.category='music' then 'music' else w.kind end and seed.genre=any(coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]))))
+   and (p.id is not null or fi.id is not null or exists(select 1 from genre_seeds seed where seed.medium=case when w.category='music' then 'music' else w.kind end and seed.genre=any(coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[])))
+    ${loved.length ? sql`or exists(select 1 from unnest(coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[])) word
+      where lower(word)=any(${sql.array(loved,'TEXT')}::text[]))` : sql``})
    and not w.id=any(${sql.array(evidence.map(work=>work.id),'UUID')}::uuid[])
    and not exists(select 1 from tracking_state t where t.user_id=${userId} and t.media_id=w.id and (t.watched or t.dropped or t.collected or t.watchlist or t.favourite))
    ${config.homeOwnerId ? sql`and coast_home_shows(${userId}, (select coast_home_limits(${userId})), w.id)` : sql``}
@@ -54,11 +61,11 @@ export async function warmTasteScores(userId:string,region:string,config:Feature
     for (let offset = 0; offset < titles.length; offset += 300) {
       await assertJobLease(sql);
       const batch = titles.slice(offset, offset + 300);
-      const { matches, features } = await match(batch);
+      const { matches, features, trained } = await match(batch);
       for (const { id } of batch) {
         const item = matches.get(id);
         if (!item || item.pending) continue;
-        scores.push({ workId: id, score: item.score, confidence: item.confidence,
+        scores.push({ workId: id, score: item.score, confidence: item.confidence, trained:trained.has(id),
           returnTieBreak: tasteReturnTieBreak(weights, features.get(id) ?? {}) });
       }
     }

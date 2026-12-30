@@ -1,0 +1,68 @@
+{
+  "epoch": "taste-training-2026-12-30",
+  "baseline": "1ea3a6f7f11e5b6f86f31a0f5bcf96b176363339",
+  "blanketAcceptance": false,
+  "review": [
+    "Fit private statements and weak refusals per medium. Preserve the rating threshold, family holdouts, independent peer corrections and the directional guarantee for likes.",
+    "Invalidate the affected viewer on edits and undo. Verify refresh scheduling, private scope, a recurring studio, metadata aliases, sparse histories and agreement between cards and stored rows on disposable PostgreSQL 19 databases.",
+    "The paired evaluator measured 78.90% to 80.54% on the original four fictional viewers and 78.67% to 80.59% on sixteen more. See the taste training audit for the losses at fixed thresholds and the comparison without feedback."
+  ],
+  "files": {
+    "docs/taste-match.md": {
+      "previous": "6f84c97ac103eb6010b342ac7936383e2a3302986b4449e0514a42521f0efbd2",
+      "current": "38e5cd4195fe4df8d5480bda34ea7c082d077ae8219928d9903d3fdb152fb123"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "c2eb89502c50f048782f9a2f08b6686cec78663898b5ace10df13e51c41829b9",
+      "current": "7e4a81990daac502c40f1951d059f6a332ca1228a0a4bde54a82588d31503f4a"
+    },
+    "scripts/source-style.ts": {
+      "previous": "b8ba70e761cd165800e290ce1b1460422f606bc6cfddd5dbe72a74bfc3d76507",
+      "current": "998ce654871afda30894d3cba010599844b9b41f44ad6f8026d47558321204a0"
+    },
+    "src/lib/recommendations/query.server.ts": {
+      "previous": "e965174bb30655f7fd7d90c11fcd6f4930f82b00c6d27c9e6d6613840e51cf9d",
+      "current": "b50b15eef95918d1f597582c29db9c6978d44aca9300c2d6bbfe4c392e74e330"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "f4a2b8557d8517115a6fd3489c2d80366e7ffc71b34ea55e35e9242f3f5f4b5f",
+      "current": "d59725683c395af4334b6e4b33732acc9b33cd7f201009747010c272fb0398ed"
+    },
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "8eae3d914041b4d5b0154048dfec064f2b7981907032914f2322d54e310558be",
+      "current": "5810678e8b658b86f6096e4bb8cb24986ba95f52aa058668913ab5af33ad4191"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "dbe84d4a986704a78830e27fd8d2e514a7b9ad754faeb987c447ef8419e7c730",
+      "current": "c3b73a3eecada95c0efa6a27f4a40221e8f85e94bbb02d12af57aa8c60be2d99"
+    },
+    "src/lib/social/taste-personal-publish.server.ts": {
+      "previous": "3643e901243bb1044c5f57ccb586ed180b79c9a8086e4f844483b1780a2dfe46",
+      "current": "3c2f035f1ab50184aa972e16daf03106d74e82a3793c7a7a26cd3bb5b61702c4"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "f71eaeb09dfb8d20827aa35f6100f7bc1108704ebcfed1f1d1b9404ed1dace9f",
+      "current": "d8b388f4ad67ddfab3864fc876b0e163e10a891ded43e0868de4267814de4030"
+    },
+    "src/lib/social/taste-said.ts": {
+      "previous": "eb4cf4bc87735cdb3103e6b79482b4981bbfc39039ced0a3c65f2ae887b43070",
+      "current": "e9233410691df34bae4970689393dc6935a5468917d7352b97302956f1dafc9e"
+    },
+    "src/lib/social/taste-shortlist.server.ts": {
+      "previous": "4f2ac91e02cc83bbca035032e3be2e6e19d396d23fccb3584d1abd23d78f7d47",
+      "current": "1b782f6e2a2e024383df8395457745fe747c2e70b135bea716d4d59050375bab"
+    },
+    "src/lib/social/taste-v2.ts": {
+      "previous": "5afc68a1b36cc7da18d296db8e96a6b8b825435b69b049c8179bee63625cf340",
+      "current": "679ff2e31396d8323cd41c7ef51e8fd9b7d96692f7f56c293e209bec7e23312e"
+    },
+    "tests/audit-auth-discovery-db.test.ts": {
+      "previous": "0baf5190c54b442c0aaf7cd4b742c63c2c95268dc8eb7c6ce91ba572840c2267",
+      "current": "400d2866ed1d2ef0298f184f49ddaa77edaba3c275b18f226fd504fe8006e72d"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "641677f2cb20281e7ef2c209656e431a7cfd4b9803373f96e62ee3f348ea3ad9",
+      "current": "aa6ecd788f3ddb4016580f9fe6b6a1e59813fb4c00e4b60dabf56aeebd9d5e0e"
+    }
+  }
+}

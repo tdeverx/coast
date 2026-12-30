@@ -2258,7 +2258,7 @@ export const workTasteSynopses=pgTable('work_taste_synopses',{
 export const userTasteScores=pgTable('user_taste_scores',{
  userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),
  score:real('score'),confidence:real('confidence').notNull(),revision:text('revision').notNull(),
- breakdown:jsonb('breakdown').$type<{returnTieBreak:number}>().notNull(),updatedAt:updatedAt(),
+ breakdown:jsonb('breakdown').$type<{returnTieBreak:number;trained:boolean}>().notNull(),updatedAt:updatedAt(),
 },t=>[primaryKey({columns:[t.userId,t.workId]}),index('user_taste_scores_rank_idx').on(t.userId,t.score,t.workId)]);
 
 /** What someone says about their own taste: love, like, dislike or hate for a genre, a theme, a studio or a person. Only they see it. */

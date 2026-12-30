@@ -4,10 +4,14 @@ import {getSql} from '#lib/server/db/index.js';
 import {categoryEnabled} from '#lib/experimental.js';
 import type {FeatureConfig} from '#lib/server/features.js';
 import {assertJobLease} from '#lib/server/queue/execution.js';
+import {visibleTitles} from '#lib/server/auth/home-limits.server.js';
 import {visitTasteObservations} from './taste-history.server';
 import {tasteMedia,type TasteMedium} from './taste-profile';
 import {tasteOpportunityIds} from './taste-selection.server';
 import {workTasteFeatures} from './work-features.server';
+import {tasteRootJoin} from './taste-root.server';
+import {savedStatements} from './taste-said.server';
+import type {Statement} from './taste-said';
 import {trainPersonalTaste,scorePersonalTaste,preparePersonalCatalogue,type PersonalTasteObservation} from './taste-personal';
 import type {TasteV2Catalogue} from './taste-v2';
 import {selectedWork,type SelectedDonor,type SelectedWork} from './taste-selected-rules';
@@ -40,9 +44,10 @@ async function catalogueCounts(userId:string, media:TasteMedium[],config:Feature
 
 /** A target family and a donor family must both be hidden from the model that estimates donor errors. */
 async function prepareMedium(medium:TasteMedium,history:PersonalTasteObservation[],metadata:Map<string,MatchMetadata>,
-  catalogue:TasteV2Catalogue,asOf:number):Promise<Publication>{
+  catalogue:TasteV2Catalogue,asOf:number, statements: readonly Statement[]):Promise<Publication>{
   const aliases=buildFamilyAliases(history.map(({work,features})=>({id:work.id,
     keys:familyKeys(work.id,metadata.get(work.id)?.collections??[],features)})));
+  if (statements.length) for (const row of history) row.family = aliases[row.work.id];
   const members=history.map(({work})=>({id:work.id,medium,fold:familyFold(aliases[work.id]??work.id)}));
   const foldById=new Map(members.map(m=>[m.id,m.fold]));
   const folds=[...new Set(members.map(m=>m.fold))].sort();
@@ -58,7 +63,9 @@ async function prepareMedium(medium:TasteMedium,history:PersonalTasteObservation
     // Yield between CPU fits, including on Bun's in-process web/queue deployment.
     await new Promise<void>(resolve=>setImmediate(resolve));
     await assertJobLease(getSql());
-    return trainPersonalTaste(medium,excluded.length?history.filter(r=>!excluded.includes(foldById.get(r.work.id)!)):history,{catalogue,asOf});
+    const rows = excluded.length ? history.filter(r => !excluded.includes(foldById.get(r.work.id)!)) : history;
+    // Two-fold fits are only used to estimate declaration-independent peer errors.
+    return trainPersonalTaste(medium, rows, {catalogue, asOf, statements:excluded.length < 2 ? statements : undefined});
   }
   const saved:{fold:number;model:string}[]=[];
   saved.push({fold:-1,model:JSON.stringify(await fit([]))});
@@ -66,7 +73,9 @@ async function prepareMedium(medium:TasteMedium,history:PersonalTasteObservation
     const model=await fit([fold]);
     saved.push({fold,model:JSON.stringify(model)});
     for(const item of direct)if(item.fold===fold){
-      const score=scorePersonalTaste(model,item.features,{details:false}).score;
+      // Keep the peer correction independent of declarations. A like must never
+      // turn into a larger donor error that lowers another title by the same team.
+      const score=scorePersonalTaste(model,item.features,{details:false,baseline:true}).score;
       independent.get(-1)!.set(item.work.id,score);
       // One held-out fold covers both families when unrelated titles land in the same fold.
       independent.get(fold)!.set(item.work.id,score);
@@ -78,7 +87,7 @@ async function prepareMedium(medium:TasteMedium,history:PersonalTasteObservation
       if(!targets.length)continue;
       const both=await fit([left,right]);
       for(const r of targets)independent.get(r.fold===left?right:left)!.set(r.work.id,
-        scorePersonalTaste(both,r.features,{details:false}).score);
+        scorePersonalTaste(both,r.features,{details:false,baseline:true}).score);
     }
   }
   const donors:SelectedDonor[]=direct.map(item=>{
@@ -94,11 +103,50 @@ async function prepareMedium(medium:TasteMedium,history:PersonalTasteObservation
   return {members,models};
 }
 
+/** The private label belongs to the same canonical work and fold as a rating.
+ * Never put a refusal in shared history or in the set of rated correction peers. */
+async function addRefusals(userId: string, config: FeatureConfig, region: string, history: Map<TasteMedium, PersonalTasteObservation[]>) {
+  const sql = getSql();
+  const roots = await sql<{id:string; kind:string; medium:TasteMedium}[]>`
+    select distinct root.id, root.kind, case when w.category='music' then 'music' else root.kind end as medium
+    from not_interested n join works w on w.id=n.work_id ${tasteRootJoin(sql)}
+    where n.user_id=${userId} and coast_category_enabled(n.user_id,w.category)
+    ${config.homeOwnerId ? sql`and coast_home_shows(n.user_id,(select coast_home_limits(${userId})),w.id)
+      and coast_home_shows(n.user_id,(select coast_home_limits(${userId})),root.id)` : sql``}
+    order by root.id`;
+  if (!roots.length) return;
+  const known = new Map([...history.values()].flat().map(row => [row.work.id, row]));
+  const missing = roots.filter(({id, medium}) => {
+    if (!history.has(medium)) return false;
+    const existing = known.get(id);
+    if (existing) existing.refused = true;
+    return !existing;
+  });
+  for (let start = 0; start < missing.length; start += 300) {
+    await assertJobLease(sql);
+    const batch = missing.slice(start, start + 300);
+    const features = await workTasteFeatures(batch.map(row => row.id), config.metadataSource, undefined, region, userId, true);
+    for (const {id, kind, medium} of batch) {
+      history.get(medium)!.push({refused:true, features:features.get(id) ?? {},
+        work:{id, kind, medium, rating:null, implicit:0, explicit:0, consumed:false, chosen:false, repeated:false}});
+    }
+  }
+}
+
 export async function buildPersonalMatches(userId:string,config:FeatureConfig,region:string):Promise<Publication>{
   const media=tasteMedia.filter(m=>categoryEnabled(config,m.category));
   const history=new Map<TasteMedium,PersonalTasteObservation[]>(media.map(m=>[m.value,[]]));
   await visitTasteObservations(userId,[...new Set(media.map(m=>m.category))],config.metadataSource,region,
     ({work,features,credits})=>{history.get(work.medium)?.push({work,features,credits});},true,true);
+  const statements = await savedStatements(userId);
+  if (config.homeOwnerId && statements.length) {
+    // The existing numeric profile retains earlier history. Only ratings still
+    // in sight can teach a new statement or identify one of its exceptions.
+    const rated = [...history.values()].flat().filter(row => row.work.rating !== null);
+    const allowed = new Set(await visibleTitles(userId, rated.map(row => row.work.id)));
+    for (const row of rated) row.statementEligible = allowed.has(row.work.id);
+  }
+  await addRefusals(userId, config, region, history);
   const nonempty=media.filter(m=>history.get(m.value)!.length).map(m=>m.value);
   const counts=await catalogueCounts(userId,nonempty,config,region);
   const result:Publication={members:[],models:[]};
@@ -110,7 +158,7 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
       const batch=await matchMetadata(observations.slice(start,start+300).map(r=>r.work.id),userId);
       for(const [i,m] of batch)metadata.set(i,m);
     }
-    const pub=await prepareMedium(medium,observations,metadata,counts.get(medium)??preparePersonalCatalogue(medium,[]),asOf);
+    const pub=await prepareMedium(medium,observations,metadata,counts.get(medium)??preparePersonalCatalogue(medium,[]),asOf,statements);
     result.members.push(...pub.members);
     result.models.push(...pub.models);
     history.delete(medium);

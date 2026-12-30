@@ -1,4 +1,4 @@
-// What someone says about their taste themselves, and how it weighs against what they rate. Coast's own learning stays as it is: this comes on top of a score that is there already.
+// Shared statement vocabulary, explanations, suggestion controls and cold-start scoring.
 import {topicOf,topicsFor} from './taste-topics';
 
 /** Hate, dislike, like, love. Nothing said is not there at all. */
@@ -6,6 +6,10 @@ export type Said=-2|-1|1|2;
 export type TraitOf='genre'|'tag'|'studio'|'by';
 export type Trait=`${TraitOf}:${string}`;
 export type Statement={trait:Trait;name:string;how:Said;/** Asked, and still true. */sure:boolean};
+export const statementRatingMinimum = 12;
+export const statedGenres = (statements: readonly Statement[]) => statements
+  .filter(({trait, how}) => how > 0 && ofOf(trait) === 'genre')
+  .flatMap(({trait}) => topicOf.get(trait)?.words ?? [trait.slice('genre:'.length)]);
 export type Rated={id:string;title:string;stars:number;traits:readonly Trait[]};
 export type Exception={from:Trait;because:Trait;/** 0 to 1. */strength:number;stars?:number;many:number;said?:Said};
 export type Doubt={trait:Trait;how:Said;many:number;stars:number};
@@ -15,6 +19,7 @@ export type Reason={trait:Trait;name:string;good:boolean;short:string;line:strin
 
 /** The narrower it is, the more it says. A theme is inside a genre, and whoever made it is narrower than both. */
 const WIDTH:Record<TraitOf,number>={genre:0,tag:1,studio:2,by:3};
+export const narrower = (child: Trait, parent: Trait) => WIDTH[ofOf(child)] > WIDTH[ofOf(parent)];
 /** by hand: where each answer pulls a match, and how hard. */
 const PULL:Record<Said,{to:number;hard:number}>={[-2]:{to:2,hard:.9},[-1]:{to:20,hard:.65},1:{to:80,hard:.45},2:{to:96,hard:.65}};
 /** by hand: from this many titles on it can be an exception. One can be chance. */
@@ -71,7 +76,7 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
   let sums=both.get(from);
   if(!sums){
    both.set(from,sums=new Map());
-   for(const {stars,traits} of byTrait.get(from)??[])for(const trait of traits)if(WIDTH[ofOf(trait)]>WIDTH[ofOf(from)]){
+   for(const {stars,traits} of byTrait.get(from)??[])for(const trait of traits)if(narrower(trait,from)){
     const one=sums.get(trait)??{many:0,sum:0};
     one.many+=1;one.sum+=stars;sums.set(trait,one);
    }
@@ -85,7 +90,7 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
   let best:Exception|undefined;
   const better=(one:Exception)=>{if(!best||one.strength>best.strength||(one.strength===best.strength&&(one.many>best.many||(one.many===best.many&&WIDTH[ofOf(one.because)]<WIDTH[ofOf(best.because)]))))best=one;};
   for(const because of traits){
-   if(WIDTH[ofOf(because)]<=WIDTH[ofOf(from)])continue;
+   if(!narrower(because,from))continue;
    const told=said.get(because);
    if(told){if(Math.sign(told.how)!==Math.sign(how))better({from,because,strength:Math.abs(told.how)===2?1:.8,many:0,said:told.how});continue;}
    // Only what they rated of both counts: a director's other work says nothing about this kind.
@@ -99,7 +104,7 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
  }
 
  /** `base`: what Coast learned by itself. `leave`: what the page is about already, so it says nothing about the title. */
- function matchOf(work:{id:string;traits:readonly Trait[]},base:number|null,leave?:ReadonlySet<Trait>):SaidMatch{
+ function matchOf(work:{id:string;traits:readonly Trait[]},base:number|null,leave?:ReadonlySet<Trait>, trained=false):SaidMatch{
   let exception:Exception|undefined;
   const counts=statements.filter(({trait})=>work.traits.includes(trait)&&!leave?.has(trait)).map(one=>{
    const but=exceptionTo(one,work.traits,own.get(work.id));
@@ -107,6 +112,8 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
    return {trait:one.trait,how:one.how,left:(1-(but?.strength??0))*(doubted.get(one.trait)??1)};
   }).sort((a,b)=>PULL[b.how].hard*b.left-PULL[a.how].hard*a.left);
   if(!counts.length)return {score:base,hidden:false,against:false,said:[]};
+  const controls = {hidden:counts.some(({how,left})=>how===-2&&left>.5),against:counts.some(({how,left})=>how<0&&left>WEAK),said:counts,exception};
+  if (trained) return {score:base, ...controls};
   let score = base ?? 50;
   // The strongest counts whole and every next one half of the one before, so ten small likes are not one love.
   for (let i = counts.length - 1; i >= 0; i--) {
@@ -123,7 +130,7 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
     }
     score = how > 0 ? Math.max(score, next) : Math.min(score, next);
   }
-  return {score:Math.round(score),hidden:counts.some(({how,left})=>how===-2&&left>.5),against:counts.some(({how,left})=>how<0&&left>WEAK),said:counts,exception};
+  return {score:Math.round(score), ...controls};
  }
  /** Whether Coast may suggest it: nothing they hate, and nothing that what they dislike brings under the middle. */
  const suggests=({score,hidden,against}:SaidMatch)=>!hidden&&!(against&&(score??50)<50);

@@ -58,9 +58,10 @@ function keep({model,evidence,stamp,fold,medium}:StoredRow,whole:boolean,localNa
   const {affinities}=model!,compact=whole?undefined:compactTraits(affinities,localNames ?? namesFor(medium));
   // Measured per entry. The names are counted in as well, because they are only given back with the last model.
   const signed=Object.values(model!.signed?.dimensions??{}).reduce((sum,entries)=>sum+Object.keys(entries).length,0);
-  const bytes=(compact?.bytes??0)+signed*BYTES.signed+Object.keys(model!.ordinal?.coefficients??{}).length*BYTES.fitted
+  const statementBytes = model!.statements ? 2 * JSON.stringify(model!.statements).length : 0;
+  const bytes=statementBytes+(compact?.bytes??0)+signed*BYTES.signed+Object.keys(model!.ordinal?.coefficients??{}).length*BYTES.fitted
     +evidence!.donors.length*BYTES.donor+(fold===-1?affinities.length*BYTES.name:0);
-  return {stamp,known:affinities.length>0,bytes,
+  return {stamp,known:affinities.length>0 || !!model!.statements,bytes,
     model:compact?{...model!,affinities:[],traits:compact}:model!,families:evidence!.families,
     // Shares the full peer index across folds. Per-fold entries hold only independent predictions.
     reference:fold===-1?buildSelectedReference(evidence!.donors.map(readDonor)):null,
@@ -113,8 +114,11 @@ export async function selectedItemMatches(userId:string,workIds:readonly string[
   const config = verified ?? await requireFeature(userId,'personalisation');
   if (!config.features.personalisation) return new Map<string,PersonalItemMatch>();
   const targets = await publishedTargets(userId, workIds);
-  const { matches } = await matchTargets(userId, targets, config, inspect, keys => references(userId, keys, inspect));
-  const told=await withSaid(userId,Array.from(matches,([id,{root,score}])=>({id,root,score})));
+  const { matches, trained } = await matchTargets(userId, targets, config, inspect, keys => references(userId, keys, inspect));
+  const told = await withSaid(userId, targets.map(({id, root, medium}) => {
+    const {score, pending} = matches.get(id)!;
+    return {id, root, medium, score, trained:pending ? undefined : trained.has(id)};
+  }));
   for(const [id,{score,reasons}] of told){
     const match=matches.get(id)!;
     if(score!==match.score)Object.assign(match,{learned:match.score,score,...(match.score===null&&{reason:'From what you said'})});
@@ -147,6 +151,7 @@ type ReadModels = (keys: Key[]) => Promise<Map<string, Stored>>;
  * During a refresh the new publication is still private to the job until it commits. */
 async function matchTargets(userId: string, targets: Target[], config: FeatureConfig, inspect: boolean, read: ReadModels) {
   const result = new Map<string, PersonalItemMatch>();
+  const trained = new Set<string>();
   const primary = await read(targets.map(t => ({ medium: t.medium, fold: t.fold ?? -1 })));
   const active=targets.filter(t=>{
     const full=primary.get(referenceKey({medium:t.medium,fold:-1}));
@@ -157,7 +162,7 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
       reason:pending?'Taste profile is being prepared':'Insufficient shared evidence'});
     return false;
   });
-  if (!active.length) return { matches: result, features: new Map<string, TasteFeatures>() };
+  if (!active.length) return { matches: result, trained, features: new Map<string, TasteFeatures>() };
   const [features,metadata]=await Promise.all([
     workTasteFeatures([...new Set(active.flatMap(t=>[t.id,t.root]))],config.metadataSource,undefined,active[0].region,userId,true),
     matchMetadata([...new Set(active.filter(t=>t.medium==='show'||t.medium==='movie').map(t=>t.root))])
@@ -185,19 +190,29 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
     result.set(t.id,match);
     if(!entry||match.pending)continue;
     const item=targetFeatures({...t,precise:t.id!==t.root},features);
-    const own=scorePersonalTaste(entry.model,item,{details:inspect});
-    Object.assign(match,{...own,native:own.score,rule:'personal'});
-    if(own.score===null||ambiguous||(t.medium!=='movie'&&t.medium!=='show'))continue;
+    if (entry.model.statements) trained.add(t.id);
+    const { baseline, ...own } = scorePersonalTaste(entry.model,item,{details:inspect});
+    Object.assign(match,{...own,native:baseline ?? own.score,rule:'personal'});
+    if (baseline !== undefined && baseline !== own.score) {
+      // Preserve the existing breakdown's separate "What you said" line.
+      match.learned = baseline;
+      if (baseline !== null && match.base !== undefined) match.base -= own.score! - baseline;
+    }
+    if(own.score===null||baseline===null||ambiguous||(t.medium!=='movie'&&t.medium!=='show'))continue;
     const key=referenceKey({medium:t.medium,fold:evidenceFold});
     const evidence=primary.get(key)??related.get(key);
     if(!full?.reference||!evidence||evidence.stamp!==entry.stamp)continue;
     const work=selectedWork(t.root,family,t.medium,item,metadata.get(t.root)??{});
     const overrides=evidence.residuals?{exact:evidence.residuals,public:evidence.residuals}:undefined;
-    const outcome=scoreSelected(full.reference,work,own.score,()=>selectedLowerScore(entry.model,item),overrides);
-    match.score = outcome.score;
+    // Estimate the correction on the same scale as the donors. Neither its
+    // eligibility nor its size can change just because a viewer added a like.
+    const reference = baseline ?? own.score;
+    const outcome=scoreSelected(full.reference,work,reference,()=>selectedLowerScore(entry.model,item),overrides);
+    match.score = Math.max(0, Math.min(100, own.score + (outcome.score - reference)));
+    if (baseline !== undefined && baseline !== own.score) match.learned = outcome.score;
     match.rule = outcome.rule;
   }
-  return { matches: result, features };
+  return { matches: result, trained, features };
 }
 
 /** Provider-only refreshes read the published models. New models are decoded on demand,

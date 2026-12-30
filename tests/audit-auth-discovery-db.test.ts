@@ -374,8 +374,8 @@ run('recommendations admit positive genre, provider and fresh taste evidence bef
     });
     const [revision] = await db.execute<{ revision: string }>(sql`select ${tasteRevisionSql} as revision from users u where u.id=${owner.id}::uuid`);
     await db.insert(s.userTasteScores).values([
-      { userId: owner.id, workId: tasteOnly, score: 100, confidence: 100, revision: revision.revision, breakdown: { returnTieBreak: 0 } },
-      { userId: owner.id, workId: staleOnly, score: 100, confidence: 100, revision: 'stale-fixture-revision', breakdown: { returnTieBreak: 0 } },
+      { userId: owner.id, workId: tasteOnly, score: 100, confidence: 100, revision: revision.revision, breakdown: { returnTieBreak: 0, trained: false } },
+      { userId: owner.id, workId: staleOnly, score: 100, confidence: 100, revision: 'stale-fixture-revision', breakdown: { returnTieBreak: 0, trained: false } },
     ]);
     const result = await recommendationRows(owner.id, 'recommendations', new URL('http://coast/recommendations?category=screen'));
     const ids = result.items.map(item => item.id);
