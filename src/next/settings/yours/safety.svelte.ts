@@ -21,6 +21,8 @@ class Security {
   codes = $state.raw<string[]>();
   /** Someone else was in with the password, so Security asks for a new one. */
   stolen = $state(false);
+  /** A device that shows a code and wants in, with the code out of the address, or none for whoever types it. */
+  lets = $state.raw<{ code: string }>();
   readonly browser = browserSupportsWebAuthn();
 
   /** `who` looks. Someone else gets nothing of what was here. */

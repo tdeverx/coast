@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 
 /** How someone got in. */
-export const signInMethods = ['password', 'email', 'passkey', 'invite'] as const;
+export const signInMethods = ['password', 'email', 'passkey', 'invite', 'scan'] as const;
 export type SignInMethod = (typeof signInMethods)[number];
 /** What is asked for after a password. */
 export const secondSteps = ['app', 'email', 'recovery'] as const;
@@ -22,6 +22,11 @@ export function plainCode(length: number) {
 }
 export const recoverySchema = v.pipe(v.string(), v.maxLength(40), v.transform((typed) => typed.toUpperCase().replace(/[^A-Z0-9]/g, '')),
   v.regex(new RegExp(`^[${recoveryLetters}]{10}$`), 'That is not a recovery code.'));
+
+/** The code a new device shows, as someone types it. */
+export const scanSchema = v.pipe(v.string(), v.maxLength(40), v.transform((typed) => typed.toUpperCase().replace(/[^A-Z0-9]/g, '')), v.regex(new RegExp(`^[${recoveryLetters}]{8}$`), 'That’s not a code from the sign-in page.'));
+/** In two halves, so it is easier to compare and to type. */
+export const spaced = (code: string) => `${code.slice(0, 4)} ${code.slice(4)}`;
 
 /** What a browser calls itself, in words for a list of devices. It is only ever shown, never trusted. */
 export function describeDevice(agent: string | null | undefined): { name: string; kind: DeviceKind } {

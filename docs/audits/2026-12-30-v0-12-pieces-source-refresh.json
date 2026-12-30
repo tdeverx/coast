@@ -19,7 +19,8 @@
     "Coast can be installed as an app, and says so when it can't be reached.",
     "Automations can start from, check and wait for what Coast already knows.",
     "A device can say what is new while Coast is closed, once someone switches it on there.",
-    "Backstage gets Jobs, Titles without a match, What members miss and a Speed test, subtitles that never load and who watches a shared link can be ended there, members can ask for a higher quality, and a job held back by an automation says so."
+    "Backstage gets Jobs, Titles without a match, What members miss and a Speed test, subtitles that never load and who watches a shared link can be ended there, members can ask for a higher quality, and a job held back by an automation says so.",
+    "A new device can be signed in with one that is signed in already, by a code to scan or type that lasts three minutes and works once, and signing in never leads to another site."
   ],
   "files": {
     "docs/README.md": {
@@ -130,9 +131,13 @@
       "previous": "0fecb5462990cd2fed8db4aae4ec9171360db3bf076a29cce0581b2c8b3ddfe6",
       "current": "629a178d00a4542ce2c0dd186114dc7154f24073b2653f7963ed6e72642180a9"
     },
+    "src/lib/server/auth/home-profiles.server.ts": {
+      "previous": "fe1e55e960fffcf8ebda7c47c49c9224771cd857871ae9d764980a1ac3ef0a9b",
+      "current": "2d5664a2b55e696a401ff2fca8d9d0e54ec1aaaab76e032f5d7d9cb0d4a26ac8"
+    },
     "src/lib/server/auth/index.ts": {
       "previous": "b1a653cfe8829406bafeb767d100a81d930551f2cae87a1cdba20228d93c76c0",
-      "current": "b0a4bc55a28f7b8a11ac4b6ece3a4687bded9bba6caadc080c97e2aa718fcd84"
+      "current": "317d3b4452bfad7055c6dbab2fe73c405a71fe2a6d23abc323bb9a9271574eb0"
     },
     "src/lib/server/auth/managed-library.server.ts": {
       "previous": "a94be65adfbe85fa2eab1624895acde9c92bd1a5edc5ca9abb1a0649a736d57b",
@@ -186,13 +191,17 @@
       "previous": "edbcc494762122f35377e5bdcbc97f776244789bec3a4bed442f6ba48d64ee00",
       "current": "7cd225c9d7bb1ee47a0ddc9b8f470b9c127e38fe6da4d7ff857e2b7d1bc56474"
     },
+    "src/lib/server/storage/retention.server.ts": {
+      "previous": "008ef49dec96cf452fe583035edf8a98f7aece4d5297ab72bfcc39459554c4ac",
+      "current": "803913bf8712b48a6e5c31aa8e75ca86162301f31e4701a1d9b3af912da89683"
+    },
     "src/lib/ui/queue.ts": {
       "previous": "20e05def1642aa7b7468ec9cba01815d9dae201d498e243ed8257afeb6383567",
       "current": "a380f3adb1449220339f51460a5d5b2a9d7679a18e478be92b2fb28ddd42a17c"
     },
     "src/next/Shell.svelte": {
       "previous": "862fb1a53512dfe5ad2afb128133994b8fdd0fd44a6eef82ff0b4ddf8f25075d",
-      "current": "118b7acdefd140d105776525b3dbe7ef2f2a35fcc9514e57e6e6ef9864b2183c"
+      "current": "44a7824ba270c006e5317032f3fe0230778878ce73aeea0becc7339ad4dc34e2"
     },
     "src/next/automations/Settings.svelte": {
       "previous": "80843aeb07d6bab874d1ffa5e170e10a8a0c289c4393bc661e5ccad8feaee196",
@@ -304,7 +313,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "1ee26189d62ef69fd224ea71e88923673fbf5916f957ea3fabf5a1ba84a2418d",
-      "current": "69a6daa68300062c82fb8b2d00fa8711a170f8dc65a4036cd36d2fc7f358e8cd"
+      "current": "f45b4bde9643d9ad006642e7d6202f9e3002fe55b6da19e7e3471be257ba22c8"
     },
     "src/routes/+layout.server.ts": {
       "previous": "66fde1035eebfce8f7d2ed9168eb1c96af93de0412edd0fe11fcc7ec00f1f439",
