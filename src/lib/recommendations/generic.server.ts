@@ -1,5 +1,7 @@
 import * as v from 'valibot';
 import { sql, type SQL } from 'drizzle-orm';
+import { topicIds, topicsFor } from '#lib/catalogue/topics.server.js';
+import { topicName } from '#lib/topics.js';
 import { categoryEnabled } from '#lib/experimental.js';
 import { workCards } from '#lib/collection/query.server.js';
 import { getDb, getSql } from '#lib/server/db/index.js';
@@ -45,11 +47,11 @@ function catalogue(category: DynamicMedium, userId: string | null, limit: SQL | 
       join provider_instances i on i.id=c.instance_id and i.enabled
       where a.user_id=${userId} and c.user_id=${userId} and c.status='connected' and a.state='available'
       ${category === 'game' ? sql`and i.provider='steam' and a.source_id='steam-owned'` : sql`and i.provider='jellyfin'`}`;
-  const titles = category === 'screen' ? sql`select item.id,item.kind,item.genres,item.release_date from media item
+  const titles = category === 'screen' ? sql`select item.id,item.kind,item.release_date from media item
       where (${!!userId} or exists(select 1 from external_ids x where x.media_id=item.id and x.provider in ('tmdb','trakt')))`
-    : category === 'game' ? sql`select item.id,'game'::text as kind,item.genres,item.release_date from games item where true`
-    : category === 'music' ? sql`select item.id,item.kind,item.genres,item.release_date from music_works item where true`
-    : sql`select item.id,item.kind,item.subjects as genres,item.release_date from reading_works item where true`;
+    : category === 'game' ? sql`select item.id,'game'::text as kind,item.release_date from games item where true`
+    : category === 'music' ? sql`select item.id,item.kind,item.release_date from music_works item where true`
+    : sql`select item.id,item.kind,item.release_date from reading_works item where true`;
   return sql`${titles} and ${upcoming ? sql`item.release_date>current_date and item.release_date<=current_date+90`
     : sql`(item.release_date is null or item.release_date<=current_date)`}
     ${available || category === 'music' ? sql`and item.id in (${source()})` : sql``} ${limit ? sql`and ${limit}` : sql``}`;
@@ -58,24 +60,27 @@ function catalogue(category: DynamicMedium, userId: string | null, limit: SQL | 
 export async function genericFeed(userId: string | null, url: URL, signal?: AbortSignal) {
   const { category, seed, kinds, config, limit } = await discoveryScope(userId, url, signal);
   const selection = sql.join(kinds.map(kind => sql`(${kind}::text)`), sql`, `);
-  const [counts, owned, sources] = await Promise.all([getDb().execute<{kind:DynamicKind;genre:string|null;total:number;upcoming:boolean}>(sql`
-    with catalogue as not materialized (${catalogue(category, userId, limit, false)}), sample as materialized (
-      select title.* from (values ${selection}) k(kind)
-      cross join lateral (select id,kind,genres from catalogue where kind=k.kind order by release_date desc nulls last,id limit ${samplePerKind}) title
-    ), genres as (
-      select kind,genre,count(*)::int as total from sample
-      cross join lateral (select distinct genre from unnest(sample.genres) as g(genre) where length(trim(genre)) between 1 and 100) tags
-      group by kind,genre having count(*)>=3
-    )
-    select kind,null::text as genre,count(*)::int as total,false as upcoming from sample group by kind
-    union all
-    (select kind,genre,total,false from genres order by total desc,kind,genre limit 24)
-    union all
-    select k.kind,null::text,1,true from (values ${selection}) k(kind)
-      where ${category!=='music'} and exists (select 1 from (${catalogue(category,userId,limit,false,true)}) future where future.kind=k.kind)`),
-    libraryKinds(userId), browseSources(category,config.enableTrakt)]);
+  const [samples, owned, sources] = await Promise.all([getDb().execute<{kind:DynamicKind;ids:string[];upcoming:boolean}>(sql`
+    with catalogue as not materialized (${catalogue(category, userId, limit, false)})
+    select k.kind, array(select id from catalogue where kind=k.kind order by release_date desc nulls last,id
+      limit ${samplePerKind}) as ids, ${category!=='music'} and exists (
+        select 1 from (${catalogue(category,userId,limit,false,true)}) future where future.kind=k.kind) as upcoming
+    from (values ${selection}) k(kind)`), libraryKinds(userId), browseSources(category,config.enableTrakt)]);
   signal?.throwIfAborted();
-  const rows: (DynamicRow & { weight: number })[] = counts.filter(row=>!row.upcoming).map(({kind,genre,total}) =>
+  // Count visible titles only, once per subject, before applying the minimum.
+  const labels = await topicsFor(samples.flatMap(row => row.ids), category);
+  const counts: {kind:DynamicKind; genre:string|null; total:number}[] = [];
+  for (const {kind, ids} of samples) {
+    const many = new Map<string, number>();
+    for (const id of ids) for (const name of labels.get(id)?.names ?? []) {
+      if (name.length <= 100) many.set(name, (many.get(name) ?? 0) + 1);
+    }
+    for (const [genre, total] of many) if (total >= 3) counts.push({kind, genre, total});
+  }
+  counts.sort((a,b) => b.total - a.total || a.kind.localeCompare(b.kind) || a.genre!.localeCompare(b.genre!));
+  counts.splice(24);
+  for (const {kind, ids} of samples) if (ids.length) counts.push({kind, genre:null, total:ids.length});
+  const rows: (DynamicRow & { weight: number })[] = counts.map(({kind,genre,total}) =>
     genre === null
       ? {key:`catalogue:${kind}`,category,kind,surface:'recommendations',title:catalogueRowTitle(kind),weight:2}
       : {key:`genre:${kind}:${genre}`,category,kind,genre,surface:'genre',reason:'explore',title:catalogueRowTitle(kind,genre),weight:Math.min(12,Math.sqrt(total))});
@@ -88,7 +93,7 @@ export async function genericFeed(userId: string | null, url: URL, signal?: Abor
       const genre = counts.find(row=>row.kind===kind && row.genre)?.genre;
       if (genre) add('library',2,genre);
     }
-    if (counts.some(row=>row.kind===kind && row.upcoming)) add('upcoming',1);
+    if (samples.some(row=>row.kind===kind && row.upcoming)) add('upcoming',1);
     for (const variant of ['provider-popular','provider-rated','provider-upcoming'] as const) {
       if (supportsProviderRow(sources,kind,variant)) add(variant,variant==='provider-popular'?4:2);
     }
@@ -111,7 +116,7 @@ export async function genericRecommendationRows(userId: string | null, feature: 
   const { category, seed, kinds, limit } = await discoveryScope(userId, url, signal);
   const kind = v.parse(v.picklist(dynamicKinds), url.searchParams.get('kind'));
   if (!kinds.includes(kind)) throw new AppError(404, 'This discovery type is unavailable.', 'feature_disabled');
-  const genre = feature === 'row' ? v.parse(genreSchema,url.searchParams.get('genre')) : null;
+  const genre = feature === 'row' ? topicName(v.parse(genreSchema,url.searchParams.get('genre'))) : null;
   const number = v.parse(pageNumberSchema,Number(url.searchParams.get('page')??1));
   const available = url.searchParams.get('available')==='true';
   const {total,items} = await cataloguePage(userId,limit,category,kind,number,seed,genre,available,false,signal);
@@ -120,11 +125,14 @@ export async function genericRecommendationRows(userId: string | null, feature: 
 
 async function cataloguePage(userId: string | null, limit: SQL | undefined, category: DynamicMedium, kind: DynamicKind, number: number, seed: string,
   genre: string | null, available: boolean, upcoming: boolean, signal?: AbortSignal) {
+  // Unnest once. Testing every title against a large array in a prepared
+  // generic plan can repeatedly scan the entire array.
+  const matches = genre ? await topicIds(category, genre) : null;
   const dateOrder = upcoming ? sql`asc` : sql`desc nulls last`;
   const [row] = await getDb().execute<{total:number;ids:string[]}>(sql`
     with catalogue as not materialized (${catalogue(category,userId,limit,available,upcoming)}), sample as materialized (
       select id,release_date from catalogue where kind=${kind}
-      and (${genre}::text is null or ${genre}::text=any(genres))
+      ${matches ? sql`and id in (select unnest(${'{' + matches.join(',') + '}'}::uuid[]))` : sql``}
       order by release_date ${dateOrder},id limit ${samplePerKind}
     ), count as (select count(*)::int as total from sample)
     select total,array(select id from sample

@@ -1,5 +1,7 @@
 import {createHash} from 'node:crypto';
 import {sql as query, type SQL} from 'drizzle-orm';
+import {getConfig} from '#lib/server/config.js';
+import {topicFields,topicTables} from '#lib/catalogue/topics.server.js';
 import {getDb,getSql} from '#lib/server/db/index.js';
 import {trackReadQuery} from '#lib/server/db/read-cancellation.js';
 import {AppError} from '#lib/server/security/errors.js';
@@ -53,9 +55,9 @@ export async function workTraits(ids:readonly string[], includePeople = true){
  const result = new Map<string, TasteWork>(), missing:string[] = [], now = Date.now();
  if (!ids.length) return result;
  const sql = getSql();
- const [catalogue] = await trackReadQuery(() => sql<{revision:string}[]>`
-   select revision::text from content_revisions where scope='global' and domain='tracking'`);
- const revision = catalogue?.revision ?? '0';
+ const [{metadataSource}, [catalogue]] = await Promise.all([getConfig(),trackReadQuery(() => sql<{revision:string}[]>`
+   select revision::text from content_revisions where scope='global' and domain='tracking'`)]);
+ const revision = JSON.stringify([catalogue?.revision,metadataSource]);
  for (const id of new Set(ids)) {
    const held = works.get(key(id));
    if (held && held.revision === revision && now - held.at < FRESH) result.set(id, held);
@@ -63,20 +65,12 @@ export async function workTraits(ids:readonly string[], includePeople = true){
  }
  for(let from=0;from<missing.length;from+=BATCH){
   const rows=await trackReadQuery(()=>sql<WorkRow[]>`
-   select w.id,o.genres is not null as manual,coalesce(o.genres,m.genres,nullif(g.genres,'{}'::text[]),pg.genres,a.genres) as genres,
-    coalesce(b.subjects,'{}'::text[])||coalesce(told.tags,'{}'::text[]) as tags,
+   select w.id,${topicFields(metadataSource)},
     case when m.id is not null then facts.studios when g.id is not null then coalesce(nullif(g.developers,'{}'::text[]),pg.developers) end as studios,
     case when a.id is not null then case when a.kind='artist' then array[a.title] else a.artist_names end else b.authors end as by,
     ${includePeople ? sql`facts.credits, facts.cast, tmdb.features->'cast' as actors, tmdb.features->'directors' as directors` : sql`null as credits, null as cast, null as actors, null as directors`}
-   from works w left join media m on m.id=w.id left join metadata_overrides o on o.media_id=m.id
-   left join games g on g.id=w.id left join game_variants v on v.game_id=w.id and v.kind is not null left join games pg on pg.id=v.parent_id
-   left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
+   ${topicTables()}
    left join work_features tmdb on tmdb.work_id=m.id and tmdb.provider='tmdb'
-   left join lateral (
-    select array_agg(distinct tag->>'name') as tags from work_features f
-    cross join lateral jsonb_array_elements(coalesce(f.features->'tags','[]'::jsonb)||coalesce(f.features->'themes','[]'::jsonb)) tag
-    where f.work_id in (w.id,v.parent_id)
-   ) told on true
    left join lateral (
     select array(select one->>'name' from jsonb_array_elements(coalesce(nullif(s.raw->'facts'->'studios','null'::jsonb),'[]'::jsonb)||coalesce(nullif(s.raw->'facts'->'networks','null'::jsonb),'[]'::jsonb)) one where one->>'name' is not null) as studios,
      case when s.provider='tmdb' then s.raw->'facts'->'credits' end as credits,

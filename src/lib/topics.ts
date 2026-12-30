@@ -130,8 +130,12 @@ export function resolveTopics({genres, tags, manual}: TopicInput): WorkTopic[] {
 /** The wider page also contains its narrower subjects. Going in the
  * opposite direction would make every comedy count as a dark comedy. */
 export function pageTopics(input: TopicInput): WorkTopic[] {
+  return includingParents(resolveTopics(input));
+}
+
+export function includingParents(topics: readonly WorkTopic[]): WorkTopic[] {
   const all = new Map<TopicKey, WorkTopic>();
-  for (const topic of resolveTopics(input)) {
+  for (const topic of topics) {
     put(all, topic);
     for (const parent of parents.get(topic.trait) ?? []) put(all, parent);
   }

@@ -1,12 +1,14 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { inOrder, type Kept, type Seen, type ShelfAnswer, type ShelfTitle } from '#lib/screen-pages.js';
 import { heardBy } from '#lib/audiobooks/access.server.js';
+import { topicsFor } from '#lib/catalogue/topics.server.js';
+import type { DynamicMedium } from '#lib/recommendations/model.js';
 import { getDb } from '../db';
 
 /** What every shelf reads of a title, whatever it is. */
 export type Found = {
   id: string; name: string; year: number | null; minutes?: number | null; added: Date | string; stars: number | null; seen: Seen | string;
-  rest: ShelfTitle['rest'] | null; kept: Kept[]; here?: boolean | null; genres: string[] | null;
+  rest: ShelfTitle['rest'] | null; kept: Kept[]; here?: boolean | null;
 };
 
 /** Whether someone put a movie or a show away. */
@@ -16,11 +18,20 @@ export const keptOf = (userId: string, id: SQL) => sql`array_remove(array[case w
   case when ${id} in (select entry.media_id from list_items entry join lists mine on mine.id=entry.list_id where mine.user_id=${userId}) then 'listed' end],null)`;
 
 /** One genre however a source writes it, the one with most titles first, and where those of a title are among them. */
-export function genresOf(rows: { genres: string[] | null }[]) {
+export async function genresOf(ids: string[], category?: DynamicMedium) {
+  const labels = await topicsFor(ids, category);
   const many = new Map<string, { name: string; many: number }>();
-  for (const { genres } of rows) for (const name of new Set(genres ?? [])) { const key = name.toLowerCase(), had = many.get(key); if (had) had.many += 1; else many.set(key, { name, many: 1 }); }
-  const genres = [...many].sort(([, a], [, b]) => b.many - a.many || a.name.localeCompare(b.name)), place = new Map(genres.map(([key], i) => [key, i]));
-  return { genres: genres.map(([, { name }]) => name), at: (names: string[] | null) => [...new Set((names ?? []).map((name) => place.get(name.toLowerCase())!))] };
+  for (const id of ids) for (const name of labels.get(id)?.pages ?? []) {
+    const key = name.toLowerCase(), had = many.get(key);
+    if (had) had.many += 1;
+    else many.set(key, { name, many: 1 });
+  }
+  const genres = [...many].sort(([, a], [, b]) => b.many - a.many || a.name.localeCompare(b.name));
+  const place = new Map(genres.map(([key], i) => [key, i]));
+  return {
+    genres: genres.map(([, { name }]) => name),
+    at: (id: string) => (labels.get(id)?.pages ?? []).map(name => place.get(name.toLowerCase())!),
+  };
 }
 export const titleOf = ({ id, name, year, minutes, added, stars, seen, rest, kept, here }: Found): Omit<ShelfTitle, 'genres' | 'on'> => ({
   id, name, year: year ?? undefined, minutes: minutes || undefined, added: new Date(added).toISOString(), stars: stars ?? undefined, seen: Number(seen) as Seen,
@@ -44,11 +55,11 @@ async function serversOf(userId: string) {
 }
 
 /** From A to Z, with the genres and the servers there are to choose from. */
-export async function shelfOf(userId: string, rows: Found[]): Promise<ShelfAnswer> {
-  const { genres, at } = genresOf(rows), all = await serversOf(userId);
+export async function shelfOf(userId: string, rows: Found[], category: DynamicMedium): Promise<ShelfAnswer> {
+  const [{ genres, at }, all] = await Promise.all([genresOf(rows.map(row => row.id), category), serversOf(userId)]);
   const servers = all?.servers.filter(({ id }) => rows.some((row) => all.on.get(row.id)?.includes(id))) ?? [], many = servers.length > 1, place = new Map(servers.map(({ id }, i) => [id, i]));
   return {
     genres, ...(many && { servers: servers.map(({ id, name }) => ({ id, name })) }),
-    titles: inOrder(rows.map((row) => ({ ...titleOf(row), ...(many && { on: (all!.on.get(row.id) ?? []).flatMap((id) => place.get(id) ?? []) }), genres: at(row.genres) }))),
+    titles: inOrder(rows.map((row) => ({ ...titleOf(row), ...(many && { on: (all!.on.get(row.id) ?? []).flatMap((id) => place.get(id) ?? []) }), genres: at(row.id) }))),
   };
 }

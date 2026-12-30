@@ -1,5 +1,8 @@
 import {afterAll, beforeAll, expect, test} from 'bun:test';
 import {closeDb, getSql} from '../src/lib/server/db';
+import {genericRecommendationRows} from '../src/lib/recommendations/generic.server';
+import {topicsFor} from '../src/lib/catalogue/topics.server';
+import {genresOf} from '../src/lib/server/queries/shelf.server';
 import {refreshTasteCaches} from '../src/lib/social/taste-cache.server';
 import {workTasteFeatures} from '../src/lib/social/work-features.server';
 import {personTaste, workTraits} from '../src/lib/social/taste-said.server';
@@ -58,4 +61,53 @@ run('the worker uses the same confirmed sides, retains hidden tags and leaves ra
   const [show] = await sql`select m.genres,f.features->'tags'->0->>'id' as tag
     from media m join work_features f on f.work_id=m.id where m.id=${shows[0]}`;
   expect(show).toEqual({genres:['Sci-Fi & Fantasy'],tag:'source:0'});
+});
+
+const page = async (category:string, kind:string, genre:string) => {
+  const url = new URL('https://example.invalid/');
+  url.search = new URLSearchParams({category,kind,genre,seed:'sample'}).toString();
+  return genericRecommendationRows(viewer,'row',url);
+};
+
+run('legacy links and Library agree on confirmed and uncertain halves', async () => {
+  const {genres,at} = await genresOf(shows);
+  for (const [name,expected] of [['Science fiction',[0,2,3]], ['Fantasy',[1,2,3]]] as const) {
+    const visible = new Set(expected.map(i => shows[i]!));
+    const answer = await page('screen','show',name);
+    expect(answer.total).toBe(3);
+    expect(new Set(answer.items.map(item => item.id))).toEqual(visible);
+    expect(new Set(shows.filter(id => at(id).includes(genres.indexOf(name))))).toEqual(visible);
+  }
+  expect(await page('screen','show','Sci-Fi & Fantasy')).toEqual(await page('screen','show','Science fiction'));
+  expect(genres).not.toContain('Unlisted subject');
+});
+
+run('Time travel is the same theme in a movie, show, book, comic and game', async () => {
+  const db = getSql(), [movie,show,book,comic,game] = Array.from({length:5}, () => crypto.randomUUID());
+  await db`update users set settings=${{featurePermissions:{book:true,comic:true,game:true}}}::jsonb where id=${viewer}`;
+  await db`insert into media(id,kind,title,genres) values
+    (${movie},'movie','Seeds of Winter',array['Crime']),(${show},'show','The Quiet Land',array['Sci-Fi & Fantasy'])`;
+  await db`insert into games(id,title) values (${game},'An Hour on the Lake')`;
+  await db`insert into works(id,category,kind) values (${book},'book','book'), (${comic},'comic','comic')`;
+  await db`insert into reading_works(id,provider,external_id,kind,title,source_url,subjects,catalogue_facts) values
+    (${book},'openlibrary','OL10001W','book','The Next River','https://example.invalid/',array['Time travel','Private card notes'],'{}'),
+    (${comic},'comic-vine','4000-1002','comic','Two Streets','https://example.invalid/','{}','{"comicVine":{"concepts":["Time travel"]}}')`;
+  for (const id of [movie, show, game]) {
+    await db`insert into work_features(work_id,provider,features) values
+      (${id},${id===game ? 'igdb':'tmdb'},'{"tags":[{"id":"example","name":"time travel"}]}')`;
+  }
+  for (const [category,kind,id] of [['screen','movie',movie],['screen','show',show],['reading','book',book],
+    ['reading','comic',comic],['game','game',game]] as const) {
+    expect((await page(category,kind,'time travel')).items.map(item => item.id)).toEqual([id]);
+  }
+  const shelf = await genresOf([movie,show,book,comic,game]);
+  expect(shelf.genres[0]).toBe('Time travel');
+  expect(shelf.genres).not.toContain('Private card notes');
+  const [editing] = await db`insert into metadata_overrides(media_id,genres) values
+    (${movie},array['Harbour noir','Sci-Fi','Science Fiction']) returning genres`;
+  const tags = await topicsFor([movie]);
+  expect(tags.get(movie)?.names).toEqual(['Harbour noir','Science fiction','Time travel']);
+  expect((await page('screen','movie','Crime')).total).toBe(0);
+  expect((await page('screen','movie','Harbour noir')).items.map(item => item.id)).toEqual([movie]);
+  expect(editing.genres).toEqual(['Harbour noir','Sci-Fi','Science Fiction']);
 });

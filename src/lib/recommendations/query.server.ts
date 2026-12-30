@@ -1,3 +1,5 @@
+import { topicIds } from '#lib/catalogue/topics.server.js';
+import { topicName } from '#lib/topics.js';
 import { homeScreenLimit } from '#lib/server/auth/home-limits.server.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import {categoryEnabled} from '#lib/experimental.js';
@@ -27,13 +29,13 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
  const category=v.parse(v.picklist(['screen','game','music','reading']),url.searchParams.get('category')??'screen');
  const workId=feature==='row'&&url.searchParams.has('work')?v.parse(v.pipe(v.string(),v.uuid()),url.searchParams.get('work')):null;
  const kind=url.searchParams.has('kind')?v.parse(v.picklist(dynamicKinds),url.searchParams.get('kind')):null;
- const genre=feature==='row'&&!workId?v.parse(v.pipe(v.string(),v.minLength(1),v.maxLength(100)),url.searchParams.get('genre')):null;
+ const genre=feature==='row'&&!workId?topicName(v.parse(v.pipe(v.string(),v.minLength(1),v.maxLength(100)),url.searchParams.get('genre'))):null;
  const reason=v.parse(v.picklist(['liked','watched','saved','explore']),url.searchParams.get('reason')??'saved') as GenreReason;
  const orderSeed=url.searchParams.has('seed')?v.parse(v.pipe(v.string(),v.minLength(1),v.maxLength(64),v.regex(/^[a-zA-Z0-9-]+$/)),url.searchParams.get('seed')):`${userId}:${new Date().toISOString().slice(0,10)}`;
  const available=url.searchParams.get('available')==='true';
  const requested=v.parse(v.pipe(v.number(),v.integer(),v.minValue(1),v.maxValue(10000)),Number(url.searchParams.get('page')??1));
  if(!categoryEnabled(config,category))return {items:[],total:0,page:1,pages:1,title:undefined as string|undefined};
- const interests=await interestWorks(userId,category);
+ const [interests, matches] = await Promise.all([interestWorks(userId,category), genre ? topicIds(category,genre) : null]);
  const positive=interests.filter(work=>work.weight>0&&(!workId||work.id===workId)).slice(0,100);
  const ids=positive.map(work=>work.id),weights=positive.map(work=>work.weight);
  const negative=interests.filter(work=>work.weight<0).flatMap(work=>work.genres);
@@ -70,7 +72,7 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
   from works w left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id left join provider_matches p on p.id=w.id left join user_taste_scores ts on ts.user_id=${userId} and ts.work_id=w.id
   where (w.category=${category} or ${category}='reading' and w.kind in ('book','comic')) and (w.kind<>'book' or ${config.experimentalBooks}) and (w.kind<>'comic' or ${config.experimentalComics}) and w.kind in ('movie','show','game','album','book','comic') and (${kind}::text is null or w.kind=${kind})
   ${config.homeOwnerId ? sql`and ${homeScreenLimit(userId, sql`w.id`)}` : sql``}
-  and (${genre}::text is null or ${genre}::text=any(coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[])))
+  ${matches ? sql`and w.id in (select unnest(${sql.array(matches,'UUID')}::uuid[]))` : sql``}
   and not exists(select 1 from tracking_state t where t.media_id=w.id and t.user_id=${userId} and (t.watched or t.dropped or t.watchlist or t.collected))
   and not exists(select 1 from reading_progress r where r.work_id=w.id and r.user_id=${userId})
   and not exists(select 1 from ratings r where r.media_id=w.id and r.user_id=${userId} and r.value<2.5)

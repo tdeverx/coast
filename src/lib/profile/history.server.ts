@@ -4,8 +4,6 @@ import type { Past, PastAnswer, PastKind } from '#lib/history-shelf.js';
 import { getDb } from '#lib/server/db/index.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
 import { media } from '#lib/server/db/schema.js';
-import { getFeatureConfig } from '#lib/server/features.js';
-import { libraryGenres } from '#lib/server/queries/library.js';
 import { genresOf } from '#lib/server/queries/shelf.server.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { profileFor } from './top.server';
@@ -21,7 +19,7 @@ export async function historyShelf(viewer: string, username: string, zone: strin
   const [me] = await db.execute<{ id: string; name: string }>(sql`select id, username as name from users where id = ${viewer}`);
   const mine = !username || me?.name.toLowerCase() === username.toLowerCase();
   const owner = mine ? { id: viewer, username: me!.name } : (await profileFor(viewer, username)).owner;
-  const config = await getFeatureConfig(viewer), who = owner.id, day = zoneOf(zone);
+  const who = owner.id, day = zoneOf(zone);
   return withReadCancellation(signal, async () => {
     const shared = Array.from(await db.execute<{ c: string }>(sql`
       select c from unnest(array['screen','game','music','book','comic']) c
@@ -30,7 +28,7 @@ export async function historyShelf(viewer: string, username: string, zone: strin
         and (${mine} or coast_feature_enabled(${who}, 'social'))`), ({ c }) => c);
     if (!shared.length) throw new AppError(404, 'This content is private or unavailable.');
     const has = (category: string) => sql.raw(String(shared.includes(category)));
-    type Row = { id: string; kind: PastKind; name: string; year: number | null; genres: string[] | null; at: Date | string | null; many: number; again: boolean; seasons: number; season: number | null; from: number | null; to: number | null; minutes: number | null; done: boolean };
+    type Row = { id: string; kind: PastKind; name: string; year: number | null; at: Date | string | null; many: number; again: boolean; seasons: number; season: number | null; from: number | null; to: number | null; minutes: number | null; done: boolean };
     const rows = Array.from(await db.execute(sql`
       with events as (
         select coalesce(e.show_id, h.media_id) as id, h.occurred_at as at, h.occurred_at_known as known, h.rewatched as again,
@@ -66,7 +64,6 @@ export async function historyShelf(viewer: string, username: string, zone: strin
         from events where at <= now() or not known group by 1, 2
       )
       select d.id, coalesce(w.kind, 'book') as kind, coalesce(${media.title}, g.title, a.title, b.title, heard.title) as name, coalesce(${media.year}, extract(year from g.release_date)::int, a.year, b.published_year, heard.year) as year,
-        coalesce(case when ${media.id} is not null then ${libraryGenres(config)} end, g.genres, a.genres) as genres,
         d.at, case when w.kind = 'show' then d.parts else d.many end as many, d.again, d.seasons, d.season, d."from", d."to", d.minutes, d.done
       from days d left join works w on w.id = d.id left join media on ${media.id} = d.id left join games g on g.id = d.id left join music_works a on a.id = d.id left join reading_works b on b.id = d.id left join audiobooks heard on heard.id = d.id
       where w.id is null or w.kind in ('movie','show','album','track','book','comic','game') and w.category in (select value from jsonb_array_elements_text(${JSON.stringify(shared)}::jsonb))
@@ -74,10 +71,11 @@ export async function historyShelf(viewer: string, username: string, zone: strin
 
     const works = new Map<string, Row>();
     for (const row of rows) if (!works.has(row.id)) works.set(row.id, row);
-    const { genres, at } = genresOf([...works.values()]), place = new Map([...works.keys()].map((id, i) => [id, i]));
+    const entries = [...works.values()];
+    const { genres, at } = await genresOf([...works.keys()]), place = new Map([...works.keys()].map((id, i) => [id, i]));
     return {
       name: owner.username, mine, genres,
-      works: [...works.values()].map(({ id, kind, name, year, genres }) => ({ id, kind, name, year: year ?? undefined, genres: at(genres) })),
+      works: entries.map(({ id, kind, name, year }) => ({ id, kind, name, year: year ?? undefined, genres: at(id) })),
       past: rows.map((row): Past => ({
         work: place.get(row.id)!, at: row.at ? new Date(row.at).toISOString() : undefined, again: row.again || undefined, minutes: row.minutes ?? undefined, done: row.kind === 'game' && row.done || undefined,
         // How often a movie was put on, or a book finished, on one day says nothing.
