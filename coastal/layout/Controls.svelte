@@ -122,7 +122,7 @@
 </Along>{/snippet}
 
 <!-- Play, the chat and the reactions stand over the room this leaves for them, small and grown. -->
-{#if all}<div class="all" data-at={at} {@attach room} {@attach follow('--between', () => between || undefined, 'push')}>
+{#if all}<div class="all" data-body data-at={at} {@attach room} {@attach follow('--between', () => between || undefined, 'push')}>
   {#if screen.narrow}{@render where()}{/if}
   <!-- On a phone the line stands over this, so with nothing to press there is no room to keep for it. -->
   {#if !screen.narrow || !going || plays || leaps || pages.length || social || leaves}<div class="row">

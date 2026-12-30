@@ -85,7 +85,7 @@
   function refused(event: Event) {
     event.preventDefault();
     found = element?.validationMessage ?? '';
-    if (element?.form?.querySelector(':is(input, textarea):invalid') === element) element.focus();
+    if (element && element.form?.querySelector(':is(input, textarea):invalid') === element) element.focus();
   }
   function select() {
     if (!time || !element || !steps) return;

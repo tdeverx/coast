@@ -1,5 +1,5 @@
 // Everything someone sets for themselves, by the tab and the group it stands in. What is not a value, like a password, is on the page itself.
-import { collectionCategories, collectionRules } from '#lib/collection/preferences.js';
+import { collectionRules } from '#lib/collection/preferences.js';
 import { effectOptions, presetOptions, presets, themeGroups, type PresetId } from '#lib/seasonal/catalog.js';
 import { aboutEmail, emailKinds } from '#lib/emails/model.js';
 import type { GreyArea } from '#lib/media/grey-areas.js';
@@ -7,8 +7,8 @@ import type { NoticeKind } from '#lib/notifications/calm.js';
 import { choices, languages, number, one, onOff, several, slider, type Choice, type Setting, type Tab, type Value } from './kinds';
 
 const own = true, near = true;
-const icons = { screen: 'film', game: 'gamepad', music: 'headphones', book: 'book', comic: 'layers' } as const;
-const media = choices({ screen: 'Movies and shows', music: 'Music', game: 'Games', book: 'Books', comic: 'Comics' });
+const icons = { screen: 'film', music: 'music', book: 'book', comic: 'comic', game: 'gamepad' } as const;
+const media = choices({ screen: 'Movies and shows', music: 'Music', book: 'Books', comic: 'Comics', game: 'Games' });
 const who = choices({ public: 'Everyone', friends: 'Friends', private: 'Only you' });
 const sections = { details: ['About you', 'user'], collection: ['Collection', 'collection'], activity: ['Activity', 'history'], progress: ['Progress', 'play'], favourites: ['Pinned', 'pin'], ratings: ['Ratings', 'star'], presence: ['What you’re doing', 'broadcast'], reactions: ['Reactions', 'smile'], insights: ['Stats', 'sparkle'] } as const;
 
@@ -50,9 +50,9 @@ export const yours: Tab[] = [
     ] },
     { id: 'where', name: 'In Coast', settings: [
       onOff('player', 'Play movies, shows and music', 'play', true, { keeps: 'features.playback', also: 'playback player stream' }),
+      onOff('reader', 'Read books and comics', 'book', true, { keeps: 'features.reader', own, also: 'reader file open' }),
       // New: Coast's controls have one place, and it has no chat yet.
       one('pill-side', 'Controls and chat stand', 'sliders', choices({ left: 'On the left', middle: 'In the middle', right: 'On the right' }), { keeps: 'playerPillSide', own, also: 'player pill party chat messages reactions position corner side centre center' }),
-      onOff('reader', 'Read books and comics', 'book', true, { keeps: 'features.reader', own, also: 'reader file open' }),
     ] },
     { id: 'counts', name: 'Music and comics', settings: [
       slider('heard', 'A song counts at', 'headphones', 50, { keeps: 'listenThreshold', tells: true, own, also: 'listen threshold scrobble heard percent' }),
@@ -66,14 +66,16 @@ export const yours: Tab[] = [
       onOff('requests', 'Requests', 'ticket', true, { keeps: 'features.requests', also: 'ask for new media seerr' }),
       onOff('planning', 'Upcoming and reminders', 'calendar', true, { keeps: 'features.planning', own, also: 'planning calendar' }),
     ] },
-    { id: 'joins', name: 'What joins your collection', settings: collectionCategories.map(({ value, label }) => several(`joins-${value}`, label, icons[value], collectionRules.map((rule) => ({ value: rule.value, label: rule.value === 'dropped' ? 'Dropped' : rule.value === 'favourite' ? 'Pinned' : rule.label })), {
+    { id: 'joins', name: 'What joins your collection', settings: media.map(({ value, label }) => several(`joins-${value}`, label, icons[value as keyof typeof icons], collectionRules.map((rule) => ({ value: rule.value, label: rule.value === 'dropped' ? 'Dropped' : rule.value === 'favourite' ? 'Pinned' : rule.label })), {
       keeps: `collection.${value}`, start: collectionRules.map((rule) => rule.value).filter((rule) => rule !== 'dropped' && !(rule === 'queue' && (value === 'book' || value === 'comic'))), own, also: 'collection saved pinned favourites rated lists queue history' })) },
     { id: 'taste', name: 'Your taste', settings: [
       onOff('personal', 'Recommendations', 'sparkle', true, { keeps: 'features.personalisation', line: 'From what you watch, play and rate', own, also: 'personalisation taste profile' }),
       onOff('match', 'Matches on cards', 'star', true, { keeps: 'features.cardTasteScores', own, needs: 'personal', also: 'taste score percent badge' }),
-      onOff('stats', 'Your stats', 'history', true, { keeps: 'features.analyticsDashboard', own, also: 'analytics activity insights dashboard' }),
     ] },
-    { id: 'history', name: 'History', settings: [onOff('unwatch', 'Unwatched forgets every watch', 'undo', false, { keeps: 'clearPlaysOnUnwatch', line: 'Also on services that allow it', own, also: 'clear watch history marking unwatched' })] },
+    { id: 'history', name: 'History', settings: [
+      onOff('stats', 'Your stats', 'history', true, { keeps: 'features.analyticsDashboard', own, also: 'analytics activity insights dashboard' }),
+      onOff('unwatch', 'Unwatched forgets every watch', 'undo', false, { keeps: 'clearPlaysOnUnwatch', line: 'Also on services that allow it', own, also: 'clear watch history marking unwatched' }),
+    ] },
   ] },
   { id: 'privacy', label: 'Privacy', icon: 'eye', groups: [
     { id: 'sees', name: 'Who sees you', settings: [
@@ -101,21 +103,27 @@ export const yours: Tab[] = [
     { id: 'hear-library', name: 'Library', settings: [hears('requests', 'Your requests', 'ticket'), hears('reports', 'Your reports', 'flag'), hears('new', 'New on your list', 'bookmark'), hears('episodes', 'New episodes', 'tv')] },
     { id: 'hear-coast', name: 'Coast', settings: [hears('sync', 'Trakt', 'refresh'), hears('notices', 'From whoever runs it', 'shield')] },
     { id: 'hear-less', name: 'Only in Activity', settings: [several('fewer', 'Fewer from', 'friends', [], { keeps: 'notices.fewer', own, also: 'notify less person mute' })] },
+    { id: 'stay', name: 'In the pill', settings: [
+      one('notes-stay', 'How long they stay', 'clock', choices({ server: 'Like the server', normal: 'A moment', persistent: 'Until you close them' }), { keeps: 'notificationLevel', also: 'notification duration toast' }),
+    ] },
     { id: 'emails', name: 'By email', settings: [
       several('emails', 'Emails', 'mail', emailKinds.map((value): Choice => { const { label, line, group } = aboutEmail(value); return { value, label, line, group }; }), { keeps: 'emails.kinds', start: [], own, also: 'mail notify letter' }),
       one('newsletter', 'Newsletter', 'calendar', choices({ off: 'Off', week: 'Every Friday', month: 'On the 1st' }), { keeps: 'emails.news', own, also: 'email mail weekly monthly digest new this week' }),
     ] },
-    { id: 'stay', name: 'In the pill', settings: [
-      one('notes-stay', 'How long they stay', 'clock', choices({ server: 'Like the server', normal: 'A moment', persistent: 'Until you close them' }), { keeps: 'notificationLevel', also: 'notification duration toast' }),
-    ] },
   ] },
   { id: 'appearance', label: 'Appearance', icon: 'sparkle', groups: [
-    { id: 'titles', name: 'Titles', settings: [
-      onOff('original-titles', 'Original titles', 'uppercase', false, { keeps: 'originalTitles', also: 'language foreign name' }),
-      one('region', 'Region', 'globe', choices({ auto: 'Automatic', GB: 'United Kingdom', US: 'United States', DE: 'Germany', FR: 'France', NL: 'Netherlands', JP: 'Japan' }), { keeps: 'region', line: 'For dates and age ratings', also: 'country release' }),
+    // New: Coast has no such preference yet. What everything is made of is a page of its own, `yours/Theme.svelte`, and is kept on the device, as the blur is.
+    { id: 'theme', name: 'Theme', settings: [] },
+    // New: Coast has no such preference yet. Simple and None are for a slow device: one strength under a fade, or only the dark on that curve.
+    { id: 'blur', name: 'Blur', settings: [one('progressive', 'Progressive blur', 'layers', choices({ auto: 'Automatic', on: 'On', off: 'Simple', none: 'None' }), { keeps: 'progressiveBlur', start: 'none', line: 'Automatic fades on a phone', also: 'performance slow potato glass fade speed device' })] },
+    { id: 'layout', name: 'Layout', settings: [
       onOff('wide', 'Use the full width', 'fullscreen', false, { keeps: 'fullWidth', also: 'layout wide screen' }),
       // New: Coast has no such preference yet.
       onOff('rail', 'Mini sidebar', 'friends', true, { keeps: 'miniSidebar', line: 'Friends along the side', also: 'rail strip compact hub friends faces' }),
+    ] },
+    { id: 'titles', name: 'Titles', settings: [
+      onOff('original-titles', 'Original titles', 'uppercase', false, { keeps: 'originalTitles', also: 'language foreign name' }),
+      one('region', 'Region', 'globe', choices({ auto: 'Automatic', GB: 'United Kingdom', US: 'United States', DE: 'Germany', FR: 'France', NL: 'Netherlands', JP: 'Japan' }), { keeps: 'region', line: 'For dates and age ratings', also: 'country release' }),
     ] },
     { id: 'grey', name: 'Missing titles', settings: [onOff('missing', 'Black and white if missing', 'image', true, { keeps: 'monochromeMissing', also: 'unavailable artwork monochrome grey gray' })] },
     // New: the classic interface has it everywhere or nowhere.
@@ -123,13 +131,6 @@ export const yours: Tab[] = [
       grey('for-you', 'For You', 'home'), grey('upcoming', 'Upcoming and calendar', 'clock'), grey('library', 'Library and lists', 'library'),
       grey('titles', 'Title pages', 'film', 'Also collections, worlds and people'), grey('search', 'Search', 'search'), grey('side', 'Sidebar and notifications', 'bell'),
     ] },
-    // New: Coast has no such preference yet. What everything is made of is a page of its own, `yours/Theme.svelte`, and is kept on the device, as the blur is.
-    { id: 'theme', name: 'Theme', settings: [] },
-    // New: Coast has no such preference yet. Simple and None are for a slow device: one strength under a fade, or only the dark on that curve.
-    { id: 'blur', name: 'Blur', settings: [one('progressive', 'Progressive blur', 'layers', choices({ auto: 'Automatic', on: 'On', off: 'Simple', none: 'None' }), { keeps: 'progressiveBlur', start: 'none', line: 'Automatic fades on a phone', also: 'performance slow potato glass fade speed device' })] },
-    // New: Coast has no such preference, it is kept in the browser it is for.
-    { id: 'saved', name: 'Saved pictures', settings: [number('kept-pictures', 'Up to', 'image', 500, [0, 20000, 'MB'], { keeps: 'keptPictures', line: 'In this browser', also: 'cache size storage artwork posters limit' })] },
-    { id: 'debug', name: 'Debug view', settings: [onOff('numbers', 'Performance numbers', 'sliders', false, { keeps: 'performanceNumbers', line: 'On this device', also: 'debug on screen fps frames stutter performance speed slow' })] },
     { id: 'cards', name: 'Cards', settings: [onOff('badges', 'Your own badges', 'layers', true, { keeps: 'features.cardLayouts', also: 'personalise media card layout corners' })] },
     { id: 'season', name: 'Seasons', settings: [
       onOff('weather', 'Seasonal effects', 'snow', false, { keeps: 'seasonalEffects.mode', near, also: 'snow rain weather' }),
@@ -157,6 +158,9 @@ export const yours: Tab[] = [
       onOff('mix-pointer', 'Brush it away', 'sparkle', true, { keeps: 'seasonalEffects.mix.pointer', needs: 'mix', line: 'With the pointer' }),
       onOff('mix-paused', 'Hold it still', 'pause', false, { keeps: 'seasonalEffects.mix.paused', needs: 'mix' }),
     ] },
+    // New: Coast has no such preference, it is kept in the browser it is for.
+    { id: 'saved', name: 'Saved pictures', settings: [number('kept-pictures', 'Up to', 'image', 500, [0, 20000, 'MB'], { keeps: 'keptPictures', line: 'In this browser', also: 'cache size storage artwork posters limit' })] },
+    { id: 'debug', name: 'Debug view', settings: [onOff('numbers', 'Performance numbers', 'sliders', false, { keeps: 'performanceNumbers', line: 'On this device', also: 'debug on screen fps frames stutter performance speed slow' })] },
   ] },
   // What stands in it is no setting, see `yours/`.
   { id: 'automations', label: 'Automations', icon: 'refresh', groups: [] },

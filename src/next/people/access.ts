@@ -57,7 +57,7 @@ export const runners = (everyone: Someone[]) => everyone.filter(({ role }) => ro
 export const people = (count: number) => many(count, 'person', 'people');
 
 const icons: Record<string, IconName> = {
-  screen: 'film', music: 'headphones', game: 'gamepad', book: 'book', comic: 'image', parties: 'party', sharing: 'share', requests: 'ticket', homeProfiles: 'home', newInterface: 'sparkle',
+  screen: 'film', music: 'music', book: 'book', comic: 'comic', game: 'gamepad', parties: 'party', sharing: 'share', requests: 'ticket', homeProfiles: 'home', newInterface: 'sparkle',
   libraries: 'library', age: 'shield', bitrate: 'hd', convert: 'refresh', hours: 'clock',
 };
 export const iconOf = ({ id }: Pick<Right, 'id'>): IconName => icons[id] ?? 'sliders';

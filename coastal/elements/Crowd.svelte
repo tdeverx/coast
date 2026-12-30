@@ -13,6 +13,7 @@
   import { Gathering, nearer, sizeOf } from './crowd';
   import { moves } from '../tokens/hands';
   import type { Face } from './note';
+  import Named from './Named.svelte';
   import Text from './Text.svelte';
   type One = Face & {
     /** A word under the name, like who the host is. */
@@ -96,7 +97,7 @@
   <Avatar name={one.name} art={one.art} status={one.status} size="fill" />
   {#if one.open}<i data-tint data-answer={steps}></i>{/if}
   <span class="sign"><Swap fit={false} what={one.sign}>{#snippet children(sign)}<Text role="title">{sign}</Text>{/snippet}</Swap></span>
-  <span class="name"><Text lines={1}>{one.name}</Text>{#if one.line}<Text role="small" quiet lines={1}>{one.line}</Text>{/if}</span>
+  <span class="name"><Named name={one.name} line={one.line} center /></span>
 {/snippet}
 
 <!-- by hand: where the circles are at their smallest, see sizeOf -->
@@ -115,6 +116,6 @@
   .one { --most: none; position: absolute; top: 0; left: 0; width: 0; height: 0; }
   button { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: var(--radius-round); background: none; color: inherit; cursor: pointer; user-select: none; -webkit-user-select: none; }
   i { position: absolute; inset: 0; border-radius: var(--radius-round); pointer-events: none; }
-  .name { position: absolute; top: calc(100% + var(--space-tight)); left: calc(100% / 2); display: grid; justify-items: center; width: max-content; max-width: var(--most); translate: calc(-100% / 2); }
+  .name { position: absolute; top: calc(100% + var(--space-tight)); left: calc(100% / 2); width: max-content; max-width: var(--most); translate: calc(-100% / 2); }
   .sign { position: absolute; top: 0; right: 0; width: max-content; pointer-events: none; }
 </style>

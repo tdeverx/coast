@@ -46,7 +46,7 @@ Something to write in: words, a number, a password, a date, a time, a file. Stan
 
 A form is a `Cells` with one of these in each line. The label is the cell's, what is written stands at the end, and a press anywhere on the line starts writing. `placeholder` is what it says while it is empty: an example of what goes there, or `Optional` when it may stay that way. `note` is a quiet word behind it that stays, and only for a unit like `days`.
 
-- **Good or wrong.** `state` puts a sign at the end. Pressing it shows `message` and `rules`. What the browser itself finds wrong shows there too, once someone is finished with the field.
+- **Good or wrong.** `state` puts a sign at the end. Pressing it shows `message` and `rules`. What the browser itself finds wrong shows there too, once someone is finished with the field or sends the form. It is said there and not in the browser's own bubble, and the first one that is wrong gets the keyboard.
 - **Looking something up.** With `state="busy"` the light passes through the label of its line. Someone can go on writing meanwhile.
 - **Dates.** Written the way of whoever's browser it is, `24 December 2026` and `20:30` or `December 24, 2026` and `8:30 PM`. Any of those can be typed, and `2026-12-24` too. Up and down move the day, month or year the cursor is in. On a touch screen there are two buttons for that. A date is only handed on once it is one.
 - **First.** What is opened to write in, like a search, takes the keyboard at once with `first`. Only one in a page, and not under a finger.
