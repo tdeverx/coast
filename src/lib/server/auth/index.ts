@@ -1,7 +1,7 @@
 import { pruneAvatars } from '#lib/core/profile/avatar-storage.server.js';
 import { canViewAnalytics } from '#lib/analytics/access.js';
 import { logDiagnostic, classifyFailure } from '#lib/server/diagnostics/index.js';
-import { hasWithdrawnFeatures, type Feature, type FeaturePermissions } from '#lib/features.js';
+import { hasWithdrawnFeatures, type Feature, type FeatureValues, type FeatureChoices, type FeaturePermissions } from '#lib/features.js';
 import { invalidateFeatureSubject } from '#lib/server/config.js';
 import { queueFeatureTransition } from '#lib/application/feature-transition.server.js';
 import { featureChoicesSchema, getFeatureConfig, userFeatureGrant } from '#lib/server/features.js';
@@ -480,7 +480,8 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
       : await hashPassword(patch.password);
   // What was theirs alone ends before they are an admin. Left as it was written, it would stay for good after they are a member again.
   if (patch.role === 'admin') await (await import('./people.server')).liftExceptions(admin, userId);
-  return getSql().begin(async (transaction) => {
+  const saved = await getSql().begin(async (transaction) => {
+    if (patch.role) await transaction`select pg_advisory_xact_lock_shared(hashtextextended('coast:configuration',0))`;
     await transaction`SELECT pg_advisory_xact_lock(73001602)`;
     const [target] = await transaction`SELECT * FROM users WHERE id = ${userId} FOR UPDATE`;
     if (!target) throw new AppError(404, 'Account not found.');
@@ -496,6 +497,7 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
     }
     if (patch.role === 'admin' && target.role !== 'admin') await requireMakesAdmins(admin);
     const role = patch.role ?? target.role;
+    const before = role !== target.role ? await getFeatureConfig(userId, transaction) : undefined;
     const disabled = patch.disabled ?? target.disabled;
     if (target.role === 'admin' && !target.disabled && (role !== 'admin' || disabled)) {
       const [count] =
@@ -507,7 +509,7 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
         featurePermissions:{...target.settings.featurePermissions,sharing:patch.allowPlaybackSharing}}),...(patch.personalBitrateMbps===undefined?{}:{personalBitrateMbps:patch.personalBitrateMbps??undefined}),...(patch.sharedBitrateMbps===undefined?{}:{sharedBitrateMbps:patch.sharedBitrateMbps??undefined})}}::jsonb, password_hash = ${hash ?? target.password_hash} WHERE id = ${userId} RETURNING *`;
     if (role === 'admin' && target.membership_expires_at)
       throw new AppError(409,'Clear membership expiry before granting administrator access.');
-    // An admin gets everything, so a group and what was theirs alone no longer say anything about them.
+    // The shared admin policy applies by role. Keep the underlying account grants for a later demotion.
     if (role === 'admin' && target.role !== 'admin') {
       await transaction`UPDATE users SET group_id = NULL WHERE id = ${userId}`;
       await transaction`DELETE FROM access_exceptions WHERE user_id = ${userId}`;
@@ -526,8 +528,11 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
         OR home_profile_id IN (SELECT id FROM home_profiles WHERE member_id=${userId})`;
       await transaction`UPDATE api_tokens SET revoked_at=now() WHERE user_id=${userId} AND revoked_at IS NULL`;
     }
+    if (before) await applyFeatureWithdrawal(transaction, admin.id, userId, before.features);
     return { ...publicUser(row), disabled: row.disabled, hasLocalPassword: !!row.password_hash };
   });
+  invalidateFeatureSubject(userId);
+  return saved;
 }
 
 /** Someone in a home who becomes an admin can't be opened there without a PIN, so they are told to set one. */
@@ -627,14 +632,20 @@ export async function updateUserSettings(actor: SessionUser | null, input: unkno
       } } : {}),
     };
     await tx`update users set settings=settings||${patch}::jsonb where id=${user.id}`;
-    if (before) {
-      const next = await getFeatureConfig(user.id, tx);
-      if (before.features.homeProfiles && !next.features.homeProfiles) await closeWithdrawnHome(tx,user.id);
-      if (hasWithdrawnFeatures(before.features, next.features)) await queueFeatureTransition(tx,user.id,next,user.id,patch.features,next.features);
-    }
+    if (before) await applyFeatureWithdrawal(tx, user.id, user.id, before.features, patch.features);
   });
   invalidateFeatureSubject(user.id);
   return settings;
+}
+
+/** Account, role and shared admin changes use the same effective permissions
+ * and cutoff. Nothing is queued for someone who lost no active feature. */
+export async function applyFeatureWithdrawal(tx: ReturnType<typeof getSql>, actorId: string, userId: string,
+  before: FeatureValues, choices?: FeatureChoices) {
+  const next = await getFeatureConfig(userId, tx);
+  if (before.homeProfiles && !next.features.homeProfiles) await closeWithdrawnHome(tx, userId);
+  if (hasWithdrawnFeatures(before, next.features))
+    await queueFeatureTransition(tx, actorId, next, userId, choices, next.features);
 }
 
 /** Ends what is open in someone's home: the devices it is shared on, and whatever its managed profiles play. */
@@ -664,6 +675,7 @@ export async function updateMemberFeatures(actor: SessionUser | null, userId: st
     const [current] = await tx<{role:SessionUser['role'];owner:boolean;settings:UserSettings;access:CoastAccess}[]>`select role,owner,settings,access_defaults as access from users where id=${userId} for update`;
     if (!current) throw new AppError(404, 'Account not found.');
     if (admin.id !== userId) await requireChangeOf(admin, current);
+    else if (!current.owner) throw new AppError(403, 'Only the owner changes an admin.', 'coast_owner_required');
     const before = await getFeatureConfig(userId, tx);
     if ((permissions.analyticsDashboard || preferences.analyticsDashboard) && !canViewAnalytics(current)) {
       throw new AppError(403, 'Only Coast administrators can use the analytics dashboard.', 'feature_disabled');
@@ -672,14 +684,10 @@ export async function updateMemberFeatures(actor: SessionUser | null, userId: st
     const featurePermissions = Object.fromEntries(Object.entries({ ...current.settings.featurePermissions, ...permissions }).filter(([, granted]) => granted !== null)) as FeaturePermissions;
     const features = { ...current.settings.features, ...preferences };
     for (const key of Object.keys(permissions) as Feature[]) {
-      // An admin keeps the switch. An explicit withdrawal still turns it off and closes affected sessions.
-      if (permissions[key] === false && current.role === 'admin') features[key] = false;
       if (permissions[key] === true && features[key] === undefined && !userFeatureGrant(config, current, key)) features[key] = false;
     }
     await tx`update users set settings=settings||${{ featurePermissions, features }}::jsonb where id=${userId}`;
-    const next = await getFeatureConfig(userId, tx);
-    if (before.features.homeProfiles && !next.features.homeProfiles) await closeWithdrawnHome(tx,userId);
-    if (hasWithdrawnFeatures(before.features, next.features)) await queueFeatureTransition(tx,admin.id,next,userId,features,next.features);
+    await applyFeatureWithdrawal(tx, admin.id, userId, before.features, features);
     return { permissions: featurePermissions, preferences: features };
   });
   invalidateFeatureSubject(userId);

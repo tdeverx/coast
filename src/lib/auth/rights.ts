@@ -20,7 +20,7 @@ export type Right = {
 
 const deniable = ['sharing', 'social', 'requests', 'parties'] as const;
 type Deniable = (typeof deniable)[number];
-const feature = (key: Feature, label: string): Right => ({
+const feature = <K extends Feature>(key: K, label: string): Right & { id: K } => ({
   id: key, label, section: 'In Coast', kind: 'feature',
   read: ({ defaults, features }) => (deniable.includes(key as Deniable) && defaults.access[key as Deniable] === false ? false : features[key] ?? null),
   write(sheet, value) {
@@ -39,10 +39,17 @@ const jellyfin = (sheet: Sheet, change: (settings: InviteDefaults['jellyfin'], d
 };
 const megabit = 1_000_000;
 
-export const rights: Right[] = [
+export const featureRights = [
   feature('screen', 'Movies & shows'), feature('music', 'Music'), feature('game', 'Games'), feature('book', 'Books'), feature('comic', 'Comics'),
   feature('parties', 'Parties'), feature('sharing', 'Sharing links'), feature('requests', 'Requests'), feature('homeProfiles', 'Home profiles'),
   feature('newInterface', 'New interface'),
+] as const;
+export type GroupFeature = typeof featureRights[number]['id'];
+export type AdminFeatures = Partial<Record<GroupFeature, boolean>>;
+export const defaultAdminFeatures: AdminFeatures = { newInterface: true };
+
+export const rights: Right[] = [
+  ...featureRights,
   {
     id: 'libraries', label: 'Libraries', section: 'Libraries', kind: 'libraries', managed: true,
     read: ({ defaults }) => (defaults.jellyfin.EnableAllFolders ? 'all' : defaults.folders),

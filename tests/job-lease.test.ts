@@ -1,6 +1,6 @@
 import {expect,spyOn,test} from 'bun:test';
 import * as db from '../src/lib/server/db';
-import {accountFeatures} from '../src/lib/features';
+import {accountPermissions,featureValues} from '../src/lib/features';
 import {assertJobFeaturePolicy,assertJobLease,jobExecution,JobYield} from '../src/lib/server/queue/execution';
 
 const execution={id:'10000000-0000-4000-8000-000000000001',attempts:3,purpose:'scheduled' as const,started:0,checkpoints:0};
@@ -76,15 +76,15 @@ function featureChunks(loseAt=Number.POSITIVE_INFINITY){
  },{unsafe:async(text:string)=>{if(text.includes('coast_job_allowed'))events.push(`policy:${chunk}`);
  if(text.includes('outbox_actions'))events.push(`lease:${chunk}`);
  return chunk<loseAt?[{id:execution.id}]:[];}});
- const database=Object.assign(async()=>++reads===1?[{id:'owner',role:'admin',settings:{}}]:[],{begin:async(callback:(tx:typeof transaction)=>unknown)=>{chunk++;return callback(transaction);}});
- const run=new Function('getSql','accountFeatures','featureValues','assertJobLease','readJobCheckpoint','saveJobCheckpoint','jobCheckpoint',featureBody+';return reconcileFeatures;')(
-  ()=>database,accountFeatures,()=>Object.fromEntries(['presence','parties','reader','book','comic','playback','music','screen','sharing','api','planning','game','personalisation','requests'].map(key=>[key,true])),assertJobLease,async()=>null,async()=>{},async()=>{});
+ const database=Object.assign(async()=>++reads===1?[{id:'admin',role:'admin',owner:false,access:{},settings:{features:{parties:true}}}]:[],{begin:async(callback:(tx:typeof transaction)=>unknown)=>{chunk++;return callback(transaction);}});
+ const run=new Function('getSql','accountPermissions','featureValues','assertJobLease','readJobCheckpoint','saveJobCheckpoint','jobCheckpoint',featureBody+';return reconcileFeatures;')(
+  ()=>database,accountPermissions,featureValues,assertJobLease,async()=>null,async()=>{},async()=>{});
  return {run,events};
 }
 
 test('feature withdrawal fences every bounded chunk after its account lock and before mutations',async()=>{
  const current=featureChunks();
- await jobExecution.run({...execution,userId:execution.id,kind:'feature.reconcile'},()=>current.run({payload:{config:{},cutoff:'2026-10-18T00:00:00Z'}}));
+ await jobExecution.run({...execution,userId:execution.id,kind:'feature.reconcile'},()=>current.run({payload:{config:{adminFeatures:{parties:false}},cutoff:'2026-10-18T00:00:00Z'}}));
  for(const chunk of [1,2]){
   const events=current.events.filter(event=>event.endsWith(':'+chunk));
   expect(events.slice(0,3)).toEqual([`account:${chunk}`,`policy:${chunk}`,`lease:${chunk}`]);
@@ -94,7 +94,7 @@ test('feature withdrawal fences every bounded chunk after its account lock and b
 
 test('a replaced feature lease cannot reach the following chunk mutations',async()=>{
  const current=featureChunks(2);
- await expect(jobExecution.run({...execution,userId:execution.id,kind:'feature.reconcile'},()=>current.run({payload:{config:{},cutoff:'2026-10-18T00:00:00Z'}}))).rejects.toBeInstanceOf(JobYield);
+ await expect(jobExecution.run({...execution,userId:execution.id,kind:'feature.reconcile'},()=>current.run({payload:{config:{adminFeatures:{parties:false}},cutoff:'2026-10-18T00:00:00Z'}}))).rejects.toBeInstanceOf(JobYield);
  expect(current.events.filter(event=>event.endsWith(':2'))).toEqual(['account:2','policy:2','lease:2']);
  expect(current.events).toContain('mutation:1');
 });

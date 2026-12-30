@@ -12,7 +12,7 @@ const installationPatch = v.omit(v.partial(configSchema), [
   'experimentalParties', 'experimentalPlanning', 'experimentalRichToasts', 'experimentalCardTasteScores',
   'allowPlaybackSharing', 'enableRequests',
   // The owner's alone, through People.
-  'adminAreas', 'adminsMakeAdmins', 'automationsPaused',
+  'adminAreas', 'adminFeatures', 'adminsMakeAdmins', 'automationsPaused',
 ]);
 
 export async function handleSettings(context: ApiContext): Promise<Response | undefined> {

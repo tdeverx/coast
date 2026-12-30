@@ -3,7 +3,7 @@ import type { IconName } from 'coastal';
 import type { AdminArea, AdminAreas, AdminLevel } from '#lib/auth/admin-areas.js';
 import type { InviteDefaults, InviteServer } from '#lib/auth/invites.js';
 import { jellyfinHasFamilyLimits } from '#lib/auth/jellyfin-preset.js';
-import { laid, rightOf, rights, sameValue, says, sections, type Right, type RightValue, type Sheet } from '#lib/auth/rights.js';
+import { laid, rightOf, rights, sameValue, says, sections, type AdminFeatures, type Right, type RightValue, type Sheet } from '#lib/auth/rights.js';
 import { day, many, time, weekday } from '../when';
 
 export type Someone = {
@@ -19,7 +19,7 @@ export type Someone = {
 export type Group = Sheet & { id: string; name: string; serverId: string | null };
 export type Ask = { id: string; userId: string; right: string; value: RightValue; why: string; createdAt: string };
 export type Everything = {
-  you: { id: string; owner: boolean }; areas: AdminAreas;
+  you: { id: string; owner: boolean }; areas: AdminAreas; adminFeatures: AdminFeatures;
   /** Whether admins may make a member an admin as well. */
   makes: boolean;
   may: { change: boolean; makeAdmins: boolean }; everyone: Someone[]; groups: Group[]; asks: Ask[];
@@ -217,6 +217,10 @@ export function didWords({ event, details }: Pick<Did, 'event' | 'details'>, nam
   if (event === 'group.deleted') return { label, line: text(details?.name) };
   if (event === 'admins.areas') {
     const changed = Object.entries((details?.areas ?? {}) as Record<string, string>).map(([id, level]) => `${areas.find((area) => area.id === id)?.label ?? id}: ${levels.find(({ value }) => value === level)?.label ?? level}`);
+    for (const [id, value] of Object.entries((details?.features ?? {}) as AdminFeatures)) {
+      const feature = rightOf(id);
+      if (feature) changed.push(`${feature.label}: ${says(feature, value ?? null)}`);
+    }
     return { label, line: [...changed, ...(typeof details?.makes === 'boolean' ? [`Make admins: ${details.makes ? 'On' : 'Off'}`] : [])].join(', ') || undefined };
   }
   return { label };

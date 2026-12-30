@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { getConfig, parseConfig, featureSubject, homeFeatureSubject, homeFeatureJoin, type CoastConfig, type FeatureSubject } from './config';
 import { getSql, type Database } from './db';
 import { AppError } from './security/errors';
-import { accountFeatures, featureDefinitions, featureGranted, homePartsOf, homeProfileFeatures, resolveFeatures, type Feature, type FeatureChoices, type FeatureDecision, type FeatureValues, type HomePart, type HomeParts } from '#lib/features.js';
+import { accountPermissions, featureDefinitions, featureGranted, homePartsOf, homeProfileFeatures, resolveFeatures, type Feature, type FeatureChoices, type FeatureDecision, type FeatureValues, type HomePart, type HomeParts } from '#lib/features.js';
 
 export const featureChoicesSchema = v.partial(v.strictObject(Object.fromEntries(featureDefinitions.map(([key]) => [key, v.boolean()])) as Record<keyof FeatureChoices, v.BooleanSchema<undefined>>));
 const libraryOnlyFeatures = new Set<Feature>(['sharing','requests','api','personalisation','parties','planning','game','cardTasteScores','richToasts','homeProfiles','browseSidebar','newInterface']);
@@ -31,7 +31,7 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
   // Fresh command checks use one statement/snapshot, not two pool round trips.
   const [snapshot] = database ? await database<(FeatureSubject & { config: unknown; id: string | null })[]>`
     select (select value from system_settings where key = 'coast') as config,
-      u.id, u.role, u.settings->'features' as feature_choices,
+      u.id, u.role, u.owner, u.settings->'features' as feature_choices,
       u.settings->'featurePermissions' as feature_permissions,
       (u.settings->'allowPlaybackSharing') is not distinct from 'true'::jsonb as playback_sharing,
       u.access_defaults,
@@ -41,8 +41,10 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
       ${database.unsafe(homeFeatureJoin)}` : [];
   const config = database ? parseConfig(snapshot.config) : await getConfig();
   const user = database ? (snapshot.id ? snapshot : undefined) : userId ? await featureSubject(userId) : undefined;
-  const { admin, permissions, choices } = accountFeatures(config, user?.role, user?.access_defaults, user?.feature_permissions, user?.feature_choices);
-  const decisions = resolveFeatures(config, choices, permissions,
+  const permissions = accountPermissions(config, {
+    role: user?.role, owner: user?.owner, access: user?.access_defaults,
+  }, user?.feature_permissions);
+  const decisions = resolveFeatures(config, user?.feature_choices ?? {}, permissions,
     user?.role === 'admin' || user?.playback_sharing === true || !userId);
   const features = {} as FeatureValues;
   const featureDenials: Partial<Record<Feature, Denial>> = {};
@@ -57,7 +59,7 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
   }
   if (userId && (!user || user.disabled)) for (const [key] of featureDefinitions) deny(key,'inactive');
   if (!user || !canViewAnalytics({ role: user.role, access: user.access_defaults })) deny('analyticsDashboard','administrator');
-  if (!admin) for (const [key] of featureDefinitions) if (user?.access_defaults?.[key as keyof typeof user.access_defaults] === false && !(key==='requests' && user.home_owner_id)) deny(key,'membership');
+  for (const [key] of featureDefinitions) if (user?.access_defaults?.[key as keyof typeof user.access_defaults] === false && !(key==='requests' && user.home_owner_id)) deny(key,'membership');
   if (user?.access_defaults?.libraryOnly)
     for (const key of libraryOnlyFeatures) if (key!=='requests' || !user.home_owner_id) deny(key,'library-only');
   let homeRequestsGranted=false, homeParts:HomeParts|undefined;
@@ -86,16 +88,15 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
     allowPlaybackSharing:features.sharing, enableRequests:features.requests};
 }
 type SettingsAccount = {role: string; owner?: boolean; settings: import('./db/schema').UserSettings; access?: import('#lib/auth/invites.js').CoastAccess};
-export const settingsFeatures = (config: CoastConfig, user: SettingsAccount) =>
-  accountFeatures(config, user.role, user.access, user.settings.featurePermissions, user.settings.features);
 
-export function userFeatureGrant(config: CoastConfig, user: SettingsAccount, key: Feature, { admin, permissions } = settingsFeatures(config, user)) {
+export function userFeatureGrant(config: CoastConfig, user: SettingsAccount, key: Feature, permissions = accountPermissions(config, user, user.settings.featurePermissions)) {
   if (key === 'analyticsDashboard' && !canViewAnalytics(user)) return false;
-  if (!admin && (user.access?.[key as keyof typeof user.access] === false || user.access?.libraryOnly && libraryOnlyFeatures.has(key))) return false;
+  if (user.access?.[key as keyof typeof user.access] === false || user.access?.libraryOnly && libraryOnlyFeatures.has(key)) return false;
   return featureGranted(config, key, permissions, user.role === 'admin' || user.settings.allowPlaybackSharing === true);
 }
 
-export function settingsFeaturePermissions(config: CoastConfig, user: SettingsAccount, homeRequests = false, policy = settingsFeatures(config, user)): FeatureChoices {
+export function settingsFeaturePermissions(config: CoastConfig, user: SettingsAccount, homeRequests = false): FeatureChoices {
+  const policy = accountPermissions(config, user, user.settings.featurePermissions);
   return Object.fromEntries(featureDefinitions.map(([key]) => [key, key === 'requests' && homeRequests || userFeatureGrant(config, user, key, policy)]));
 }
 

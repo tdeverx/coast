@@ -1,6 +1,6 @@
 // Everyone on the server, their groups and what they asked for, as Coast keeps them. Every change is sent by itself, one after the other, and then read again.
 import type { AdminAreas } from '#lib/auth/admin-areas.js';
-import { rightOf, sameValue, type RightValue, type Sheet } from '#lib/auth/rights.js';
+import { rightOf, sameValue, type GroupFeature, type RightValue, type Sheet } from '#lib/auth/rights.js';
 import { api, ApiError, change, message } from '#lib/ui/client.js';
 import { told } from '../notes/told';
 import { Homes } from '../settings/yours/homes.svelte';
@@ -52,6 +52,7 @@ export class People {
   readonly may = $derived(this.#all?.may ?? { change: false, makeAdmins: false });
   readonly makes = $derived(this.#all?.makes ?? false);
   readonly areas = $derived(this.#all?.areas);
+  readonly adminFeatures = $derived(this.#all?.adminFeatures);
   one = (id: string | undefined | null) => this.everyone.find((one) => one.id === id);
   group = (id: string | undefined | null) => this.groups.find((one) => one.id === id);
   inside = (group: string | null) => inside(this.everyone, group);
@@ -131,7 +132,7 @@ export class People {
   /** Throws when it can't be, like with another password. Whoever did it is an admin after it, so the rest of Coast is read again too. */
   hand = (who: Someone, password: string) => this.#run(() => change('admin/owner', { to: who.id, password }), who.id);
 
-  open = (changes: { areas?: Partial<AdminAreas>; makes?: boolean }) => this.#does('What admins get to', () => api('admin/areas', changes));
+  open = (changes: { areas?: Partial<AdminAreas>; features?: Partial<Record<GroupFeature, boolean | null>>; makes?: boolean }) => this.#does('What admins get to', () => api('admin/areas', changes));
 
   /** Yes, with what and until when, or no. */
   settle = (ask: Ask, yes?: { value: RightValue; until: string | null }) => this.#does('Your answer', () => api(`admin/asks/${ask.id}`, yes ? { grant: true, ...yes } : { grant: false }), ask.userId);

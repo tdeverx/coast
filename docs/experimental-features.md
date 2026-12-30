@@ -2,7 +2,19 @@
 
 An administrator decides who may use a feature in **Backstage → People** in the new interface. Granting it shows the feature in the member’s **Settings → Features**, where they turn it on or off. The People pages do not list artwork reflections, the browse sidebar or the analytics dashboard; existing grants for those keep working, and `PATCH /api/v1/admin/users/<id>/features` changes them. Revoking access hides the toggle and preserves the saved choice.
 
-Administrators, including the owner, can turn on **New interface** and the other optional features in their own settings. No group or individual grant is needed. A newly available switch starts off if the feature was off by default. Existing personal choices, dependencies such as Social for Parties, library limits and server restrictions on core features still apply. The member’s grants and restrictions apply again after demotion. A managed home follows its owner’s chosen interface. Server administration itself still follows the owner’s rules for each area.
+## Features for admins
+
+Only the server owner can change **Backstage → People → Admins → In Coast**. Other admins with access to People can see the settings. One choice applies to all admins for each of Movies & shows, Music, Games, Books, Comics, Parties, Sharing links, Requests, Home profiles and New interface.
+
+- **As the server** keeps each account’s existing permissions, including personal grants and refusals. This is the default for everything except New interface.
+- **On** gives permission. Each admin still chooses whether to use it in **Settings → Features**. New interface starts with permission for all admins and remains available to the owner.
+- **Off** withdraws permission. Coast ends affected work and closes a withdrawn home’s shared sessions. The personal choice is kept for later.
+
+The owner is exempt from these shared choices. Library-only accounts are excluded. Membership restrictions and dependencies still apply, including Social for Parties and Playback for sharing. A managed home follows the effective interface of the person who runs it. Changes of role or ownership take effect without overwriting personal feature settings.
+
+The owner’s `POST /api/v1/admin/areas` accepts a `features` object. Send `true` for On, `false` for Off or `null` to return a feature to As the server. Omitted keys stay unchanged. Coast records the change in `admins.areas` and stores the shared choices in `adminFeatures` alongside `adminAreas`. General server settings cannot change them.
+
+## Other experiments
 
 Experiments default off on new installations. The migration retains existing grants and choices. Settings opens in the sidebar for every signed-in account.
 
@@ -16,7 +28,7 @@ Experiments default off on new installations. The migration retains existing gra
 - **Home profiles** adds the signed-in profile picker and household manager. Managed profiles share the owner’s verified Jellyfin film and TV libraries, with independent progress and parental controls. Set up a separate Jellyfin user from the profile’s editor. A Jellyfin management credential authorizes setup and policy changes, and each profile plays through its own connection. Owner access limits the profile’s libraries and capabilities. Coast can import a provisioned Jellyfin user into Seerr when that profile first uses media requests. Queue delivery checks the profile’s library access and current request limits. Managed profiles divide the owner’s shared playback budget into equal slots, with one additional slot for link viewers when playback sharing is enabled. Administrators can open the same Settings sidebar editor from the owner’s details in **Users**. Linked Coast members keep their own accounts. An account can be in one home at a time, and its name, image and PIN stay with it when it leaves or joins another. Owners can only remove them from the home. Everyone can open the panel for their own profile: managed profiles change their image, name and PIN, and linked members change their image, display name, picker nickname and PIN or leave the home. The picker shows a Coast account’s optional nickname, then its display name, then its username; the nickname appears nowhere else. A linked member’s PIN is optional. Skipping it shows a warning, because anyone using the home can then open that account. A PIN is always requested when set. **Settings → Account → Skip the profile picker** is on by default and applies when a home has one profile; **Switch profile** still opens the picker.
 - **Taste matches on cards** adds a personal match percentage to media card subtitles, including For You and Library. The viewer needs Personalisation enabled and enough history for a score.
 - **Artwork reflections** reflects artwork in the glass of segmented media shelves. An admin grants access, then the member can enable it under **Settings → Features**. Each reflection uses the card’s loaded artwork and shares the shelf’s native scrolling and one blur.
-- **Analytics dashboard** gives a Coast administrator personal and library bento views. Turn it on in the administrator’s own settings. The installation’s [analytics collection and retention controls](analytics.md) work independently.
+- **Analytics dashboard** gives a Coast administrator personal and library bento views. The owner grants access, then the administrator can turn it on in their own settings. The installation’s [analytics collection and retention controls](analytics.md) work independently.
 
 Dynamic For You, personalised recommendations and media detail panels are standard features, without experimental switches. Detail panels also have no personal opt-out; their underlying media and commands retain ordinary permissions. Personalised horizontal rows load as you scroll, combining cached provider suggestions and separate genre, tag, creator and medium-specific taste signals. Music and Gaming still require their respective switches.
 

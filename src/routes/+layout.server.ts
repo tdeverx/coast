@@ -1,6 +1,6 @@
 import { activeAnalyticsPeriod } from '#lib/analytics/policy.server.js';
 import {resolveAction} from '#lib/actions.js';
-import { getFeatureConfig, settingsFeaturePermissions, settingsFeatures } from '#lib/server/features.js';
+import { getFeatureConfig, settingsFeaturePermissions } from '#lib/server/features.js';
 import { getConfig } from '#lib/server/config.js';
 import type { SettingsPreferencePolicy } from '#lib/settings/view-data.js';
 import type { LayoutServerLoad } from './$types';
@@ -17,13 +17,11 @@ export const load = (async ({ locals, depends,params,url }) => {
   const [config,analyticsPeriod]=await Promise.all([getFeatureConfig(user?.id??null),activeAnalyticsPeriod()]);
   // Share only preference defaults and grant visibility with the signed-in UI.
   // getFeatureConfig already read this request's raw installation policies.
-  const installation = user && await getConfig();
-  const switches = user && installation && settingsFeatures(installation, user);
-  const settingsPolicy: SettingsPreferencePolicy | undefined = user && installation && switches ? {
+  const settingsPolicy: SettingsPreferencePolicy | undefined = user ? {
     allowNotificationSilencing: config.allowNotificationSilencing,
     subtitleLanguages: config.subtitleLanguages,
     subtitlesAlways: config.subtitleDefault === 'always',
-    featurePermissions: settingsFeaturePermissions(installation, user, config.homeRequestsGranted, switches),
+    featurePermissions: settingsFeaturePermissions(await getConfig(), user, config.homeRequestsGranted),
   } : undefined;
   const viewedUsername=params.username??url.searchParams.get('username');
   const regularUser=user?.role==='user'?user:null;
@@ -63,11 +61,9 @@ export const load = (async ({ locals, depends,params,url }) => {
     playbackSharing:!!user && config.features.sharing,
     activeShareUntil,
     allowVrchatHevc:config.allowVrchatHevc,
-    user: user && { ...user, settings: {
-      ...user.settings,
-      ...(switches?.admin && { features: switches.choices }),
-      ...(!config.features.cardLayouts && { cardLayouts: undefined }),
-    } },
+    user: user && !config.features.cardLayouts && user.settings.cardLayouts
+      ? { ...user, settings: { ...user.settings, cardLayouts: undefined } }
+      : user,
     contentRevision: revision,
     expiresAt: locals.expiresAt?.toISOString() ?? null,
     unreadNotifications,

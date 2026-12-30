@@ -3,7 +3,7 @@ import {getSql} from '../src/lib/server/db';
 import {defaultConfig} from '../src/lib/server/config';
 import { analyticsPolicy, changeAnalyticsPolicy } from '../src/lib/analytics/policy.server';
 import {featureDefinitions,featureValues,type FeatureValues} from '../src/lib/features';
-import {getFeatureConfig,requireFeature,settingsFeaturePermissions,settingsFeatures} from '../src/lib/server/features';
+import {getFeatureConfig,requireFeature,settingsFeaturePermissions} from '../src/lib/server/features';
 import {updateUserSettings,resetUserSettings,undoSettingsReset,updateMemberFeatures,type SessionUser} from '../src/lib/server/auth';
 import {notify,inbox} from '../src/lib/server/notifications';
 import {notificationUnread} from '../src/lib/server/notifications/inbox';
@@ -14,12 +14,13 @@ import { managedRoute } from '../src/lib/server/auth/managed-library.server';
 import { defaultBadgeSlots, defaultCardLayers } from '../src/lib/ui/cards/layout';
 const run=process.env.COAST_DB_TEST==='1'?test:test.skip;
 const a=crypto.randomUUID(),b=crypto.randomUUID();let original:unknown;
+const grantor={id:crypto.randomUUID(),username:'feature-owner',role:'admin',owner:true,settings:{}} as SessionUser;
 const actor={id:a,username:'feature-fixture-a',role:'admin',settings:{}} as SessionUser;
 const config={...defaultConfig,experimentalMusic:true,experimentalGaming:true,experimentalBooks:true,experimentalComics:true,experimentalParties:true,experimentalPlanning:true,allowPlaybackSharing:true};
 const grants = { music:true,game:true,book:true,comic:true,parties:true,planning:true } as const;
 const member = {id:b,username:'feature-fixture-b',role:'user',settings:{}} as SessionUser;
-beforeAll(async()=>{if(process.env.COAST_DB_TEST!=='1')return;const db=getSql();original=(await db`select value from system_settings where key='coast'`)[0]?.value;await db`insert into users(id,username,role) values(${a},${actor.username},'admin'),(${b},'feature-fixture-b','user')`;await db`update users set settings=${{featurePermissions:grants}}::jsonb where id in (${a},${b})`;await db`insert into system_settings(key,value) values('coast',${config}::jsonb) on conflict(key) do update set value=excluded.value`;});
-afterAll(async()=>{if(process.env.COAST_DB_TEST!=='1')return;const db=getSql();await db`delete from users where id in (${a},${b})`;if(original)await db`update system_settings set value=${original}::jsonb where key='coast'`;else await db`delete from system_settings where key='coast'`;});
+beforeAll(async()=>{if(process.env.COAST_DB_TEST!=='1')return;const db=getSql();original=(await db`select value from system_settings where key='coast'`)[0]?.value;await db`insert into users(id,username,role,owner) values(${grantor.id},${grantor.username},'admin',true)`;await db`insert into users(id,username,role) values(${a},${actor.username},'admin'),(${b},'feature-fixture-b','user')`;await db`update users set settings=${{featurePermissions:grants}}::jsonb where id in (${a},${b})`;await db`insert into system_settings(key,value) values('coast',${config}::jsonb) on conflict(key) do update set value=excluded.value`;});
+afterAll(async()=>{if(process.env.COAST_DB_TEST!=='1')return;const db=getSql();await db`delete from users where id in (${a},${b},${grantor.id})`;if(original)await db`update system_settings set value=${original}::jsonb where key='coast'`;else await db`delete from system_settings where key='coast'`;});
 run('SQL and application policies agree for two users, guest, all gates and prerequisites',async()=>{
  const db=getSql();
  for(const choices of [{},{social:false},{screen:false,music:false},{playback:false},{personalisation:false,reader:false,planning:false}]){
@@ -31,13 +32,12 @@ run('SQL and application policies agree for two users, guest, all gates and prer
  }
  await db`update users set settings=${{featurePermissions:grants}}::jsonb where id=${a}`;
 });
-run('admins can choose every available feature without inheriting group limits or granting them to a demoted member', async () => {
+run('admin grants never bypass membership, disabled accounts or other experiment permissions', async () => {
   const db = getSql();
-  const available = { ...config, features: { cardLayouts: true }, experimentalRichToasts: true, experimentalCardTasteScores: true };
   const all = Object.fromEntries(featureDefinitions.map(([key]) => [key, true])) as FeatureValues;
   const none = Object.fromEntries(featureDefinitions.map(([key]) => [key, false])) as FeatureValues;
   const access = { requests: false, sharing: false, social: false, parties: false } as const;
-  const settings = { featurePermissions: none };
+  const settings = { featurePermissions: none, features: all };
   async function check(expected: FeatureValues) {
     expect((await getFeatureConfig(a)).features).toEqual(expected);
     expect((await getFeatureConfig(a, db)).features).toEqual(expected);
@@ -46,29 +46,15 @@ run('admins can choose every available feature without inheriting group limits o
     expect(row.flags).toEqual(expected);
   }
   try {
-    await db`update system_settings set value=${defaultConfig}::jsonb where key='coast'`;
-    await db`update users set settings='{}' where id=${a}`;
-    expect(settingsFeaturePermissions(defaultConfig, actor)).toEqual(all);
-    expect(settingsFeatures(defaultConfig, actor).choices).toMatchObject({ newInterface: false, music: false, sharing: false, cardTasteScores: false });
-    await check(featureValues(defaultConfig));
-    await updateUserSettings(actor, { features: all });
-    await check(all);
-    await db`update system_settings set value=${available}::jsonb where key='coast'`;
     await db`update users set access_defaults=${access}::jsonb, settings=${settings}::jsonb where id=${a}`;
-    expect(settingsFeaturePermissions(available, { ...actor, access, settings })).toEqual(all);
-    await check(featureValues(available, {}, all));
-    await updateUserSettings(actor, { features: all });
-    await check(all);
-    await updateUserSettings(actor, { features: { newInterface: false, social: false } });
-    await check({ ...all, newInterface: false, social: false, parties: false, presence: false });
-    await db`update users set role='user' where id=${a}`;
+    expect(settingsFeaturePermissions(config, { ...actor, access, settings })).toEqual({...none, newInterface:true});
+    await check({...none, newInterface:true});
+    await updateUserSettings(actor, {features:{newInterface:false}});
     await check(none);
-    await expect(updateUserSettings(actor, { features: { newInterface: true } })).rejects.toMatchObject({ code: 'feature_disabled' });
-    await db`update users set role='admin',disabled=true where id=${a}`;
+    await db`update users set disabled=true, settings=${{featurePermissions:all,features:all}}::jsonb where id=${a}`;
     await check(none);
   } finally {
-    await db`update users set role='admin',disabled=false,access_defaults='{}',settings=${{featurePermissions:grants}}::jsonb where id=${a}`;
-    await db`update system_settings set value=${config}::jsonb where key='coast'`;
+    await db`update users set disabled=false,access_defaults='{}',settings=${{featurePermissions:grants}}::jsonb where id=${a}`;
   }
 });
 run('per-user grants and member preferences share one value without granting other accounts', async () => {
@@ -100,7 +86,7 @@ run('analytics collection runs independently of the administrator dashboard expe
  try {
   await changeAnalyticsPolicy({enabled:true});
   await expectDashboard(a, false);
-  await updateMemberFeatures(actor, a, {permissions:{analyticsDashboard:true}});
+  await updateMemberFeatures(grantor, a, {permissions:{analyticsDashboard:true}});
   await expectDashboard(a, false);
   await updateUserSettings(actor, {features:{analyticsDashboard:true}});
   await expectDashboard(a, true);
@@ -152,7 +138,7 @@ run('card layouts require the feature and concurrent saves merge independent car
  const db = getSql();
  const layout = { settings: { shape: 'square' }, badgeSlots: defaultBadgeSlots, metadataLayers: defaultCardLayers(), metadataValues: {} };
  await expect(saveCardLayout(actor, { target: 'movie', layout })).rejects.toMatchObject({ code: 'feature_disabled' });
- await updateMemberFeatures(actor, a, {permissions:{cardLayouts:true},preferences:{cardLayouts:true}});
+ await updateMemberFeatures(grantor, a, {permissions:{cardLayouts:true},preferences:{cardLayouts:true}});
  try {
   const [enabled] = await db`select coast_feature_enabled(${a}::uuid,'cardLayouts') as enabled`;
   expect(enabled.enabled).toBe(true);

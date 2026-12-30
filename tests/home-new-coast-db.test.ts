@@ -13,6 +13,7 @@ import { askAhead } from '../src/lib/providers/seerr/follows.server';
 import { visibleTitles } from '../src/lib/server/auth/home-limits.server';
 import { managedNextRoute, managedRoute } from '../src/lib/server/auth/managed-library.server';
 import { createFirstAdmin, createUser, updateMemberFeatures, type SessionUser } from '../src/lib/server/auth';
+import { saveAdminAreas } from '../src/lib/server/auth/people.server';
 import { getFeatureConfig } from '../src/lib/server/features';
 import { refreshTasteCaches } from '../src/lib/social/taste-cache.server';
 import { personTaste, suggested } from '../src/lib/social/taste-said.server';
@@ -149,13 +150,15 @@ run('a home profile follows the interface of its owner, and keeps to movies and 
   await updateMemberFeatures(boss, parent.id, { preferences: { newInterface: true } } as never);
 });
 
-run('a non-owner admin can choose the new interface for their home without a member grant', async () => {
+run('an admin with a home follows the shared interface permission and their own choice', async () => {
   const db = getSql();
   const [saved] = await db`select settings from users where id=${parent.id}`;
   try {
-    await db`update users set role='admin', settings=settings-'featurePermissions' where id=${parent.id}`;
-    for (const on of [true, false]) {
-      await db`update users set settings=jsonb_set(settings, '{features,newInterface}', to_jsonb(${on}::boolean)) where id=${parent.id}`;
+    await db`update users set role='admin', settings=settings #- '{featurePermissions,newInterface}' where id=${parent.id}`;
+    for (const [grant, preference] of [[true, true], [false, true], [true, false]] as const) {
+      await saveAdminAreas(boss, { features: { newInterface: grant } });
+      await db`update users set settings=jsonb_set(settings, '{features,newInterface}', to_jsonb(${preference}::boolean)) where id=${parent.id}`;
+      const on = grant && preference;
       const { features } = await getFeatureConfig(child.id);
       expect(features).toMatchObject({ newInterface: on, personalisation: on, social: false });
       const [sql] = await db`select coast_feature_enabled(${child.id}, 'newInterface') as ui,
@@ -163,6 +166,7 @@ run('a non-owner admin can choose the new interface for their home without a mem
       expect(sql).toEqual({ ui: on, taste: on });
     }
   } finally {
+    await saveAdminAreas(boss, { features: { newInterface: true } });
     await db`update users set role='user', settings=${saved.settings}::jsonb where id=${parent.id}`;
   }
 });
