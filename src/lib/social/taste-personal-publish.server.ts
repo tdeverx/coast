@@ -13,8 +13,8 @@ import {titleVotes, type PrivateTitleVote} from './taste-root.server';
 import {savedStatements} from './taste-said.server';
 import {sharedTopics} from './taste-transfer';
 import type {Said, Statement} from './taste-said';
-import {trainPersonalTaste,scorePersonalTaste,preparePersonalCatalogue,type PersonalTasteObservation} from './taste-personal';
-import type {TasteV2Catalogue} from './taste-v2';
+import {scorePersonalTaste,preparePersonalCatalogue,type PersonalTasteObservation} from './taste-personal';
+import {fitWithTitleAnswers,type TasteV2Catalogue} from './taste-v2';
 import {comparisonDonors,selectedWork,type SelectedDonor,type SelectedWork} from './taste-selected-rules';
 import {buildFamilyAliases,familyFold,familyKeys,matchMetadata,packDonor,type MatchEvidence,type MatchMetadata} from './taste-personal-evidence.server';
 
@@ -55,13 +55,21 @@ async function catalogueCounts(userId:string, media:TasteMedium[],config:Feature
   return counts;
 }
 
+const onlyAnswer = ({work,answer,credits}:PersonalTasteObservation) =>
+  !!answer && work.rating === null && !work.implicit && !work.consumed && !credits?.length;
+
 /** A target family and a donor family must both be hidden from the model that estimates donor errors. */
-async function prepareMedium(medium:TasteMedium,history:PersonalTasteObservation[],metadata:Map<string,MatchMetadata>,
+async function prepareMedium(medium:TasteMedium,observations:PersonalTasteObservation[],metadata:Map<string,MatchMetadata>,
   catalogue:TasteV2Catalogue,asOf:number, statements: readonly Statement[]):Promise<Publication>{
-  const aliases=buildFamilyAliases(history.map(({work,features})=>({id:work.id,
+  const answers = observations.filter(onlyAnswer);
+  const history = answers.length ? observations.filter(row => !onlyAnswer(row)) : observations;
+  // A pin already put this work in a holdout. Its answer takes over the
+  // training weight, but must not move the work to another comparison set.
+  const tracked = answers.length ? observations.filter(row => !onlyAnswer(row) || row.work.explicit > 0) : history;
+  const aliases=buildFamilyAliases(tracked.map(({work,features})=>({id:work.id,
     keys:familyKeys(work.id,metadata.get(work.id)?.collections??[],features)})));
-  for (const row of history) row.family = aliases[row.work.id];
-  const members=history.map(({work})=>({id:work.id,medium,fold:familyFold(aliases[work.id]??work.id)}));
+  for (const row of tracked) row.family = aliases[row.work.id];
+  const members=tracked.map(({work})=>({id:work.id,medium,fold:familyFold(aliases[work.id]??work.id)}));
   const foldById=new Map(members.map(m=>[m.id,m.fold]));
   const folds=[...new Set(members.map(m=>m.fold))].sort();
   const direct:{work:SelectedWork;stars:number;features:PersonalTasteObservation['features'];fold:number}[]=[];
@@ -78,17 +86,20 @@ async function prepareMedium(medium:TasteMedium,history:PersonalTasteObservation
     await assertJobLease(getSql());
     const rows = excluded.length ? history.filter(r => !excluded.includes(foldById.get(r.work.id)!)) : history;
     // Two-fold fits are only used to estimate declaration-independent peer errors.
-    return trainPersonalTaste(medium, rows, {catalogue, asOf, statements:excluded.length < 2 ? statements : undefined});
+    const votes = excluded.length > 1 ? [] : answers.filter(row =>
+      !excluded.length || !familyKeys(row.work.id,metadata.get(row.work.id)?.collections ?? [],row.features)
+        .some(key => aliases[key] && excluded.includes(familyFold(aliases[key]))));
+    return fitWithTitleAnswers(medium, rows, votes, {catalogue, asOf, statements:excluded.length < 2 ? statements : undefined}, !excluded.length);
   }
   const saved:{fold:number;model:string}[]=[];
-  saved.push({fold:-1,model:JSON.stringify(await fit([]))});
+  saved.push({fold:-1,model:JSON.stringify((await fit([])).model)});
   for(const fold of folds){
-    const model=await fit([fold]);
+    const {base,model}=await fit([fold]);
     saved.push({fold,model:JSON.stringify(model)});
     for(const item of direct)if(item.fold===fold){
       // Keep the peer correction independent of declarations. A like must never
       // turn into a larger donor error that lowers another title by the same team.
-      const score=scorePersonalTaste(model,item.features,{details:false,baseline:true}).score;
+      const score=scorePersonalTaste(base,item.features,{details:false,baseline:true}).score;
       independent.get(-1)!.set(item.work.id,score);
       // One held-out fold covers both families when unrelated titles land in the same fold.
       independent.get(fold)!.set(item.work.id,score);
@@ -98,7 +109,7 @@ async function prepareMedium(medium:TasteMedium,history:PersonalTasteObservation
     for(const right of folds.slice(position+1)){
       const targets=direct.filter(r=>r.fold===left||r.fold===right);
       if(!targets.length)continue;
-      const both=await fit([left,right]);
+      const {base:both}=await fit([left,right]);
       for(const r of targets)independent.get(r.fold===left?right:left)!.set(r.work.id,
         scorePersonalTaste(both,r.features,{details:false,baseline:true}).score);
     }
@@ -116,7 +127,7 @@ async function prepareMedium(medium:TasteMedium,history:PersonalTasteObservation
   return {members,models};
 }
 
-/** The private label belongs to the same canonical work and fold as a rating.
+/** The private label belongs to the same canonical work as a rating.
  * Never put a refusal in shared history or in the set of rated correction peers. */
 async function addTitleVotes(userId: string, config: FeatureConfig, region: string, history: Map<TasteMedium, PersonalTasteObservation[]>, roots:PrivateTitleVote[]) {
   const sql = getSql();
@@ -159,7 +170,8 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
   }
   await addTitleVotes(userId, config, region, history, votes ?? await titleVotes(userId));
   const nonempty=media.filter(m=>history.get(m.value)!.length).map(m=>m.value);
-  const shared = nonempty.length >= 2 && nonempty.length < media.length ? sharedTopics() : undefined;
+  const tracked = nonempty.filter(m => history.get(m)!.some(row => !onlyAnswer(row)));
+  const shared = tracked.length >= 2 && tracked.length < media.length ? sharedTopics() : undefined;
   const counts=await catalogueCounts(userId,nonempty,config,region,history);
   const result:Publication={members:[],models:[]};
   const asOf=Date.now();
@@ -180,7 +192,7 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
   const hints = shared?.result();
   if (hints) for (const row of result.models) {
     // Never fill a withheld fold with evidence from outside its training set.
-    if (row.fold === -1 && !nonempty.includes(row.medium)) {
+    if (row.fold === -1 && !tracked.includes(row.medium)) {
       row.model = JSON.stringify({...JSON.parse(row.model), shared:hints});
     }
   }

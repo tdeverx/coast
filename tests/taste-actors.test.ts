@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { fitWithTitleAnswers, withoutTitleAnswer } from '../src/lib/social/taste-v2';
 import { measuredReasons } from '../src/lib/social/taste-reasons';
 import { feedbackTraits } from '../src/lib/social/taste-feedback';
 import { personKey, screenRoles } from '../src/lib/social/taste-people';
@@ -44,6 +45,32 @@ test('only a substantial part can hide a title or make an exception to a genre',
     }
     expect(positive.matchOf(target, null).score! > 50).toBe(large);
     expect(negative.matchOf(target, null).score! < 50).toBe(large);
+  }
+});
+
+test('each standalone title answer is left out of its own prediction and keeps every other opinion', () => {
+  for (const count of [0, 5, 11, 12, 100]) {
+    const history = Array.from({length:count}, (_, i) =>
+      seen(i, i%3 ? drama : (i ? {genres:[{id:'other',name:'Other'}]} : lead), i%5+1));
+    const target = {...drama,...lead,franchises:[{id:'light', name:'Light'}]};
+    const answer = (id:number, how:Said) => {
+      const row = seen(id,target,0);
+      row.work.rating = null;
+      row.answer = how;
+      return row;
+    };
+    const fit = (votes:PersonalTasteObservation[]) => fitWithTitleAnswers('movie',history,votes,
+      {statements:[tell(genre,1)]},true).model;
+    for (const others of [[], [answer(200,-1),answer(201,2)]]) {
+      const before = scorePersonalTaste(fit(others),target);
+      for (const how of [-2,-1,1,2] as const) {
+        const model = fit([...others,answer(202,how)]);
+        const held = withoutTitleAnswer(model,'story-202');
+        const after = scorePersonalTaste(held,target);
+        expect({score:after.score,confidence:after.confidence}).toEqual({score:before.score,confidence:before.confidence});
+        expect(withoutTitleAnswer(model,'other')).toBe(model);
+      }
+    }
   }
 });
 

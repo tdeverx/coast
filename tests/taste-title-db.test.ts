@@ -4,6 +4,7 @@ import {selectionPinned} from '../src/lib/server/queries/lists';
 import {profileTop} from '../src/lib/profile/top.server';
 import {interestWorks} from '../src/lib/recommendations/interests.server';
 import {refuse,refusals,suggested,tasteAnswers} from '../src/lib/social/taste-said.server';
+import {familyFold} from '../src/lib/social/taste-personal-evidence.server';
 import {answerTitle} from '../src/lib/social/title-taste.server';
 import {refreshTasteCaches} from '../src/lib/social/taste-cache.server';
 import {personalModel,selectedItemMatches} from '../src/lib/social/taste-personal-match.server';
@@ -100,6 +101,37 @@ run('two tabs cannot leave a title in both stores',async () => {
   expect(await mine()).toEqual({[first]:final});
   const stored = await db`select work_id from title_taste union all select work_id from not_interested`;
   expect(stored).toHaveLength(1);
+});
+
+run('answering an untracked title keeps its prediction independent without dropping unrelated ratings in the same fold', async () => {
+  const db = getSql();
+  let rated = crypto.randomUUID();
+  while (familyFold(rated) !== familyFold(first)) rated = crypto.randomUUID();
+  await db`insert into media(id,kind,title,genres) values(${rated},'movie','Harbour Lights',array['Drama'])`;
+  await db`insert into movies(media_id) values(${rated})`;
+  await db`insert into ratings(user_id,media_id,value) values(${owner},${rated},5)`;
+  const read = async () => {
+    await refreshTasteCaches();
+    const hit = (await selectedItemMatches(owner,[first],true)).get(first)!;
+    return { score:hit.score, confidence:hit.confidence, signals:hit.signals };
+  };
+  const before = await read();
+  expect(before.score!).toBeGreaterThan(50);
+  await answerTitle(owner,first,2);
+  expect(await read()).toEqual(before);
+  await answerTitle(owner,first,-2);
+  expect(await read()).toEqual(before);
+  await answerTitle(owner,first,null);
+  await answerTitle(owner,second,-1);
+  const other = await read();
+  expect(other.score!).toBeLessThan(before.score!);
+  await answerTitle(owner,first,1);
+  expect(await read()).toEqual(other);
+  await answerTitle(owner,first,null);
+  await db`insert into tracking_state(user_id,media_id,favourite) values(${owner},${first},true)`;
+  const pinned = await read();
+  await answerTitle(owner,first,-1);
+  expect(await read()).toEqual(pinned);
 });
 
 run('only one private opinion trains per work, with real stars above answers and answers above pins',async () => {

@@ -7,6 +7,7 @@ import {TmdbAdapter} from '../src/lib/providers/tmdb/adapter.server';
 import {knownPeople} from '../src/lib/catalogue/screen-credits.server';
 import {getSql} from '../src/lib/server/db';
 import {findTaste, keepTaste, pickTastePerson, sayTaste, suggested, tastePage, tasteOffers, tasteAnswers} from '../src/lib/social/taste-said.server';
+import {answerTitle} from '../src/lib/social/title-taste.server';
 import {personalModel, selectedItemMatches} from '../src/lib/social/taste-personal-match.server';
 import {refreshTasteCaches} from '../src/lib/social/taste-cache.server';
 import {recommendationRows} from '../src/lib/recommendations/query.server';
@@ -218,6 +219,14 @@ run('a managed viewer loses hidden credits in answers, discovery, training, expl
   const answers = await selectedItemMatches(viewer,[other,lead],true);
   expect(answers.has(other)).toBe(false);
   expect(JSON.stringify(answers.get(lead))).not.toContain('Ruby Mist');
+  // No training title is in the regular history now. Its standalone answer
+  // still has to be covered by the read-time check after access changes.
+  await db`delete from ratings where user_id=${viewer}`;
+  await answerTitle(viewer,lead,2);
+  await refreshTasteCaches();
+  expect((await personalModel(viewer,'movie'))?.works).toBe(1);
+  await db`update metadata_snapshots set certificate='18' where media_id=${lead}`;
+  expect(await personalModel(viewer,'movie')).toBeNull();
   await db`update home_profiles set policy='{"parts":{"taste":false}}' where member_id=${viewer}`;
   await expect(sayTaste(viewer,'person:346',1)).rejects.toThrow();
 });

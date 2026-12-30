@@ -87,6 +87,8 @@ export type TasteV2Profile<M extends TasteMedium = TasteV2Medium> = {
   statements?: StatementFit;
   patterns?: TastePatterns;
   shared?: SharedTopics;
+  /** Sparse replacements for the traits touched by each standalone title answer. */
+  heldAnswers?: Record<string, Record<string, HeldTrait>>;
   /** Stands in for `affinities` on a server that keeps many profiles at hand. Never published. */
   traits?:TasteV2Traits;
 };
@@ -185,7 +187,10 @@ function observe(total:Total, work:TasteV2Observation['work'], group:string, opi
   if (value<0) remember(total.bad,work.id,-value);
 }
 
-function affinity(total:Total,chosen:number,catalogue?:TasteV2Catalogue):TasteV2Affinity {
+const incidental=new Set<Family>(['cast','cinematographers','composers']);
+const keepAffinity = (t: Total, works: number) => works < 12 || t.works > 1 || !incidental.has(t.trait.dimension);
+
+function affinity(total:Total,chosen:number,catalogue?:TasteV2Catalogue, groups=total.groups.size):TasteV2Affinity {
   const {dimension,id,name} = total.trait;
   // Behaviours are a distinct source of evidence. A large number of single watches
   // cannot overwhelm a well-supported explicit affinity for the same trait.
@@ -193,7 +198,7 @@ function affinity(total:Total,chosen:number,catalogue?:TasteV2Catalogue):TasteV2
   const mass = total.ratingMass+actionMass;
   const actionMean = total.behaviorMass ? total.behaviorSum/total.behaviorMass : 0;
   const signed = (total.ratingSum + actionMass*actionMean) / Math.max(mass,Number.EPSILON);
-  const groupRatio = total.groups.size/total.works;
+  const groupRatio = groups/total.works;
   const independentFactor = specific.has(dimension) && dimension!=='franchises' ? Math.sqrt(groupRatio) : 1;
   const confidence = mass*independentFactor;
   const certainty=(amount:number)=>Math.round(100*amount*independentFactor/(amount*independentFactor+3));
@@ -215,7 +220,7 @@ function affinity(total:Total,chosen:number,catalogue?:TasteV2Catalogue):TasteV2
   return {dimension,id,name,familiarity:familiar,
     ...(total.ratingMass ? {ratingFit:asFit(total.ratingSum/denominator),ratingConfidence:certainty(total.ratingMass)} : {}),
     ...(total.behaviorMass ? {actionFit:asFit(actionMean),actionConfidence:certainty(total.behaviorMass)} : {}),
-    works:total.works,independent:total.groups.size,rated:total.rated,
+    works:total.works,independent:groups,rated:total.rated,
     confidence:Math.round(100*confidence/(confidence+3)),affinity:asFit(signed),...total.counts,
     supporting:total.good.map(v=>v.id),contradicting:total.bad.map(v=>v.id)};
 }
@@ -328,6 +333,11 @@ function recurringCast(rows:readonly TasteV2Observation[],medium:TasteMedium,exc
 }
 
 export function trainTasteV2<M extends TasteMedium>(medium:M, observations:readonly TasteV2Observation[], options:TasteV2Options={}):TasteV2Profile<M> {
+  return fitTaste(medium, observations, options);
+}
+
+function fitTaste<M extends TasteMedium>(medium:M, observations:readonly TasteV2Observation[], options:TasteV2Options,
+  capture?: { totals: Map<string,Total>; actors: Set<string> }):TasteV2Profile<M> {
   const stage=options.stage??'personal';
   if(stage==='calibrated') {
     // Exact exclusion applies to every training step, including learning the card
@@ -339,7 +349,7 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
       return true;
     });
     const base:TasteV2Options={...options,stage:'balanced',excludeRoot:undefined};
-    const model=trainTasteV2(medium,rows,base);
+    const model=fitTaste(medium,rows,base,capture);
     const rated=rows.filter(r=>r.work.rating!==null && (r.work.ratingReliability??1)>=1);
     const eligible = rated.filter(row => row.statementEligible !== false);
     const established = eligible.length >= statementRatingMinimum;
@@ -386,7 +396,7 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
   const signed=stage==='balanced' ? createTasteAccumulator({count:0,median:null},lastExperience,actors) : undefined;
   const dimensions=personalDimensionsFor(medium).filter(f=>(options.dimensions ? options.dimensions.includes(f) :
     (stage==='baseline' || stage==='ordinal') ? f==='genres' || f==='tags' : true) && (f!=='networks' || medium==='show'));
-  const totals=new Map<string,Total>(), seen=new Set<string>();
+  const totals=capture?.totals ?? new Map<string,Total>(), seen=new Set<string>();
   const rows:RatingRow[]=[];
   let works=0, ratings=0, chosen=0;
   for(const observation of observations) {
@@ -419,7 +429,7 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
     }
     const admitted=new Set<string>();
     function addTrait(t:Trait, rating:Vote|undefined, actionVote:Vote|undefined) {
-      if(admitted.has(t.key) || (t.dimension==='cast' && actors && !actors.has(t.id))) return;
+      if(admitted.has(t.key) || (t.dimension==='cast' && actors && !actors.has(t.id) && !capture?.actors.has(t.id))) return;
       admitted.add(t.key);
       let total=totals.get(t.key);
       if(!total) {
@@ -439,8 +449,7 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
   }
   // A lone incidental credit is not a pattern, and storing every such performer
   // more than doubles a mature profile. The canonical work still trains other traits.
-  const incidental=new Set<Family>(['cast','cinematographers','composers']);
-  const retained=[...totals.values()].filter(t=>stage!=='balanced' || works<12 || t.works>1 || !incidental.has(t.trait.dimension));
+  const retained=[...totals.values()].filter(t=>stage!=='balanced' || keepAffinity(t,works));
   const result:TasteV2Profile<M>={version:tasteV2Version,medium,stage,works,ratings,dimensions,
     affinities:retained.map(t=>affinity(t,chosen,personal && medium==='movie' ? undefined : options.catalogue)),pairs:[]};
   const personalDimensions = medium!=='movie' ? dimensions : dimensions.filter(f=>descriptive.has(f) ||
@@ -466,6 +475,88 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
   if(viewing) result.retainedViewing=prepareTasteReference(viewing.snapshot(),undefined,viewing.returnWeights());
   if(stage==='context' || (personal && options.contextEvidence!==false)) result.pairs=jointFit(rows.filter(row => !row.weak),totals);
   return result;
+}
+
+// Only these measurements can change when a vote with no viewing history is removed.
+// Keep the hot path small for long casts. A missing trait has no other evidence.
+type HeldTrait = null | [independent:number, affinity:number, confidence:number,
+  ratingFit:number|null, ratingConfidence:number|null, actionConfidence:number|null];
+
+/** Title-only answers have no stars, watches or examples. Learn their half votes
+ * after fitting the rating scale and peer errors. Each vote touches just its own
+ * traits, so removing it needs neither a new fit nor a slice of unrelated history. */
+export function fitWithTitleAnswers<M extends TasteMedium>(medium:M, history:readonly TasteV2Observation[],
+  answers:readonly TasteV2Observation[], options:TasteV2Options, hold:boolean) {
+  const calibrated = {...options,stage:'calibrated' as const};
+  if (!answers.length) {
+    const base = fitTaste(medium,history,calibrated);
+    return {base,model:base};
+  }
+  const actors = new Set<string>(), repeatedActors = new Set<string>();
+  for (const {features} of answers) for (const {id} of features.cast ?? []) {
+    if (actors.has(id)) repeatedActors.add(id);
+    actors.add(id);
+  }
+  const totals = new Map<string,Total>();
+  const base = fitTaste(medium,history,calibrated,{totals,actors});
+  const works = base.works + answers.length;
+  const held: NonNullable<TasteV2Profile['heldAnswers']> = {};
+  const changed = new Map<string,{ total:Total; repeated:Set<string>; votes:{id:string; value:number; group:string}[] }>();
+  for (const {work,features,answer} of answers) {
+    if (!answer) continue;
+    const value = fromStars(answerLevel[answer]);
+    const group = features.franchises?.[0]?.id ? 'series:'+features.franchises[0].id : 'work:'+work.id;
+    if (hold) held[work.id] = {};
+    const unpinned = work.explicit ? {...work,explicit:0} : work;
+    for (const t of tokens(features,base.dimensions)) {
+      // A one-off actor without any other evidence cannot survive keepAffinity.
+      if (works >= 12 && t.dimension === 'cast' && !repeatedActors.has(t.id) && !totals.has(t.key)) continue;
+      let sample = changed.get(t.key);
+      if (!sample) {
+        sample = {total:totals.get(t.key) ?? newTotal(t), repeated:new Set(), votes:[]};
+        changed.set(t.key,sample);
+      }
+      if (sample.total.groups.has(group)) sample.repeated.add(group);
+      observe(sample.total,unpinned,group,{value,mass:.5,weak:true},undefined);
+      if (hold) sample.votes.push({id:work.id,value,group});
+    }
+  }
+  const affinities = new Map(base.affinities.map(t => [fingerprint(t.dimension,t.id),t]));
+  for (const [key,{total,repeated,votes}] of changed) {
+    if (!keepAffinity(total,works)) continue;
+    const original = affinities.get(key);
+    const updated = affinity(total,0);
+    updated.familiarity = original?.familiarity ?? 0;
+    affinities.set(key,updated);
+    for (const vote of votes) {
+      const without = {...total,works:total.works-1,ratingMass:total.ratingMass-.5,ratingSum:total.ratingSum-.5*vote.value};
+      if (!without.works || !keepAffinity(without,works-1)) {
+        held[vote.id][key] = null;
+        continue;
+      }
+      const t = affinity(without,0,undefined,total.groups.size - Number(!repeated.has(vote.group)));
+      held[vote.id][key] = [t.independent,t.affinity,t.confidence,t.ratingFit ?? null,t.ratingConfidence ?? null,t.actionConfidence ?? null];
+    }
+  }
+  return {base,model:{...base, works,
+    affinities:[...affinities.values()], ...(hold && {heldAnswers:held})}};
+}
+
+/** A projection over either the compact reader or the in-memory model. */
+export function withoutTitleAnswer<M extends TasteMedium>(profile:TasteV2Profile<M>, root:string) {
+  const held = profile.heldAnswers?.[root];
+  if (!held) return profile;
+  const source = index(profile).traits;
+  const get = (key:string) => {
+    const value = held[key];
+    if (value === null) return;
+    const t = source.get(key);
+    if (!value || !t) return t;
+    const [independent,affinity,confidence,ratingFit,ratingConfidence,actionConfidence] = value;
+    return {...t, works:t.works-1, independent, affinity, confidence, ratingFit:ratingFit ?? undefined,
+      ratingConfidence:ratingConfidence ?? undefined, actionConfidence:actionConfidence ?? undefined};
+  };
+  return {...profile, works:profile.works-1, affinities:[], traits:{get,has:(key:string) => !!get(key)}};
 }
 
 type Index = {traits:TasteV2Traits;pairs:Map<string,Pair>};

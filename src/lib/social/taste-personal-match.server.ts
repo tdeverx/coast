@@ -16,7 +16,7 @@ import type {Publication} from './taste-personal-publish.server';
 import {selectedLowerScore} from './taste-v2';
 import {buildSelectedReference,scoreSelected,selectedWork} from './taste-selected-rules';
 import type {SelectedRule} from './taste-selected';
-import type {TasteV2Result} from './taste-v2';
+import {withoutTitleAnswer,type TasteV2Result} from './taste-v2';
 import {compactTraits,TraitNames} from './taste-compact';
 import {BoundedStore} from './taste-store';
 import type {Trait} from './taste-said';
@@ -60,7 +60,7 @@ function keep({model,evidence,stamp,fold,medium}:StoredRow,whole:boolean,localNa
   const {affinities}=model!,compact=whole?undefined:compactTraits(affinities,localNames ?? namesFor(medium));
   // Measured per entry. The names are counted in as well, because they are only given back with the last model.
   const signed=Object.values(model!.signed?.dimensions??{}).reduce((sum,entries)=>sum+Object.keys(entries).length,0);
-  const statementBytes = 2 * JSON.stringify([model!.statements, model!.patterns, model!.shared]).length;
+  const statementBytes = 2 * JSON.stringify([model!.statements, model!.patterns, model!.shared, model!.heldAnswers]).length;
   // Each retained identity also has a lookup key and an index entry.
   const peers=evidence!.donors.reduce((n,d)=>n+BYTES.donor+(d.people.length+d.credits.length)*BYTES.credit
     +(d.synopsis ? 384*8 : 0),0);
@@ -210,7 +210,9 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
     match.pending=!!entry.updating;
     const item=targetFeatures({...t,precise:t.id!==t.root},features);
     if (entry.model.statements) trained.add(t.id);
-    const { baseline, ...own } = scorePersonalTaste(entry.model,item,{details:inspect,trace:traces?.get(t.id)});
+    const independent = withoutTitleAnswer(entry.model, t.root);
+    if (independent !== entry.model) match.withheld = true;
+    const { baseline, ...own } = scorePersonalTaste(independent,item,{details:inspect,trace:traces?.get(t.id)});
     Object.assign(match,{...own,native:baseline ?? own.score,rule:'personal'});
     if (baseline !== undefined && baseline !== own.score) {
       // Preserve the existing breakdown's separate "What you said" line.
@@ -226,7 +228,7 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
     // Estimate the correction on the same scale as the donors. Neither its
     // eligibility nor its size can change just because a viewer added a like.
     const reference = baseline ?? own.score;
-    const outcome=scoreSelected(full.reference,{...work,cast:item.cast},reference,()=>selectedLowerScore(entry.model,item),overrides);
+    const outcome=scoreSelected(full.reference,{...work,cast:item.cast},reference,()=>selectedLowerScore(independent,item),overrides);
     match.score = Math.max(0, Math.min(100, own.score + (outcome.score - reference)));
     if (baseline !== undefined && baseline !== own.score) match.learned = outcome.score;
     match.rule = outcome.rule;
