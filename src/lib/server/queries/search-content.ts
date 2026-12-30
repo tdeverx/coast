@@ -1,7 +1,9 @@
 import * as v from 'valibot';
 import { sql } from 'drizzle-orm';
+import { localPeople } from '#lib/catalogue/screen-credits.server.js';
+import { tmdbArtworkUrl } from '#lib/providers/tmdb/artwork.server.js';
 import { searchMedia, searchMediaFurther } from '#lib/catalogue/service.server.js';
-import { SEARCH_PAGES, type SearchAnswer } from '#lib/search-answer.js';
+import { SEARCH_PAGES, type SearchAnswer, type SearchPerson } from '#lib/search-answer.js';
 import { rankSearch } from '#lib/search.js';
 import { searchDemand, searchSelection, searchSurfaces, type SearchSurface } from '#lib/search-selection.js';
 import { getDb } from '#lib/server/db/index.js';
@@ -47,10 +49,17 @@ export async function searchContent(userId: string, url: URL, signal?: AbortSign
   const selection = searchSelection(new URLSearchParams({ q: url.searchParams.get('q') ?? '' })), { query } = selection;
   if (!query) return { items: [], yours: [], failed: false, more: false };
   const config = await getFeatureConfig(userId), demand = searchDemand(selection, config), wants = (one: SearchSurface) => demand[one] && (!surface || surface === one);
-  const missed = () => { signal?.throwIfAborted(); return { items: [], failed: true, more: false }; };
-  type Part = { items: ShelfItem[]; failed: boolean; more: boolean };
+  const missed = (): Part => { signal?.throwIfAborted(); return { items: [], failed: true, more: false }; };
+  type Part = { items: ShelfItem[]; people?: SearchPerson[]; failed: boolean; more: boolean };
   const known: Record<SearchSurface, () => Promise<Part>> = {
-    watch: async () => { const items = await mediaViews(userId, { query, yoursFirst: true, limit: 100 }); return { items, failed: false, more: false }; },
+    watch: async () => {
+      const [items, credits] = await Promise.all([
+        mediaViews(userId, { query, yoursFirst: true, limit: 100 }),
+        localPeople(userId, { text: query.toLowerCase(), limit: 40 }),
+      ]);
+      const people = credits.map(({ id, name, portrait, title, here }) => ({ id: Number(id), name, portrait: portrait ?? undefined, knownFor: title, here }));
+      return { items, people, failed: false, more: false };
+    },
     listen: async () => ({ items: (await knownMusic(userId, query)).items, failed: false, more: false }),
     play: async () => ({ items: (await knownGames(userId, query)).items, failed: false, more: false }),
     read: async () => {
@@ -61,8 +70,8 @@ export async function searchContent(userId: string, url: URL, signal?: AbortSign
   const beyond: Record<SearchSurface, () => Promise<Part>> = {
     watch: async () => {
       if (page > 1) return { ...await searchMediaFurther(userId, query, page, signal), failed: false };
-      const { items, providerUnavailable, more } = await searchMedia(userId, query);
-      return { items, failed: providerUnavailable, more };
+      const { items, people, providerUnavailable, more } = await searchMedia(userId, query);
+      return { items, people, failed: providerUnavailable, more };
     },
     // Music services answer with all they have at once.
     listen: async () => { if (page > 1) return { items: [], failed: false, more: false }; const { items, failure } = await searchPresentations(userId, 'listen', query, 'all', signal); return { items, failed: !!failure, more: false }; },
@@ -75,5 +84,6 @@ export async function searchContent(userId: string, url: URL, signal?: AbortSign
   const parts = await Promise.all(searchSurfaces.filter(wants).map((one) => (scope === 'library' ? from[one]() : from[one]().catch(missed))));
   signal?.throwIfAborted();
   const items = rankSearch<ShelfItem>(parts.flatMap(({ items }) => items), query);
-  return { items, yours: await yoursAmong(userId, items.map(idOf)), failed: parts.some(({ failed }) => failed), more: page < SEARCH_PAGES && parts.some(({ more }) => more) };
+  const people = parts.flatMap(part => part.people ?? []).map(one => ({ ...one, portrait: tmdbArtworkUrl(one.portrait, config.cacheTmdbArtwork) ?? undefined }));
+  return { items, ...(people.length && { people }), yours: await yoursAmong(userId, items.map(idOf)), failed: parts.some(({ failed }) => failed), more: page < SEARCH_PAGES && parts.some(({ more }) => more) };
 }

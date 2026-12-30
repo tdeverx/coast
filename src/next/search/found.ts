@@ -1,6 +1,7 @@
 // What the search can find and in which order it stands. No looks and no asking in here, so all of it can be tested.
 import type { ComponentProps } from 'svelte';
 import type { IconName, Segmented, Turned } from 'coastal';
+import type { SearchPerson } from '#lib/search-answer.js';
 import { rankSearch, searchScore, type SearchLabels } from '#lib/search.js';
 import { searchSurface, type SearchSurface } from '#lib/search-selection.js';
 import { canRequestSeason, requestSeasonStatus, type RequestDestination } from '#lib/media/requests.js';
@@ -42,7 +43,7 @@ export type Person = { id: string; name: string; art?: string; on: string; statu
 
 export type Item = {
   id: string; name: string; note?: string; icon: IconName;
-  kind: 'title' | 'page' | 'collection' | 'person' | 'action' | 'setting' | 'outside';
+  kind: 'title' | 'page' | 'collection' | 'person' | 'credit' | 'action' | 'setting' | 'outside';
   /** How much room it takes: a quarter of the line, half of it, one line, a row with a picture, or the big one. */
   fit?: 'tile' | 'half' | 'line' | 'row' | 'banner';
   title?: Title; person?: Person;
@@ -117,9 +118,9 @@ export const lookOf = ({ medium, kind, tmdb, name }: Title) => (medium === 'watc
 
 /** What it stands under. Every type has its own part, so the pictures in one have one shape and their names line up. */
 const types: Record<string, string> = { movie: 'Movies', show: 'Shows', season: 'Seasons', episode: 'Episodes', album: 'Music', artist: 'Music', track: 'Music', book: 'Books', comic: 'Comics', game: 'Games', collection: 'Collections' };
-export const partOf = ({ kind, title }: Item) => (title ? types[title.kind] ?? 'More' : kind === 'person' ? 'People' : 'In Coast');
+export const partOf = ({ kind, title }: Item) => (title ? types[title.kind] ?? 'More' : kind === 'person' ? 'People' : kind === 'credit' ? 'Cast and crew' : 'In Coast');
 /** How many of one part before the next has its turn. */
-const most = (part: string) => (part === 'People' || part === 'In Coast' ? 4 : 3);
+const most = (part: string) => (part === 'People' || part === 'Cast and crew' || part === 'In Coast' ? 4 : 3);
 /** A type with more than there is room for ends on a line that leads to all of it. `out`: what is not in the library. */
 export type More = (part: string, many: number, out: boolean) => Item;
 /** By type, the one with the best answer first. */
@@ -145,6 +146,22 @@ export function ranked(list: Item[], text: string): Item[] {
   return all.map((one) => (one.item.title ? titles[next++]!.one : one).item);
 }
 
+/** Same person from the library and TMDB. Prefer the local credit, then use
+ * the remote portrait if there is none here. Names are not identifiers. */
+export function castOf(text: string, people: SearchPerson[]): Item[] {
+  const found = new Map<number, SearchPerson>();
+  for (const one of people) {
+    const had = found.get(one.id);
+    const [first, other] = had && (had.here || !one.here) ? [had, one] : [one, had];
+    found.set(one.id, { ...first, portrait: first.portrait ?? other?.portrait, knownFor: first.knownFor ?? other?.knownFor });
+  }
+  const sorted = rankSearch([...found.values()].map(person => ({ title: person.name, person })), text);
+  return sorted.sort((a,b) => Number(b.person.here) - Number(a.person.here)).map(({ person: { id, name, portrait, knownFor } }) => ({
+    id: `credit-${id}`, name, note: knownFor, icon: 'user', kind: 'credit', fit: 'row', to: `/people/${id}`,
+    person: { id: String(id), name, art: portrait, on: knownFor ?? '' },
+  }));
+}
+
 type Knows = { known: Item[]; here: Item[]; /** The titles are the answer to what was typed before, so they are looked through here. */ before?: boolean };
 /** What is theirs and what is here, the best answer first. The server says which titles fit, also by a name they have elsewhere, so those stay. */
 export function inside(text: string, { known, here, before = false }: Knows): Item[] {
@@ -155,8 +172,19 @@ export function inside(text: string, { known, here, before = false }: Knows): It
  * Everything it found, in order: the best answer, then what is theirs or here by type, then what is not in the library, and last a way to go on looking.
  * What is not in the library comes one medium after the other (`away`), each at the end once all of it is in, so nothing above it jumps.
  */
-export function arrange(text: string, { away, onward, more, ...knows }: Knows & { away: Item[][]; onward?: Item; more?: More }): Item[] {
-  return [...split(inside(text, knows), text, more), ...away.flatMap((list) => byPart(ranked(list, text), more, true)), ...(onward ? [onward] : [])];
+export function arrange(text: string, { away, onward, more, cast = [], ...knows }: Knows & { away: Item[][]; onward?: Item; more?: More; cast?: Item[] }): Item[] {
+  const local = split(inside(text, knows), text, more);
+  const results = [...local, ...away.flatMap(list => byPart(ranked(list, text), more, true))];
+  if (cast.length) {
+    // Keep every exact title in place, including a match outside the library.
+    // Never split an existing group in two to insert the crew.
+    const exact = results.findLastIndex(item => item.title && searchScore(text, labelsOf(item)) >= EXACT);
+    let start = cast.some(item => searchScore(text, labelsOf(item)) >= EXACT) ? Number(local[0]?.fit === 'banner') : local.length;
+    start = Math.max(start, exact + 1);
+    while (start < results.length && !results[start]?.above && start > 0) start++;
+    results.splice(start, 0, ...byPart(cast, more));
+  }
+  return [...results, ...(onward ? [onward] : [])];
 }
 
 const spans = { tile: 1, half: 2, line: 4, row: 4, banner: 4 };

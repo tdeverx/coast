@@ -1,6 +1,9 @@
-import {beforeAll, beforeEach, expect, test} from 'bun:test';
+import {beforeAll, beforeEach, expect, spyOn, test} from 'bun:test';
 import {getFeatureConfig} from '../src/lib/server/features';
 import {personCredits, personDetailData, personShelf} from '../src/lib/catalogue/details.server';
+import {searchContent} from '../src/lib/server/queries/search-content';
+import * as tmdb from '../src/lib/providers/tmdb/connection.server';
+import {TmdbAdapter} from '../src/lib/providers/tmdb/adapter.server';
 import {knownPeople} from '../src/lib/catalogue/screen-credits.server';
 import {getSql} from '../src/lib/server/db';
 import {findTaste, keepTaste, sayTaste, suggested, tastePage, tasteOffers, tasteAnswers} from '../src/lib/social/taste-said.server';
@@ -102,6 +105,34 @@ run('a trained viewer also gets the actor-only match in the real shortlist and r
   expect(await row()).toEqual(expect.arrayContaining([lead,cameo,both]));
 });
 
+const search = (user:string, text:string, scope = 'library') =>
+  searchContent(user,new URL(`https://coast.invalid/search?scope=${scope}&surface=watch&q=${encodeURIComponent(text)}`));
+
+run('the first local answer survives a failed provider and the multi response brings a person and a title in one request', async () => {
+  const paths:string[] = [];
+  const remote = spyOn(tmdb,'getTmdb').mockResolvedValue(new TmdbAdapter(async path => {
+    paths.push(path);
+    if (path.includes('Indigo')) throw new Error('offline');
+    return {results:[
+      {media_type:'person',id:451,name:'Moon Vale',known_for:[{name:'Paper Skies'}],profile_path:'/moon.jpg'},
+      {media_type:'movie',id:452,title:'Moon Vale'},
+    ]};
+  }));
+  try {
+    const local = await search(owner,'Indigo Peak');
+    expect(local.people?.map(one => one.id).sort()).toEqual([346,347]);
+    expect(paths).toHaveLength(0);
+    const answer = await search(owner,'Moon Vale','all');
+    expect(paths).toHaveLength(1);
+    expect(paths[0]).toContain('/3/search/multi?');
+    expect(answer.people).toMatchObject([{id:451,name:'Moon Vale',knownFor:'Paper Skies',here:false}]);
+    expect(answer.people?.[0].portrait).toContain('/moon.jpg');
+    expect(answer.items.map(item => item.title)).toContain('Moon Vale');
+    expect((await search(owner,'Indigo Peak','all')).failed).toBe(true);
+    expect((await search(owner,'Indigo Peak')).people).toEqual(local.people);
+  } finally { remote.mockRestore(); }
+});
+
 run('a managed viewer loses hidden credits in answers, discovery, training, explanations and direct lookups', async () => {
   const db = getSql();
   const viewer = crypto.randomUUID();
@@ -121,6 +152,13 @@ run('a managed viewer loses hidden credits in answers, discovery, training, expl
   expect(allowed.find(c => c.id === '999')?.visible).toBe(false);
   expect((await tastePage(viewer)).said.map(s => s.trait)).toEqual(['person:346']);
   expect(await findTaste(viewer,'Ruby')).toEqual([]);
+  expect((await search(viewer,'Ruby')).people ?? []).toEqual([]);
+  expect((await search(viewer,'Indigo')).people).toMatchObject([{id:346, knownFor:'Night Signal 0'}]);
+  const remote = spyOn(tmdb,'getTmdb').mockResolvedValue(new TmdbAdapter(async () => ({
+    results:[{media_type:'person',id:999,name:'Ruby Mist',known_for:[{title:'Hidden Credit'}]}],
+  })));
+  try { expect((await search(viewer,'Ruby','all')).people ?? []).toEqual([]); }
+  finally { remote.mockRestore(); }
   expect((await tasteAnswers(viewer)).traits).toEqual({'person:346':2});
   expect((await personDetailData(viewer,346)).person).toMatchObject({name:actor.name,biography:''});
   const shown = await personCredits(viewer,346);

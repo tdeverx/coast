@@ -1,3 +1,4 @@
+import type { SearchPerson } from '#lib/search-answer.js';
 import { awardArtwork } from './award-artwork.server';
 import {tmdbGallery} from './gallery.server';
 import { tmdbArtwork } from './artwork';
@@ -26,6 +27,11 @@ const item = v.object({
   episode_number: number,
 });
 const result = v.object({ results: v.array(item) });
+const multiResult = v.object({results:v.array(v.object({
+  ...item.entries,
+  profile_path:v.fallback(text,undefined),
+  known_for:v.fallback(v.optional(v.array(v.object({title:text,name:text})),[]),[]),
+}))});
 const listing = v.object({ results: v.array(item), total_pages: v.number(), total_results: v.number() });
 const castMember = v.object({
   id: v.number(),
@@ -208,13 +214,22 @@ export class TmdbAdapter implements MetadataProvider {
     return (data[key] ?? []).map(result => ({ id: String(result.id), showId: result.show_id == null ? undefined : String(result.show_id) }));
   }
   async search(query: string, page = 1) {
-    const data = v.parse(
-      result,
-      await this.request(this.path('/3/search/multi', { query, page, include_adult: 'false' }))
-    );
-    return data.results
-      .filter((x) => x.media_type === 'movie' || x.media_type === 'tv')
-      .map((x) => mapItem(x, x.media_type === 'tv' ? 'show' : 'movie', this.language, this.region));
+    return (await this.multi(query, page)).titles;
+  }
+  /** One request for titles and people. A person's known-for titles are
+   * captions, never new catalogue imports. */
+  async multi(query:string, page = 1) {
+    const data = v.parse(multiResult, await this.request(this.path('/3/search/multi', {query,page,include_adult:'false'})));
+    const titles:Metadata[] = [], people:SearchPerson[] = [];
+    for (const x of data.results) {
+      if (x.media_type === 'movie' || x.media_type === 'tv') {
+        titles.push(mapItem(x,x.media_type === 'tv' ? 'show' : 'movie',this.language,this.region));
+      } else if (x.media_type === 'person' && x.name?.trim() && Number.isSafeInteger(x.id) && x.id > 0) {
+        people.push({id:x.id,name:x.name.trim(),portrait:tmdbArtwork(x.profile_path,'w342'),
+          knownFor:x.known_for.map(work => work.title || work.name).find(Boolean) ?? undefined,here:false});
+      }
+    }
+    return {titles,people};
   }
   awardArtwork(id: string, signal: AbortSignal) {
     return awardArtwork(this.request, id, signal);

@@ -466,6 +466,7 @@ export class Bar {
   /** The way to all of one part, when there is more than it shows. What was typed goes along. */
   more = (part: string, many: number, out: boolean): Item => {
     const place = this.places.find((one): one is Place & { type: LibraryType } => !!one.type && one.name === part), medium = this.#mediumOf[part], base = { id: `more-${out ? 'out-' : ''}${part}`, name: part === 'In Coast' ? 'More in Coast' : `More ${part.toLowerCase()}`, note: out ? undefined : String(many), keeps: part, kind: 'page', fit: 'line' } as const;
+    if (part === 'Cast and crew') return { ...base, icon: 'user', bare: true, medium: 'watch', find: text => this.#answers.fits(text) ? this.#answers.cast : [] };
     if (out && medium) return { ...base, name: `More ${part.toLowerCase()} not in your library`, icon: iconOf[medium], bare: true, medium, find: (text) => this.#beyond(text, part, medium) };
     if (place) return { ...this.inType(place), ...base, art: undefined };
     return { ...base, icon: part === 'People' ? 'friends' : medium ? iconOf[medium] : 'list', bare: true, medium, find: (text) => [...this.#all(text, part), ...(medium ? this.#beyond(text, part, medium) : [])] };
@@ -575,7 +576,7 @@ export class Bar {
   #inside = (text: string) => inside(text, this.#knows(text));
   search(text: string): Item[] {
     const [medium] = this.mediums;
-    return arrange(text, { ...this.#knows(text), away: this.#away(), more: this.more, onward: medium && !this.#limited && this.#answers.settled() ? this.onward(text, medium) : undefined });
+    return arrange(text, { ...this.#knows(text), cast: this.#answers.fits(text) ? this.#answers.cast : [], away: this.#away(), more: this.more, onward: medium && !this.#limited && this.#answers.settled() ? this.onward(text, medium) : undefined });
   }
 }
 

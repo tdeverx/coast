@@ -1,0 +1,51 @@
+{
+  "epoch": "people-search-2026-12-30",
+  "baseline": "a6291a3af48d8e19fe31e3755bfffe9eb282eec8",
+  "blanketAcceptance": false,
+  "review": [
+    "The new search keeps a separate group of round person results, with local work and portrait first. Existing title sections keep their order and exact matches stay ahead.",
+    "The same TMDB multi-response supplies people and titles. The database tests exercise a transport failure, a single successful request and a restricted viewer whose results must stay local."
+  ],
+  "files": {
+    "src/lib/catalogue/service.server.ts": {
+      "previous": "7c6678da6415442213e796a0cc7a57302806b6d6c5134ead7c1db6ae0f876c6a",
+      "current": "89c0e04b211a25a56617a8d59b7381b3b414ee8ef762ba6f2e84ec69b89027ac"
+    },
+    "src/lib/providers/tmdb/adapter.server.ts": {
+      "previous": "4d1878061ac3bb60afa85cbec8f012db7794b39f1c7d4f16d6fbb3a9591ba616",
+      "current": "191f351a9ae7ec4fe365b8a3eab88020da4661fb462e0ff6b40a8afee8c5288d"
+    },
+    "src/lib/search-answer.ts": {
+      "previous": "bc7fb9372f9dd4c01417117c32bb2006153c7503e58537bfe8dde72af1d72c63",
+      "current": "5e327c5d4853669aa64f9987e2093111816c1b16c70746136d3c73a71ba780d0"
+    },
+    "src/lib/server/queries/search-content.ts": {
+      "previous": "3cd84117b9fdd953c15102e6f1420c532fa378457a90f6e3112218e4a186eb07",
+      "current": "64f84093e9386c6ea2792e99c1aaa6f3d5f8398601529c0949bb4a03d40fdbaf"
+    },
+    "src/next/search/answers.svelte.ts": {
+      "previous": "279984f16b2240501d53f75a74818c7aae72e9544d8e7324e8a60491f3c64b48",
+      "current": "e7d18e95f123ceaef983833790d3a89c7e317c03480c748def573b22d96e1a49"
+    },
+    "src/next/search/bar.svelte.ts": {
+      "previous": "7b73c73babaad0823bca3e5c6dbe90764ea08c6f8565a7e7fcb71c3d005acef4",
+      "current": "b8637e75adf7fb8afe971a93c27f62ecbc4ad58a8ed23831b7ef430b71486913"
+    },
+    "src/next/search/found.ts": {
+      "previous": "95ba1e9c0bcc345fc3d46beccc1ac0288d75b4a4babe6c8e44fb3aef50201780",
+      "current": "3c8590d6e728a075f3e1e2e00e98d030e84abccf49b6243bdb1069e56df6ee20"
+    },
+    "tests/next-search.test.ts": {
+      "previous": "e76d7d2caebb119c758e2be98fd4423f87c84fef38e02d70a153ed7940d4d03a",
+      "current": "67fa586828e5df9542afb40124dd6410ab5edcab32587b28045c00b830cf8d60"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "73a9c04c3190555c29f89b96a69f7470aeae0c8c3df60061d3e8c34bb48422c2",
+      "current": "9666737cb62a609bc9209a0e0d54d8dd4f914cd69b00157afd9aba2ffc909f04"
+    },
+    "tests/taste-actors-db.test.ts": {
+      "previous": "1388dde9a1b3b74d82d5356b7be6a7647e5288b47115f424e6e03e991de9245f",
+      "current": "4d832bcc8f8eed08d1d1087c2a6b0c67de8690ac03eb9a981e9e61423f7987aa"
+    }
+  }
+}
