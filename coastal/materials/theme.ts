@@ -54,6 +54,11 @@ const HERE = Symbol('theme');
 export const useTheme = (): (() => Theme) => getContext<(() => Theme) | undefined>(HERE) ?? (() => theme);
 export const provideTheme = (here: () => Theme) => setContext(HERE, here);
 
+/** The two that change places from night to day. */
+const turned = ({ tint, ...rest }: Finish): Finish => ({ ...rest, tint: tint === 'dark' ? 'light' : tint === 'light' ? 'dark' : tint });
+/** By day: what is plain in the colours it has at night, for a piece that stands on a picture. Glass reads the picture itself and stays. */
+export const asAtNight = (of: Theme): Theme => { const own = (finish: Finish) => (finish.kind === 'plain' ? turned(finish) : finish); return { primary: own(of.primary), secondary: own(of.secondary), controls: own(of.controls) }; };
+
 /** The colour of a tint, as one the glass and a picture can read. */
 export const colourOf = (tint: Tint) => { const colour = tints[tint]; return colour.startsWith('--') ? rootToken(colour) : colour; };
 /** A small picture of a tint, for a list to pick one from. */

@@ -313,6 +313,7 @@ export function createPlaybackEngine(options: {
     media.currentTime = current;
     revealControls();
     void report();
+    followSoon();
   }
   // How long a jump takes on this device until its picture moves, so that the next one goes that much further.
   let landingSeconds = 0, jumpedAt = -Infinity, stopTiming: (() => void) | undefined, holdTimer: ReturnType<typeof setTimeout> | undefined;
@@ -367,6 +368,24 @@ export function createPlaybackEngine(options: {
     const send = captureReport(event);
     return send ? (await send()).saved : false;
   }
+  /** What Coast says to a report: playing was turned off for them, an automation stopped it, or its part of the bandwidth changed and when to follow. */
+  type Answer = { disabled?: boolean; ended?: boolean; change?: 'now' | 'pause' };
+  // A stream that is to change waits until a pause or a skip is over for a moment, so that going on right away or skipping again isn't in its way.
+  let owed: string | undefined, following: ReturnType<typeof setTimeout> | undefined;
+  const stayed = new Set<string>();
+  function follow(id: string, change: Answer['change']) {
+    if (player.session?.id !== id) return;
+    owed = change && !stayed.has(id) ? id : undefined;
+    if (change === 'now' || player.paused) followSoon(change === 'now' ? 0 : undefined);
+  }
+  function followSoon(after = 1500) {
+    clearTimeout(following);
+    if (owed) following = setTimeout(() => {
+      if (!owed || owed !== player.session?.id) return;
+      owed = undefined;
+      void changeVideo({ quality: player.session.quality?.selection }, true);
+    }, after);
+  }
   function captureReport(event: string): (() => Promise<PlaybackSave>) | undefined {
     if (preview) return;
     const session = player.session;
@@ -392,18 +411,19 @@ export function createPlaybackEngine(options: {
       const saved = await reports(session.id, event, async () => {
         try {
           if (started && event !== 'start' && acknowledgedSessionId !== session.id) {
-            const acknowledgement=await request<{disabled?:boolean}>(`playback/${session.id}/progress`, {
+            const acknowledgement=await request<Answer>(`playback/${session.id}/progress`, {
               ...payload,
               event: 'start',
               paused: false,
             });
-            if(acknowledgement?.disabled){disabled=true;if(player.session?.id===session.id){pause(true);void close(true,true);}return false;}
+            if(acknowledgement?.disabled||acknowledgement?.ended){disabled=true;if(player.session?.id===session.id){pause(true);void close(true,true);}return false;}
             acknowledgedSessionId = session.id;
           }
-          const result=await request<{disabled?:boolean}>(`playback/${session.id}/progress`, payload);
-          if(result?.disabled){disabled=true;if(player.session?.id===session.id){pause(true);void close(true,true);}return false;}
+          const result=await request<Answer>(`playback/${session.id}/progress`, payload);
+          if(result?.disabled||result?.ended){disabled=true;if(player.session?.id===session.id){pause(true);void close(true,true);}return false;}
           if (player.session?.id === session.id) trackingNotice = '';
           if (event === 'start') acknowledgedSessionId = session.id;
+          follow(session.id, result?.change);
           return true;
         } catch (e) {
           if (player.session?.id === session.id) trackingNotice = 'Tracking could not be saved yet. Playback can continue; Coast will retry the next report.';
@@ -696,14 +716,15 @@ export function createPlaybackEngine(options: {
       error = message(e);
     }
   }
-  async function changeVideo(options: { quality?: PlaybackQuality; edition?: string }) {
+  /** `quiet` when nobody asked for it: it shows nothing, and one that fails goes on as it was and isn't tried again. */
+  async function changeVideo(options: { quality?: PlaybackQuality; edition?: string }, quiet = false) {
     const session = player.session;
     if (!session || sharedMode || partyRoom || audioMode || switchingVideo || player.loading || player.role !== 'playback') return;
     if (preview) { if (session.quality && options.quality) session.quality.selection = options.quality; return; }
     const feedback = feedbackForViewer();
     const resume = !player.paused;
     switchingVideo = { from: session.id };
-    revealControls();
+    if (!quiet) revealControls();
     video.pause();
     try {
       // Persist elapsed time/qualification before retiring this same-viewing source.
@@ -714,7 +735,8 @@ export function createPlaybackEngine(options: {
         sequence: session.sequence,
       });
     } catch (cause) {
-      if (player.session?.id === session.id) feedback.failure(message(cause));
+      if (quiet) stayed.add(session.id);
+      else if (player.session?.id === session.id) feedback.failure(message(cause));
     } finally {
       if (switchingVideo?.from === session.id && player.session?.id === session.id) {
         switchingVideo = undefined;

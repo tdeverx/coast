@@ -6,7 +6,7 @@ import { getDb, getSql } from '../db';
 import { enqueueInTransaction } from '#lib/sync/changes.server.js';
 import { featureChoicesSchema, getFeatureConfig, requireFeature } from '../features';
 import { decryptCredential, encryptCredential } from '../security/credentials';
-import { homeParts, homeProfileFeatures } from '#lib/features.js';
+import { homePartFeatures, homeParts, homePartsOf, homeProfileFeatures } from '#lib/features.js';
 import { emptyInviteDefaults, memberPreferencesSchema, memberTimeZoneSchema, type InviteDefaults } from '#lib/auth/invites.js';
 import { homeJellyfinConfigurationSchema, homeJellyfinInheritedFlags, homeJellyfinOptionalFlags, homeJellyfinPolicySchema, jellyfinSettingsSchema, syncPlayOptions, provisioningAccessWindows } from '#lib/auth/jellyfin-preset.js';
 import { applyJellyfinPreset, provisionHouseholdJellyfin, provisioningKeyAuthority, validatePresetLibraries } from '#lib/providers/jellyfin/provisioning.server.js';
@@ -271,9 +271,16 @@ async function writeManagedAccess(db:ReturnType<typeof getSql>,memberId:string,p
   const permissions = {...current.settings.featurePermissions,...access.permissions};
   const preferences = {...current.settings.features,...access.preferences};
   for (const key of managedKeys as (keyof typeof permissions)[]) if (permissions[key]===false) preferences[key]=false;
+  // Music and Reading go by their switch alone: what stands beside it about each kind follows it.
+  const parts = access.parts ?? current.parts ?? undefined, has = homePartsOf(parts), had = homePartsOf(current.parts);
+  for (const part of ['music','reading'] as const) {
+    const keys = homePartFeatures[part].filter(key => key !== 'reader');
+    if (has[part] && !had[part] && !keys.some(key => scope.features[key])) throw new AppError(403,'A selected feature is unavailable to the owner.');
+    for (const key of keys) { permissions[key] = has[part]; delete preferences[key]; }
+  }
   const suspended = access.suspended || current.admin_suspended && !asAdmin;
   await db`UPDATE home_profiles SET policy=${{jellyfin:access.jellyfin,jellyfinConfiguration:access.jellyfinConfiguration,jellyfinTimeZone:access.jellyfinTimeZone,
-      parts:access.parts ?? current.parts ?? undefined}}::jsonb,
+      parts}}::jsonb,
     admin_suspended=CASE WHEN ${asAdmin} THEN ${access.suspended} ELSE admin_suspended END WHERE id=${profileId}`;
   const preferenceKeys=Object.keys(memberPreferencesSchema.entries);
   await db`UPDATE users SET settings=(settings-${db.array(preferenceKeys,'TEXT')}::text[]) ||
@@ -342,10 +349,22 @@ export async function saveHomeProfile(actor: SessionUser | null, input: unknown,
   return result;
 }
 
+/** With Music or Reading on, a profile has every library of those its owner has on the server. A mixed one could hold more, so it stays out. */
+async function givenLibraries(source:Awaited<ReturnType<typeof getJellyfin>>,manager:Awaited<ReturnType<typeof provisioningKeyAuthority>>['adapter'],
+  parts:ManagedProfileAccess['parts'],features:Awaited<ReturnType<typeof homeAccessScope>>['features']) {
+  const has = homePartsOf(parts), kinds = new Set([
+    ...(has.music && features.newInterface && features.music ? ['music'] : []),...(has.reading && features.newInterface && (features.book || features.comic) ? ['books'] : []),
+  ]);
+  if (!kinds.size) return [];
+  const [folders,theirs] = await Promise.all([manager.virtualFolders(),source.adapter.visibleViews(source.connection.externalUserId!)]);
+  const seen = new Set(theirs.filter(({type})=>kinds.has(type)).map(({id})=>id));
+  return folders.flatMap(folder=>{const id=jellyfinItemKey(folder.ItemId);return kinds.has(folder.CollectionType?.toLowerCase() ?? '') && seen.has(id) ? [id] : [];});
+}
+
 /** What a managed profile may do in Jellyfin right now, within what its owner may do there. */
 async function householdAccess(ownerId:string,profileId:string) {
   const db = getSql();
-  const [profile] = await db<{member_id:string;libraries:string[];policy:Pick<ManagedProfileAccess,'jellyfin'|'jellyfinTimeZone'|'jellyfinConfiguration'>;
+  const [profile] = await db<{member_id:string;libraries:string[];policy:Pick<ManagedProfileAccess,'jellyfin'|'jellyfinTimeZone'|'jellyfinConfiguration'|'parts'>;
     state:string|null;authority_instance_id:string|null;disabled:boolean;hide_unrated:boolean}[]>`
     SELECT h.member_id,h.libraries,h.policy,p.state,p.authority_instance_id,u.disabled,h.hide_unrated
     FROM home_profiles h JOIN users u ON u.id=h.member_id AND u.password_hash IS NULL
@@ -370,10 +389,12 @@ async function householdAccess(ownerId:string,profileId:string) {
   const parent = proof.Policy;
   const desired = profile.policy.jellyfin;
   const configuration = profile.policy.jellyfinConfiguration;
+  const scope = await homeAccessScope(ownerId);
   const folderIds = new Set(grants.map(([,id])=>id));
   for (const key of ['GroupedFolders','OrderedViews','LatestItemsExcludes','MyMediaExcludes'] as const)
     if (configuration?.[key]?.some(id=>!folderIds.has(id.replaceAll('-','').toLowerCase())))
       throw new AppError(403,'Jellyfin display preferences can only reference libraries granted to this profile.');
+  const given = await givenLibraries(source,authority.adapter,profile.policy.parts,scope.features);
   const scopedFlags = {
     ...Object.fromEntries(Object.keys(homeJellyfinInheritedFlags).map(key=>[
       key,parent[key]===true && desired[key as keyof typeof homeJellyfinInheritedFlags]!==false,
@@ -394,7 +415,6 @@ async function householdAccess(ownerId:string,profileId:string) {
     const value = Math.min(owner, (desired[key] ?? 0)>0 ? desired[key]! : Infinity);
     return Number.isFinite(value) ? value : unlimited;
   };
-  const scope = await homeAccessScope(ownerId);
   function parentalLimit(key:'MaxParentalRating'|'MaxParentalSubRating') {
     const ownerLimit = typeof parent[key]==='number' ? parent[key] : Infinity;
     const limit = Math.min(ownerLimit,desired[key] ?? Infinity);
@@ -414,7 +434,7 @@ async function householdAccess(ownerId:string,profileId:string) {
     typeof parent.RemoteClientBitrateLimit==='number' && parent.RemoteClientBitrateLimit>0 ? parent.RemoteClientBitrateLimit : Infinity);
   const ownerSchedule = checked(jellyfinSettingsSchema.entries.AccessSchedules,provisioningAccessWindows(parent.AccessSchedules)) ?? [];
   // Jellyfin accepts a union of windows. Preserve the parent's server-side window and intersect in Coast.
-  const defaults:InviteDefaults = {...emptyInviteDefaults,account:'managed',folders:grants.map(([,folder])=>folder),
+  const defaults:InviteDefaults = {...emptyInviteDefaults,account:'managed',folders:[...new Set([...grants.map(([,folder])=>folder),...given])],
     access:{libraryOnly:true},jellyfinTimeZone:profile.policy.jellyfinTimeZone,jellyfinConfiguration:configuration,
     jellyfin:{...desired,...scopedFlags,AllowedTags:tags,BlockedTags:[...new Set([...ownerBlocked,...desired.BlockedTags??[]])],
       EnableAllFolders:false,EnableMediaPlayback:scope.features.playback && parent.EnableMediaPlayback!==false,
@@ -520,7 +540,7 @@ export async function chooseHomeProfile(context: HomeSession, currentToken: stri
   }
   const result = await getSql().begin(async tx => {
     await requireFeature(context.ownerId,'homeProfiles',tx);
-    const [session] = await tx`SELECT id,expires_at,home_owner_verified,home_picker AND home_fresh AS fresh FROM sessions WHERE id=${context.sessionId}
+    const [session] = await tx`SELECT id,expires_at,home_owner_verified,home_picker AND home_fresh AS fresh,proved_at IS NOT NULL AS proved FROM sessions WHERE id=${context.sessionId}
       AND user_id=${context.ownerId} AND token_hash=${currentHash} AND expires_at>now() FOR UPDATE`;
     if (!session) return { error: new AppError(401,'Sign in again to choose a profile.') };
     const [selected] = requested === primaryProfile ? [{id:null,member_id:context.ownerId}]
@@ -548,7 +568,7 @@ export async function chooseHomeProfile(context: HomeSession, currentToken: stri
     if (saved) await tx`UPDATE profile_pins SET failures=0,retry_at=null WHERE user_id=${userId} AND failures>0`;
     const target = selected.id;
     // Only the password, or having just signed in, shows who someone is. A PIN opens the profile, and nothing that asks for more.
-    const shown = requested === primaryProfile && (ownerPassword || !!session.fresh);
+    const shown = requested === primaryProfile && (ownerPassword || !!session.fresh && session.proved);
     await tx`UPDATE sessions SET home_picker=false,home_profile_id=${target},token_hash=${tokenHash},home_link_hash=null,home_fresh=false,
       home_owner_verified=${target === null},admin_locked=${!shown},proved_at=CASE WHEN ${shown} THEN proved_at END,
       previous_token_hash=null,previous_valid_until=null,last_seen_at=now() WHERE id=${session.id}`;

@@ -1,6 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { getFeatureConfig } from '#lib/server/features.js';
 import { homeData } from '#lib/server/queries/home.js';
+import { libraryArrives } from '#lib/server/queries/library-arrives.js';
 import type { PageServerLoad } from './$types';
 
 /** While nothing is featured, this many titles from the library stand on top, others on each visit. */
@@ -16,5 +17,5 @@ export const load = (async ({ locals, depends, url }) => {
   depends('coast:hero');
   const { heroes } = await homeData(locals.user!.id, config, RANDOM);
   // Whether someone chose them, or they are a few from the library.
-  return { friends: false, heroes, featured: heroes.some(({ id }) => config.featuredHeroIds.includes(id)), screen: config.features.screen };
+  return { friends: false, heroes, featured: heroes.some(({ id }) => config.featuredHeroIds.includes(id)), screen: config.features.screen, arrives: heroes.length || !config.features.screen || config.homeOwnerId ? undefined : await libraryArrives(locals.user!) };
 }) satisfies PageServerLoad;

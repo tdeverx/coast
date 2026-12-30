@@ -164,6 +164,7 @@ A piece only ever says `clear` or `glass`. Those are the primary and the seconda
 | `glass` | The liquid glass, with `amount` percent of its colour in it | A canvas for each piece, drawn again with everything that moves behind it |
 | `plain` | Its colour let through, `opacity` in percent, with what is behind it blurred by the browser, `blur` in px. At 0 px there is no blur, at 0% no body | No canvas |
 
+- `Themed` with `pictured` is for what stands on a picture with no `Shade` under it, like the badges of a `Card`: by day what is plain has the dark body and light words it has at night. Glass stays as it is.
 - `Themed` gives what is in it another `Theme` than the rest of the page, for a small picture of one. `Themes` is the grid to pick from, made of such pictures.
 - The colour is `tint`, one of those in `tokens/tints.ts`. `swatchOf` draws a small picture of one for a list.
 - `border`, `gradient` and `shadow` are the line of light round the edge with the thin dark one outside it, the light that runs in from there, and the shadow. Each is in percent of what the glass has by itself, and a plain body has the same ones, drawn by the page (`drawnLight` in `tokens/materials.ts`).
@@ -172,6 +173,14 @@ A piece only ever says `clear` or `glass`. Those are the primary and the seconda
 - `onGlassStop` says each time glass stops why it did, how long it had been there, and how much the page held on the graphics card. It comes back by itself. For a log.
 - The engine rests a second after the last thing it drew has gone. A progressive blur is drawn by it too, so it only rests where there is none in sight.
 - The browser does not blur through something that is masked, filtered or see-through itself. So what fades as a whole lets each part in it fade by itself while a plain body in it blurs: `partly` in `materials/liquid-glass/plain.ts` for what comes and goes, `runOut` in `materials/run-out.ts` for what scrolls away in a `Fade`. A new piece that holds others never puts a mask, a filter or an opacity on all of them for longer than a movement.
+
+### Dark and light
+
+`scheme.now` is `'dark'`, how the kit starts, or `'light'`. The app keeps what someone chose and says when their device goes from one to the other. It swaps the values of the colours in `tokens.css`, not their names, and the glass and what is plain take the light that goes with it, so no piece asks which it is.
+
+- What has the whole screen, a `FullPlayer` or a `Stage`, is dark for as long as it is open, with all that stands over it. A new one calls `scheme.film()` while it is open.
+- By day the words on glass stay dark, whatever is behind them, and a plain body has a thin line all the way round, since on a white page its shadow alone doesn't show where it ends.
+- A dark picture shows through white more than a light one through black. So by day a shade is thicker, and `words` on a `Shade` says that words stand on it over a picture.
 
 `Surface` is one piece of glass. `Group` lets neighbours flow together, `connected` on a surface makes it one with its neighbour or lets it pull away, `interactive` turns the touch on or off.
 

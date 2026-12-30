@@ -271,7 +271,7 @@
 <!-- A press anywhere else closes it, but not one in a menu that one of its buttons opened. Escape first leaves the reactions. -->
 <svelte:window onpointerdown={(event) => { if (grown && event.target instanceof Node && !home?.contains(event.target) && !(event.target instanceof Element && event.target.closest('[role=menu]'))) grown = false; if ((open || about) && event.target instanceof Node && !root?.contains(event.target)) close(); }} onkeydowncapture={step} onkeydown={shortcut} />
 
-<div class="chat" class:held class:aided={!!aid.what} data-at={place} inert={!there} bind:this={root} {@attach follow('--above', () => Math.max(above, keyboard), 'refocus')} {@attach follow('--aside', () => Number(aside && place !== 'left' && !screen.narrow), 'push', '')} {@attach follow('--railed', () => Number(side.rail && !side.over && place === 'right'), 'push', '')} {@attach focus(() => there)}>
+<div class="chat" class:held class:aided={!!aid.what} data-at={place} inert={!there} bind:this={root} {@attach follow('--above', () => Math.max(above, keyboard), 'refocus')} {@attach follow('--aside', () => Number(aside && place !== 'left' && !screen.narrow), 'push', '')} {@attach follow('--railed', () => Number(side.rail && !side.over), 'push', '')} {@attach focus(() => there)}>
   <div class="room" {@attach feed.reach}><div></div></div>
   <div class="scroll" class:open bind:this={feed.scroller} onscroll={feed.scrolls}><div class="sight"><Fade edge="top" late stands={feed.room.last} blurs={runsOutBlurred() && feed.tall}><div class="stand"><Group down>
     <div class="all" {@attach share('--sunk', () => away, 'push')}>
@@ -329,14 +329,16 @@
     --ends: var(--size-control);
     position: absolute;
     bottom: 0;
-    --under: max(calc(var(--space-edge) + var(--above)), env(safe-area-inset-bottom));
+    --under: calc(var(--space-edge) + var(--above));
     width: calc(var(--broad) + 2 * var(--space-edge));
     height: min(100%, calc(var(--tall) + var(--height-row) + var(--more) + var(--under)));
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
   }
-  .held { --broad: min(var(--width-wide), var(--width-page) - var(--aside) * var(--width-side)); --ends: calc(2 * var(--size-control) + var(--space-tight)); }
+  /* It never lies over the side or a `Rail`. In the middle it leaves as much on the left, so it stays the middle. */
+  .held { --broad: min(var(--width-wide), var(--width-page) - var(--aside) * var(--width-side) - var(--railed) * var(--ways) * (var(--space-edge) + var(--size-control))); --ways: 1; --ends: calc(2 * var(--size-control) + var(--space-tight)); }
+  .held[data-at='middle'] { --ways: 2; } /* by hand: how many sides it leaves that on */
   /* Room for what stands beside the pill, on both sides so the middle stays the middle. */
   .aided { width: min(100vw, var(--broad) + var(--size-panel)); }
   /* As far from what is in the side as from the edge. */

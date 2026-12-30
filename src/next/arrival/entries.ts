@@ -3,7 +3,7 @@ import type { ComponentProps } from 'svelte';
 import type { Cell, Field } from 'coastal';
 import { ticketCode } from '#lib/auth/invites.js';
 
-export type StepId = 'how' | 'door' | 'address' | 'password' | 'code' | 'second' | 'recovery' | 'link' | 'invite' | 'you' | 'safe' | 'choose' | 'picture' | 'pack' | 'titles' | 'library' | 'email' | 'ready' | 'claim' | 'claimed' | 'bringing' | 'waits';
+export type StepId = 'how' | 'door' | 'address' | 'password' | 'code' | 'second' | 'recovery' | 'link' | 'invite' | 'you' | 'safe' | 'choose' | 'picture' | 'pack' | 'titles' | 'library' | 'email' | 'ready' | 'claim' | 'claimed' | 'bringing' | 'waits' | 'scan';
 export type Key = 'username' | 'to' | 'password' | 'again' | 'recovery' | 'invite' | 'nickname' | 'tmdb' | 'address' | 'jellykey' | 'theirs' | 'theirpass' | 'host' | 'from' | 'hostname' | 'hostpass' | 'pin';
 export type Entry = { key: Key; label: string; icon: ComponentProps<typeof Cell>['icon'] } & Pick<ComponentProps<typeof Field>, 'kind' | 'autocomplete' | 'placeholder' | 'length'> & { /** It may stay empty, and says so for as long as it is. */ optional?: true };
 

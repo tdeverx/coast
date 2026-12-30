@@ -5,9 +5,9 @@
 import * as v from 'valibot';
 import { adminAreas, adminLevels, levelOf, mayChange, mayMakeAdmin, type AdminArea, type AdminAreas } from '#lib/auth/admin-areas.js';
 import { emptyInviteDefaults, inviteDefaultsSchema, inviteDraftSchema, uuid, type CoastAccess, type InviteDefaults } from '#lib/auth/invites.js';
-import { coastOnly, differences, featureRights, laid, rightOf, sameValue, type GroupFeature, type RightValue, type Sheet } from '#lib/auth/rights.js';
+import { coastOnly, differences, featureRights, laid, serverRights, rightOf, sameValue, type GroupFeature, type RightValue, type ServerFeature, type Sheet } from '#lib/auth/rights.js';
 import { changeConfig } from '#lib/application/configuration.server.js';
-import type { FeaturePermissions } from '#lib/features.js';
+import { everyoneGets, everyoneSettings, type FeaturePermissions } from '#lib/features.js';
 import { classifyFailure, logDiagnostic } from '../diagnostics';
 import { getConfig, invalidateFeatureSubject } from '../config';
 import { getSql } from '../db';
@@ -140,7 +140,7 @@ export async function people(actor: SessionUser | null) {
   }
   return {
     you: { id: admin.id, owner: !!admin.owner || everyone.some(({ id, owner }) => owner && id === admin.id) },
-    areas: config.adminAreas, adminFeatures: config.adminFeatures, makes: config.adminsMakeAdmins,
+    areas: config.adminAreas, adminFeatures: config.adminFeatures, makes: config.adminsMakeAdmins, gets: everyoneGets(config),
     may: { change: levelOf(admin, config.adminAreas, 'people') === 'change', makeAdmins: mayMakeAdmin(admin, config.adminAreas, config.adminsMakeAdmins) },
     everyone: everyone.map((one) => ({ ...one, mayChange: one.id !== admin.id && mayChange(admin, config.adminAreas, one) })),
     groups, asks,
@@ -352,9 +352,11 @@ export async function askAccess(actor: SessionUser | null, raw: unknown) {
   const input = v.parse(v.strictObject({ right: v.string(), value: rightValue, why: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(300)), '') }), raw);
   if (!rightOf(input.right)) throw new AppError(400, 'Coast does not know this right.');
   if (user.role !== 'user') throw new AppError(409, 'An admin gets everything already.');
+  if (input.right === 'bitrate' && input.value !== null && !(typeof input.value === 'number' && input.value >= 1 && input.value <= 1000)) throw new AppError(400, 'Choose from 1 to 1000 Mbps, or no limit.');
   const db = getSql();
   const [asked] = await db<{ id: string }[]>`insert into access_asks(user_id, "right", value, why) values(${user.id}, ${input.right}, ${json(input.value)}::jsonb, ${input.why})
     on conflict (user_id, "right") where settled_at is null do update set value = excluded.value, why = excluded.why, created_at = now() returning id`;
+  if (input.right === 'bitrate') await tellOfBitrate(user, input.value as number | null, input.why);
   // An automation may answer it. It never holds up the asking.
   void import('../automations/engine.server').then(({ fire }) => fire('access', { person: user.id, ask: asked.id, right: input.right, what: input.why }, `${asked.id}:${Date.now()}`)).catch(() => {});
   return { ok: true };
@@ -364,6 +366,33 @@ export async function ownAsks(actor: SessionUser | null) {
   const user = requireUser(actor);
   return getSql()<{ id: string; right: string; value: RightValue; why: string; createdAt: Date; settledAt: Date | null; granted: boolean | null }[]>`
     select id, "right", value, why, created_at as "createdAt", settled_at as "settledAt", granted from access_asks where user_id = ${user.id} order by created_at desc, id limit 30`;
+}
+/** What someone plays in at most, when that is a limit they can ask to have lifted: the one Coast keeps in the Jellyfin account it made for them.
+ * One set for their streams in Coast alone holds whatever is said to this, so then there is nothing to ask here. */
+export async function ownBitrate(actor: SessionUser | null): Promise<{ limit: number; until: Date | null; asked: number | null | undefined } | null> {
+  const user = requireUser(actor), db = getSql();
+  if (user.role !== 'user') return null;
+  const [target] = await targets(db, { ids: [user.id] }), limit = target?.managed ? (rightOf('bitrate')!.read(sheetNow(target)) as number | null) : null;
+  if (limit === null) return null;
+  const [mine] = await db<{ stream: number | null }[]>`select (settings->>'personalBitrateMbps')::float8 as stream from users where id = ${user.id}`;
+  if (mine?.stream != null && mine.stream <= limit) return null;
+  const [[own], [ask]] = await Promise.all([
+    db<{ until: Date | null }[]>`select until from access_exceptions where user_id = ${user.id} and "right" = 'bitrate'`,
+    db<{ value: number | null }[]>`select value from access_asks where user_id = ${user.id} and "right" = 'bitrate' and settled_at is null`,
+  ]);
+  return { limit, until: own?.until ?? null, asked: ask ? ask.value : undefined };
+}
+const bitrateNote = (userId: string) => `access-request:${userId}:bitrate`;
+/** `Up to 40 Mbps`. */
+const upTo = (value: RightValue) => (value === null ? 'Without a limit' : `Up to ${value} Mbps`);
+async function lookAfterPeople(db: Sql) {
+  const { adminAreas } = await getConfig(), admins = await db<{ id: string; owner: boolean }[]>`select id, owner from users where role = 'admin' and not disabled and coalesce(membership_expires_at > now(), true)`;
+  return admins.filter((one) => levelOf({ role: 'admin', owner: one.owner }, adminAreas, 'people') === 'change').map(({ id }) => id);
+}
+async function tellOfBitrate(user: SessionUser, value: number | null, why: string) {
+  const name = user.settings.profile?.displayName || user.username;
+  await notifyMany((await lookAfterPeople(getSql())).map((userId) => ({ userId, kind: 'access-request', level: 'persistent' as const, sourceKey: bitrateNote(user.id),
+    title: `${name} asks for a higher quality`, body: [upTo(value), why && `“${why}”`].filter(Boolean).join('. '), data: { destination: '/backstage/people' } })));
 }
 const accessNote = (userId: string) => `access-request:${userId}`;
 const nameIn = (db: Sql, alias: string) => db`coalesce(nullif(${db(alias)}.settings#>>'{profile,displayName}', ''), ${db(alias)}.username)`;
@@ -380,8 +409,7 @@ async function tellAdmins(memberId: string) {
   const db = getSql(), [about] = await db<{ name: string; owner: string }[]>`select ${nameIn(db, 'm')} as name, ${nameIn(db, 'o')} as owner
     from home_profiles h join users m on m.id = h.member_id join users o on o.id = h.owner_id where h.member_id = ${memberId}`;
   if (!about) return;
-  const { adminAreas } = await getConfig(), admins = await db<{ id: string; owner: boolean }[]>`select id, owner from users where role = 'admin' and not disabled and coalesce(membership_expires_at > now(), true)`;
-  await notifyMany(admins.filter((one) => levelOf({ role: 'admin', owner: one.owner }, adminAreas, 'people') === 'change').map(({ id }) => ({ userId: id, kind: 'access-request', level: 'persistent' as const, sourceKey: accessNote(memberId),
+  await notifyMany((await lookAfterPeople(db)).map((userId) => ({ userId, kind: 'access-request', level: 'persistent' as const, sourceKey: accessNote(memberId),
     title: `${about.owner} asks for library access`, body: `For ${about.name}, who gets their own account.`, data: { destination: '/backstage/people' } })));
 }
 /**
@@ -440,6 +468,11 @@ export async function settleAsk(actor: SessionUser | null, id: string, raw: unkn
     }
     await db`update access_asks set settled_at = now(), settled_by = ${admin.id}, granted = ${input.grant} where id = ${id} and settled_at is null`;
   }
+  if (ask.right === 'bitrate') {
+    await db`delete from notifications where source_key = ${bitrateNote(ask.userId)}`;
+    await notify({ userId: ask.userId, kind: 'access-answer', sourceKey: `access-answer:${id}`, title: input.grant ? 'You can play in a higher quality' : 'Your quality stays as it is for now',
+      body: !input.grant ? 'You can ask again whenever you like.' : `${upTo(value)}${input.until ? ', for a while. Then it goes back by itself.' : '.'}`, data: { destination: '/settings/playback' } });
+  }
   if (ask.right === 'libraries') {
     await db`delete from notifications where source_key = ${accessNote(ask.userId)}`;
     // Whoever looks after the home asked, so they hear it.
@@ -447,6 +480,20 @@ export async function settleAsk(actor: SessionUser | null, id: string, raw: unkn
       body: !input.grant ? 'Everything else in Coast is theirs to use.' : home.waits ? 'It starts with their own account.' : 'It shows up as soon as Jellyfin has opened it.', data: { destination: '/settings/account?view=profile' } });
   }
   return { ok: true };
+}
+
+const everyonePatch = v.partial(v.strictObject(Object.fromEntries(serverRights.map(({ id }) => [id, v.boolean()])) as Record<ServerFeature, v.BooleanSchema<undefined>>));
+/** What everyone on the server gets, unless their group or they themselves have another answer. */
+export async function saveEveryone(actor: SessionUser | null, raw: unknown) {
+  const admin = await requireArea(actor, 'people', 'change'), features = v.parse(everyonePatch, raw);
+  const next = await changeConfig(admin, async (previous, db) => {
+    // The owner may have closed People, or the account, since the request was let in.
+    const [still] = await db<{ role: 'admin' | 'user'; owner: boolean }[]>`select role, owner from users where id = ${admin.id} and not disabled for update`;
+    if (still?.role !== 'admin' || levelOf(still, previous.adminAreas, 'people') !== 'change') throw new AppError(403, 'Only the owner changes this part of Coast.', 'coast_owner_required');
+    await audit(db, 'server.features', admin.id, null, { features });
+    return everyoneSettings(features);
+  });
+  return { gets: everyoneGets(next) };
 }
 
 const areasPatch = v.strictObject({

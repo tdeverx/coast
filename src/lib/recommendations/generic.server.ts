@@ -35,7 +35,7 @@ async function discoveryScope(userId: string | null, url: URL, signal?: AbortSig
     throw new AppError(404, 'This discovery medium is unavailable.', 'feature_disabled');
   const kinds = kindsByMedium[category].filter(kind => (kind!=='book' && kind!=='comic') || categoryEnabled(config,kind));
   // A managed profile only hears of what its home allows, in what is counted too.
-  return { category, seed, kinds, config, limit: category === 'screen' ? await homeLimit(userId, sql`item.id`) : undefined };
+  return { category, seed, kinds, config, limit: await homeLimit(userId, sql`item.id`) };
 }
 
 // Discovery ranks catalogue metadata. Account connections only establish
@@ -64,10 +64,10 @@ export async function catalogueTopics(userId: string, options: {
 } = {}) {
   const config = await getFeatureConfig(userId);
   if (config.libraryOnly && !config.homeParts?.discover) return [];
-  const categories = options.category ? [options.category] : mediumSchema.options;
+  const categories = (options.category ? [options.category] : mediumSchema.options).filter(category => !config.libraryOnly || category === 'screen');
   const lists = await Promise.all(categories.filter(category => categoryEnabled(config, category)).map(async category => {
     const kinds = kindsByMedium[category].filter(kind => kind !== 'comic' && kind !== 'book' || categoryEnabled(config, kind));
-    const limit = category === 'screen' ? await homeLimit(userId, sql`item.id`) : undefined;
+    const limit = await homeLimit(userId, sql`item.id`);
     const rows = await getDb().execute<{id:string}>(sql`
       select id from (${catalogue(category, userId, limit, false)}) eligible
       where kind in (${sql.join(kinds.map(kind => sql`${kind}`), sql`,`)})`);

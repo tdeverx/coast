@@ -2,10 +2,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto, replaceState } from '$app/navigation';
-  import { Button, Dialog, Edge, Frame, Hero, Page, Pill, Sky, Stage, Swap, softer, theme } from 'coastal';
+  import Viewport from '../Viewport.svelte';
+  import { Button, Dialog, Edge, Frame, Hero, Page, Pill, Sky, Stage, Swap, softer } from 'coastal';
   import type { Arriving } from '#lib/server/auth/arrival.server.js';
   import { softerOf } from '../pictures';
-  import { onDevice } from '../settings/themes.svelte';
+  import { onDevice, wearThemes } from '../settings/themes.svelte';
   import Face from '../switching/Face.svelte';
   import { handOver } from '../switching/handoff';
   import { Arrival } from './arrival.svelte';
@@ -13,7 +14,7 @@
   let { data }: { data: { door: Arriving } } = $props();
 
   softer.of = softerOf;
-  Object.assign(theme, onDevice().theme);
+  wearThemes(onDevice());
   // svelte-ignore state_referenced_locally (what the way in starts with is what the page came with)
   const arrival = new Arrival(data.door, {
     at: (path) => replaceState(path, {}),
@@ -57,4 +58,5 @@
   {#snippet beside(connected)}<Button bare icon={corner.icon} label={corner.label} {connected} onclick={corner.onclick} />{/snippet}
 </Pill>{/snippet}
 
+<Viewport />
 {#if arrival.missing}<Frame {content} />{:else}<Frame {content} {stage} {blur} hub={side} {pill} />{/if}

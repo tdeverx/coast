@@ -1,9 +1,8 @@
 // Everything someone sets for themselves, by the tab and the group it stands in. What is not a value, like a password, is on the page itself.
 import { collectionCategories, collectionRules } from '../../src/lib/collection/preferences';
 import { effectOptions, presetOptions, presets, themeGroups, type PresetId } from '../../src/lib/seasonal/catalog';
-import { extras, plain as plainFinish, tinting, tints, wording } from '../../coastal/plain';
+import { tints, wording } from '../../coastal/plain';
 import { behinds } from '../materials/said';
-import { slots } from '../../src/next/settings/slots';
 import { choices, languages, number, one, onOff, several, slider, type Choice, type Setting, type Tab } from './kinds';
 
 const own = true, near = true;
@@ -17,16 +16,6 @@ const effects = (from: readonly { id: string; label: string; group?: string }[])
 const part = (field: string, label: string, icon: Setting['icon'], from: keyof typeof effectOptions, start?: string) => one(`mix-${field}`, label, icon, effects(effectOptions[from]), { keeps: `seasonalEffects.mix.${field}`, start, needs: 'mix' });
 
 const named = (names: readonly string[]) => choices(Object.fromEntries(names.map((name) => [name, name[0]!.toUpperCase() + name.slice(1)])));
-
-/** One of the materials. */
-const finish = ({ id, label, glass, starts }: (typeof slots)[number]) => [
-  one(id, `${label} material`, 'layers', choices({ glass: `${glass} glass`, plain: 'Plain' }), { keeps: `materials.${id}.kind`, also: 'liquid glass theme look performance slow transparency' }),
-  one(`${id}-tint`, `${label} tint`, 'sparkle', named(Object.keys(tints)), { start: starts.tint, keeps: `materials.${id}.tint`, also: 'glass material colour' }),
-  slider(`${id}-amount`, `${label} glass tint`, 'sparkle', tinting.start, { keeps: `materials.${id}.amount`, tells: true, also: 'glass material colour strength' }),
-  slider(`${id}-blur`, `${label} material blur`, 'eye', plainFinish.blur.start, { keeps: `materials.${id}.blur`, max: plainFinish.blur.most, also: 'glass blur amount' }),
-  slider(`${id}-opacity`, `${label} plain tint`, 'sparkle', starts.opacity, { keeps: `materials.${id}.opacity`, tells: true, also: 'glass transparency see through' }),
-  ...(['border', 'gradient', 'shadow'] as const).map((part) => slider(`${id}-${part}`, `${label} material ${part}`, 'layers', extras.start, { keeps: `materials.${id}.${part}`, max: extras.most, tells: true, also: 'glass edge light sheen outline' })),
-];
 
 export const yours: Tab[] = [
   { id: 'account', label: 'Account', icon: 'user', groups: [
@@ -101,7 +90,7 @@ export const yours: Tab[] = [
     // New: Coast has no such preference yet. Simple and None are for a slow device: one strength under a fade, or only the dark on that curve.
     { id: 'blur', name: 'Blur', settings: [one('progressive', 'Progressive blur', 'layers', choices({ auto: 'Automatic', on: 'On', off: 'Simple', none: 'None' }), { keeps: 'progressiveBlur', start: 'none', line: 'Automatic fades on a phone', also: 'performance slow potato glass fade speed device' })] },
     // New: Coast has no such preferences yet. They are set on the page itself, with everything made of them in sight: `materials/`.
-    { id: 'material', name: 'Material', settings: slots.flatMap(finish) },
+    { id: 'material', name: 'Material', settings: [] },
     // New: Coast has no such preferences yet. They are apart from the theme: how large they are is about someone's eyes and screen.
     { id: 'said', name: 'Subtitles', settings: [
       slider('said-size', 'Subtitle size', 'subtitles', wording.start, { keeps: 'subtitleLook.size', max: wording.most, tells: true, own, also: 'captions text larger bigger' }),

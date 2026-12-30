@@ -7,7 +7,7 @@
 import { blockOf } from '#lib/automations/blocks.js';
 import { hooked, runs as canRun } from '#lib/automations/hooked.js';
 import type { Automation } from '#lib/automations/ready.js';
-import { share, type Watching } from '#lib/automations/share.js';
+import { looks, sharers } from '#lib/automations/share.js';
 import { askedBefore, find, flat, type Step } from '#lib/automations/steps.js';
 import { serviceTasks } from '#lib/providers/tasks.js';
 import { displayLabel } from '#lib/ui/labels.js';
@@ -20,6 +20,9 @@ import { notifyMany, type NotificationInput } from '../notifications';
 import { AppError } from '../security/errors';
 import type { SessionUser } from '../auth';
 import { automations, paused } from './store.server';
+import { checks, isDay, playableBy, watchesNow } from './checks.server';
+import { happened, moments } from './moments.server';
+import { lookAtPace, slowAll, type Speed } from './pace.server';
 import { runTask, watching } from './tasks.server';
 
 type Sql = ReturnType<typeof getSql>;
@@ -64,7 +67,7 @@ const nameOf = async (c: Walk, id: string | undefined, table: 'users' | 'media')
   if (!id) return table === 'users' ? 'someone' : 'a title';
   if (!c.names.has(id)) {
     const [row] = table === 'users' ? await c.db<{ name: string }[]>`select coalesce(nullif(settings#>>'{profile,displayName}', ''), username) as name from users where id = ${id}`
-      : await c.db<{ name: string }[]>`select title as name from media where id = ${id}`;
+      : await c.db<{ name: string }[]>`select coalesce((select w.title || ' · S' || e.season_number || ' E' || e.episode_number from episodes e join media w on w.id = e.show_id where e.media_id = media.id), title) as name from media where id = ${id}`;
     c.names.set(id, row?.name ?? (table === 'users' ? 'someone' : 'a title'));
   }
   return c.names.get(id)!;
@@ -161,9 +164,16 @@ async function quotaStep(c: Walk, step: Step): Promise<Out> {
   c.said.push(`${await who(c)} went from ${countsWords(from)} to ${countsWords(to)}`);
 }
 
+/** Whoever it is about, or the owner when it is about nobody. */
+const subjectOf = async (c: Walk) => c.run.about.person ?? (await ownerOf(c)).id;
+/** The checks that only look something up. */
+const lookups = Object.fromEntries(Object.entries(checks).map(([id, check]) => [id, async (c: Walk, step: Step): Promise<Out> =>
+  ({ way: await check({ db: c.db, now: c.now, about: c.run.about, person: await subjectOf(c), owner: (await ownerOf(c)).id }, step.set) ? 'yes' : 'no' })]));
+
 /** What each block does when a run reaches it. `again` says the run was put down here before. What isn't here Coast can't do yet. */
 const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>> = {
   // Checks
+  ...lookups,
   quota: async (c, step) => {
     const { quota, units = 1 } = c.run.about;
     return { way: quota === undefined || quota === null || quota >= Math.max(units, +step.set.least) ? 'yes' : 'no' };
@@ -210,7 +220,29 @@ const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>
     return ahead ? { wait: new Date(c.now.getTime() + 10 * minute), held: 'quota' } : undefined;
   },
 
+  'until-day': async (c, step) => {
+    if (isDay([`${step.set.day}`], c.now)) return;
+    const next = new Date(c.now.getFullYear(), c.now.getMonth(), c.now.getDate() + 1);
+    while (!isDay([`${step.set.day}`], next)) next.setDate(next.getDate() + 1);
+    return { wait: next, held: 'wait' };
+  },
+  'until-there': async (c) => {
+    const title = c.run.about.title!;
+    if (await playableBy(c.db, await subjectOf(c), title)) return;
+    return (await c.db`select 1 from works where id = ${title}`).length ? { wait: new Date(c.now.getTime() + 10 * minute), held: 'wait' } : { end: 'The title is gone' };
+  },
+  'until-done': async (c) => (await watchesNow(c.db, c.run.about.person!, c.now) ? { wait: new Date(c.now.getTime() + minute), held: 'wait' } : undefined),
+  'until-back': async (c, step) => {
+    const [seen] = await c.db`select 1 from users u where u.id = ${c.run.about.person!} and greatest((select active_at from user_presence where user_id = u.id), (select seen_at from visits where user_id = u.id)) > ${since(c, step)}`;
+    return seen ? undefined : { wait: new Date(c.now.getTime() + 5 * minute), held: 'wait' };
+  },
+
   // Questions
+  question: async (c, step, again) => {
+    const ends = new Date(since(c, step).getTime() + +step.set.days * day), { person, title } = c.run.about;
+    if (!again) await tell(c, step, [person!], 'automation-ask', `${step.set.words}`.trim() || 'Yes or no?', title ? await what(c) : undefined, true);
+    return c.now >= ends ? { way: 'no-answer' } : { ask: ends };
+  },
   keep: async (c, step, again) => {
     const { person, title } = c.run.about, asked = since(c, step), name = await what(c);
     // Someone else in the middle of it gets as long again from when they last watched.
@@ -259,9 +291,10 @@ const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>
   note: async (c, step) => {
     const to = step.set.who === 'admins' ? await admins(c.db) : step.set.who === 'me' ? [(await ownerOf(c)).id] : step.set.who === 'everyone' ? await everyone(c.db)
       : step.set.who === 'friends' ? await friendsOf(c.db, (await ownerOf(c)).id) : c.run.about.person ? [c.run.about.person] : [];
-    const said = `${step.set.words}`.trim(), { title, stopped } = c.run.about;
-    const about = c.run.about.what ?? (c.auto.steps[0].block === 'audience' ? `${await who(c)} ${stopped ? 'stopped watching' : 'started'} ${await what(c)}` : undefined);
-    await tell(c, step, to, 'automation', said || about || (title ? `${await what(c)} is ready` : c.auto.name), said && title ? await what(c) : said && about ? about : undefined);
+    if (!to.length && step.set.who === 'whoever-it-is-about') { c.said.push('This is about nobody, so nobody was told'); return; }
+    const said = `${step.set.words}`.trim(), { title, stopped, person } = c.run.about, tells = happened[c.auto.steps[0].block];
+    const about = c.run.about.what ?? tells?.(to.length === 1 && to[0] === person, await who(c), await what(c)) ?? (c.auto.steps[0].block === 'audience' ? `${await who(c)} ${stopped ? 'stopped watching' : 'started'} ${await what(c)}` : undefined);
+    await tell(c, step, to, 'automation', said || about || (title ? `${await what(c)} is ready` : c.auto.name), said && title && c.auto.steps[0].block !== 'quiet' ? await what(c) : said && about ? about : undefined);
     c.said.push(step.set.who === 'admins' ? 'Told the admins' : step.set.who === 'me' ? 'Told the owner' : step.set.who === 'everyone' || step.set.who === 'friends' ? `Told ${to.length === 1 ? 'one person' : `${to.length} people`}` : `Told ${await who(c)}`);
   },
   set: async (c, step) => {
@@ -284,7 +317,38 @@ const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>
     else await setException(owner, person!, { right: 'bitrate', value, until });
     c.said.push(`${value} Mbps for ${await who(c)}, for ${step.set.days} days`);
   },
-  job: async (c, step) => { const { queued } = await runTask(await ownerOf(c), `${step.set.which}`); c.said.push(queued ? 'Started the task' : 'The task was running already'); },
+  job: async (c, step) => { const { queued } = await runTask(await ownerOf(c), `${step.set.which}`, step.set.speed as Speed); c.said.push(queued ? 'Started the task' : 'The task was running already'); },
+  slow: async (c, step) => {
+    await slowAll(step.set.to as 'slow' | 'a-stop', +step.set.for, c.auto.id, c.db, c.now);
+    c.said.push(`${step.set.to === 'a-stop' ? 'Stopped' : 'Slowed'} all tasks until nobody watches, at most for ${many(+step.set.for, 'hour', 'hours')}`);
+  },
+  extend: async (c, step) => {
+    const { manageAccount } = await import('../auth/account-management.server'), person = c.run.about.person!, kept = (c.run.about.since ??= {}), name = `${step.id}.to`;
+    const [row] = await c.db<{ ends: Date | null }[]>`select membership_expires_at as ends from users where id = ${person}`;
+    if (!row?.ends) { c.said.push(`${await who(c)}’s membership has no end`); return; }
+    // The day is written down first, so that going on after a restart doesn't add it twice.
+    if (!kept[name]) { kept[name] = new Date(Math.max(row.ends.getTime(), c.now.getTime()) + +step.set.days * day).toISOString(); await save(c.db, c.run); }
+    await manageAccount(await ownerOf(c), person, { action: 'membership', expiresAt: kept[name] });
+    c.said.push(`${many(+step.set.days, 'day', 'days')} more for ${await who(c)}`);
+  },
+  'sign-out': async (c) => {
+    const { manageAccount } = await import('../auth/account-management.server');
+    await manageAccount(await ownerOf(c), c.run.about.person!, { action: 'revoke-sessions' });
+    c.said.push(`Signed ${await who(c)} out everywhere`);
+  },
+  mark: async (c, step) => {
+    const { track } = await import('#lib/core/tracking/service.server.js'), as = `${step.set.as}`, mediaId = c.run.about.title!;
+    await track(await subjectOf(c), { mediaId, acknowledged: true, ...(as === 'favourite' ? { action: 'favourite', value: true } : { action: ({ watched: 'watch', 'not-watched': 'unwatch', paused: 'pause' } as const)[as] ?? 'drop' }) });
+    c.said.push(`Marked ${await what(c)} as ${blockOf('mark').options!.flatMap((one) => (one.kind === 'choice' ? one.options : [])).find(({ value }) => value === as)!.label.toLowerCase()}`);
+  },
+  // Only what Coast runs by itself. What someone did by hand is theirs to try again.
+  again: async (c) => {
+    const { retryAction } = await import('../queue/task-controls.server'), owner = await ownerOf(c);
+    const failed = await c.db<{ id: string }[]>`select id from outbox_actions where state = 'failed' and payload ? '_jobPurpose' and kind <> 'benchmark.run' and updated_at > ${new Date(c.now.getTime() - day)} order by updated_at desc limit 20`;
+    let going = 0;
+    for (const { id } of failed) going += await retryAction(owner, id).then(() => 1, () => 0);
+    c.said.push(going ? `Tries ${many(going, 'task', 'tasks')} again` : 'Nothing to try again');
+  },
   // It stays for so many days, and then goes back to the question it came from.
   save: async (c, step) => {
     const { request, title } = c.run.about, kept = since(c, step), until = new Date(kept.getTime() + +step.set.days * day), back = askedBefore(c.auto.steps, step);
@@ -293,6 +357,15 @@ const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>
     if (request && !(await c.db`select 1 from media_requests where id = ${request} and state = 'available'`).length) return { end: 'It isn’t there any more' };
     if ((await c.db`select 1 from tracking_state where media_id = ${title!} and last_watched_at > ${kept} limit 1`).length) return { end: 'Somebody watched it' };
     return { back };
+  },
+  // One that asks first only looks: a yes to one stream is no yes to all that come after it.
+  share: async (c, step) => { c.said.push(await divided(c, step, c.auto.how !== 'does')); },
+  stop: async (c, step) => {
+    const { endPlayback } = await import('#lib/playback/service.server.js'), { person, session } = c.run.about;
+    const ended = await endPlayback(person!, { viewing: session, by: c.auto.id });
+    if (!ended) { c.said.push(`${await who(c)} wasn’t watching any more`); return; }
+    await tell(c, step, [person!], 'automation', 'Your stream was stopped', 'It goes on from where you were when you play it again.');
+    c.said.push(`Stopped ${await who(c)}’s stream`);
   },
   'round-up': async (c, step) => {
     const of = step.set.of as string[];
@@ -327,23 +400,40 @@ async function would(c: Walk, step: Step): Promise<string> {
   if (block === 'bitrate') return `Would have given ${person} ${set.to} Mbps for ${set.days} days`;
   if (block === 'save') return `Would have kept ${await what(c)} for ${person}`;
   if (block === 'remove') return `Would have removed ${await what(c)}`;
-  if (block === 'share') return (await shared(c, step)) ?? 'Nobody was watching';
+  if (block === 'share') return divided(c, step, true);
+  if (block === 'slow') return `Would have ${set.to === 'a-stop' ? 'stopped' : 'slowed'} all tasks`;
+  if (block === 'stop') return `Would have stopped ${person}’s stream`;
   if (blockOf(block).as === 'Ask') return `Would have asked ${block === 'admin' ? 'an admin' : person}`;
   return `Would have: ${lower(blockOf(block).label)}`;
 }
-/** What sharing the bandwidth would give whoever just started, among everyone watching now. */
-async function shared(c: Walk, step: Step): Promise<string | undefined> {
-  const rows = await c.db<{ id: string; person: string; wants: number; standing: Level | null }[]>`
-    select p.id, p.user_id as person, coalesce(a.bitrate, p.max_bitrate, 20000000)::float8 / 1000000 as wants, coalesce(s.by_hand, s.level) as standing
-    from playback_sessions p left join availability a on a.provider_item_id = p.provider_item_id and a.source_id = p.source_id and a.user_id = p.user_id
-    left join account_standing s on s.user_id = p.user_id
-    where p.state = 'active' and p.updated_at > now() - interval '2 minutes' and p.media_type = 'video' order by p.created_at limit 50`;
-  const all: Watching[] = rows.map(({ id, wants, standing }) => ({ id, wants, standing: standing ?? 'good' }));
-  const gets = share(all, { cap: +step.set.cap, most: +step.set.most, least: +step.set.least, split: `${step.set.split}`, full: `${step.set.full}` });
-  const mine = rows.find(({ person }) => person === c.run.about.person) ?? rows.at(-1);
-  if (!mine) return undefined;
-  const mbps = gets.get(mine.id)!, name = await nameOf(c, mine.person, 'users');
-  return `${rows.length} watching: would have ${mbps ? `given ${name} ${mbps < 10 ? Math.round(mbps * 10) / 10 : Math.round(mbps)} Mbps` : `made ${name} wait`}`;
+/** Who gets how much, in words, for "Try out" and for what it did. */
+async function divided(c: Walk, step: Step, tries: boolean): Promise<string> {
+  if (!sharers(c.auto.steps).some(({ id }) => id === step.id)) return 'Left out: nobody just started or stopped';
+  const { divide, spread } = await import('./bandwidth.server'), all = (tries ? await divide(c.auto, c.db, c.now) : await spread(c.db, c.now)) ?? [];
+  const parts = all.filter(({ gets }) => gets !== null), words = (bits: number) => `${Math.round(bits / 100_000) / 10} Mbps`;
+  if (!all.length) return tries ? 'Nobody was watching' : 'Nobody is watching';
+  if (!parts.length) return `${all.length} watching, nobody to share with`;
+  const said = await Promise.all(parts.slice(0, 3).map(async ({ person, gets }) => `${await nameOf(c, person, 'users')} ${words(gets!)}`));
+  return `${all.length} watching: ${tries ? 'would have given ' : ''}${said.join(', ')}${parts.length > 3 ? ` and ${parts.length - 3} more` : ''}`;
+}
+
+/** The automation that shares the bandwidth, when one is on and does it by itself. The first one counts. */
+export const sharing = async (db: Sql = getSql()) => (await setOff(db, 'audience')).find((one) => one.how === 'does' && sharers(one.steps).length);
+/** The step that shares the bandwidth with this person, when what they watch leads to it. */
+export async function sharesWith(auto: Automation, about: About, db: Sql, now: Date): Promise<Step | undefined> {
+  if (!await meant(db, auto, { ...about, stopped: auto.steps[0].set.when === 'they-stop' })) return undefined;
+  const c: Walk = { db, now, auto, run: { automationId: auto.id, key: '', state: 'going', about, atStep: null, wakeAt: null, title: '', line: '', ways: [] }, tries: true, said: [], names: new Map() };
+  const reach = async (list: Step[]): Promise<Step | undefined> => {
+    for (const step of list) {
+      if (step.block === 'share') return step;
+      if (looks.has(step.block)) {
+        const out = await does[step.block](c, step, false);
+        return reach(step.ways?.find(({ id }) => out && 'way' in out && id === out.way)?.steps ?? []);
+      }
+      if (blockOf(step.block).as !== 'Then') return undefined;
+    }
+  };
+  return reach(auto.steps.slice(1));
 }
 
 /** Lets a held request go to Seerr, once and for all that hold it. The job that sends it is the one Coast has always used. */
@@ -600,26 +690,43 @@ const weekOf = (step: Step, now: Date) => { const back = new Date(now); back.set
 /** On its day, and later that week when it was missed. One that never ran waits for its day, unless it only tries: then it says right away what it would do. */
 const isDue = async (db: Sql, auto: Automation, now: Date) => auto.how === 'try' || weekOf(auto.steps[0], now) === dayOf(now) || (await db`select 1 from automation_runs where automation_id = ${auto.id} and starts_with(key, ${`${auto.id}:day:`}) limit 1`).length > 0;
 const looked = new Map<string, string>();
+/** What each automation started with in the last round, so that it isn't looked up again in every one. */
+const seen = new Map<string, Set<string>>();
 type Began = { session: string; person: string; title: string };
 let watched = new Set<string>(), left = new Set<string>();
 /** What starts by itself: by the clock, once a day for each person, for requests nobody watched, for memberships that end, and for what failed. */
 async function timed(db: Sql, now: Date) {
   const all = (await automations(db)).filter((one) => one.on && canRun(one.steps));
+  const still = new Set<string>();
+  for (const one of all) if (!await paused(one, db)) still.add(one.id);
+  await lookAtPace((id) => still.has(id), db, now).catch(() => {});
+  // Everyone's part follows who watches, and goes away with the automation that gave it.
+  await import('./bandwidth.server').then(({ spread }) => spread(db, now)).catch((cause) => { void logDiagnostic('warn', 'job.failed', { stage: 'automation', failure: classifyFailure(cause) }); });
   // Who began to watch since the last round. Read here and not when playback starts, so that starting a film costs nothing more.
   if (all.some((one) => one.steps[0]?.block === 'audience')) {
-    const live = await db<Began[]>`select coalesce(viewing_id, id) as session, user_id as person, media_id as title from playback_sessions where state = 'active' and updated_at > ${new Date(now.getTime() - 2 * minute)} limit 200`;
+    const live = await db<Began[]>`select coalesce(viewing_id, id) as session, user_id as person, media_id as title from playback_sessions where state = 'active' and share_id is null and updated_at > ${new Date(now.getTime() - 2 * minute)} limit 200`;
     for (const one of live) if (!watched.has(one.session)) await fire('audience', one, one.session, { db, now, quiet: true }).catch(() => {});
     watched = new Set(live.map(({ session }) => session));
     // Who stopped: it ended, or nothing was heard from it for five minutes. A pause isn't a stop, and neither is going on with something else, like the next episode.
     const ended = await db<(Began & { at: Date })[]>`select coalesce(p.viewing_id, p.id) as session, p.user_id as person, p.media_id as title, p.updated_at as at from playback_sessions p
-      where p.updated_at > ${new Date(now.getTime() - 15 * minute)} and p.played_seconds > 0 and (p.state = 'stopped' and p.updated_at <= ${new Date(now.getTime() - minute / 2)} or p.state = 'active' and p.updated_at <= ${new Date(now.getTime() - 5 * minute)})
-      and not exists (select 1 from playback_sessions o where o.user_id = p.user_id and o.share_viewer_id is not distinct from p.share_viewer_id and o.id <> p.id
+      where p.updated_at > ${new Date(now.getTime() - 15 * minute)} and p.share_id is null and p.played_seconds > 0 and (p.state = 'stopped' and p.updated_at <= ${new Date(now.getTime() - minute / 2)} or p.state = 'active' and p.updated_at <= ${new Date(now.getTime() - 5 * minute)})
+      and not exists (select 1 from playback_sessions o where o.user_id = p.user_id and o.share_id is null and o.id <> p.id
         and (o.created_at > p.created_at and (o.updated_at > p.updated_at or o.viewing_id = coalesce(p.viewing_id, p.id)) or o.state <> 'stopped' and o.updated_at > ${new Date(now.getTime() - 2 * minute)})) order by p.updated_at limit 200`;
     for (const { at, ...one } of ended) if (!left.has(`${one.session}:${at.getTime()}`)) await fire('audience', { ...one, stopped: true }, `${one.session}:stop:${at.getTime()}`, { db, now, quiet: true }).catch(() => {});
     left = new Set(ended.map(({ session, at }) => `${session}:${at.getTime()}`));
   }
   for (const auto of all) {
     const start = auto.steps[0], trigger = start?.block, daily = trigger === 'person' || trigger === 'weekly' || trigger === 'quiet' || trigger === 'member', mark = trigger === 'weekly' ? weekOf(start, now) : dayOf(now);
+    const look = trigger && Object.hasOwn(moments, trigger) ? moments[trigger] : undefined;
+    if (look) {
+      if (await paused(auto, db)) continue;
+      try {
+        const found = await look(db, now, start.set, { id: (await ownerOf({ db })).id, automation: auto.id }), before = seen.get(auto.id);
+        for (const { key, ...about } of found) if (!before?.has(key)) await fire(trigger!, about, key, { db, now, only: auto.id });
+        seen.set(auto.id, new Set(found.map(({ key }) => key)));
+      } catch (cause) { void logDiagnostic('warn', 'job.failed', { stage: 'automation', failure: classifyFailure(cause) }); }
+      continue;
+    }
     if (!trigger || !['every', 'time', 'person', 'weekly', 'quiet', 'member', 'fails'].includes(trigger)) continue;
     if (daily && looked.get(auto.id) === mark) continue;
     if (await paused(auto, db)) continue;

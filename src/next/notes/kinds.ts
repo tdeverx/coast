@@ -304,13 +304,14 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     case 'home-invitation': return told(plain(entry, 'home'), subjectId ? { waits: true, answers: entry.destination ? [{ text: 'Look', icon: 'home', does: { go: entry.destination } }] : undefined } : {});
     // The owner of a home asks for someone in it who gets an account of their own. What they get is chosen among what people ask for.
     case 'access-request': return told(plain(entry, 'key'), { side: 'backstage', waits: true, answers: [{ text: 'Look', icon: 'key', does: { go: '/backstage/people' } }] });
-    case 'access-answer': return told(plain(entry, 'library'));
+    case 'access-answer': return told(plain(entry, entry.destination === '/settings/playback' ? 'hd' : 'library'));
     // Something that failed once, kept by the classic interface. It was said when it happened.
     case 'action-feedback': return told(plain(entry, 'warning'), { out: true });
     // What an automation says. About the server it is for whoever runs it. A question of one keeps its answers until it is answered.
     case 'automation': return told(plain(entry, 'sparkle'), { side: entry.automation?.server && can.runs ? 'backstage' : 'activity', ...(entry.automation && { kin: 'automation', by: entry.automation.id }) });
     case 'automation-keep': return told(plain(entry, 'eyeOff'), { answers: asks(entry, [['Keep it', 'keep-it', 'It stays'], ['Let it go', 'let-it-go', 'Thanks for saying']]) });
     case 'automation-still': return told(plain(entry, 'eye'), { passes: true, answers: asks(entry, [['Still here', 'accept', 'Enjoy']]) });
+    case 'automation-ask': return told(plain(entry, 'sparkle'), { answers: asks(entry, [['Yes', 'yes', 'Answered'], ['No', 'no', 'Answered']]) });
     case 'automation-admin': return told(plain(entry, 'shield'), { answers: asks(entry, [['Approve', 'accept', 'Approved'], ['Decline', 'decline', 'Declined']]) });
     default: return told(plain(entry));
   }

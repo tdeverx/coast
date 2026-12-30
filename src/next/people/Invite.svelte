@@ -19,7 +19,7 @@
   } = $props();
   // Another invite is another page, so this one stays about the one it was opened for.
   const one = untrack(() => new One(id)), { invite: read, joined } = one, invite = $derived(read.data);
-  $effect(() => untrack(() => void one.load()));
+  $effect(() => untrack(() => { void one.load(); return one.joined.watch(); }));
 
   let links: string[] = $state.raw([]), next = $state('');
   const renew = async () => { try { const made = await one.renew(); next = made.id; links = [made.link]; } catch (cause) { told.failed('The new link', cause); } };

@@ -29,6 +29,8 @@ const joiningSchema = v.pipe(v.object({
   ...registrationFields, password: v.optional(registrationFields.password), passwordConfirmation: v.optional(registrationFields.passwordConfirmation),
   code: v.optional(v.pipe(v.string(), v.trim()), ''), addInviter: v.optional(v.union([v.literal('on'), v.pipe(v.literal(true), v.transform(() => 'on' as const))])), passkey: v.optional(madeAnswer),
 }), v.forward(v.check((data) => data.password === data.passwordConfirmation, 'Passwords must match.'), ['passwordConfirmation']));
+/** An invite without a Jellyfin account says that this person needs none, whatever the server asks of everyone else. */
+const withoutJellyfin = (required: string) => (required === 'trakt' ? 'trakt' : 'none');
 const badInvite = 'This invite code has expired, was used, or is invalid.';
 
 /**
@@ -60,7 +62,7 @@ export async function registerAccount(input: unknown, client: string, inviteOnly
       ${access}::jsonb,${group},now()+${defaults?.membershipDays ?? null}::integer*interval '1 day')
       returning id,username,email,role,settings,access_defaults`;
     await sql`insert into user_onboarding(user_id,required_provider)
-      values(${row.id},${invite?.provision_generation ? 'jellyfin' : current.registrationProvider})`;
+      values(${row.id},${invite?.provision_generation ? 'jellyfin' : defaults?.account === 'coast' ? withoutJellyfin(current.registrationProvider) : current.registrationProvider})`;
     if (invite?.provision_generation) {
       if (!invite?.provision_connection_id&&!invite?.provision_instance_id) throw new AppError(409,'This invitation’s Jellyfin authority is unavailable.');
       await sql`insert into onboarding_provisioning(user_id,connection_id,authority_instance_id,account_generation,folders)

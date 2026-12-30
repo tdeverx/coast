@@ -3,6 +3,7 @@
   A movie, a book, a record or a game: each has its own menu behind it, and nobody sees a difference.
 -->
 <script lang="ts">
+  import { innerWidth } from 'svelte/reactivity/window';
   import { page } from '$app/state';
   import { Button, Cell, Rating, screen } from 'coastal';
   import type { Catalogue } from '../card/menu/catalogue.svelte';
@@ -18,12 +19,16 @@
   const can = $derived(canOf(page.data)), { main = [], more = [], title, person, stars, part, back, links = [] } = $derived(acts), facts = $derived({ ...(acts.facts ?? title?.facts), match });
   /** Beside the stars, or a moment to play from, a narrow screen has no room for these. They are behind the More button too. */
   const keeps = $derived(!(screen.narrow && (stars || acts.tight)));
-  /** One more that stands beside the first on a phone leaves no room for a friend, who is behind the More button too. */
-  const sends = $derived(keeps && !(screen.narrow && more.length));
+  /** by hand: on the smallest phones the word of the first button would run into the next. Beside the stars it is its icon alone. */
+  const small = $derived((innerWidth.current ?? Infinity) < 340);
+  /** It is not here, and there is no server to ask for it. */
+  const tracks = $derived(!main.length && !!title?.away && !can.request);
+  /** One more that stands beside the first on a phone, or a first one with a long name, leaves no room for a friend, who is behind the More button too. Neither does the smallest phone. */
+  const sends = $derived(keeps && !small && !(screen.narrow && (more.length || tracks)));
   const run = async (task: ReturnType<Catalogue['save']>) => { const done = await task; if (!done.ok && done.why) told.failed(title!.name, new Error(done.why)); return done.ok; };
 </script>
 
-{#snippet first(all: Act[])}{#each all as { bare, ...one } (one.icon)}<Button material="clear" {...one} bare={bare && screen.narrow} />{/each}{/snippet}
+{#snippet first(all: Act[])}{#each all as { bare, ...one } (one.icon)}<Button material="clear" {...one} bare={(bare && screen.narrow) || (small && !!stars)} />{/each}{/snippet}
 {#snippet beside()}{#each more as { bare: _, ...one } (one.icon)}<Button bare material="none" {...one} />{/each}{/snippet}
 <!-- In a list of its own, so it still knows what it was while it goes: pressing it takes it away. -->
 {#snippet returns()}{#each back ? [back] : [] as { bare: _, ...one } (one.label)}<Button bare material="none" {...one} />{/each}{/snippet}
@@ -32,14 +37,19 @@
 {#if title?.item}
   {#key title.id}
     <TitleMenu {title} now={facts} {can} ahead={title.away && can.request}>
-      {#snippet children(menu, behind, request, it, send)}
+      {#snippet children(menu, behind, request, it, send, logs)}
         {#if main.length}{@render first(main)}
         {:else if facts.comes && it && can.keep}<Button material="clear" icon="bell" label="Tell me" pressed={it.active.watchlist} whenOn={{ icon: 'check', label: 'You will hear' }} disabled={it.working} onclick={() => it.keep('watchlist')} />
-        {:else if behind.request && title.away}<Button material="clear" icon="download" label={facts.request === 'asked' ? 'Requested' : facts.request === 'coming' ? 'On its way' : 'Request'} onclick={isAsked(facts.request) ? () => asking.see(title.item!) : request ?? (() => asking.open(title.id))} />{/if}
+        {:else if behind.request && title.away}<Button material="clear" icon="download" label={facts.request === 'asked' ? 'Requested' : facts.request === 'coming' ? 'On its way' : 'Request'} onclick={isAsked(facts.request) ? () => asking.see(title.item!) : request ?? (() => asking.open(title.id))} />
+        {:else if tracks && it && logs}
+          <!-- Nobody to ask for it: what is left is saying they have seen it. -->
+          {#if it.group}<Button material="clear" icon="check" label="Mark as watched" disabled={it.working} menu={logs} />
+          {:else}<Button material="clear" icon="check" label="Mark as watched" pressed={it.active.watched} whenOn={{ icon: 'checkCircle', label: 'Watched' }} disabled={it.working} onclick={() => (it.active.watched ? it.unwatched() : it.watched('now'))} />{/if}
+        {/if}
         {#if it && stars && can.rate}<Rating label="Your stars" value={facts.rating ?? 0} disabled={it.working} onchange={(rating) => it.rate(rating || null)} />{/if}
         {@render beside()}
         {#if it && keeps}
-          {#if part && can.all}<Button bare material="none" icon="check" label="Mark as watched" pressed={it.active.watched} whenOn={{ icon: 'checkCircle', label: 'Watched' }} disabled={it.working || !!facts.comes} onclick={() => (it.active.watched ? it.unwatched() : it.watched('now'))} />
+          {#if part && can.all && !tracks}<Button bare material="none" icon="check" label="Mark as watched" pressed={it.active.watched} whenOn={{ icon: 'checkCircle', label: 'Watched' }} disabled={it.working || !!facts.comes} onclick={() => (it.active.watched ? it.unwatched() : it.watched('now'))} />
           {:else if can.keep}<Button bare material="none" icon="bookmark" label="Keep for later" pressed={it.active.watchlist} whenOn={{ label: 'Kept for later' }} disabled={it.working} onclick={() => it.keep('watchlist')} />{/if}
         {/if}
         {#if keeps && can.suggest}<Taste what={title} />{/if}

@@ -4,6 +4,7 @@ import { digitsSchema } from '#lib/auth/sign-in.js';
 import { visitorOf } from '#lib/server/auth/visitor.server.js';
 import { addPasskey, askNewPasskey, askProofByPasskey, passkeyPlace, proveByPasskey } from '#lib/server/auth/passkeys.server.js';
 import * as own from '#lib/server/auth/security.server.js';
+import { letScan, lookScan, refuseScan } from '#lib/server/auth/scan.server.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { readJsonBody } from '#lib/server/security/request-body.js';
 
@@ -33,6 +34,9 @@ export async function handleSecurity(event: RequestEvent, path: string[]): Promi
     case 'codes': return view(await own.freshCodes(asker));
     case 'passkeys': return Response.json(await askNewPasskey(asker, url));
     case 'passkeys/answer': await addPasskey(asker, url, body, visitorOf(event)); return view();
+    case 'scan': return Response.json(await lookScan(asker, body));
+    case 'scan/yes': await letScan(asker, body); return view();
+    case 'scan/no': await refuseScan(asker, body); return Response.json({ ok: true });
     case 'devices/others': await own.signOutOthers(asker); return view();
   }
   if (at === 'passkeys' && !more) { await own.renamePasskey(asker, id, body); return view(); }

@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { plain } from '../tokens/materials';
 import { drawn, lifted } from './materials';
 import { apart, inkFor, leastInk, over, READS, type Colour } from './readable';
-import { theme, untouched } from './theme';
+import { asAtNight, theme, untouched } from './theme';
 
 afterEach(() => { theme.primary = untouched; theme.secondary = untouched; theme.controls = untouched; });
 
@@ -48,8 +48,13 @@ test('words on a colour take the ink that can be read on it, or none is sure', (
   expect(inkFor(ink, dark, dark, 75)).toBe('light');
   expect(inkFor(ink, dark, ink, 75)).toBe('dark');
   expect(inkFor(ink, dark, pink, 100)).toBe('dark');
-  expect(inkFor(ink, dark, ink, 15)).toBeUndefined();
+  // Too thin to be sure of either: words go against the colour itself, and stay as they are where they do already.
+  expect(inkFor(ink, dark, ink, 15)).toBe('dark');
   expect(inkFor(ink, dark, dark, 0)).toBeUndefined();
+});
+test('on a picture what is plain has its night colours by day, and glass stays', () => {
+  const flat = { ...untouched, kind: 'plain' as const, opacity: 10 };
+  expect(asAtNight({ primary: flat, secondary: { ...flat, tint: 'blue' }, controls: untouched })).toEqual({ primary: { ...flat, tint: 'light' }, secondary: { ...flat, tint: 'blue' }, controls: untouched });
 });
 test('a progressive blur is neither of them', () => {
   const before = drawn('blur');

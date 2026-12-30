@@ -171,9 +171,11 @@ export async function newSession(user: SessionUser, visitor?: Visitor, method: S
   const expiresAt = new Date(Date.now() + sessionLifetimeDays * 86_400_000);
   const made = await getSql().begin(async (sql) => {
     const device = visitor && await keepDevice(sql, user.id, visitor, deviceHash!);
+    // Who they are was shown on another device. In this one nobody did yet, so it can't change how they get in, and Backstage asks first.
+    const shown = method !== 'scan';
     const strange = !!device?.fresh && !device.first && method !== 'invite';
-    const [row] = await sql<{ id: string }[]>`INSERT INTO sessions (user_id, token_hash, expires_at, last_seen_at, device_id, method, address, strange_at, proved_at, proved_by)
-      VALUES (${user.id}, ${tokenHash}, ${expiresAt}, NOW(), ${device?.id ?? null}, ${visitor ? method : null}, ${visitor?.address ?? null}, ${strange ? new Date() : null}, NOW(), ${user.id}) RETURNING id`;
+    const [row] = await sql<{ id: string }[]>`INSERT INTO sessions (user_id, token_hash, expires_at, last_seen_at, device_id, method, address, strange_at, proved_at, proved_by, admin_locked)
+      VALUES (${user.id}, ${tokenHash}, ${expiresAt}, NOW(), ${device?.id ?? null}, ${visitor ? method : null}, ${visitor?.address ?? null}, ${strange ? new Date() : null}, ${shown ? new Date() : null}, ${shown ? user.id : null}, ${!shown}) RETURNING id`;
     return { sessionId: row.id, strange };
   });
   if (made.strange) await (await import('./security.server')).tellOfSignIn(user, made.sessionId, visitor!);
@@ -277,7 +279,7 @@ type SessionSnapshot = Pick<SessionUser, 'username' | 'email' | 'role' | 'settin
 export const opensFromHome = (sql: SQL, member: string) => sql`(${sql(member)}.role='user' OR NOT ${sql(member)}.owner AND ${sql(member)}.password_hash IS NOT NULL
   AND EXISTS(SELECT 1 FROM profile_pins k WHERE k.user_id=${sql(member)}.id))`;
 
-async function readSessionSnapshot(sql: SQL, tokenHash: string) {
+async function readSessionSnapshot(sql: SQL, by: string | { id: string }) {
   const [session] = await sql<SessionSnapshot[]>`SELECT s.id, s.user_id, s.token_hash, s.expires_at,
     s.last_seen_at, s.device_id, s.home_picker, s.home_profile_id, s.home_owner_verified, s.admin_locked,
     u.username, u.email, u.role, u.owner, u.settings, u.access_defaults,
@@ -292,9 +294,14 @@ async function readSessionSnapshot(sql: SQL, tokenHash: string) {
     LEFT JOIN users member ON member.id=p.member_id AND ${opensFromHome(sql,'member')} AND NOT member.disabled
       AND coalesce(member.membership_expires_at>now(),true)
       AND (member.password_hash IS NOT NULL OR NOT p.admin_suspended AND coast_managed_schedule_open(p.policy))
-    WHERE s.expires_at > NOW() AND (s.token_hash = ${tokenHash}
-      OR (s.previous_token_hash = ${tokenHash} AND s.previous_valid_until > NOW()))`;
+    WHERE s.expires_at > NOW() AND ${typeof by === 'string' ? sql`(s.token_hash = ${by}
+      OR (s.previous_token_hash = ${by} AND s.previous_valid_until > NOW()))` : sql`s.id = ${by.id}`}`;
   return session;
+}
+/** Who a sign-in is open for right now, for what Coast sends there by itself. Nobody while they still choose who watches. */
+export async function whoIsIn(sessionId: string): Promise<SessionUser | null> {
+  const identity = sessionIdentity(await readSessionSnapshot(getSql(), { id: sessionId }));
+  return identity && !identity.home?.choosing ? identity.user : null;
 }
 
 function sessionIdentity(session: SessionSnapshot | undefined): AuthenticatedSession | null {
@@ -319,15 +326,16 @@ function sessionIdentity(session: SessionSnapshot | undefined): AuthenticatedSes
   } };
 }
 
+/** `renews`: whether this counts as using Coast, which keeps someone signed in for longer. */
 export async function authenticateSession(
-  token: string | undefined
+  token: string | undefined, renews = true
 ): Promise<AuthenticatedSession | null> {
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const tokenHash = await hashToken(token);
   // Ordinary requests read a fresh authentication snapshot without locking the session.
   const current = await readSessionSnapshot(getSql(), tokenHash);
   const identity = sessionIdentity(current);
-  if (!identity || current.home_picker || current.token_hash !== tokenHash ||
+  if (!identity || !renews || current.home_picker || current.token_hash !== tokenHash ||
     Date.now() - new Date(current.last_seen_at).getTime() <= 60 * 60_000) return identity;
   const { sessionLifetimeDays } = await getConfig();
   const nextToken = randomToken(), nextHash = await hashToken(nextToken);

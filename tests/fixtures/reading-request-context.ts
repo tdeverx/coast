@@ -5,6 +5,7 @@ import {users,readingWorks,readingSessions,providerConnections,providerInstances
 import * as providerFetch from '../../src/lib/server/security/provider-fetch';
 import * as configModule from '../../src/lib/server/config';
 import * as featuresModule from '../../src/lib/server/features';
+import * as managedModule from '../../src/lib/server/auth/managed-library.server';
 import * as experimentalModule from '../../src/lib/server/experimental';
 import {AppError} from '../../src/lib/server/security/errors';
 
@@ -15,7 +16,7 @@ const source={id:connectionId,userId,instanceId,status:'connected',externalUserI
 const instance={id:instanceId,provider:'jellyfin',enabled:true,baseUrl:'https://reading-context.invalid',serverIdentity:'controlled-server',credentials:null as string|null,settings:{approved:true,managementKeyGeneration:undefined as string|undefined}};
 const book={Id:externalId,Type:'Book' as const,Name:'Controlled file',Path:'/controlled/file.cbr',Etag:'v1',DateModified:'2026-01-01',Size:4,ProviderIds:{}};
 const session:{id:string;userId:string;workId:string;connectionId:string|null;externalId:string|null;accountGeneration:string;format:'cbr';edition:string}={id:sessionId,userId,workId,connectionId,externalId,accountGeneration:generation,format:'cbr',edition:''};
-const state={hasSession:true,enabledUser:true,hasWork:true,connected:true,enabledInstance:true,featureEnabled:true,metadataAllowed:true,wrongItem:false,version:'v1',downloadStatus:206,headStatus:0,probe:false,malformedSize:false,downloadAllowed:true,playbackAllowed:true,disabledReader:false,wrongPolicyUser:false,wrongPolicyServer:false};
+const state={hasSession:true,enabledUser:true,hasWork:true,connected:true,enabledInstance:true,featureEnabled:true,metadataAllowed:true,wrongItem:false,version:'v1',downloadStatus:206,headStatus:0,probe:false,malformedSize:false,downloadAllowed:true,playbackAllowed:true,disabledReader:false,wrongPolicyUser:false,wrongPolicyServer:false,managed:false,managedSession:true};
 let policies=0,releasedLeases=0;
 let downloadToken='controlled-token';
 let selects:Record<string,number>={},decryptions=0,metadata=0,downloads=0,cancelledBodies=0,featureChecks=0;
@@ -38,7 +39,8 @@ const db={select(){return {from(table:unknown){return {
 mock.module('../../src/lib/reading/cache.server',()=>({readingCache:async()=>({release:async()=>{releasedLeases++;}}),readingLease:(user:string,id:string)=>`${user}:${id}`}));
 mock.module('../../src/lib/server/db',()=>({getDb:()=>db,getSql:()=>{throw Error('Unexpected raw database access');}}));
 mock.module('../../src/lib/server/config',()=>({...configModule,getConfig:async()=>({serverAllowlist:[],allowedProviderPorts:[443]})}));
-mock.module('../../src/lib/server/features',()=>({...featuresModule,lockFeaturePolicyInTransaction:async()=>{},requireFeature:async()=>{featureChecks++;if(!state.featureEnabled)throw new AppError(403,'This feature is disabled.');return {};},requireFeatureInTransaction:async()=>{throw Error('File read attempted a transaction feature check');}}));
+mock.module('../../src/lib/server/features',()=>({...featuresModule,getFeatureConfig:async()=>({homeOwnerId:state.managed?'controlled-owner':null}),lockFeaturePolicyInTransaction:async()=>{},requireFeature:async()=>{featureChecks++;if(!state.featureEnabled)throw new AppError(403,'This feature is disabled.');return {};},requireFeatureInTransaction:async()=>{throw Error('File read attempted a transaction feature check');}}));
+mock.module('../../src/lib/server/auth/managed-library.server',()=>({...managedModule,requireManagedReadingSession:async()=>{if(!state.managedSession)throw new AppError(404,'This reading session is no longer available.');}}));
 mock.module('../../src/lib/server/experimental',()=>({...experimentalModule,requireEnabledCategory(){}}));
 mock.module('../../src/lib/server/security/credentials',()=>({decryptCredential:async(value:string)=>{
  decryptions++;
@@ -148,4 +150,14 @@ for(const flag of ['playbackAllowed','metadataAllowed','disabledReader'] as cons
 }
 reset();const raw=await streamReading(userId,sessionId,request());await raw.body?.cancel();
 expect(downloads).toBe(1);cases.push({name:'raw_file_keeps_reader_token',...metrics()});
+// A managed profile without downloads gets its file with the server's key, and only while its home lets it read this one.
+state.managed=true;downloadToken='fixture-server-key';
+try{
+ reset();const given=await streamReading(userId,sessionId,new Request('https://coast-reading-context.invalid/file'));await given.body?.cancel();
+ expect(downloads).toBe(1);cases.push({name:'managed_profile_reads_by_server_key',...metrics()});
+ for(const flag of ['managedSession','playbackAllowed'] as const){
+  reset();state[flag]=false;
+  try{await expect(streamReading(userId,sessionId,request())).rejects.toMatchObject({status:flag==='managedSession'?404:403});expect(decryptions).toBe(1);expect(downloads).toBe(0);cases.push({name:`managed_profile_${flag}_withdrawn`,...metrics()});}finally{state[flag]=true;}
+ }
+}finally{state.managed=false;downloadToken='controlled-token';}
 console.log(JSON.stringify({boundary:'Controlled supplementary correctness and local owner call-count probe; no actual database, credential, file or provider was used.',expectedContexts,cases}));

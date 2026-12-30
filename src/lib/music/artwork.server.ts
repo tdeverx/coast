@@ -1,4 +1,9 @@
-import { requireFeature } from '#lib/server/features.js';
+import { sql } from 'drizzle-orm';
+import { getDb } from '#lib/server/db/index.js';
+import { AppError } from '#lib/server/security/errors.js';
+import { visibleTitles } from '#lib/server/auth/home-limits.server.js';
+import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
+import { getFeatureConfig, requireFeature } from '#lib/server/features.js';
 import { serverArtwork } from '#lib/providers/server-artwork.server.js';
 import * as v from 'valibot';
 import { getJellyfin } from '#lib/providers/jellyfin/connection.server.js';
@@ -18,6 +23,13 @@ export async function streamMusicArtwork(
   v.parse(jellyfinMusicIdSchema, id);
   await requireFeature(userId,'music');
   const { adapter, connection, instance } = await getJellyfin(userId, connectionId);
+  // A managed profile sees the picture of what its home lets it have, whatever its account in Jellyfin says.
+  if ((await getFeatureConfig(userId)).homeOwnerId) {
+    const key = jellyfinItemKey(id), works = Array.from(await getDb().execute<{ id: string }>(sql`
+      select media_id as id from provider_items where instance_id=${instance.id} and kind in ('album','track') and media_id is not null and replace(lower(external_id),'-','')=${key}
+      union select work_id from music_artists where instance_id=${instance.id} and replace(lower(external_id),'-','')=${key}`), (row) => row.id as string);
+    if (!(await visibleTitles(userId, works)).length) throw new AppError(404, 'This title is unavailable in your library.');
+  }
   // Verify music type and access through this account before fetching artwork.
   const item = await adapter.musicItem(connection.externalUserId!, id,request.signal);
   request.signal.throwIfAborted();

@@ -24,8 +24,8 @@
 
 {#snippet whole()}<Cell label="All, also new ones" pressed={value === 'all'} keeps onclick={() => onchange(value === 'all' ? shelves.map(({ value }) => value) : 'all')} />{/snippet}
 
-{#if kind === 'switch'}<Cell {icon} {label} {line} {onreset} {disabled}><Switch bind:on={() => value === true, (on) => onchange(on)} /></Cell>
+{#if kind === 'switch'}<Cell {icon} {label} {line} long {onreset} {disabled}><Switch bind:on={() => value === true, (on) => onchange(on)} /></Cell>
 {:else if kind === 'libraries' && libraries && !disabled}
-  <Picker {icon} {label} {line} {onreset} options={shelves} all="Every one now" empty={says(right, value === 'all' ? 'all' : [])} more={whole} bind:value={() => some, (ids) => onchange(those(ids as string[]))} />
-{:else if kind === 'hours' || kind === 'libraries'}<Cell {icon} {label} {line} {onreset} {disabled} value={says(right, value, names)} />
-{:else}<Picker {icon} {label} {line} {onreset} {disabled} options={choices(right, value, server)} bind:value={() => picked(value), (to) => onchange(valueOf(right, to as string))} />{/if}
+  <Picker {icon} {label} {line} long {onreset} options={shelves} all="Every one now" empty={says(right, value === 'all' ? 'all' : [])} more={whole} bind:value={() => some, (ids) => onchange(those(ids as string[]))} />
+{:else if kind === 'hours' || kind === 'libraries'}<Cell {icon} {label} {line} long {onreset} {disabled} value={says(right, value, names)} />
+{:else}<Picker {icon} {label} {line} long {onreset} {disabled} options={choices(right, value, server)} bind:value={() => picked(value), (to) => onchange(valueOf(right, to as string))} />{/if}

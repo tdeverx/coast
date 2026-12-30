@@ -9,6 +9,7 @@ import { zoneHere } from '#lib/zones.js';
 import { getSql } from '../db';
 import { AppError } from '../security/errors';
 import type { SessionUser } from '../auth';
+import { setSpeed, standsStill, stopped, type Speed } from './pace.server';
 import { isRound, kindOf, roundTimings, runRound, saveRound, usualRound, type RoundId } from './rounds.server';
 
 type Sql = ReturnType<typeof getSql>;
@@ -104,17 +105,22 @@ export async function saveTiming(actor: SessionUser, id: TaskId, on: boolean, st
 }
 
 /** Starts a task now, whatever its timing, for every service it belongs to. Says how many jobs were put on the queue. */
-export async function runTask(actor: SessionUser, which: string) {
+export async function runTask(actor: SessionUser, which: string, speed: Speed = 'full') {
   const task = tasks.find((one) => one.which === which || one.id === which);
   if (!task) throw new AppError(404, 'Coast has no task by that name.');
   if (task.id === 'backup') { await (await import('#lib/backups/service.server.js')).queueBackup(actor); return { queued: 1 }; }
   const id: TaskId = task.id;
   if (isRound(id)) return { queued: Number(runRound(id)) };
-  if (!isServed(id)) return { queued: (await (await import('#lib/social/taste-cache.server.js')).runTasteRefresh()).queued };
+  if (!isServed(id)) {
+    const { queued } = await (await import('#lib/social/taste-cache.server.js')).runTasteRefresh();
+    await setSpeed([tasteKind], speed);
+    return { queued };
+  }
   const { runProviderJob } = await import('#lib/providers/maintenance.server.js');
   let queued = 0;
   for (const one of await instances(getSql())) for (const run of kept[id].runs.filter(({ provider }) => provider === one.provider && one.enabled))
     queued += (await runProviderJob(actor.id, one.id, run.task, run.kind)).queued;
+  await setSpeed(kept[id].kinds, speed);
   return { queued };
 }
 
@@ -142,6 +148,8 @@ async function quietTasks(db: Sql, paused: boolean): Promise<Map<string, Quiet>>
 /** For the scheduler: says whether a task that is due waits, because people are watching and it hasn't waited its longest yet.
  * Nothing is asked of the database unless a task waits for quiet at all. Puts down how long each waited once it goes. */
 export async function taskGate(db: Sql = getSql(), paused = false) {
+  // An automation stopped all tasks. Nothing that nobody waits for begins until that is over.
+  if (!paused && await stopped(db)) return (kind: string) => standsStill(kind);
   const quiet = await quietTasks(db, paused);
   if (!quiet.size) return undefined;
   const many = await watching(db);

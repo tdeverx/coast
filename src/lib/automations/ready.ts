@@ -116,10 +116,11 @@ export const ready = (): Automation[] => [
     'watched-most': [made('more-quota', { plain: { by: 'Goes up by', most: 'Up to' } })],
     'watched-few': [made('less-quota', { plain: { by: 'Goes down by', least: 'Down to' } })],
   } })], { about: 'requests', how: 'try' }),
+  // Coast removes nothing itself: admins hear which titles can go, and take care of them.
   one('unwatched', 'Unwatched titles', 'eyeOff', [made('quiet', { plain: { days: 'Ask after' } }), made('keep', { plain: { days: 'Time to answer', last: 'Last reminder before' }, ways: {
     'keep-it': [made('save', { plain: { days: 'Ask again after' } })],
-    'let-it-go': [made('remove')],
-    'no-answer': [made('set', { set: { level: 'down' } }), made('remove')],
+    'let-it-go': [made('note', { set: { who: 'admins', words: 'This one can go' } })],
+    'no-answer': [made('set', { set: { level: 'down' } }), made('note', { set: { who: 'admins', words: 'Nobody said to keep this one' } })],
   } })], { about: 'requests', how: 'try' }),
   one('share', 'Share the bandwidth', 'broadcast', [made('audience', { set: { when: 'either' } }), made('share', { plain: { cap: 'For everyone together', most: 'Each, at most', least: 'Each, at least', split: 'Shared', full: 'When it’s full', when: 'Changes a stream', home: 'Leave out people at home' } })], { about: 'playback', how: 'try', locked: true }),
   one('more', 'Bitrate on request', 'hd', [made('access'), made('standing', { plain: { level: 'By itself from standing' }, ways: {

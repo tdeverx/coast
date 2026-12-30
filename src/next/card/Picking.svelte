@@ -1,6 +1,6 @@
 <!-- What stands at the foot while several titles are picked: how many, what to do with all of them, and the way out. -->
 <script lang="ts">
-  import { Button, Cell, Dock, Stack, Swap, type IconName } from 'coastal';
+  import { Button, Cell, Dock, Stack, Swap, screen, type IconName } from 'coastal';
   import { untrack } from 'svelte';
   import { api } from '#lib/ui/client.js';
   import { createResource } from '#lib/ui/resource.svelte.js';
@@ -42,11 +42,12 @@
 <Dock at="bottom" {above}>
   <Swap fit stands="middle" id={picks.on ? 'picking' : undefined} what={picks.on || undefined}>
     {#snippet children()}
-      <Stack across>
-        <Button label={picks.busy ? 'Updating' : picks.full ? `${picks.count} selected, the most at once` : `${picks.count} selected`} busy={picks.busy} />
+      <!-- On a phone all four stand beside each other too, so there the words are as few as they can be. -->
+      <Stack across gap={screen.narrow ? 'nest' : undefined}>
+        <Button label={picks.busy ? 'Updating' : picks.full ? (screen.narrow ? `${picks.count}, the most` : `${picks.count} selected, the most at once`) : `${picks.count} selected`} busy={picks.busy} />
         <Button bare icon="pin" label="Pin" pressed={!!pins.data?.pinned} whenOn={{ label: 'Pinned' }} disabled={!pins.data || picks.busy}
           onclick={() => picks.keep('favourite', !pins.data?.pinned)} />
-        <Button icon="more" label="Actions" menu={actions} disabled={!picks.count || picks.busy} />
+        <Button bare={screen.narrow} icon="more" label="Actions" menu={actions} disabled={!picks.count || picks.busy} />
         <Button bare icon="close" label="Stop selecting" onclick={picks.stop} />
       </Stack>
     {/snippet}

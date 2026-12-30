@@ -3,6 +3,7 @@
   Everything you can do stands in the pill of a `Chat`, which gets the same `hands`. Over a film that leaves after a while.
   Near its end `next` can take the screen, as a `Hero`: what plays goes on in the small player.
   A song has nothing to hide, so there it stays, with the cover, or the `record` it is on, over a blur and a dark that come up out of the edge, as the side has.
+  Everything on the screen is dark for as long as it is `open`, on a light page too.
 -->
 <script lang="ts">
   import { unbroken } from '../materials/unbroken';
@@ -21,6 +22,7 @@
   import type { Line } from '../elements/verse';
   import Swap from '../materials/Swap.svelte';
   import Blurred from '../materials/Blurred.svelte';
+  import { scheme } from '../tokens/root';
   import { screen as screenOf } from '../tokens/screen';
   import { lasts } from '../tokens/hands';
   import Edge from './Edge.svelte';
@@ -89,6 +91,8 @@
   } = $props();
   const { fade, focus, follow, share, slide, swipe } = useMotion(), flight = useFlight(), menu = useAnyMenu();
   const song = $derived(playing.kind === 'song');
+  // What has the whole screen is dark round it, by day too.
+  $effect.pre(() => { if (open) return scheme.film(); });
 
   /** The words that stand beside a record. They stay while they leave. */
   let sung = $state.raw<{ id: string; title: string; lines: Line[] }>();
@@ -299,20 +303,20 @@
   .ground { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
   .shade { position: absolute; inset: 0; background: var(--fill-shade); }
   .all { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); opacity: 0; visibility: hidden; }
-  .corner { position: absolute; top: var(--space-edge); left: var(--space-edge); }
+  .corner { position: absolute; top: calc(var(--space-edge) + var(--outer-head, 0px)); left: var(--space-edge); }
   /* A record with its words beside it, or under it on a phone. It glides to the middle when there are none. by hand: how much of the room the words have */
   .record { --sung: 0; position: relative; margin: var(--space-section) var(--space-edge) var(--space-edge); }
   .turns, .sung { position: absolute; inset: 0; }
   .turns { right: calc(100% * 0.52 * var(--sung)); } /* by hand: as said above */
   .sung { left: calc(100% * 0.52); padding-right: var(--space-section); opacity: 0; visibility: hidden; } /* by hand: as said above */
-  .small > .record { margin-block: calc(var(--space-edge) + var(--size-control)) 0; }
+  .small > .record { margin-block: calc(var(--space-edge) + var(--size-control) + var(--outer-head, 0px)) 0; }
   .small > .record > .turns { right: 0; bottom: calc(100% * 0.46 * var(--sung)); } /* by hand: as said above */
   .small > .record > .sung { left: 0; top: calc(100% * 0.56); padding-inline: var(--space-edge); } /* by hand: as said above */
   .pill { --clear: 0px; grid-row: 2; height: var(--clear); }
   /* How high the controls stand that it makes way for. */
-  .said { --rise: 0px; --beside: 0; position: absolute; inset: auto calc(var(--space-edge) + var(--beside) * var(--width-side)) calc(max(var(--rise), var(--space-edge)) + var(--space-gap)) var(--space-edge); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }
+  .said { --rise: 0px; --beside: 0; position: absolute; inset: auto calc(var(--space-edge) + var(--beside) * var(--width-side)) calc(max(var(--rise), var(--space-edge)) + var(--space-gap) + var(--outer-foot, 0px)) var(--space-edge); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }
   /* Under the corners, while friends talk where it stood. */
-  .said.top { inset-block: calc(var(--space-edge) + var(--size-control) + var(--space-gap)) auto; }
+  .said.top { inset-block: calc(var(--space-edge) + var(--outer-head, 0px) + var(--size-control) + var(--space-gap)) auto; }
   /* In the middle of what the controls leave free, as large as a panel or as fits. */
   .cover { container-type: size; margin: var(--reach-blur) var(--space-edge) var(--space-section); }
   .cover :global(.slot) { display: grid; place-content: center; }

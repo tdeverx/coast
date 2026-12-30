@@ -7,6 +7,7 @@
   import type { Snippet } from 'svelte';
   import Fade from '../materials/Fade.svelte';
   import Shade from '../materials/Shade.svelte';
+  import { scheme } from '../tokens/root';
   import Soft from '../materials/Soft.svelte';
   import Swap from '../materials/Swap.svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
@@ -125,7 +126,7 @@
 </script>
 
 <!-- A button cannot hold buttons, so there it lies under what is inside. -->
-{#snippet inside()}{#if art}<span class="art"><Fade edge="left"><Fade edge="left"><img data-cover="out" {@attach unbroken} src={art} alt="" draggable="false" /></Fade></Fade>{#if whole !== undefined}<Swap by="fade" fit={false} what={whole ? art : undefined}>{#snippet children(art)}<img data-cover="out" {@attach unbroken} src={art} alt="" draggable="false" /><Shade edge="left" /><Shade edge="bottom" />{/snippet}</Swap>{/if}</span>{/if}{#if onclick && holds}<button class="under" data-hit type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded ?? tells.open} aria-busy={busy || undefined} aria-disabled={off} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
+{#snippet inside()}{#if art}<span class="art"><Fade edge="left"><Fade edge="left"><img data-cover="out" {@attach unbroken} src={art} alt="" draggable="false" /></Fade></Fade>{#if scheme.now === 'light'}<Shade edge="left" words />{/if}{#if whole !== undefined}<Swap by="fade" fit={false} what={whole ? art : undefined}>{#snippet children(art)}<img data-cover="out" {@attach unbroken} src={art} alt="" draggable="false" /><Shade edge="left" words /><Shade edge="bottom" words />{/snippet}</Swap>{/if}</span>{/if}{#if onclick && holds}<button class="under" data-hit type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded ?? tells.open} aria-busy={busy || undefined} aria-disabled={off} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
 
 {#if made !== 'fill' && made !== 'line' && made !== 'none' && !plain}
   <Material {as} bind:element class="coastal-surface" data-body data-lg-anchored={anchored ? '' : undefined} data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined} data-leads={leads ? '' : undefined}

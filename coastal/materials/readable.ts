@@ -21,7 +21,9 @@ export function apart(a: Colour, b: Colour) { const [low, high] = [bright(a), br
 /** What small words need to be read. by hand: the standard's number */
 export const READS = 4.5;
 const white: Colour = [1, 1, 1, 1];
-export const black: Colour = [0, 0, 0, 1];
+const black: Colour = [0, 0, 0, 1];
+/** What is hardest to read words of that colour on: white for light ones, black for dark ones. */
+export const worstFor = (ink: Colour) => (apart(ink, black) > apart(ink, white) ? white : black);
 
 /**
  * How much of the ink words need on a body that lets the page through, in percent, so they can be read over the brightest there is. For dark words that is the darkest, see `behind`.
@@ -35,8 +37,9 @@ export function leastInk(ink: Colour, body: Colour, opacity: number, tints: read
   return 100;
 }
 
-/** Which ink can be read on so much of a colour, whatever is behind it: the usual one, the dark one, or neither for sure. */
+/** Which ink can be read on so much of a colour, whatever is behind it: the usual one, the other one, or neither for sure, where the usual one stays. They are called by what they are on a dark page. */
 export function inkFor(ink: Colour, dark: Colour, body: Colour, opacity: number): 'light' | 'dark' | undefined {
-  const on = (behind: Colour) => over([body[0], body[1], body[2], opacity / 100], behind), light = apart(ink, on(white)), low = apart(dark, on(black));
-  return light >= READS && light >= low ? 'light' : low >= READS ? 'dark' : undefined;
+  const on = (behind: Colour) => over([body[0], body[1], body[2], opacity / 100], behind), light = apart(ink, on(worstFor(ink))), low = apart(dark, on(worstFor(dark)));
+  // Too little of it to be sure of either: the usual one, unless the colour itself is that dark or that light.
+  return light >= READS && light >= low ? 'light' : low >= READS || apart(dark, body) > apart(ink, body) && apart(ink, body) < READS ? 'dark' : undefined;
 }

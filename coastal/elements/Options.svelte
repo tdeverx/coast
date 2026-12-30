@@ -30,13 +30,14 @@
     wait = setTimeout(() => { opened = true; ask(from); }, waits.holds);
   };
   const move = (event: PointerEvent) => { if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > moves.swipes) drop(); };
-  // The finger that asked for the menu presses nothing when it leaves.
+  // The finger that asked for the menu presses nothing when it leaves. The menu can come up right under it, so the press is taken back before the browser looks for what it lands on.
+  const leave = (event: TouchEvent) => { if (opened && event.cancelable) event.preventDefault(); };
   const click = (event: MouseEvent) => { if (opened) { event.preventDefault(); event.stopPropagation(); } opened = false; };
   $effect(() => drop);
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (a shortcut to what a button offers as well) -->
-<div class="options" bind:this={element} oncontextmenu={menuKey} onpointerdowncapture={down} onpointermovecapture={move} onpointerupcapture={drop} onpointercancelcapture={drop} onclickcapture={click}>{@render children()}</div>
+<div class="options" bind:this={element} oncontextmenu={menuKey} onpointerdowncapture={down} onpointermovecapture={move} onpointerupcapture={drop} onpointercancelcapture={drop} ontouchendcapture={leave} onclickcapture={click}>{@render children()}</div>
 
 <style>
   .options { -webkit-touch-callout: none; }
