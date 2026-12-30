@@ -70,6 +70,8 @@
 
   const about = $derived({ id: title.id, name: title.name, kind: title.kind, href: title.href });
   let ask = $state.raw<{ what: Ask; tongue?: string }>();
+  /** Whether there is more to ask for of one that is here, by its id. */
+  let askable = $state.raw<Record<string, boolean>>({});
   const open = (what: Ask, more: Omit<NonNullable<typeof ask>, 'what'> = {}) => { ask = { what, ...more }; };
   const day = (date?: string | Date | null) => (date ? written(new Date(date), { day: 'numeric', month: 'short' }) : undefined);
   /** What everyone would watch: this, or for a show and a collection whatever is next in it. */
@@ -82,7 +84,7 @@
 {#if it}
   {@const active = it.active}
   {@const name = nameOf(active)}
-  {@const whole = active.kind === 'movie' || active.kind === 'show'}
+  {@const whole = active.kind === 'movie' || active.kind === 'show'}{@const here = whole && active.available}
   {@const parts = active.kind === 'collection' ? 'Every title in it' : active.kind === 'season' ? 'Every episode of this season' : 'Every regular episode'}
   {@const left = it.playable && it.resumes ? Math.max(1, Math.round((it.playable.duration - it.playable.progress) / 60)) : undefined}
 
@@ -265,8 +267,10 @@
     <Button bare material="none" icon="pin" label="Pin" pressed={active.favourite} whenOn={{ label: 'Pinned' }} disabled={it.busy} onclick={() => it.keep('favourite')} />
   {/snippet}
   {#snippet asks()}
+    {#if here && can.request}<Opens onopen={() => { const { id } = active; if (!(id in askable)) void asking.more(id).catch(() => true).then((more) => { askable = { ...askable, [id]: more }; }); }} />{/if}
     {#if active.kind !== 'collection' && can.request && active.seasonNumber !== 0}
       {#if isAsked(now.request)}<Cell icon="download" label={whole ? 'Request' : 'Request season'} value={now.request === 'asked' ? 'Requested' : 'On its way'} disabled={it.busy} opens onclick={() => asking.see(active)} />
+      {:else if here && !askable[active.id] && !it.answers}<Cell icon="download" label="Request more" hint={!(active.id in askable) ? 'Checking what there is to ask for' : 'All of it is in your library'} disabled onclick={() => {}} />
       {:else if it.answers || !it.unaskable}<Cell icon="download" label={whole ? active.available ? 'Request more' : 'Request' : 'Request season'} disabled={it.busy} opens={!it.answers} menu={it.answers ? requests : undefined} onclick={it.answers ? undefined : wants} />
       {:else}<Cell icon="download" label="Request" hint={it.unaskable} disabled onclick={() => {}} />{/if}
     {/if}

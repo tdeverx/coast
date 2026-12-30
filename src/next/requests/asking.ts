@@ -5,7 +5,9 @@ export const asking: {
   open: (mediaId: string, more?: { seasons?: number[]; sharp?: boolean }) => void;
   /** To your own request for it. Without one, like when only someone else asked, to the page that asks. */
   see: (item: Part) => void;
-} = { open: () => {}, see: () => {} };
+  /** Whether there is anything left to ask for of a title that is here: other seasons, the rest of its collection, a sharper copy. */
+  more: (mediaId: string) => Promise<boolean>;
+} = { open: () => {}, see: () => {}, more: () => Promise.resolve(true) };
 /** Asks for a title, or for the season it is, with that one picked. */
 export const askFor = ({ id, kind, seasonNumber }: Part) => asking.open(id, kind === 'season' && seasonNumber ? { seasons: [seasonNumber] } : undefined);
 /** It was asked for and isn't there yet, so there is something to see. */

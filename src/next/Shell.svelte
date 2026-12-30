@@ -28,6 +28,7 @@
   import { taste } from './taste/taste.svelte';
   import { telling } from './reports/telling';
   import { askFor, asking } from './requests/asking';
+  import { leftToAsk } from './requests/words';
   import { Hub, provideHub } from './hub/hub.svelte';
   import { Yours } from './settings/yours.svelte';
   import { onDevice } from './settings/themes.svelte';
@@ -137,6 +138,7 @@
   hub.going.oncame = () => { if (screen.phone) hub.close(); };
   planning.open = (begins) => hub.planning.begin(begins); planning.going = () => hub.planning.going; planning.see = (id) => hub.plan(`party:${id}`);
   asking.open = (id, more) => { hub.requests.meant = { id, ...more }; hub.ask(...(more?.seasons ? [`ask:${id}`, `pick:${id}`] : [`ask:${id}`])); };
+  asking.more = (id) => hub.requests.choices(id).then(({ about, servers }) => leftToAsk(about, servers));
   asking.see = (item) => void hub.requests.nearest(item).then((one) => { if (one) hub.ask('list', `one:${one.id}`); else askFor(item); });
   telling.open = (id, caught) => { hub.reports.begin(id, caught); hub.report(`tell:${id}`); };
   // A pin or playback update replaces page.data. Only a change of viewer
