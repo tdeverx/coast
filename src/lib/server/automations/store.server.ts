@@ -46,7 +46,7 @@ const change = v.partial(v.strictObject({
   on: v.boolean(), how: v.picklist(['try', 'ask', 'does']), locked: v.boolean(), steps: v.pipe(v.array(step), v.maxLength(40)), skips,
 }));
 /** Steps as Coast keeps them: every block exists, every option is one of its own and set to something it can be, and no name twice. */
-export function checked(steps: Step[]): Step[] {
+export function checked(steps: Step[], task = false): Step[] {
   const all = flat(steps);
   if (all.length > 40) throw new AppError(400, 'An automation has 40 steps at most.');
   if (new Set(all.map(({ id }) => id)).size !== all.length) throw new AppError(400, 'Two steps have the same name.');
@@ -59,6 +59,7 @@ export function checked(steps: Step[]): Step[] {
     if ((one.ways ?? []).map(({ id }) => id).join() !== (block.ways ?? []).map(({ value }) => value).join()) throw new AppError(400, `“${block.label}” leads somewhere it can’t.`);
   }
   if (steps.length && blockOf(steps[0].block).as !== 'When') throw new AppError(400, 'An automation starts with what sets it off.');
+  if (!task && steps.length && blockOf(steps[0].block).task) throw new AppError(400, `“${blockOf(steps[0].block).label}” only starts one of Coast’s own tasks.`);
   if (all.slice(1).some(({ block }) => blockOf(block).as === 'When')) throw new AppError(400, 'Only the first step can be what sets it off.');
   return steps;
 }
@@ -88,7 +89,7 @@ export async function saveAutomation(actor: SessionUser | null, id: string, raw:
   const admin = mayChange(actor, now);
   if (input.locked !== undefined && input.locked !== now.locked && !admin.owner) throw new AppError(403, 'Only the owner locks an automation.', 'coast_owner_required');
   if ((input.name !== undefined || input.icon !== undefined) && now.ready) throw new AppError(400, 'What came with Coast keeps its name.');
-  const next: Automation = { ...now, ...input, steps: input.steps ? checked(input.steps) : now.steps };
+  const next: Automation = { ...now, ...input, steps: input.steps ? checked(input.steps, !!task) : now.steps };
   if (task) {
     if (input.how && input.how !== 'does') throw new AppError(400, 'A task of Coast’s own runs or doesn’t.');
     taskShape(task, next.steps);

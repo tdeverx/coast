@@ -35,6 +35,6 @@ export async function showWorld(actor: SessionUser, id: string, body: unknown) {
   if (!world) throw new AppError(404, 'This world was not found.');
   // Added to what is there in one step, so two switches at once don't undo each other.
   await db.insert(s.systemSettings).values({ key: shownKey, value: { [id]: on } }).onConflictDoUpdate({ target: s.systemSettings.key, set: { value: sql`${s.systemSettings.value} || excluded.value`, updatedAt: new Date() } });
-  if (on) (await import('./round.server')).worldsSoon();
+  if (on) await (await import('#lib/server/automations/rounds.server.js')).roundSoon('worlds');
   return { id, on };
 }

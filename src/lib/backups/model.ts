@@ -46,3 +46,11 @@ export function dueBackupDay(policy: BackupPolicy, now: Date) {
   if (`${part('hour')}:${part('minute')}` < policy.time) return null;
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
+
+/** When the next one is due, to the minute. On the day the clocks change it may be an hour off. */
+export function nextBackup({ time, timeZone }: Pick<BackupPolicy, 'time' | 'timeZone'>, now: Date) {
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
+  const minutes = (at: string) => { const [h, m] = at.split(':').map(Number); return h * 60 + m; };
+  const left = (minutes(time) - minutes(clock) + 1440) % 1440 || 1440;
+  return new Date(Math.floor(now.getTime() / 60_000 + left) * 60_000);
+}

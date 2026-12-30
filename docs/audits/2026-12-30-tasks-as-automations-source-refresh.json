@@ -1,0 +1,130 @@
+{
+  "epoch": "tasks-as-automations-2026-12-30",
+  "baseline": "d6bb95e17bed6cfd8fd98427c08f14e69b45f7f2",
+  "blanketAcceptance": false,
+  "review": [
+    "Maintenance hands the upkeep that never used the queue to one registry with switches, intervals and saved end times. Each kind keeps its own bounded batch, one runs at a time per kind, and a round that fails waits before it tries again.",
+    "A queued job carries the time it was first claimed until it ends or is recovered. Claim order, limits, leases, consent and account generations are unchanged.",
+    "Matches and game details keep their timing where the scheduler already read it. Game details can be off without turning off recommendations for games.",
+    "Backstage reads what runs, what failed and what comes next from one admin route. Its data now lives as long as the page, not as long as the panel that asked first.",
+    "Checked with every database suite except sharing, which needs a private network address this machine has not got. No live provider was contacted and no deployed server was measured."
+  ],
+  "files": {
+    "src/lib/analytics/maintenance.server.ts": {
+      "previous": "9a0a4339cfa14eb683d33785cef372fc248cef7346dd31265c48b91f327f56e0",
+      "current": "d144ce7f8fa4a03cb7f66711b60e10250adeb9adc8119c2b3f10068d35cba9d0"
+    },
+    "src/lib/automations/blocks.ts": {
+      "previous": "f85652aa9122caade83a5166875339112dab8fb497060bf7dd887e910f236eaf",
+      "current": "a9e1e8645a2485fe8d2525a8d3f221425ac02a4a16d73a60ca207f92fbf72adb"
+    },
+    "src/lib/automations/hooked.ts": {
+      "previous": "83b651b6ac22504bc5b60f69357c4bf0541a30ddbe8698cbc230092ee9b02153",
+      "current": "54272fc42217b3fb5ad37b0f2b324ada24b2f6110819c349facdc0a05c32361a"
+    },
+    "src/lib/automations/ready.ts": {
+      "previous": "92ecf50521a84274e9f41dcef93a94b9fdd5196a6f6f93c011c0ede3484fb9a3",
+      "current": "ced6e5f6b1694a90ef3fe89949ab9bb13eb939b97803ecb4680b2da913d005ae"
+    },
+    "src/lib/backups/model.ts": {
+      "previous": "df15dd7388dcaa98db76b3f7bc0c5cb86830aea6454e996cfbe7d3289f752169",
+      "current": "76341c8dcaef8b94d29ccd15c5ee9ae2d67386a0ac38ad2e52dd84bc11fe51a3"
+    },
+    "src/lib/games/maintenance.server.ts": {
+      "previous": "32c442fb2ebe8cb229a9d527322637b158d35ae16fc19a0a17571d4f35b6670d",
+      "current": "74c5a76eef2e97da665308614e10065e8bff7d5ba93b477dcd0ab875edd8eb0f"
+    },
+    "src/lib/media/artwork-copies.server.ts": {
+      "previous": "7e5b3f1cd25e605c3c7050b17381c85dfc9d6b27e63db4d5fbb0b4a03a4775bb",
+      "current": "288e26b8aa00381b189733b9784921f2a6f1d47c330c86a68fa0a54e6590ee84"
+    },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "c5ebf2132a80ed3a26a1f15220c27d4322fde62eb5003eb15a59cf365ec5f353",
+      "current": "bd2f842c482dc9c868f5b0a38aeb1b6f6f766a0789975ca6644c06ede97dcedc"
+    },
+    "src/lib/providers/tasks.ts": {
+      "previous": "2421027f866d074381c043032f92f7f5490d58ed76152c06b5dde9ba6c3fb2ee",
+      "current": "bb93cdd5407df0c6853900d6d6ea32fc0270d5f88fc3c5bafd9c6a21b36a7f2f"
+    },
+    "src/lib/server/api/admin.server.ts": {
+      "previous": "65fcd306cfe4a4eb7f4b4dbe18a3b5c3db0a53c1e9edd30486171a61046e744a",
+      "current": "b30c9438bd2b55e7a34a6fdc4b9914ef7556158088ec3c76d08b5c07fbc563a8"
+    },
+    "src/lib/server/auth/account-management.server.ts": {
+      "previous": "b583a29e7c92861e8ef480a0899ef4cd8cb180dbcb620c8ed889dace7d7bed4b",
+      "current": "71d24c362ef4de565e54d451f3c6ee9d9ec7f86f987e7347361146e165c9ff4d"
+    },
+    "src/lib/server/automations/engine.server.ts": {
+      "previous": "e4603d3b7f3c4d15cfc14948e110f40d352c0da1763d640de0e78d955401ba34",
+      "current": "40effb3c313d75d241c86344cb9c40d68d35f844a468777925c4b2a0af33dde6"
+    },
+    "src/lib/server/automations/store.server.ts": {
+      "previous": "ec846fe1aedffd761bcbbb981ef1317ac74d3460328da75bb8dc347cab04b9c4",
+      "current": "22c6144438669b15ef7da4a18c71b5e31887157b020c3b9916d6f7a942819d29"
+    },
+    "src/lib/server/automations/tasks.server.ts": {
+      "previous": "b9af980dc8f104827010dd9d33ff474ef25b1dcbabef5c13601e0fce21de05cf",
+      "current": "fea7b9c67a83382b9a44a91921665e830f4fa17eb650a8e64859f493480447a0"
+    },
+    "src/lib/server/automations/view.server.ts": {
+      "previous": "a25137da50a172a1573e61f740f602f70acc98805231d578f6482a37735a2683",
+      "current": "85a7c6897917fe78528161537cfc1ec51f5feac3dc0d2e87f998d79d5ed5bf0e"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "bfc34807a7d62363c60ac72f514171ffe7da145be275ef790cbd1da19c957520",
+      "current": "06886065ad7c9bd2151c1869700c5ac61503450241dc7bf48f1d553b6fa3a7b0"
+    },
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "d20bdcfef2719d9d0ae0d17eeefa7a9a4f3d4b5fbba1ea64c475a64ef525b304",
+      "current": "feaa4c9d6e46c53e2de9c7073690b9e74c11740f70bf541004e68fd3c937ea5b"
+    },
+    "src/lib/worlds/round.server.ts": {
+      "previous": "44df92be2b1e05a351e3a7e4d1ad4837495c4f8f7bb46d8de208cdf8f8b4b633",
+      "current": "f0c49640699829918b1536a578684c3767bc53d30fb660d4bb6d15c021dda94b"
+    },
+    "src/lib/worlds/shown.server.ts": {
+      "previous": "1bbf69e793a18f1f16b8641cd51b3002e2514f39732af624aa5a7e6d43193604",
+      "current": "aa3dc8bc75ba12ea58b297327b5d6723040efb99bfdf09095a7a673c779898d3"
+    },
+    "src/next/automations/Kind.svelte": {
+      "previous": "9d786cbdf7e4272cbd9624b44d011addd3e27869124b4aaa2925926f43c0e815",
+      "current": "84754d2cca4f59e6ab1f97b126f259353bbc111fd480a2dfc64d3dfb0d4db468"
+    },
+    "src/next/automations/Settings.svelte": {
+      "previous": "0c518d30eef08010ae1394b5c1d34b272d0fc58c29c231c452a57a03a9514e60",
+      "current": "80843aeb07d6bab874d1ffa5e170e10a8a0c289c4393bc661e5ccad8feaee196"
+    },
+    "src/next/automations/words.ts": {
+      "previous": "69ff01155a0d460ef50959dd985075a07408f009e1253a036c7efc3005ba0c40",
+      "current": "169feb126ba526993bdce86597a687ae1de3f1e786cde015ad475a261223f2cd"
+    },
+    "src/next/settings/backstage/running.svelte.ts": {
+      "previous": "8f691cc7383593fd528573f83973f9ded74ee12949125d6ae83135fc01c1241f",
+      "current": "534975d7446acb4102ed3553138fba4a9cf5b093d68d3e234f58cbf66b6d0447"
+    },
+    "tests/automations-db.test.ts": {
+      "previous": "9c9644ebb3a035dc234ce213248fb13ba117d5dbef139a3621baaebfd062e6cf",
+      "current": "13c56875206c1dd0ae2b052c1960b42869ea6db886f85e2ef9e1a18f8d21d800"
+    },
+    "tests/maintenance-lifecycle.test.ts": {
+      "previous": "4e7c540a141fbcc1dff74af93dfb933e120126e71369a4a41a145aa472abe262",
+      "current": "e9787d15faba4b855880f934b79535e8e5176977c80efa3ee80e3e9522cae4a8"
+    },
+    "tests/next-automations.test.ts": {
+      "previous": "e5a2cf4398ec1f2bc3b7252c6fd2ce8d06dfd03c328eaf1a483d52baadddbcee",
+      "current": "bbca86d716453a6f89973d63a0f21a2011c18e41a522f90ed140071d8f51b1c8"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "ac809c790d65f73e08317d2a5ae6a3ee676bdf2591cb3b6c115dfe42fb9c91f4",
+      "current": "44a5659ce2f3d95a2987d541e101cdabd4e6ccabdd832c3c7f27cc9b699d3c21"
+    },
+    "tests/platform-db.test.ts": {
+      "previous": "dcdb38db8bf2594a595fa41269064b440af6a151d3e94adf402ee2d8a780c148",
+      "current": "f50f249b90b37a8c84a753a0e20508644a5960217f2cb016d0a3c5ec927fb86c"
+    },
+    "tests/worlds-db.test.ts": {
+      "previous": "ed30412d25879a06f4891e5527c97debe2ec29ae4392cc295d085b5b4b0384ed",
+      "current": "3bfa4a3ac54afc7202ae49f6ba43e0c8e2da0946d8006c311c2a1b4f814cae72"
+    }
+  }
+}

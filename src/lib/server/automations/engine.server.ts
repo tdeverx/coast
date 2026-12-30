@@ -549,6 +549,16 @@ function setTime(step: Step, now: Date): string | undefined {
   const rest = on === 6 || on === 0, fits = often === 'day' || often === weekdays[on] || (often === 'weekend' && rest) || (often === 'weekday' && !rest) || (often === 'month' && now.getDate() === 1);
   return fits ? dayOf(now) : undefined;
 }
+/** When what goes by the clock starts next. Anything else starts with what happens. */
+export function nextStart(step: Step | undefined, now = new Date()): Date | undefined {
+  if (step?.block === 'every') { const period = periods[`${step.set.often}`] ?? hour; return new Date((Math.floor(now.getTime() / period) + 1) * period); }
+  if (step?.block !== 'time') return undefined;
+  const [h, m] = `${step.set.at ?? '00:00'}`.split(':').map(Number);
+  for (let on = 0; on < 32; on++) {
+    const then = new Date(now.getFullYear(), now.getMonth(), now.getDate() + on, h, m);
+    if (then > now && setTime(step, then)) return then;
+  }
+}
 /** Does something once for a day and an automation, also across restarts: the mark is kept before the work begins. */
 const once = async (db: Sql, auto: Automation, now: Date, of = dayOf(now)) => (await db`insert into automation_runs(automation_id, key, state, title, line) values(${auto.id}, ${`${auto.id}:day:${of}`}, 'done', 'Daily look', '')
   on conflict (key) do nothing returning id`).length > 0;

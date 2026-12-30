@@ -178,10 +178,11 @@ export async function manageAccount(actor:SessionUser|null,userId:string,raw:unk
   return {ok:true};
 }
 
-export async function expireMemberships() {
-  await getDb().transaction(async tx=>{
+/** Says how many ran out. */
+export async function expireMemberships(): Promise<number> {
+  const ended=await getDb().transaction(async tx=>{
     const [sweep]=await tx.execute<{locked:boolean}>(sql`select pg_try_advisory_xact_lock(hashtextextended('coast:membership-expiry',0)) as locked`);
-    if(!sweep.locked)return;
+    if(!sweep.locked)return 0;
     const approaching=await tx.execute<{id:string;key:string}>(sql`
       select id,'membership-expiry:'||extract(epoch from membership_expires_at)::text as key
       from users where membership_expires_at>now() and membership_expires_at<=now()+interval '7 days'
@@ -202,9 +203,11 @@ export async function expireMemberships() {
       if(remote && !['disabled-manual','disabled-external','disable-pending','disabled-expiry'].includes(remote.lifecycle))await queueRemote(tx,remote,'disable','expiry');
       await tx.execute(sql`insert into account_audit(event,subject_id) values('account.expired',${id})`);
     }
+    return rows.length;
   });
   // What was given to one person until a moment ends on the same round.
   await (await import('./people.server')).endExceptions();
+  return ended;
 }
 
 export async function executeMemberPolicy(job:OutboxAction) {

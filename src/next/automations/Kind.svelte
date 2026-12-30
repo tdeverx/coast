@@ -1,7 +1,7 @@
 <!-- The automations about one thing, as lines that lead to their settings. Without any there is nothing. -->
 <script lang="ts">
   import { Cell, Cells } from 'coastal';
-  import { alone, starters, taskGroups } from '#lib/automations/ready.js';
+  import { starters, taskGroups } from '#lib/automations/ready.js';
   import type { Kept } from './kept.svelte';
   import { iconOf, lineOf, stateOf, type One } from './words';
   let { of: kind, title, kept, onopen, onmake }: {
@@ -17,7 +17,7 @@
   /** The tasks that are unfolded, one group at a time. */
   let open: string | undefined = $state();
   /** What a folded group says: how many are in it, or that one of them needs a look. */
-  const worth = (some: object[]) => (some.some((one) => 'steps' in one && ['Needs a look', 'Can’t run yet'].includes(stateOf(one as One, view))) ? 'Needs a look' : `${some.length}`);
+  const worth = (some: One[]) => (some.some((one) => ['Needs a look', 'Can’t run yet'].includes(stateOf(one, view))) ? 'Needs a look' : `${some.length}`);
   const make = async (from?: (typeof starters)[number]) => { const id = await kept.make(from); if (id) onmake?.(id); };
 </script>
 
@@ -28,8 +28,8 @@
 {/snippet}
 
 {#if kind === 'tasks'}
-  <Cells {title}>{#each taskGroups as group (group.id)}{@const some = group.has.flatMap((id) => here.find((one) => one.id === id) ?? alone.find((one) => one.id === id) ?? [])}
-    <Cell icon={iconOf(group)} label={group.name} value={worth(some)} bind:open={() => open === group.id, (on) => (open = on ? group.id : undefined)}>{#snippet details()}{#each some as one (one.id)}{#if 'steps' in one}{@render row(one)}{:else}<Cell icon={iconOf(one)} label={one.name} value="By itself" />{/if}{/each}{/snippet}</Cell>
+  <Cells {title}>{#each taskGroups as group (group.id)}{@const some = group.has.flatMap((id) => here.find((one) => one.id === id) ?? [])}
+    <Cell icon={iconOf(group)} label={group.name} value={worth(some)} bind:open={() => open === group.id, (on) => (open = on ? group.id : undefined)}>{#snippet details()}{#each some as one (one.id)}{@render row(one)}{/each}{/snippet}</Cell>
   {/each}</Cells>
 {:else if here.length || kind === 'own'}
   <Cells {title}>

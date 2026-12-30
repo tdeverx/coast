@@ -10,7 +10,7 @@
   import LeaveOut from './LeaveOut.svelte';
   import OptionLine from './OptionLine.svelte';
   import Watching from './Watching.svelte';
-  import { acts, few, fixed, isTask, said, stateOf, was, type One } from './words';
+  import { acts, byEvent, few, fixed, isTask, said, stateOf, was, type One } from './words';
   let { one, kept, there, oncanvas, onopen, ongone }: {
     one: One; kept: Kept;
     /** Its canvas is the page beside this. */
@@ -59,8 +59,8 @@
   {#if there}<Cells title="Canvas"><Background bind:ground={kept.ground} start={startsOn} arts={[]} /></Cells>{/if}
   <Cells label="More">
     {#if task && !still}<Cell icon="refresh" label="Run now" disabled={one.missing} onclick={() => void kept.now(one)} />{/if}
-    <Cell icon="copy" label="Make a copy" onclick={() => void copy()} />
-    {#if still || (task && !one.needed && !quiet)}<!-- Nothing to put back or take away. -->
+    {#if !byEvent(one)}<Cell icon="copy" label="Make a copy" onclick={() => void copy()} />{/if}
+    {#if still || byEvent(one) || (task && !one.needed && !quiet)}<!-- Nothing to put back or take away. -->
     {:else if one.ready}<Cell icon="retry" label={task && !one.needed ? 'Don’t wait until it’s quiet' : 'Back to the default'} onclick={() => void kept.reset(one)} />
     {:else}<Cell icon="trash" label="Delete" danger onclick={drop} />{/if}
   </Cells>
