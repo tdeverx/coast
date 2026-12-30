@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'bun:test';
-import { PHONE, SIDE } from '../tokens/screen';
+import { LOW, PHONE, SIDE } from '../tokens/screen';
 import { centreOf, iconsIn } from './centre';
 import { looseNumbers, looseStyles, looseWaits } from './numbers';
 import { checkFile, checkStyles, filledButtons, glassLists, greys, hiddenColours, idle, iconWeight, loneIcons, sameNames, swapsByHand } from './rules';
@@ -170,6 +170,7 @@ test('scripts and CSS mean the same screens', () => {
   const css = readFileSync(join(import.meta.dir, '../tokens/tokens.css'), 'utf8');
   const px = (name: string) => Number(css.match(new RegExp(`--${name}:\\s*([\\d.]+)px`))![1]);
   expect(css).toContain(`@media (max-width: ${PHONE}px)`);
+  expect(css).toContain(`--size-hero: min(100svh, clamp(${LOW}px,`);
   expect(css).toContain('--width-side: calc(var(--size-panel) + 2 * var(--space-edge))');
   expect(px('size-panel') + 2 * px('space-edge')).toBe(SIDE);
 });

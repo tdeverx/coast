@@ -1,5 +1,6 @@
 <!-- The new interface round every page: what is always there, and the work nobody sees. Pages only fill the content. -->
 <script lang="ts">
+  import { innerHeight, scrollY } from 'svelte/reactivity/window';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -243,8 +244,10 @@
   const leave = (note: NoteContent, sent?: boolean) => { if (hub.going.ready.some(({ id }) => id === note.id)) hub.going.later(); else if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note, sent); };
   let said: NoteContent | undefined = $state.raw(), stands = $state(0);
   // On a page the pill with the chat makes way for that, where the two would meet.
+  /** On a phone on its side the top of a page fills the screen, down to its Play. The bar would lie over that, so it comes once someone goes on down. */
+  const opening = $derived(screen.low && (scrollY.current ?? 0) < (innerHeight.current ?? 0) / 2);
   /** The foot of the page is there for what the page has there. */
-  const free = $derived(!full && !alone && !picks.on && !(making.on && !listing) && !(screen.narrow && hub.open)), goes = $derived(free ? along.is : undefined);
+  const free = $derived(!full && !alone && !picks.on && !(making.on && !listing) && !(screen.narrow && hub.open)), goes = $derived(free && !opening ? along.is : undefined);
   // What is said stands over the bar of a page, as over the controls of a film.
   const lifted = $derived(!playback.whole && !listening.whole && !goes && said && (screen.phone || side() === 'middle') ? stands : 0);
   /** The chat of the party you are in. */
