@@ -50,13 +50,4 @@ export const says = ({ from, to }: Pick<Window, 'from' | 'to'>) => `${clock(from
 /** All of them in a few words, for a line that leads there. */
 export const sum = (all: readonly Schedule[]) => { const [first] = windowsOf(all, [], () => ''); return !first ? 'Any time' : `${dayOf(first.days)}, ${says(first)}${all.length > 1 ? ` and ${all.length - 1} more` : ''}`; };
 
-/** A few to pick from. Any other can be typed. */
-export const zones = ['Europe/London', 'Europe/Amsterdam', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'Asia/Tokyo', 'Australia/Sydney'];
-/** The one of this browser, to start from. */
-export const zoneHere = () => new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-/** As Coast checks one: a name the browser knows, and no bare offset. */
-export function isZone(name: string) {
-  try { new Intl.DateTimeFormat('en', { timeZone: name }); return !!name.trim() && !/^[+-]/.test(name); } catch { return false; }
-}
-/** `Europe/London` as `London`. */
-export const place = (zone: string) => zone.split('/').at(-1)!.replaceAll('_', ' ');
+export { isZone, place, zoneHere, zones } from '#lib/zones.js';

@@ -26,7 +26,7 @@ export const levelWord = (level: Level) => levels.find(({ value }) => value === 
 export const iconOf = ({ icon }: { icon: string }) => icon as IconName;
 export const isTask = ({ about }: Pick<Automation, 'about'>) => about === 'tasks';
 /** Something that happens starts it, and only this task. It has nothing to set, so nothing to put back, and a copy of it would have no start. */
-export const byEvent = (one: Pick<Automation, 'steps'>) => !!one.steps[0] && !!blockOf(one.steps[0].block).task;
+export const byEvent = (one: Pick<Automation, 'steps'>) => { const start = one.steps[0] && blockOf(one.steps[0].block); return !!start?.task && !start.options; };
 
 /** One with what was changed about it. What Coast can't do of it follows from the steps it has now. */
 export function laid(one: One, edit?: Edit): One {
@@ -124,7 +124,7 @@ export function fits(one: Pick<Automation, 'steps' | 'about'>, place: FlowPlace,
   if (!find(one.steps, place.after)) return [];
   const all = open(blocks, may).filter((block) => block.as !== 'When' && !block.old && !againstAt(block, one.steps, place));
   if (!isTask(one)) return all;
-  return place.after === one.steps[0]?.id && one.steps[0]!.block === 'every' && !one.steps.some(({ block }) => block === 'until-quiet') ? all.filter(({ id }) => id === 'until-quiet') : [];
+  return place.after === one.steps[0]?.id && ['every', 'scan'].includes(one.steps[0]!.block) && !one.steps.some(({ block }) => block === 'until-quiet') ? all.filter(({ id }) => id === 'until-quiet') : [];
 }
 /** What else can stand where a step stands: of the same sort, with the same ways on. */
 export function others(one: Pick<Automation, 'steps' | 'about'>, step: Step, may: ReadonlySet<Scope>): Block[] {
@@ -134,8 +134,8 @@ export function others(one: Pick<Automation, 'steps' | 'about'>, step: Step, may
 }
 /** What starts it can only be another one, and a task stays what it is. */
 export const goes = (one: Pick<Automation, 'steps' | 'about'>, step: Step) => (isTask(one) ? step.block === 'until-quiet' : step.id !== one.steps[0]?.id);
-/** Coast keeps these as they are: which task it is and how fast it goes, and that the backup is made every day. */
-export const fixed = (one: Pick<Automation, 'about'>, step: Step, option: Option) => isTask(one) && (step.block === 'job' || (step.block === 'time' && option.id === 'often'));
+/** Coast keeps these as they are: which task it is and how fast it goes, for now. */
+export const fixed = (one: Pick<Automation, 'about'>, step: Step) => isTask(one) && step.block === 'job';
 /** The choices of an option, with what it is set to when that is none of them, like a timing from before automations. */
 export function choicesOf(option: Option, now: Value, may: ReadonlySet<Scope>): Choice[] {
   if (option.kind !== 'choice' && option.kind !== 'several') return [];

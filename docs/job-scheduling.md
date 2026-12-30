@@ -41,6 +41,8 @@ Matches between a person and a title (`taste.refresh`) and game details (`igdb.*
 
 All of them open on the automations canvas like any other task. Letters, webhooks and accesses start when something happens, so they have a starting block of their own instead of an interval, and these three blocks can't start an automation someone makes. Accesses that run out can't be turned off.
 
+The library's starting block (`scan`) also holds how often everything is read again, which is `fullIntervalHours` of the Jellyfin service: in between, a scan only takes what changed. The backup's (`nightly`) holds its time and the time zone that time goes by. Both blocks start nothing else, and a copy of such a task gets the ordinary `every` or `time` instead.
+
 A queued job carries `_startedAt` from its first claim until it succeeds, fails or is recovered. It survives yields, so the time shown is that of the whole job and not of its last part. `running.server.ts` puts jobs, rounds and backups together for `GET /api/v1/admin/automations/running`, which Backstage shows under Now: what goes on, what failed, what comes next, and how many runs wait.
 
 - `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-tasks-db.test.ts` checks these timings, the locked and event-started tasks, waiting until it's quiet, the time a job keeps across yields, and the running view.
@@ -48,3 +50,11 @@ A queued job carries `_startedAt` from its first claim until it succeeds, fails 
 ## Jobs in Backstage
 
 **Backstage → Now → Jobs** lists the background jobs of the server, one row for each kind and state, with the last error of whatever failed or is tried again and the moment it goes on. Whoever may change services can retry, move up or cancel all of a row at once, or one job alone. It uses the commands of the classic Jobs page (`/api/v1/queue/tasks`), so their rules are the same. **Library → Titles without a match** (`GET /api/v1/admin/unmatched`) lists what Jellyfin and Trakt have that Coast could not place, and why.
+
+## What automations notice of playback, and asking again
+
+`engine.server.ts` looks once a minute, so playing itself costs nothing more. A viewing starts once, whichever sessions it went through as its quality changed (`viewing_id`). It stops when its last session ended, or when nothing was heard from it for five minutes. A pause isn't a stop, and neither is going on with something else right away, like the next episode. "Someone starts or stops watching" says which of the two it is for, and one saved before that choice existed keeps starting only as someone begins.
+
+"Keep it for later" puts its run down for as many days as it is set to, and then goes back to the question it came from, as another round of the same run. It ends when somebody watched the title meanwhile or when the request is no longer there. While the question is open, someone else watching the title gives as long again from when they last did.
+
+- `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-again-db.test.ts` checks both.

@@ -1,5 +1,6 @@
 // What an automation can be made of. Every block is here once: what it is called, what can be set, what it hands on and what it needs.
 // The server and the browser read the same list. Which of them Coast can run stands in `hooked.ts`.
+import { place } from '#lib/zones.js';
 /** A name from the kit's icons. The kit is not imported here, because the server reads this too. */
 type IconName = string;
 
@@ -21,7 +22,7 @@ type Kind =
   | { kind: 'number'; note?: string; min?: number; max?: number; start: string }
   | { kind: 'choice'; options: Choice[]; start: string }
   | { kind: 'several'; options: Choice[]; start: string[]; empty: string; all?: string }
-  | { kind: 'time' | 'text'; start: string }
+  | { kind: 'time' | 'text' | 'zone'; start: string }
   | { kind: 'switch'; start: boolean };
 export type Value = string | string[] | boolean;
 export type Option = Kind & { id: string; label: string; icon: IconName; /** What it is set to says enough without its name. */ alone?: true };
@@ -63,6 +64,8 @@ const whose: Option & { kind: 'choice' } = { id: 'whose', label: 'Whose', icon: 
 /** The same, for what someone may also have for themselves alone. */
 const mine: Option = { ...whose, options: [...whose.options.map((one) => ({ ...one, scope: 'people' as const })), { value: 'me', label: 'Mine' }] };
 
+const often: Option = { id: 'often', label: 'Every', icon: 'clock', kind: 'choice', options: list('Minute', '5 minutes', '10 minutes', '30 minutes', 'Hour', '6 hours', 'Day', 'Week'), start: 'hour' };
+
 /** Someone who may use everything. */
 export const all: ReadonlySet<Scope> = new Set(scopes.map(({ value }) => value));
 
@@ -73,8 +76,10 @@ export const blocks: Block[] = [
   { id: 'quiet', as: 'When', of: 'requests', scope: 'requests', label: 'A request stays unwatched', icon: 'eyeOff', gives: ['request', 'title', 'person'], options: [days('days', 'For', '30'), kinds] },
   { id: 'listed', as: 'When', of: 'lists', scope: 'lists', label: 'Something joins a list', icon: 'list', gives: ['title'], options: [which] },
   { id: 'time', as: 'When', of: 'time', label: 'At a set time', icon: 'calendar', options: [{ id: 'often', label: 'Every', icon: 'calendar', kind: 'choice', options: list('Day', 'Weekday', 'Weekend', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'Month'), start: 'friday' }, { id: 'at', label: 'At', icon: 'clock', kind: 'time', start: '17:00' }] },
-  { id: 'every', as: 'When', of: 'time', scope: 'server', label: 'Every so often', icon: 'refresh', options: [{ id: 'often', label: 'Every', icon: 'clock', kind: 'choice', options: list('Minute', '5 minutes', '10 minutes', '30 minutes', 'Hour', '6 hours', 'Day', 'Week'), start: 'hour' }] },
-  { id: 'audience', as: 'When', of: 'playback', scope: 'people', label: 'Someone starts or stops watching', icon: 'play', gives: ['person', 'title'], options: [whose] },
+  { id: 'every', as: 'When', of: 'time', scope: 'server', label: 'Every so often', icon: 'refresh', options: [often] },
+  { id: 'scan', as: 'When', of: 'time', scope: 'server', label: 'Every so often', icon: 'refresh', task: true, options: [often, { id: 'full', label: 'All of it every', icon: 'library', kind: 'number', note: 'hours', min: 1, max: 720, start: '24' }] },
+  { id: 'nightly', as: 'When', of: 'time', scope: 'server', label: 'Every day', icon: 'calendar', task: true, options: [{ id: 'at', label: 'At', icon: 'clock', kind: 'time', start: '03:30' }, { id: 'zone', label: 'Time zone', icon: 'globe', alone: true, kind: 'zone', start: 'UTC' }] },
+  { id: 'audience', as: 'When', of: 'playback', scope: 'people', label: 'Someone starts or stops watching', icon: 'play', gives: ['person', 'title'], options: [{ id: 'when', label: 'When', icon: 'play', alone: true, kind: 'choice', options: list('They start', 'They stop', 'Either'), start: 'they-start' }, whose] },
   { id: 'busy', as: 'When', of: 'playback', scope: 'server', label: 'The server gets busy', icon: 'server', options: [streams('Streams, from', '4')] },
   { id: 'calm', as: 'When', of: 'playback', scope: 'server', label: 'The server goes quiet', icon: 'moon', options: [streams('Streams, at most', '0'), { id: 'for', label: 'For', icon: 'clock', kind: 'number', note: 'minutes', min: 1, max: 720, start: '15' }] },
   { id: 'person', as: 'When', of: 'people', scope: 'people', label: 'For each person, daily', icon: 'friends', gives: ['person'], options: [whose] },
@@ -213,6 +218,7 @@ export function says(option: Option, now: Value): string {
   const kept = option.kind === 'choice' && typeof now === 'string' && !option.options.some(({ value }) => value === now) && /^(\d+)-minutes$/.exec(now);
   if (kept) return `${kept[1]} minutes`;
   if (option.kind === 'choice' || option.kind === 'several') return option.options.filter(({ value }) => (Array.isArray(now) ? now.includes(value) : now === value)).map(({ label }) => label).join(', ') || (option.kind === 'several' ? option.empty : '');
+  if (option.kind === 'zone') return place(`${now}`);
   return `${now}` || 'Nothing';
 }
 /** The choices someone with these may make. */
