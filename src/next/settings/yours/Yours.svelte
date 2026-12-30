@@ -23,6 +23,7 @@
   import { homes } from './homes.svelte';
   import Invitation from './Invitation.svelte';
   import Links from './Links.svelte';
+  import Closed from './Closed.svelte';
   import Mails from './Mails.svelte';
   import Security from './Security.svelte';
   import Services from './Services.svelte';
@@ -73,7 +74,7 @@
 {:else if tab}
   <Stack>
     {#each tab.groups.filter(({ id }) => !deeperOf(id)) as { id } (id)}
-      {#if id === 'emails'}{#if !managed}<Mails {settings} onconfirm={() => onopen(['security'])} />{/if}{:else if id === 'hear'}<Segmented label={one('hear').label} options={(one('hear') as Extract<Setting, { kind: 'choice' }>).options} bind:value={() => settings.value(one('hear')) as string, (to) => settings.set(one('hear'), to)} />{:else}
+      {#if id === 'emails'}{#if !managed}<Mails {settings} onconfirm={() => onopen(['security'])} />{/if}{:else if id === 'closed'}<Closed who={user.id} />{:else if id === 'hear'}<Segmented label={one('hear').label} options={(one('hear') as Extract<Setting, { kind: 'choice' }>).options} bind:value={() => settings.value(one('hear')) as string, (to) => settings.set(one('hear'), to)} />{:else}
       <Lines of={id} {settings} always={id === 'cards' || id === 'theme' || id === 'saved' || (id === 'taste' && suggest)}>
         {#if id === 'theme'}<Cell icon="layers" label="Theme" value={themes.now?.name ?? 'Your own'} opens onclick={() => into('theme')} />
         {:else if id === 'titles'}<Cell icon="image" label={deeper.grey} value={!on('missing') ? 'Off' : settings.account.settings.monochromeExcept?.length ? 'In places' : 'On'} opens onclick={() => into('grey')} />

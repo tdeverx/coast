@@ -277,7 +277,7 @@ type SessionSnapshot = Pick<SessionUser, 'username' | 'email' | 'role' | 'settin
 export const opensFromHome = (sql: SQL, member: string) => sql`(${sql(member)}.role='user' OR NOT ${sql(member)}.owner AND ${sql(member)}.password_hash IS NOT NULL
   AND EXISTS(SELECT 1 FROM profile_pins k WHERE k.user_id=${sql(member)}.id))`;
 
-async function readSessionSnapshot(sql: SQL, tokenHash: string) {
+async function readSessionSnapshot(sql: SQL, by: string | { id: string }) {
   const [session] = await sql<SessionSnapshot[]>`SELECT s.id, s.user_id, s.token_hash, s.expires_at,
     s.last_seen_at, s.device_id, s.home_picker, s.home_profile_id, s.home_owner_verified, s.admin_locked,
     u.username, u.email, u.role, u.owner, u.settings, u.access_defaults,
@@ -292,9 +292,14 @@ async function readSessionSnapshot(sql: SQL, tokenHash: string) {
     LEFT JOIN users member ON member.id=p.member_id AND ${opensFromHome(sql,'member')} AND NOT member.disabled
       AND coalesce(member.membership_expires_at>now(),true)
       AND (member.password_hash IS NOT NULL OR NOT p.admin_suspended AND coast_managed_schedule_open(p.policy))
-    WHERE s.expires_at > NOW() AND (s.token_hash = ${tokenHash}
-      OR (s.previous_token_hash = ${tokenHash} AND s.previous_valid_until > NOW()))`;
+    WHERE s.expires_at > NOW() AND ${typeof by === 'string' ? sql`(s.token_hash = ${by}
+      OR (s.previous_token_hash = ${by} AND s.previous_valid_until > NOW()))` : sql`s.id = ${by.id}`}`;
   return session;
+}
+/** Who a sign-in is open for right now, for what Coast sends there by itself. Nobody while they still choose who watches. */
+export async function whoIsIn(sessionId: string): Promise<SessionUser | null> {
+  const identity = sessionIdentity(await readSessionSnapshot(getSql(), { id: sessionId }));
+  return identity && !identity.home?.choosing ? identity.user : null;
 }
 
 function sessionIdentity(session: SessionSnapshot | undefined): AuthenticatedSession | null {

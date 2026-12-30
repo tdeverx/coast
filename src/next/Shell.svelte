@@ -18,6 +18,7 @@
   import { falls } from './falls';
   import { along, clearFoot, foot } from './foot.svelte';
   import { keepPictures } from './kept';
+  import { onScreenPress, push, settleScreen } from './push.svelte';
   import { letGoOfLink } from './links';
   import { softerOf } from './pictures';
   import { levelOf, openAreas } from '#lib/auth/admin-areas.js';
@@ -294,6 +295,10 @@
   // How many pictures this browser keeps is set for the browser and not for the account.
   const keeps = $derived(yours.now('kept-pictures') as number);
   $effect(() => { if (user) void keepPictures(user.id, keeps); });
+  // What their device tells them while Coast is closed goes on in this browser, and what it still shows is gone once they are here.
+  const me = $derived(user?.id);
+  $effect(() => { const who = me; if (who) untrack(() => void push.look(who)); });
+  $effect(() => onScreenPress(go));
   // Rain and snow, once someone turned them on. Their own mix says which. Left to the season it is the season's theme, unless they turned it off. A device that struggles gets half, unless they set how much themselves.
   const season = $derived(yours.account.settings.seasonalEffects), usual = 65;
   const falling = $derived(falls(season));
@@ -320,9 +325,11 @@
     const expire = () => void goto(`/login?next=${encodeURIComponent(page.url.pathname + page.url.search)}`);
     let busy = false;
     const look = () => {
+      if (document.visibilityState === 'visible') void settleScreen();
       if (data.expiresAt && Date.now() > new Date(data.expiresAt).getTime()) expire();
       else if (user && !busy && document.visibilityState === 'visible') { busy = true; void refreshRouteDependencies(['session']).catch(() => {}).finally(() => { busy = false; }); }
     };
+    void settleScreen();
     const timer = setInterval(look, 60_000), seen = () => { if (document.visibilityState === 'visible') look(); };
     window.addEventListener('coast:auth-expired', expire);
     document.addEventListener('visibilitychange', seen);
