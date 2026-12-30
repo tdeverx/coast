@@ -1,6 +1,8 @@
 <!-- What one step asks for, as a page in the sidebar. The same pieces as in Settings, so what you fill in here looks the same there. -->
 <script lang="ts">
-  import { Button, Card, Cell, Cells, Faces, Field, Picker, Pin, Profile, Stack, Swap, Text } from 'coastal';
+  import { untrack } from 'svelte';
+  import { Button, Card, Cell, Cells, Faces, Field, Media, Picker, Pin, Profile, Stack, Swap, Text } from 'coastal';
+  import { spaced } from '#lib/auth/sign-in.js';
   import { passwordRules } from '#lib/auth/passwords.js';
   import Picture from '../settings/yours/Picture.svelte';
   import type { Arrival } from './arrival.svelte';
@@ -18,6 +20,7 @@
   // What a step is about can be typed at once.
   $effect(() => { if (signs) void pin?.focus(); });
   $effect(() => { if (here && step === 'door') return arrival.offers(); });
+  $effect(() => { if (here && step === 'scan') return untrack(arrival.scans); });
   $effect(() => { if (here && step === 'bringing') return arrival.watch(); });
   const how = (state: string, processed: number, total: number | null) => (state === 'succeeded' ? 'Done' : state === 'failed' || state === 'cancelled' ? 'Try again' : state === 'reconnect' ? 'Sign in again' : total ? `${Math.min(100, Math.round((processed / total) * 100))}%` : 'Busy');
   /** Whether it is there, waits for the button, or can wait. */
@@ -26,6 +29,7 @@
 
 {#snippet passkey()}{#if arrival.passkeys}<Cell icon="fingerprint" label="Passkey" onclick={arrival.passkey} />{/if}{/snippet}
 {#snippet mail()}{#if arrival.mails}<Cell icon="mail" label="Email code or link" onclick={arrival.letter} />{/if}{/snippet}
+{#snippet scan()}<Cell icon="phone" label="Use another device" opens onclick={() => arrival.go('scan')} />{/snippet}
 {#snippet others()}
   {#if arrival.by !== 'email' && arrival.ways.includes('email')}<Cell icon="mail" label="Email me a code" onclick={() => arrival.instead('email')} />{/if}
   {#if arrival.by !== 'app' && arrival.ways.includes('app')}<Cell icon="phone" label="Authenticator app" onclick={() => arrival.instead('app')} />{/if}
@@ -47,10 +51,10 @@
   {#if step === 'how'}
     <Faces as="fan" whole open people={arrival.faces} value={arrival.person.id} label="Who" bind:front={() => arrival.front, arrival.look} onopen={() => {}} />
     {#if arrival.stranger}<Button wide tinted icon="arrow" label="Continue" onclick={() => arrival.go('door')} />
-    {:else}<Cells label="Ways to sign in" disabled={arrival.busy} state={wrong ? 'wrong' : undefined} message={wrong}>{@render passkey()}{@render mail()}<Cell icon="key" label="Password" opens onclick={() => arrival.go('password')} /></Cells>{/if}
+    {:else}<Cells label="Ways to sign in" disabled={arrival.busy} state={wrong ? 'wrong' : undefined} message={wrong}>{@render passkey()}{@render mail()}{@render scan()}<Cell icon="key" label="Password" opens onclick={() => arrival.go('password')} /></Cells>{/if}
   {:else if step === 'door'}
     {@render fields()}
-    {#if arrival.passkeys || arrival.mails}<Cells title="Or" disabled={arrival.busy}>{@render passkey()}{@render mail()}</Cells>{/if}
+    <Cells title="Or" disabled={arrival.busy}>{@render passkey()}{@render mail()}{@render scan()}</Cells>
     {#if page.registrationMode === 'open'}<Cells label="New here"><Cell icon="user" label="Make an account" opens href="/register" /></Cells>{/if}
   {:else if step === 'password'}
     <Profile name={arrival.person.name} art={arrival.person.face} line={`@${arrival.person.id}`} />
@@ -67,6 +71,9 @@
       {#if wrong}<Cells label="Sign in" state="wrong" message={wrong}><Cell icon="mail" label="Sign in another way" opens href="/login" away={false} /></Cells>
       {:else}<Button wide tinted icon="arrow" label="Sign in" busy={arrival.busy} onclick={arrival.linked} />{/if}
     </Stack>
+  {:else if step === 'scan'}
+    <Media size="card" shape="square" art={arrival.scan?.picture} name="The code to scan" />
+    <Cells label="The code" state={wrong ? 'wrong' : undefined} message={wrong}>{#if wrong}<Cell icon="retry" label="Try again" onclick={() => { arrival.back(); arrival.go('scan'); }} />{:else}<Cell icon="key" label="Code" value={arrival.scan && spaced(arrival.scan.code)} busy={!arrival.scan} />{/if}</Cells>
   {:else if step === 'invite'}
     {#if arrival.invite}
       {@const { inviter, inviterAvatar } = arrival.invite}

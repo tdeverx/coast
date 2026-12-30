@@ -175,8 +175,9 @@
     if (first === 'backstage') { const path = pathname.split('/').slice(2).filter(Boolean).map(decodeURIComponent); if (locked && isCanvas(path)) { hub.proves?.(() => void goto(`/${['backstage', ...path].map(encodeURIComponent).join('/')}`)); return true; } if (!(admin || locked) || restricted || isCanvas(path)) return false; hub.see(addressOf(path)); return true; }
     if (first !== 'settings') return false;
     hub.set(section === 'notifications' ? ['notifications'] : section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted || searchParams.get('view') === 'profile' ? ['profile', ...(home && !restricted ? [home] : [])] : ['security']);
-    const link = new URLSearchParams(hash.slice(1)).get('confirm');
+    const behind = new URLSearchParams(hash.slice(1)), link = behind.get('confirm'), lets = behind.get('let');
     if (link && user) void safe.read(user.id).then(() => safe.confirm(link));
+    if (lets && user) void safe.read(user.id).then(() => { safe.lets = { code: lets }; });
     if (hash === '#stolen') safe.stolen = true;
     return true;
   }
