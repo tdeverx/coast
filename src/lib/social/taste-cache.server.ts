@@ -6,6 +6,7 @@ import {getConfig} from '#lib/server/config.js';
 import {interestWorks} from '#lib/recommendations/interests.server.js';
 import {type TasteReference,tasteDimensions,tasteMedia,type LifetimeTasteProfile,type TasteAffinity,type TasteDimension,type TasteFeatures,type TasteMedium} from './taste-profile';
 import {visibleTasteEvidence,visitTasteObservations} from './taste-history.server';
+import {titleVotes,type PrivateTitleVote} from './taste-root.server';
 import {trainTasteMedium} from './taste-training';
 import {createTasteSelectionTrainer,summarizeTasteSelection,type TasteSelection} from './taste-selection';
 import {addTasteOpportunities} from './taste-selection.server';
@@ -199,7 +200,8 @@ const refreshCheckpointSchema=v.object({
 });
 type RefreshCheckpoint=v.InferOutput<typeof refreshCheckpointSchema>;
 
-async function buildLifetimeProfiles(userId:string,config:FeatureConfig,region:string){
+async function buildLifetimeProfiles(userId:string,config:FeatureConfig,region:string,votes:PrivateTitleVote[]){
+ const answered=new Set(votes.map(row=>row.id));
  const enabled=tasteMedia.filter(({category})=>categoryEnabled(config,category));
  const categories=[...new Set(enabled.map(({category})=>category))];
  const accumulators=new Map<TasteMedium,ReturnType<typeof trainTasteMedium>>();
@@ -212,7 +214,9 @@ async function buildLifetimeProfiles(userId:string,config:FeatureConfig,region:s
    accumulator=trainTasteMedium(work.medium,ratingCount,medianRating);
    accumulators.set(work.medium,accumulator);
   }
-  accumulator.add(row);
+  // Keep the original history intact. The summary, like the private fit,
+  // must not treat a pin as an extra vote beside the viewer's stars.
+  accumulator.add(work.explicit === 5 && (work.rating !== null || answered.has(work.id)) ? { ...row, work: { ...work, explicit: 0 } } : row);
   knownTitles.set(work.id,work.chosen);
  });
  for(const [medium,accumulator] of accumulators)
@@ -253,11 +257,12 @@ export async function refreshTasteCaches(){
   }
   const config=await getFeatureConfig(user.id);
   const needsShortlist = !snapshot.reuse || !snapshot.freshShortlist || !snapshot.freshMatches;
+  const votes = snapshot.reuse && snapshot.freshMatches ? [] : await titleVotes(user.id);
   const [profiles,evidence]=needsShortlist?await Promise.all([
-    snapshot.reuse?loadPublishedProfiles(user.id,snapshot.revision):buildLifetimeProfiles(user.id,config,snapshot.region),
+    snapshot.reuse?loadPublishedProfiles(user.id,snapshot.revision):buildLifetimeProfiles(user.id,config,snapshot.region,votes),
     interestWorks(user.id)]):[new Map(),[]];
   const personal=await import('./taste-personal-publish.server');
-  const matches=snapshot.freshMatches?null:await personal.buildPersonalMatches(user.id,config,snapshot.region);
+  const matches=snapshot.freshMatches?null:await personal.buildPersonalMatches(user.id,config,snapshot.region,votes);
   const { warmTasteScores } = await import('./taste-shortlist.server');
   const scores = needsShortlist ? await warmTasteScores(user.id, snapshot.region, config, evidence, profiles, matches) : [];
   // Recheck revisions after calculation; concurrent imports invalidate the result, not history.

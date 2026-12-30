@@ -120,6 +120,8 @@ run('only one private opinion trains per work, with real stars above answers and
   expect((await selectedItemMatches(owner,[second])).get(second)?.score!).toBeLessThan(50);
   await db`insert into tracking_state(user_id,media_id,favourite) values(${owner},${first},true)`;
   expect(await fit()).toEqual(dislike);
+  const [summary] = await db`select profile from user_taste_profiles where user_id=${owner} and medium='movie'`;
+  expect(summary.profile.explicitWorks).toBe(0);
   await db`insert into ratings(user_id,media_id,value) values(${owner},${first},5)`;
   const rated = await fit();
   expect(rated.ratings).toBe(1);

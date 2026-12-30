@@ -1,3 +1,5 @@
+import type {TasteMedium} from './taste-profile';
+import type {Said} from './taste-said';
 import {getSql} from '#lib/server/db/index.js';
 
 /** A direct answer wins over a child. Otherwise use the latest answer in
@@ -13,6 +15,11 @@ export function privateTitleVotes(userId:string) {
     where coast_feature_enabled(${userId},'personalisation') and coast_category_enabled(${userId},w.category)
       and coast_home_may_see(${userId},w.id) and (w.id=root.id or coast_home_may_see(${userId},root.id))
     order by root.id,(root.id=w.id) desc,n.updated_at desc,w.id`;
+}
+
+export type PrivateTitleVote = { id:string; kind:string; medium:TasteMedium; how:Said|null };
+export function titleVotes(userId:string) {
+  return getSql()<PrivateTitleVote[]>`${privateTitleVotes(userId)}`;
 }
 
 /** Resolve a work aliased as w to the same show or album for personal taste and conversations. */

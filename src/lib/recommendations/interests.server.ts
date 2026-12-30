@@ -41,7 +41,7 @@ export function groupedInterestRoots(userId: string | null) {
 function viewerInterests(userId:string, category?:DynamicMedium) {
   const sql = getSql();
   return sql`with tracked as (
-    select id,max(updated) as updated,bool_or(consumed) as consumed,bool_or(positive) as positive,bool_or(explicit>0) as pinned,
+    select id,max(updated) as updated,bool_or(consumed) as consumed,bool_or(positive) as positive,bool_or(explicit=5) as pinned,
       case when min(weight)<0 then min(weight) else max(weight) end as weight,
       coalesce(max(rating) filter(where source_id=id),
         percentile_cont(0.5) within group(order by rating) filter(where rating is not null)) as stars
@@ -234,7 +234,7 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
   -- Ties split the middle rank. Four neutral observations shrink short histories.
   select id,(2*(rank() over(order by minutes)-1)+count(*) over(partition by minutes)-count(*) over())::float8
    /(count(*) over()+4) as rank from works_with_evidence where medium='game' and minutes>0
- ) select w.id,w.medium,w.kind,w.rating,case when w.rating is null then w.explicit else 0 end as explicit,
+ ) select w.id,w.medium,w.kind,w.rating,w.explicit,
     case when w.kind='show' and w.implicit=4 and not (${repeated}) then 3 else w.implicit end as implicit,
     w.dropped,w.consumed,${repeated} as repeated,
     case when w.kind='album' then w.root_chosen or w.chosen_children>=2

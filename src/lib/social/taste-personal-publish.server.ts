@@ -9,7 +9,7 @@ import {visitTasteObservations} from './taste-history.server';
 import {tasteMedia,type TasteMedium} from './taste-profile';
 import {tasteOpportunityIds} from './taste-selection.server';
 import {workTasteFeatures} from './work-features.server';
-import {privateTitleVotes} from './taste-root.server';
+import {titleVotes, type PrivateTitleVote} from './taste-root.server';
 import {savedStatements} from './taste-said.server';
 import {sharedTopics} from './taste-transfer';
 import type {Said, Statement} from './taste-said';
@@ -119,9 +119,8 @@ async function prepareMedium(medium:TasteMedium,history:PersonalTasteObservation
 
 /** The private label belongs to the same canonical work and fold as a rating.
  * Never put a refusal in shared history or in the set of rated correction peers. */
-async function addTitleVotes(userId: string, config: FeatureConfig, region: string, history: Map<TasteMedium, PersonalTasteObservation[]>) {
+async function addTitleVotes(userId: string, config: FeatureConfig, region: string, history: Map<TasteMedium, PersonalTasteObservation[]>, roots:PrivateTitleVote[]) {
   const sql = getSql();
-  const roots = await sql<{id:string; kind:string; medium:TasteMedium; how:Said|null}[]>`${privateTitleVotes(userId)}`;
   const vote = (how:Said|null) => how === null ? {refused:true} : {answer:how};
   if (!roots.length) return;
   const known = new Map([...history.values()].flat().map(row => [row.work.id, row]));
@@ -142,7 +141,7 @@ async function addTitleVotes(userId: string, config: FeatureConfig, region: stri
   }
 }
 
-export async function buildPersonalMatches(userId:string,config:FeatureConfig,region:string):Promise<Publication>{
+export async function buildPersonalMatches(userId:string,config:FeatureConfig,region:string,votes?:PrivateTitleVote[]):Promise<Publication>{
   const media=tasteMedia.filter(m=>categoryEnabled(config,m.category));
   const history=new Map<TasteMedium,PersonalTasteObservation[]>(media.map(m=>[m.value,[]]));
   await visitTasteObservations(userId,[...new Set(media.map(m=>m.category))],config.metadataSource,region,
@@ -159,7 +158,7 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
       row.credits = [];
     }
   }
-  await addTitleVotes(userId, config, region, history);
+  await addTitleVotes(userId, config, region, history, votes ?? await titleVotes(userId));
   const nonempty=media.filter(m=>history.get(m.value)!.length).map(m=>m.value);
   const shared = nonempty.length >= 2 && nonempty.length < media.length ? sharedTopics() : undefined;
   const counts=await catalogueCounts(userId,nonempty,config,region,history);

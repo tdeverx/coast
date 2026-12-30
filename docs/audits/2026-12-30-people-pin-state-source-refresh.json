@@ -1,0 +1,39 @@
+{
+  "epoch": "people-pin-state-2026-12-30",
+  "baseline": "45a151940fd7333340c9103c3b59570328ad933e",
+  "blanketAcceptance": false,
+  "review": [
+    "A real two-tab browser pass exposed a reset of the saved icon whenever page data changed. Watching only the active viewer and permission kept the check beside Love when the same viewer pinned and unpinned.",
+    "A full PostgreSQL run also caught a lost pin signal in the raw history projection. Keep that read intact and apply precedence only at training and recommendation time. The 38 focused database checks cover the original history, owner summary and publication."
+  ],
+  "files": {
+    "src/lib/recommendations/interests.server.ts": {
+      "previous": "ebcce9d07ee2ffcb9a7c8747b4cb792041e5ecf2fe438f5b1e5ef4ec52b0d0cc",
+      "current": "fbe1083f3c2b2cc4215960df9d4779b96068afdc3f362515f292cb8abfdea971"
+    },
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "f762bfdb04fcc376718847b03b84e2c597d551d1fca029d8bcddf704f774f7d5",
+      "current": "53f0e287ca5bbb10d071e9db62a5714d447e747e856927be5bd9fb15fe3dbf5c"
+    },
+    "src/lib/social/taste-personal-publish.server.ts": {
+      "previous": "2e829cb7644bbc34290207096ba57ca810e88c7b6dbd22518051a9d2f0128f04",
+      "current": "4dd0b721fcae5f488cdc2d46e96199b0d6d8623f35a2a4963a6a015f3b606254"
+    },
+    "src/lib/social/taste-root.server.ts": {
+      "previous": "7fc391af384b3d09f8f32edc62e2c8aa5ebe9778d5a982f8365356cb41ccb8a3",
+      "current": "dbe6d22128d0f750587dd5386a7ed1562c77fc47c8e685ac40321585f8e40eef"
+    },
+    "src/next/Shell.svelte": {
+      "previous": "f34d799b54f7acf300d765e1a09c78adf22708cab309019a23d18f56fdb6b2c7",
+      "current": "2c9c630b56b75d06f31b98d42d17a36c88d0bcdf8e4641a5e9fbdf198b187544"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "6dfa15d7ae01ac2c6a621288513edb77531ce671fc274f564667a8f6ac59cc58",
+      "current": "f0ca1e0ae4b004dedbe750bbfc34b9c8fb5bb232a37e68fa3d28e87bd3343c28"
+    },
+    "tests/taste-title-db.test.ts": {
+      "previous": "995ac1b4e13bb63895c26f4685ce77782e292cd5128c6b82ed03f23bc7230673",
+      "current": "f230426f89a3f6b2ccec2ab868eb1ee6d7e9e5043e9eff8d5a5a557d70b2a61e"
+    }
+  }
+}
