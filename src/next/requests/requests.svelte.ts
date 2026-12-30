@@ -7,7 +7,7 @@ import type { RequestDestination } from '#lib/media/requests.js';
 import { changed } from '../card/menu/changed.svelte';
 import { told } from '../notes/told';
 import { shownOf } from '../titles';
-import { percent, stageOf, whatOf, type Wish } from './words';
+import { furthestOf, percent, stageOf, whatOf, type Wish } from './words';
 
 /** Of a title: all there is to ask for, and where it can go. */
 export type Choices = { about: RequestAbout; servers: RequestDestination[] };
@@ -68,6 +68,13 @@ export class Requests {
     return () => { clearInterval(clock); clearTimeout(this.#timer); clearTimeout(this.#late); };
   };
 
+  /** Your request that shows how far a title is. Looks again when the list doesn't have it, since it may have been asked for somewhere else. */
+  nearest = async (item: Parameters<typeof furthestOf>[1]) => {
+    const find = () => furthestOf(this.own ?? [], item, this.moves), known = find();
+    if (known) return known;
+    await this.read();
+    return find();
+  };
   /** What there is to ask for of a title. Known while someone goes from one page to the next, and read again for the next question. */
   choices = (id: string, again = false): Promise<Choices> => {
     const known: Promise<Choices> | undefined = this.#titles[id];

@@ -20,7 +20,7 @@
   import { nameOf, shownOf, type Shown } from '../../titles';
   import { entryOf, making } from '../../lists/making.svelte';
   import { telling } from '../../reports/telling';
-  import { asking } from '../../requests/asking';
+  import { askFor, asking, isAsked } from '../../requests/asking';
   import { long, type BadgeId, type Facts } from '../badges';
   import type { Can } from './can';
   import Opens from './Opens.svelte';
@@ -73,7 +73,7 @@
   /** What everyone would watch: this, or for a show and a collection whatever is next in it. */
   const shared = $derived(it && can.parties ? [it.group || it.active.kind === 'collection' ? it.playable : it.active].filter((one) => !!one && ['movie', 'episode'].includes(one.kind) && one.available) as MediaView[] : []);
   /** How much of it, on the page in the sidebar. A season begins with its own poster picked. */
-  const wants = () => asking.open(it!.active.id, it!.active.kind === 'season' && it!.active.seasonNumber ? { seasons: [it!.active.seasonNumber] } : undefined);
+  const wants = () => askFor(it!.active);
   const sure = (title: string, message: string, yes: string, run: () => unknown, danger = false) => { asker.now = { title, message, yes, danger, run: () => void run() }; };
 </script>
 
@@ -270,7 +270,8 @@
   {/snippet}
   {#snippet asks()}
     {#if active.kind !== 'collection' && can.request && active.seasonNumber !== 0}
-      {#if it.answers || !it.unaskable}<Cell icon="download" label={whole ? 'Request' : 'Request season'} value={now.request === 'asked' ? 'Requested' : now.request === 'coming' ? 'On its way' : undefined} disabled={it.busy} opens={!it.answers} menu={it.answers ? requests : undefined} onclick={it.answers ? undefined : wants} />
+      {#if isAsked(now.request)}<Cell icon="download" label={whole ? 'Request' : 'Request season'} value={now.request === 'asked' ? 'Requested' : 'On its way'} disabled={it.busy} opens onclick={() => asking.see(active)} />
+      {:else if it.answers || !it.unaskable}<Cell icon="download" label={whole ? 'Request' : 'Request season'} disabled={it.busy} opens={!it.answers} menu={it.answers ? requests : undefined} onclick={it.answers ? undefined : wants} />
       {:else}<Cell icon="download" label="Request" hint={it.unaskable} disabled onclick={() => {}} />{/if}
     {/if}
   {/snippet}

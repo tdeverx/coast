@@ -2,6 +2,7 @@
 import type { Step } from 'coastal';
 import { bumpHours, lastOut, type FollowMode, type RequestAbout, type RequestEntry, type RequestMoves, type RequestPerson } from '#lib/media/request-pages.js';
 import type { RequestDestination } from '#lib/media/requests.js';
+import type { MediaView } from '#lib/ui/types.js';
 import { seasonsOf, serversFor, startOf, stateOf } from '../card/menu/request';
 import { day, many, time } from '../when';
 
@@ -60,9 +61,15 @@ export const lineOf = (one: RequestEntry, moves?: RequestMoves) => (one.state ==
 /** Whether it can be bumped now, or from when on. Nothing while it comes in, or once it is there. */
 export function bumpOf(one: RequestEntry, moves?: RequestMoves, now = new Date()): { can: boolean; line?: string } | undefined {
   if (!one.bumps || one.person || moves || isOut(one) || one.state === 'available') return;
-  const from = new Date(one.bumps);
+  const from = new Date(one.bumps), out = one.comes ? new Date(one.comes) : undefined;
+  if (one.comes === null || out && out > now && out > from) return { can: false, line: `Not out yet. You can bump it ${out ? `from ${day(out, now)}` : 'once it is'}` };
   if (from <= now) return { can: true, line: `Says you still want it, once every ${bumpHours} hours` };
   return { can: false, line: `${one.bumped ? `Bumped ${low(when(one.bumped, now))}` : 'It’s new'}. You can bump it ${one.bumped ? 'again ' : ''}${dayOf(from) === dayOf(now) ? 'today' : 'tomorrow'} at ${time(from)}` };
+}
+/** Of your own requests, the one that shows how far a title is: whatever is furthest from done, and never one that was turned down. A season goes by what was asked for of its show, as far as that has the season in it. */
+export function furthestOf(all: readonly RequestEntry[], { id, kind, showId, seasonNumber }: Pick<MediaView, 'id' | 'kind' | 'showId' | 'seasonNumber'>, moves: Record<string, RequestMoves> = {}): RequestEntry | undefined {
+  const part = kind === 'season' || kind === 'episode', far = (one: RequestEntry) => stageOf(one, moves[one.id]) + (moves[one.id]?.done ?? 0);
+  return all.filter((one) => !isOut(one) && (one.item.id === id || part && one.item.id === showId && (!one.seasons.length || one.seasons.includes(seasonNumber ?? -1)))).sort((one, other) => far(one) - far(other))[0];
 }
 const low = (text: string) => (/^(Just|Today|Yesterday)/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : `on ${text}`);
 /** Ann. Ann and Ben. Ann and 3 others. */

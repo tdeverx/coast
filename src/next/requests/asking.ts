@@ -1,2 +1,12 @@
-// The way to ask for a title, from wherever it stands: a card, its menu, its page. The shell sets it to the page in the sidebar.
-export const asking: { open: (mediaId: string, more?: { seasons?: number[]; sharp?: boolean }) => void } = { open: () => {} };
+// The way to ask for a title, and to what became of that, from wherever it stands: a card, its menu, its page. The shell sets both to the pages in the sidebar.
+import type { MediaView } from '#lib/ui/types.js';
+type Part = Pick<MediaView, 'id' | 'kind' | 'showId' | 'seasonNumber'>;
+export const asking: {
+  open: (mediaId: string, more?: { seasons?: number[]; sharp?: boolean }) => void;
+  /** To your own request for it. Without one, like when only someone else asked, to the page that asks. */
+  see: (item: Part) => void;
+} = { open: () => {}, see: () => {} };
+/** Asks for a title, or for the season it is, with that one picked. */
+export const askFor = ({ id, kind, seasonNumber }: Part) => asking.open(id, kind === 'season' && seasonNumber ? { seasons: [seasonNumber] } : undefined);
+/** It was asked for and isn't there yet, so there is something to see. */
+export const isAsked = (request?: string) => request === 'asked' || request === 'coming';
