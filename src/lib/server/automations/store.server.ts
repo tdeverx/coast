@@ -3,7 +3,7 @@
 import * as v from 'valibot';
 import { blockOf, blocks, type Value } from '#lib/automations/blocks.js';
 import { cannot, runs } from '#lib/automations/hooked.js';
-import { named, ready, taskOf, tasks, type Automation, type How, type TaskId } from '#lib/automations/ready.js';
+import { filled, named, ready, taskOf, tasks, type Automation, type How, type TaskId } from '#lib/automations/ready.js';
 import { flat, lacks, type Step } from '#lib/automations/steps.js';
 import { isZone } from '#lib/zones.js';
 import { changeConfig } from '#lib/application/configuration.server.js';
@@ -21,8 +21,8 @@ const read = async (db: Sql) => (rows ??= await db<Row[]>`select id, name, icon,
 export const fresh = () => { rows = undefined; freshGates(); };
 
 const first = () => ready();
-const laid = (usual: Automation, row?: Row): Automation => (row ? { ...usual, on: row.on, how: row.how, locked: row.locked, steps: row.steps, skips: row.skips } : usual);
-const own = (row: Row): Automation => ({ id: row.id, name: row.name, icon: row.icon, on: row.on, how: row.how, locked: row.locked, skips: row.skips, steps: row.steps });
+const laid = (usual: Automation, row?: Row): Automation => (row ? { ...usual, on: row.on, how: row.how, locked: row.locked, steps: filled(row.steps, usual.steps), skips: row.skips } : usual);
+const own = (row: Row): Automation => ({ id: row.id, name: row.name, icon: row.icon, on: row.on, how: row.how, locked: row.locked, skips: row.skips, steps: filled(row.steps) });
 /** Everything but Coast's own tasks, as it is set now. This is what runs. */
 export async function automations(db: Sql = getSql()): Promise<Automation[]> {
   const all = await read(db), usual = first();
@@ -91,7 +91,7 @@ export async function saveAutomation(actor: SessionUser | null, id: string, raw:
   const admin = mayChange(actor, now);
   if (input.locked !== undefined && input.locked !== now.locked && !admin.owner) throw new AppError(403, 'Only the owner locks an automation.', 'coast_owner_required');
   if ((input.name !== undefined || input.icon !== undefined) && now.ready) throw new AppError(400, 'What came with Coast keeps its name.');
-  const next: Automation = { ...now, ...input, steps: input.steps ? checked(input.steps, !!task) : now.steps };
+  const next: Automation = { ...now, ...input, steps: input.steps ? checked(filled(input.steps, now.steps), !!task) : now.steps };
   if (task) {
     if (input.how && input.how !== 'does') throw new AppError(400, 'A task of Coast’s own runs or doesn’t.');
     taskShape(task, next.steps);
@@ -110,7 +110,7 @@ export async function makeAutomation(actor: SessionUser | null, raw: unknown) {
   const input = v.parse(v.strictObject({ name: v.optional(change.entries.name, 'New automation'), icon: v.optional(change.entries.icon, 'sparkle'), steps: v.optional(v.pipe(v.array(step), v.maxLength(40)), []) }), raw);
   const db = getSql(), id = `own-${crypto.randomUUID()}`;
   if ((await read(db)).filter((one) => one.id.startsWith('own-')).length >= 100) throw new AppError(409, 'There are 100 automations of your own already.');
-  await db`insert into automations(id, name, icon, "on", how, locked, steps, made_by) values(${id}, ${input.name}, ${input.icon}, false, 'try', false, ${JSON.stringify(named(checked(input.steps)))}::jsonb, ${admin.id})`;
+  await db`insert into automations(id, name, icon, "on", how, locked, steps, made_by) values(${id}, ${input.name}, ${input.icon}, false, 'try', false, ${JSON.stringify(named(checked(filled(input.steps))))}::jsonb, ${admin.id})`;
   fresh();
   return { id };
 }

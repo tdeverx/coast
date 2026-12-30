@@ -42,6 +42,8 @@ export function find(steps: Step[], id: string, before: Step[] = []): Found | un
     }
   }
 }
+/** The question that keeping something for later goes back to. */
+export const askedBefore = (steps: Step[], step: Step) => find(steps, step.id)?.before.findLast(({ block }) => block === 'keep');
 const given = (before: Step[]) => new Set<About>(before.flatMap((step) => blockOf(step.block).gives ?? []));
 const asked = (before: Step[]) => before.some((step) => blockOf(step.block).as === 'Ask');
 

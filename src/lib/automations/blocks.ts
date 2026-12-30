@@ -79,7 +79,7 @@ export const blocks: Block[] = [
   { id: 'every', as: 'When', of: 'time', scope: 'server', label: 'Every so often', icon: 'refresh', options: [often] },
   { id: 'scan', as: 'When', of: 'time', scope: 'server', label: 'Every so often', icon: 'refresh', task: true, options: [often, { id: 'full', label: 'All of it every', icon: 'library', kind: 'number', note: 'hours', min: 1, max: 720, start: '24' }] },
   { id: 'nightly', as: 'When', of: 'time', scope: 'server', label: 'Every day', icon: 'calendar', task: true, options: [{ id: 'at', label: 'At', icon: 'clock', kind: 'time', start: '03:30' }, { id: 'zone', label: 'Time zone', icon: 'globe', alone: true, kind: 'zone', start: 'UTC' }] },
-  { id: 'audience', as: 'When', of: 'playback', scope: 'people', label: 'Someone starts or stops watching', icon: 'play', gives: ['person', 'title'], options: [whose] },
+  { id: 'audience', as: 'When', of: 'playback', scope: 'people', label: 'Someone starts or stops watching', icon: 'play', gives: ['person', 'title'], options: [{ id: 'when', label: 'When', icon: 'play', alone: true, kind: 'choice', options: list('They start', 'They stop', 'Either'), start: 'they-start' }, whose] },
   { id: 'busy', as: 'When', of: 'playback', scope: 'server', label: 'The server gets busy', icon: 'server', options: [streams('Streams, from', '4')] },
   { id: 'calm', as: 'When', of: 'playback', scope: 'server', label: 'The server goes quiet', icon: 'moon', options: [streams('Streams, at most', '0'), { id: 'for', label: 'For', icon: 'clock', kind: 'number', note: 'minutes', min: 1, max: 720, start: '15' }] },
   { id: 'person', as: 'When', of: 'people', scope: 'people', label: 'For each person, daily', icon: 'friends', gives: ['person'], options: [whose] },
