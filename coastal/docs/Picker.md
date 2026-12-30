@@ -9,6 +9,7 @@ One or several out of a list, in one line: what is chosen stands at its end, the
 | `label` | `string` | required |  |
 | `icon` | `IconName` |  | Without one, the line shows the picture of what is chosen, if that can only be one. |
 | `line` | `string` |  | One line under the label. |
+| `long` | `boolean` | `false` | The label and the line go on over more lines instead of being cut off, like in a `Cell`. |
 | `options` | `Choice[]` | required | Choices with the same `group` stand together under its name, so keep them next to each other. |
 | `value` | `string \| string[] \| undefined` | required | The one that is chosen. A list means several can be, and the choices stay open. |
 | `empty` | `string` | `'Choose'` | What it says while nothing is chosen. |

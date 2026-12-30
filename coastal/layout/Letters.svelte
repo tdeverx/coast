@@ -50,6 +50,6 @@
   .letters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-nest); }
   .list { min-width: 0; }
   /* Under the bar on top and down to the foot of the screen. It stands in the edge of the page, where a thumb finds it. */
-  .side { --lower: 0px; position: sticky; top: calc(var(--space-edge) + var(--size-control) + var(--space-nest)); display: grid; grid-template-rows: fit-content(100%); align-content: center; height: calc(100svh - 2 * var(--space-edge) - var(--size-control) - var(--space-nest) - var(--lower)); margin-inline-end: calc(-1 * var(--space-gap)); }
+  .side { --lower: 0px; position: sticky; top: calc(var(--outer-head, 0px) + var(--space-edge) + var(--size-control) + var(--space-nest)); display: grid; grid-template-rows: fit-content(100%); align-content: center; height: calc(100svh - var(--outer-head, 0px) - var(--outer-foot, 0px) - 2 * var(--space-edge) - var(--size-control) - var(--space-nest) - var(--lower)); margin-inline-end: calc(-1 * var(--space-gap)); }
   .marks { visibility: hidden; display: grid; min-height: 0; max-height: inherit; }
 </style>

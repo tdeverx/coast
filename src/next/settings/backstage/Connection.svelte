@@ -62,11 +62,11 @@
 
 {#if one}
   <Stack>
-    <Cells title="Connection">
+    <Cells title="Connection" message="Another address is another connection.">
       <Cell icon={!one.configured ? 'warning' : one.enabled ? 'checkCircle' : 'pause'} tone={!one.configured ? 'warning' : one.enabled ? 'success' : undefined} label={!one.configured ? 'Needs its key' : one.enabled ? 'Connected' : 'Paused'} />
       <Cell icon="uppercase" label="Name"><Field length={100} value={one.name} ondone={(name) => { if (name.trim() && name !== one.name) keep('The name', { name }); }} /></Cell>
       {#each places as { id, label, icon, optional, hint } (id)}
-        {#if id === 'address'}<Cell {icon} {label} line="Another address is another connection" long><Field readonly value={one.baseUrl} /></Cell>
+        {#if id === 'address'}<Cell {icon} {label}><Field readonly value={one.baseUrl} /></Cell>
         {:else}<Cell {icon} {label}><Field kind="url" placeholder={hint ?? (optional && 'Optional')} autocomplete="off" value={one.lanUrl ?? ''} ondone={(lanUrl) => { if (lanUrl !== (one.lanUrl ?? '')) keep('The address at home', { lanUrl }); }} /></Cell>{/if}
       {/each}
       {#if checks(one.provider)}<Cell icon="refresh" label="Check it now" tone={said ? 'success' : silent ? 'danger' : undefined} line={silent || undefined} long value={said} busy={busy === 'check'} disabled={!!busy} onclick={check} />{/if}

@@ -345,7 +345,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
 }
 
 /** Names a surface hands to what stands inside it, so nesting works itself out, and how big a `Swap` with `fit` is on its way, so what is in it can go along. The pill of a `Chat` hands its bar how `broad` it may be. */
-const shared = ['tone', 'share', 'share-quiet', 'least', 'steps', 'outer-corner', 'outer-height', 'outer-card', 'outer-rail', 'outer-gap', 'outer-room', 'outer-ink', 'between', 'sign', 'lead', 'corner', 'side', 'wide', 'high', 'broad'];
+const shared = ['tone', 'share', 'share-quiet', 'least', 'steps', 'outer-corner', 'outer-height', 'outer-card', 'outer-rail', 'outer-gap', 'outer-room', 'outer-ink', 'outer-head', 'outer-foot', 'outer-under', 'between', 'sign', 'lead', 'corner', 'side', 'wide', 'high', 'broad'];
 /** The colour the shimmer was given. */
 const given = ['tint'];
 

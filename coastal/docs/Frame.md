@@ -31,6 +31,8 @@ While the stage is filled, every layer under it carries `data-hidden`. Whatever 
 
 Over a film, only the hero's own glass, the search, the pill and the players follow it. In a layer marked `still` the glass shows it as a still picture.
 
+On a phone held upright the page goes on under the camera and the bar along the bottom, when the app says `viewport-fit=cover`. A layer marked `clear` keeps out of there, all of it, so what stands in it needs to know nothing about that. In the others, like the page and the stage, a piece that puts something to press at the top or the foot adds `--outer-head` or `--outer-foot`. Both are 0 where there is nothing to keep clear of.
+
 The pill has its own layer over the hub, so no blur ever covers it. It is still tabbed to before the hub, because it opens it.
 
 Dialogs and menus need no snippet. Whatever opens one, wherever it is written down, `Frame` draws it in its own layer.

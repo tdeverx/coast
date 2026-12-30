@@ -22,7 +22,8 @@
     "Backstage gets Jobs, Titles without a match, What members miss and a Speed test, subtitles that never load and who watches a shared link can be ended there, members can ask for a higher quality, and a job held back by an automation says so.",
     "A new device can be signed in with one that is signed in already, by a code to scan or type that lasts three minutes and works once, and signing in never leads to another site.",
     "Unwatched titles tells admins which titles can go, and Coast removes nothing itself.",
-    "The owner of a home can give a managed profile Music and Reading, off at first and only of what both have, migration 0166."
+    "The owner of a home can give a managed profile Music and Reading, off at first and only of what both have, migration 0166.",
+    "New Coast fits a phone: clear of its camera and foot bar, the top of a page fits one on its side, long words wrap, and a finger that opened a menu presses nothing in it."
   ],
   "files": {
     "docs/README.md": {
@@ -251,7 +252,11 @@
     },
     "src/next/Shell.svelte": {
       "previous": "862fb1a53512dfe5ad2afb128133994b8fdd0fd44a6eef82ff0b4ddf8f25075d",
-      "current": "44a7824ba270c006e5317032f3fe0230778878ce73aeea0becc7339ad4dc34e2"
+      "current": "d8da93f795908f184236cf90d092f7d4f52696a8fc6e2209d56fb7ee11d9aa27"
+    },
+    "src/next/automations/Kind.svelte": {
+      "previous": "84754d2cca4f59e6ab1f97b126f259353bbc111fd480a2dfc64d3dfb0d4db468",
+      "current": "51d6caa1b515fd2923b9ed299c1b4f85a982c5330e304cf56a9303bfc3ec6a22"
     },
     "src/next/automations/Settings.svelte": {
       "previous": "80843aeb07d6bab874d1ffa5e170e10a8a0c289c4393bc661e5ccad8feaee196",
@@ -260,6 +265,10 @@
     "src/next/automations/words.ts": {
       "previous": "169feb126ba526993bdce86597a687ae1de3f1e786cde015ad475a261223f2cd",
       "current": "9ab0c65caab1137abd91357ffb990652e9a456265fde0e9e0673b587d05187b1"
+    },
+    "src/next/card/Picking.svelte": {
+      "previous": "118686ef53a85799dfffe473400b85ed43a383a8aefcec09aaf58b6207d6bc8b",
+      "current": "e311e08c8f9cb98f1b97520f70f6947139ec406977ea25a226598529e0d9d027"
     },
     "src/next/card/menu/CatalogueMenu.svelte": {
       "previous": "d35cda0be7f052829664be298fc365f3de556594e5a29939fb8f1bbf52a654e4",
@@ -307,7 +316,11 @@
     },
     "src/next/page/Top.svelte": {
       "previous": "452143200ba06accc8bec4ac9a6ae3ee49e128a02da75c93035b9de6d5a6b9d1",
-      "current": "9177b31b8d0213bf2bfac5a313671d3fb4d45742af15c928fac5e095dc54417d"
+      "current": "e0575ed12c8035d2ce4f1aa3e9575f42140581e7d3680ebea4f55d89bf45118f"
+    },
+    "src/next/people/Admins.svelte": {
+      "previous": "a9a43cfab218de33f5d7121b5539946899593dd0b0aae6b09abd23c070902862",
+      "current": "352bb4a0b46c45e122a2fe35bc00cd85bcf54d68603d724ad1fb9c0d9fee6295"
     },
     "src/next/people/access.ts": {
       "previous": "3b2f9fd40508bfca658e30d03feab796b04e3e889063908f5f8e8bc9e731c8a2",
@@ -375,7 +388,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "1ee26189d62ef69fd224ea71e88923673fbf5916f957ea3fabf5a1ba84a2418d",
-      "current": "f45b4bde9643d9ad006642e7d6202f9e3002fe55b6da19e7e3471be257ba22c8"
+      "current": "ced6f59bf366eda81930eb083b64fd413fad396a6a69d1a392251d0266029d47"
     },
     "src/routes/+layout.server.ts": {
       "previous": "66fde1035eebfce8f7d2ed9168eb1c96af93de0412edd0fe11fcc7ec00f1f439",

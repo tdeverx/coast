@@ -61,7 +61,7 @@
   {#if control?.type === 'choice'}<Segmented label={name} bind:value={() => control.value, control.set} options={control.options} />{/if}
 {/snippet}
 
-{#snippet aside(taken: boolean, into: HTMLElement | undefined)}<Ways {taken} {into} />{/snippet}
+{#snippet aside(taken: boolean, into: HTMLElement | undefined)}<Ways {taken} {into} {room} />{/snippet}
 {#snippet tools()}<Sorts />{/snippet}
 
 <Search open={bar.open} label="Search and go" about="Places, people and results" icon="find" said={bar.said || (!bar.open && bar.where ? [bar.where, bar.set].filter(Boolean).join(', ') : undefined)} small={small || (!bar.where && 'beside')} {room}

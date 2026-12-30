@@ -4,12 +4,14 @@
   import Cell from './Cell.svelte';
   import type { IconName } from './Icon.svelte';
   type Choice = { value: string; label: string; icon?: IconName; line?: string; art?: string; disabled?: boolean; group?: string };
-  let { label, icon, line, options, value = $bindable(), empty = 'Choose', all, disabled = false, busy = false, name, more, onreset, onchange }: {
+  let { label, icon, line, long = false, options, value = $bindable(), empty = 'Choose', all, disabled = false, busy = false, name, more, onreset, onchange }: {
     label: string;
     /** Without one, the line shows the picture of what is chosen, if that can only be one. */
     icon?: IconName;
     /** One line under the label. */
     line?: string;
+    /** The label and the line go on over more lines instead of being cut off, like in a `Cell`. */
+    long?: boolean;
     /** Choices with the same `group` stand together under its name, so keep them next to each other. */
     options: Choice[];
     /** The one that is chosen. A list means several can be, and the choices stay open. */
@@ -44,5 +46,5 @@
   {@render more?.()}
 {/snippet}
 
-<Cell {label} icon={icon ?? one?.icon} art={icon ? undefined : one?.art} {line} {onreset} {disabled} {busy} value={says} menu={choices} />
+<Cell {label} icon={icon ?? one?.icon} art={icon ? undefined : one?.art} {line} {long} {onreset} {disabled} {busy} value={says} menu={choices} />
 {#if name}{#each chosen as one (one)}<input type="hidden" {name} value={one} {disabled} />{/each}{/if}

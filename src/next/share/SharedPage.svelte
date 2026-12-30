@@ -6,6 +6,7 @@
   import { onMount, untrack } from 'svelte';
   import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
+  import Viewport from '../Viewport.svelte';
   import { Avatar, Button, Caption, Edge, Frame, Hero, Page, Pill, Reel, Side, Stage, lasts, screen, softer, theme, watchDevice, type Featured, type NoteContent } from 'coastal';
   import type { Beside } from 'coastal/studio';
   import type { VideoCrop } from '#lib/playback/crop.js';
@@ -149,4 +150,5 @@
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
+<Viewport />
 <Frame {content} stage={playback.there ? film : reading.there ? book : ends ? end : undefined} {blur} hub={side} {pill} player={held} {toast} />
