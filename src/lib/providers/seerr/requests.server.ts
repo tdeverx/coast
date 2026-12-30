@@ -35,7 +35,7 @@ import { notifyMany } from '#lib/server/notifications/index.js';
 import { trackInTransaction } from '#lib/core/tracking/service.server.js';
 import { getInstance, instanceFetchConfig } from '#lib/providers/instances.server.js';
 import { connectionFor } from '#lib/providers/connections.server.js';
-import { getSeerr, assertSeerrAccount } from '#lib/providers/seerr/connection.server.js';
+import { getSeerr, assertSeerrAccount, ownSeerr } from '#lib/providers/seerr/connection.server.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { anthologySeason, anthologyTmdb, isAnthologyRoot } from '#lib/catalogue/anthology.server.js';
 import { jobExecution, jobCheckpoint, readJobCheckpoint, saveJobCheckpoint } from '#lib/server/queue/execution.js';
@@ -832,16 +832,7 @@ export async function manageRequest(
     });
     return;
   }
-  const [connection] = await getDb()
-    .select()
-    .from(providerConnections)
-    .where(
-      and(
-        eq(providerConnections.userId, userId),
-        eq(providerConnections.instanceId, request.instanceId),
-        eq(providerConnections.status, 'connected')
-      )
-    );
+  const connection = await ownSeerr(userId, request.instanceId);
   if (!connection) throw new AppError(403,'Connect your Seerr account on this server before changing requests.','seerr_connection_required');
   const manager = seerrAllows(
     Number(connection.settings.seerrPermissions) || 0,

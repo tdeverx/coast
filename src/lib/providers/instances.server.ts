@@ -413,6 +413,7 @@ function jellyfinJobDispatch(instance: typeof providerInstances.$inferSelect): P
     async beforeDispatch() {
       if (jobExecution.getStore()!==job) throw new JobYield();
       const [current] = await getDb().select({
+        // A new server has no saved settings yet, and runs on the defaults until someone changes one.
         policy:sql<unknown>`(select value from system_settings where key='coast')`,
         allowed:reconcile?sql<boolean>`${jobLeaseValidSql()} and exists(
           select 1 from outbox_actions a join provider_connections c on c.id=a.connection_id
@@ -430,7 +431,7 @@ function jellyfinJobDispatch(instance: typeof providerInstances.$inferSelect): P
         settings:providerInstances.settings,
       }).from(providerInstances).where(and(eq(providerInstances.id,instance.id),eq(providerInstances.enabled,true),
         eq(providerInstances.provider,'jellyfin'),eq(providerInstances.baseUrl,instance.baseUrl)));
-      if (!current?.allowed || !current.policy || current.identity!==instance.serverIdentity || instance.settings.approved!==true || current.settings.approved!==true ||
+      if (!current?.allowed || current.identity!==instance.serverIdentity || instance.settings.approved!==true || current.settings.approved!==true ||
           current.settings.lanUrl!==instance.settings.lanUrl ||
           current.settings.allowPrivateNetwork!==instance.settings.allowPrivateNetwork) throw new JobYield();
       const verified = await checkedInstanceConfig(instance,parseConfig(current.policy));

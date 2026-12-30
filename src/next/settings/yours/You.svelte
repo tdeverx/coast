@@ -1,6 +1,6 @@
 <!-- Who you are: your picture, what you are called and where, and who lives with you. -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { untrack } from 'svelte';
   import { page } from '$app/state';
   import { Card, Cell, Cells, Field, Stack } from 'coastal';
   import { primaryProfile } from '#lib/auth/home-profile.js';
@@ -25,8 +25,9 @@
     onsees: () => void;
     onopen: (id: string) => void;
   } = $props();
-  onMount(() => { void homes.read(user.id); });
   const about = $derived(user.settings.profile ?? {}), name = $derived(about.displayName || user.username), home = $derived(!managed && page.data.capabilities?.homeProfiles === true);
+  // Also once home profiles are turned on or off right here.
+  $effect(() => { const { id } = user; void home; untrack(() => void homes.read(id)); });
   /** You, as the screen that asks who is watching has you: in your own home, or in the one you belong to. */
   const mine = $derived(homes.one(primaryProfile) ?? homes.own[0]);
   const social = $derived(!managed && page.data.capabilities?.social === true), sees = $derived({ public: 'Everyone', friends: 'Friends', private: 'Only you' }[settings.now('audience') as string]);

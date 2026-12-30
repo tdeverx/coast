@@ -93,7 +93,7 @@ export class Arrival {
   titleOf = (step: StepId): string => ({
     how: 'Sign in', door: 'Sign in', address: 'Email me a code', password: 'Password', code: 'Check your email', second: 'Second step', recovery: 'Recovery code', link: 'Sign in',
     invite: this.invite ? (this.invite.inviter ? `${this.invite.inviter} invited you` : 'You’re invited') : 'Join Coast', you: this.server ? 'Set up Coast' : this.claim ? 'Your username' : 'Who are you?', safe: 'How will you sign in?', choose: 'Set a password',
-    picture: 'Picture', pack: 'Picture', titles: 'Movies and Shows', library: 'Jellyfin', email: 'Email', ready: this.server ? 'Coast is ready' : 'You’re in', claim: 'An account of your own', claimed: 'You’re in', bringing: this.welcome?.brings ? 'Bringing in your library' : 'Getting Coast ready', waits: 'Almost there',
+    picture: 'Picture', pack: 'Picture', titles: 'Movies and shows', library: 'Jellyfin', email: 'Email', ready: this.server ? 'Coast is ready' : 'You’re in', claim: 'An account of your own', claimed: 'You’re in', bringing: this.welcome?.brings ? 'Bringing in your library' : 'Getting Coast ready', waits: 'Almost there',
   })[step];
   readonly title = $derived(this.titleOf(this.step));
   lineOf = (step: StepId): string | undefined => ({
@@ -288,7 +288,8 @@ export class Arrival {
   send = () => {
     const { step, values } = this;
     if (this.asked.some(({ key }) => key === 'again')) {
-      if (passwordRules(values.password).some(({ met }) => !met)) { this.error = 'The password needs a bit more'; return; }
+      const missing = passwordRules(values.password).find(({ met }) => !met);
+      if (missing) { this.error = `The password needs ${missing.label.toLowerCase()}`; return; }
       if (values.password !== values.again) { this.error = 'The two are not the same'; return; }
       if (values.pin && !/^\d{4}$/.test(values.pin)) { this.error = 'A PIN is four digits'; return; }
     }

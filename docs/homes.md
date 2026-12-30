@@ -2,6 +2,8 @@
 
 How someone with an account gets into a home, how a home changes hands, how a managed profile becomes an account, and what each of them keeps. Signing in itself is in [sign-in.md](sign-in.md).
 
+Whoever an admin allows **Home profiles** turns it on for themselves, in the new interface under **Settings → Profile → Who’s watching**. **Your home** stands under it from then on.
+
 A home belongs to one account. In it are **managed** profiles, which have no password and are looked after by the owner, and **linked** ones, which are accounts of their own. Nobody is in two homes.
 
 ## Asking someone with an account to join

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { libraryOptionsSchema } from '#lib/server/queries/library.js';
 import { libraryTypeOf, libraryTypeQuery, libraryTypes } from '#lib/library-types.js';
 import { labelPath } from '#lib/topics.js';
-import { homeOf, nameAt, pages, placeAt, placesFor, thingAt, types, type Has } from '../src/next/places';
+import { homeOf, inClassic, nameAt, pages, placeAt, placesFor, thingAt, types, type Has } from '../src/next/places';
 import { laterOf } from '../src/next/library/lists';
 import * as v from 'valibot';
 
@@ -76,5 +76,11 @@ describe('what stands on them', () => {
   test('Later has a list for each other type someone has', () => {
     expect(laterOf(placesFor(none))).toEqual([]);
     expect(laterOf(placesFor(all)).map(({ name }) => name)).toEqual(['Music', 'Books', 'Comics', 'Games']);
+  });
+  test('only an address the classic interface has a page for leads there', () => {
+    const there = (href: string) => inClassic(new URL(href, 'http://coast'));
+    for (const href of ['/library?username=robin', '/planning', '/planning?view=plans', '/settings/account', '/synced/one', '/music/one/two']) expect(there(href)).toBe(true);
+    // Not a page anywhere, or switched off on this server and so in neither.
+    for (const href of ['/nonsense', '/friends', '/libraryfoo', '/planning?view=releases', '/planning?view=calendar']) expect(there(href)).toBe(false);
   });
 });

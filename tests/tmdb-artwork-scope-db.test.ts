@@ -60,3 +60,39 @@ run('preferred TMDB artwork falls back per field to permitted Jellyfin artwork',
     await db.delete(s.users).where(inArray(s.users.id,[owner.id,viewer.id]));
   }
 });
+
+run('someone without the title on that server gets the catalogue picture, not an address they cannot open',async()=>{
+  const db=getDb(),title=crypto.randomUUID(),tmdb='https://image.tmdb.org/t/p/w780/shared.jpg';
+  const [owner,viewer]=await db.insert(s.users).values([
+    {username:'artwork-open-owner'},{username:'artwork-open-viewer'},
+  ]).returning({id:s.users.id});
+  const [server]=await db.insert(s.providerInstances).values({provider:'jellyfin',name:'Artwork fixture',baseUrl:'https://fixture.invalid'}).returning();
+  const local=(type:string)=>`/api/v1/artwork/${server.id}/film/${type}?tag=a1&index=0`;
+  try {
+    await db.insert(s.works).values({id:title,category:'screen',kind:'movie'});
+    await db.insert(s.media).values({id:title,kind:'movie',title:'Shared picture fixture'});
+    await db.insert(s.metadataSnapshots).values([
+      {mediaId:title,provider:'jellyfin',posterPath:local('primary'),backdropPath:local('backdrop'),raw:{}},
+      {mediaId:title,provider:'tmdb',language:'en-US',region:'GB',posterPath:tmdb,backdropPath:tmdb,raw:{artwork:{primary:tmdb,backdrop:tmdb}}},
+    ]);
+    const [account]=await db.insert(s.providerConnections).values({userId:owner.id,instanceId:server.id,externalUserId:'artwork-open'}).returning();
+    const [item]=await db.insert(s.providerItems).values({instanceId:server.id,mediaId:title,externalId:'film',kind:'movie',
+      snapshot:{artwork:{primary:local('primary'),backdrop:local('backdrop')}}}).returning();
+    await db.insert(s.availability).values({userId:owner.id,connectionId:account.id,mediaId:title,providerItemId:item.id});
+    const [mine]=await mediaViewsForIds(owner.id,[title]);
+    expect(mine.poster).toBe(local('primary'));
+    const [theirs]=await mediaViewsForIds(viewer.id,[title]);
+    expect(theirs.poster).toContain('shared.jpg');
+    expect(theirs.backdrop).toContain('shared.jpg');
+
+    // The same holds for a picture an admin picked from that server for everyone.
+    await db.insert(s.metadataOverrides).values({mediaId:title,posterPath:local('primary'),artwork:{primary:local('primary'),logo:local('logo')}});
+    const [picked]=await mediaViewsForIds(viewer.id,[title]);
+    expect(picked.poster).toContain('shared.jpg');
+    expect(picked.artwork?.logo ?? '').not.toContain(server.id);
+  } finally {
+    await db.delete(s.works).where(eq(s.works.id,title));
+    await db.delete(s.providerInstances).where(eq(s.providerInstances.id,server.id));
+    await db.delete(s.users).where(inArray(s.users.id,[owner.id,viewer.id]));
+  }
+});
