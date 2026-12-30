@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Button, Cell, Cells, Dialog, Field, Picker, Stack } from 'coastal';
+  import Again from '../../Again.svelte';
   import { apiScopeLabels, apiScopes } from '#lib/public-api.js';
   import { createOperation } from '#lib/ui/operation.svelte.js';
   import Lines from '../Lines.svelte';
@@ -25,7 +26,7 @@
       {#snippet menu()}<Cell icon="trash" label="Take its key" danger onclick={() => void keys.take(one)} />{/snippet}
       <Cell icon="layers" label={one.name} line={does(one)} busy={keys.taking === one.id} {menu} />
     {/each}
-    {#if keys.failed}<Cell icon="retry" label="Try again" line="The apps did not load" busy={keys.busy} onclick={() => void keys.read()} />{/if}
+    {#if keys.failed}<Again what="The apps" busy={keys.busy} onretry={() => void keys.read()} />{/if}
     <Cell icon="plus" label="Let an app in" opens disabled={!allowed} onclick={begin} />
   </Lines>
 </Stack>
@@ -34,7 +35,7 @@
   <Cells material="fill" disabled={sending.busy} state={sending.error ? 'wrong' : undefined} message={sending.error || undefined}>
     {#if made}<Cell icon="key" label="Key"><Field readonly value={made} state="info" message="You only see it now." /></Cell>
     {:else}
-      <Cell icon="user" label="Name"><Field required length={60} autocomplete="off" first bind:value={name} /></Cell>
+      <Cell icon="uppercase" label="Name"><Field required length={60} autocomplete="off" first bind:value={name} /></Cell>
       <Picker icon="shield" label="It may" options={apiScopes.map((value) => ({ value, label: apiScopeLabels[value] }))} all="Everything" empty="Nothing" bind:value={() => may, (value) => { may = value as string[]; }} />
       <Picker icon="clock" label="For" options={ends} bind:value={() => days, (value) => { days = value as string; }} />
     {/if}

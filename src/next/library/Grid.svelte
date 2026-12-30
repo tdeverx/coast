@@ -1,7 +1,8 @@
 <!-- The library's one grid: all of something, in groups that each begin with their letter, their year or their length, or as someone put them. Everything in it says its name and nothing stands over it. What it is sorted and filtered by is set in the search, which says it. -->
 <script lang="ts" generics="Item extends ShelfItem, All extends Known">
   import { page } from '$app/state';
-  import { Button, Empty, Lazy, Letters, Section, Waiting } from 'coastal';
+  import { Empty, Lazy, Letters, Section, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import type { Known as Knows } from '../card/known.svelte';
   import { canOf } from '../card/menu/can';
@@ -41,7 +42,7 @@
 </script>
 
 {#snippet waiting()}<Waiting shape={music ? 'square' : 'poster'} caption />{/snippet}
-{#snippet away()}<Empty sky="fog" title="This didn’t load" line="Coast did not answer."><Button material="clear" icon="retry" label="Try again" onclick={() => void shelf.load()} /></Empty>{/snippet}
+{#snippet away()}<Trouble onretry={() => void shelf.load()} />{/snippet}
 {#snippet nothing()}{#if none && shelf.none}<Empty sky="clear" title={none} />{:else}<NoneLike {all} onclear={() => shelf.say({ ...shelf.begins, which: shelf.said.which, order: shelf.said.order })} />{/if}{/snippet}
 
 <Section title={name} alone list="whole" shown={shelf.as} instead={shelf.failed && !shelf.now ? away : !shelf.now ? waiting : lots.length ? undefined : nothing}>

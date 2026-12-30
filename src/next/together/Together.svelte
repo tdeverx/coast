@@ -2,6 +2,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { Button, Empty, Kept, Rank, Section, Stub, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
   import { useHub } from '../hub/hub.svelte';
@@ -70,9 +71,10 @@
 {:else if piece.as === 'prompt'}
   <Prompt ask={piece.ask} />
 {:else if piece.as === 'empty'}
-  <Empty icon="friends" title="No friends yet" line="Find someone to watch with."><Button icon="friends" label="Find friends" onclick={() => hub.meet()} /></Empty>
-{:else if piece.again}
-  <Empty icon="retry" title="This row couldn’t be reached"><Button icon="retry" label="Try again" onclick={piece.again} /></Empty>
+  <Section title="Friends">{#snippet instead()}<Empty sky="clear" title="No friends yet" line="Find someone to watch with."><Button material="clear" icon="friends" label="Find friends" onclick={() => hub.meet()} /></Empty>{/snippet}{#snippet children()}{/snippet}</Section>
 {:else}
-  <Waiting shape="wide" caption />
+  <Section title="From friends" instead={piece.again ? failed : waiting}>{#snippet children()}{/snippet}</Section>
 {/if}
+
+{#snippet failed()}<Trouble onretry={piece.as === 'more' ? piece.again : undefined} />{/snippet}
+{#snippet waiting()}<Waiting shape="wide" caption />{/snippet}

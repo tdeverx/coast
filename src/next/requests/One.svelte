@@ -1,6 +1,7 @@
 <!-- One of your requests: its picture gets sharper the nearer it is, and under it stands who did what and when. -->
 <script lang="ts">
-  import { Button, Card, Empty, Media, Stack, Steps, Text, Waiting } from 'coastal';
+  import { Button, Card, Media, Stack, Steps, Text, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { RequestEntry } from '#lib/media/request-pages.js';
   import { api } from '#lib/ui/client.js';
   import { plays } from '../plays.svelte';
@@ -36,6 +37,6 @@
       {#if bump?.line}<Stack center><Text quiet>{bump.line}</Text></Stack>{/if}{/if}
     {#if more}<Button wide icon="plus" label="Ask for more" onclick={() => onmore(one.item.id)} />{/if}
     {#if !isOut(one)}<Steps label="How far it is" at={placeOf(one, moves)} steps={stepsOf(one, moves)} />{/if}
-  {:else if gone}<Empty icon="info" title="This request is gone" line="It was cancelled, or its title left your library." />
+  {:else if gone}<Trouble stage="gone" what="request" line="It was cancelled, or its title left your library." />
   {:else}<Waiting />{/if}
 </Stack>

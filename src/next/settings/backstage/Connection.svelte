@@ -61,7 +61,7 @@
   <Stack>
     <Cells title="Connection">
       <Cell icon={!one.configured ? 'warning' : one.enabled ? 'checkCircle' : 'pause'} tone={!one.configured ? 'warning' : one.enabled ? 'success' : undefined} label={!one.configured ? 'Needs its key' : one.enabled ? 'Connected' : 'Paused'} />
-      <Cell icon="lowercase" label="Name"><Field length={100} value={one.name} ondone={(name) => { if (name.trim() && name !== one.name) keep('The name', { name }); }} /></Cell>
+      <Cell icon="uppercase" label="Name"><Field length={100} value={one.name} ondone={(name) => { if (name.trim() && name !== one.name) keep('The name', { name }); }} /></Cell>
       {#each places as { id, label, icon, optional, hint } (id)}
         {#if id === 'address'}<Cell {icon} {label} line="Another address is another connection"><Field readonly value={one.baseUrl} /></Cell>
         {:else}<Cell {icon} {label}><Field kind="url" placeholder={hint ?? (optional && 'Optional')} autocomplete="off" value={one.lanUrl ?? ''} ondone={(lanUrl) => { if (lanUrl !== (one.lanUrl ?? '')) keep('The address at home', { lanUrl }); }} /></Cell>{/if}
@@ -85,7 +85,7 @@
 {:else}
   <Stack onsend={connect}>
     <Cells title="Connect" disabled={busy === 'connect'} message={wrong || undefined} state={wrong ? 'wrong' : undefined}>
-      <Cell icon="lowercase" label="Name"><Field required length={100} bind:value={() => draft.name, (name) => { draft = { ...draft, name }; }} /></Cell>
+      <Cell icon="uppercase" label="Name"><Field required length={100} bind:value={() => draft.name, (name) => { draft = { ...draft, name }; }} /></Cell>
       {#each service.asks as ask (ask.id)}{#if ask.kind === 'url'}
         <Cell icon={ask.icon} label={ask.label}><Field kind="url" required={!ask.optional} placeholder={ask.hint ?? (ask.optional && 'Optional')} autocomplete="off" bind:value={() => (ask.id === 'home' ? draft.lanUrl : draft.baseUrl) ?? '', (value) => { draft = { ...draft, [ask.id === 'home' ? 'lanUrl' : 'baseUrl']: value }; }} /></Cell>
       {:else}{@render asks(ask)}{/if}{/each}

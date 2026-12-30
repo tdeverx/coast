@@ -6,6 +6,7 @@
   import { untrack } from 'svelte';
   import { page } from '$app/state';
   import { Button, Empty, Section, Segmented, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { ProgressExperimentContent } from '#lib/progress-experiment.js';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import type { Known } from '../card/known.svelte';
@@ -67,7 +68,7 @@
 {#snippet end()}<Segmented label="Progress" options={partsOf(views, parts.filled, parts.view)} bind:value={() => parts.view, (value) => (parts.view = value as View)} />{/snippet}
 {#snippet waiting()}<Waiting shape={lies(parts.view, filter.type) ? 'wide' : 'poster'} caption />{/snippet}
 {#snippet nothing()}
-  {#if row.failed}<Empty caption sky="fog" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={() => void load(shown, revision)} /></Empty>
+  {#if row.failed}<Trouble caption onretry={() => void load(shown, revision)} />
   {:else}<Empty caption sky="clear" title="Nothing like that here" line={filtered ? 'There is more in this part than you are showing.' : undefined}>{#if filtered}<Button material="clear" label="Show everything" onclick={onclear} />{/if}</Empty>{/if}
 {/snippet}
 

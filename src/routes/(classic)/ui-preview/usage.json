@@ -176,6 +176,7 @@
     "src/lib/ui/work-menu/ReadingCommands.svelte": 1,
     "src/lib/ui/work-menu/ScreenActions.svelte": 1,
     "src/lib/ui/work-menu/WorkHistory.svelte": 3,
+    "src/next/Again.svelte": 29,
     "src/next/arrival/Door.svelte": 6,
     "src/next/arrival/In.svelte": 1,
     "src/next/arrival/Step.svelte": 2,
@@ -253,7 +254,7 @@
     "src/next/lists/Overview.svelte": 1,
     "src/next/lists/Putting.svelte": 1,
     "src/next/lists/Row.svelte": 1,
-    "src/next/Lost.svelte": 5,
+    "src/next/Lost.svelte": 10,
     "src/next/makers/CastPage.svelte": 1,
     "src/next/makers/MakerGrid.svelte": 2,
     "src/next/makers/PersonGrid.svelte": 1,
@@ -397,6 +398,7 @@
     "src/next/together/Thought.svelte": 1,
     "src/next/together/Together.svelte": 1,
     "src/next/together/Watching.svelte": 1,
+    "src/next/Trouble.svelte": 47,
     "src/next/welcome/Hello.svelte": 1,
     "src/next/world/Actions.svelte": 2,
     "src/next/world/Ahead.svelte": 2,
@@ -440,6 +442,7 @@
     "src/routes/(door)/next/register/+page.svelte": 1,
     "src/routes/(door)/next/setup/+page.svelte": 1,
     "src/routes/(door)/next/share/+page.svelte": 1,
+    "src/routes/(next)/+error.svelte": 1,
     "src/routes/(next)/+layout.svelte": 1,
     "src/routes/(next)/next/[...rest]/+page.svelte": 1,
     "src/routes/(next)/next/audiobooks/[id]/+page.svelte": 1,
@@ -857,7 +860,7 @@
     "--white": 58
   },
   "materials": {
-    "clear": 69,
+    "clear": 49,
     "glassDark": 4
   },
   "charts": {

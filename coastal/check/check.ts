@@ -7,7 +7,7 @@ import { centreOf, iconsIn } from './centre';
 import { kit, kitFiles, pieces, reference, walk, withOptions } from './pieces';
 import { hands } from '../tokens/hands';
 import { layers } from '../tokens/layers';
-import { drawn, loose } from './numbers';
+import { drawn, loose, looseWaits } from './numbers';
 import { checkFile, greys, idle, iconWeight, sameNames, tokenNames, type Problem } from './rules';
 
 const args = process.argv.slice(2), problems: Problem[] = [];
@@ -77,7 +77,12 @@ for (const piece of pieces()) {
 for (const page of [reference, ...args.filter((arg) => !arg.startsWith('--'))]) {
   const files = walk(resolve(page));
   problems.push(...sameNames(files.map((file) => relative(process.cwd(), file))));
-  for (const file of files) if (/\.(svelte|css|ts)$/.test(file)) problems.push(...checkFile(relative(process.cwd(), file), read(file), 'page', new Set(tokens)));
+  for (const file of files) if (/\.(svelte|css|ts)$/.test(file)) {
+    const name = relative(process.cwd(), file), text = read(file);
+    problems.push(...checkFile(name, text, 'page', new Set(tokens)));
+    // Not for demos: they wait on purpose, to pretend there is a server.
+    if (args.includes('--waits') && !/\.css$|\.test\.ts$/.test(file)) for (const { line, what, why } of looseWaits(text, file.endsWith('.svelte'))) if (!why) problems.push({ file: name, line, text: `waits ${what} ms of its own. Take \`waits\` or \`lasts\` from coastal, or say \`by hand:\` and why in a comment above it` });
+  }
 }
 
 for (const { file, line, text } of problems) console.error(`${file}${line ? `:${line}` : ''}  ${text}`);

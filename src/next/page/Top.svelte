@@ -18,6 +18,8 @@
   const can = $derived(canOf(page.data)), { main = [], more = [], title, person, stars, part, back, links = [] } = $derived(acts), facts = $derived({ ...(acts.facts ?? title?.facts), match });
   /** Beside the stars, or a moment to play from, a narrow screen has no room for these. They are behind the More button too. */
   const keeps = $derived(!(screen.narrow && (stars || acts.tight)));
+  /** One more that stands beside the first on a phone leaves no room for a friend, who is behind the More button too. */
+  const sends = $derived(keeps && !(screen.narrow && more.length));
   const run = async (task: ReturnType<Catalogue['save']>) => { const done = await task; if (!done.ok && done.why) told.failed(title!.name, new Error(done.why)); return done.ok; };
 </script>
 
@@ -41,7 +43,7 @@
           {:else if can.keep}<Button bare material="none" icon="bookmark" label="Keep for later" pressed={it.active.watchlist} whenOn={{ label: 'Kept for later' }} disabled={it.working} onclick={() => it.keep('watchlist')} />{/if}
         {/if}
         {#if keeps && can.suggest}<Taste what={title} />{/if}
-        {#if send && keeps}<Button bare material="none" icon="send" label="Send to a friend" onclick={send} />{/if}
+        {#if send && sends}<Button bare material="none" icon="send" label="Send to a friend" onclick={send} />{/if}
         {#if menu}<Button bare material="none" icon="more" label="More" {menu} />{/if}
         {@render returns()}
       {/snippet}
@@ -60,7 +62,7 @@
           <Button bare material="none" icon="bookmark" label="Keep for later" pressed={it.now.saved} whenOn={{ label: 'Kept for later' }} disabled={it.busy} onclick={() => run(it.save())} />
         {/if}
         {#if can.suggest && title.thing?.workId && title.kind !== 'volume'}<Taste what={{ id: title.thing.workId, name: title.name, kind: title.kind }} />{/if}
-        {#if send && keeps}<Button bare material="none" icon="send" label="Send to a friend" onclick={send} />{/if}
+        {#if send && sends}<Button bare material="none" icon="send" label="Send to a friend" onclick={send} />{/if}
         {#if menu}<Button bare material="none" icon="more" label="More" {menu} />{/if}
         {@render returns()}
       {/snippet}

@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Cell, Cells, Rows, Stack, type NoteContent } from 'coastal';
+  import Again from '../../Again.svelte';
   import { goto } from '$app/navigation';
   import { api } from '#lib/ui/client.js';
   import { displayLabel } from '#lib/ui/labels.js';
@@ -50,4 +51,4 @@
   </Stack>
 {/if}
 
-{#snippet again()}<Cell icon="retry" label="Try again" busy={accounts.busy} onclick={() => void accounts.read()} />{/snippet}
+{#snippet again()}<Again busy={accounts.busy} onretry={() => void accounts.read()} />{/snippet}

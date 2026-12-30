@@ -1,7 +1,8 @@
 <!-- The People pages of Backstage, in the sidebar: who is on the server, their groups, what each can do, and what admins get to. Only for an admin, which whoever draws it sees to. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { Button, Cell, Cells, Dialog, Empty, Stack } from 'coastal';
+  import { Button, Cell, Cells, Dialog, Stack } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { Hours } from '#lib/auth/rights.js';
   import { message } from '#lib/ui/client.js';
   import { told } from '../notes/told';
@@ -64,7 +65,7 @@
     {#if inside[1] === 'picture' && people.home(who.id).one(inside[0]!)}{@render profile(who, inside)}{:else}<Stack>{@render profile(who, inside)}</Stack>{/if}
   {:else if who}<Person {who} {people} busy={looking} {hours} onmove={look} {onpath} {ongone} />
   {:else if group || making}<Group {group} {people} {hours} {onpath} onmade={(id) => onmade(['group', id])} {ongone} />
-  {:else if kind === 'person' || kind === 'group'}<Empty sky="clear" title="Not here any more" line="Someone may have deleted it."><Button material="clear" icon="friends" label="Everyone" onclick={() => onmade(['everyone'])} /></Empty>
+  {:else if kind === 'person' || kind === 'group'}<Trouble stage="gone" what={kind}><Button material="clear" icon="friends" label="Everyone" onclick={() => onmade(['everyone'])} /></Trouble>
   {:else if kind === 'everyone'}<Everyone {people} busy={looking} onmove={look} {onpath} />
   {:else if kind === 'admins'}<Admins {people} {onpath} />
   {:else if kind === 'changes'}<Changes {people} />

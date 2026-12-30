@@ -7,6 +7,7 @@
   import { untrack, type Snippet } from 'svelte';
   import { page } from '$app/state';
   import { Button, Cell, Divider, Rating, written } from 'coastal';
+  import Again from '../../Again.svelte';
   import { requestStatusLabel } from '#lib/library-feed.js';
   import type { MediaView } from '#lib/ui/types.js';
   import InMenu from '../../taste/InMenu.svelte';
@@ -91,7 +92,7 @@
     {#if subs}
       <Opens onopen={() => void subs.open()} onclose={subs.close} />
       {#if subs.busy}<Cell label="Looking for subtitles" busy disabled onclick={() => {}} />
-      {:else if subs.failed}<Cell icon="info" label="Subtitles can’t be reached" disabled onclick={() => {}} />
+      {:else if subs.failed}<Again what="Subtitles" keeps onretry={() => void subs.open()} />
       {:else}
         <Cell label="Off" pressed={subs.selected === -1} keeps disabled={!subs.selectable} onclick={() => subs.select(-1)} />
         {#each subs.tracks as track (track.index)}<Cell label={track.label} pressed={subs.selected === track.index} keeps onclick={() => subs.select(track.index)} />{/each}
@@ -129,7 +130,7 @@
     {#if first}<Cell icon="userCheck" label={`Check in to ${first.label}`} disabled={it.busy} onclick={() => it.checkIn(first.id)} /><Divider />{/if}
     {#each it.parts.items.filter(({ id }) => id !== first?.id) as one (one.id)}<Cell label={it.partLabel(one)} disabled={it.busy || it.partsBusy} onclick={() => it.checkIn(one.id)} />{/each}
     {#if it.partsBusy}<Cell label="Looking for episodes" busy disabled onclick={() => {}} />
-    {:else if it.partsFailed}<Cell label="Episodes can’t be reached" disabled onclick={() => {}} />
+    {:else if it.partsFailed}<Again what="Episodes" keeps onretry={() => void it.lookParts(it.part)} />
     {:else if !it.parts.items.length && !first}<Cell label="No episodes are out yet" disabled onclick={() => {}} />{/if}
     {#if it.part > 1 || it.parts.hasMore}
       <Divider />
@@ -209,7 +210,7 @@
     <Divider />
     {#each it.lists.items as list (list.id)}<Cell icon={list.playlist ? 'plus' : undefined} label={list.playlist ? `Add to ${list.name}` : list.name} pressed={list.playlist ? undefined : list.count > 0} keeps={!list.playlist} disabled={it.busy || it.listsBusy} onclick={() => it.list(list)} />{/each}
     {#if it.listsBusy}<Cell label="Looking for your lists" busy disabled onclick={() => {}} />
-    {:else if it.listsFailed}<Cell icon="info" label="Lists can’t be reached" disabled onclick={() => {}} />
+    {:else if it.listsFailed}<Again what="Your lists" keeps onretry={() => void it.lookLists(it.lists.page + 1)} />
     {:else if !it.lists.items.length && it.lists.page}<Cell label="No lists yet" disabled onclick={() => {}} />
     {:else if it.lists.page && it.lists.page < it.lists.pages}<Divider /><Cell icon="down" label="More lists" keeps onclick={() => it.moreLists()} />{/if}
   {/snippet}
@@ -235,7 +236,7 @@
   {/snippet}
   {#snippet share()}
     {#if linked}<Cell icon="link" label="Create a link" line="No sign-in, and it expires" menu={links} />{#if can.social || can.plan}<Divider />{/if}{/if}
-    {#if can.social}<Cell icon="user" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
+    {#if can.social}<Cell icon="send" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
     {@render plan()}
   {/snippet}
   {#snippet admin()}
@@ -251,7 +252,7 @@
   {#snippet rated()}<Opens onopen={it.open} onclose={it.close} />{@render stars()}{/snippet}
   {#snippet taste()}<Opens onopen={it.open} onclose={it.close} /><InMenu {about} match={now.match} only />{#if can.rate}{@render stars()}{/if}{/snippet}
   {#snippet seenBy()}
-    {#if can.social}<SeenBy id={title.thing?.workId ?? title.id} kind={title.kind} faces={now.friends} /><Divider /><Cell icon="user" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
+    {#if can.social}<SeenBy id={title.thing?.workId ?? title.id} kind={title.kind} faces={now.friends} /><Divider /><Cell icon="send" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
   {/snippet}
   {#snippet ahead()}<Opens onopen={it.open} onclose={it.close} />{@render plan()}{@render keeps()}{/snippet}
   {#snippet behindYou()}

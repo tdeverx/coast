@@ -3,6 +3,7 @@
   import { untrack } from 'svelte';
   import { page } from '$app/state';
   import { Button, Hero, Page, Waiting, type Featured } from 'coastal';
+  import Lost from '../Lost.svelte';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import { growing } from '../card/growing.svelte';
   import type { Known } from '../card/known.svelte';
@@ -38,7 +39,7 @@
   {@render edit()}
 {/snippet}
 {#snippet hero()}
-  {#if shelf.failed && !list}<Hero full titles={[shelf.gone ? { id: 'list-gone', name: 'This list isn’t here', story: 'It was deleted, or it is somebody else’s.', sky: 'night' } : { id: 'list-away', name: 'This didn’t load', story: 'Coast did not answer.', sky: 'fog' }]}>{#snippet actions()}{#if shelf.gone}<Button material="clear" icon="list" label="Your lists" href="/lists?view=all" />{:else}<Button material="clear" icon="retry" label="Try again" onclick={() => void shelf.load()} />{/if}{/snippet}</Hero>
+  {#if shelf.failed && !list}<Lost stage={shelf.gone ? 'gone' : 'failed'} what="list" why="It was deleted, or it is somebody else’s." onretry={() => void shelf.load()}><Button material="clear" icon="list" label="Your lists" href="/lists?view=all" /></Lost>
   {:else if none}<Hero full titles={[{ id, name: list!.name, story: 'Nothing in it yet.', sky: 'clear' }]}>{#snippet actions()}<Button material="clear" icon="plus" label="Put something in" onclick={() => void making.edit(id)} />{/snippet}</Hero>
   {:else if top}<Hero titles={[top]} covered={growing.busy} {actions} />
   {:else}<Hero titles={[{ id, name: list?.name ?? 'Your list', loading: true }]}>{#snippet actions()}<Waiting as="buttons" />{/snippet}</Hero>{/if}

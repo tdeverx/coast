@@ -3,6 +3,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Button, Cell, Cells, Divider, Empty, Field, Segmented, Stack, Switch, Text, Waiting, screen } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { Chapter, ListLayout } from '#lib/list-pages.js';
   import { asker } from '../ask.svelte';
   import { shownOf } from '../titles';
@@ -53,10 +54,10 @@
   <Cell icon="layers" label="Chapter"><Field label="Name of the chapter" value={name} length={120} ondone={(to) => making.nameChapter(id, to)} /><Button bare material="none" icon="more" label={`Move ${name}`} menu={more} /></Cell>
 {/snippet}
 
-{#if making.failed}<Empty sky="fog" title="This didn’t load" line="Coast did not answer."><Button material="clear" icon="retry" label="Try again" onclick={() => void making.read()} /></Empty>
+{#if making.failed}<Trouble what="This list" onretry={() => void making.read()} />
 {:else if making.loading}<Waiting as="tiles" />
 {:else}<Stack>
-  <Cells label="Its name"><Cell icon="list" label="Name"><Field placeholder="Something nice" bind:value={making.name} length={120} first={!making.id} ondone={(to) => making.called(to)} /></Cell></Cells>
+  <Cells label="Its name"><Cell icon="uppercase" label="Name"><Field placeholder="Something nice" bind:value={making.name} length={120} first={!making.id} ondone={(to) => making.called(to)} /></Cell></Cells>
   <Segmented label="How its page shows it" options={layouts} value={making.layout} onchange={(to) => making.shows(to as ListLayout)} />
   {#if !making.id}<Cells message="Whatever plays goes on with the next one."><Cell icon="autoplay" label="Plays in its order"><Switch label="Plays in its order" bind:on={making.playlist} /></Cell></Cells>{/if}
   {#if screen.narrow}<Cells label="Choose"><Cell icon="plus" label="Choose titles" opens onclick={making.choose} /></Cells>{/if}

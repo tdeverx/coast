@@ -1,6 +1,7 @@
 <!-- Everything you told, by what you can do about it. What was just told can be taken back for a few seconds. -->
 <script lang="ts">
-  import { Button, Empty, Rows, Stack, Waiting, type NoteContent } from 'coastal';
+  import { Empty, Rows, Stack, Waiting, type NoteContent } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { ReportEntry } from '#lib/reports/model.js';
   import { shownOf } from '../titles';
   import type { Reports } from './reports.svelte';
@@ -20,7 +21,7 @@
 
 <Stack gap="section">
   {#if groups.length}{#each groups as { name, all } (name)}<Rows named label={name} notes={all.map(row)} />{/each}
-  {:else if reports.failed}<Empty icon="warning" title="Your reports can’t be reached" line="Coast did not answer."><Button icon="retry" label="Try again" onclick={() => void reports.read()} /></Empty>
+  {:else if reports.failed}<Trouble what="Your reports" onretry={() => void reports.read()} />
   {:else if reports.mine}<Empty icon="flag" title="Nothing reported" line="Press the flag on anything that isn’t right." />
   {:else}<Waiting as="tiles" many={3} />{/if}
 </Stack>

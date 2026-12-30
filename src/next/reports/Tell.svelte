@@ -1,6 +1,7 @@
 <!-- What someone noticed about a title: they open a kind and press it, and that is all there is to it. What others told already stands on top, and one caught while it played has its moment with it. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Empty, Field, Rows, Stack, Waiting, clock, type NoteContent } from 'coastal';
+  import { Button, Cell, Cells, Field, Rows, Stack, Waiting, clock, type NoteContent } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import { aboutsOf, ownWords, saysOf, shortWhere, wordsLength, type ReportEntry } from '#lib/reports/model.js';
   import { shownOf } from '../titles';
   import type { Reports } from './reports.svelte';
@@ -35,6 +36,6 @@
       {#if where && about.wheres.length > 1}<Cell icon="tv" label="Where" value={partOf(where)}>{#snippet menu()}{#each about.wheres as one (one.id)}<Cell label={partOf(one)} pressed={one.id === where.id} onclick={() => (picked = one.id)} />{/each}{/snippet}</Cell>{/if}
       <Cell icon="chat" label="Own words"><Field bind:value={words} placeholder="Optional" length={wordsLength} /></Cell>
     </Cells>
-  {:else if reports.failed}<Empty icon="warning" title="This can’t be reported now" line="Coast did not answer."><Button icon="retry" label="Try again" onclick={() => void reports.about(id)} /></Empty>
+  {:else if reports.failed}<Trouble onretry={() => void reports.about(id)} />
   {:else}<Waiting as="tiles" many={3} />{/if}
 </Stack>
