@@ -31,6 +31,7 @@ export const deeperOf = (group: string) => Object.keys(deeper).find((id) => grou
 export const yours: Tab[] = [
   { id: 'profile', label: 'Profile', icon: 'user', groups: [
     { id: 'watching', name: 'Who’s watching', settings: [
+      onOff('homes', 'Home profiles', 'home', false, { keeps: 'features.homeProfiles', line: 'For whoever watches with you', own, also: 'household family kids child' }),
       onOff('skip-picker', 'Skip the profile picker', 'friends', true, { keeps: 'skipSingleProfilePicker', line: 'While you’re the only one', own, also: 'home profiles start who is watching' }),
     ] },
   ] },
