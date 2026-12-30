@@ -75,7 +75,7 @@ export const topics: readonly Topic[] = [
   genre('Folk'), ...under('Folk', 'Indie folk'), genre('Singer-songwriter'), ...under('Folk/Rock', 'Folk rock'),
   genre('Country', 'country music'), genre('Bluegrass'), genre('Americana'),
 
-  theme('Anime'), theme('Shōnen', 'shounen', 'shonen'), theme('Shōjo', 'shoujo', 'shojo'),
+  theme('Anime', 'japanese animation'), theme('Shōnen', 'shounen', 'shonen'), theme('Shōjo', 'shoujo', 'shojo'),
   theme('Seinen'), theme('Isekai'), theme('Mecha'),
   theme('Superheroes', 'superhero'), theme('Super power'),
   ...under('Superheroes', theme('Superhero team'), theme('Marvel Cinematic Universe (MCU)'),

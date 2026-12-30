@@ -15,7 +15,8 @@ export function feedbackTraits(medium: TasteMedium, features: TasteV2Features, r
     : medium === 'game' ? names(features.developers) : [];
   const by = medium === 'music' ? names(features.artists)
     : medium === 'book' || medium === 'comic' ? names(features.writers) : [];
-  const traits = traitsOf({genres:names(features.genres), tags:[...names(features.tags), ...names(features.themes)],
+  // The worker already split provider buckets. A joined name left here was typed by hand.
+  const traits = traitsOf({manual:true, genres:names(features.genres), tags:[...names(features.tags), ...names(features.themes)],
     studios:studios.slice(0, 6), by:by.slice(0, 4)});
   if (screen) traits.push(...roles.keys());
   return traits;

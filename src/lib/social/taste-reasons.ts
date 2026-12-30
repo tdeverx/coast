@@ -1,3 +1,4 @@
+import { featureLabel, featureTopic } from '../topics';
 import { isPerson } from './taste-people';
 import { selectedRuleLabels, type SelectedRule } from './taste-selected';
 import { traitsOf, type Reason, type Trait } from './taste-said';
@@ -27,9 +28,8 @@ function target({dimension,id,name,groupExample}:TasteV2Signal):Trait | undefine
     if (isPerson(key)) return key;
     return;
   }
-  const traits = dimension === 'genres' ? traitsOf({genres:[name]})
-    : dimension === 'themes' || dimension === 'tags' ? traitsOf({tags:[name]})
-    : dimension === 'studios' || dimension === 'networks' || dimension === 'developers' ? traitsOf({studios:[name]})
+  if (dimension === 'genres' || dimension === 'themes' || dimension === 'tags') return featureTopic(dimension, name)?.trait;
+  const traits = dimension === 'studios' || dimension === 'networks' || dimension === 'developers' ? traitsOf({studios:[name]})
     : dimension === 'artists' ? traitsOf({by:[name]}) : [];
   if (traits.length === 1) return traits[0];
 }
@@ -47,8 +47,9 @@ export function measuredReasons(match:Match, stated:readonly Reason[], pulls:Rea
   for (const signal of match.signals) {
     if (!signal.contribution) continue;
     const trait = target(signal);
-    const key = trait ?? signal.dimension + ':' + signal.id;
-    const name = signal.groupExample ? signal.name.split(' · ')[0] + ' overall' : signal.name;
+    const name = signal.groupExample ? signal.name.split(' · ')[0] + ' overall' : featureLabel(signal);
+    const hidden = !signal.groupExample && (signal.dimension === 'themes' || signal.dimension === 'tags');
+    const key = trait ?? (hidden ? 'other-themes' : signal.dimension + ':' + signal.id);
     const line = signal.groupExample ? 'Strongest example: ' + signal.groupExample
       : signal.dimension === 'combination' && signal.id !== 'viewing-pattern' ? 'How these fit together'
       : signal.works + (signal.works === 1 ? ' title' : ' titles') + ' · ' + signal.rated + ' rated';

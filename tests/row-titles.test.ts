@@ -1,4 +1,5 @@
 import {expect,test} from 'bun:test';
+import {topicName} from '../src/lib/topics';
 import {genreRowTitle,relatedRowTitle,popularRowTitle,genreTitlePatterns,relatedTitlePatterns} from '../src/lib/recommendations/row-titles';
 import type {GenreReason,DynamicMedium,DynamicKind} from '../src/lib/recommendations/model';
 
@@ -19,7 +20,8 @@ test('saved and exploratory wording never invents a like, watch or friend action
 });
 test('genre aliases read naturally without lowercasing R&B',()=>{
   expect(genreRowTitle('game','Role-playing (RPG)','game')).toBe('Explore role-playing games');
-  expect(genreRowTitle('screen','Sci-Fi & Fantasy','show')).toBe(genreRowTitle('screen','Science Fiction','show'));
+  expect(genreRowTitle('screen',topicName('Sci-Fi & Fantasy'),'show')).toBe(genreRowTitle('screen','Science Fiction','show'));
+  expect(genreRowTitle('screen','War & Politics','show')).toBe('Explore War & Politics shows');
   expect(genreRowTitle('music',' r&b ','album')).toBe('Explore R&B albums');
 });
 test('related title variants always name the real seed, and popularity never claims live activity',()=>{

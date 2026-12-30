@@ -133,6 +133,17 @@ export function resolveTopics({genres, tags, manual}: TopicInput, includeTags = 
   return [...found.values()];
 }
 
+/** The worker has already decided joined genres. Use the title's own
+ * label for corrections, even if the wider page also includes it. */
+export function featureTopic(dimension: string, name: string) {
+  if (dimension === 'genres') return resolveTopics({genres:[name], manual:true})[0];
+  if (dimension === 'themes' || dimension === 'tags') return resolveTopics({tags:[name]})[0];
+}
+
+export function featureLabel({dimension, name}: {dimension:string; name:string}) {
+  return featureTopic(dimension, name)?.name ?? (dimension === 'themes' || dimension === 'tags' ? 'Other themes' : name);
+}
+
 /** The wider page also contains its narrower subjects. Going in the
  * opposite direction would make every comedy count as a dark comedy. */
 export function pageTopics(input: TopicInput): WorkTopic[] {

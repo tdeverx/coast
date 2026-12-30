@@ -10,7 +10,7 @@ function topics(features: TasteV2Features) {
   const genres = features.genres?.map(t => t.name);
   const tags = [...features.tags ?? [], ...features.themes ?? []].map(t => t.name);
   const keys = new Set<string>();
-  for (const topic of pageTopics({genres, tags})) {
+  for (const topic of pageTopics({genres, tags, manual:true})) {
     if (!topic.unsure && topicOf.has(topic.trait)) keys.add(topic.trait);
   }
   for (const raw of [...genres ?? [], ...tags]) {

@@ -118,6 +118,20 @@ test('a few reasons on either side, and a few things of each group to begin with
   const one = (trait: string): TasteChoice => ({ trait: trait as Trait, name: trait, word: trait }), all: TasteAnswer = { said: [], doubts: [], groups: [{ name: 'Genres', all: ['genre:a', 'genre:b', 'genre:c', 'genre:d'].map(one) }, { name: 'Themes', all: ['tag:a', 'tag:b'].map(one) }] };
   expect(openOf(all, (trait) => trait === 'genre:a').map(({ trait }) => trait)).toEqual(['genre:b', 'genre:c', 'genre:d', 'tag:a', 'tag:b']);
 });
+test('a measured topic keeps its own correction, even on a wider page or under a manual name', () => {
+  const signals = [
+    {dimension:'genres', id:'one', name:'Sci-Fi', contribution:7},
+    {dimension:'tags', id:'two', name:'Black comedy', contribution:5},
+    {dimension:'genres', id:'three', name:'War & Politics', contribution:3},
+    {dimension:'tags', id:'four', name:'Hidden term', contribution:2},
+  ] as TasteV2Signal[];
+  const reasons = measuredReasons({score:67,native:67,rule:'personal',signals},[],new Map());
+  expect(reasons.map(({name,trait}) => [name,trait])).toEqual([
+    ['Science fiction','genre:science fiction'], ['Dark comedy','tag:dark comedy'],
+    ['War & Politics','genre:war & politics'], ['Other themes',undefined],
+  ]);
+  expect(reasons.reduce((total,reason) => total + reason.points!,0)).toBe(17);
+});
 test('the largest measured lift leads the card, About and the addition, even beside a stated love', () => {
   const signal = {works:4,rated:3,affinity:75};
   const signals = [

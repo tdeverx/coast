@@ -7,6 +7,7 @@ import {listGames} from '../src/lib/core/games/service.server';
 import {genresOf} from '../src/lib/server/queries/shelf.server';
 import {refreshTasteCaches} from '../src/lib/social/taste-cache.server';
 import {workTasteFeatures} from '../src/lib/social/work-features.server';
+import {feedbackTraits} from '../src/lib/social/taste-feedback';
 import {personTaste, workTraits} from '../src/lib/social/taste-said.server';
 
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
@@ -135,6 +136,10 @@ run('Time travel is the same theme in a movie, show, book, comic and game', asyn
   expect((await genericRecommendationRows(viewer,'row',exact)).items.map(item => item.id)).toEqual([movie]);
   expect((await page('screen','movie','War & Politics')).items).toEqual([]);
   expect((await workTraits([movie])).get(movie)?.traits).toContain('genre:war & politics');
+  const learned = feedbackTraits('movie', (await workTasteFeatures([movie])).get(movie)!);
+  expect(learned).toContain('genre:war & politics');
+  expect(learned).not.toContain('genre:war');
+  expect(learned).not.toContain('tag:politics');
 });
 
 run('search, scores and suggestions use the same words without a second bonus for a theme', async () => {
