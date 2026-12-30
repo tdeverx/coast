@@ -51,7 +51,8 @@
   /* Words wider than the number make room for themselves, so the card never covers them. The number stays behind the card. */
   .over { margin-inline-end: calc(var(--space-gap) + var(--space-nest)); white-space: nowrap; }
   .cut { display: block; justify-self: end; height: calc(var(--tall) * 0.72); } /* by hand: as said above */
-  [data-as='window'] > .number + .card { position: relative; margin-inline-start: calc(-1 * var(--space-gap)); }
+  /* A card without a picture is as thin as any, so here the page stands under it, or the number would shine through. */
+  [data-as='window'] > .number + .card { --outer-under: var(--canvas); position: relative; margin-inline-start: calc(-1 * var(--space-gap)); }
 
   [data-as='step'] > .card, [data-as='votes'] > .card { --outer-card: calc(var(--tall) * var(--much)); }
 
