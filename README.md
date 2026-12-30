@@ -99,14 +99,16 @@ Schedule titles and reminders. Upcoming on For You shows known releases for watc
 
 ## On the way to 1.0
 
-Coast is a preview that changes quickly. Before 1.0, these come first:
+Coast is a preview that changes quickly. 1.0 is the release in which the classic interface is gone. The order until then:
 
-- The last things only the classic interface can do, then the new interface for everyone, in light and dark.
-- Smoother pages in every browser, and accessibility.
-- Real tests with Safari, phones, Trakt, Steam and Seerr. Fixture tests do not establish compatibility with every live provider or device.
-- Proper releases: version numbers, a stable image beside the preview, release notes, and an export of your own data.
+1. Statistics, calendar, widgets and a dashboard
+2. Challenges and achievements, which do not hold up 1.0
+3. Automations
+4. Seasons and holidays
+5. Accessibility
+6. Removing the classic interface
 
-After that: statistics and a dashboard, challenges and achievements, more automations, seasonal themes, and an installable phone app.
+Light and dark themes come before the new interface is the default. After 1.0: an installable phone app, and the UI kit as its own package. Fixture tests do not establish compatibility with every live provider or device.
 
 These are plans, not available features or promises of a date. The [roadmap](docs/roadmap.md) has the whole list, and [release readiness](docs/readiness.md) and the [performance guide](docs/performance.md) have the evidence so far.
 

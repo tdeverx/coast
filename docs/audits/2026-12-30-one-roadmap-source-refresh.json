@@ -3,13 +3,13 @@
   "baseline": "11a3832c94488f73678d1439faba0f209e8ebdd4",
   "blanketAcceptance": false,
   "review": [
-    "Documents only: the roadmap is one list again, sorted by what 1.0 needs. The open acceptance items keep their identifiers.",
+    "Documents only: the roadmap is one list again, in the owner's order towards 1.0. The open acceptance items keep their identifiers.",
     "Entries were compared with the source of v0.10 by reading it. Nothing was run against a real service."
   ],
   "files": {
     "README.md": {
       "previous": "621b19a099cf27fcc05a9c74143266ac6e6817c652ff59c6cdebfbc351ca7912",
-      "current": "547ffc0292655b56c830e44001209818a3037a5e33fc2da10b43df30c13afa60"
+      "current": "b09d75b6d60cc9b2f80ec6b77e6474ad9914876c0d742cd4cb6a67d4f99b0a0e"
     },
     "docs/README.md": {
       "previous": "6b47b2941c6e594e64c8e872be777bcbf6bc7b029b29152649ba63db3785a6ad",
@@ -21,7 +21,7 @@
     },
     "docs/roadmap.md": {
       "previous": "a757b5d99428fa2c8ace4b79eea0ef04afcc550e616ca022b61b6314a2f5b199",
-      "current": "e053d121d877f2bd8849a7b5b52fc17f7ac324b7a3e474d3194e9dd6a9e7c5f6"
+      "current": "7a359ab72097c33e0988b15e41fdbf83e4a1d254793a9391c73c02de6458d0e0"
     },
     "docs/scope.md": {
       "previous": "fb6d97b7cf8bb26c827bb2cfaf6ec85a4a7b72776da1509af86c6ad17f83aa7f",
