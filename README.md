@@ -97,37 +97,18 @@ Invite friends into a shared video or audio session with synced playback, partic
 
 Schedule titles and reminders. Upcoming on For You shows known releases for watchlisted titles and tracked shows.
 
-## Still being refined
+## On the way to 1.0
 
-Coast is actively developed. These areas have implementations, but need broader acceptance or further polish:
+Coast is a preview that changes quickly. Before 1.0, these come first:
 
-- **Provider and playback compatibility:** real-account Trakt and Seerr journeys, reconnects, genuine sync conflicts and playback across more devices and sources.
-- **Recommendations and first-run experience:** better exact-next-item choices, more useful guidance during imports, and clearer empty Collections for new users.
-- **Performance and recovery:** continued measurement of imports, queries, rendering and resource use. Benchmarks and runtime diagnostics are available; a benchmark is not a live playback or browser performance test.
-- **Social details:** validate privacy, live activity and taste scores with more real accounts, and revisit what friend avatars communicate.
+- The last things only the classic interface can do, then the new interface for everyone, in light and dark.
+- Smoother pages in every browser, and accessibility.
+- Real tests with Safari, phones, Trakt, Steam and Seerr. Fixture tests do not establish compatibility with every live provider or device.
+- Proper releases: version numbers, a stable image beside the preview, release notes, and an export of your own data.
 
-See [release readiness](docs/readiness.md) and the [performance guide](docs/performance.md) for verification evidence. Fixture tests do not establish compatibility with every live provider or device.
+After that: statistics and a dashboard, challenges and achievements, more automations, seasonal themes, and an installable phone app.
 
-## Planned and under consideration
-
-These are roadmap ideas, not available features or promises of a release date.
-
-### Planned follow-ups
-
-- Separate profiles under one account.
-- Playback without personal tracking.
-- Richer social recaps.
-- A dedicated pass on challenges and achievements.
-
-### Ideas to revisit
-
-- Profile comparison charts.
-- Collaborative lists, groups, shared queues and polls.
-- Chat or reaction overlays during parties.
-- More verified book editions and book-series relationships.
-- More Library, search and playback conveniences.
-
-The chart gallery in the UI preview explores designs with fictional data. The full [roadmap](docs/roadmap.md) records priorities, parked proposals, open questions and the privacy and provider requirements for future work.
+These are plans, not available features or promises of a date. The [roadmap](docs/roadmap.md) has the whole list, and [release readiness](docs/readiness.md) and the [performance guide](docs/performance.md) have the evidence so far.
 
 ## Start Coast
 

@@ -1,5 +1,7 @@
 # Product scope
 
+This is the original scope. What 1.0 still needs today is on the [roadmap](roadmap.md), which wins where the two differ: the project has since added invitations, books, audiobooks and comics.
+
 Coast owns canonical movie and television tracking and remains useful without an external service. The 1.0 scope includes local accounts; watched state, progress, history, collection, watchlist, favourites, dropped state, ratings and ordered lists; TMDB metadata and discovery; per-user Jellyfin availability and playback; optional Trakt exchange; Seerr requests; durable external actions; notifications; unified settings and administration; bundled or external PostgreSQL.
 
 Primary destinations are For You, Collection, Library, Discover and Search. Secondary destinations are details, lists, requests, notifications and settings. Collection and Library reuse lazy rows and expanded grids. Every work has a stable Coast URL. The approved [Collection and Library](collection.md) extension separates personal membership from server access and adds music listening/audio and shared game relationships under existing experimental gates.

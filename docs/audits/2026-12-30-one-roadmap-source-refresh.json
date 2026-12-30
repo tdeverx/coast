@@ -1,0 +1,39 @@
+{
+  "epoch": "one-roadmap-2026-12-30",
+  "baseline": "11a3832c94488f73678d1439faba0f209e8ebdd4",
+  "blanketAcceptance": false,
+  "review": [
+    "Documents only: the roadmap is one list again, sorted by what 1.0 needs. The open acceptance items keep their identifiers.",
+    "Entries were compared with the source of v0.10 by reading it. Nothing was run against a real service."
+  ],
+  "files": {
+    "README.md": {
+      "previous": "621b19a099cf27fcc05a9c74143266ac6e6817c652ff59c6cdebfbc351ca7912",
+      "current": "547ffc0292655b56c830e44001209818a3037a5e33fc2da10b43df30c13afa60"
+    },
+    "docs/README.md": {
+      "previous": "6b47b2941c6e594e64c8e872be777bcbf6bc7b029b29152649ba63db3785a6ad",
+      "current": "d6c235790a6c6399f1b6d87b3af4224f2db4e045cf441880b891f818e8f6dee9"
+    },
+    "docs/open-questions.md": {
+      "previous": "d4a1ce72aa04f08ca830c8916bc0a4b3f238e37c76fc68966a6637fb69151d2e",
+      "current": "6c815f0fc53d8a7957a0f027b0b97a2984a59f0080a159078f807798e2adc215"
+    },
+    "docs/roadmap.md": {
+      "previous": "a757b5d99428fa2c8ace4b79eea0ef04afcc550e616ca022b61b6314a2f5b199",
+      "current": "e053d121d877f2bd8849a7b5b52fc17f7ac324b7a3e474d3194e9dd6a9e7c5f6"
+    },
+    "docs/scope.md": {
+      "previous": "fb6d97b7cf8bb26c827bb2cfaf6ec85a4a7b72776da1509af86c6ad17f83aa7f",
+      "current": "4b05de995403c7aa4cc0012f54b6650b777a835f21d3bfe788b9a3fedce2eb80"
+    },
+    "docs/social.md": {
+      "previous": "8afcd7ac45433137a8fbfcecb9ecf92d254db5a166bfed8d32064f4c5192220d",
+      "current": "fbac43ca2019e81c1b5a4207733b6bbb92d45e9dfae832bd45a7b6b83727195c"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "affe26dde5b3ebf851cf273cccc72e8de4ee1350bc4ad21ae5f65c0cae4099c6",
+      "current": "2c12c98db42ae41a797a6e06a1f53744777deef475f0773709c8f0f17cc8cafe"
+    }
+  }
+}
