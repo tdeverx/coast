@@ -100,6 +100,12 @@ export function differences(from: Sheet, to: Sheet, managed = true): { right: st
     return sameValue(before, after) ? [] : [{ right: right.id, from: before, to: after }];
   });
 }
+/** What someone gets who joins by an invite: their group as it is by now, and over it what was changed for that invite alone. `own` names
+ * those rights. An invite that never said so counts everything it says else than the group. What only Jellyfin can keep counts once Coast made that account. */
+export function joining(group: Sheet, invite: InviteDefaults, own: string[] | null, managed = false): { sheet: Sheet; own: { right: string; value: RightValue }[] } {
+  const theirs = differences(group, { defaults: invite, features: group.features }, managed).filter(({ right }) => !own || own.includes(right)).map(({ right, to }) => ({ right, value: to }));
+  return { sheet: laid(group, theirs), own: theirs };
+}
 /** What only Coast keeps of a sheet, for an account whose Jellyfin side Coast does not look after. */
 export const coastOnly = ({ defaults, features }: Sheet): Sheet => ({
   defaults: { ...defaults, account: 'coast', serverId: undefined, connectionId: undefined, folders: [], jellyfin: {}, jellyfinConfiguration: undefined, jellyfinTimeZone: undefined,

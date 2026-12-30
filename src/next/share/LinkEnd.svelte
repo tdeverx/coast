@@ -32,8 +32,8 @@
       <Cells label="Your answer" disabled={link.busy} state={link.wrong ? 'wrong' : undefined} message={link.wrong}>
         <Cell icon="star" label="Your stars" only><Rating bind:value={link.stars} /></Cell>
         <Cell label="What you felt" only>{#each reactions as { sign, label } (sign)}<Button bare material="none" {sign} {label} pressed={link.felt === sign} passed={!!link.felt && link.felt !== sign} onclick={() => (link.felt = link.felt === sign ? undefined : sign)} />{/each}</Cell>
-        <Cell icon="chat" label="Words"><Field bind:value={link.words} length={500} note={link.words ? undefined : 'Optional'} /></Cell>
-        {#if !known}<Cell icon="user" label="You are"><Field bind:value={link.name} length={40} note={link.name ? undefined : 'Your name'} /></Cell>{/if}
+        <Cell icon="chat" label="Words"><Field bind:value={link.words} length={500} placeholder="Optional" /></Cell>
+        {#if !known}<Cell icon="user" label="You are"><Field bind:value={link.name} length={40} placeholder="Your name" /></Cell>{/if}
       </Cells>
       <Stack center><Button tinted icon="send" label={sender ? `Send to ${sender.name}` : 'Send'} disabled={!link.says} busy={link.busy} hint={sender ? `Then you see what ${sender.name} gave it` : undefined} onclick={() => void link.send()} /></Stack>
     {/if}

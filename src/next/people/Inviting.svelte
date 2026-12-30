@@ -62,7 +62,7 @@
   <Stack onsend={send}>
     <Cells label="Invite someone" disabled={busy} message={wrong || undefined} state={wrong ? 'wrong' : undefined}>
       <Cell icon="uppercase" label="For"><Field required length={limits.label} autocomplete="off" bind:value={form.name} /></Cell>
-      {#if joining.came.data?.letters}<Cell icon="mail" label="Email it to"><Field kind="email" note="Optional" length={254} autocomplete="off" bind:value={form.email} /></Cell>{/if}
+      {#if joining.came.data?.letters}<Cell icon="mail" label="Email it to"><Field kind="email" placeholder="Optional" length={254} autocomplete="off" bind:value={form.email} /></Cell>{/if}
       <Picker icon="friends" label="Group" options={[{ value: '', label: 'No group' }, ...groups.map(({ id, name }) => ({ value: id, label: name }))]} empty="No group" bind:value={() => form.group, (to) => pick(to as string)} />
       <Picker icon="server" label="Jellyfin account" line={why(servers, group)} options={choices} bind:value={() => form.account as string, (to) => { form.account = to as Account; }} />
       <Swap id={form.account === 'coast' || usable(servers).length < 2 ? undefined : 'server'} what={form.account === 'coast' || usable(servers).length < 2 ? undefined : usable(servers)}>{#snippet children(there)}

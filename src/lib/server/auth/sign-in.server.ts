@@ -19,7 +19,7 @@ import { SESSION_COOKIE, setSessionCookie } from './cookies';
 import { DEVICE_COOKIE, visitorOf } from './visitor.server';
 import { beginHomePicker, opensHomePicker } from './home-profiles.server';
 import { checkLoginRate, logout, newSession, publicUser, verifyPassword, type SessionResult, type SessionUser, type Visitor } from './index';
-import { previewInvite } from './invites.server';
+import { previewInvite, showsInviter } from './invites.server';
 import { onboardingPending, registerAccount } from './onboarding';
 import { askJoinPasskey, askPasskey, passkeyPlace, whoByPasskey } from './passkeys.server';
 import { facesOf, keptOf, secondStepsOf, token, useApp, useRecovery } from './security.server';
@@ -142,7 +142,7 @@ export async function handleSignIn(event: From, path: string[]): Promise<Respons
   if (request.method === 'GET' && !at) return Response.json(await signInPage(event));
   if (request.method === 'GET' && path.length === 3 && path[0] === 'avatar') {
     const device = event.cookies.get(DEVICE_COOKIE), faces = device ? await facesOf({ device, agent: null, address: null }) : [];
-    if (!faces.some(({ avatar }) => avatar === url.pathname)) throw new AppError(404, 'This picture isn’t here.');
+    if (!faces.some(({ avatar }) => avatar === url.pathname) && !await showsInviter(path[1]!, path[2]!, url.searchParams)) throw new AppError(404, 'This picture isn’t here.');
     return streamAvatar(path[1]!, path[2]!, path[1]!);
   }
   const arrives = await (await import('./arrival.server')).handleArrival(event, path, async () => nextOf(await readJsonBody(request, at === 'welcome/picture' ? avatarRequestLimit : 256 * 1024)));

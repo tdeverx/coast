@@ -4,6 +4,8 @@ import { canView } from '#lib/social/privacy.server.js';
 import { isPublicReadPath } from '#lib/social/public.server.js';
 import { getConfig } from '../config';
 import { emptyInviteDefaults, inviteBatchLimit, inviteCode, inviteDefaultsSchema, inviteDraftSchema, inviteLabel, inviteLimit, invitePath, ticketCode, jellyfinSettingsSchema, jellyfinUserId, provisioningAccessWindows, uuid, type InviteDefaults, type InviteServer } from '#lib/auth/invites.js';
+import { packArtwork } from '#lib/auth/home-profile.js';
+import { differences } from '#lib/auth/rights.js';
 import { jellyfinConfigurationSchema, jellyfinHasFamilyLimits } from '#lib/auth/jellyfin-preset.js';
 import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
 import { provisioningAuthority, provisioningKeyAuthority, validatePresetLibraries } from '#lib/providers/jellyfin/provisioning.server.js';
@@ -163,14 +165,15 @@ async function sendIssued(db: Db, id: string, letter: Awaited<ReturnType<typeof 
 }
 
 async function issueInvites(db: Db, userId: string, input: Issue, defaults: InviteDefaults, authority: Awaited<ReturnType<typeof validateJellyfin>>,
-  codes: Awaited<ReturnType<typeof prepareCodes>>, preset?: {id:string; name:string}, member = false, approved = false, letter?: {email:string; hash:string; codeHash:string}) {
+  codes: Awaited<ReturnType<typeof prepareCodes>>, preset?: {id:string; name:string; defaults:InviteDefaults}, member = false, approved = false, letter?: {email:string; hash:string; codeHash:string}) {
   const expiresAt = new Date(Date.now() + input.days * 86400000);
+  const own = preset ? differences({defaults:v.parse(inviteDefaultsSchema,preset.defaults),features:{}},{defaults,features:{}}).map(({right})=>right) : null;
   const rows = await db<{id:string;token_hash:string}[]>`
     with issued as (
       insert into registration_invites
-        (token_hash,created_by,expires_at,provision_connection_id,provision_instance_id,provision_generation,provision_folders,preset_id,preset_name,defaults,label,max_uses,member_issued,approval_issued,email,email_token_hash,email_code_hash)
+        (token_hash,created_by,expires_at,provision_connection_id,provision_instance_id,provision_generation,provision_folders,preset_id,preset_name,defaults,own_rights,label,max_uses,member_issued,approval_issued,email,email_token_hash,email_code_hash)
       select token_hash,${userId},${expiresAt},${authority?.connection??null},${authority?.instance??null},
-        ${authority?.generation??null},${defaults.folders}::jsonb,${preset?.id ?? null},${preset?.name ?? null},${defaults}::jsonb,${input.label},${input.maxUses},${member},${approved},${letter?.email ?? null},${letter?.hash ?? null},${letter?.codeHash ?? null}
+        ${authority?.generation??null},${defaults.folders}::jsonb,${preset?.id ?? null},${preset?.name ?? null},${defaults}::jsonb,${own}::jsonb,${input.label},${input.maxUses},${member},${approved},${letter?.email ?? null},${letter?.hash ?? null},${letter?.codeHash ?? null}
       from unnest(${db.array(codes.map(entry=>entry.hash),'TEXT')}::text[]) token_hash
       returning id,token_hash
     ), logged as (
@@ -283,8 +286,8 @@ export async function regenerateInvite(actor: SessionUser | null, id: string) {
       where id=${v.parse(uuid,id)} and not member_issued and revoked_at is null and expires_at>now() and claim_count<max_uses returning *`;
     if (!old) throw new AppError(409,'This invitation has no active uses to replace.');
     const [replacement] = await db`insert into registration_invites
-      (token_hash,created_by,expires_at,provision_connection_id,provision_instance_id,provision_generation,provision_folders,preset_id,preset_name,defaults,label,max_uses,member_issued,email,email_token_hash,email_code_hash)
-      select ${hash},created_by,expires_at,provision_connection_id,provision_instance_id,coalesce(${generation}::uuid,provision_generation),provision_folders,preset_id,preset_name,defaults,label,max_uses-claim_count,member_issued,${letter?.email ?? null},${letter?.hash ?? null},${letter?.codeHash ?? null}
+      (token_hash,created_by,expires_at,provision_connection_id,provision_instance_id,provision_generation,provision_folders,preset_id,preset_name,defaults,own_rights,label,max_uses,member_issued,email,email_token_hash,email_code_hash)
+      select ${hash},created_by,expires_at,provision_connection_id,provision_instance_id,coalesce(${generation}::uuid,provision_generation),provision_folders,preset_id,preset_name,defaults,own_rights,label,max_uses-claim_count,member_issued,${letter?.email ?? null},${letter?.hash ?? null},${letter?.codeHash ?? null}
       from registration_invites where id=${old.id} returning id,expires_at as "expiresAt"`;
     await recordAccountEvent(db,'invite.revoked',admin.id,old.id);
     await recordAccountEvent(db,'invite.issued',admin.id,replacement.id);
@@ -296,12 +299,12 @@ export async function regenerateInvite(actor: SessionUser | null, id: string) {
 
 export async function findRedeemableInvite(db: Db, tokenHash: string, lock = false) {
   const [invite] = await db<{
-    id:string; created_by:string|null; inviter:string|null; inviter_avatar:string|null; defaults:InviteDefaults|null; preset_name:string|null;
+    id:string; created_by:string|null; inviter:string|null; inviter_avatar:string|null; defaults:InviteDefaults|null; preset_id:string|null; preset_name:string|null; own_rights:string[]|null;
     provision_connection_id:string|null; provision_instance_id:string|null; provision_generation:string|null; provision_folders:string[]|null; instance_name:string|null;
     /** The address it went to, and whether this is the link or the code out of that letter. */
     email:string|null; byMail:boolean;
   }[]>`select i.id,i.created_by,u.username as inviter,u.settings#>>'{profile,avatar}' as inviter_avatar,
-    i.defaults,i.preset_name,i.provision_connection_id,i.provision_instance_id,i.provision_generation,i.provision_folders,p.name as instance_name,
+    i.defaults,i.preset_id,i.preset_name,i.own_rights,i.provision_connection_id,i.provision_instance_id,i.provision_generation,i.provision_folders,p.name as instance_name,
     i.email,coalesce(i.email_token_hash=${tokenHash} or i.email_code_hash=${tokenHash},false) as "byMail"
     from registration_invites i left join users u on u.id=i.created_by and not u.disabled and (u.membership_expires_at is null or u.membership_expires_at>now())
     left join provider_connections c on c.id=i.provision_connection_id left join provider_instances p on p.id=coalesce(i.provision_instance_id,c.instance_id)
@@ -315,6 +318,22 @@ export async function findRedeemableInvite(db: Db, tokenHash: string, lock = fal
   return invite;
 }
 
+/** The picture of who sent it, for whoever holds the invite, also where a profile is not for everyone to see. One of their own is given out with proof of that invite, for as long as it works. */
+async function inviterFace(invite: {id:string; created_by:string|null; inviter:string|null; inviter_avatar:string|null}) {
+  const {id,created_by:by,inviter,inviter_avatar:avatar} = invite, kept = `/api/v1/profile/avatar/${by}/`;
+  if (!by || !inviter || !avatar) return null;
+  if (!avatar.startsWith(kept)) return packArtwork(avatar)?.image ?? null;
+  const face = avatar.slice(kept.length);
+  return `/api/v1/sign-in/avatar/${by}/${face}?${new URLSearchParams({invite:id,proof:await hashShortCode('invite-face',`${id}/${by}/${face}`)})}`;
+}
+/** Whether a picture was given out with an invite that still works. */
+export async function showsInviter(by: string, face: string, search: URLSearchParams) {
+  const id = search.get('invite') ?? '', proof = search.get('proof') ?? '';
+  if (!v.is(uuid,id) || proof !== await hashShortCode('invite-face',`${id}/${by}/${face}`)) return false;
+  const [open] = await getSql()`select 1 from registration_invites where id=${id} and created_by=${by} and revoked_at is null and claim_count<max_uses and expires_at>now()`;
+  return !!open;
+}
+
 export async function previewInvite(input: unknown, client: string) {
   checkLoginRate(`invite-preview:${client}`);
   const code = v.parse(inviteCode,input);
@@ -325,8 +344,7 @@ export async function previewInvite(input: unknown, client: string) {
     const path = profilePath(invite.inviter);
     if (isPublicReadPath(path, (await getConfig()).siteAccess) && await canView(invite.created_by, null, 'details')) inviterProfile = path;
   }
-  const inviterAvatar = inviterProfile && invite.inviter_avatar?.startsWith(`/api/v1/profile/avatar/${invite.created_by}/`) ? invite.inviter_avatar : null;
-  return {code,inviter:invite.inviter,inviterProfile,inviterAvatar,server:invite.instance_name,preset:invite.preset_name,
+  return {code,inviter:invite.inviter,inviterProfile,inviterAvatar:await inviterFace(invite),server:invite.instance_name,preset:invite.preset_name,
     account:invite.defaults?.account ?? (invite.provision_generation ? 'managed' : 'coast'),
     libraryOnly:invite.defaults?.access.libraryOnly === true, membershipDays:invite.defaults?.membershipDays ?? null,
     email:invite.byMail ? invite.email : null};

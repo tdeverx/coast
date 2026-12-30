@@ -1848,6 +1848,8 @@ export const registrationInvites = pgTable('registration_invites', {
   presetId: uuid('preset_id').references(() => invitePresets.id, {onDelete:'set null'}),
   presetName: text('preset_name'),
   defaults: jsonb('defaults').$type<import('../../auth/invites').InviteDefaults>(),
+  /** The rights that were changed for this invite alone, so they stay theirs over the group. Not known of one from before this was kept. */
+  ownRights: jsonb('own_rights').$type<string[]>(),
   label: text('label').notNull().default(''),
   maxUses: integer('max_uses').notNull().default(1),
   claimCount: integer('claim_count').notNull().default(0),

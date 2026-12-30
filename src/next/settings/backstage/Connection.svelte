@@ -51,8 +51,8 @@
   const says = (label: string) => (service.id === 'igdb' ? `Twitch ${label.toLowerCase().replace(' id', ' ID')}` : label);
 </script>
 
-{#snippet asks({ id, label, icon, kind, note, hint }: Asks)}
-  <Cell {icon} label={says(label)}><Field {kind} {note} required={!note} placeholder={locked ? 'Kept, type a new one' : hint} autocomplete="off" bind:value={() => written[id] ?? '', (value) => { written[id] = value; }} /></Cell>
+{#snippet asks({ id, label, icon, kind, optional, hint }: Asks)}
+  <Cell {icon} label={says(label)}><Field {kind} required={!optional} placeholder={locked ? 'Kept, type a new one' : hint ?? (optional && 'Optional')} autocomplete="off" bind:value={() => written[id] ?? '', (value) => { written[id] = value; }} /></Cell>
 {/snippet}
 <!-- Trakt only sends people back to an address it was told. -->
 {#snippet returns()}{#if service.id === 'trakt'}<Cell icon="link" label="Redirect address" line="Fill this in at Trakt"><Field readonly value={`${page.url.origin}/connections/trakt/callback`} /></Cell>{/if}{/snippet}
@@ -62,9 +62,9 @@
     <Cells title="Connection">
       <Cell icon={!one.configured ? 'warning' : one.enabled ? 'checkCircle' : 'pause'} tone={!one.configured ? 'warning' : one.enabled ? 'success' : undefined} label={!one.configured ? 'Needs its key' : one.enabled ? 'Connected' : 'Paused'} />
       <Cell icon="lowercase" label="Name"><Field length={100} value={one.name} ondone={(name) => { if (name.trim() && name !== one.name) keep('The name', { name }); }} /></Cell>
-      {#each places as { id, label, icon, note, hint } (id)}
+      {#each places as { id, label, icon, optional, hint } (id)}
         {#if id === 'address'}<Cell {icon} {label} line="Another address is another connection"><Field readonly value={one.baseUrl} /></Cell>
-        {:else}<Cell {icon} {label}><Field kind="url" {note} placeholder={hint} autocomplete="off" value={one.lanUrl ?? ''} ondone={(lanUrl) => { if (lanUrl !== (one.lanUrl ?? '')) keep('The address at home', { lanUrl }); }} /></Cell>{/if}
+        {:else}<Cell {icon} {label}><Field kind="url" placeholder={hint ?? (optional && 'Optional')} autocomplete="off" value={one.lanUrl ?? ''} ondone={(lanUrl) => { if (lanUrl !== (one.lanUrl ?? '')) keep('The address at home', { lanUrl }); }} /></Cell>{/if}
       {/each}
       {#if checks(one.provider)}<Cell icon="refresh" label="Check it now" tone={said ? 'success' : silent ? 'danger' : undefined} line={silent || undefined} long value={said} busy={busy === 'check'} disabled={!!busy} onclick={check} />{/if}
       <Cell icon={one.enabled ? 'pause' : 'play'} label={one.enabled ? 'Pause' : 'Go on'} busy={busy === 'pause'} disabled={!!busy} onclick={() => pause(one)} />
@@ -87,7 +87,7 @@
     <Cells title="Connect" disabled={busy === 'connect'} message={wrong || undefined} state={wrong ? 'wrong' : undefined}>
       <Cell icon="lowercase" label="Name"><Field required length={100} bind:value={() => draft.name, (name) => { draft = { ...draft, name }; }} /></Cell>
       {#each service.asks as ask (ask.id)}{#if ask.kind === 'url'}
-        <Cell icon={ask.icon} label={ask.label}><Field kind="url" note={ask.note} required={!ask.note} placeholder={ask.hint} autocomplete="off" bind:value={() => (ask.id === 'home' ? draft.lanUrl : draft.baseUrl) ?? '', (value) => { draft = { ...draft, [ask.id === 'home' ? 'lanUrl' : 'baseUrl']: value }; }} /></Cell>
+        <Cell icon={ask.icon} label={ask.label}><Field kind="url" required={!ask.optional} placeholder={ask.hint ?? (ask.optional && 'Optional')} autocomplete="off" bind:value={() => (ask.id === 'home' ? draft.lanUrl : draft.baseUrl) ?? '', (value) => { draft = { ...draft, [ask.id === 'home' ? 'lanUrl' : 'baseUrl']: value }; }} /></Cell>
       {:else}{@render asks(ask)}{/if}{/each}
       {@render returns()}
     </Cells>

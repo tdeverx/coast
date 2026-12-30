@@ -50,7 +50,7 @@ async function fixture(count=104,version='10.11.0') {
       let items=ids?[...remote,...direct].filter(item=>ids.includes(item.Id)):parent===movies?remote.slice(0,count):parent===shows?remote.slice(count):remote;
       if(connection.id!==accounts[0]?.connection.id)items=items.map(item=>({...item,UserData:{Played:false,IsFavorite:false,PlayCount:0,PlaybackPositionTicks:0}}));
       if(filter)items=items.filter(item=>filter==='IsPlayed'?item.UserData.Played:filter==='IsFavorite'?item.UserData.IsFavorite:item.UserData.PlaybackPositionTicks>0);
-      return {Items:items.slice(offset,offset+100),StartIndex:offset,TotalRecordCount:items.length};
+      return {Items:items.slice(offset,offset+Math.min(100,Number(q.get('limit')??100))),StartIndex:offset,TotalRecordCount:items.length};
     },user.id,'fixture');
     const context={connection,instance,adapter};accounts.push(context);
     return {context,user,requests,policy:(next:Record<string,unknown>)=>{currentPolicy=next;},folders:(next:string[])=>{currentFolders=next;},fail:(offset:number|null)=>{failOffset=offset;}};
@@ -140,6 +140,33 @@ run('explicit virtual leaf inventory completes a mixed library without projectin
   expect((await verifiedScreenLibraries(f.a.context)).map(folder=>folder.id)).toEqual([shows]);
   const c=await f.account([movies]);expect(await tryReuseScreenAccess(c.context)).toBe(0);
   expect(await db.select().from(s.availability).where(eq(s.availability.connectionId,c.context.connection.id))).toEqual([]);
+});
+
+run('an account Coast just made goes on from what is known instead of walking the whole library',async()=>{
+  const f=await fixture(),db=getDb();await syncJellyfinUser(f.a.user.id,f.a.context.connection.id,undefined,f.a.context);
+  const at=new Date(Date.now()-1000),walked=(b:Awaited<ReturnType<typeof f.account>>)=>b.requests.filter(url=>url.pathname==='/Items'&&url.searchParams.get('limit')!=='10').length;
+  const join=async()=>{
+    const b=await f.account(),c=b.context.connection;
+    const [invite]=await db.insert(s.registrationInvites).values({tokenHash:crypto.randomUUID(),expiresAt:new Date(Date.now()+86400000),defaults:{account:'managed',access:{}} as never}).returning();
+    await db.insert(s.inviteClaims).values({inviteId:invite.id,userId:b.user.id,username:b.user.username});
+    await db.insert(s.syncCheckpoints).values({connectionId:c.id,kind:'jellyfin-created',cursor:c.accountGeneration,completedAt:at});
+    await bootstrapJellyfinUser(b.user.id,c.id,undefined,b.context,at.toISOString());
+    const [connection]=await db.select().from(s.providerConnections).where(eq(s.providerConnections.id,c.id));
+    await syncJellyfinUser(b.user.id,c.id,undefined,{...b.context,connection});
+    const open=await db.select().from(s.availability).where(and(eq(s.availability.connectionId,c.id),eq(s.availability.state,'available')));
+    const [checkpoint]=await db.select().from(s.syncCheckpoints).where(and(eq(s.syncCheckpoints.connectionId,c.id),eq(s.syncCheckpoints.kind,'jellyfin-user')));
+    expect(new Set(open.map(row=>row.mediaId)).size).toBe(f.titles.length);
+    expect(checkpoint).toMatchObject({cursor:null,scanId:null,completedAt:expect.any(Date)});
+    expect(await libraryScanProgress(b.user.id,c.id).catch(()=>null)).toBeNull();
+    return {...b,connection};
+  };
+  const b=await join();expect(walked(b)).toBe(0);
+  // The next one is everybody's ordinary walk.
+  const [connection]=await db.select().from(s.providerConnections).where(eq(s.providerConnections.id,b.connection.id));
+  await syncJellyfinUser(b.user.id,connection.id,undefined,{...b.context,connection});expect(walked(b)).toBe(3);
+  // One library nobody walked is enough to walk them all.
+  await db.execute(sql`update provider_instances set settings=settings #- ARRAY['screenLibraryCensus',${shows}] where id=${f.instance.id}`);
+  expect(walked(await join())).toBe(3);
 });
 
 run('A full user import populates library inventory; B inherits every title without a full Items traversal or A personal state',async()=>{
