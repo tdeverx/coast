@@ -410,6 +410,7 @@
     "src/next/world/Timeline.svelte": 1,
     "src/next/world/Titled.svelte": 4,
     "src/next/world/WorldPage.svelte": 1,
+    "src/next/Zone.svelte": 2,
     "src/routes/(away)/offline/+page.svelte": 1,
     "src/routes/(classic)/[...missing=page]/+page.svelte": 1,
     "src/routes/(classic)/+error.svelte": 1,

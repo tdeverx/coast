@@ -9,12 +9,32 @@
     "The way through Coast: a new server's library comes in, a request can be answered without an own Seerr account, home profiles can be switched on in new Coast, and titles have a picture for people without them on Jellyfin.",
     "A home profile may read the log level and report its own browser's errors. The log download refuses library-only accounts itself.",
     "The waiting requests no longer wait long for a Seerr that doesn't answer. Requests on hold, What may be connected and Still watching stand where they belong, and Requests is no longer in someone's own settings a second time.",
-    "Settings are grouped by what they are about, kinds of media stand in one order with one icon each, and faces, forms and the page behind the sidebar on a phone are easier to read."
+    "Settings are grouped by what they are about, kinds of media stand in one order with one icon each, and faces, forms and the page behind the sidebar on a phone are easier to read.",
+    "The library's full scan and the backup's time zone can be set in Automations, and both places that ask for a time zone share one picker.",
+    "Automations notice when someone stops watching, and Keep it for later asks again after its days.",
+    "What is requested from search goes to Later like everywhere else, and a new key for an app can be copied.",
+    "An automation can share the bandwidth among everyone who watches, and stop a stream."
   ],
   "files": {
+    "docs/behaviour.md": {
+      "previous": "5d5be17497bc285072ed67877d4661b702a988e061eccd59d6d886e50735690c",
+      "current": "5a940d7a38bec98d1d725f946a43cd86619f7f6483f9eee2b64db8c3907c968d"
+    },
+    "docs/deployment.md": {
+      "previous": "af95cbdcd64f825800dccad089a18701d4095fbfa0ac39f3f8d534d744fdf75c",
+      "current": "dc1cddd939ba43e32be1e1f25def2c581737b4e3d228f13d3ef3d81dc1d2a299"
+    },
     "docs/experimental-features.md": {
       "previous": "7b359c4290124ac4e58f8064bb189b0b189908b2a97453d02d3957a61f88a6a6",
       "current": "a8f5613425bebcd35a1a9482ec5c2f6ece6035e86f48aed5513e3594f5c4bade"
+    },
+    "docs/job-scheduling.md": {
+      "previous": "6b8df5189952540487960e9f8ea7daa4edd929633d85a905deb0bda275c4a1fc",
+      "current": "ed71a5a63ae42d495ad59a183412499977e5e69cb1329a445dc8e96a69649a99"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "f8c6148a0fa52533916b4c9d0e4827150bfaaf9bcc27f600b7a561cb460ff2f4",
+      "current": "4fe8e1b9c9e299aebb01fc4c7fd69d9892c4dbdc63d3a8e790c8c53b5ab8e246"
     },
     "package.json": {
       "previous": "eca8a4e4bd12ab430ad668d130a9c31319d34f550d5236f09c9c8ec261dfb88b",
@@ -24,9 +44,25 @@
       "previous": "c6aeba58fc0eb7f50872e210840960a60ab0fa8bf21708c8719869ce73593cae",
       "current": "382679b0163e6457bfa97fe54fcb7f2674655cfe53f519c8dfbcbbc67646e685"
     },
+    "src/lib/automations/blocks.ts": {
+      "previous": "a9e1e8645a2485fe8d2525a8d3f221425ac02a4a16d73a60ca207f92fbf72adb",
+      "current": "edefc774a52fa6926a4cf08bdfa53e408d1584377b8e06b72a9d10b7bbbf22cf"
+    },
+    "src/lib/automations/hooked.ts": {
+      "previous": "54272fc42217b3fb5ad37b0f2b324ada24b2f6110819c349facdc0a05c32361a",
+      "current": "cf19b5678c645d33347e95134683c5ad2497e5dec73d957595a755149908490c"
+    },
     "src/lib/automations/ready.ts": {
       "previous": "ced6e5f6b1694a90ef3fe89949ab9bb13eb939b97803ecb4680b2da913d005ae",
-      "current": "b2a07055ed1aae6d659b4c6de7986c78361780cbb61d43eed2defc26939ff8de"
+      "current": "412a98a3f6e9758d94804befffe3b13106c8f98d55d3898fe1ba0337c2ff3221"
+    },
+    "src/lib/playback/engine.svelte.ts": {
+      "previous": "6f17b1a08f408ef0db027e289692901d7fda0f5d3ccce14f0187d1ac870a1f05",
+      "current": "88f71ca6729aab9028f73d80aca2d7d0d2f5126d9b9bc910591ea044bbb3a081"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "c5cdc2eaa78b228a4bc3de91ac9e3635fded9a57275e961905e124737866deb8",
+      "current": "087dd9aca1d08d7a6a3f4a432d6cba7e5f1dc6486f60cec3e68547acadd5c908"
     },
     "src/lib/providers/instances.server.ts": {
       "previous": "7e0b9d08e2a82852a192f9d391096a84515d7b0e3970c1452bfc9b1ada4de770",
@@ -44,13 +80,45 @@
       "previous": "5edaf950b7872190e078042b57e777774fd1fe9a54dd4715ab71acd61db52439",
       "current": "bc71b92e39190c29eb44b00c4896199a72039acdbdbd138dafd375baba62961f"
     },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "2a4aacfec0f5f394fadf18271a86e685e6bd1fb1879834c49b2e906cc457ee90",
+      "current": "2259c78cb25257e3a660f445ea6b3327df787df8d2c24cf79850086edbcb97ad"
+    },
+    "src/lib/server/api/playback.server.ts": {
+      "previous": "49698c205eca442b61b2cb17b8c0a30b0bde7e1d2bb57bdb08ddad8ec92fa0b2",
+      "current": "a7e1d974cc233f338e5ad1dae9fe2700cb2a0a10b9eef58f75803495e44de215"
+    },
     "src/lib/server/auth/managed-library.server.ts": {
       "previous": "a94be65adfbe85fa2eab1624895acde9c92bd1a5edc5ca9abb1a0649a736d57b",
       "current": "963d86ae118b39b0c909c5031b344f3ccc8992917d3feb82dce34cd696a4aac1"
     },
+    "src/lib/server/automations/engine.server.ts": {
+      "previous": "40effb3c313d75d241c86344cb9c40d68d35f844a468777925c4b2a0af33dde6",
+      "current": "3c2750361672791575a841db891fc966948cabf18a70b4a4a2c6e8ec37a83cc7"
+    },
+    "src/lib/server/automations/store.server.ts": {
+      "previous": "22c6144438669b15ef7da4a18c71b5e31887157b020c3b9916d6f7a942819d29",
+      "current": "9923337d4920f20065e04e37739c036e9bf19913debf31c871da9cc2a649e8f2"
+    },
+    "src/lib/server/automations/tasks.server.ts": {
+      "previous": "fea7b9c67a83382b9a44a91921665e830f4fa17eb650a8e64859f493480447a0",
+      "current": "1576fc8b2d55acfd62d00927b4aa08ef5f9c063872a61ee9b20521d82dcebc3e"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "e794cf313f8cc94af5304356d583feefe8128193f3a32df098bef97d26330759",
+      "current": "dc2563a5071c5840e4838eea923fb2f24424dab6d48d7920e9fee47c8bbf6a13"
+    },
     "src/lib/server/queries/media.ts": {
       "previous": "0ecc26b60db456e7342ab9b3f01d3a9068920493b548b2bfb616ef47b9a28f53",
       "current": "70db5cf48e09a5b7b24d8f56007c1d3bc64bed96196579796febb3b242753fce"
+    },
+    "src/next/automations/Settings.svelte": {
+      "previous": "80843aeb07d6bab874d1ffa5e170e10a8a0c289c4393bc661e5ccad8feaee196",
+      "current": "a5f9f0227912794cf53f80002418829ed3b115f1f9d97b84e40876d9efde079f"
+    },
+    "src/next/automations/words.ts": {
+      "previous": "169feb126ba526993bdce86597a687ae1de3f1e786cde015ad475a261223f2cd",
+      "current": "9ab0c65caab1137abd91357ffb990652e9a456265fde0e9e0673b587d05187b1"
     },
     "src/next/card/menu/CatalogueMenu.svelte": {
       "previous": "d35cda0be7f052829664be298fc365f3de556594e5a29939fb8f1bbf52a654e4",
@@ -102,7 +170,7 @@
     },
     "src/next/search/bar.svelte.ts": {
       "previous": "eeecb50ef5f34a6106a35d91f051ca30b8ef4a525e05ac0320c1a357e0b73a41",
-      "current": "eddb4677eb2fbad6b41a92f09aea70169b4eb86c03a2bc2e7860ad6752e4775e"
+      "current": "9763695b00811bcdd7356968d4e812010a870f251b745180b78591393801ce62"
     },
     "src/next/search/doors.ts": {
       "previous": "e37c70d4e25fc5dabb9203ed441ea52f0e03d2caa17af178db3a764b8fe0c69c",
@@ -134,11 +202,15 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "1ee26189d62ef69fd224ea71e88923673fbf5916f957ea3fabf5a1ba84a2418d",
-      "current": "f8df06f6219f337379f970c99456b09bcf7e5dbd24cae6b5dc7f3cd46e06dadd"
+      "current": "6fe12cd145463b3437ffb126785ad9679f5b061fece0511b52efb11af254cf1c"
     },
     "tests/jellyfin-bootstrap-db.test.ts": {
       "previous": "a8a15c88db72d198242472e1e4e35fb6da38c3835e0b409dfe0d3c7fc8408d6f",
       "current": "56a0f9c0e3f590e341dd38b5b3b61d44cf36fc577edb032a9c0119ff8fbfae4b"
+    },
+    "tests/next-automations.test.ts": {
+      "previous": "bbca86d716453a6f89973d63a0f21a2011c18e41a522f90ed140071d8f51b1c8",
+      "current": "be0c4052cdd81f3339e651578e333734095e7d395125170c6d1133da3ea5cd2c"
     },
     "tests/next-calm.test.ts": {
       "previous": "29fd8b020fda4596ff2d88c271e9835bdaad0563abef4a3445cc4de99380fb82",

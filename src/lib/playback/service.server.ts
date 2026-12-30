@@ -230,10 +230,10 @@ async function managedPlaybackAccess(userId:string,workId:string,connectionId?:s
 }
 
 export async function startPlayback(userId: string,input: unknown,
-  share?: PlaybackShare, signal?:AbortSignal) {
+  share?: PlaybackShare, signal?:AbortSignal, atHome=false) {
   const started = performance.now();
   try {
-    return await requestPriority.run(0, () => preparePlayback(userId, input, share, signal));
+    return await requestPriority.run(0, () => preparePlayback(userId, input, share, signal, atHome));
   } catch (error) {
     const failure = classifyFailure(signal?.aborted ? signal.reason : error);
     const status = error instanceof AppError ? error.status : undefined;
@@ -303,7 +303,10 @@ async function preparePlayback(
   userId: string,
   input: unknown,
   share?: PlaybackShare,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  atHome = false,
+  /** Its part of the bandwidth leaves nothing to play, so it plays without one. */
+  whole = false
 ): Promise<PlaybackView & { defaultSubtitleIndex: number | null; subtitlePrompt: boolean }> {
   signal?.throwIfAborted();
   const started = performance.now();
@@ -320,7 +323,8 @@ async function preparePlayback(
   if(!item || !['movie','episode','track'].includes(item.kind))throw new Error('Choose a movie, episode or track to play.');
   requireEnabledCategory(config, music?'music':'screen');
   if(music && !config.experimentalMusic)throw new Error('Music is disabled by the administrator.');
-  const quality = data.quality;
+  const chosen = data.quality;
+  let quality = chosen;
   if ((quality || data.reconfigureSessionId) && (share || music || data.fallbackSessionId))
     throw new AppError(400, 'Playback quality is available for personal video playback.');
   if (quality?.mode === 'direct' && requiresQualityEncoding(quality))
@@ -342,7 +346,7 @@ async function preparePlayback(
     [fallback] = await getDb().select().from(playbackSessions).where(and(
       eq(playbackSessions.id, data.fallbackSessionId), eq(playbackSessions.userId, userId),
       eq(playbackSessions.mediaId, item.id), isNull(playbackSessions.shareId),
-      eq(playbackSessions.state, 'stopped'), gt(playbackSessions.expiresAt, new Date())
+      eq(playbackSessions.state, 'stopped'), isNull(playbackSessions.endedBy), gt(playbackSessions.expiresAt, new Date())
     ));
     if (!fallback?.durationSeconds) throw new AppError(409, 'The previous playback session cannot be resumed.');
   }
@@ -419,8 +423,14 @@ async function preparePlayback(
   const bitrateLimit = Math.min(household?.profile ?? Infinity, config.managedBitrate ?? Infinity, personalBitrate,
     data.browser.maxBitrate ?? Infinity, previous?.bitrateCeiling ?? Infinity);
   if (quality?.maxBitrate && quality.maxBitrate > bitrateLimit) throw new AppError(403, 'This bitrate exceeds your playback limit.');
-  const maximum = Math.min(bitrateLimit, quality?.maxBitrate ?? Infinity, share?.maxBitrate ?? Infinity,
-    share?.vrchatCodec ? vrchatMaximumBitrate : Infinity, fallback?.maxBitrate ?? Infinity);
+  const ownLimit = Math.min(bitrateLimit, quality?.maxBitrate ?? Infinity);
+  const known = Math.max(0, ...rows.map(row => row.availability.bitrate ?? 0)) || 20_000_000;
+  // What an automation leaves for this stream, when one shares the bandwidth. It isn't a limit of theirs, so what they chose stays chosen.
+  const part = music || share || whole ? undefined : await (await import('#lib/server/automations/bandwidth.server.js'))
+    .partFor({ person: userId, title: item.id, wants: Math.min(known, ownLimit), home: atHome, on: !!replaced });
+  if (part !== undefined && part < known && quality?.mode === 'direct' && config.allowTranscoding) quality = { ...quality, mode: undefined };
+  const maximum = Math.min(ownLimit, share?.maxBitrate ?? Infinity,
+    share?.vrchatCodec ? vrchatMaximumBitrate : Infinity, fallback?.maxBitrate ?? Infinity, part ?? Infinity);
   if(share&&maximum<minimumSharedBitrate)throw new Error('Shared playback requires a bitrate limit of at least 0.5 Mbps.');
   const providerDeviceId = share ? crypto.randomUUID() : userId;
   const playbackPolicy = {
@@ -537,6 +547,8 @@ async function preparePlayback(
   candidates.sort((a, b) => Number(b.originalAudio) - Number(a.originalAudio) || comparePlaybackPlans(a.plan, b.plan));
   const best = candidates[0];
   if (!best && providerBusy) throw providerBusy;
+  // What can't be made smaller plays as it is, rather than not at all.
+  if (!best && part !== undefined && !providerInterrupted) return preparePlayback(userId, input, share, signal, atHome, true);
   if (!best) {
     if (providerInterrupted) throw new AppError(503, 'Coast could not check the connected playback sources. Try again shortly.');
     const fallbackMessage = fallback ? 'No other playable copy matches this version.' : data.expectedDuration !== undefined
@@ -755,6 +767,9 @@ async function preparePlayback(
       providerSessionId: best.playSessionId ?? (share ? new URL(streamPath,'http://resource.invalid').searchParams.get('PlaySessionId') : undefined),
       providerDeviceId,
       maxBitrate:maximum,
+      wantedBitrate:music||share||whole?null:Math.trunc(Math.min(source.bitrate||known,ownLimit,2_000_000_000)),
+      sharedBitrate:part??null,
+      atHome,
       bitrateCeiling:previous ? bitrateLimit : Math.min(household?.profile??Infinity,config.managedBitrate??Infinity,personalBitrate,data.browser.maxBitrate??Infinity,share?.vrchatCodec?vrchatMaximumBitrate:Infinity),
       delivery: best.plan.useHls ? 'hls' : 'direct',
       streamPath,
@@ -806,7 +821,7 @@ async function preparePlayback(
     defaultSubtitleIndex,
     subtitlePrompt: !fallback && !previous && preferences.subtitlePrompt === true,
     quality: !share && mediaType === 'video' ? {
-      selection: quality ?? {}, mode: best.plan.mode, bitrate: source.bitrate ?? best.row.availability.bitrate ?? undefined,
+      selection: chosen ?? {}, mode: best.plan.mode, bitrate: source.bitrate ?? best.row.availability.bitrate ?? undefined,
       height: source.streams.find(stream => stream.type === 'Video')?.height ?? best.row.availability.height ?? undefined,
       bitrateLimit, allowTranscode: config.allowTranscoding && source.transcoding && (data.browser.nativeHls || data.browser.hlsJs),
       videoCodecs: data.browser.videoCodecs.filter(codec => codec === 'h264' || codec === 'hevc'),
@@ -830,7 +845,7 @@ export async function progressPlayback(userId: string, sessionId: string, input:
   v.parse(uuid, sessionId);
   // Fetch optional evidence before taking feature/account/report locks. Recheck its identity below.
   const markers=data.event==='start'?undefined:await trustedPlaybackMarkers(userId,sessionId,{finished:true,waitMs:markerReportMs}).catch(()=>undefined);
-  let began: string | undefined;
+  let began: string | undefined, playing: typeof playbackSessions.$inferSelect | undefined;
   const result = await getDb().transaction(async (tx) => {
     await lockFeaturePolicyInTransaction(tx,userId);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
@@ -845,11 +860,35 @@ export async function progressPlayback(userId: string, sessionId: string, input:
         )
       );
     if (!session || session.shareId) throw new Error('This playback session has expired.');
+    playing = session;
     return applyPlaybackReport(tx, session, {data, markers, onbegan: () => { began = session.mediaId; }});
   });
   // Friends at the same episode hear of it. Nothing of playing waits for that, or fails with it.
   if (began) void noteNear(userId, began).catch(cause => logDiagnostic('warn', 'job.failed', {stage:'friend-near',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)}));
-  return result;
+  if (playing?.endedBy) return {...result, ended: true};
+  if (!playing || playing.mediaType === 'audio' || (data.event !== 'progress' && data.event !== 'pause')) return result;
+  // Its part of the bandwidth changed since it started. When to follow is for the automation to say, and how is for the player.
+  const {wantedBitrate: wants, sharedBitrate: gets, maxBitrate: has, mediaId: title} = playing;
+  const change = await (await import('#lib/server/automations/bandwidth.server.js')).changes({wants, gets, has, person: userId, title}).catch(() => undefined);
+  return change ? {...result, change} : result;
+}
+
+/** Stops what someone watches, as if they had stopped it themselves, and says so to the player when it reports next. Says whether anything played. */
+export async function endPlayback(userId: string, {viewing, by}: {viewing?: string; by: string}) {
+  return getDb().transaction(async tx => {
+    await lockFeaturePolicyInTransaction(tx, userId);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
+    const live = await tx.select().from(playbackSessions).where(and(
+      eq(playbackSessions.userId, userId), isNull(playbackSessions.shareId), eq(playbackSessions.mediaType, 'video'),
+      ne(playbackSessions.state, 'stopped'), gt(playbackSessions.expiresAt, new Date()),
+      viewing ? sql`coalesce(${playbackSessions.viewingId},${playbackSessions.id})=${viewing}::uuid` : undefined,
+    ));
+    for (const session of live) {
+      await applyPlaybackReport(tx, session, 'superseded');
+      await tx.update(playbackSessions).set({state: 'stopped', endedBy: by, updatedAt: new Date()}).where(eq(playbackSessions.id, session.id));
+    }
+    return live.length > 0;
+  });
 }
 
 // Both callers hold the feature and user locks. Supersession uses only

@@ -426,7 +426,7 @@ export const handler: RequestHandler = async (event) => {
       return Response.json(await resetMusicPosition(uid,uuid(path[1])));
     }
 
-    const context = { path, method, url, user, uid, subjectId, body, request, locals };
+    const context = { path, method, url, user, uid, subjectId, body, request, locals, home: async () => { const { atHome } = await import('#lib/server/automations/bandwidth.server.js'); try { return atHome(event.getClientAddress(), request.headers); } catch { return false; } } };
     for (const dispatch of [handleUpNext, handleGames, handleReading, handleAudiobooks, handleGamePlaythroughs, handleSession, handleProfile, handleContinue, handleRewatch, handleTracking, handleRatings, handleMedia, handleLists, handleProviders, handleRequests, handleReports, handleWelcome, handlePlayback, handleNotifications, handleConflicts, handleQueue, handleSettings, handleAdmin]) {
       const response = await dispatch(context);
       if (response) return response;
