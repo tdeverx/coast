@@ -38,7 +38,7 @@ export const stopped = async (db: Sql = getSql(), now = Date.now()) => (await sl
 /** Which jobs can't be taken right now, as a condition on one, or nothing when all can. */
 export async function heldSql(action: string, db: Sql = getSql(), now = Date.now()): Promise<string | undefined> {
   const all = await slowed(db, now), resting = at !== undefined || rests > now, held: string[] = [];
-  if (all && (all.to === 'a-stop' || resting)) held.push(`(${action}.kind in ${kindsSql} and ${action}.payload->>'_jobPurpose' = 'scheduled')`);
+  if (all && (all.to === 'a-stop' || resting)) held.push(`(${action}.kind in ${kindsSql} and coalesce(${action}.payload->>'_jobPurpose', '') = 'scheduled')`);
   if (resting) held.push(`coalesce(${action}.payload->>'_pace', '') in (${await busy(db, now) ? `'slow-while-busy', ` : ''}'always-slow')`);
   return held.length ? `(${held.join(' or ')})` : undefined;
 }

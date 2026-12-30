@@ -14,12 +14,21 @@
     "Automations notice when someone stops watching, and Keep it for later asks again after its days.",
     "What is requested from search goes to Later like everywhere else, and a new key for an app can be copied.",
     "An automation can share the bandwidth among everyone who watches, and stop a stream.",
-    "The six dead ends and the small ones of the walk through Coast lead somewhere: tracking without requests, an empty For You, a new server, invites without Jellyfin, what everyone gets, and who can't play in a party."
+    "The six dead ends and the small ones of the walk through Coast lead somewhere: tracking without requests, an empty For You, a new server, invites without Jellyfin, what everyone gets, and who can't play in a party.",
+    "Automations can slow Coast's own tasks down, or stop them while people watch.",
+    "Coast can be installed as an app, and says so when it can't be reached.",
+    "Automations can start from, check and wait for what Coast already knows.",
+    "A device can say what is new while Coast is closed, once someone switches it on there.",
+    "Backstage gets Jobs, Titles without a match, What members miss and a Speed test, subtitles that never load and who watches a shared link can be ended there, members can ask for a higher quality, and a job held back by an automation says so."
   ],
   "files": {
+    "docs/README.md": {
+      "previous": "6b47b2941c6e594e64c8e872be777bcbf6bc7b029b29152649ba63db3785a6ad",
+      "current": "0347cb40944d7469948480d38db69d2e764d5d0944a00701de6410f67da0e7e0"
+    },
     "docs/behaviour.md": {
       "previous": "5d5be17497bc285072ed67877d4661b702a988e061eccd59d6d886e50735690c",
-      "current": "704d9e669cc81f2ec1a95cdeaa601e6c818341f8c95b9dbaf3bb66d9fbffe645"
+      "current": "75e53f33ae34a209a71b4a06bdfdfcd52d02b7fcf19fb1773d049f10dfb55243"
     },
     "docs/deployment.md": {
       "previous": "af95cbdcd64f825800dccad089a18701d4095fbfa0ac39f3f8d534d744fdf75c",
@@ -31,15 +40,27 @@
     },
     "docs/job-scheduling.md": {
       "previous": "6b8df5189952540487960e9f8ea7daa4edd929633d85a905deb0bda275c4a1fc",
-      "current": "ed71a5a63ae42d495ad59a183412499977e5e69cb1329a445dc8e96a69649a99"
+      "current": "21a6f72dab30f476752301e7109c419028a7f192e3baf6ae168762d8462f85f1"
+    },
+    "docs/providers.md": {
+      "previous": "f677729dec401a1dfd6b598158a5ac398fb0cbf464331feeaaf3706dbbf6e872",
+      "current": "a613e1fd6efc77bb3c70757ec7151918eda373a76487be0ee9256ca4b443dd12"
     },
     "drizzle/meta/_journal.json": {
       "previous": "f8c6148a0fa52533916b4c9d0e4827150bfaaf9bcc27f600b7a561cb460ff2f4",
-      "current": "1feacae0c2e1bc30a9ba2cdde84e2a70f1a2d8817dd493a587171091b093cca8"
+      "current": "a2f7f1ed87061da0c0a23e4596377a5e90e6b5450c05ea251c04e71be0982f55"
     },
     "package.json": {
       "previous": "eca8a4e4bd12ab430ad668d130a9c31319d34f550d5236f09c9c8ec261dfb88b",
-      "current": "88f83e1bfa556cbd337a006cf278db977fec3b336e8f4cecd8abc3e1765a6ad0"
+      "current": "62033da9734077b207f1eea312c93aeac1b012b62440c6e248fa0e16d8bd31d3"
+    },
+    "scripts/ui-inventory.ts": {
+      "previous": "4025d9719e59244f74544b90c55ec61d921a846f9c35da22a0cb8a323ba63b7e",
+      "current": "da642c34076d0b20b6a2e69b3acd2707147f7b6bc0db6af5bf3caf4829b60c26"
+    },
+    "src/hooks.server.ts": {
+      "previous": "cfac188bf165d42e3e159c3f85b1802d6a7cb3d55c9e7d90f8170241f2e48fa9",
+      "current": "b9b8adca27abac140dca35c488673f28fa2c5b98ee6e577007d18f0b0e17461d"
     },
     "src/lib/application/feature-transition.server.ts": {
       "previous": "b98c5b01a74e63662d412c2ba32d5278d54fe59000771febcab9a4d9c50fe8c8",
@@ -55,7 +76,7 @@
     },
     "src/lib/automations/hooked.ts": {
       "previous": "54272fc42217b3fb5ad37b0f2b324ada24b2f6110819c349facdc0a05c32361a",
-      "current": "cf19b5678c645d33347e95134683c5ad2497e5dec73d957595a755149908490c"
+      "current": "ef4a1ca87207fa90f7d8fe563736a15e617f2392776f2aea28cedf7b492be233"
     },
     "src/lib/automations/ready.ts": {
       "previous": "ced6e5f6b1694a90ef3fe89949ab9bb13eb939b97803ecb4680b2da913d005ae",
@@ -91,11 +112,15 @@
     },
     "src/lib/server/api/admin.server.ts": {
       "previous": "b30c9438bd2b55e7a34a6fdc4b9914ef7556158088ec3c76d08b5c07fbc563a8",
-      "current": "093011e72c64d1fc858fea5ed8cc6f9683fa68b6e78465d06b8354134b24c75a"
+      "current": "f7a1da5b4b8718cd6da2f3f3589ad1a27d3813dd627972dbfc51dba1785e45ef"
     },
     "src/lib/server/api/index.server.ts": {
       "previous": "2a4aacfec0f5f394fadf18271a86e685e6bd1fb1879834c49b2e906cc457ee90",
       "current": "2259c78cb25257e3a660f445ea6b3327df787df8d2c24cf79850086edbcb97ad"
+    },
+    "src/lib/server/api/notifications.server.ts": {
+      "previous": "d72e14ca29861b23fdd92574db4aaabf5acebe7a4fab460cf2604b7618f389a3",
+      "current": "a14db30810b465af6fd53b99b524536a733fa6d6bcf13ea0c26a7a249eff045c"
     },
     "src/lib/server/api/playback.server.ts": {
       "previous": "49698c205eca442b61b2cb17b8c0a30b0bde7e1d2bb57bdb08ddad8ec92fa0b2",
@@ -105,9 +130,13 @@
       "previous": "0fecb5462990cd2fed8db4aae4ec9171360db3bf076a29cce0581b2c8b3ddfe6",
       "current": "629a178d00a4542ce2c0dd186114dc7154f24073b2653f7963ed6e72642180a9"
     },
+    "src/lib/server/auth/index.ts": {
+      "previous": "b1a653cfe8829406bafeb767d100a81d930551f2cae87a1cdba20228d93c76c0",
+      "current": "b0a4bc55a28f7b8a11ac4b6ece3a4687bded9bba6caadc080c97e2aa718fcd84"
+    },
     "src/lib/server/auth/managed-library.server.ts": {
       "previous": "a94be65adfbe85fa2eab1624895acde9c92bd1a5edc5ca9abb1a0649a736d57b",
-      "current": "963d86ae118b39b0c909c5031b344f3ccc8992917d3feb82dce34cd696a4aac1"
+      "current": "104702646bc66322ee6ca0d2d6b7fb50d3743d9d8f613393df46dbbff798f7b2"
     },
     "src/lib/server/auth/onboarding.ts": {
       "previous": "cce39677639c24f9886beac0a48328405bd43e6777cc7baf0f14a6102450e2ff",
@@ -115,11 +144,11 @@
     },
     "src/lib/server/auth/people.server.ts": {
       "previous": "6b0bdf0ee39135c68713c60042ae564d9b140b4e9ce7cf2c0da3d864972774a2",
-      "current": "74375d613a048316033663a906c680dac30e0b300f5e5373a004de57e2e32652"
+      "current": "dc6c89cc14ef1a40dbfca654921e6ca534290daab5a324ad8d3fe0015c81409d"
     },
     "src/lib/server/automations/engine.server.ts": {
       "previous": "40effb3c313d75d241c86344cb9c40d68d35f844a468777925c4b2a0af33dde6",
-      "current": "3c2750361672791575a841db891fc966948cabf18a70b4a4a2c6e8ec37a83cc7"
+      "current": "3bdcc6d3b5a795dce5b8e527d7123b39d24ce71036f0f18f600859e1ace3a971"
     },
     "src/lib/server/automations/store.server.ts": {
       "previous": "22c6144438669b15ef7da4a18c71b5e31887157b020c3b9916d6f7a942819d29",
@@ -127,7 +156,7 @@
     },
     "src/lib/server/automations/tasks.server.ts": {
       "previous": "fea7b9c67a83382b9a44a91921665e830f4fa17eb650a8e64859f493480447a0",
-      "current": "1576fc8b2d55acfd62d00927b4aa08ef5f9c063872a61ee9b20521d82dcebc3e"
+      "current": "28c1de51d4ce29e7b969ba38fb9ff5e11da57b5c75c5652162c8cdb4c464c2a1"
     },
     "src/lib/server/config.ts": {
       "previous": "6286ed46e677d4a1a613997fddae99bd8d538e6b20891c6a1ba563cafb0598a3",
@@ -135,7 +164,11 @@
     },
     "src/lib/server/db/schema.ts": {
       "previous": "e794cf313f8cc94af5304356d583feefe8128193f3a32df098bef97d26330759",
-      "current": "dc2563a5071c5840e4838eea923fb2f24424dab6d48d7920e9fee47c8bbf6a13"
+      "current": "d89a92dbe18c010081c19d79225d36aaa7ccec513c6dd5fe4c1872ae106911df"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "8112dab1b64d90d02f5f555df7b1d8742b84167444879b6b711d7d2306606d57",
+      "current": "a429a4a44d84a1cf33155d2c139f4d59f79f976f926ae621ffa2772cc53ac864"
     },
     "src/lib/server/queries/media-actions.ts": {
       "previous": "89a4a08998f20af43543a62fa6536e1b60f7a84cc1bcc045d67df0b7210abb99",
@@ -145,9 +178,21 @@
       "previous": "0ecc26b60db456e7342ab9b3f01d3a9068920493b548b2bfb616ef47b9a28f53",
       "current": "70db5cf48e09a5b7b24d8f56007c1d3bc64bed96196579796febb3b242753fce"
     },
+    "src/lib/server/queue/index.ts": {
+      "previous": "06886065ad7c9bd2151c1869700c5ac61503450241dc7bf48f1d553b6fa3a7b0",
+      "current": "09c322a036c6d9acc34fa34618c2849e170d3617153fcbf9712e91a5200524fe"
+    },
+    "src/lib/server/startup.ts": {
+      "previous": "edbcc494762122f35377e5bdcbc97f776244789bec3a4bed442f6ba48d64ee00",
+      "current": "7cd225c9d7bb1ee47a0ddc9b8f470b9c127e38fe6da4d7ff857e2b7d1bc56474"
+    },
+    "src/lib/ui/queue.ts": {
+      "previous": "20e05def1642aa7b7468ec9cba01815d9dae201d498e243ed8257afeb6383567",
+      "current": "a380f3adb1449220339f51460a5d5b2a9d7679a18e478be92b2fb28ddd42a17c"
+    },
     "src/next/Shell.svelte": {
       "previous": "862fb1a53512dfe5ad2afb128133994b8fdd0fd44a6eef82ff0b4ddf8f25075d",
-      "current": "61404316c879ae5e9b0dc580beb81ae19e69dd95010ae2f9c810150905d906f3"
+      "current": "118b7acdefd140d105776525b3dbe7ef2f2a35fcc9514e57e6e6ef9864b2183c"
     },
     "src/next/automations/Settings.svelte": {
       "previous": "80843aeb07d6bab874d1ffa5e170e10a8a0c289c4393bc661e5ccad8feaee196",
@@ -189,6 +234,10 @@
       "previous": "7278e63cf83b6ca060e2beaaeb5b4f787f273d7d11008091c9a7f33dce2646cc",
       "current": "c76d6bab09ab60fbd46b98e59dd664cb2b665e2670329ccb1995ad9efac5a441"
     },
+    "src/next/notes/kinds.ts": {
+      "previous": "3bf4c3015a2f53ac128897aec6f105c31cb1eae22aa8a90ac4a17a7eddf1b558",
+      "current": "74fc12a98de710c9100f353688a44b8f1b2661f5e9db347e374c9893b84b8ab9"
+    },
     "src/next/page/Sheet.svelte": {
       "previous": "c4eb30360917bfd3de8cb9ce8df0d922299a0a1de283920d6ade178492af7f01",
       "current": "829af1a2af0bab9f8e77493d7faa2d972f3b3e6c1499ae766480ab0bd5a82a38"
@@ -223,19 +272,19 @@
     },
     "src/next/settings/backstage/Now.svelte": {
       "previous": "8d7d00b42ff711b24e4486e155f1f51e1719a15af2703b1e82a781a35dbce204",
-      "current": "3421a1948f865ec7909b05d153fc1900285c2406749ba46e4944a735891daa7a"
+      "current": "719476dccb784e46f88d3dfd17bfdf8276e40ae892cc30dfe59cc5d9ecd3b439"
     },
     "src/next/settings/backstage/Quick.svelte": {
       "previous": "e3d832daac8f77c05a3559c7f300eb37c0a8c2516938e78f61ed5192b2612cf0",
-      "current": "7b9b3e0e979946cdcf9acbfc67d2844aab52575a0ce8a70c6a253fa76dc0c953"
+      "current": "1072da40fd67e3f03b8497a2e7ab64886d22f74a5808a4cde22d31d09223ace2"
     },
     "src/next/settings/backstage/Watches.svelte": {
       "previous": "d8f239326eee0c5feca8a9130fca02ffd2522fd4931a90e63cb8b2302fa1f948",
-      "current": "c4a498f694718329bcbd866e32629eefc0d20dca01dde66856868692ef83ab35"
+      "current": "6f7e169f6f573baf87ecafad2afc555d2865b88e52071359958073d9ad3875b0"
     },
     "src/next/settings/yours.ts": {
       "previous": "85fdfbdb58a7edbead4d76416da0cf4c8c858d6c0b783b503988a1e185f64a62",
-      "current": "f770ab6032092371c9730307ac1807dc6bfff8aff86ce4ff066ef775fc266d90"
+      "current": "3042f4310b52b9f500f47e585ee3f3c15d8a75b457ba9c993020c0fe46ade008"
     },
     "src/next/taste/Grid.svelte": {
       "previous": "5f378971eeffbb560d7bd6f763c822da1fc7db8c2e53b2963e74e3e9c59afa59",
@@ -255,11 +304,11 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "1ee26189d62ef69fd224ea71e88923673fbf5916f957ea3fabf5a1ba84a2418d",
-      "current": "4a83d997b97f3c3ed8c2ca97ccb44e4f49139bce07daf69bc93b39387d8c1fac"
+      "current": "69a6daa68300062c82fb8b2d00fa8711a170f8dc65a4036cd36d2fc7f358e8cd"
     },
     "src/routes/+layout.server.ts": {
       "previous": "66fde1035eebfce8f7d2ed9168eb1c96af93de0412edd0fe11fcc7ec00f1f439",
-      "current": "5832eeabba06f73fbe831b658d2ca8c1159eaffad4e2ab640c3435f0d9eef162"
+      "current": "8647864adb3c2c6242efe2d47fcaea0d33fd6d8c59c43d67d37e5d2025204643"
     },
     "tests/jellyfin-bootstrap-db.test.ts": {
       "previous": "a8a15c88db72d198242472e1e4e35fb6da38c3835e0b409dfe0d3c7fc8408d6f",
@@ -288,6 +337,10 @@
     "tests/tmdb-artwork-scope-db.test.ts": {
       "previous": "",
       "current": "2d549be2fd42989468ecb1e1e2d444873e38498f7a6cf82b9a1ca690de9728a0"
+    },
+    "vite.config.ts": {
+      "previous": "2ab77199cff92411d2e0ad99e333d614f5e5b16de47cff918fd98a519d823e1a",
+      "current": "fc8f926bcee206c1be593909443093bce33023be0b989b0271827989264fe2d3"
     }
   }
 }

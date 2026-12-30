@@ -6,10 +6,12 @@ import { askedBefore, flat, type Step } from './steps';
 
 export const hooked: ReadonlySet<string> = new Set([
   'request', 'time', 'every', 'scan', 'nightly', 'person', 'weekly', 'quiet', 'audience', 'access', 'fails', 'member', 'mail-due', 'news-due', 'access-ends',
+  'playable', 'arrived', 'airs', 'watched', 'finished', 'dropped', 'rated', 'busy', 'calm', 'answered', 'ready', 'stuck', 'joined', 'device', 'signed-out', 'friend', 'tip',
   'quota', 'started', 'habit', 'lately', 'standing', 'title', 'hours', 'streams',
-  'wait', 'until-watched', 'until-quota', 'until-quiet', 'until',
-  'keep', 'admin', 'still',
-  'approve', 'decline', 'note', 'set', 'more-quota', 'less-quota', 'bitrate', 'job', 'round-up', 'save', 'share', 'stop', 'slow',
+  'bandwidth', 'day', 'genre', 'year', 'score', 'age', 'there', 'seen', 'seasons', 'waiting', 'away', 'friends', 'group', 'may',
+  'wait', 'until-watched', 'until-quota', 'until-quiet', 'until', 'until-day', 'until-there', 'until-done', 'until-back',
+  'keep', 'admin', 'still', 'question',
+  'approve', 'decline', 'note', 'set', 'more-quota', 'less-quota', 'bitrate', 'job', 'round-up', 'save', 'share', 'stop', 'slow', 'extend', 'sign-out', 'mark', 'again',
 ]);
 const has = (now: unknown, ...some: string[]) => (Array.isArray(now) ? now.some((one) => some.includes(one)) : some.includes(`${now}`));
 /** Only things Coast doesn't notice. */

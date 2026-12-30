@@ -12,7 +12,7 @@ export const CLAIM = '/home-profiles/claim', CLAIM_DOOR = `/next${CLAIM}`;
 /** The server answers this from the cookies alone, before it reads anything. `?door` asks about the way in. */
 export const INTERFACE_PROBE = '/api/v1/interface';
 /** Shared links, the way back and what an account opens from both have one form for everyone. */
-const shared = /^\/(?:api|_app|login|logout|register|setup|invite|share|home-profiles|onboarding|connections|classic|ui-preview|next)(?:\/|$)/;
+const shared = /^\/(?:api|_app|login|logout|register|setup|invite|share|home-profiles|onboarding|connections|classic|ui-preview|offline|next)(?:\/|$)/;
 /** The ways in that both interfaces have. */
 const arrivals = /^\/(?:login|register|setup|invite|onboarding|home-profiles\/claim)$/;
 

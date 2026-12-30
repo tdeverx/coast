@@ -44,6 +44,9 @@ run('a stop leaves scheduled tasks on the queue, and lets go what someone starte
   expect(await claimNextAction()).toBeNull();
   const byHand = await queue('tmdb.refresh', 'manual');
   expect((await claimNextAction())?.id).toBe(byHand);
+  // A job from before jobs said what they are for isn't known to be scheduled, so it goes on too.
+  await sql`update outbox_actions set payload = payload - '_jobPurpose' where id = ${byHand}`; await sql`update outbox_actions set state = 'pending', locked_at = null where id = ${byHand}`;
+  expect((await claimNextAction())?.id).toBe(byHand);
   const gate = (await taskGate(sql))!;
   expect(['jellyfin.library', 'round.worlds', 'jellyfin.live', 'jellyfin.updates', 'round.letters', 'round.hooks'].map((kind) => gate(kind, undefined, Date.now()))).toEqual([true, true, false, false, false, false]);
   await sql`delete from system_settings where key = 'automation-pace'`; forgetPace();

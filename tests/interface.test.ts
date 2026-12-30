@@ -10,7 +10,7 @@ test('pages keep their address and move under the new shell', () => {
 });
 
 test('signing in, setup, invitations, shared links, the API and the way back stay shared', () => {
-  for (const path of ['/api/v1/health', '/login', '/logout', '/register', '/setup', '/invite', '/share/abc', '/home-profiles', '/home-profiles/claim', '/onboarding', '/connections/trakt/callback', '/classic', '/ui-preview/demo', '/_app/version.json'])
+  for (const path of ['/api/v1/health', '/login', '/logout', '/register', '/setup', '/invite', '/share/abc', '/home-profiles', '/home-profiles/claim', '/onboarding', '/connections/trakt/callback', '/classic', '/ui-preview/demo', '/offline', '/_app/version.json'])
     expect(nextPath(path)).toBeUndefined();
   // A direct address into the new shell is never mapped a second time.
   expect(nextPath('/next')).toBeUndefined();

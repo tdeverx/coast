@@ -9,13 +9,15 @@ import {incomingFriendRequests} from '#lib/social/service.server.js';
 import { contentRevision } from '#lib/server/content-revision.server.js';
 import { asksAnywhere } from '#lib/providers/seerr/connection.server.js';
 import { activeShareExpiry } from '#lib/sharing/links.server.js';
+import { looking } from '#lib/server/push/index.server.js';
 export const load = (async ({ locals, depends,params,url }) => {
   depends('coast:session', 'coast:notifications', 'coast:social', 'coast:tracking', 'coast:planning', 'coast:sharing', 'coast:home-profiles');
   const profilePicker=locals.home?.choosing===true;
   // Setup owns its sign-out form. Keep the signed-in shell and its API clients
   // inactive until the installation can accept ordinary authenticated requests.
   const user=profilePicker || locals.needsTmdb ? null : locals.user;
-  const [config,analyticsPeriod]=await Promise.all([getFeatureConfig(user?.id??null),activeAnalyticsPeriod()]);
+  // This page says what is new from here on, so nobody is woken for it.
+  const [config,analyticsPeriod]=await Promise.all([getFeatureConfig(user?.id??null),activeAnalyticsPeriod(),user&&looking(user.id)]);
   // Share only preference defaults and grant visibility with the signed-in UI.
   // getFeatureConfig already read this request's raw installation policies.
   const settingsPolicy: SettingsPreferencePolicy | undefined = user ? {

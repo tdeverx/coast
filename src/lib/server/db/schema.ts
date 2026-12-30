@@ -2523,3 +2523,32 @@ export const worldTitles = pgTable('universe_titles', {
   listing: jsonb('listing').$type<{ title: string; originalTitle?: string; overview?: string; posterPath?: string; releaseDate?: string }>().notNull(),
   fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [index('universe_titles_tmdb_idx').on(t.tmdbId, t.mediaKind)]);
+
+/**
+ * A browser someone asked to be told in while Coast is closed. It belongs to the sign-in it was asked in, and goes with that. One browser can be here
+ * for more than one profile of a home, and each only hears while they are the one it is open for.
+ */
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  sessionId: uuid('session_id').notNull().references(() => sessions.id, { onDelete: 'cascade' }),
+  /** Where it is told, only to know it again. */
+  endpointHash: text('endpoint_hash').notNull(),
+  /** That address and the keys only this browser can read with, encrypted. */
+  target: text('target').notNull(),
+  /** When a page of theirs last asked what is new, on any device. All up to then was said there. */
+  lookedAt: timestamp('looked_at', { withTimezone: true }).notNull().defaultNow(),
+  failures: integer('failures').notNull().default(0),
+  waitsUntil: timestamp('waits_until', { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex('push_subscriptions_endpoint_user_unique').on(t.endpointHash, t.userId), index('push_subscriptions_user_idx').on(t.userId), index('push_subscriptions_session_idx').on(t.sessionId)]);
+
+/**
+ * What a browser was told of already, or what was not worth it: a notice, or a friendship someone asked for. `saidAt` is when that came, so the same
+ * trouble that comes back is told again. The rows stay for as long as something can still be told.
+ */
+export const pushSends = pgTable('push_sends', {
+  subscriptionId: uuid('subscription_id').notNull().references(() => pushSubscriptions.id, { onDelete: 'cascade' }),
+  about: uuid('about').notNull(),
+  saidAt: timestamp('said_at', { withTimezone: true }).notNull(),
+}, (t) => [primaryKey({ columns: [t.subscriptionId, t.about, t.saidAt] })]);

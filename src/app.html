@@ -3,8 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <link rel="icon" href="%sveltekit.assets%/coast-mark.png" type="image/png" />
+    <link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="%sveltekit.assets%/app/icon-apple.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
+    <meta name="apple-mobile-web-app-title" content="Coast" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <script>addEventListener('beforeinstallprompt', event => { event.preventDefault(); window.coastInstall = event; });</script>
     %sveltekit.head%
   </head>
   <body data-sveltekit-preload-data="tap">

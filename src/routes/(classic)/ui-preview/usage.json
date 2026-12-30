@@ -262,6 +262,7 @@
     "src/next/makers/PersonSide.svelte": 1,
     "src/next/makers/Rest.svelte": 1,
     "src/next/NotYet.svelte": 6,
+    "src/next/Offline.svelte": 1,
     "src/next/page/About.svelte": 1,
     "src/next/page/Row.svelte": 2,
     "src/next/page/Sheet.svelte": 17,
@@ -359,11 +360,13 @@
     "src/next/settings/yours/About.svelte": 1,
     "src/next/settings/yours/Apps.svelte": 1,
     "src/next/settings/yours/AskHome.svelte": 1,
+    "src/next/settings/yours/Closed.svelte": 1,
     "src/next/settings/yours/Code.svelte": 3,
     "src/next/settings/yours/Credits.svelte": 1,
     "src/next/settings/yours/Devices.svelte": 1,
     "src/next/settings/yours/Elsewhere.svelte": 1,
     "src/next/settings/yours/Home.svelte": 1,
+    "src/next/settings/yours/Install.svelte": 2,
     "src/next/settings/yours/Invitation.svelte": 1,
     "src/next/settings/yours/Invited.svelte": 1,
     "src/next/settings/yours/Links.svelte": 1,
@@ -416,6 +419,7 @@
     "src/next/world/Titled.svelte": 4,
     "src/next/world/WorldPage.svelte": 1,
     "src/next/Zone.svelte": 2,
+    "src/routes/(away)/offline/+page.svelte": 1,
     "src/routes/(classic)/[...missing=page]/+page.svelte": 1,
     "src/routes/(classic)/+error.svelte": 1,
     "src/routes/(classic)/+layout.svelte": 1,
@@ -869,7 +873,7 @@
     "--white": 58
   },
   "materials": {
-    "clear": 53,
+    "clear": 54,
     "glassDark": 4
   },
   "charts": {
