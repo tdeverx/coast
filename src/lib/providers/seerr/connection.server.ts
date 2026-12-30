@@ -159,3 +159,17 @@ export async function getSeerr(userId: string, instanceId: string,expected?:{con
     } : undefined,
   };
 }
+
+/** Someone's own account in Seerr. It comes with their Jellyfin account, so whoever never asked for anything gets it here, the first time they need it. */
+export async function ownSeerr(userId:string,instanceId:string,resolve=getSeerr):Promise<typeof providerConnections.$inferSelect|undefined> {
+  const [known]=await getDb().select().from(providerConnections).where(and(eq(providerConnections.userId,userId),
+    eq(providerConnections.instanceId,instanceId),eq(providerConnections.status,'connected')));
+  if(known)return known;
+  const [linked]=await getDb().select({id:providerConnections.id}).from(providerConnections)
+    .innerJoin(providerInstances,and(eq(providerInstances.linkedMediaInstanceId,providerConnections.instanceId),eq(providerInstances.id,instanceId),eq(providerInstances.enabled,true)))
+    .where(and(eq(providerConnections.userId,userId),eq(providerConnections.status,'connected')));
+  if(!linked)return undefined;
+  const {connection}=await resolve(userId,instanceId);
+  // With what it may do, which is written after it is made.
+  return (await getDb().select().from(providerConnections).where(eq(providerConnections.id,connection.id)))[0];
+}

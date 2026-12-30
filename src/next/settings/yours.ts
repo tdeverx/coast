@@ -8,7 +8,7 @@ import { choices, languages, number, one, onOff, several, slider, type Choice, t
 
 const own = true, near = true;
 const icons = { screen: 'film', game: 'gamepad', music: 'headphones', book: 'book', comic: 'layers' } as const;
-const media = choices({ screen: 'Movies & shows', music: 'Music', game: 'Games', book: 'Books', comic: 'Comics' });
+const media = choices({ screen: 'Movies and shows', music: 'Music', game: 'Games', book: 'Books', comic: 'Comics' });
 const who = choices({ public: 'Everyone', friends: 'Friends', private: 'Only you' });
 const sections = { details: ['About you', 'user'], collection: ['Collection', 'collection'], activity: ['Activity', 'history'], progress: ['Progress', 'play'], favourites: ['Pinned', 'pin'], ratings: ['Ratings', 'star'], presence: ['What you’re doing', 'broadcast'], reactions: ['Reactions', 'smile'], insights: ['Stats', 'sparkle'] } as const;
 
@@ -31,6 +31,7 @@ export const deeperOf = (group: string) => Object.keys(deeper).find((id) => grou
 export const yours: Tab[] = [
   { id: 'profile', label: 'Profile', icon: 'user', groups: [
     { id: 'watching', name: 'Who’s watching', settings: [
+      onOff('homes', 'Home profiles', 'home', false, { keeps: 'features.homeProfiles', line: 'For whoever watches with you', own, also: 'household family kids child' }),
       onOff('skip-picker', 'Skip the profile picker', 'friends', true, { keeps: 'skipSingleProfilePicker', line: 'While you’re the only one', own, also: 'home profiles start who is watching' }),
     ] },
   ] },

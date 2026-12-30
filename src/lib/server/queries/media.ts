@@ -203,6 +203,9 @@ export async function screenWorkSummaries(userId: string, ids: string[], viewerI
   });
 }
 
+/** The address of a picture that lies on somebody's own server. */
+const serverPicture = /^\/api\/v1\/artwork\/[0-9a-f]{8}-[0-9a-f-]{27}\//;
+
 export async function mediaViews(
   userId: string,
   rawOptions: {
@@ -385,6 +388,8 @@ export async function mediaViews(
     db
       .select({
         mediaId: s.providerItems.mediaId,
+        instanceId: s.providerItems.instanceId,
+        externalId: s.providerItems.externalId,
         artwork: sql<ArtworkImages | null>`${s.providerItems.snapshot}->'artwork'`,
         ...(options.editionName===undefined?{}:{snapshot:s.providerItems.snapshot,edition:s.availability.edition,durationSeconds:s.availability.durationSeconds,updatedAt:s.providerItems.lastSeenAt}),
       })
@@ -441,6 +446,14 @@ export async function mediaViews(
         ...artworkById.get(row.mediaId),
       });
   }
+  // A server's own pictures only open for whoever has the title there. Everyone else gets the catalogue's.
+  const ownPictures = groupBy(artworkRows, (row) => row.mediaId);
+  const opens = (id: string, url: string | null | undefined) => !url || !serverPicture.test(url) ||
+    (ownPictures.get(id) ?? []).some((row) => url.startsWith(`/api/v1/artwork/${row.instanceId}/${encodeURIComponent(row.externalId)}/`));
+  const readable = <T extends { posterPath?: string | null; backdropPath?: string | null }>(id: string, from: T): T =>
+    opens(id, from.posterPath) && opens(id, from.backdropPath) ? from : { ...from,
+      posterPath: opens(id, from.posterPath) ? from.posterPath : null,
+      backdropPath: opens(id, from.backdropPath) ? from.backdropPath : null };
   const artworkPreference = sourcePreference(config.metadataSource,'artwork');
   const metadataById = new Map(artworkMedia.map((row) => [row.id, resolveArtworkMetadata(row)]));
   function resolveArtworkMetadata(row: typeof s.media.$inferSelect) {
@@ -449,17 +462,18 @@ export async function mediaViews(
     const snapshots = edition?[
         {...editionSnapshot(edition.snapshot??{},edition.durationSeconds),provider:'jellyfin',updatedAt:edition.updatedAt!,region:settings.region},
         ...(snapshotById.get(row.id)??[]).filter(snapshot=>snapshot.provider!=='jellyfin'),
-      ]:snapshotById.get(row.id) ?? [];
+      ]:(snapshotById.get(row.id) ?? []).map(snapshot => readable(row.id, snapshot));
+    const override = overrideById.get(row.id), preference = preferenceById.get(row.id);
     const art = artworkById.get(row.id);
     const artworkSnapshot = {provider:'jellyfin',updatedAt:edition?.updatedAt ?? row.updatedAt,
       posterPath:art?.primary,backdropPath:art?.backdrop};
     return resolveMetadata({
-      fallback:row,
+      fallback: readable(row.id, row),
       snapshots: Array.isArray(artworkPreference) && (art?.primary || art?.backdrop)
         ? [...snapshots,artworkSnapshot] : snapshots,
-      override: overrideById.get(row.id),
+      override: override && readable(row.id, override),
       locks: lockById.get(row.id)?.map((lock) => lock.field),
-      user: preferenceById.get(row.id),
+      user: preference && readable(row.id, preference),
       policy: config.metadataSource,
       preferOriginalTitle: settings.originalTitles,
       region: settings.region,
@@ -478,7 +492,7 @@ export async function mediaViews(
       }
     }
     const local = artworkById.get(id);
-    const shared=overrides.find(row=>row.mediaId===id)?.artwork;
+    const shared=Object.fromEntries(Object.entries(overrideById.get(id)?.artwork ?? {}).filter(([,url]) => opens(id, url)));
     const images = artworkPreference === 'tmdb-only' ? tmdbImages
       : artworkProviderOrder.indexOf('tmdb') < artworkProviderOrder.indexOf('jellyfin') ? { ...local, ...tmdbImages }
       : { ...tmdbImages, ...local };
