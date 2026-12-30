@@ -55,7 +55,7 @@ test('jobs that can’t be changed are not asked for again and again', async () 
 test('what a member misses, and what became of asking', () => {
   const miss = (more: object) => sayOf({ reason: 'planned', availability: 'unavailable', requests: [], title: 'Night Ferry', neededTitle: 'Night Ferry', ...more } as Parameters<typeof sayOf>[0]);
   expect(miss({})).toBe('In their Later, not asked for');
-  expect(miss({ reason: 'next', title: 'Tidewater', neededTitle: 'Part 3', availability: 'unknown', requests: [{ id: 'r', state: 'approved' }] })).toBe('Tidewater, comes next for them, may be here after all, on its way');
+  expect(miss({ reason: 'next', title: 'Tidewater', neededTitle: 'Part 3', availability: 'unknown', requests: [{ id: 'r', state: 'approved' }] })).toBe('Tidewater, next for them, may be here after all, on its way');
 });
 test('a title without a match is named by where it stands', () => {
   expect(nameOf({ title: 'Part 4', showTitle: 'Tidewater', season: 1, episode: 4 })).toBe('Tidewater S01E04');
