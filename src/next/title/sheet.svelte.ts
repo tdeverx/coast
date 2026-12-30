@@ -31,7 +31,7 @@ import { picturedTop } from './gallery';
 import { gallery } from './gallery.svelte';
 import { movieLine, reachedIn, setLine, showLine, wholeLine } from './lines';
 import { episodeNote, noteOf, screened, showOf, standsOn, type Detail } from './pages';
-import { afterOf, followingIn, lookNote, momentOf, placeAt, rowsOf, setsOf, type Row, type Scene } from './scenes';
+import { followingIn, lookNote, momentOf, placeAt, rowsOf, setsOf, type Row, type Scene } from './scenes';
 import { allOf, counted, reached } from './seasons';
 import { coast, type Source } from './source';
 
@@ -159,7 +159,7 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
   const halfwayIn = $derived(moment === 'halfway' ? item?.id : undefined);
   /** After a movie your stars stand at the top, so they are not further down as well. */
   const rates = $derived(hands.can.rate && !own.comes && moment !== 'seen');
-  const sets = $derived(item?.kind === 'movie' && !visits ? setsOf(item.id, detail?.collections) : []), set = $derived(sets[0]), after = $derived(moment === 'seen' && set && item ? afterOf(item.id, set.items) : []);
+  const sets = $derived(item?.kind === 'movie' && !visits ? setsOf(item.id, detail?.collections) : []), set = $derived(sets[0]);
   const videos = $derived(item ? clips.map(({ id, name, picture }) => ({ id, name, art: [`${picture}&size=card`, ...picturedAs(picturesOf(item, true), {})] })) : []);
   const pictures = gallery(hands, () => (wide ? item?.id : undefined), () => chosen, choose, { ask: roll, get clips() { return { all: videos, onpick: (which: string) => { measure(which); choose(which); }, onlook: measure }; } }), picture = $derived(pictures.of(chosen));
   const plain = $derived.by((): Featured | undefined => {
@@ -219,7 +219,6 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
       // Who is in an episode is its own, while what is said there is about the whole show, so its people come first.
       ...(episode ? [usual.cast, usual.friends] : []),
       ...talks.rows,
-      { key: 'after', name: 'What comes next', as: 'cards', large: true, cards: after.map((one) => ({ title: shownOf(one) })) },
       ...(item.kind === 'movie' ? rowsOf[moment ?? 'new'] : [...(episode ? [] : ['friends', 'cast']), 'media', 'about'] as Row[]).map((which) => usual[which]),
       ...(!wide || (episode && !series) ? [] : [under(hands, series ? 'show' : 'movie', (series?.item ?? item).id, series?.item ?? item)]),
     ];

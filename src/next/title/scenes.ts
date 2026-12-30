@@ -38,7 +38,5 @@ export const lookNote = (place: Place, at: number, scenes: Scene[]) => [`${spoke
 /** The collections it stands in: the smallest that has more than this one, so not a shelf with half the library on it. */
 export const setsOf = (id: string, collections: { id: string; title: string; items: MediaView[] }[] = []) =>
   collections.filter(({ items }) => items.length > 1 && items.some((one) => one.id === id)).sort((a, b) => a.items.length - b.items.length);
-/** What comes after it there. */
-export const afterOf = (id: string, items: MediaView[] = []) => items.slice(items.findIndex((one) => one.id === id) + 1);
 /** Which one follows it there, counted from 0. The last one is followed by nothing, so that is itself. */
 export const followingIn = (id: string, items: MediaView[]) => Math.min(items.length - 1, items.findIndex((one) => one.id === id) + 1);
