@@ -15,9 +15,15 @@
     "What is requested from search goes to Later like everywhere else, and a new key for an app can be copied.",
     "An automation can share the bandwidth among everyone who watches, and stop a stream.",
     "The six dead ends and the small ones of the walk through Coast lead somewhere: tracking without requests, an empty For You, a new server, invites without Jellyfin, what everyone gets, and who can't play in a party.",
-    "Automations can slow Coast's own tasks down, or stop them while people watch."
+    "Automations can slow Coast's own tasks down, or stop them while people watch.",
+    "Coast can be installed as an app, and says so when it can't be reached.",
+    "Automations can start from, check and wait for what Coast already knows."
   ],
   "files": {
+    "docs/README.md": {
+      "previous": "6b47b2941c6e594e64c8e872be777bcbf6bc7b029b29152649ba63db3785a6ad",
+      "current": "508393f6638e1382f1c09d17319f9403359ce4b028ce9c6ef74de90aff67b1dc"
+    },
     "docs/behaviour.md": {
       "previous": "5d5be17497bc285072ed67877d4661b702a988e061eccd59d6d886e50735690c",
       "current": "704d9e669cc81f2ec1a95cdeaa601e6c818341f8c95b9dbaf3bb66d9fbffe645"
@@ -32,7 +38,11 @@
     },
     "docs/job-scheduling.md": {
       "previous": "6b8df5189952540487960e9f8ea7daa4edd929633d85a905deb0bda275c4a1fc",
-      "current": "3adebace9281b16fff30b50bf5458123444e229d4719d62673da17d30401a4dc"
+      "current": "2eb5b1f11638c8cbcd748656073c17276e50141c4aef1f600d14a8061fe0229d"
+    },
+    "docs/providers.md": {
+      "previous": "f677729dec401a1dfd6b598158a5ac398fb0cbf464331feeaaf3706dbbf6e872",
+      "current": "a613e1fd6efc77bb3c70757ec7151918eda373a76487be0ee9256ca4b443dd12"
     },
     "drizzle/meta/_journal.json": {
       "previous": "f8c6148a0fa52533916b4c9d0e4827150bfaaf9bcc27f600b7a561cb460ff2f4",
@@ -40,7 +50,15 @@
     },
     "package.json": {
       "previous": "eca8a4e4bd12ab430ad668d130a9c31319d34f550d5236f09c9c8ec261dfb88b",
-      "current": "88f83e1bfa556cbd337a006cf278db977fec3b336e8f4cecd8abc3e1765a6ad0"
+      "current": "62033da9734077b207f1eea312c93aeac1b012b62440c6e248fa0e16d8bd31d3"
+    },
+    "scripts/ui-inventory.ts": {
+      "previous": "4025d9719e59244f74544b90c55ec61d921a846f9c35da22a0cb8a323ba63b7e",
+      "current": "da642c34076d0b20b6a2e69b3acd2707147f7b6bc0db6af5bf3caf4829b60c26"
+    },
+    "src/hooks.server.ts": {
+      "previous": "cfac188bf165d42e3e159c3f85b1802d6a7cb3d55c9e7d90f8170241f2e48fa9",
+      "current": "f6165cb711bdb04e88d716bc750ebc905490ae8c8939c54a9e8a4e3552bcee89"
     },
     "src/lib/application/feature-transition.server.ts": {
       "previous": "b98c5b01a74e63662d412c2ba32d5278d54fe59000771febcab9a4d9c50fe8c8",
@@ -56,7 +74,7 @@
     },
     "src/lib/automations/hooked.ts": {
       "previous": "54272fc42217b3fb5ad37b0f2b324ada24b2f6110819c349facdc0a05c32361a",
-      "current": "42dbdb5ead686868cfd1ce501e6690a0745233e10422cfaf556ff232b8b35844"
+      "current": "ef4a1ca87207fa90f7d8fe563736a15e617f2392776f2aea28cedf7b492be233"
     },
     "src/lib/automations/ready.ts": {
       "previous": "ced6e5f6b1694a90ef3fe89949ab9bb13eb939b97803ecb4680b2da913d005ae",
@@ -120,7 +138,7 @@
     },
     "src/lib/server/automations/engine.server.ts": {
       "previous": "40effb3c313d75d241c86344cb9c40d68d35f844a468777925c4b2a0af33dde6",
-      "current": "6c41e73019ced5acc093699b83f069320db6c704e512fff6e6bdfd6b1898c2c6"
+      "current": "3bdcc6d3b5a795dce5b8e527d7123b39d24ce71036f0f18f600859e1ace3a971"
     },
     "src/lib/server/automations/store.server.ts": {
       "previous": "22c6144438669b15ef7da4a18c71b5e31887157b020c3b9916d6f7a942819d29",
@@ -194,6 +212,10 @@
       "previous": "7278e63cf83b6ca060e2beaaeb5b4f787f273d7d11008091c9a7f33dce2646cc",
       "current": "c76d6bab09ab60fbd46b98e59dd664cb2b665e2670329ccb1995ad9efac5a441"
     },
+    "src/next/notes/kinds.ts": {
+      "previous": "3bf4c3015a2f53ac128897aec6f105c31cb1eae22aa8a90ac4a17a7eddf1b558",
+      "current": "2bdeb9d45377ef7ed8a1464e6c72b9531c4c3b91e9c701a2d353fa210edb8a6e"
+    },
     "src/next/page/Sheet.svelte": {
       "previous": "c4eb30360917bfd3de8cb9ce8df0d922299a0a1de283920d6ade178492af7f01",
       "current": "829af1a2af0bab9f8e77493d7faa2d972f3b3e6c1499ae766480ab0bd5a82a38"
@@ -260,7 +282,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "1ee26189d62ef69fd224ea71e88923673fbf5916f957ea3fabf5a1ba84a2418d",
-      "current": "4a83d997b97f3c3ed8c2ca97ccb44e4f49139bce07daf69bc93b39387d8c1fac"
+      "current": "50e97fba90a1f0f7b1ab03c36d34700131d53f082d2f466f320f727de65e2272"
     },
     "src/routes/+layout.server.ts": {
       "previous": "66fde1035eebfce8f7d2ed9168eb1c96af93de0412edd0fe11fcc7ec00f1f439",
@@ -293,6 +315,10 @@
     "tests/tmdb-artwork-scope-db.test.ts": {
       "previous": "",
       "current": "2d549be2fd42989468ecb1e1e2d444873e38498f7a6cf82b9a1ca690de9728a0"
+    },
+    "vite.config.ts": {
+      "previous": "2ab77199cff92411d2e0ad99e333d614f5e5b16de47cff918fd98a519d823e1a",
+      "current": "fc8f926bcee206c1be593909443093bce33023be0b989b0271827989264fe2d3"
     }
   }
 }
