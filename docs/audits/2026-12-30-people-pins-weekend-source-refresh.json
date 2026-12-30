@@ -1,0 +1,23 @@
+{
+  "epoch": "people-pins-weekend-2026-12-30",
+  "baseline": "636069009df2210fd2ccd9ec750222d13fd88999",
+  "blanketAcceptance": false,
+  "review": [
+    "Pinning a film last played 100 days ago returned it to the newsletter. Pinning an older watchlist entry also displaced newer choices. The weekend selection now uses accepted playback and watchlist dates with stable ties.",
+    "The newsletter test also failed on unchanged main on Wednesday because other tests could create newer arrivals. Isolate their dates from this issue without changing the subject or delivery checks. All 14 database tests in the file pass."
+  ],
+  "files": {
+    "src/lib/server/emails/news.server.ts": {
+      "previous": "249749c758b3edeb727680869996f68732cf7afc24f3fe919b3793a21aaa6163",
+      "current": "55e406ff07fa1a5145407de5ffdf64b824d7cd26204292e517c62a129f2c561c"
+    },
+    "tests/chosen-emails-db.test.ts": {
+      "previous": "f975c558c04be59be55bf48a9004fe4458abc3f7c646f2b760123a61daa218e2",
+      "current": "053b1ab631990077514ed11423d07b606c2f219ba3b12e4a65f3d57ba9cec7d7"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "f31b7ed87d31841d59b3fb51d11bc078d5a2ee68e93a7890de584abdc64acbd4",
+      "current": "d107622da9c42e47be4997e647aaa64c8f0e8e261347aca57f39764ffbebaca0"
+    }
+  }
+}

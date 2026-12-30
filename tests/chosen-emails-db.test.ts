@@ -4,6 +4,7 @@ import { eq, sql } from 'drizzle-orm';
 import { closeDb, getDb } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { getConfig } from '../src/lib/server/config';
+import { track } from '../src/lib/core/tracking/service.server';
 import { emailKinds, type EmailChoices } from '../src/lib/emails/model';
 import { emailRound, emailState } from '../src/lib/server/emails/round.server';
 import { updateUserSettings, type SessionUser } from '../src/lib/server/auth';
@@ -199,17 +200,33 @@ run('admins hear who waits once a day, and what is broken after an hour and once
 });
 run('the newsletter has everything in it, once, and none comes when nothing happened', async () => {
   await db().delete(s.trackingEvents); await choose(me!, { news: 'week' }, from(-30 * 1440));
+  // Earlier examples arrived relative to the wall clock. Keep them outside
+  // this issue, including when the test runs on a Wednesday or Thursday.
+  const old = from(-14 * 1440);
+  await db().update(s.providerItems).set({ arrivedAt: old }).where(eq(s.providerItems.instanceId, jellyfin!));
   // After the next Friday afternoon, in every zone `evening` can be.
   const friday = new Date(); friday.setUTCDate(friday.getUTCDate() + ((5 - friday.getUTCDay() + 7) % 7) + (friday.getUTCDay() === 5 ? 7 : 0)); friday.setUTCHours(30); const within = new Date(friday.getTime() - 3 * 86_400_000);
   const movie = await title('Hollow Tide', { arrived: within }), more = await title('Part 6', { kind: 'episode', number: 6, arrived: within });
   await db().insert(s.trackingEvents).values({ userId: me!, mediaId: movie, action: 'watch', occurredAt: within });
   await db().insert(s.ratings).values({ userId: ana!, mediaId: movie, value: 4.5, updatedAt: within });
   await db().insert(s.automations).values({ id: 'own-one', name: 'Unwatched', icon: 'eyeOff', steps: [{ id: 'keep-1', block: 'keep', set: { days: '14', last: '3', watched: 'keep-it' }, ways: [] }] });
+  const paused = await title('Last Autumn', { arrived: old });
+  await track(me!, { mediaId: paused, action: 'progress', positionSeconds: 1500, durationSeconds: 6000, occurredAt: from(-100 * 1440).toISOString() });
+  const kept = await title('Earlier Choice', { arrived: old });
+  for (const [i, mediaId] of [kept, await title('Newer Choice', { arrived: old }), await title('Latest Choice', { arrived: old })].entries()) {
+    await track(me!, { mediaId, action: 'watchlist', value: true, occurredAt: from((i - 5) * 1440).toISOString() });
+  }
+  for (const mediaId of [paused, kept]) await track(me!, { mediaId, action: 'favourite', value: true });
   const [low] = await db().select().from(s.media).where(eq(s.media.title, 'Low Sun'));
   await db().insert(s.automationRuns).values({ automationId: 'own-one', key: 'one', state: 'asking', atStep: 'keep-1', about: { person: me, title: low!.id, since: { 'keep-1': new Date().toISOString() } } });
   fresh();
   const [subject] = await round(friday); expect(subject).toStartWith('Your week on Coast: Hollow Tide');
   const { text, raw } = letters[0]!; for (const part of ['2 hours, 1 movie, 0 episodes', 'New this week', 'Leaving soon', 'Low Sun, Nobody has watched it', 'Keep it: https://watch.example/for-you?notifications=true', 'Your shows', 'Keepers, Part 6, S1 E6', 'Loved by friends', 'Hollow Tide, ana, 4.5 out of 5']) expect(text).toContain(part);
+  expect(text).not.toContain('Last Autumn');
+  expect(text).not.toContain('Earlier Choice');
+  expect(text).toContain('Latest Choice');
+  expect(text).toContain('Newer Choice');
+  expect(text.indexOf('Latest Choice')).toBeLessThan(text.indexOf('Newer Choice'));
   expect(text).not.toContain('Old one'); expect(raw).not.toContain('See all'); expect(more).toBeTruthy();
   expect(await round(friday)).toEqual([]);
   await db().delete(s.emailSends); await db().delete(s.automationRuns); await db().delete(s.providerItems); await db().delete(s.ratings); await db().delete(s.trackingEvents);

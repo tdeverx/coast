@@ -9,6 +9,7 @@ import { getFeatureConfig } from '../features';
 import { categoryEnabled } from '#lib/experimental.js';
 import { automation } from '../automations/store.server';
 import { mediaViewsForIds, permittedMediaSources } from '../queries/media';
+import { viewingRecency } from '../queries/viewing-recency';
 import type { Reader } from './kinds.server';
 import { artFor, type Art } from './art.server';
 import { date, dayAt, later, long, momentAt, month, time, weekday } from './times';
@@ -65,12 +66,17 @@ const lovedIn = (span: Span) => rows<{ id: string; by: string[]; stars: number }
   group by r.media_id order by count(*) desc,avg(r.value) desc,r.media_id limit ${LOVED}`);
 /** Something for a free evening: what they stopped in the middle, what a friend told them of, and what they kept. One of each before a second. */
 async function tonightFor(user: string, social: boolean) {
+  // A pin touches the shelf timestamp. Rank by actual viewing and saving dates.
+  const savedAt = sql`(select max(e.occurred_at) from tracking_events e where e.user_id=t.user_id and e.media_id=t.media_id
+    and e.applied and e.occurred_at_known and e.action='watchlist' and e.value is distinct from false)`;
   const [half, tips, kept] = await Promise.all([
-    rows<{ id: string; left: number }>(sql`select t.media_id as id,((t.duration_seconds-t.position_seconds)/60)::int as left from tracking_state t join media on media.id=t.media_id and media.kind='movie' and not media.catalogue_excluded where t.user_id=${user} and not t.watched and not t.dropped
-      and t.duration_seconds>0 and t.position_seconds between t.duration_seconds*0.1 and t.duration_seconds*0.9 and t.updated_at>now()-interval '90 days' and t.media_id in (select media_id from (${permittedMediaSources(user)}) p) order by t.updated_at desc limit 2`),
+    rows<{ id: string; left: number }>(sql`select t.media_id as id,((t.duration_seconds-t.position_seconds)/60)::int as left from tracking_state t join media on media.id=t.media_id and media.kind='movie' and not media.catalogue_excluded
+      cross join lateral (select ${viewingRecency(user, sql`t.media_id`)} as at offset 0) activity
+      where t.user_id=${user} and not t.watched and not t.dropped
+      and t.duration_seconds>0 and t.position_seconds between t.duration_seconds*0.1 and t.duration_seconds*0.9 and activity.at>now()-interval '90 days' and t.media_id in (select media_id from (${permittedMediaSources(user)}) p) order by activity.at desc,t.media_id limit 2`),
     social ? rows<{ id: string; from: string }>(sql`select t.work_id as id,u.username as from from social_recommendations t join users u on u.id=t.sender_id and not u.disabled where t.recipient_id=${user} and t.state='pending' and t.work_id in (select media_id from (${permittedMediaSources(user)}) p) order by t.created_at desc limit 2`) : [],
     rows<{ id: string }>(sql`select t.media_id as id from tracking_state t join media on media.id=t.media_id and media.kind in ('movie','show') and not media.catalogue_excluded where t.user_id=${user} and t.watchlist and not t.watched and not t.dropped and coalesce(t.position_seconds,0)=0
-      and t.media_id in (select media_id from (${permittedMediaSources(user)}) p) order by t.updated_at desc limit 2`)]);
+      and t.media_id in (select media_id from (${permittedMediaSources(user)}) p) order by ${savedAt} desc nulls last,t.media_id limit 2`)]);
   const ways = [half.map(({ id, left }) => ({ id, why: 'You didn’t finish it', left })), tips.map(({ id, from }) => ({ id, why: `${from} told you about it`, left: undefined })), kept.map(({ id }) => ({ id, why: 'You kept it for later', left: undefined }))];
   const all = [0, 1].flatMap((i) => ways.flatMap((way) => way[i] ?? []));
   return all.filter(({ id }, i) => all.findIndex((one) => one.id === id) === i).slice(0, TONIGHT);
