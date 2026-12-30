@@ -47,6 +47,7 @@
     <Cell icon="sliders" label="What everyone gets" value={people.gets && `${serverRights.filter(({ id }) => people.gets![id]).length} of ${serverRights.length} on`} opens onclick={() => onpath(['server'])} />
     {#each people.groups as group (group.id)}<Cell icon="sliders" label={group.name} value={many(people.inside(group.id).length)} opens onclick={() => onpath(['group', group.id])} />{/each}
     {#if people.may.change}<Cell icon="plus" label="New group" opens onclick={() => onpath(['group', 'new'])} />{/if}
+    <Cell icon="list" label="What changed" opens onclick={() => onpath(['changes'])} />
   </Cells>
   {@render children?.()}
 </Stack>

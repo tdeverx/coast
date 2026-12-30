@@ -3,8 +3,9 @@
 import * as v from 'valibot';
 import { blockOf, blocks, type Value } from '#lib/automations/blocks.js';
 import { cannot, runs } from '#lib/automations/hooked.js';
-import { named, ready, taskOf, tasks, type Automation, type How, type TaskId } from '#lib/automations/ready.js';
+import { filled, named, ready, taskOf, tasks, type Automation, type How, type TaskId } from '#lib/automations/ready.js';
 import { flat, lacks, type Step } from '#lib/automations/steps.js';
+import { isZone } from '#lib/zones.js';
 import { changeConfig } from '#lib/application/configuration.server.js';
 import { getConfig } from '../config';
 import { getSql } from '../db';
@@ -20,8 +21,8 @@ const read = async (db: Sql) => (rows ??= await db<Row[]>`select id, name, icon,
 export const fresh = () => { rows = undefined; freshGates(); };
 
 const first = () => ready();
-const laid = (usual: Automation, row?: Row): Automation => (row ? { ...usual, on: row.on, how: row.how, locked: row.locked, steps: row.steps, skips: row.skips } : usual);
-const own = (row: Row): Automation => ({ id: row.id, name: row.name, icon: row.icon, on: row.on, how: row.how, locked: row.locked, skips: row.skips, steps: row.steps });
+const laid = (usual: Automation, row?: Row): Automation => (row ? { ...usual, on: row.on, how: row.how, locked: row.locked, steps: filled(row.steps, usual.steps), skips: row.skips } : usual);
+const own = (row: Row): Automation => ({ id: row.id, name: row.name, icon: row.icon, on: row.on, how: row.how, locked: row.locked, skips: row.skips, steps: filled(row.steps) });
 /** Everything but Coast's own tasks, as it is set now. This is what runs. */
 export async function automations(db: Sql = getSql()): Promise<Automation[]> {
   const all = await read(db), usual = first();
@@ -69,6 +70,7 @@ function fits(option: NonNullable<ReturnType<typeof blockOf>['options']>[number]
   if (typeof now !== 'string') return false;
   if (option.kind === 'number') return /^\d{1,5}$/.test(now) && +now >= (option.min ?? 0) && +now <= (option.max ?? 99999);
   if (option.kind === 'time') return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(now);
+  if (option.kind === 'zone') return now.length <= 80 && isZone(now);
   if (option.kind !== 'choice') return now.length <= 200;
   // A timing from before automations may be minutes that are none of the choices.
   return option.options.some(({ value }) => value === now) || (option.id === 'often' && /^[1-9]\d{0,4}-minutes$/.test(now));
@@ -89,7 +91,7 @@ export async function saveAutomation(actor: SessionUser | null, id: string, raw:
   const admin = mayChange(actor, now);
   if (input.locked !== undefined && input.locked !== now.locked && !admin.owner) throw new AppError(403, 'Only the owner locks an automation.', 'coast_owner_required');
   if ((input.name !== undefined || input.icon !== undefined) && now.ready) throw new AppError(400, 'What came with Coast keeps its name.');
-  const next: Automation = { ...now, ...input, steps: input.steps ? checked(input.steps, !!task) : now.steps };
+  const next: Automation = { ...now, ...input, steps: input.steps ? checked(filled(input.steps, now.steps), !!task) : now.steps };
   if (task) {
     if (input.how && input.how !== 'does') throw new AppError(400, 'A task of Coast’s own runs or doesn’t.');
     taskShape(task, next.steps);
@@ -108,7 +110,7 @@ export async function makeAutomation(actor: SessionUser | null, raw: unknown) {
   const input = v.parse(v.strictObject({ name: v.optional(change.entries.name, 'New automation'), icon: v.optional(change.entries.icon, 'sparkle'), steps: v.optional(v.pipe(v.array(step), v.maxLength(40)), []) }), raw);
   const db = getSql(), id = `own-${crypto.randomUUID()}`;
   if ((await read(db)).filter((one) => one.id.startsWith('own-')).length >= 100) throw new AppError(409, 'There are 100 automations of your own already.');
-  await db`insert into automations(id, name, icon, "on", how, locked, steps, made_by) values(${id}, ${input.name}, ${input.icon}, false, 'try', false, ${JSON.stringify(named(checked(input.steps)))}::jsonb, ${admin.id})`;
+  await db`insert into automations(id, name, icon, "on", how, locked, steps, made_by) values(${id}, ${input.name}, ${input.icon}, false, 'try', false, ${JSON.stringify(named(checked(filled(input.steps))))}::jsonb, ${admin.id})`;
   fresh();
   return { id };
 }
@@ -132,7 +134,8 @@ export async function resetAutomation(actor: SessionUser | null, id: string) {
   const admin = mayChange(actor, { locked: now?.locked ?? tasks.find((one) => one.id === id)?.locked ?? false });
   if (task) {
     // A task goes back to the timing its service starts with and no longer waits for quiet. Whether it runs, and its lock, stay.
-    const usual = taskOf(id as TaskId, usualTiming(id as TaskId)), on = (await timings(db))[id as TaskId].on;
+    // The zone is where the server stands, so it isn't a setting to put back.
+    const { on, zone } = (await timings(db))[id as TaskId], usual = taskOf(id as TaskId, { ...usualTiming(id as TaskId), zone });
     await saveTiming(admin, id as TaskId, on, usual.steps);
     await db`update automations set steps = ${JSON.stringify(usual.steps)}::jsonb, updated_at = now() where id = ${id}`;
   } else await db`update automations set steps = ${JSON.stringify(usual!.steps)}::jsonb, how = ${usual!.how}, skips = ${JSON.stringify(usual!.skips)}::jsonb, updated_at = now() where id = ${id}`;

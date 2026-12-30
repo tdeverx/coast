@@ -54,6 +54,8 @@
   // Before the page behind it goes out of reach and lets go of the keyboard.
   $effect.pre(() => {
     if (!open) return;
+    // Nothing would show, and whoever pressed what opens it would think that is broken.
+    if (!dialogs) console.error(`The dialog "${untrack(() => title)}" is written outside a Frame, so nothing draws it.`);
     untrack(() => { returns = returnsTo(); dialogs?.put(entry); });
     return () => handKeys(() => returns);
   });

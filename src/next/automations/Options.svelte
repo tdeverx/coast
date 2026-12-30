@@ -1,7 +1,7 @@
 <!-- Everything one step can be set to, for in the sidebar beside the canvas: which block it is, its options, and taking it out. -->
 <script lang="ts">
   import { Cell, Cells, Stack } from 'coastal';
-  import { blockOf, type Block, type Option, type Value } from '#lib/automations/blocks.js';
+  import { blockOf, type Block, type Value } from '#lib/automations/blocks.js';
   import { can } from '#lib/automations/hooked.js';
   import type { Step } from '#lib/automations/steps.js';
   import OptionLine from './OptionLine.svelte';
@@ -14,8 +14,8 @@
     others: Block[];
     /** Only to look at. */
     still?: boolean;
-    /** What of it stays as it is. */
-    fixed: (option: Option) => boolean;
+    /** It stays as it is set. */
+    fixed: boolean;
     onset: (option: string, value: Value) => void;
     onswap: (block: string) => void;
     /** Left out for what starts it, which can only be another one. */
@@ -33,6 +33,6 @@
   <Cells label="Step" state={trouble ? 'wrong' : undefined} message={trouble ?? (can(block.id) ? undefined : 'Coast can’t do this yet. It is kept for when it can.')}>
     <Cell icon={iconOf(block)} label={block.label} danger={block.final} menu={still || others.length < 2 ? undefined : menu} />
   </Cells>
-  {#if block.options?.length}<Cells label="Options">{#each block.options as option (option.id)}<OptionLine {step} {option} still={still || fixed(option)} onset={(value) => onset(option.id, value)} />{/each}</Cells>{/if}
+  {#if block.options?.length}<Cells label="Options">{#each block.options as option (option.id)}<OptionLine {step} {option} still={still || fixed} onset={(value) => onset(option.id, value)} />{/each}</Cells>{/if}
   {#if onremove && !still}<Cells label="Take it out"><Cell icon="minusCircle" label="Take this step out" danger onclick={onremove} /></Cells>{/if}
 </Stack>
