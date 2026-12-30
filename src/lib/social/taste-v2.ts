@@ -206,8 +206,14 @@ function affinity(total:Total,chosen:number,catalogue?:TasteV2Catalogue):TasteV2
   // is absent for this entire family in the catalogue, use only actual return breadth.
   const familiar=observed===0 ? 0 : frequency*(catalogue && (catalogue.known[dimension]??0)>0
     ? clamp(Math.log(rateRatio)/2,0,1) : 1);
+  // An answer alone can suggest interest. Give positive answers at
+  // least one rating's denominator, so one Love can establish a Like,
+  // and two Loves can go further. Retain the neutral prior
+  // for inferred dislikes. Actual ratings use their observed mass.
+  const denominator = total.rated ? total.ratingMass
+    : total.ratingSum > 0 ? Math.max(1,total.ratingMass) : 1+total.ratingMass;
   return {dimension,id,name,familiarity:familiar,
-    ...(total.ratingMass ? {ratingFit:asFit(total.ratingSum/(total.rated ? total.ratingMass : 1+total.ratingMass)),ratingConfidence:certainty(total.ratingMass)} : {}),
+    ...(total.ratingMass ? {ratingFit:asFit(total.ratingSum/denominator),ratingConfidence:certainty(total.ratingMass)} : {}),
     ...(total.behaviorMass ? {actionFit:asFit(actionMean),actionConfidence:certainty(total.behaviorMass)} : {}),
     works:total.works,independent:total.groups.size,rated:total.rated,
     confidence:Math.round(100*confidence/(confidence+3)),affinity:asFit(signed),...total.counts,

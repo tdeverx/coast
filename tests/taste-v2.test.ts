@@ -39,6 +39,22 @@ test('absolute preferences and confidence remain distinct with sparse ratings',(
   expect(target([]).score).toBeNull();
 });
 
+test('a positive title answer can indicate a strong fit with low confidence and a refusal stays cautious', () => {
+  const direct = work('direct',5,drama);
+  const opinion = work('opinion',null,drama);
+  const score = (row:TasteV2Observation) => scorePersonalTaste(trainPersonalTaste('movie',[row]),drama);
+  const like = score({...opinion,answer:1}), love = score({...opinion,answer:2});
+  expect(love.score!).toBeGreaterThan(like.score!);
+  expect(like.score!).toBeGreaterThan(50);
+  expect(love.score!).toBeGreaterThanOrEqual(80);
+  expect(love.confidence).toBeLessThan(score(direct).confidence);
+  const refusal = score({...opinion,refused:true}), hate = score({...opinion,answer:-2});
+  expect(hate.score!).toBeLessThan(refusal.score!);
+  expect(refusal.score!).toBeLessThan(50);
+  expect(50-hate.score!).toBeLessThan(love.score!-50);
+  expect(score({...direct,answer:-2})).toEqual(score(direct));
+});
+
 test('root-level scope keeps observations, independence and roles distinct',()=>{
   const f={...sciFi,creators:named('Author'),franchises:named('Saga')};
   const rows=[work('a',5,f),work('b',4.5,f),work('c',1,drama),

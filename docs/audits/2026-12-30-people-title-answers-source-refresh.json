@@ -1,0 +1,22 @@
+{
+  "epoch": "people-title-answers-2026-12-30",
+  "baseline": "b20859f415e18a47af97f7b5b549efc1d83a9d03",
+  "blanketAcceptance": false,
+  "review": [
+    "Use at least one rating's worth of denominator for weak positive matches and keep the negative prior. The two sparse groups improve ranking and miss fewer liked titles than the original half-mass fit in both panels. Compared by viewer with 400 family resamples. The original no-prior proposal had two clear losses and was rejected."
+  ],
+  "files": {
+    "src/lib/social/taste-v2.ts": {
+      "previous": "1ee175e04a333139e4013b654c75b57ac02df981a59285935b625188decb5159",
+      "current": "6cf2dcc0ce0343da524a1dfd57797e4fa4a827d35c27f380f695c7de4cad8c34"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "715dbd25ce80a49a8ac94dd96789bb0fc77ebbedf25829ade3ba57c49a94ad3d",
+      "current": "a70626d1612f659f777c07423c6d78290cb33a69001959f53e0bebf6d675d26a"
+    },
+    "tests/taste-v2.test.ts": {
+      "previous": "3aa8ba8830841f379b667efb1b6ee26e2d14ad847004824a1773b5a604b3440b",
+      "current": "453e79ca5e744489e973d1dabb7316059b99379627578c3b3cb9706ca1f2a93b"
+    }
+  }
+}
