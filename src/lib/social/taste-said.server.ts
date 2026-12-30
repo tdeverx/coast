@@ -104,6 +104,12 @@ const people=new BoundedStore<Person>(32*1024*1024,10*60_000);
 export async function savedStatements(userId: string) {
   return (await personStatements(userId)).map(({trait,name,how,sure}) => ({trait,name,how,sure}));
 }
+/** Only the signed-in viewer's choices, without the cards from Your taste. */
+export async function tasteAnswers(userId:string) {
+  await requireFeature(userId,'personalisation');
+  const traits = Object.fromEntries((await savedStatements(userId)).map(({trait,how}) => [trait,how]));
+  return {traits};
+}
 /** What someone said, turned down and rated, ready to weigh. It is read again as soon as any of that changes. */
 export async function personTaste(userId:string):Promise<Person>{
  const sql=getSql();

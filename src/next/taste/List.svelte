@@ -27,11 +27,11 @@
 </script>
 
 <Stack>
-  <Cells label="Add to your taste"><Cell icon="search" label="Find"><Field kind="search" bind:value={query} placeholder="Horror, anime, a director" /></Cell></Cells>
+  <Cells label="Add to your taste"><Cell icon="search" label="Find"><Field kind="search" bind:value={query} placeholder="Horror, an actor, a director" /></Cell></Cells>
   {#if wanted}
     {#if !found}<Waiting as="tiles" />
     {:else if found.length}<Cells label="Found">{#each found as one (one.trait)}<Line {one} />{/each}</Cells>
-    {:else}<Empty icon="search" title="Nothing called that" line="Try a genre, a theme, a studio or a director." />{/if}
+    {:else}<Empty icon="search" title="Nothing called that" line="Try a genre, a theme, a studio, an actor or a director." />{/if}
   {:else if !all}
     {#if taste.failed}<Empty sky="fog" title="This didn’t load" line="Coast did not answer."><Button material="clear" icon="retry" label="Try again" onclick={() => void taste.again()} /></Empty>{:else}<Waiting as="tiles" />{/if}
   {:else}

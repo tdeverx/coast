@@ -1,8 +1,9 @@
 import {beforeAll, beforeEach, expect, test} from 'bun:test';
 import {getFeatureConfig} from '../src/lib/server/features';
+import {personCredits, personDetailData, personShelf} from '../src/lib/catalogue/details.server';
 import {knownPeople} from '../src/lib/catalogue/screen-credits.server';
 import {getSql} from '../src/lib/server/db';
-import {findTaste, keepTaste, sayTaste, suggested, tastePage, tasteOffers} from '../src/lib/social/taste-said.server';
+import {findTaste, keepTaste, sayTaste, suggested, tastePage, tasteOffers, tasteAnswers} from '../src/lib/social/taste-said.server';
 import {personalModel, selectedItemMatches} from '../src/lib/social/taste-personal-match.server';
 import {refreshTasteCaches} from '../src/lib/social/taste-cache.server';
 import {recommendationRows} from '../src/lib/recommendations/query.server';
@@ -53,6 +54,10 @@ run('an explicit answer alone can surface both a cameo and a lead without pinnin
   expect((await tastePage(owner)).said).toMatchObject([{name:actor.name, trait:'person:346', how:2}]);
   expect((await findTaste(owner, 'indigo')).map(c => c.trait).sort()).toEqual(['person:346','person:347']);
   expect((await tastePage(second)).said).toEqual([]);
+  expect((await tasteAnswers(owner)).traits).toEqual({'person:346':2});
+  expect((await tasteAnswers(second)).traits).toEqual({});
+  expect((await personDetailData(owner,346)).person.name).toBe(actor.name);
+  expect((await personCredits(owner,346)).total).toBe(3);
   expect((await selectedItemMatches(second, [lead])).get(lead)?.score).toBeNull();
   expect(await db`select * from tracking_state where user_id=${owner}`).toHaveLength(0);
   await sayTaste(owner, 'genre:drama', -2);
@@ -116,6 +121,14 @@ run('a managed viewer loses hidden credits in answers, discovery, training, expl
   expect(allowed.find(c => c.id === '999')?.visible).toBe(false);
   expect((await tastePage(viewer)).said.map(s => s.trait)).toEqual(['person:346']);
   expect(await findTaste(viewer,'Ruby')).toEqual([]);
+  expect((await tasteAnswers(viewer)).traits).toEqual({'person:346':2});
+  expect((await personDetailData(viewer,346)).person).toMatchObject({name:actor.name,biography:''});
+  const shown = await personCredits(viewer,346);
+  expect(shown.total).toBe(1);
+  expect(shown.items.map(one => one.id)).toEqual([lead]);
+  for (const ask of [personDetailData, personCredits, personShelf]) {
+    await expect(ask(viewer,999)).rejects.toThrow('not found');
+  }
   expect(await tasteOffers(viewer,other)).toEqual([]);
   await expect(sayTaste(viewer,'person:999',1,'Ruby Mist')).rejects.toThrow('not found');
   await refreshTasteCaches();

@@ -136,6 +136,7 @@
   planning.open = (begins) => hub.planning.begin(begins); planning.going = () => hub.planning.going; planning.see = (id) => hub.plan(`party:${id}`);
   asking.open = (id, more) => { hub.requests.meant = { id, ...more }; hub.ask(...(more?.seasons ? [`ask:${id}`, `pick:${id}`] : [`ask:${id}`])); };
   telling.open = (id, caught) => { hub.reports.begin(id, caught); hub.report(`tell:${id}`); };
+  $effect(() => { const viewer = page.data.user?.id; return untrack(() => taste.watch(viewer)); });
   taste.open = (what, about) => { taste.about = about; hub.weigh(`${what}:${about.id}`); };
   // Something new came in, and it may be an invite to a party: the hub looks at once, and not at its next half minute.
   $effect(() => { if (hub.open) untrack(() => hub.fresh()); });

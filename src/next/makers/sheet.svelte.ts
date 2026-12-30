@@ -1,5 +1,6 @@
 // What the pages of a network, a studio and of someone have: what they made stands behind their name, and plays from the top. No looks in here.
 import { untrack } from 'svelte';
+import { personKey } from '#lib/social/taste-people.js';
 import type { PersonDetails } from '#lib/media/details.js';
 import type { MakerAnswer, MakerKind } from '#lib/media/makers.js';
 import type { TonightAnswer } from '#lib/recommendations/your-rows.js';
@@ -69,6 +70,6 @@ export const person = (id: number): Fill => (hands) => {
     get name() { return one?.name; }, get person() { return one?.name; },
     get waits() { return one ? undefined : { stage: asked.stage === 'ready' ? 'loading' as const : asked.stage, what: 'person', again: () => void asked.load() }; },
     get top() { return one && [{ id: String(one.id), name: one.name, face: { name: one.name, art: one.portrait }, wall: walled(best.flatMap((item) => picturesOf(item, false).slice(0, 1))), facts: factsOf(one), story: one.biography || undefined, note: here.known && here.total ? `${here.total} in your library` : undefined }]; },
-    acts: () => ({ main: main && [main], links: one && linksOf(one) }), get rows() { return rows; },
+    acts: () => ({ main: main && [main], person: one && id > 0 ? { trait: personKey(id), name: one.name } : undefined, links: one && hands.can.all ? linksOf(one) : undefined }), get rows() { return rows; },
   };
 };

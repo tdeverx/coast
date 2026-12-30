@@ -1,6 +1,7 @@
 import {BoundedStore} from '#lib/social/taste-store.js';
 import type {CatalogueFacts, CastMember} from '#lib/providers/contracts.js';
 import type {TasteFeature} from '#lib/social/taste-profile.js';
+import type {PersonDetails} from '#lib/media/details.js';
 import {getSql} from '#lib/server/db/index.js';
 import {trackReadQuery} from '#lib/server/db/read-cancellation.js';
 import {getFeatureConfig} from '#lib/server/features.js';
@@ -34,6 +35,36 @@ export function screenCredits({ids = [], names = []}: Filter) {
     ) c join media m on m.id=c.work_id and m.kind in ('movie','show') and not m.catalogue_excluded
     where c.name<>'' and c.id ~ '^[1-9][0-9]{0,14}$'
       and (c.id=any(${sql.array([...ids],'TEXT')}::text[]) or lower(c.name)=any(${sql.array([...names],'TEXT')}::text[]))`;
+}
+
+/** A restricted viewer only sees credits on visible works. This also lets
+ * an ordinary viewer open a saved actor while TMDB is offline. Never fetch a
+ * remote biography or import a filmography on behalf of a home profile. */
+export async function localPerson(userId:string, id:number):Promise<PersonDetails | undefined> {
+  const sql = getSql();
+  const rows = await trackReadQuery(() => sql<{
+    name:string; portrait:string|null; role:string;
+    work:string; kind:'movie'|'show'; title:string; released:string|null; genres:string[];
+  }[]>`select distinct c.name, c.portrait, c.role, m.id as work, m.kind, m.title,
+       m.release_date::text as released, m.genres
+     from (${screenCredits({ids:[String(id)]})}) c join media m on m.id=c.work_id
+     where coast_home_may_see(${userId},m.id)
+     order by released desc nulls last, work, role, name`);
+  if (!rows.length) return;
+  const credits:PersonDetails['credits'] = [];
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const key = row.work + ':' + row.role;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    credits.push({
+      role:row.role, department:row.role === 'Actor' ? 'acting' : 'crew', popularity:0,
+      metadata:{provider:'coast', externalId:row.work, kind:row.kind, title:row.title,
+        releaseDate:row.released ?? undefined, genres:row.genres},
+    });
+  }
+  return {id, name:rows[0].name, portrait:rows.find(row => row.portrait)?.portrait ?? undefined,
+    biography:'', credits};
 }
 
 type CreditRow = {
@@ -104,6 +135,8 @@ export async function localPeople(userId:string, options:{text?:string; sample?:
       coalesce((select revision::text from content_revisions where scope='global' and domain='tracking'),'0') as revision
     from media m left join (
       select distinct coalesce(e.show_id,a.media_id) as id from availability a
+      join provider_connections pc on pc.id=a.connection_id and pc.user_id=a.user_id and pc.status='connected'
+      join provider_instances pi on pi.id=pc.instance_id and pi.enabled
       left join episodes e on e.media_id=a.media_id where a.user_id=${userId} and a.state='available'
     ) mine on mine.id=m.id
     left join ratings r on r.user_id=${userId} and r.media_id=m.id

@@ -10,11 +10,12 @@
   import CatalogueMenu from '../card/menu/CatalogueMenu.svelte';
   import Opens from '../card/menu/Opens.svelte';
   import TitleMenu from '../card/menu/TitleMenu.svelte';
+  import Taste from '../taste/TasteButton.svelte';
   import { told } from '../notes/told';
   import { asking } from '../requests/asking';
   import type { Act, Acts } from './sheet';
   let { acts, match }: { acts: Acts; /** How well it fits whoever looks. The menu has the whole reason. */ match?: number } = $props();
-  const can = $derived(canOf(page.data)), { main = [], more = [], title, stars, part, back, links = [] } = $derived(acts), facts = $derived({ ...(acts.facts ?? title?.facts), match });
+  const can = $derived(canOf(page.data)), { main = [], more = [], title, person, stars, part, back, links = [] } = $derived(acts), facts = $derived({ ...(acts.facts ?? title?.facts), match });
   /** Beside the stars, or a moment to play from, a narrow screen has no room for these. They are behind the More button too. */
   const keeps = $derived(!(screen.narrow && (stars || acts.tight)));
   const run = async (task: ReturnType<Catalogue['save']>) => { const done = await task; if (!done.ok && done.why) told.failed(title!.name, new Error(done.why)); return done.ok; };
@@ -24,7 +25,7 @@
 {#snippet beside()}{#each more as { bare: _, ...one } (one.icon)}<Button bare material="none" {...one} />{/each}{/snippet}
 <!-- In a list of its own, so it still knows what it was while it goes: pressing it takes it away. -->
 {#snippet returns()}{#each back ? [back] : [] as { bare: _, ...one } (one.label)}<Button bare material="none" {...one} />{/each}{/snippet}
-{#snippet away()}{#each links as { label, href } (href)}<Cell icon="link" {label} {href} away />{/each}{/snippet}
+{#snippet away()}{#if person && can.suggest}<Taste what={person} line />{/if}{#each links as { label, href } (href)}<Cell icon="link" {label} {href} away />{/each}{/snippet}
 
 {#if title?.item}
   {#key title.id}
@@ -67,6 +68,7 @@
   {/key}
 {:else}
   {@render first(main)}{@render beside()}
+  {#if person && can.suggest}<Taste what={person} />{/if}
   {#if links.length}<Button bare material="none" icon="more" label="More" menu={away} />{/if}
   {@render returns()}
 {/if}

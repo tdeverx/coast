@@ -1,0 +1,96 @@
+{
+  "epoch": "people-control-2026-12-30",
+  "baseline": "82966857dd638f633ee66f9f04c20325b036a229",
+  "blanketAcceptance": false,
+  "review": [
+    "Added the person Taste action in the shared top and sidebar with the same four choices as Your taste. The two new icons use the kit's calculated centring offsets and documented meanings.",
+    "A small, signed-in read supplies answer state without building the cards. Home profiles get only the local credits they may see. An unavailable provider falls back to the saved credits.",
+    "The actor, home and menu tests cover visibility, denied reads and discarding late responses across a viewer change."
+  ],
+  "files": {
+    "coastal/docs/Icon.md": {
+      "previous": "804178e1f8da427f498c6a78272a17d1c8a2a2192ddff3fe25407b056e6a5d84",
+      "current": "05e9c47512ed95a342eb118805b75910acd5ecd839328be2dd543752f78d5136"
+    },
+    "coastal/elements/Icon.svelte": {
+      "previous": "c71411fd4116de315bd055561ef0409bf82d7c0530f1f205687ab3bc1e3cc82f",
+      "current": "5e4b04ee6ce9ac95516db4e53d82403901027e2453ccca998a9f581321e7eaf3"
+    },
+    "coastal/elements/centre.ts": {
+      "previous": "1de7b6da40ba818356c0cbfc85052b64f7c1e24b40826773725f4cf5b2cc0eb8",
+      "current": "f5a1e9c4518d66861674c4543f1d45c86d78cc5fc9f36fba081fb38adf03c861"
+    },
+    "src/lib/catalogue/details.server.ts": {
+      "previous": "48ab107ad4088cabf236a97795498144bd6fb18fb86f33611c8ca8c4d9dc4917",
+      "current": "fbe53ff657f86b4cdf35df03f24d54aef9459ab4cd41f0736f60eaa087bb4b9e"
+    },
+    "src/lib/catalogue/screen-credits.server.ts": {
+      "previous": "292a8bbfd0bb7e9ccc1b610386697d9b44e229dc02ec69d3f8e769676105d884",
+      "current": "7c00641159614b40dab42080a18be2b4176e0e6b11ccec2cb2a89e7947439104"
+    },
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "98f8d1a2e8fcba2ebd280ecfbe8d5900468f8fb66590888fe31684e9e9ff1388",
+      "current": "a379a14c8d00eb6fa46221841ec277e8a608a07cb438f6d1dc41b94e5b9a86ea"
+    },
+    "src/lib/server/auth/managed-library.server.ts": {
+      "previous": "3a4218db3f56bbaf822c94d1df2286087dfaf2b910e0cd0d640bfd4d5efddbdc",
+      "current": "722998866197eb91d86014952519649e8ebefed45fa8e9e800c8b39bd653f8c9"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "2939b919a6a602238b91e0005c917fde44dc921fb1c4bd5bb9542e150a929824",
+      "current": "ba26043f02e6090b5050de0672f8ae3828ca62e7ac58e3da56cc57d848279a5a"
+    },
+    "src/next/Shell.svelte": {
+      "previous": "551dfa86cdbb139f7ae3191479772a81e4ce1d05e368cf75743cab4fc5433854",
+      "current": "d554e705b31eeef19cdc6c491e0f5b465f453b500dae041dca3c7da7570bf954"
+    },
+    "src/next/makers/PersonSide.svelte": {
+      "previous": "87f1b0dedd268e8d9d38b4b6df113388888e8f34479f2e37b80808c074ff2c4b",
+      "current": "d115c824b0264e5c5a1abbecabc8d7889b45b8d2bcbd4bf542a020390115ca07"
+    },
+    "src/next/makers/sheet.svelte.ts": {
+      "previous": "6d404cefe9909b3a9c75adbd81211ac628ab0f8d3fbb570d3ddf4d7eb1f6aff9",
+      "current": "c52d1aa49c3a4d501777b799b27efffca382babef76515f6296c4b2cbdd0fc7c"
+    },
+    "src/next/page/Top.svelte": {
+      "previous": "87ce87361dfaed6e694fa938d919d4b5b8c0cf548237540b92e5e103101b99eb",
+      "current": "829f17a2a5b88c7182eb8be4acbed997d6e5080541d282e6d8f01254e0ff2852"
+    },
+    "src/next/page/sheet.ts": {
+      "previous": "f56217c7e4d4ab6cf0a57a2144fd5f83e84fb3cd5b7d4892bca14d0f82a1fc20",
+      "current": "942dba063560a9462ecb201d0fa096313dee6b5d3a7faf682bc3a7885724b33c"
+    },
+    "src/next/taste/Answers.svelte": {
+      "previous": "f99d2d054f40c6c0d41233debaa009e7aa7142008802eca3c04d7009ee4037e7",
+      "current": "d2652808ffc8022fb39ea747d58d743c45c8e5778b00230212b3863fc7e0cfd7"
+    },
+    "src/next/taste/List.svelte": {
+      "previous": "4575bec3b031115adf4904a9ecf46261a817172965b8175f8b0460d5a919f671",
+      "current": "76e43da431e203b088ad5b566b533ecc4f0e92562859cf9801bc2216f976f39a"
+    },
+    "src/next/taste/Why.svelte": {
+      "previous": "437265dbf80c66f25d1ba3b432a6a2052eb35dd91fd00274f1c151470e89b916",
+      "current": "a8e078089fddd382d9450fa3be97245520b9c40b90458e5d260debbd90b43a21"
+    },
+    "src/next/taste/taste.svelte.ts": {
+      "previous": "32e873c7a4abbb96b5d41fd0d52ed475ccff0c49a07741f846807ab523d0132d",
+      "current": "92c3dd290f7c50ad8dcfa9340009e77da6a6b872c461913b9f9b2395cfdc07ab"
+    },
+    "tests/home-new-coast-db.test.ts": {
+      "previous": "154773a3a1fc21db2397216ec77f76cfa5c57b690cf60408cb5a9ff9a79c273c",
+      "current": "a40bf02fc5f9128499f50e508762d80b9c56e76bbdca07db0aa9530f12e7c0af"
+    },
+    "tests/next-taste.test.ts": {
+      "previous": "875a2ee8307758f8925c32ffac6202d82e981ad284fe1deeaf72592df5b805f4",
+      "current": "5f0d883f882b61a0227ab7cfa17fac76a35e6ce7061f0e6621ca957db6957cdf"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "a0ec07fd5b2c84310c28e105da8c618e848aec4861fc63bd2d26c2a4e5f33261",
+      "current": "73a9c04c3190555c29f89b96a69f7470aeae0c8c3df60061d3e8c34bb48422c2"
+    },
+    "tests/taste-actors-db.test.ts": {
+      "previous": "a8d18e325e82daaadcca41c937003103bc252771dc20649cbcb9b87f118c485d",
+      "current": "1388dde9a1b3b74d82d5356b7be6a7647e5288b47115f424e6e03e991de9245f"
+    }
+  }
+}

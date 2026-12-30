@@ -81,6 +81,7 @@ export async function handleProfile(context: ApiContext): Promise<Response | und
  if (path[0] === 'profile' && path[1] === 'taste' && path.length <= 3) {
    const said = await import('#lib/social/taste-said.server.js'), kept = { headers: { 'Cache-Control': 'private, no-store' } };
    if (method === 'GET' && path.length === 2) return Response.json(await withReadCancellation(context.request.signal, () => said.tastePage(uid)), kept);
+   if (method === 'GET' && path[2] === 'answers') return Response.json(await withReadCancellation(context.request.signal, () => said.tasteAnswers(uid)), kept);
    if (method === 'GET' && path[2] === 'find') return Response.json({ found: await withReadCancellation(context.request.signal, () => said.findTaste(uid, v.parse(v.pipe(v.string(), v.maxLength(100)), url.searchParams.get('query') ?? ''))) }, kept);
    if (method === 'GET' && path[2] === 'not') return Response.json(await withReadCancellation(context.request.signal, () => said.refusals(uid)), kept);
    if (method === 'GET' && path[2] === 'less') return Response.json({ offers: await withReadCancellation(context.request.signal, () => said.tasteOffers(uid, uuid(url.searchParams.get('workId')))) }, kept);

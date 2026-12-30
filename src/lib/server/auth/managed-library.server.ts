@@ -163,7 +163,7 @@ const nextParts: { part:HomePart; reads?:RegExp; writes?:RegExp; changes?:RegExp
   { part:'ratings', writes:/^ratings$/ },
   { part:'lists', reads:new RegExp(`^(?:lists/(?:rows|cards|${id}/whole)|collection/${id}/lists)$`), writes:new RegExp(`^lists(?:/${id}/(?:items|arrange))?$`), changes:new RegExp(`^lists/${id}(?:/items)?$`) },
   { part:'trailers', reads:new RegExp(`^(?:media/${id}/trailers?|trailer/${id}(?:/(?:picture|crop))?)$`) },
-  { part:'taste', reads:/^profile\/(?:taste(?:\/(?:find|not|less))?|taste-match|card-taste)$/, writes:/^profile\/taste(?:\/not)?$/ },
+  { part:'taste', reads:/^profile\/(?:taste(?:\/(?:find|not|less|answers))?|taste-match|card-taste)$/, writes:/^profile\/taste(?:\/not)?$/ },
   { part:'friends', reads:/^social\/(?:friends|checkins)$/, writes:new RegExp(`^social/friends(?:/${id})?$`) },
   { part:'discover', reads:/^discover(?:\/(?:feed|row|recommendations|browse))?$/ },
 ];
@@ -172,6 +172,8 @@ const partAt = (path:string, method:string) => nextParts.find(({reads,writes,cha
 /** What is open to a managed profile in the new interface, on top of `managedRoute`, with the `parts` its home gives it. Every one of these reads through `coast_home_may_see`: see `homeLimit`. */
 export function managedNextRoute(path:string, method:string, parts?:HomeParts):'page'|'api'|undefined {
   const reads=isRead(method);
+  if (parts && reads && /^\/people\/[1-9]\d{0,14}$/.test(path)) return 'page';
+  if (parts && reads && /^\/api\/v1\/people\/[1-9]\d{0,14}(?:\/(?:credits|shelf))?$/.test(path)) return 'api';
   if (nextPages.test(path) || path==='/lists' && (parts?.later || parts?.lists) || path==='/discover' && parts?.discover) return reads ? 'page' : undefined;
   if (!path.startsWith('/api/v1/')) return;
   const at=path.slice(8), part=partAt(at,method);

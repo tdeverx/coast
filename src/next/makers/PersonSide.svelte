@@ -6,6 +6,9 @@
   import { Cell, Cells, Empty, Profile, Stack, Waiting } from 'coastal';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
+  import { personKey } from '#lib/social/taste-people.js';
+  import { canOf } from '../card/menu/can';
+  import Taste from '../taste/TasteButton.svelte';
   import { pagesOf } from '../library/pages.svelte';
   import type { Someone } from './leads.svelte';
   import { creditsOf, inOf, personHref } from './makers';
@@ -26,5 +29,5 @@
   {#if failed}<Empty icon="warning" title="This didn’t load" line="Coast did not answer. Try again in a moment." />
   {:else if !read}<Waiting as="tiles" />
   {:else}{@render cells('In your library', here)}{@render cells('Not yet', away)}{/if}
-  <Cells label="More"><Cell icon="friends" label="Everything they made" opens onclick={() => void goto(whole)} /></Cells>
+  <Cells label="More">{#if id > 0 && who && canOf(page.data).suggest}<Taste what={{ trait: personKey(id), name: who.name }} line />{/if}<Cell icon="friends" label="Everything they made" opens onclick={() => void goto(whole)} /></Cells>
 </Stack>

@@ -5,9 +5,9 @@ import type { TasteAnswer, TasteChoice, TasteRefused } from '#lib/social/taste-p
 import { api } from '#lib/ui/client.js';
 import { told } from '../notes/told';
 
-export const answers: { value: Said; label: string; icon: IconName }[] = [{ value: 2, label: 'Love', icon: 'heart' }, { value: 1, label: 'Like', icon: 'smile' }, { value: -1, label: 'Dislike', icon: 'minus' }, { value: -2, label: 'Hate', icon: 'closeCircle' }];
+export const answers: { value: Said; label: string; icon: IconName }[] = [{ value: 2, label: 'Love', icon: 'heart' }, { value: 1, label: 'Like', icon: 'thumbsUp' }, { value: -1, label: 'Dislike', icon: 'thumbsDown' }, { value: -2, label: 'Hate', icon: 'closeCircle' }];
 export const answerOf = (how: Said) => answers.find(({ value }) => value === how)!;
-const icons: Record<string, IconName> = { genre: 'film', tag: 'sparkle', studio: 'collection', by: 'user' };
+const icons: Record<string, IconName> = { genre: 'film', tag: 'sparkle', studio: 'collection', by: 'user', person: 'user' };
 export const signOf = (trait: Trait): IconName => icons[trait.slice(0, trait.indexOf(':'))] ?? 'sparkle';
 /** What an answer is about. */
 export type What = Pick<TasteChoice, 'trait' | 'name'>;
@@ -31,30 +31,87 @@ export class Taste {
   #now = $state.raw<Record<Trait, Said | null>>({});
   #not = $state.raw<Record<string, boolean>>({});
   #ids = $derived(new Set(this.refused?.ids));
+  #answers = $state.raw<Partial<Record<Trait, Said>>>();
+  #reading?: Promise<void>;
+  #channel?: BroadcastChannel;
+  #generation = 0;
   #last: Promise<unknown> = Promise.resolve();
   #waiting = 0;
   #asked = 0;
 
-  how = (trait: Trait): Said | undefined => (trait in this.#now ? this.#now[trait] ?? undefined : this.all?.said.find((one) => one.trait === trait)?.how);
+  how = (trait: Trait): Said | undefined => (trait in this.#now ? this.#now[trait] ?? undefined : this.#answers ? this.#answers[trait] : this.all?.said.find((one) => one.trait === trait)?.how);
   isNot = (id: string) => this.#not[id] ?? this.#ids.has(id);
+
+  /** Other tabs only need to know to read their own answers again. */
+  watch(viewer?: string) {
+    if (!viewer) return;
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = this.#channel = new BroadcastChannel('coast-taste');
+      channel.onmessage = () => {
+        if (this.#waiting) return;
+        this.revision += 1;
+        if (this.#answers || this.#reading) void this.read(true);
+        if (this.all) void this.load();
+        if (this.refused) void this.#refusals();
+      };
+    }
+    return () => {
+      this.#channel?.close();
+      this.#channel = undefined;
+      this.#generation++;
+      this.#asked++;
+      this.#reading = undefined;
+      this.#answers = undefined;
+      this.all = this.refused = this.about = undefined;
+      this.#now = {};
+      this.#not = {};
+      this.begun = false;
+      this.failed = false;
+    };
+  }
+
+  /** A menu only needs the keys and answers, never a whole page of suggestions. */
+  read = (again = false) => {
+    if (!again && (this.#answers || this.#reading)) return this.#reading;
+    const generation = this.#generation;
+    const pending = api<{ traits: Record<Trait, Said> }>('profile/taste/answers', undefined, 'GET').then(({ traits }) => {
+      if (this.#reading !== pending || generation !== this.#generation || this.#waiting) return;
+      this.#answers = traits;
+      this.#now = {};
+    }, () => { /* The next menu can try again. */ }).finally(() => {
+      if (this.#reading === pending) this.#reading = undefined;
+    });
+    return this.#reading = pending;
+  };
 
   load = async () => {
     const turn = ++this.#asked;
     this.failed = false;
-    try { const all = await api<TasteAnswer>('profile/taste', undefined, 'GET'); if (turn === this.#asked && !this.#waiting) { this.all = all; this.#now = {}; } }
+    try { const all = await api<TasteAnswer>('profile/taste', undefined, 'GET'); if (turn === this.#asked && !this.#waiting) { this.all = all; this.#answers = Object.fromEntries(all.said.map(({ trait, how }) => [trait, how])); this.#now = {}; } }
     catch { if (turn === this.#asked) this.failed = true; }
   };
   /** Once is enough for a menu. */
   look = async () => { if (!this.refused) await this.#refusals(); };
-  #refusals = async () => { try { this.refused = await api<TasteRefused>('profile/taste/not', undefined, 'GET'); this.#not = {}; } catch { /* A menu then only offers it once more. */ } };
+  #refusals = async () => {
+    const generation = this.#generation;
+    try {
+      const refused = await api<TasteRefused>('profile/taste/not', undefined, 'GET');
+      if (generation !== this.#generation) return;
+      this.refused = refused;
+      this.#not = {};
+    } catch { /* A menu then only offers it once more. */ }
+  };
   again = () => Promise.all([this.load(), this.#refusals()]);
 
   /** One after the other, so the last answer is the one that stays. What is made of it is asked for once all of them are there. */
   #send(body: object, back: () => void) {
+    const generation = this.#generation;
     this.#waiting += 1;
-    return this.#last = this.#last.then(() => api('profile/taste', body)).then(() => true, (cause) => { back(); told.failed('Your taste', cause); return false; }).then((done) => {
+    this.#reading = undefined;
+    return this.#last = this.#last.then(() => generation === this.#generation && api('profile/taste', body)).then(() => true, (cause) => { if (generation !== this.#generation) return false; back(); told.failed('Your taste', cause); return false; }).then((done) => {
       this.#waiting -= 1;
-      if (done) this.begun = true;
+      if (generation !== this.#generation) return;
+      if (done) { this.begun = true; this.#channel?.postMessage(null); }
       if (!this.#waiting) { this.revision += 1; if (this.all) void this.load(); }
     });
   }

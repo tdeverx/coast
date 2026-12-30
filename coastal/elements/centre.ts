@@ -16,6 +16,8 @@ export const centre: Partial<Record<IconName, readonly [across: number, down: nu
   uppercase: [0, -0.4],
   lowercase: [0, -0.9],
   heart: [0, 1.2],
+  thumbsUp: [0, -1.2],
+  thumbsDown: [0, 1.2],
   star: [0, -0.9],
   more: [0, -0.5],
   left: [-1, 0],

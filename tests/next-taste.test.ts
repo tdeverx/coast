@@ -36,6 +36,21 @@ test('an answer is there at once, goes out one after the other, and only then co
   expect(asked[2]!.body).toEqual({ trait: 'tag:anime', name: 'Anime', how: null });
   expect(taste.how('tag:anime')).toBeUndefined();
 });
+test('a person page and its menu share one private read and discard late answers on a profile switch', async () => {
+  const taste = new Taste();
+  const stop = taste.watch('meadow')!;
+  const first = taste.read();
+  expect(taste.read()).toBe(first);
+  expect(asked.map(ask => ask.path)).toEqual(['profile/taste/answers']);
+  asked[0]!.done({ traits: { 'person:37': 1 } });
+  await first;
+  expect(taste.how('person:37')).toBe(1);
+  const change = taste.read(true);
+  stop();
+  asked[1]!.done({ traits: { 'person:37': 2 } });
+  await change;
+  expect(taste.how('person:37')).toBeUndefined();
+});
 test('an answer Coast did not take is not shown as if it did', async () => {
   const taste = new Taste();
   taste.tell(anime, 2); await soon();
