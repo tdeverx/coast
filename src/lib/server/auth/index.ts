@@ -171,9 +171,11 @@ export async function newSession(user: SessionUser, visitor?: Visitor, method: S
   const expiresAt = new Date(Date.now() + sessionLifetimeDays * 86_400_000);
   const made = await getSql().begin(async (sql) => {
     const device = visitor && await keepDevice(sql, user.id, visitor, deviceHash!);
+    // Who they are was shown on another device. In this one nobody did yet, so it can't change how they get in, and Backstage asks first.
+    const shown = method !== 'scan';
     const strange = !!device?.fresh && !device.first && method !== 'invite';
-    const [row] = await sql<{ id: string }[]>`INSERT INTO sessions (user_id, token_hash, expires_at, last_seen_at, device_id, method, address, strange_at, proved_at, proved_by)
-      VALUES (${user.id}, ${tokenHash}, ${expiresAt}, NOW(), ${device?.id ?? null}, ${visitor ? method : null}, ${visitor?.address ?? null}, ${strange ? new Date() : null}, NOW(), ${user.id}) RETURNING id`;
+    const [row] = await sql<{ id: string }[]>`INSERT INTO sessions (user_id, token_hash, expires_at, last_seen_at, device_id, method, address, strange_at, proved_at, proved_by, admin_locked)
+      VALUES (${user.id}, ${tokenHash}, ${expiresAt}, NOW(), ${device?.id ?? null}, ${visitor ? method : null}, ${visitor?.address ?? null}, ${strange ? new Date() : null}, ${shown ? new Date() : null}, ${shown ? user.id : null}, ${!shown}) RETURNING id`;
     return { sessionId: row.id, strange };
   });
   if (made.strange) await (await import('./security.server')).tellOfSignIn(user, made.sessionId, visitor!);

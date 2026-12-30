@@ -42,7 +42,7 @@ export async function signInPage({ cookies, url }: Pick<From, 'cookies' | 'url'>
 
 /** Only a page of Coast's own, so nobody is sent anywhere else by a link. */
 export function ownPath(next: string | null, url: URL) {
-  try { const asked = new URL(next || '/for-you', url); return asked.origin === url.origin && !['/login', '/setup', '/register', '/invite', '/onboarding', '/home-profiles/claim'].includes(asked.pathname) ? asked.pathname + asked.search : '/for-you'; }
+  try { const asked = new URL(next || '/for-you', url); return asked.origin === url.origin && !asked.pathname.startsWith('//') && !['/login', '/setup', '/register', '/invite', '/onboarding', '/home-profiles/claim'].includes(asked.pathname) ? asked.pathname + asked.search : '/for-you'; }
   catch { return '/for-you'; }
 }
 /** A picture for someone who is not all the way in yet. */

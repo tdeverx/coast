@@ -55,6 +55,8 @@ export class Arrival {
   #lets = '';
   /** What another device reads to let this one in. */
   scan = $state.raw<Scan>();
+  /** How often they pressed Try again where the code should be. */
+  scanned = $state(0);
   /** Someone is only coming in to open their own profile. */
   #straight = false;
   picking: Picking;
@@ -207,11 +209,13 @@ export class Arrival {
         if (!('waits' in answer)) { gone = true; this.scan = undefined; return void await this.#does(() => this.#entered(answer)); }
       } catch (cause) {
         if (gone) return;
-        this.scan = undefined;
-        if (codeOf(cause) !== 'challenge_over') { this.error = message(cause); return; }
+        // Without internet for a moment the code is still good. Only one that ran out makes room for the next.
+        if (codeOf(cause) === 'challenge_over') this.scan = undefined;
+        else if (!this.scan) { this.error = message(cause); return; }
       }
       next();
     };
+    this.error = undefined;
     void look();
     return () => { gone = true; clearTimeout(timer); this.scan = undefined; };
   };

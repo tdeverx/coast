@@ -20,7 +20,7 @@
   // What a step is about can be typed at once.
   $effect(() => { if (signs) void pin?.focus(); });
   $effect(() => { if (here && step === 'door') return arrival.offers(); });
-  $effect(() => { if (here && step === 'scan') return untrack(arrival.scans); });
+  $effect(() => { if (here && step === 'scan') { void arrival.scanned; return untrack(arrival.scans); } });
   $effect(() => { if (here && step === 'bringing') return arrival.watch(); });
   const how = (state: string, processed: number, total: number | null) => (state === 'succeeded' ? 'Done' : state === 'failed' || state === 'cancelled' ? 'Try again' : state === 'reconnect' ? 'Sign in again' : total ? `${Math.min(100, Math.round((processed / total) * 100))}%` : 'Busy');
   /** Whether it is there, waits for the button, or can wait. */
@@ -73,7 +73,7 @@
     </Stack>
   {:else if step === 'scan'}
     <Media size="card" shape="square" art={arrival.scan?.picture} name="The code to scan" />
-    <Cells label="The code" state={wrong ? 'wrong' : undefined} message={wrong}>{#if wrong}<Cell icon="retry" label="Try again" onclick={() => { arrival.back(); arrival.go('scan'); }} />{:else}<Cell icon="key" label="Code" value={arrival.scan && spaced(arrival.scan.code)} busy={!arrival.scan} />{/if}</Cells>
+    <Cells label="The code" state={wrong ? 'wrong' : undefined} message={wrong}>{#if wrong}<Cell icon="retry" label="Try again" onclick={() => arrival.scanned++} />{:else}<Cell icon="key" label="Code" value={arrival.scan && spaced(arrival.scan.code)} busy={!arrival.scan} />{/if}</Cells>
   {:else if step === 'invite'}
     {#if arrival.invite}
       {@const { inviter, inviterAvatar } = arrival.invite}

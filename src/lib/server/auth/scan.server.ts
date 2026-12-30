@@ -31,7 +31,9 @@ export async function takeScan(raw: unknown): Promise<string | undefined> {
   if (!open) throw over();
   if (!open.userId) return undefined;
   // Whoever takes it away is the one that goes in, so two that ask at once don't both.
-  const [taken] = await db<{ userId: string }[]>`delete from sign_in_challenges where token_hash = ${tokenHash} and kind = 'scan' and expires_at > now() returning user_id as "userId"`;
+  // And only while the device that let it in is signed in itself: a password changed in between, or that one signed out, ends this too.
+  const [taken] = await db<{ userId: string }[]>`delete from sign_in_challenges where token_hash = ${tokenHash} and kind = 'scan' and expires_at > now()
+    and exists (select 1 from sessions s where s.id::text = data->>'by' and s.expires_at > now()) returning user_id as "userId"`;
   if (!taken) throw over();
   return taken.userId;
 }
@@ -52,7 +54,7 @@ export async function letScan(asker: Asker, raw: unknown): Promise<void> {
   const { code } = v.parse(codeSchema, raw), linkHash = await linkOf(code);
   checkLoginRate(`scan-look:${asker.user.id}`, 20);
   await change(asker, async (db) => {
-    const [row] = await db`update sign_in_challenges set user_id = ${asker.user.id}, link_hash = null where link_hash = ${linkHash} and kind = 'scan' and user_id is null and expires_at > now() returning id`;
+    const [row] = await db`update sign_in_challenges set user_id = ${asker.user.id}, link_hash = null, data = data || jsonb_build_object('by', ${asker.sessionId}::text) where link_hash = ${linkHash} and kind = 'scan' and user_id is null and expires_at > now() returning id`;
     if (!row) throw gone();
   });
 }
