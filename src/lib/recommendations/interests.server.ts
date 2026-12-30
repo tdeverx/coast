@@ -164,6 +164,10 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
     and (p.user_id,admitted.category) in (select user_id,category from enabled_categories)`}
   left join episodes e on e.media_id=p.id left join seasons s on s.media_id=p.id
   ${root.albumJoin}
+  ${userId && !tasteCategories ? sql`where not exists(select 1 from home_profiles home join users viewer on viewer.id=home.member_id
+      where home.member_id=${userId} and viewer.password_hash is null)
+    or (coast_home_shows(${userId},(select coast_home_limits(${userId})),p.id)
+      and coast_home_shows(${userId},(select coast_home_limits(${userId})),${root.id}))` : sql``}
  ${tasteCategories?sql`
  ), estimates as (
   -- A direct title rating wins over its children. A dropped episode alone cannot undo seeing the rest of the show.

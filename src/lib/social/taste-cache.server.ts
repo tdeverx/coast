@@ -5,7 +5,7 @@ import {getDb,getSql,type Database} from '#lib/server/db/index.js';
 import {getConfig} from '#lib/server/config.js';
 import {interestWorks} from '#lib/recommendations/interests.server.js';
 import {type TasteReference,tasteDimensions,tasteMedia,type LifetimeTasteProfile,type TasteAffinity,type TasteDimension,type TasteFeatures,type TasteMedium} from './taste-profile';
-import {visitTasteObservations} from './taste-history.server';
+import {visibleTasteEvidence,visitTasteObservations} from './taste-history.server';
 import {trainTasteMedium} from './taste-training';
 import {createTasteSelectionTrainer,summarizeTasteSelection,type TasteSelection} from './taste-selection';
 import {addTasteOpportunities} from './taste-selection.server';
@@ -27,7 +27,7 @@ export const readableTasteProfileSql=query`coast_feature_enabled(u.id,'personali
  and split_part(p.revision,':',1)=${tastePolicySql}`;
 // Keep old personal evidence readable while the worker republishes. Only serve a warm
 // numeric result if it was calculated with the same scorer used for cache misses.
-const shortlistScoreFormat = 'personal-3';
+const shortlistScoreFormat = 'personal-4';
 /** Presence and ordinary shelf refreshes do not change a published taste profile. */
 export async function cardTastePublication(userId:string) {
  const [row]=await getDb().execute<{scope:string|null;revision:string|null}>(query`
@@ -54,7 +54,7 @@ const hasFreshTasteProfile=query`coalesce((select min(p.updated_at)>now()-interv
  and bool_and(p.scoring is not null) and min(p.revision)=max(p.revision) and min(p.revision)=${tasteRevisionSql}
  from user_taste_profiles p where p.user_id=u.id),false)`;
 const hasFreshShortlist=query`exists(select 1 from user_taste_profiles p where p.user_id=u.id and p.shortlist_revision=${shortlistRevisionSql})`;
-export const personalMatchVersion='personal-v4';
+export const personalMatchVersion='personal-v5';
 export const personalMatchRevision=query`${tasteRevisionSql}||':'||${personalMatchVersion}::text`;
 // A publication updates all admitted media atomically. Empty histories publish an empty model.
 const hasFreshMatches=query`exists(select 1 from user_taste_match_models m where m.user_id=u.id and m.fold=-1
@@ -98,7 +98,8 @@ type PersonalTasteEntry = {
 
 /** The personal view shows the latest saved snapshot without rebuilding profiles or scores. */
 export async function personalTaste(userId: string): Promise<PersonalTasteEntry[]> {
- await requireFeature(userId, 'personalisation');
+ const config = await requireFeature(userId, 'personalisation');
+ if (config.homeOwnerId && !(await visibleTasteEvidence(userId))) return [];
  const rows = await getDb().execute<PersonalTasteEntry>(query`
   select p.medium, p.updated_at as "updatedAt", summary.*
   from users u join user_taste_profiles p on p.user_id=u.id
@@ -128,7 +129,7 @@ export function targetFeatures(target:{root:string;id:string;kind:string;precise
    const credits=child[dimension]?.filter(person=>person.id.startsWith('tmdb:'));
    if(!credits?.length)continue;
    merged[dimension]=dimension==='cast'
-    ? [...new Map([...(parent.cast??[]),...credits].map(person=>[person.id,person])).values()]
+    ? [...new Map([...credits,...(parent.cast??[])].map(person=>[person.id,person])).values()]
     : credits;
   }
  }

@@ -14,7 +14,7 @@ import {savedStatements} from './taste-said.server';
 import {sharedTopics} from './taste-transfer';
 import type {Statement} from './taste-said';
 import {trainPersonalTaste,scorePersonalTaste,preparePersonalCatalogue,type PersonalTasteObservation} from './taste-personal';
-import type {TasteV2Catalogue} from './taste-v2';
+import {fingerprint, type TasteV2Catalogue} from './taste-v2';
 import {selectedWork,type SelectedDonor,type SelectedWork} from './taste-selected-rules';
 import {buildFamilyAliases,familyFold,familyKeys,matchMetadata,packDonor,type MatchEvidence,type MatchMetadata} from './taste-personal-evidence.server';
 
@@ -24,7 +24,17 @@ type Member={id:string;medium:TasteMedium;fold:number};
 type StoredModel={medium:TasteMedium;fold:number;model:string;evidence:MatchEvidence};
 export type Publication={members:Member[];models:StoredModel[]};
 
-async function catalogueCounts(userId:string, media:TasteMedium[],config:FeatureConfig,region:string){
+async function catalogueCounts(userId:string, media:TasteMedium[],config:FeatureConfig,region:string,
+  history:Map<TasteMedium,PersonalTasteObservation[]>){
+  // The viewer can only use frequencies for people in their history. Do not
+  // keep a catalogue-wide dictionary of millions of unrelated performers.
+  const actors = new Set<string>();
+  for (const rows of history.values()) for (const row of rows) {
+    for (const actor of row.features.cast ?? []) actors.add(fingerprint('cast', actor.id));
+    for (const credit of row.credits ?? []) {
+      for (const actor of credit.features.cast ?? []) actors.add(fingerprint('cast', actor.id));
+    }
+  }
   const counts=new Map(media.map(m=>[m,preparePersonalCatalogue(m,[])]));
   if(!media.length)return counts;
   const titles=await tasteOpportunityIds(userId,media,config.libraryOnly);
@@ -36,7 +46,10 @@ async function catalogueCounts(userId:string, media:TasteMedium[],config:Feature
       const total=counts.get(medium)!;
       const part=preparePersonalCatalogue(medium,rows.map(r=>features.get(r.id)??{}));
       total.size+=part.size;
-      for(const [k,v] of Object.entries(part.counts))total.counts[k]=(total.counts[k]??0)+v;
+      for (const [k,v] of Object.entries(part.counts)) {
+        if (k.startsWith('["cast",') && !actors.has(k)) continue;
+        total.counts[k] = (total.counts[k] ?? 0) + v;
+      }
       for(const k of Object.keys(part.known) as (keyof typeof part.known)[])total.known[k]=(total.known[k]??0)+(part.known[k]??0);
     }
   }
@@ -141,23 +154,27 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
     ({work,features,credits})=>{history.get(work.medium)?.push({work,features,credits});},true,true);
   const statements = await savedStatements(userId);
   if (config.homeOwnerId) {
-    // The existing numeric profile retains earlier history. Only ratings still
-    // in sight can teach a new statement or identify one of its exceptions.
-    const rated = [...history.values()].flat().filter(row => row.work.rating !== null);
-    const allowed = new Set(await visibleTitles(userId, rated.map(row => row.work.id)));
-    for (const row of rated) row.statementEligible = allowed.has(row.work.id);
+    // Preserve the historical numeric match. A hidden credit cannot teach
+    // a preference for a person or supply an example for an explanation.
+    const rows = [...history.values()].flat();
+    const allowed = new Set(await visibleTitles(userId, rows.map(row => row.work.id)));
+    for (const row of rows) if (!allowed.has(row.work.id)) {
+      row.statementEligible = false;
+      row.features = {genres:row.features.genres};
+      row.credits = [];
+    }
   }
   await addRefusals(userId, config, region, history);
   const nonempty=media.filter(m=>history.get(m.value)!.length).map(m=>m.value);
   const shared = nonempty.length >= 2 && nonempty.length < media.length ? sharedTopics() : undefined;
-  const counts=await catalogueCounts(userId,nonempty,config,region);
+  const counts=await catalogueCounts(userId,nonempty,config,region,history);
   const result:Publication={members:[],models:[]};
   const asOf=Date.now();
   for(const {value:medium} of media){
     const observations=history.get(medium)!;
     const metadata=new Map<string,MatchMetadata>();
     for(let start=0;start<observations.length;start+=300){
-      const batch=await matchMetadata(observations.slice(start,start+300).map(r=>r.work.id),userId);
+      const batch=await matchMetadata(observations.slice(start,start+300).filter(r => r.statementEligible !== false).map(r=>r.work.id),userId);
       for(const [i,m] of batch)metadata.set(i,m);
     }
     const pub=await prepareMedium(medium,observations,metadata,counts.get(medium)??preparePersonalCatalogue(medium,[]),asOf,statements);

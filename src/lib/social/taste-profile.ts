@@ -1,5 +1,6 @@
 import { isDescriptiveTasteDimension, ratingInfluence, ratingVote, tasteCombinations, tasteRatingAdjustment, tasteReturnTieBreak, type FriendTasteAdjustment, type TasteRatingTerm } from './taste-rating-model';
 import { tasteSelectionAdjustment, type TasteSelection, type TasteSelectionBreakdown, type TasteSelectionSummary } from './taste-selection';
+import {castPull} from './taste-people';
 import {applicableCreatorPattern,type CreatorPreferences} from './taste-creators';
 
 export const tasteMedia = [
@@ -623,6 +624,7 @@ export function scorerFromReference(reference:TasteReference,inspect=false){
     const rolesForPerson=personDimensions.has(dimension)?roles.get(feature.id)??1:1;
     let reliability=featureSupport/rolesForPerson;
     if(dimension==='artists'&&feature.id.startsWith('artist-name:'))reliability*=0.35;
+    if (dimension === 'cast') reliability *= castPull(feature);
     const baseReliability=reliability;
     strongestSupport=Math.max(strongestSupport,reliability);
     const pattern=value>0&&(dimension==='directors'||dimension==='writers')?

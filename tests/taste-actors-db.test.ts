@@ -1,0 +1,128 @@
+import {beforeAll, beforeEach, expect, test} from 'bun:test';
+import {getFeatureConfig} from '../src/lib/server/features';
+import {knownPeople} from '../src/lib/catalogue/screen-credits.server';
+import {getSql} from '../src/lib/server/db';
+import {findTaste, keepTaste, sayTaste, suggested, tastePage, tasteOffers} from '../src/lib/social/taste-said.server';
+import {personalModel, selectedItemMatches} from '../src/lib/social/taste-personal-match.server';
+import {refreshTasteCaches} from '../src/lib/social/taste-cache.server';
+import {recommendationRows} from '../src/lib/recommendations/query.server';
+
+const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
+const owner = crypto.randomUUID();
+const second = crypto.randomUUID();
+const [lead, cameo, both, namesake, other] = Array.from({length:5}, () => crypto.randomUUID());
+const actor = {id:'tmdb:346', name:'Indigo Peak'};
+
+beforeAll(async () => {
+  if (process.env.COAST_DB_TEST !== '1') return;
+  const db = getSql();
+  await db`insert into users(id,username) values (${owner},'vista'), (${second},'glade')`;
+  for (const [iv, id] of [lead, cameo, both, namesake, other].entries()) {
+    await db`insert into media(id, kind, title, genres, poster_path) values
+      (${id}, 'movie', ${'Night Signal ' + iv}, array['Drama'], '/poster')`;
+    const cast = id === other ? [] : id === namesake ? [{id:'tmdb:347', name:'Indigo Peak', order:1}]
+      : [{...actor, order:id === lead ? 0 : 80}];
+    const credits = id === both ? [{id:'346', name:'Indigo Peak', role:'Director'}]
+      : id === other ? [{id:'999', name:'Ruby Mist', role:'Director'}] : [];
+    await db`insert into work_features(work_id, provider, features) values (${id},'tmdb',${{cast}}::jsonb)`;
+    await db`insert into metadata_snapshots(media_id, provider, raw) values (${id},'tmdb',${{facts:{credits}}}::jsonb)`;
+  }
+});
+
+beforeEach(async () => {
+  if (process.env.COAST_DB_TEST !== '1') return;
+  const db = getSql();
+  await db`delete from taste_statements`;
+  await db`delete from ratings`;
+});
+
+const row = async () => (await recommendationRows(owner, 'recommendations',
+  new URL('https://coast.invalid/?category=screen'))).items.map(item => item.id);
+
+run('an explicit answer alone can surface both a cameo and a lead without pinning, sharing or mixing namesakes', async () => {
+  const db = getSql();
+  expect(await row()).toEqual([]);
+  await sayTaste(owner, 'person:346', 2, 'Untrusted name');
+  const read = await selectedItemMatches(owner, [lead, cameo, both, namesake]);
+  expect(read.get(lead)!.score).toBe(read.get(both)!.score);
+  expect(read.get(cameo)!.score!).toBeLessThan(read.get(lead)!.score!);
+  expect(read.get(cameo)!.score!).toBeGreaterThan(50);
+  expect(read.get(namesake)!.score).toBeNull();
+  expect((await row()).sort()).toEqual([lead, cameo, both].sort());
+  expect((await row()).at(-1)).toBe(cameo);
+  expect((await tastePage(owner)).said).toMatchObject([{name:actor.name, trait:'person:346', how:2}]);
+  expect((await findTaste(owner, 'indigo')).map(c => c.trait).sort()).toEqual(['person:346','person:347']);
+  expect((await tastePage(second)).said).toEqual([]);
+  expect((await selectedItemMatches(second, [lead])).get(lead)?.score).toBeNull();
+  expect(await db`select * from tracking_state where user_id=${owner}`).toHaveLength(0);
+  await sayTaste(owner, 'genre:drama', -2);
+  expect(await suggested(owner, [lead,cameo,both,namesake].map(id => ({id})))).toEqual([{id:lead},{id:both}]);
+  await sayTaste(owner, 'genre:drama', 2);
+  await sayTaste(owner, 'person:346', -2);
+  expect(await suggested(owner, [lead,cameo,both,namesake].map(id => ({id})))).toEqual([{id:cameo},{id:namesake}]);
+});
+
+run('an old unique name is still editable and a shared name never selects an identity', async () => {
+  const db = getSql();
+  await db`insert into taste_statements(user_id,trait,name,how) values
+    (${owner},'by:ruby mist','Ruby Mist',2),(${owner},'by:indigo peak','Indigo Peak',-2)`;
+  const get = async () => selectedItemMatches(owner, [other, lead, both, namesake]);
+  const seen = await get();
+  expect(seen.get(other)?.score!).toBeGreaterThan(50);
+  for (const id of [lead,both,namesake]) expect(seen.get(id)?.score).toBeNull();
+  expect((await tastePage(owner)).said.map(s => s.trait).sort()).toEqual(['by:indigo peak','person:999']);
+  await keepTaste(owner, 'person:999');
+  expect([...(await db`select trait,sure from taste_statements where sure`)]).toMatchObject([{trait:'by:ruby mist',sure:true}]);
+  await sayTaste(owner,'person:999',-1);
+  expect((await get()).get(other)?.score!).toBeLessThan(50);
+  expect([...(await db`select trait from taste_statements where name='Ruby Mist'`)]).toMatchObject([{trait:'person:999'}]);
+  await sayTaste(owner,'person:999',null);
+  await sayTaste(owner,'by:indigo peak',null);
+  expect((await tastePage(owner)).said).toEqual([]);
+});
+
+run('a trained viewer also gets the actor-only match in the real shortlist and rows', async () => {
+  const db = getSql();
+  await db`insert into media(kind,title,genres)
+    select 'movie','Frost Lane '||n,array['Comedy'] from generate_series(1, 12) n`;
+  await db`insert into ratings(user_id,media_id,value)
+    select ${owner},id,4 from media where title like 'Frost Lane %'`;
+  await sayTaste(owner,'person:346',2);
+  await refreshTasteCaches();
+  const scores = await selectedItemMatches(owner, [lead,cameo,both]);
+  expect(scores.get(lead)!.score!).toBeGreaterThan(scores.get(cameo)!.score!);
+  expect(scores.get(cameo)!.score!).toBeGreaterThan(50);
+  const kept = await db`select score from user_taste_scores where user_id=${owner} and work_id=${cameo}`;
+  expect(kept[0]?.score).toBe(scores.get(cameo)!.score);
+  expect(await row()).toEqual(expect.arrayContaining([lead,cameo,both]));
+});
+
+run('a managed viewer loses hidden credits in answers, discovery, training, explanations and direct lookups', async () => {
+  const db = getSql();
+  const viewer = crypto.randomUUID();
+  await db`insert into users(id,username,settings,access_defaults) values
+    (${viewer},'meadow','{"featurePermissions":{"requests":true}}','{"libraryOnly":true}')`;
+  await db`update users set settings='{"features":{"homeProfiles":true,"newInterface":true,"requests":true},
+    "featurePermissions":{"homeProfiles":true,"newInterface":true,"requests":true}}' where id=${second}`;
+  await db`insert into taste_statements(user_id,trait,name,how) values
+    (${viewer},'person:999','Ruby Mist',2),(${viewer},'person:346','Indigo Peak',2)`;
+  await db`insert into ratings(user_id,media_id,value) values (${viewer},${other},5)`;
+  await db`update metadata_snapshots set certificate='U' where media_id=${lead}`;
+  await db`insert into home_profiles(owner_id,member_id,maximum_rating,hide_unrated,policy)
+    values (${second},${viewer},12,true,'{"jellyfin":{},"parts":{"taste":true}}')`;
+  expect((await getFeatureConfig(viewer)).features.personalisation).toBe(true);
+  const allowed = await knownPeople(viewer,{ids:['999','346']});
+  expect(allowed.find(c => c.id === '346')?.visible).toBe(true);
+  expect(allowed.find(c => c.id === '999')?.visible).toBe(false);
+  expect((await tastePage(viewer)).said.map(s => s.trait)).toEqual(['person:346']);
+  expect(await findTaste(viewer,'Ruby')).toEqual([]);
+  expect(await tasteOffers(viewer,other)).toEqual([]);
+  await expect(sayTaste(viewer,'person:999',1,'Ruby Mist')).rejects.toThrow('not found');
+  await refreshTasteCaches();
+  expect(JSON.stringify(await personalModel(viewer,'movie'))).not.toContain('Ruby Mist');
+  const answers = await selectedItemMatches(viewer,[other,lead],true);
+  expect(answers.has(other)).toBe(false);
+  expect(JSON.stringify(answers.get(lead))).not.toContain('Ruby Mist');
+  await db`update home_profiles set policy='{"parts":{"taste":false}}' where member_id=${viewer}`;
+  await expect(sayTaste(viewer,'person:346',1)).rejects.toThrow();
+});

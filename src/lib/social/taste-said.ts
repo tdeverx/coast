@@ -1,11 +1,13 @@
 // Shared statement vocabulary, explanations, suggestion controls and cold-start scoring.
+import {isPerson, majorRole, type PersonTrait} from './taste-people';
 import {canonicalTrait,subjectsFor,topicOf,topicsFor,wordsFor} from './taste-topics';
 import {favouritePattern,fitPatterns} from './taste-patterns';
 
 /** Hate, dislike, like, love. Nothing said is not there at all. */
 export type Said=-2|-1|1|2;
 export type TraitOf='genre'|'tag'|'studio'|'by';
-export type Trait=`${TraitOf}:${string}`;
+export type Trait=`${TraitOf}:${string}` | PersonTrait;
+export type TasteWork = {id: string; traits: readonly Trait[]; roles?: ReadonlyMap<Trait, number>};
 export type Statement={trait:Trait;name:string;how:Said;/** Asked, and still true. */sure:boolean};
 export const statementRatingMinimum = 12;
 /** Input order is newest first. One opinion per concept, even when different
@@ -21,6 +23,8 @@ export function statementSources(statements:readonly Statement[]) {
 export function distinctStatements(statements:readonly Statement[]) {
  return Array.from(statementSources(statements),([trait,one])=>trait===one.trait?one:{...one,trait});
 }
+export const statedPeople = (statements: readonly Statement[]) => statements
+  .filter(({trait, how}) => how > 0 && isPerson(trait)).map(({trait}) => trait.slice(7));
 export const statedGenres = (statements: readonly Statement[]) => distinctStatements(statements)
   .filter(({trait, how}) => how > 0 && ofOf(trait) === 'genre')
   .flatMap(({trait}) => wordsFor(trait));
@@ -43,9 +47,9 @@ const SPREAD=3;
 /** by hand: below this an exception is too weak to say anything, and so is what titles have in common. */
 const WEAK=.3;
 
-export const ofOf=(trait:Trait)=>trait.slice(0,trait.indexOf(':')) as TraitOf;
+export const ofOf=(trait:Trait)=>isPerson(trait) ? 'by' : trait.slice(0,trait.indexOf(':')) as TraitOf;
 
-export const isTrait=(value:string):value is Trait=>/^(genre|tag|studio|by):\S.*$/.test(value)&&value.length<=200&&value===value.toLowerCase();
+export const isTrait=(value:string):value is Trait=>isPerson(value) || /^(genre|tag|studio|by):\S.*$/.test(value)&&value.length<=200&&value===value.toLowerCase();
 const upper=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 /** In the middle of a sentence: who made something keeps its capitals. */
 export const wordOf=(trait:Trait,name:string)=>{const of=ofOf(trait);return of==='studio'||of==='by'||topicOf.get(trait)?.proper?name:name.charAt(0).toLowerCase()+name.slice(1);};
@@ -87,7 +91,11 @@ function remaining(start:number,how:Said,share:number,exception:Exception){
 export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],nameOf:(trait:Trait)=>string){
  statements=distinctStatements(statements);
  const said=new Map(statements.map(one=>[one.trait,one])),byTrait=new Map<Trait,Rated[]>();
- for(const one of rated)for(const trait of one.traits)byTrait.set(trait,[...(byTrait.get(trait)??[]),one]);
+ for (const one of rated) for (const trait of one.traits) {
+   const examples = byTrait.get(trait);
+   if (examples) examples.push(one);
+   else byTrait.set(trait, [one]);
+ }
  const word=(trait:Trait)=>wordOf(trait,nameOf(trait));
 
  /** What they rated against what they said, over many makers. */
@@ -117,9 +125,10 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
   return sums;
  };
  const own=new Map(rated.map(one=>[one.id,one]));
- const pendingRating=(work:{id:string;traits:readonly Trait[]})=>own.has(work.id)?undefined:favouritePattern(patterns,work.traits)?.score;
+ const pendingRating = (work: TasteWork) => own.has(work.id) ? undefined
+  : favouritePattern(patterns, work.roles ? work.traits.filter(t => majorRole(work.roles, t)) : work.traits)?.score;
  /** The strongest narrower thing that goes against what they said about something wide. `self`: a title is no reason for itself. */
- function exceptionTo({trait:from,how}:Statement,traits:readonly Trait[],self?:Rated,visit?:(one:Exception)=>void):Exception|undefined{
+ function exceptionTo({trait:from,how}:Statement,traits:readonly Trait[],self?:Rated,visit?:(one:Exception)=>void, roles?: TasteWork['roles']):Exception|undefined{
   const mine=self?.traits.includes(from)?self:undefined;
   let best:Exception|undefined;
   const better=(one:Exception)=>{
@@ -127,6 +136,7 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
    if(!best||one.strength>best.strength||(one.strength===best.strength&&(one.many>best.many||(one.many===best.many&&WIDTH[ofOf(one.because)]<WIDTH[ofOf(best.because)]))))best=one;
   };
   for(const because of traits){
+   if (!majorRole(roles, because)) continue;
    if(!narrower(because,from)&&!patterns?.[from]?.[because])continue;
    const told=said.get(because);
    if(told&&Math.sign(told.how)===Math.sign(how))continue;
@@ -148,17 +158,18 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
  }
 
  /** `base`: what Coast learned by itself. `leave`: what the page is about already, so it says nothing about the title. */
- function matchOf(work:{id:string;traits:readonly Trait[]},base:number|null,leave?:ReadonlySet<Trait>, trained=false):SaidMatch{
+ function matchOf(work:TasteWork,base:number|null,leave?:ReadonlySet<Trait>, trained=false):SaidMatch{
   if (!trained && base === null) base = pendingRating(work) ?? null;
   let exception:Exception|undefined;
   const start = base ?? 50;
   const pulls:{how:Said;left:number}[]=[];
-  const counts=statements.filter(({trait})=>work.traits.includes(trait)&&!leave?.has(trait)).map(one=>{
-   const share = doubted.get(one.trait) ?? 1;
+  const counts=statements.filter(({trait}) => !leave?.has(trait) && (isPerson(trait) && work.roles
+    ? work.roles.has(trait) : work.traits.includes(trait))).map(one=>{
+   const share = (doubted.get(one.trait) ?? 1) * (work.roles?.get(one.trait) ?? 1);
    let left = share;
    const but=exceptionTo(one,work.traits,own.get(work.id),ex=>{
     left=Math.min(left,remaining(start,one.how,share,ex));
-   });
+   }, work.roles);
    if(left>0)pulls.push({how:one.how,left});
    if(but&&(!exception||but.strength>exception.strength))exception=but;
    return {trait:one.trait,how:one.how,left:(1-(but?.strength??0))*share};
@@ -203,7 +214,7 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
  }
 
  /** For and against one title, the strongest first. */
- function reasonsOf(work:{id:string;traits:readonly Trait[]},match:SaidMatch):Reason[]{
+ function reasonsOf(work:TasteWork,match:SaidMatch):Reason[]{
   const all:Reason[]=[],{exception}=match;
   if(exception){
    const {because,from,many,stars,said:told}=exception,name=nameOf(because),good=(told??leans(stars!))>0;
@@ -218,7 +229,7 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
    if(Math.abs(lean)<WEAK)return [];
    // What is in nearly everything they rated tells little, and who made it tells most.
    const rare=1-.6*like.length/rated.length,as=like.filter(({stars})=>against(lean>0?-1:1,stars)).sort((a,b)=>Math.abs(b.stars-3)-Math.abs(a.stars-3)||a.title.localeCompare(b.title)).slice(0,3).sort((a,b)=>a.title.length-b.title.length)[0];
-   return as?[{trait,lean,as,weight:Math.abs(lean)*rare*(1+WIDTH[ofOf(trait)]/6)}]:[];
+   return as?[{trait,lean,as,weight:Math.abs(lean)*rare*(1+WIDTH[ofOf(trait)]/6)*(work.roles?.get(trait)??1)}]:[];
   }).sort((a,b)=>b.weight-a.weight);
   for(const {trait,lean,as} of learned)all.push({trait,name:nameOf(trait),good:lean>0,short:`${nameOf(trait)}, like ${as.title}`,line:`You gave it ${given(as.stars)}`,like:as.title});
   return all;

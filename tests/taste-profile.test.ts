@@ -6,7 +6,7 @@ import {unknownActivityDate} from '../src/lib/social/model';
 import {friendTasteAdjustment} from '../scripts/benchmarks/incumbent-friend-taste';
 import {createTasteRatingTrainer,negativeRatingWeight,ratingInfluence,tasteRatingAdjustment} from '../src/lib/social/taste-rating-model';
 
-const genres=namedFeatures(['Drama']),cast=namedFeatures(['Actor']),tags=namedFeatures(['Space exploration']);
+const genres=namedFeatures(['Drama']),cast=[{...namedFeatures(['Actor'])[0], order:0}],tags=namedFeatures(['Space exploration']);
 const watched:TasteWorkEvidence={rating:null,explicit:0,implicit:3,consumed:true,repeated:false};
 const favourite:TasteWorkEvidence={rating:null,explicit:5,implicit:0,consumed:false,repeated:false};
 const item=(count:number,evidence:TasteWorkEvidence,features:TasteFeatures)=>{
@@ -284,7 +284,8 @@ test('feature medians stay visible while the score also counts opposing ratings'
 });
 
 test('stored people favour sustained viewing and supported opinions over incidental credits',()=>{
- const frequent={cast:namedFeatures(['Regular collaborator'])},rated={cast:namedFeatures(['Rated collaborator'])};
+ const frequent={cast:[{...namedFeatures(['Regular collaborator'])[0], order:0}]};
+ const rated={cast:[{...namedFeatures(['Rated collaborator'])[0], order:0}]};
  const accumulator=createTasteAccumulator();
  for(let i=0;i<520;i++){
   const incidental={cast:namedFeatures([`Incidental ${i}`])};

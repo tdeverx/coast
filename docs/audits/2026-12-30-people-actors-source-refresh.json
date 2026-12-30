@@ -1,0 +1,88 @@
+{
+  "epoch": "people-actors-2026-12-30",
+  "baseline": "58ae9b50c6633fe94651a95fbb23b0a35cc43501",
+  "blanketAcceptance": false,
+  "review": [
+    "Screen identities and part sizes are used by the scorer, explicit feedback and the row shortlist. The frozen viewer audit stays unchanged.",
+    "Covered lead and small roles, same names, prior answers, removed access and the real row query with invented data. Restricted home history retains its number without revealing hidden credits.",
+    "The separate full-cast fixture times a 10,800-title publication with recurring and one-off cast members."
+  ],
+  "files": {
+    "docs/catalogue-maintenance.md": {
+      "previous": "cb1edf08d4131d34e3887cdc85392fd2c5434809221310de8577b25a826307c5",
+      "current": "a2326c5bbc4187ff68ae2d861c7c54d0a6428f4d4209f48dc2a028c082aecb5e"
+    },
+    "docs/taste-match.md": {
+      "previous": "dd5c2e36b22457d5534408055fc13d60b2c9fcefd3585a70b514439073fb39da",
+      "current": "e425d8a972e0ec0d98a3ab7a9bb96919c7a8bf95572cf8f68e98cb1967c49668"
+    },
+    "scripts/source-style.ts": {
+      "previous": "ef4130ebf1ee88120a8ffa1885ec20651c072f8e1cf0175ad0ad49a8a7645731",
+      "current": "8f04dcd0a30fa9d937a514abac32ee5955ba6f5f54553b2f8c73e69a431486bc"
+    },
+    "src/lib/recommendations/interests.server.ts": {
+      "previous": "76959f728c74c0c1f86e6260367ccf28a16b803fb53d8b8763ceb7afad878e3b",
+      "current": "b327240d470d8b8518f51bf00ec558b34317d56b153b79e25cece38e968e2757"
+    },
+    "src/lib/recommendations/query.server.ts": {
+      "previous": "dc4f21f2091206a6d3ade3c2803455465e587ba3d0315bb126f293f0cae339f4",
+      "current": "52083566fc39fb784e5237bcc88336ceb4b708c08da710c96540da71a14aac73"
+    },
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "c69a6a5d907bf9f70a26d44476988a85b27cd87b7a8c670f0a94e8d9e00fbf73",
+      "current": "bc4c5886e9adf3f5ac5884a78651e8c4148d7a2b60f1585907bf5a8b16be69a1"
+    },
+    "src/lib/social/taste-feedback.ts": {
+      "previous": "6e9cdaec0440446972976ee5f1d97f10525f3fb0f25e3d262d2bf5f867f56968",
+      "current": "8323a7d87ac4553f31eab4d6db3fda26150b1576b2679fc5f0cc2d1324c4960e"
+    },
+    "src/lib/social/taste-history.server.ts": {
+      "previous": "1e9d83a93406d40a3768f38df9432aed4ed86446fb032ec723f91fd4d3c177a2",
+      "current": "fa2863837acd9f0c1b2b5de1c9316106a886bc279eb8d92cb75b068f0d91ca9f"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "e598b33f15cc07166d713a5feba2c23a02d98ef9eba373719275fe55f249ff05",
+      "current": "008e44604d8d65c5826cdad19cbf9ef04eed15aa4199b3f6ebc52e3aed406582"
+    },
+    "src/lib/social/taste-personal-publish.server.ts": {
+      "previous": "85d0577fdd66138a58ba89fc06a5407c5c7ee806649ffe794632d608bdc0720f",
+      "current": "c966238c6e9ccb09fdc2866f96a29ec199f0691d0bab3897597b557fb0bfe3e9"
+    },
+    "src/lib/social/taste-profile.ts": {
+      "previous": "b8534ced9345b5e052024eaf13a0fa02c62e94885c5c3f1af7dde77428855481",
+      "current": "a87cddb5f299ffe5266c72e73be13b6e0de3016ac1b3d0950ebb6ddd7c86ad9d"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "52dc38cc9bd95623e1fd6f639bdafdb7bcb04cddfe2900136fcb8257e14139b7",
+      "current": "2939b919a6a602238b91e0005c917fde44dc921fb1c4bd5bb9542e150a929824"
+    },
+    "src/lib/social/taste-said.ts": {
+      "previous": "7294b26fd159667c684837ecffc9462732f973ff69a6b85f023ceefa09e99dd0",
+      "current": "0c2a32312cc99398b8ca4b16393944a2fa443d6d98d7670afd0dafb28effb1c6"
+    },
+    "src/lib/social/taste-selected-rules.ts": {
+      "previous": "7d37554153aa8853382cc683da9df9c2183f682586902ebcd3188f423ab6b45e",
+      "current": "3ccba33e68c046476eae89ccba461207223279370d2d890a23c2f64cedb2b969"
+    },
+    "src/lib/social/taste-shortlist.server.ts": {
+      "previous": "ffcc132c172956527c462998b2c3bb9bf85bf5c379fec22857c5c341e3b97a4e",
+      "current": "bc3ae8102804833761a4172f9f6c7c6f9dadfe08447611075596a5abb517c726"
+    },
+    "src/lib/social/taste-v2.ts": {
+      "previous": "1b9ffa68bf94cdb03fc22be07819cb1e7504fc0b8296f8426b8491d26f20b78a",
+      "current": "5a95d44631dbd06efde6175a89815fcaaa34e7414a8e674930e41dd91b6d0feb"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "ee311621f11394ce8c482c1eecf858fc4cd3916458e5a51f12ef8f3ca3798b62",
+      "current": "a0ec07fd5b2c84310c28e105da8c618e848aec4861fc63bd2d26c2a4e5f33261"
+    },
+    "tests/taste-profile.test.ts": {
+      "previous": "b0d9dfce77f4d62446e11dfbde94668143ba0c79e99136f6a07c3fa500291271",
+      "current": "8ae4cc3feb9e25f0e9e7b195685af7bba285d70939165f416c2ff2329caadc03"
+    },
+    "tests/taste-said-db.test.ts": {
+      "previous": "e566cd03d020c834a934678a153eeb198ada2239cd8518ca010e38b131be8d0d",
+      "current": "97a5fb1ddd05308f47b082c2e170409dc2bc9643a1457dc1de3ec03bf36e032c"
+    }
+  }
+}

@@ -39,6 +39,14 @@ Before someone has any history in a medium, `taste-transfer.ts` can supply a cau
 
 The estimate cannot exceed 75, and confidence cannot exceed 50. Statements can still adjust it. It never replaces an established profile or fills a deliberately withheld fold. A new publication with local history retires the estimate. Changes to category access or home restrictions invalidate it before the next refresh. See the [comparison of three ways to share topics](audits/2026-12-30-taste-results/transfer.md).
 
+## People and role size
+
+A single private `person:<TMDB ID>` answer covers acting, directing and creating a show. A director who also appears in one scene gets the director's full share once. Coast resolves an older `by:<name>` only for an unambiguous screen maker, with no same-named book or music credit. A read leaves the saved key alone. The next edit replaces it, and undo removes the original. Ambiguous answers stay editable by name.
+
+Every credited part can teach a preference. When deciding what to recommend, the first three movie credits have a full share. Later shares fall as three divided by one-based billing rank. A series uses the share of its episodes. Unknown or tiny parts have a tenth of a share. Only a share over half can undo a broader preference or hide a title. Direct likes and loves can bring even a cameo into a row. A preference inferred from cast overlap alone starts weaker, in proportion to independent stories divided by that count plus two.
+
+The personal fit keeps repeated actors when a history matures. Match batches discard catalogue frequencies for unrelated performers. The People grid and search stream credits in batches of 300 titles. A bounded catalogue cache holds names, numeric IDs and portraits. Each request checks the viewer's current title limits before looking up names. Neither the directory nor the shared catalogue holds a viewer's answers.
+
 ## What the viewer says
 
 Someone can say outright that they love, like, dislike or hate a genre, a theme, a studio or a person. Coast keeps these statements private in `taste_statements`. Changing, confirming or removing one invalidates that person's saved matches. When scheduled refreshes are enabled, the edit requests a new publication. [Training and replay results](audits/2026-12-30-taste-training/README.md) use made-up viewers only.

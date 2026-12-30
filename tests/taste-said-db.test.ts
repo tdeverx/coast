@@ -24,7 +24,7 @@ beforeAll(async()=>{
   const id=ids[name as Name];
   await sql`insert into media(id,kind,title,genres,poster_path) values(${id},'movie',${title},${sql.array([...genres],'TEXT')}::text[],'/poster.jpg')`;
   await sql`insert into work_features(work_id,provider,features) values(${id},'tmdb',${JSON.stringify({tags:[{id:tag,name:tag}]})}::text::jsonb)`;
-  await sql`insert into metadata_snapshots(media_id,provider,raw) values(${id},'tmdb',${JSON.stringify({facts:{studios:[{name:studio}],credits:[{id:'1',name:'Head of '+studio,role:'Director'}]}})}::text::jsonb)`;
+  await sql`insert into metadata_snapshots(media_id,provider,raw) values(${id},'tmdb',${JSON.stringify({facts:{studios:[{name:studio}],credits:[{id:String(Object.values(titles).findIndex(v => v[1] === studio)+1),name:'Head of '+studio,role:'Director'}]}})}::text::jsonb)`;
  }
 });
 afterAll(async()=>{
@@ -43,7 +43,7 @@ const at=(query:Record<string,string>)=>new URL(`coast:/?${new URLSearchParams(q
 const shown=async(query:Record<string,string>={},feature='recommendations')=>(await recommendationRows(user,feature,at({category:'screen',...query}))).items.map(item=>item.title);
 
 run('a title is about its genres, themes, studio and director, by one word each',async()=>{
- expect((await workTraits([ids.saw])).get(ids.saw)).toEqual(['genre:horror','tag:gore','studio:lionsgate','by:head of lionsgate']);
+ expect((await workTraits([ids.saw])).get(ids.saw)?.traits).toEqual(['genre:horror','tag:gore','studio:lionsgate','person:6']);
 });
 run('confirming a newer spelling keeps its direction and leaves each original answer editable', async () => {
  const sql=getSql(), films=Array.from({length:3},()=>crypto.randomUUID());

@@ -1,6 +1,7 @@
 import type { TasteFeature, TasteMedium } from './taste-profile';
 import { distinctStatements, narrower, traitsOf, type Statement, type Trait } from './taste-said';
 import { fitPatterns, type TastePatterns } from './taste-patterns';
+import { majorRole, screenRoles } from './taste-people';
 import { subjectsFor } from './taste-topics';
 import { ratingUtility } from './taste-selected-audience';
 import type { TasteV2Features, TasteV2Observation } from './taste-v2';
@@ -8,15 +9,16 @@ import type { TasteV2Features, TasteV2Observation } from './taste-v2';
 const names = (items?: TasteFeature[]) => items?.map(item => item.name) ?? [];
 
 /** Resolve aliases identically in fitting and prediction, even when provider ids differ. */
-export function feedbackTraits(medium: TasteMedium, features: TasteV2Features) {
+export function feedbackTraits(medium: TasteMedium, features: TasteV2Features, roles = screenRoles(features)) {
   const screen = medium === 'movie' || medium === 'show';
   const studios = screen ? [...names(features.studios), ...names(features.networks)]
     : medium === 'game' ? names(features.developers) : [];
-  const by = screen ? [...names(features.creators), ...names(features.directors)]
-    : medium === 'music' ? names(features.artists)
+  const by = medium === 'music' ? names(features.artists)
     : medium === 'book' || medium === 'comic' ? names(features.writers) : [];
-  return traitsOf({genres:names(features.genres), tags:[...names(features.tags), ...names(features.themes)],
+  const traits = traitsOf({genres:names(features.genres), tags:[...names(features.tags), ...names(features.themes)],
     studios:studios.slice(0, 6), by:by.slice(0, 4)});
+  if (screen) traits.push(...roles.keys());
+  return traits;
 }
 
 type Sample = {family:string; base:number; target:number; traits:Trait[]};
@@ -26,13 +28,14 @@ export type StatementFit = Partial<Record<Trait,Term>>;
 
 const familyOf = (row: TasteV2Observation) => row.family ?? row.features.franchises?.[0]?.id ?? row.work.id;
 
-export function patternTraits(medium: TasteMedium, features: TasteV2Features) {
-  const terms = new Set<string>(feedbackTraits(medium, features));
+export function patternTraits(medium: TasteMedium, features: TasteV2Features, predicting = false) {
+  const roles = screenRoles(features);
+  const traits = feedbackTraits(medium, features, roles);
+  const terms = new Set<string>(predicting ? traits.filter(t => majorRole(roles, t)) : traits);
   for (const label of [...names(features.tags), ...names(features.themes)]) {
     const word = label.trim().toLowerCase();
     if (word && !subjectsFor(word).length && !terms.has('genre:' + word)) terms.add('tag:' + word);
   }
-  for (const actor of features.cast ?? []) if (actor.id.startsWith('tmdb:')) terms.add('cast:' + actor.id);
   return [...terms];
 }
 
@@ -103,13 +106,15 @@ export function fitStatements(medium: TasteMedium, statements: readonly Statemen
 
 export function statementEffect(model: StatementFit, medium: TasteMedium, features: TasteV2Features, score: number | null,
   context?: readonly string[]) {
-  const traits = feedbackTraits(medium, features);
+  const roles = screenRoles(features);
+  const traits = feedbackTraits(medium, features, roles);
   const estimate = score === null ? 'standalone' : 'coefficient';
   const matches: {trait:Trait; effect:number}[] = [];
   for (const trait of traits) {
     const term = model[trait];
     if (!term) continue;
-    const effect = term.exceptions.some(key => (context ?? traits).includes(key)) ? 0 : term[estimate];
+    const exception = term.exceptions.some(key => (context ?? traits).includes(key) && majorRole(roles, key as Trait));
+    const effect = exception ? 0 : term[estimate] * (roles.get(trait) ?? 1);
     matches.push({trait, effect});
   }
   if (!matches.length) return;
@@ -118,7 +123,7 @@ export function statementEffect(model: StatementFit, medium: TasteMedium, featur
   let positive = 1;
   let negative = 1;
   for (const {trait, effect} of matches) {
-    if (matches.some(other => other.effect * effect < 0 && narrower(other.trait, trait))) continue;
+    if (matches.some(other => other.effect * effect < 0 && majorRole(roles, other.trait) && narrower(other.trait, trait))) continue;
     if (effect > 0) positive *= 1 - effect;
     else negative *= 1 + effect;
   }

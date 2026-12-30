@@ -4,6 +4,7 @@ import {createTasteAccumulator, prepareTasteReference, scorerFromReference, tast
 import {applyTasteV2Display, fitTasteV2Display, tasteV2DisplayFolds, tasteV2DisplayFoldCount, type TasteV2Display, type DisplayPoint} from './taste-v2-display';
 import {asFit, fitOrderedRatings, fromStars, orderedValue, type OrderedModel, type OrderedObservation} from './taste-v2-ordinal';
 import type {TasteObservation} from './taste-training';
+import { castPull, isPerson } from './taste-people';
 import { statementRatingMinimum, type Statement } from './taste-said';
 import { favouritePattern, type TastePatterns } from './taste-patterns';
 import { sharedEstimate, type SharedTopics } from './taste-transfer';
@@ -66,7 +67,7 @@ export function prepareTasteV2Catalogue(rows:Iterable<TasteV2Features>, dimensio
 }
 
 type Counts = {watched:number; completed:number; returns:number; favourites:number; drops:number};
-type Trait = {dimension: Family; id:string; name:string; key:string};
+type Trait = {dimension: Family; id:string; name:string; key:string; pull?:number};
 export type TasteV2Affinity = Omit<Trait, 'key'> & Counts & {
   affinity:number; confidence:number; works:number; independent:number; rated:number;
   supporting:string[]; contradicting:string[]; familiarity?:number; ratingFit?:number; ratingConfidence?:number; actionFit?:number; actionConfidence?:number;
@@ -103,7 +104,8 @@ function tokens(features:TasteV2Features, dimensions:readonly Family[]):Trait[] 
         if (descriptions.has(label)) continue;
         descriptions.add(label);
       }
-      result.push({dimension, id:f.id, name:f.name || f.id, key:fingerprint(dimension,f.id)});
+      result.push({dimension, id:f.id, name:f.name || f.id, key:fingerprint(dimension,f.id),
+        pull: dimension === 'cast' ? castPull(f) : undefined});
     }
   }
   return result;
@@ -452,7 +454,7 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
       {score:null,confidence:0,signals:[],reason:profile.works?'Insufficient shared evidence':'No personal evidence'};
     if(profile.stage==='personal' || profile.stage==='contrast') return fit;
     const raw = supported ? balance(profile,features,fit,details) : fit;
-    const context = profile.patterns && patternTraits(profile.medium, features);
+    const context = profile.patterns && patternTraits(profile.medium, features, true);
     if (context) {
       const favourite = favouritePattern(profile.patterns, context);
       if (favourite && favourite.score > (raw.score ?? 50)) {
@@ -463,8 +465,9 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
           if (details) raw.base = 50;
         }
         if (details) {
-          const label = (key:string) => key.startsWith('cast:')
-            ? features.cast?.find(actor => key === 'cast:' + actor.id)?.name ?? key
+          const label = (key:string) => isPerson(key)
+            ? [...features.creators ?? [], ...features.directors ?? [], ...features.cast ?? []]
+              .find(person => person.id === 'tmdb:' + key.slice(7))?.name ?? 'Person'
             : key.slice(key.indexOf(':') + 1);
           raw.signals.unshift({dimension:'combination', id:pairKey(topic, other), name:label(topic) + ' + ' + label(other),
             affinity:score, works:families, independent:families, rated:families, confidence,
@@ -513,15 +516,20 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
     familyCounts.set(t.dimension,1+(familyCounts.get(t.dimension)??0));
     if(model && Object.hasOwn(model.coefficients,t.key)) ordinalCounts.set(t.dimension,1+(ordinalCounts.get(t.dimension)??0));
   }
-  let mass=0, confidenceSum=0, latent=0;
+  // No part size enters training. In a prediction discount the target role,
+  // and shrink a preference inferred from just one ensemble towards neutral.
+  // Retain the strongest share after normalisation, even for a cast-only match.
+  let mass=0, confidenceSum=0, latent=0, strongestShare=0;
   const terms=matches.map(({t,known})=>{
-    const weight=weights[t.dimension]/familyCounts.get(t.dimension)! * Math.sqrt(known.confidence/100);
+    const share = t.pull === undefined ? 1 : t.pull * known.independent / (known.independent + 2);
+    strongestShare = Math.max(strongestShare, share);
+    const weight=weights[t.dimension]/familyCounts.get(t.dimension)! * Math.sqrt(known.confidence/100) * share;
     const coefficient=model?.coefficients[t.key]??0;
-    const value=coefficient ? coefficient*Math.sqrt(weights[t.dimension]/ordinalCounts.get(t.dimension)!) : 0;
+    const value=coefficient ? coefficient*Math.sqrt(weights[t.dimension]/ordinalCounts.get(t.dimension)!) * share : 0;
     mass+=weight;
     confidenceSum+=weight*known.confidence;
     latent+=value;
-    return {t,known,weight,value};
+    return {t,known,weight,value,share};
   });
   if(!mass) return {score:null,confidence:0,signals:[],reason:'Insufficient shared evidence'};
   // The preference model only participates when the target has a fitted term.
@@ -530,7 +538,7 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
   let base=50, ordinalSlope=0;
   if(model && learned) {
     const typical=orderedValue(model,0);
-    base+=learned*(typical-50);
+    base+=learned*(typical-50)*strongestShare;
     ordinalSlope=Math.abs(latent)>1e-8 ? (orderedValue(model,latent)-typical)/latent :
       (orderedValue(model,.0001)-orderedValue(model,-.0001))/.0002;
   }
@@ -539,10 +547,10 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
   const choiceFamilies=[...present.keys()].filter(f=>descriptive.has(f) || specific.has(f));
   const signals:TasteV2Signal[]=[];
   let score=base;
-  for(const {known,t,weight,value} of terms) {
-    let contribution=(1-learned)*(known.affinity-50)*weight/mass + learned*value*ordinalSlope;
+  for(const {known,t,weight,value,share} of terms) {
+    let contribution=(1-learned)*(known.affinity-50)*weight/mass*strongestShare + learned*value*ordinalSlope;
     if(actionScale && choiceFamilies.includes(t.dimension) && known.familiarity) {
-      contribution+=actionScale*32*known.familiarity/(choiceFamilies.length*present.get(t.dimension)!);
+      contribution+=actionScale*32*known.familiarity*share/(choiceFamilies.length*present.get(t.dimension)!);
     }
     score+=contribution;
     if(details) signals.push({...known,contribution});
@@ -554,7 +562,9 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
       for(const {t:right} of matches) {
         if(!specific.has(right.dimension) && !(left.dimension==='genres' && right.dimension==='tags')) continue;
         const pair=lookup.pairs.get(pairKey(left.key,right.key));
-        if(pair && (!strongest || Math.abs(pair.offset)>Math.abs(strongest.offset))) strongest=pair;
+        if (!pair) continue;
+        const offset = pair.offset * (right.pull ?? 1);
+        if (!strongest || Math.abs(offset) > Math.abs(strongest.offset)) strongest = {...pair, offset};
       }
     }
     if(strongest) {
@@ -568,7 +578,7 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
     }
   }
   signals.sort((a,b)=>Math.abs(b.contribution)-Math.abs(a.contribution) || a.name.localeCompare(b.name));
-  return {score:Math.round(clamp(score,0,100)),base,confidence:Math.round(confidenceSum/mass),signals,
+  return {score:Math.round(clamp(score,0,100)),base,confidence:Math.round(confidenceSum/mass*strongestShare),signals,
     reason:learned?'Personal ratings and shared traits':profile.stage==='actions'?'Personal viewing choices':'Shared personal preferences'};
 }
 
@@ -664,7 +674,7 @@ function scorePersonal(profile:TasteV2Profile<TasteMedium>,features:TasteV2Featu
     for(const t of matched) counts.set(t.dimension,1+(counts.get(t.dimension)??0));
     let latent=0;
     for(const t of matched) {
-      const value=contrast.coefficients[t.key]*Math.sqrt(weights[t.dimension]/counts.get(t.dimension)!);
+      const value=contrast.coefficients[t.key]*Math.sqrt(weights[t.dimension]/counts.get(t.dimension)!)*(t.pull??1);
       latent+=value;
       if(details) contrastTerms.push({t,value});
     }

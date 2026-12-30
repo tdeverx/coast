@@ -1,8 +1,9 @@
+import {visibleTasteEvidence} from './taste-history.server';
 import {sql} from 'drizzle-orm';
 import {getDb,getSql} from '#lib/server/db/index.js';
 import {trackReadQuery} from '#lib/server/db/read-cancellation.js';
 import {AppError} from '#lib/server/security/errors.js';
-import {requireFeature,type FeatureConfig} from '#lib/server/features.js';
+import {getFeatureConfig,requireFeature,type FeatureConfig} from '#lib/server/features.js';
 import {visibleTitles} from '#lib/server/auth/home-limits.server.js';
 import {maxTasteBatchSize} from './card-taste';
 import {personalMatchVersion,tasteRevisionSql,targetFeatures} from './taste-cache.server';
@@ -104,6 +105,8 @@ async function references(owner:string,keys:Key[],whole=false){
 
 /** Returns the owner's full model. Sharing needs a separate visibility-filtered projection. */
 export async function personalModel(userId:string,medium:TasteMedium){
+  const config = await getFeatureConfig(userId);
+  if (config.homeOwnerId && !(await visibleTasteEvidence(userId))) return null;
   return (await references(userId,[{medium,fold:-1}],true)).get(referenceKey({medium,fold:-1}))?.model??null;
 }
 
@@ -113,7 +116,7 @@ export async function selectedItemMatches(userId:string,workIds:readonly string[
   if (workIds.length > maxTasteBatchSize) throw new AppError(400,`Choose up to ${maxTasteBatchSize} titles.`);
   const config = verified ?? await requireFeature(userId,'personalisation');
   if (!config.features.personalisation) return new Map<string,PersonalItemMatch>();
-  const targets = await publishedTargets(userId, workIds);
+  const targets = await publishedTargets(userId, config.homeOwnerId ? await visibleTitles(userId, [...workIds]) : workIds);
   const { matches, trained } = await matchTargets(userId, targets, config, inspect, keys => references(userId, keys, inspect));
   const told = await withSaid(userId, targets.map(({id, root, medium}) => {
     const {score, pending} = matches.get(id)!;
@@ -126,9 +129,8 @@ export async function selectedItemMatches(userId:string,workIds:readonly string[
     match.reasons=reasons;
   }
   // The parts of the number name and count what a model learned from. Once any of that is out of a managed profile's sight, it gets the number alone.
-  if(inspect&&matches.size&&config.homeOwnerId){
-    const learned=Array.from(await trackReadQuery(()=>getSql()<{root:string}[]>`select distinct root from user_taste_match_members where user_id=${userId}`),({root})=>root);
-    if((await visibleTitles(userId,learned)).length<learned.length)for(const match of matches.values())match.signals=[];
+  if (inspect && matches.size && config.homeOwnerId && !(await visibleTasteEvidence(userId))) {
+    for (const match of matches.values()) match.signals = [];
   }
   return matches;
 }
@@ -208,7 +210,7 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
     // Estimate the correction on the same scale as the donors. Neither its
     // eligibility nor its size can change just because a viewer added a like.
     const reference = baseline ?? own.score;
-    const outcome=scoreSelected(full.reference,work,reference,()=>selectedLowerScore(entry.model,item),overrides);
+    const outcome=scoreSelected(full.reference,{...work,cast:item.cast},reference,()=>selectedLowerScore(entry.model,item),overrides);
     match.score = Math.max(0, Math.min(100, own.score + (outcome.score - reference)));
     if (baseline !== undefined && baseline !== own.score) match.learned = outcome.score;
     match.rule = outcome.rule;
