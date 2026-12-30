@@ -1,0 +1,27 @@
+{
+  "epoch": "taste-rank-2026-12-30",
+  "baseline": "0197836b7cfaae3088fabcec49be852e26c65f69",
+  "blanketAcceptance": false,
+  "review": [
+    "Rank positive matches within the current medium's candidates. Keep confidence, explicit exclusions, equal scores, stale revisions and the ordinary minimum bonus.",
+    "Replayed feed, genre and seed-related rows with the fixed 24-viewer panels on PostgreSQL 19. Top-20 five-star appearances rose from 1222 to 1232 and from 1518 to 1557. Card scores did not change."
+  ],
+  "files": {
+    "docs/taste-match.md": {
+      "previous": "38e5cd4195fe4df8d5480bda34ea7c082d077ae8219928d9903d3fdb152fb123",
+      "current": "ec63c94a7542ae60c79a197adc0249376e03b6318d14661630c9a677556ccfa7"
+    },
+    "src/lib/recommendations/query.server.ts": {
+      "previous": "b50b15eef95918d1f597582c29db9c6978d44aca9300c2d6bbfe4c392e74e330",
+      "current": "dc4f21f2091206a6d3ade3c2803455465e587ba3d0315bb126f293f0cae339f4"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "aa6ecd788f3ddb4016580f9fe6b6a1e59813fb4c00e4b60dabf56aeebd9d5e0e",
+      "current": "ca51669071a212cd515162bea1eea41696fd329a1380ddbfff575f34313c1101"
+    },
+    "tests/taste-cache-db.test.ts": {
+      "previous": "651200a548d25e06f06d53054d315817e64ba816f3cbf7fd5c0a14bd5bf491cb",
+      "current": "303f29080d2d2d30823095e7638b3ab91eec2920779cee787938808c6d929420"
+    }
+  }
+}

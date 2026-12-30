@@ -71,6 +71,10 @@ Cards that Coast picked for someone say one short reason once the match is 60% o
 The background job can spend time understanding the full history. Item scoring compares that saved personal profile with the item’s current features. Choosing when to run the comparison is an engineering decision. First establish that the comparison predicts personal enjoyment. The refresh job scores all eligible shortlist candidates in batches of 300, including older releases. It stores the match, confidence, return tie-break and whether the fit already includes statements. The card reads current metadata, so a metadata edit can change a card before the next refresh.
 
 
+## From a match to a recommendation
+
+Within a row, each medium ranks its positive, current matches against one another. A title earns the larger of its ordinary bonus and its percentile times 30 points, scaled by confidence in both cases. Ties share one percentile. A lone candidate keeps the ordinary bonus. Neutral, missing, stale and below-neutral scores get no percentile bonus. The number on the card stays the same. Provider positions, the subject of a row and what the viewer has asked to hide still matter.
+
 ## Optional synopsis matching
 
 Operators can encode movie and show descriptions offline for the story-and-credit comparison. The ordinary scorer works with the catalogue metadata already available. The export includes only descriptions that need encoding, and a changed description immediately makes its old vector ineligible. The web process never downloads weights or makes an inference request. A scheduled taste refresh picks up updated examples from the viewer's history.

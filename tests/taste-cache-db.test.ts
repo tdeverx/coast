@@ -387,6 +387,10 @@ run('recommendations use fresh return patterns only to break equal ranks',async(
   const ordered=async()=>(await recommendationRows(owner,'recommendations',new URL('http://test/?category=screen')))
    .items.map(item=>item.id).filter(id=>works.includes(id));
   expect(await ordered()).toEqual([higher,preferred,lower]);
+  // In this narrow set 81 at 70% confidence used to lose to 80 at 80%
+  // (13.02 versus 14.4 points). The best match earns 21 by relative rank.
+  await sql`update user_taste_scores set confidence=70 where user_id=${owner} and work_id=${higher}`;
+  expect(await ordered()).toEqual([higher,preferred,lower]);
   await sql`update user_taste_scores set revision='stale' where user_id=${owner} and work_id=${preferred}`;
   expect(await ordered()).toEqual([higher,lower]);
  }finally{
