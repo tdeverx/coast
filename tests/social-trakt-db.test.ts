@@ -4,6 +4,7 @@ import {eq} from 'drizzle-orm';
 import {getDb,getSql} from '../src/lib/server/db';
 import {users,providerInstances,providerConnections,media} from '../src/lib/server/db/schema';
 import {TraktAdapter} from '../src/lib/providers/trakt/adapter.server';
+import {version} from '../src/lib/version';
 import {ProviderHttpError} from '../src/lib/server/security/provider-fetch';
 import {defaultSyncPreferences} from '../src/lib/providers/contracts';
 import {ingestMetadata} from '../src/lib/catalogue/service.server';
@@ -101,7 +102,7 @@ run('Adventure Time S01E02 accepts a Trakt start receipt without recording a wat
   }, 'fixture');
   await executeLiveScrobbleToAdapter(userId, context.connection.id,
     {mediaId:episode.id,sessionId,event:'start',progress:18.06}, {...context,adapter});
-  expect(requests).toEqual([{episode:{ids:{trakt:traktId}},progress:18.06,app_version:'0.1.0'}]);
+  expect(requests).toEqual([{episode:{ids:{trakt:traktId}},progress:18.06,app_version:version}]);
   expect(await sql`select id from tracking_events where media_id=${episode.id}`).toHaveLength(0);
   expect(await sql`select session_id from social_scrobble_deliveries where session_id=${sessionId}`).toHaveLength(0);
  } finally {

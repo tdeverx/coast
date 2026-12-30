@@ -1,7 +1,7 @@
 <!-- What Coast is, and starting over. -->
 <script lang="ts">
   import { Cell, Cells, Stack } from 'coastal';
-  import { version } from '../../../../package.json';
+  import { version } from '#lib/version.js';
   import { asker } from '../../ask.svelte';
   import { repository } from './credits';
   import { over } from './over.svelte';

@@ -2,6 +2,7 @@ import { jellyfinBook, jellyfinBooks, jellyfinBookPage } from './reading.server'
 import {companionPageSchema} from './companion';
 import {vrchatDeviceProfile,type VrchatVideoCodec} from '#lib/sharing/vrchat-profile.js';
 import { artworkKeys, artworkTypes } from '#lib/artwork.js';
+import { version } from '#lib/version.js';
 import {activeSessionsSchema,streamPresentation} from './streams';
 import * as v from 'valibot';
 import { jellyfinAudiobookFile, jellyfinAudiobookPage } from './audiobooks.server';
@@ -123,7 +124,7 @@ const identitySchema = v.object({
 // Only identifiers of this title may participate in canonical identity matching.
 const canonicalIdProviders = new Set(['tmdb', 'imdb', 'tvdb']);
 export function jellyfinAuthorization(deviceId: string, token?: string) {
-  return `MediaBrowser Client="Coast", Device="Coast Web", DeviceId="${deviceId.replace(/[^\w-]/g, '')}", Version="0.1.0"${token ? `, Token="${token.replace(/["\\\r\n]/g, '')}"` : ''}`;
+  return `MediaBrowser Client="Coast", Device="Coast Web", DeviceId="${deviceId.replace(/[^\w-]/g, '')}", Version="${version}"${token ? `, Token="${token.replace(/["\\\r\n]/g, '')}"` : ''}`;
 }
 function subtitleFingerprint(track: {Path?:string|null;IsExternal:boolean;Index:number;Codec?:string|null;Language?:string|null;DisplayTitle?:string|null}) {
   if(track.IsExternal&&!track.Path)return undefined;
