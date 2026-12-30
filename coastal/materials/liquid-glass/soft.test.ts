@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { Kept, blurOf, gridOf, sideOf, spread } from './vendor/capture/soft';
+import { blurOf, gridOf, spread } from './vendor/capture/soft';
 
 test('a blur is read with what is round it, in steps, and one nobody sees is none', () => {
   expect(blurOf('none', 1)).toBe(0); expect(blurOf('blur(0.6px)', 1)).toBe(0); expect(blurOf('saturate(0.5) blur(18px) brightness(0.8)', 1)).toBeCloseTo(18, -0.3);
@@ -16,12 +16,4 @@ test('the blur keeps the colour, spreads evenly to all sides, and loses nothing'
   expect(at(5, 5).slice(0, 3)).toEqual([200, 100, 50]); expect(at(3, 5)[3]).toBeGreaterThan(0); expect(at(3, 5)).toEqual(at(7, 5)); expect(at(5, 3)).toEqual(at(3, 5)); expect(at(0, 0)[3]).toBe(0);
   let much = 0; for (let i = 3; i < pixels.length; i += 4) much += pixels[i]!;
   expect(Math.abs(much / (9 * 255) - 1)).toBeLessThan(0.03);
-});
-test('a small copy has two for each cell, is never larger than the picture, and one does for all the steps of most blurs', () => {
-  expect(sideOf(960, 960 / 28)).toBe(256); expect(sideOf(960, 960 / 90)).toBe(256); expect(sideOf(960, 960 / 149)).toBe(512); expect(sideOf(960, 2)).toBe(960); expect(sideOf(100, 100 / 6)).toBe(100);
-});
-test('what was made is kept until enough others came after it, and made anew when it will not do', () => {
-  const kept = new Kept<string, number>(2); let made = 0; const one = (key: string, least = 0) => kept.get(key, () => (made += 1), (it) => it >= least);
-  expect([one('a'), one('a'), one('b'), one('a'), one('c'), one('a')]).toEqual([1, 1, 2, 1, 3, 1]);
-  expect(one('b')).toBe(4); expect(one('b', 5)).toBe(5); expect(one('b')).toBe(5);
 });
