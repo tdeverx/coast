@@ -108,7 +108,12 @@ export function earned({ moved }: Pick<Quota, 'moved'>): string | undefined {
 /** Whether an admin can answer it. What asks someone about their own request or stream is theirs. */
 export function forAdmins(asked: Pick<Asked, 'automationId' | 'step'>, all: Pick<Automation, 'id' | 'how' | 'steps'>[]): boolean {
   const one = all.find(({ id }) => id === asked.automationId), at = one && asked.step ? find(one.steps, asked.step) : undefined;
-  return !!at && (one!.how === 'ask' || at.list[at.at]!.block === 'admin');
+  return !!at && (one!.how === 'ask' || ['admin', 'remove'].includes(at.list[at.at]!.block));
+}
+/** Whether it asks to remove something for good. */
+export function removes(asked: Pick<Asked, 'automationId' | 'step'>, all: Pick<Automation, 'id' | 'steps'>[]): boolean {
+  const one = all.find(({ id }) => id === asked.automationId), at = one && asked.step ? find(one.steps, asked.step) : undefined;
+  return at?.list[at.at]!.block === 'remove';
 }
 
 /** By itself or not. A task runs or it doesn't. */

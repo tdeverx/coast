@@ -80,7 +80,7 @@ test('steps that do nothing wait until they do, and only while it is on', () => 
   expect(halfway(laid(queue, { steps, on: false }))).toBe(false);
 });
 test('what Coast can’t do follows the steps, and what the server says beside it stays', () => {
-  const share = came('unwatched', { cannot: ['Coast can’t do “Remove it” yet. It leaves that step out.', 'No service.'] });
+  const share = came('unwatched', { steps: [made('request'), made('look-up')], cannot: ['Coast can’t do “Look up its details again” yet. It leaves that step out.', 'No service.'] });
   expect(laid(share, { steps: [made('request'), made('approve')] }).cannot).toEqual(['No service.']);
   expect(laid(share, { on: false }).cannot).toBe(share.cannot);
 });

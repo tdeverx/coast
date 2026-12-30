@@ -11,7 +11,7 @@ export const hooked: ReadonlySet<string> = new Set([
   'bandwidth', 'day', 'genre', 'year', 'score', 'age', 'there', 'seen', 'seasons', 'waiting', 'away', 'friends', 'group', 'may',
   'wait', 'until-watched', 'until-quota', 'until-quiet', 'until', 'until-day', 'until-there', 'until-done', 'until-back',
   'keep', 'admin', 'still', 'question',
-  'approve', 'decline', 'note', 'set', 'more-quota', 'less-quota', 'bitrate', 'job', 'round-up', 'save', 'share', 'stop', 'slow', 'extend', 'sign-out', 'mark', 'again',
+  'approve', 'decline', 'note', 'set', 'more-quota', 'less-quota', 'bitrate', 'job', 'round-up', 'save', 'share', 'stop', 'slow', 'extend', 'sign-out', 'mark', 'again', 'remove',
 ]);
 const has = (now: unknown, ...some: string[]) => (Array.isArray(now) ? now.some((one) => some.includes(one)) : some.includes(`${now}`));
 /** Only things Coast doesn't notice. */

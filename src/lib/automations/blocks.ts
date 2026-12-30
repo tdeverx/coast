@@ -185,7 +185,7 @@ export const blocks: Block[] = [
   { id: 'job', as: 'Then', of: 'server', scope: 'server', label: 'Run a task', icon: 'refresh', options: [{ id: 'which', label: 'Which', icon: 'server', alone: true, kind: 'choice', options: jobs, start: 'library' },
     { id: 'speed', label: 'Speed', icon: 'autoplay', alone: true, kind: 'choice', options: list('Full', 'Slow while busy', 'Always slow'), start: 'slow-while-busy' }] },
   { id: 'slow', as: 'Then', of: 'server', scope: 'server', label: 'Slow all tasks down', icon: 'pause', options: [{ id: 'to', label: 'To', icon: 'sliders', kind: 'choice', options: list('Slow', 'A stop'), start: 'slow' }, { id: 'for', label: 'At most for', icon: 'clock', kind: 'number', note: 'hours', min: 1, max: 24, start: '4' }] },
-  { id: 'remove', as: 'Then', of: 'titles', scope: 'people', label: 'Remove it', icon: 'trash', needs: 'title', final: true },
+  { id: 'remove', as: 'Then', of: 'titles', scope: 'people', label: 'Remove it', icon: 'trash', needs: 'request', final: true, options: [days('after', 'Waits after a yes', '7')] },
   { id: 'mark', as: 'Then', of: 'titles', label: 'Mark it', icon: 'check', scope: 'lists', needs: 'title', options: [{ id: 'as', label: 'As', icon: 'eye', alone: true, kind: 'choice', options: list('Watched', 'Not watched', 'Favourite', 'Paused', 'Dropped'), start: 'watched' }] },
   { id: 'rewatch', as: 'Then', of: 'titles', label: 'Start a rewatch', icon: 'retry', scope: 'lists', needs: 'title' },
   { id: 'look-up', as: 'Then', of: 'titles', label: 'Look up its details again', icon: 'image', scope: 'server', needs: 'title' },

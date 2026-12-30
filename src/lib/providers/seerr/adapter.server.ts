@@ -513,7 +513,7 @@ export class SeerrAdapter {
   async settle(id: number, open: boolean) {
     return v.parse(issueSchema, await this.call(`/issue/${id}/${open ? 'open' : 'resolved'}`, { method: 'POST' }));
   }
-  /** Takes a movie away for good, files and all. Radarr forgets it too, so that it can be asked for again. */
+  /** Takes a movie or a whole show away for good, files and all. Radarr or Sonarr forgets it too, so that it can be asked for again. */
   async removeMovie(mediaId: number, is4k: boolean) {
     await this.call(`/media/${mediaId}/file?is4k=${is4k}`, { method: 'DELETE' });
   }
