@@ -15,9 +15,14 @@
     "What is requested from search goes to Later like everywhere else, and a new key for an app can be copied.",
     "An automation can share the bandwidth among everyone who watches, and stop a stream.",
     "The six dead ends and the small ones of the walk through Coast lead somewhere: tracking without requests, an empty For You, a new server, invites without Jellyfin, what everyone gets, and who can't play in a party.",
-    "Automations can slow Coast's own tasks down, or stop them while people watch."
+    "Automations can slow Coast's own tasks down, or stop them while people watch.",
+    "Coast can be installed as an app, and says so when it can't be reached."
   ],
   "files": {
+    "docs/README.md": {
+      "previous": "6b47b2941c6e594e64c8e872be777bcbf6bc7b029b29152649ba63db3785a6ad",
+      "current": "508393f6638e1382f1c09d17319f9403359ce4b028ce9c6ef74de90aff67b1dc"
+    },
     "docs/behaviour.md": {
       "previous": "5d5be17497bc285072ed67877d4661b702a988e061eccd59d6d886e50735690c",
       "current": "704d9e669cc81f2ec1a95cdeaa601e6c818341f8c95b9dbaf3bb66d9fbffe645"
@@ -34,13 +39,25 @@
       "previous": "6b8df5189952540487960e9f8ea7daa4edd929633d85a905deb0bda275c4a1fc",
       "current": "3adebace9281b16fff30b50bf5458123444e229d4719d62673da17d30401a4dc"
     },
+    "docs/providers.md": {
+      "previous": "f677729dec401a1dfd6b598158a5ac398fb0cbf464331feeaaf3706dbbf6e872",
+      "current": "a613e1fd6efc77bb3c70757ec7151918eda373a76487be0ee9256ca4b443dd12"
+    },
     "drizzle/meta/_journal.json": {
       "previous": "f8c6148a0fa52533916b4c9d0e4827150bfaaf9bcc27f600b7a561cb460ff2f4",
       "current": "1feacae0c2e1bc30a9ba2cdde84e2a70f1a2d8817dd493a587171091b093cca8"
     },
     "package.json": {
       "previous": "eca8a4e4bd12ab430ad668d130a9c31319d34f550d5236f09c9c8ec261dfb88b",
-      "current": "88f83e1bfa556cbd337a006cf278db977fec3b336e8f4cecd8abc3e1765a6ad0"
+      "current": "62033da9734077b207f1eea312c93aeac1b012b62440c6e248fa0e16d8bd31d3"
+    },
+    "scripts/ui-inventory.ts": {
+      "previous": "4025d9719e59244f74544b90c55ec61d921a846f9c35da22a0cb8a323ba63b7e",
+      "current": "da642c34076d0b20b6a2e69b3acd2707147f7b6bc0db6af5bf3caf4829b60c26"
+    },
+    "src/hooks.server.ts": {
+      "previous": "cfac188bf165d42e3e159c3f85b1802d6a7cb3d55c9e7d90f8170241f2e48fa9",
+      "current": "f6165cb711bdb04e88d716bc750ebc905490ae8c8939c54a9e8a4e3552bcee89"
     },
     "src/lib/application/feature-transition.server.ts": {
       "previous": "b98c5b01a74e63662d412c2ba32d5278d54fe59000771febcab9a4d9c50fe8c8",
@@ -260,7 +277,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "1ee26189d62ef69fd224ea71e88923673fbf5916f957ea3fabf5a1ba84a2418d",
-      "current": "4a83d997b97f3c3ed8c2ca97ccb44e4f49139bce07daf69bc93b39387d8c1fac"
+      "current": "50e97fba90a1f0f7b1ab03c36d34700131d53f082d2f466f320f727de65e2272"
     },
     "src/routes/+layout.server.ts": {
       "previous": "66fde1035eebfce8f7d2ed9168eb1c96af93de0412edd0fe11fcc7ec00f1f439",
@@ -293,6 +310,10 @@
     "tests/tmdb-artwork-scope-db.test.ts": {
       "previous": "",
       "current": "2d549be2fd42989468ecb1e1e2d444873e38498f7a6cf82b9a1ca690de9728a0"
+    },
+    "vite.config.ts": {
+      "previous": "2ab77199cff92411d2e0ad99e333d614f5e5b16de47cff918fd98a519d823e1a",
+      "current": "fc8f926bcee206c1be593909443093bce33023be0b989b0271827989264fe2d3"
     }
   }
 }

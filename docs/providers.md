@@ -69,7 +69,7 @@ Coast keeps copies of the artwork it shows from TMDB, Jellyfin and game logos in
 - **While a source is away**: a copy is shown for as long as it is kept. For Jellyfin, what the server last said about an account's access counts until it answers again; access it took away before that stays taken away.
 - **Picked covers**: a cover someone picked is copied to `artwork/picked`, which counts towards no limit, and stays the picture it was until someone picks another.
 
-How much one browser keeps is set in that browser (Look, Saved pictures; 500 MB at first, 0 keeps nothing) and only over HTTPS. A service worker does it, handles artwork addresses that name one version of a picture and nothing else, and is emptied by signing out, by another account signing in and by "Clear saved pictures".
+How much one browser keeps is set in that browser (Look, Saved pictures; 500 MB at first, 0 keeps nothing) and only over HTTPS. A service worker does it, keeps artwork addresses that name one version of a picture (and the [page for when Coast can't be reached](app.md#without-a-connection)), and is emptied by signing out, by another account signing in and by "Clear saved pictures".
 
 ## Conflict resolution
 
