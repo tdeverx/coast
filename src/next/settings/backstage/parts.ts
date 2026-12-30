@@ -22,6 +22,7 @@ export type Line = {
 /** What is always there. Services, webhooks, people and automations come with what the server has. */
 export const lines: Line[] = [
   { id: 'server/watched', part: 'now', label: 'Watched lately', icon: 'history' },
+  { id: 'automations/waiting', part: 'now', label: 'Requests on hold', icon: 'hourglass' },
   { id: 'people/everyone', part: 'people', label: 'Everyone', icon: 'friends', with: 'Members' },
   { id: 'people/admins', part: 'people', label: 'What admins get to', icon: 'shield', with: 'Members' },
   { id: 'people/joining', part: 'people', label: 'Joining', icon: 'key', with: 'New people', also: 'server', says: 'register' },
@@ -29,11 +30,11 @@ export const lines: Line[] = [
   { id: 'people/invite', part: 'people', label: 'Invite someone', icon: 'plus', with: 'New people' },
   { id: 'people/account', part: 'people', label: 'Make an account', icon: 'user', with: 'New people' },
   { id: 'people/changes', part: 'people', label: 'What changed', icon: 'list', with: 'New people' },
+  { id: 'services/reach', part: 'library', label: 'What may be connected', icon: 'globe', with: 'Connected to', also: 'server' },
   { id: 'services/facts', part: 'library', label: 'Where facts come from', icon: 'info', with: 'Facts and artwork', also: 'server' },
   { id: 'services/worlds', part: 'library', label: 'Worlds', icon: 'orbit', with: 'Facts and artwork', also: 'server', says: 'worlds' },
   { id: 'server/pictures', part: 'library', label: 'Artwork kept here', icon: 'image', with: 'Facts and artwork', says: 'keep-size' },
   { id: 'server/awards', part: 'library', label: 'Award studio', icon: 'trophy', with: 'Facts and artwork', line: 'Eight awards in 3D, on a canvas' },
-  { id: 'automations/waiting', part: 'library', label: 'Requests on hold', icon: 'hourglass', with: 'Requests' },
   { id: 'server/plays', part: 'playing', label: 'Playback', icon: 'play', says: 'bitrate' },
   { id: 'server/vr', part: 'playing', label: 'VRChat', icon: 'gamepad' },
   { id: 'server/write', part: 'messages', label: 'Write to everyone', icon: 'chat', line: 'In Coast, and by email' },
@@ -42,7 +43,6 @@ export const lines: Line[] = [
   { id: 'server/backup', part: 'upkeep', label: 'Backups', icon: 'save', with: 'The server' },
   { id: 'server/stats', part: 'upkeep', label: 'Stats', icon: 'rising', with: 'The server', says: 'collect' },
   { id: 'server/log', part: 'upkeep', label: 'Log', icon: 'list', with: 'The server', says: 'level' },
-  { id: 'services/reach', part: 'upkeep', label: 'What may be connected', icon: 'globe', with: 'The server', also: 'server' },
   { id: 'server/develop', part: 'upkeep', label: 'Development', icon: 'lowercase', with: 'The server', says: 'developer' },
   { id: 'automations', part: 'upkeep', label: 'All automations', icon: 'sparkle', with: 'Automations' },
 ];

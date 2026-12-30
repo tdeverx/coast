@@ -113,7 +113,7 @@ export const ready = (): Automation[] => [
   } })], { about: 'playback', on: false }),
   one('episode', 'Next episode is ready', 'play', [made('playable'), made('note')], { on: false }),
   one('failed', 'Tell admins when something fails', 'warning', [made('fails'), made('note', { set: { who: 'admins' } })]),
-  one('asleep', 'Still watching?', 'eye', [made('audience'), made('wait', { set: { for: '4' } }), made('still', { ways: { 'no-answer': [made('stop')] } })], { on: false }),
+  one('asleep', 'Still watching?', 'eye', [made('audience'), made('wait', { set: { for: '4' } }), made('still', { ways: { 'no-answer': [made('stop')] } })], { about: 'playback', on: false }),
   one('round-up', 'Weekly round-up', 'mail', [made('time'), made('round-up', { set: { who: 'everyone', of: ['new-titles', 'requests'] } })], { on: false }),
 ];
 

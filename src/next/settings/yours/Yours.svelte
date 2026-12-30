@@ -15,7 +15,6 @@
   import { change } from '#lib/ui/client.js';
   import About from './About.svelte';
   import Apps from './Apps.svelte';
-  import Mine from '../../automations/Mine.svelte';
   import Credits from './Credits.svelte';
   import Devices from './Devices.svelte';
   import Passkeys from './Passkeys.svelte';
@@ -66,7 +65,6 @@
 {:else if !managed && path[0] === 'security'}<Security who={user.id} {settings} onopen={into} />
 {:else if path[0] === 'about' && in1 === 'credits'}<Credits />
 {:else if path[0] === 'about'}<About who={user.id} onopen={into} />
-{:else if path[0] === 'requests'}<Mine />
 {:else if path[0] === 'services'}<Services {settings} path={path.slice(1)} onopen={into} />
 {:else if tab && in1 === 'theme'}<Theme {themes} art={seen()} path={path.slice(2)} onopen={into} />
 {:else if path[0] === 'library' && in1 === 'taste' && (!managed || suggest)}{#if path[2]}<Grid of={path[2]} />{:else}<List onopen={into} />{/if}

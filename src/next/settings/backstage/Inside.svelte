@@ -31,7 +31,7 @@
   import Connection from './Connection.svelte';
   import Mail from './Mail.svelte';
   import Now from './Now.svelte';
-  import { canvasOf, isCanvas, lines, partOf, sees, type Line, type PartId } from './parts';
+  import { canvasOf, isCanvas, lineOf, lines, partOf, sees, type Line, type PartId } from './parts';
   import type { Rest } from './rest.svelte';
   import type { Running } from './running.svelte';
   import Until from './Until.svelte';
@@ -49,7 +49,7 @@
   const me = $derived(hub.user()), may = (area: AdminArea) => levelOf(me, me?.areas ?? openAreas, area), there = (address: string) => sees(address, may);
 
   // Each page asks for what it shows, and what is known already stays while that is read again.
-  const wants = { settings: (part && part !== 'now' && part !== 'people') || ['server', 'services'].includes(area!) || address === 'people/joining', kept: area === 'automations' || (part && !['now', 'people'].includes(part)), people: area === 'people', services: part === 'library' || area === 'services', webhooks: part === 'messages' || kind.startsWith('webhook') };
+  const wants = { settings: (part && part !== 'now' && part !== 'people') || ['server', 'services'].includes(area!) || address === 'people/joining', kept: area === 'automations' || (part && part !== 'people'), people: area === 'people', services: part === 'library' || area === 'services', webhooks: part === 'messages' || kind.startsWith('webhook') };
   $effect(() => untrack(() => {
     if (wants.settings && may('server') !== 'hidden') running.look(settings);
     if (wants.kept && may('automations') !== 'hidden') running.look(kept);
@@ -90,7 +90,7 @@
 {#snippet joins()}<Cells title="Joining">{#each lotOf('New people').filter(({ id }) => ['people/joining', 'people/changes'].includes(id)) as one (one.id)}{@render line(one)}{/each}</Cells><JoiningLines {joining} onopen={toPeople} />{/snippet}
 {#snippet gone(thing: string, what: string, to: string)}<Trouble stage="gone" what={thing}><Cells label="Where to"><Cell icon="left" label={what} onclick={() => instead(to)} /></Cells></Trouble>{/snippet}
 
-{#if part === 'now'}<Now {hub} {running} may={there} onopen={go} />
+{#if part === 'now'}<Now {hub} {running} may={there} held={says(lineOf('automations/waiting')!)} onopen={go} />
 {:else if part === 'library'}<Stack>
     {#if there('services')}<Until stage={connections.stage} what="The services" again={() => void connections.load()}><Cells title="Connected to">
       {#each connected as service (service.id)}{@const there = connections.of(service)}
@@ -99,9 +99,9 @@
         <!-- There can be more than one server of these. -->
         {#if there.length && service.asks.some(({ id }) => id === 'address')}<Cell icon="plus" label={`Another ${service.name}`} opens onclick={() => go(`services/${service.id}`)} />{/if}
       {/each}
+      {#each lotOf('Connected to') as one (one.id)}{@render line(one)}{/each}
     </Cells></Until>{/if}
     {@render lot('Facts and artwork')}
-    {@render lot('Requests')}
     {@render autos('requests', 'By itself')}
   </Stack>
 {:else if part === 'playing'}<Stack>{@render lot('', 'How it plays')}{@render autos('playback', 'By itself')}</Stack>
