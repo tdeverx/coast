@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { Button, Card, Cell, Cells, Dialog, Field, Picker, Stack, Switch } from 'coastal';
+  import Again from '../../Again.svelte';
   import { profileArtwork, ratings, type Profile } from '#lib/auth/home-profile.js';
   import { asker } from '../../ask.svelte';
   import Hours from '../../people/Hours.svelte';
@@ -61,7 +62,7 @@
   </Stack>
 {:else if !one}
   <Stack><Cells label={whose ? `${whose}’s home` : 'Your home'} state={homes.failed ? 'wrong' : undefined} message={homes.failed || undefined}>
-    {#if homes.failed}<Cell icon="retry" label="Try again" busy={homes.busy} onclick={() => void homes.read()} />
+    {#if homes.failed}<Again busy={homes.busy} onretry={() => void homes.read()} />
     {:else}<Cell icon="user" label={homes.ready ? 'This profile is no longer there' : 'Looking'} busy={!homes.ready} />{/if}
   </Cells></Stack>
 {:else if who === 'you'}
@@ -94,15 +95,15 @@
       {#if homes.silent}<Cell icon="refresh" label="Look for libraries again" line={homes.silent} long busy={homes.looking} onclick={() => void homes.look()} />{/if}
       <Picker icon="shield" label="Age" disabled={held} options={ratings.map(({ id, label }) => ({ value: id, label }))} bind:value={() => one.maximumRating, (to) => void homes.change(id, 'Their age', (now) => ({ ...now, maximumRating: to as Profile['maximumRating'] }))} />
       <Cell icon="eyeOff" label="Hide without an age" disabled={held}><Switch label="Hide without an age" bind:on={() => one.hideUnrated, (on) => void homes.change(id, 'Hide without an age', (now) => ({ ...now, hideUnrated: on }))} /></Cell>
-      <Cell icon="globe" label="Speed away from home" disabled={held}><Field kind="number" min={0.1} max={scope?.maxBitrateMbps} step={0.1} placeholder={whose ? `As ${whose}’s` : 'As yours'} note="Mbps" value={speedOf(jellyfin?.RemoteClientBitrateLimit)} ondone={(text) => { const to = speedTo(text); if (to !== (jellyfin?.RemoteClientBitrateLimit || undefined)) void homes.change(id, 'Their speed', inAccess(({ jellyfin }) => ({ jellyfin: { ...jellyfin, RemoteClientBitrateLimit: to } }))); }} /></Cell>
+      <Cell icon="globe" label="Speed when away" disabled={held}><Field kind="number" min={0.1} max={scope?.maxBitrateMbps} step={0.1} placeholder={whose ? `As ${whose}’s` : 'As yours'} note="Mbps" value={speedOf(jellyfin?.RemoteClientBitrateLimit)} ondone={(text) => { const to = speedTo(text); if (to !== (jellyfin?.RemoteClientBitrateLimit || undefined)) void homes.change(id, 'Their speed', inAccess(({ jellyfin }) => ({ jellyfin: { ...jellyfin, RemoteClientBitrateLimit: to } }))); }} /></Cell>
       <Cell icon="calendar" label="Until" disabled={held}><Field kind="date" min={dayOf(new Date().toISOString())} max={dayOf(scope?.expiresAt ?? null) || undefined} placeholder="No end" value={dayOf(access.expiresAt)} ondone={(day) => { if (day !== dayOf(access.expiresAt)) void homes.change(id, 'Their last day', inAccess(() => ({ expiresAt: endOf(day, scope?.expiresAt ?? null) }))); }} /></Cell>
-      <Cell icon="server" label="More in Jellyfin" opens disabled={held} onclick={() => onopen('jellyfin')} />
     </Cells>
   </Stack>
   <Stack>
     <Hours value={jellyfin?.AccessSchedules ?? []} zone={access.jellyfinTimeZone ?? ''} disabled={held} onchange={(value, zone) => void homes.change(id, 'Their hours', hoursTo(value, zone))} />
     <Cells title="Jellyfin account" message="Coast makes one for them, so what you set here holds there too.">
       <Cell icon="server" label={one.jellyfinStatus && one.jellyfinStatus !== 'pending' ? 'Bring it up to date' : 'Make it'} value={one.jellyfinStatus && (accountStates[one.jellyfinStatus] ?? 'Busy')} busy={homes.doing === id} disabled={held || access.suspended || !one.libraries.length} onclick={() => void homes.sync(id)} />
+      <Cell icon="server" label="More in Jellyfin" opens disabled={held} onclick={() => onopen('jellyfin')} />
     </Cells>
     <Cells label="This profile">
       <Cell icon="pause" label="Pause" line={access.adminSuspended && !whose ? 'An admin did this' : 'They can’t sign in'} disabled={held || (access.adminSuspended && !whose)}><Switch label="Pause" bind:on={() => access.suspended, (on) => void homes.change(id, on ? 'Pausing' : 'Letting them back in', inAccess(() => ({ suspended: on })))} /></Cell>

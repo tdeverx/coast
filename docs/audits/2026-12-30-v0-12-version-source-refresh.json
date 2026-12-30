@@ -1,0 +1,18 @@
+{
+  "epoch": "v0-12-version-2026-12-30",
+  "baseline": "578afd82ca2e2a1d89750b730f78a7267c40734a",
+  "blanketAcceptance": false,
+  "review": [
+    "Only the version number in package.json changes. Everything that says it reads it through src/lib/version.ts."
+  ],
+  "files": {
+    "package.json": {
+      "previous": "f7fa7f92c7e51873c0e454fc3d0e62f5efbb6cfc445a73e8a4bedbb440f07ef6",
+      "current": "eca8a4e4bd12ab430ad668d130a9c31319d34f550d5236f09c9c8ec261dfb88b"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "c6c0dac0c7985328b6fcf161d2a4756adf5917e1d1744c703642c60a905b68bc",
+      "current": "f754dd3ccd528241884ea0a56645aa9526cad8889808e5eebe539a1a3e2055af"
+    }
+  }
+}

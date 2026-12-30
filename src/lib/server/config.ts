@@ -52,6 +52,8 @@ export const configSchema = v.object({
   subtitleLanguages: v.array(v.string()),
   enableTrakt: v.boolean(),
   enableRequests: v.boolean(),
+  /** Everyone may have profiles in their home, unless their group or they themselves have another answer. */
+  homeProfiles: v.optional(v.boolean(), false),
   /** What admins get to, set by the owner. */
   adminAreas: v.optional(v.strictObject(Object.fromEntries(adminAreas.map(area => [area, v.picklist(adminLevels)])) as Record<AdminArea, v.PicklistSchema<typeof adminLevels, undefined>>), openAreas),
   /** Omitted keys follow the normal account policy. Only a missing object gets the upgrade default. */
@@ -99,6 +101,7 @@ export const defaultConfig: CoastConfig = {
   subtitleLanguages: ['en'],
   enableTrakt: true,
   enableRequests: true,
+  homeProfiles: false,
   adminAreas: openAreas,
   adminFeatures: defaultAdminFeatures,
   adminsMakeAdmins: false,

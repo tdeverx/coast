@@ -11,6 +11,7 @@ import * as v from 'valibot';
 import { getDb } from '../db';
 import { featureDenialMessage,getFeatureConfig } from '../features';
 import { seerrAllows, SeerrPermission } from '../../providers/seerr/adapter.server';
+import { asksAnywhere } from '../../providers/seerr/connection.server';
 import * as s from '../db/schema';
 import { mediaViewsForIds, nextPlayable, permittedAvailability } from './media';
 import { AppError } from '../security/errors';
@@ -73,7 +74,7 @@ export async function mediaActionData(userId: string, mediaId: string): Promise<
       (target) => target?.tmdbId && ['show', 'movie', 'collection'].includes(target.kind)
     ) ?? null;
   const playable = config.features.playback && item.available ? await nextPlayable(userId, item) : null;
-  const [seerr] = await Promise.all([
+  const [seerr, asks] = await Promise.all([
     db
       .select({ id: s.providerInstances.id })
       .from(s.providerInstances)
@@ -86,6 +87,7 @@ export async function mediaActionData(userId: string, mediaId: string): Promise<
         )
       )
       .limit(1),
+    asksAnywhere(userId),
   ]);
   const [sources, requests] = await Promise.all([
     playable
@@ -180,9 +182,9 @@ export async function mediaActionData(userId: string, mediaId: string): Promise<
       ),
     ],
     requestTarget,
-    requestsEnabled: config.enableRequests && seerr.length > 0,
+    requestsEnabled: config.enableRequests && asks,
     requestUnavailable:!config.features.requests?featureDenialMessage(config.featureDenials.requests)
-      :!seerr.length?'Ask a Coast admin to configure Seerr.':undefined,
+      :!seerr.length?'Ask a Coast admin to configure Seerr.':!asks?'Requests go by a Jellyfin account here, and yours isn’t connected.':undefined,
     refreshTarget,
     playable,
     editions: [...new Set(sources.map((source) => source.edition ?? ''))],

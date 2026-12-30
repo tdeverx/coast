@@ -5,9 +5,11 @@ import { blockOf } from '#lib/automations/blocks.js';
 import { minutesOf, taskOf, tasks, type Automation, type TaskId, type Timing } from '#lib/automations/ready.js';
 import { flat, type Step } from '#lib/automations/steps.js';
 import { providerSchedule, type ProviderSchedule } from '#lib/providers/schedule.js';
+import { zoneHere } from '#lib/zones.js';
 import { getSql } from '../db';
 import { AppError } from '../security/errors';
 import type { SessionUser } from '../auth';
+import { setSpeed, standsStill, stopped, type Speed } from './pace.server';
 import { isRound, kindOf, roundTimings, runRound, saveRound, usualRound, type RoundId } from './rounds.server';
 
 type Sql = ReturnType<typeof getSql>;
@@ -57,26 +59,25 @@ export async function timings(db: Sql = getSql()): Promise<Record<TaskId, Stands
   const of = (id: Served): Stands => {
     const { providers, minutes, on } = kept[id], mine = all.filter(({ provider }) => providers.includes(provider)), first = mine[0];
     const schedule = providerSchedule(first?.provider ?? providers[0], first?.settings.schedule);
-    return { on: !!first && mine.some((one) => { const now = providerSchedule(one.provider, one.settings.schedule); return one.enabled && now.enabled && now[on] !== false; }), minutes: Number(schedule[minutes[0]]), missing: !first, why: first ? undefined : 'No service is connected that this runs for.' };
+    return { on: !!first && mine.some((one) => { const now = providerSchedule(one.provider, one.settings.schedule); return one.enabled && now.enabled && now[on] !== false; }), minutes: Number(schedule[minutes[0]]), ...(id === 'library' && { full: schedule.fullIntervalHours }), missing: !first, why: first ? undefined : 'No service is connected that this runs for.' };
   };
   return {
     ...(Object.fromEntries((Object.keys(kept) as Served[]).map((id) => [id, of(id)])) as Record<Served, Stands>),
     ...(Object.fromEntries((Object.keys(rounds) as RoundId[]).map((id) => { const { lacks, ...timing } = rounds[id]; return [id, { ...timing, missing: !!lacks, why: lacks }]; })) as Record<RoundId, Stands>),
     taste: { ...taste, missing: !!taste.lacks, why: taste.lacks },
-    backup: { on: !!backup?.enabled, at: backup?.time ?? '03:30', missing: process.env.COAST_BUNDLED_POSTGRES !== '1', why: process.env.COAST_BUNDLED_POSTGRES !== '1' ? 'Backups need the database that comes with Coast.' : undefined },
+    backup: { on: !!backup?.enabled, at: backup?.time ?? '03:30', zone: backup?.timeZone ?? zoneHere(), missing: process.env.COAST_BUNDLED_POSTGRES !== '1', why: process.env.COAST_BUNDLED_POSTGRES !== '1' ? 'Backups need the database that comes with Coast.' : undefined },
   };
 }
 
 /** A task's timing as Coast comes: what its service starts with. */
-export const usualTiming = (id: TaskId): Timing => (id === 'backup' ? { on: true, at: '03:30' } : isRound(id) ? usualRound(id) : !isServed(id) ? { on: true, minutes: 60 }
-  : { on: true, minutes: Number(providerSchedule(kept[id].providers[0], undefined)[kept[id].minutes[0]]) });
+export const usualTiming = (id: TaskId): Timing => (id === 'backup' ? { on: true, at: '03:30', zone: zoneHere() } : isRound(id) ? usualRound(id) : !isServed(id) ? { on: true, minutes: 60 }
+  : { on: true, minutes: Number(providerSchedule(kept[id].providers[0], undefined)[kept[id].minutes[0]]), ...(id === 'library' && { full: providerSchedule(kept[id].providers[0], undefined).fullIntervalHours }) });
 /** What may stand in a task: how often or at what time, then for some of them waiting until it's quiet, then the task itself. */
 export function taskShape(id: TaskId, steps: Step[]): { start: Step; quiet?: Step } {
   const [start, ...rest] = steps, job = rest.at(-1), quiet = rest.length === 2 ? rest[0] : undefined, task = tasks.find((one) => one.id === id)!;
-  const fits = start && job && rest.length <= 2 && flat(steps).length === steps.length && start.block === ('starts' in task ? task.starts : id === 'backup' ? 'time' : 'every')
+  const fits = start && job && rest.length <= 2 && flat(steps).length === steps.length && start.block === ('starts' in task ? task.starts : id === 'backup' ? 'nightly' : id === 'library' ? 'scan' : 'every')
     && job.block === 'job' && job.set.which === task.which && (!quiet || quiet.block === 'until-quiet');
   if (!fits) throw new AppError(400, `${task.name} ${'starts' in task ? 'goes by itself as soon as there is something for it' : 'can be timed, and can wait until it’s quiet'}. Make an automation of your own for anything else.`);
-  if (id === 'backup' && start.set.often !== 'day') throw new AppError(400, 'The backup runs once a day.');
   if (quiet && !holds(id)) throw new AppError(400, `Coast can’t hold ${task.name} back until it’s quiet yet.`);
   return { start, quiet };
 }
@@ -86,7 +87,7 @@ export async function saveTiming(actor: SessionUser, id: TaskId, on: boolean, st
   if (id === 'backup') {
     const now = await backupNow(db);
     const { configureBackups } = await import('#lib/backups/service.server.js');
-    await configureBackups(actor, { enabled: on, time: `${start.set.at}`, timeZone: now?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, keep: now?.keep ?? 7, recipient: now?.recipient ?? '' });
+    await configureBackups(actor, { enabled: on, time: `${start.set.at}`, timeZone: `${start.set.zone}`, keep: now?.keep ?? 7, recipient: now?.recipient ?? '' });
     return;
   }
   if (isRound(id)) return saveRound(id, on, 'starts' in task ? undefined : minutesOf(`${start.set.often}`));
@@ -96,6 +97,7 @@ export async function saveTiming(actor: SessionUser, id: TaskId, on: boolean, st
   for (const one of (await instances(db)).filter(({ provider }) => providers.includes(provider))) {
     const usual = providerSchedule(one.provider, undefined), every = on || !needed ? minutesOf(`${start.set.often}`) : undefined;
     const patch: Partial<Record<Field, unknown>> = Object.fromEntries(minutes.map((name) => [name, every ?? usual[name]]));
+    if (id === 'library') patch.fullIntervalHours = on || !needed ? Number(start.set.full) : usual.fullIntervalHours;
     // On also turns the service's own timing on, which everything of that service waits for.
     if (on || needed) { patch.enabled = true; patch[field] = true; } else patch[field] = false;
     await updateProviderSchedule(actor.id, one.id, patch);
@@ -103,17 +105,22 @@ export async function saveTiming(actor: SessionUser, id: TaskId, on: boolean, st
 }
 
 /** Starts a task now, whatever its timing, for every service it belongs to. Says how many jobs were put on the queue. */
-export async function runTask(actor: SessionUser, which: string) {
+export async function runTask(actor: SessionUser, which: string, speed: Speed = 'full') {
   const task = tasks.find((one) => one.which === which || one.id === which);
   if (!task) throw new AppError(404, 'Coast has no task by that name.');
   if (task.id === 'backup') { await (await import('#lib/backups/service.server.js')).queueBackup(actor); return { queued: 1 }; }
   const id: TaskId = task.id;
   if (isRound(id)) return { queued: Number(runRound(id)) };
-  if (!isServed(id)) return { queued: (await (await import('#lib/social/taste-cache.server.js')).runTasteRefresh()).queued };
+  if (!isServed(id)) {
+    const { queued } = await (await import('#lib/social/taste-cache.server.js')).runTasteRefresh();
+    await setSpeed([tasteKind], speed);
+    return { queued };
+  }
   const { runProviderJob } = await import('#lib/providers/maintenance.server.js');
   let queued = 0;
   for (const one of await instances(getSql())) for (const run of kept[id].runs.filter(({ provider }) => provider === one.provider && one.enabled))
     queued += (await runProviderJob(actor.id, one.id, run.task, run.kind)).queued;
+  await setSpeed(kept[id].kinds, speed);
   return { queued };
 }
 
@@ -141,6 +148,8 @@ async function quietTasks(db: Sql, paused: boolean): Promise<Map<string, Quiet>>
 /** For the scheduler: says whether a task that is due waits, because people are watching and it hasn't waited its longest yet.
  * Nothing is asked of the database unless a task waits for quiet at all. Puts down how long each waited once it goes. */
 export async function taskGate(db: Sql = getSql(), paused = false) {
+  // An automation stopped all tasks. Nothing that nobody waits for begins until that is over.
+  if (!paused && await stopped(db)) return (kind: string) => standsStill(kind);
   const quiet = await quietTasks(db, paused);
   if (!quiet.size) return undefined;
   const many = await watching(db);

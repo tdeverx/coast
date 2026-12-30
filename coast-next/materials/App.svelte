@@ -1,4 +1,4 @@
-<!-- For You, with the theme picker open beside it in the settings. All of For You is made of what is picked. `#light`, `#plain` and `#light-plain` open it that way. -->
+<!-- For You, with the theme picker open beside it in the settings. All of For You is made of what is picked. `#light`, `#glass` and `#light-glass` open it that way. -->
 <script lang="ts">
   import type { Hub } from '../hub/sidebar.svelte';
   import ForYou from '../for-you/ForYou.svelte';

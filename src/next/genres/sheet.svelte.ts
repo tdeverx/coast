@@ -40,8 +40,10 @@ export const genre = (name: string): Fill => (hands) => {
     if (all.length) picked = all;
   });
   const some = features(hands, () => picked), waits = $derived(!picked.length && !visit.over && (!visit.planned || visit.items.slice(0, 2).some(({ line }) => line?.filled === undefined)));
+  /** Every row was asked and there was nothing in any of them. */
+  const none = $derived(visit.over && !visit.items.length);
   return {
-    name, get waits() { return waits ? { stage: 'loading' as const, what: 'genre', again: () => {} } : undefined; },
+    name, get waits() { return waits ? { stage: 'loading' as const, what: 'genre', again: () => {} } : none ? { stage: 'gone' as const, what: 'genre', again: () => {} } : undefined; },
     get top() { return some.top; }, get covered() { return some.covered; }, acts: some.acts, onturn: some.onturn,
     rows: [{ key: 'rows', as: 'visit', visit: () => visit, had: true }],
   };

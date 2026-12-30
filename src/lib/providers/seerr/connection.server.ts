@@ -1,5 +1,7 @@
 import * as v from 'valibot';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { classifyFailure } from '#lib/server/diagnostics/index.js';
+import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { getFeatureConfig, lockFeaturePolicyInTransaction } from '#lib/server/features.js';
 import { getDb, type Database } from '#lib/server/db/index.js';
 import { providerConnections, providerInstances, users } from '#lib/server/db/schema.js';
@@ -158,4 +160,47 @@ export async function getSeerr(userId: string, instanceId: string,expected?:{con
       return Math.min(quotaRemaining(parent),quotaRemaining(member));
     } : undefined,
   };
+}
+
+/** Someone's own account in Seerr. It comes with their Jellyfin account, so whoever never asked for anything gets it here, the first time they need it. */
+export async function ownSeerr(userId:string,instanceId:string,resolve=getSeerr):Promise<typeof providerConnections.$inferSelect|undefined> {
+  const [known]=await getDb().select().from(providerConnections).where(and(eq(providerConnections.userId,userId),
+    eq(providerConnections.instanceId,instanceId),eq(providerConnections.status,'connected')));
+  if(known)return known;
+  const [linked]=await getDb().select({id:providerConnections.id}).from(providerConnections)
+    .innerJoin(providerInstances,and(eq(providerInstances.linkedMediaInstanceId,providerConnections.instanceId),eq(providerInstances.id,instanceId),eq(providerInstances.enabled,true)))
+    .where(and(eq(providerConnections.userId,userId),eq(providerConnections.status,'connected')));
+  if(!linked)return undefined;
+  const {connection}=await resolve(userId,instanceId);
+  // With what it may do, which is written after it is made.
+  return (await getDb().select().from(providerConnections).where(eq(providerConnections.id,connection.id)))[0];
+}
+
+/** Someone's account is being asked for, or Seerr did not give it just now. */
+const finding=new Map<string,Promise<typeof providerConnections.$inferSelect|undefined>>();
+const patience=1_500, quiet=30_000;
+
+/** The same for a list that is only being looked at, which never waits long for Seerr. What comes in later is there the next time. `null`: Seerr doesn't answer. */
+export async function ownSeerrSoon(userId:string,instanceId:string,resolve=getSeerr,wait=patience):Promise<typeof providerConnections.$inferSelect|undefined|null> {
+  const key=`${userId}:${instanceId}`;
+  let asked=finding.get(key);
+  if(!asked){
+    asked=ownSeerr(userId,instanceId,resolve);
+    finding.set(key,asked);
+    asked.then(()=>finding.delete(key),()=>setTimeout(()=>finding.delete(key),quiet).unref());
+  }
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  try{return await Promise.race([asked,new Promise<null>(done=>{timer=setTimeout(()=>done(null),wait);})]);}
+  catch(cause){
+    const down=cause instanceof ProviderHttpError?cause.status>=500:['timeout','network','local-busy','local-queue-timeout'].includes(classifyFailure(cause));
+    return down?null:undefined;
+  }
+  finally{clearTimeout(timer);}
+}
+
+/** Whether there is a Seerr someone could ask at all: it goes by their account on the Jellyfin it belongs to. Nobody is asked, Coast knows this itself. */
+export async function asksAnywhere(userId:string):Promise<boolean> {
+  return !!(await getDb().select({id:providerInstances.id}).from(providerInstances)
+    .innerJoin(providerConnections,and(eq(providerConnections.instanceId,providerInstances.linkedMediaInstanceId),eq(providerConnections.userId,userId),eq(providerConnections.status,'connected')))
+    .where(and(eq(providerInstances.provider,'seerr'),eq(providerInstances.enabled,true),isNotNull(providerInstances.credentials))).limit(1)).length;
 }

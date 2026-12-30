@@ -15,7 +15,7 @@ export type Known = { id: string; /** Of the friendship, to end it. */ key: stri
 const most = 6;
 /** A page of friends, as Coast hands them out. One more than that means there is another. */
 const page = 60;
-const signs: Record<string, IconName> = { music: 'headphones', game: 'gamepad', book: 'book', comic: 'book' };
+const signs: Record<string, IconName> = { music: 'music', book: 'book', comic: 'comic', game: 'gamepad' };
 
 export class Friends {
   #list = $state.raw<FriendEntry[]>([]);

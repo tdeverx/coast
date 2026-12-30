@@ -28,20 +28,28 @@ export class Pile<T extends { id: string }> {
   next = $state<string | null>(null);
   busy = $state(false);
   #turn = 0;
+  /** More than the first page is there. */
+  #deep = false;
   /** `ask` hears after which one to go on. */
   constructor(private ask: (before?: string) => Promise<Pages<T>>) {}
   /** From the start. `fresh`: what is there is about something else. */
   load = async (fresh = false) => {
     const turn = ++this.#turn;
-    this.busy = false;
+    this.busy = false; this.#deep = false;
     if (fresh || this.stage !== 'ready') { this.items = []; this.next = null; this.stage = 'loading'; }
     try { const { items, next } = await this.ask(); if (turn === this.#turn) { this.items = items; this.next = next; this.stage = 'ready'; } }
     catch { if (turn === this.#turn && this.stage !== 'ready') this.stage = 'failed'; }
   };
+  /** Again, for as long as someone looks at it. Not once they went on to older ones, which would go away under them. */
+  watch = (also?: () => void) => {
+    // by hand: as often as the hub looks at a party that waits for answers
+    const clock = setInterval(() => { if (!document.hidden && this.stage === 'ready' && !this.#deep) { void this.load(); also?.(); } }, 10_000);
+    return () => clearInterval(clock);
+  };
   more = async () => {
     if (!this.next || this.busy) return;
     const turn = this.#turn;
-    this.busy = true;
+    this.busy = this.#deep = true;
     try { const { items, next } = await this.ask(this.next); if (turn === this.#turn) { this.items = [...this.items, ...items]; this.next = next; } }
     catch (cause) { if (turn === this.#turn) told.say({ icon: 'warning', tone: 'danger', title: 'The rest didn’t load', line: message(cause) }); }
     finally { if (turn === this.#turn) this.busy = false; }
@@ -68,6 +76,8 @@ export class Joining {
   libraries = ({ authorityId }: Server) => get<Library[]>(`admin/invites/libraries?${new URLSearchParams({ connectionId: authorityId! })}`);
   /** Hands back the links. */
   async invite(body: object) { const { issued } = await api<{ issued: { code: string }[] }>('admin/invites', body); return issued.map(({ code }) => linkOf(code)); }
+  /** Into a group. They are new, so there is nobody to ask first. */
+  into = async (id: string, groupId: string) => { const path = `admin/people/${id}/group`, { version } = await api<{ version: string }>(path, { groupId }); await api(path, { groupId, confirm: version }); };
   async makeAccount(body: { username: string; password: string; email?: string; role: 'admin' | 'user' }) { return api<{ id: string; username: string }>('admin/users', body); }
 }
 

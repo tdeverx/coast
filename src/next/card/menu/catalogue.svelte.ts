@@ -204,7 +204,15 @@ export class Catalogue {
 
   // Lists.
   /** The next ones, or the first again. */
-  loadLists = (again = false) => this.#more(again, () => this.lists, (all) => { this.lists = all; }, async (work, page, signal) => {
+  listsBusy = $state(false);
+  listsFailed = $state(false);
+  loadLists = async (again = false) => {
+    this.listsBusy = true; this.listsFailed = false;
+    const page = again ? 0 : this.lists.page, came = await this.#pageOfLists(again);
+    this.listsBusy = false; this.listsFailed = !came && (!page || this.lists.more);
+    return came;
+  };
+  #pageOfLists = (again: boolean) => this.#more(again, () => this.lists, (all) => { this.lists = all; }, async (work, page, signal) => {
     const { items, pages } = await this.#get<WorkListPage>(`collection/${work}/lists?page=${page}&reading=${paged(this.#thing.kind)}`, signal);
     return { items, more: page < pages };
   });

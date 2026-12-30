@@ -7,6 +7,7 @@
   import { untrack, type Snippet } from 'svelte';
   import { page } from '$app/state';
   import { Button, Cell, Divider, Rating, written } from 'coastal';
+  import Again from '../../Again.svelte';
   import { requestStatusLabel } from '#lib/library-feed.js';
   import type { MediaView } from '#lib/ui/types.js';
   import InMenu from '../../taste/InMenu.svelte';
@@ -23,6 +24,7 @@
   import { askFor, asking, isAsked } from '../../requests/asking';
   import { long, type BadgeId, type Facts } from '../badges';
   import type { Can } from './can';
+  import ListCells from './ListCells.svelte';
   import Opens from './Opens.svelte';
   import SeenBy from './SeenBy.svelte';
   import { Screen, type Asked } from './screen.svelte';
@@ -40,7 +42,7 @@
     /** Starts picking several, with this one. Only where the cards round it can be picked too. */
     onpick?: () => void;
     /** Gets the whole menu, for each badge the part of it that the badge is about, and how to ask for it right away, for a whole movie or show. Without `can.use` there is no menu, and without `can.all`, `can.keep` or `can.rate` nothing to keep or rate it with. */
-    children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined, it: Screen | undefined, /** Asks who to send it to. */ send: (() => void) | undefined]>;
+    children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined, it: Screen | undefined, /** Asks who to send it to. */ send: (() => void) | undefined, /** When it was watched, to pick from. */ logs: Snippet | undefined]>;
   } = $props();
   const settings = $derived(page.data.user?.settings);
   /** Films, series and their parts. Other kinds get theirs from the catalogue. */
@@ -68,6 +70,8 @@
 
   const about = $derived({ id: title.id, name: title.name, kind: title.kind, href: title.href });
   let ask = $state.raw<{ what: Ask; tongue?: string }>();
+  /** Whether there is more to ask for of one that is here, by its id. */
+  let askable = $state.raw<Record<string, boolean>>({});
   const open = (what: Ask, more: Omit<NonNullable<typeof ask>, 'what'> = {}) => { ask = { what, ...more }; };
   const day = (date?: string | Date | null) => (date ? written(new Date(date), { day: 'numeric', month: 'short' }) : undefined);
   /** What everyone would watch: this, or for a show and a collection whatever is next in it. */
@@ -80,7 +84,7 @@
 {#if it}
   {@const active = it.active}
   {@const name = nameOf(active)}
-  {@const whole = active.kind === 'movie' || active.kind === 'show'}
+  {@const whole = active.kind === 'movie' || active.kind === 'show'}{@const here = whole && active.available}
   {@const parts = active.kind === 'collection' ? 'Every title in it' : active.kind === 'season' ? 'Every episode of this season' : 'Every regular episode'}
   {@const left = it.playable && it.resumes ? Math.max(1, Math.round((it.playable.duration - it.playable.progress) / 60)) : undefined}
 
@@ -91,7 +95,7 @@
     {#if subs}
       <Opens onopen={() => void subs.open()} onclose={subs.close} />
       {#if subs.busy}<Cell label="Looking for subtitles" busy disabled onclick={() => {}} />
-      {:else if subs.failed}<Cell icon="info" label="Subtitles can’t be reached" disabled onclick={() => {}} />
+      {:else if subs.failed}<Again what="Subtitles" keeps onretry={() => void subs.open()} />
       {:else}
         <Cell label="Off" pressed={subs.selected === -1} keeps disabled={!subs.selectable} onclick={() => subs.select(-1)} />
         {#each subs.tracks as track (track.index)}<Cell label={track.label} pressed={subs.selected === track.index} keeps onclick={() => subs.select(track.index)} />{/each}
@@ -129,7 +133,7 @@
     {#if first}<Cell icon="userCheck" label={`Check in to ${first.label}`} disabled={it.busy} onclick={() => it.checkIn(first.id)} /><Divider />{/if}
     {#each it.parts.items.filter(({ id }) => id !== first?.id) as one (one.id)}<Cell label={it.partLabel(one)} disabled={it.busy || it.partsBusy} onclick={() => it.checkIn(one.id)} />{/each}
     {#if it.partsBusy}<Cell label="Looking for episodes" busy disabled onclick={() => {}} />
-    {:else if it.partsFailed}<Cell label="Episodes can’t be reached" disabled onclick={() => {}} />
+    {:else if it.partsFailed}<Again what="Episodes" keeps onretry={() => void it.lookParts(it.part)} />
     {:else if !it.parts.items.length && !first}<Cell label="No episodes are out yet" disabled onclick={() => {}} />{/if}
     {#if it.part > 1 || it.parts.hasMore}
       <Divider />
@@ -204,14 +208,8 @@
     <Cell icon="trash" label="Remove from history" danger opens onclick={() => open('past')} />
   {/snippet}
   {#snippet lists()}
-    <Opens onopen={() => void it.lookLists()} />
-    <Cell icon="plus" label="New list" opens onclick={() => making.begin([entryOf(active.id, shownOf(active))])} />
-    <Divider />
-    {#each it.lists.items as list (list.id)}<Cell icon={list.playlist ? 'plus' : undefined} label={list.playlist ? `Add to ${list.name}` : list.name} pressed={list.playlist ? undefined : list.count > 0} keeps={!list.playlist} disabled={it.busy || it.listsBusy} onclick={() => it.list(list)} />{/each}
-    {#if it.listsBusy}<Cell label="Looking for your lists" busy disabled onclick={() => {}} />
-    {:else if it.listsFailed}<Cell icon="info" label="Lists can’t be reached" disabled onclick={() => {}} />
-    {:else if !it.lists.items.length && it.lists.page}<Cell label="No lists yet" disabled onclick={() => {}} />
-    {:else if it.lists.page && it.lists.page < it.lists.pages}<Divider /><Cell icon="down" label="More lists" keeps onclick={() => it.moreLists()} />{/if}
+    <ListCells lists={it.lists.items} busy={it.busy} looking={it.listsBusy} failed={it.listsFailed} more={!!it.lists.page && it.lists.page < it.lists.pages} has={({ count }) => count > 0} onopen={() => void it.lookLists()}
+      onnew={() => making.begin([entryOf(active.id, shownOf(active))])} onpick={(list) => it.list(list)} onmore={() => it.moreLists()} onretry={() => void it.lookLists(it.lists.page + 1)} />
   {/snippet}
   {#snippet manage()}
     {#if can.all}
@@ -235,7 +233,7 @@
   {/snippet}
   {#snippet share()}
     {#if linked}<Cell icon="link" label="Create a link" line="No sign-in, and it expires" menu={links} />{#if can.social || can.plan}<Divider />{/if}{/if}
-    {#if can.social}<Cell icon="user" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
+    {#if can.social}<Cell icon="send" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
     {@render plan()}
   {/snippet}
   {#snippet admin()}
@@ -251,7 +249,7 @@
   {#snippet rated()}<Opens onopen={it.open} onclose={it.close} />{@render stars()}{/snippet}
   {#snippet taste()}<Opens onopen={it.open} onclose={it.close} /><InMenu {about} match={now.match} only />{#if can.rate}{@render stars()}{/if}{/snippet}
   {#snippet seenBy()}
-    {#if can.social}<SeenBy id={title.thing?.workId ?? title.id} kind={title.kind} faces={now.friends} /><Divider /><Cell icon="user" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
+    {#if can.social}<SeenBy id={title.thing?.workId ?? title.id} kind={title.kind} faces={now.friends} /><Divider /><Cell icon="send" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
   {/snippet}
   {#snippet ahead()}<Opens onopen={it.open} onclose={it.close} />{@render plan()}{@render keeps()}{/snippet}
   {#snippet behindYou()}
@@ -269,9 +267,11 @@
     <Button bare material="none" icon="pin" label="Pin" pressed={active.favourite} whenOn={{ label: 'Pinned' }} disabled={it.busy} onclick={() => it.keep('favourite')} />
   {/snippet}
   {#snippet asks()}
+    {#if here && can.request}<Opens onopen={() => { const { id } = active; if (!(id in askable)) void asking.more(id).catch(() => true).then((more) => { askable = { ...askable, [id]: more }; }); }} />{/if}
     {#if active.kind !== 'collection' && can.request && active.seasonNumber !== 0}
       {#if isAsked(now.request)}<Cell icon="download" label={whole ? 'Request' : 'Request season'} value={now.request === 'asked' ? 'Requested' : 'On its way'} disabled={it.busy} opens onclick={() => asking.see(active)} />
-      {:else if it.answers || !it.unaskable}<Cell icon="download" label={whole ? 'Request' : 'Request season'} disabled={it.busy} opens={!it.answers} menu={it.answers ? requests : undefined} onclick={it.answers ? undefined : wants} />
+      {:else if here && !askable[active.id] && !it.answers}<Cell icon="download" label="Request more" hint={!(active.id in askable) ? 'Checking what there is to ask for' : 'All of it is in your library'} disabled onclick={() => {}} />
+      {:else if it.answers || !it.unaskable}<Cell icon="download" label={whole ? active.available ? 'Request more' : 'Request' : 'Request season'} disabled={it.busy} opens={!it.answers} menu={it.answers ? requests : undefined} onclick={it.answers ? undefined : wants} />
       {:else}<Cell icon="download" label="Request" hint={it.unaskable} disabled onclick={() => {}} />{/if}
     {/if}
   {/snippet}
@@ -319,6 +319,6 @@
 
   {@render children(can.use ? menu : undefined,
     can.use ? { ...(can.rate ? { rating: rated } : {}), ...(can.keep || can.lists ? { saved: kept } : {}), ...(can.suggest || can.all ? { match: taste } : {}), ...(can.all ? { friends: seenBy, planned: ahead, ahead: seenBy, wanted: seenBy, popular: seenBy, soon: ahead, back: ahead, comes: ahead, watched: behindYou } : {}), left: plays, behind: plays, seen: plays, new: plays, ends: plays, stopped: plays, playing: plays, finale: plays, subtitles: plays, notes: plays, gaps: can.request ? requests : undefined, request: now.request === 'ready' ? plays : can.request ? requests : undefined } : {},
-    can.use && can.request && ['film', 'series'].includes(title.kind) && !now.request ? wants : undefined, can.all || can.keep || can.rate ? it : undefined, can.use && can.social ? () => open('recommend') : undefined)}
+    can.use && can.request && ['film', 'series'].includes(title.kind) && !now.request ? wants : undefined, can.all || can.keep || can.rate ? it : undefined, can.use && can.social ? () => open('recommend') : undefined, can.all ? logs : undefined)}
   {#if ask}<TitleAsk {it} {ask} {subs} onclose={() => (ask = undefined)} />{/if}
-{:else}{@render children(undefined, {}, undefined, undefined, undefined)}{/if}
+{:else}{@render children(undefined, {}, undefined, undefined, undefined, undefined)}{/if}

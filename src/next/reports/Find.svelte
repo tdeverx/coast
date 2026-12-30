@@ -1,7 +1,8 @@
 <!-- Other subtitles for what a report is about. The one that is pressed goes in, and everyone who has the problem hears of it. -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { Button, Cell, Cells, Empty, Picker, Stack, Swap, Waiting } from 'coastal';
+  import { Cell, Cells, Empty, Picker, Stack, Swap, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import { Subtitles } from '../card/asks/subtitles.svelte';
   import { subtitleLine } from '../card/asks/words';
   import type { Reports } from './reports.svelte';
@@ -33,7 +34,7 @@
   <Swap id={shows} what={{ shows, all: all ?? [] }}>{#snippet children({ shows, all })}
     {#if shows === 'busy'}<Waiting as="tiles" many={3} />
     {:else if shows === 'found'}<Cells title="Found" message={subtitles.refused ?? 'From OpenSubtitles, for this very file first.'} state={subtitles.refused ? 'wrong' : undefined}>{#each all as one (one.id)}<Cell label={one.name} line={subtitleLine(one) || undefined} long busy={subtitles.downloading === one.id} disabled={!!subtitles.downloading} onclick={() => void get(one)} />{/each}</Cells>
-    {:else if shows === 'failed'}<Empty icon="subtitles" title="The search didn’t work" line={failed}><Button icon="retry" label="Try again" onclick={() => void look()} /></Empty>
+    {:else if shows === 'failed'}<Trouble what="Subtitles" line={failed} onretry={() => void look()} />
     {:else if shows === 'cannot'}<Empty icon="subtitles" title="Can’t look for subtitles" line={subtitles.unavailable} />
     {:else}<Empty icon="subtitles" title="No subtitles found" line="Try another language." />{/if}
   {/snippet}</Swap>

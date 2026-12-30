@@ -1,6 +1,7 @@
 <!-- Which seasons, or which movies of a collection, by their posters, filled in with what was pressed before. The same page changes a request that still waits. -->
 <script lang="ts">
-  import { Button, Card, Empty, Section, Stack, Waiting } from 'coastal';
+  import { Button, Card, Section, Stack, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { FollowMode, RequestAbout, RequestEntry } from '#lib/media/request-pages.js';
   import { requestCost, type RequestDestination } from '#lib/media/requests.js';
   import { shownOf } from '../titles';
@@ -55,7 +56,7 @@
   const says = $derived(change ? 'Save' : wanted ? wanted.length ? `Request ${many(wanted.length, 'movie')}` : 'Pick a movie' : !series ? 'Request' : picks.length ? `Request ${many(picks.length, 'season')}` : !turned ? 'Pick a season' : !follow ? 'Save' : follow === 'new' ? 'Request new seasons' : 'Turn on Automatic request');
 </script>
 
-{#if failed}<Stack><Empty icon="warning" title="Requests can’t be reached" line="Coast or Seerr did not answer."><Button icon="retry" label="Try again" onclick={read} /></Empty></Stack>
+{#if failed}<Stack><Trouble what="Requests" line="Coast or Seerr did not answer." onretry={read} /></Stack>
 {:else if !about}<Stack><Waiting as="tiles" many={3} /></Stack>
 {:else}
   {#if series}<Seasons {about} server={on} {sharp} {own} alone={!!change} bind:picks={() => picks, choose} />

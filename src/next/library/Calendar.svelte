@@ -2,7 +2,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { page } from '$app/state';
-  import { Button, Empty, Lazy, Page, Section, Waiting, Week, screen } from 'coastal';
+  import { Lazy, Page, Section, Waiting, Week, screen } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
@@ -48,7 +49,7 @@
 {#snippet nothing()}<Nothing id="calendar" name="Nothing coming up" story="What you follow shows here on the day it comes out." />{/snippet}
 {#snippet waiting()}<Waiting shape="wide" caption />{/snippet}
 {#snippet unlike()}<NoneLike onclear={set.clear} />{/snippet}
-{#snippet away()}<Empty sky="fog" title="This didn’t load" line="Coast did not answer."><Button material="clear" icon="retry" label="Try again" busy={ahead.busy} onclick={ahead.more} /></Empty>{/snippet}
+{#snippet away()}<Trouble busy={ahead.busy} onretry={ahead.more} />{/snippet}
 
 <Page hero={none ? nothing : undefined}>
   {#if !none}

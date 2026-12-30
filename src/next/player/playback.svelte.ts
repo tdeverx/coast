@@ -25,7 +25,7 @@ import { placeOf } from '../title/pages';
 
 /** Seconds before the end when the next one is offered. */
 const NEXT = 45;
-/** Milliseconds between one thing and the next in which nothing plays and nothing loads yet. */
+/** by hand: milliseconds between one thing and the next in which nothing plays and nothing loads yet */
 const BETWEEN = 500;
 
 export class Playback {
@@ -256,7 +256,9 @@ export class Playback {
     this.#telling = setTimeout(() => {
       this.#waits = false;
       engine.seek(at);
+      // by hand: the party has answered by then
       this.#telling = setTimeout(() => { this.#aim = undefined; }, 1500);
+      // by hand: a quarter of a second, as said above
     }, 250);
   };
   /** On to the next: the next song, or the next episode. */

@@ -15,7 +15,7 @@
     line?: string;
     /** The weather it stands in. See `Sky` for which one says what. */
     sky?: 'dawn' | 'clear' | 'overcast' | 'night' | 'search' | 'dark' | 'fog' | 'dusk';
-    /** For where there is no sky, like in a dialog. */
+    /** For where there is no sky, like an empty page of a side, or a dialog. */
     icon?: IconName;
     /** In a row of cards with their name under them: as high as those are. */
     caption?: boolean;

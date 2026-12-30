@@ -1,6 +1,7 @@
 <!-- For whoever looks after it: who has it, what Coast knows, ways to fix it from here, answers in one press, and what was said. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Empty, Rows, Stack, Swap, Text, Waiting, clock, type Who } from 'coastal';
+  import { Button, Cell, Cells, Rows, Stack, Swap, Text, Waiting, clock, type Who } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import { openStage, quickAnswers, saysOf } from '#lib/reports/model.js';
   import { change } from '#lib/ui/client.js';
   import { asker } from '../ask.svelte';
@@ -59,5 +60,5 @@
       {/snippet}</Swap>
     {:else if page}<Text as="p" quiet>You can look at reports, and someone else answers them.</Text>{/if}
   </Stack>
-{:else if reports.gone.includes(id)}<Stack><Empty icon="info" title="This report is gone" line="It was taken back meanwhile." /></Stack>
+{:else if reports.gone.includes(id)}<Stack><Trouble stage="gone" what="report" line="It was taken back meanwhile." /></Stack>
 {:else}<Stack><Waiting as="note" /><Waiting caption /></Stack>{/if}

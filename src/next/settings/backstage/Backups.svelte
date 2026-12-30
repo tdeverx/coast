@@ -21,7 +21,8 @@
 
 <Lines of="backup" alone {settings}>
   {#snippet first()}
-    <Cell icon="save" label="Back up now" line={backups && lines(backups)} long busy={settings.backingUp} disabled={!backups?.available || !locked} onclick={settings.backUp} />
+    {#if backups?.available && locked}<Cell icon="save" label="Back up now" line={lines(backups)} long busy={settings.backingUp} onclick={settings.backUp} />
+    {:else if backups}<Cell icon="info" label="Not set up yet" line={lines(backups)} long />{/if}
     {#if onauto}<Cell icon="clock" label="By itself" opens onclick={onauto} />{/if}
   {/snippet}
   <Cell icon="key" label="Recovery certificate" line="To open a backup on another server" opens disabled={!backups?.available} onclick={show} />

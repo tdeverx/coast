@@ -18,7 +18,7 @@
 </script>
 
 {#if setting.kind === 'switch'}
-  <Cell {icon} {label} {line} disabled={off} {onreset}><Switch {label} bind:on={() => now as boolean, set} /></Cell>
+  <Cell {icon} {label} {line} long disabled={off} {onreset}><Switch {label} bind:on={() => now as boolean, set} /></Cell>
 {:else if setting.kind === 'slider'}
   <Cell {icon} {label} {line} disabled={off} {onreset} value={setting.tells ? share(now as number) : undefined}><Slider says={share} max={setting.max} step={setting.step} bind:value={() => now as number, set} /></Cell>
 {:else if setting.kind === 'number'}{@const { min, max, unit } = setting}

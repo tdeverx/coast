@@ -1,6 +1,7 @@
 <!-- A no, with why, and what whoever asked gets to read. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Empty, Field, Rows, Stack, Waiting } from 'coastal';
+  import { Button, Cell, Cells, Field, Rows, Stack, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { RequestEntry } from '#lib/media/request-pages.js';
   import { api } from '#lib/ui/client.js';
   import { shownOf } from '../titles';
@@ -14,7 +15,7 @@
 </script>
 
 <Stack>
-  {#if gone}<Empty icon="info" title="This request is gone" line="It was cancelled or answered meanwhile." />
+  {#if gone}<Trouble stage="gone" what="request" line="It was cancelled or answered meanwhile." />
   {:else if !one || !title}<Waiting as="tiles" many={3} />
   {:else}
     <Cells label="Why">

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { getSql } from '../src/lib/server/db';
 import { createUser, deleteUser, updateMemberFeatures, updateUser, type SessionUser } from '../src/lib/server/auth';
-import { askAccess, endExceptions, handOver, moveToGroup, people, person, saveAdminAreas, saveGroup, setException, settleAsk, dropException } from '../src/lib/server/auth/people.server';
+import { askAccess, endExceptions, handOver, moveToGroup, ownBitrate, people, person, saveAdminAreas, saveGroup, setException, settleAsk, dropException } from '../src/lib/server/auth/people.server';
 import { accountDetails, manageAccount } from '../src/lib/server/auth/account-management.server';
 import { inviteOverview, memberInviteGrant, memberInviteOverview, requestMemberInvite } from '../src/lib/server/auth/invites.server';
 import { changeManagedHomeSuspension, homeProfilePicker, revokeManagedHomeSessions, saveHomeProfile } from '../src/lib/server/auth/home-profiles.server';
@@ -201,6 +201,37 @@ run('asking for something, and a yes that is an exception', async () => {
   expect((await fresh('ben')).permissions).toMatchObject({ requests: true });
   expect((await people(who.owner)).asks.filter(({ userId }) => userId === who.ben.id)).toHaveLength(0);
   expect((await refused(settleAsk(who.owner, mine[0].id, { grant: false })))?.status).toBe(404);
+});
+
+run('someone with a limit asks for a higher quality, whoever looks after people hears it, and so do they', async () => {
+  const notes = async (name: string) => (await sql`select kind, title, body from notifications where user_id=${who[name].id} and kind in ('access-request', 'access-answer') order by created_at`).map(({ kind, title, body }: Record<string, string>) => [kind, title, body]);
+  expect(await ownBitrate(who.cy)).toBeNull();
+  await expect(ownBitrate(null)).rejects.toThrow();
+  const [server] = await sql`insert into provider_instances(provider, name, base_url) values('jellyfin', ${`${tag}-quality`}, 'https://fixture.invalid') returning id`;
+  try {
+    await sql`insert into onboarding_provisioning(user_id, authority_instance_id, account_generation, folders, state, remote_id, active_defaults)
+      values(${who.cy.id}, ${server.id}, gen_random_uuid(), '[]'::jsonb, 'complete', 'remote', '{"account":"managed","folders":[],"jellyfin":{"RemoteClientBitrateLimit":8000000},"access":{},"preferences":{},"membershipDays":null}'::jsonb)`;
+    expect(await ownBitrate(who.cy)).toEqual({ limit: 8, until: null, asked: undefined });
+    // One for their streams in Coast that is as tight would hold anyway.
+    await updateUser(who.owner, who.cy.id, { personalBitrateMbps: 6 });
+    expect(await ownBitrate(who.cy)).toBeNull();
+    await updateUser(who.owner, who.cy.id, { personalBitrateMbps: null });
+    for (const value of [0, 1001, true]) expect((await refused(askAccess(who.cy, { right: 'bitrate', value })))?.status).toBe(400);
+    await askAccess(who.cy, { right: 'bitrate', value: 20 });
+    await askAccess(who.cy, { right: 'bitrate', value: 40, why: 'New TV' });
+    expect((await ownBitrate(who.cy))?.asked).toBe(40);
+    expect(await notes('owner')).toEqual([['access-request', `${tag}-cy asks for a higher quality`, 'Up to 40 Mbps. “New TV”']]);
+    expect(await notes('admin')).toHaveLength(1);
+    expect(await notes('ann')).toEqual([]);
+    const [ask] = (await people(who.owner)).asks.filter(({ userId }) => userId === who.cy.id);
+    await settleAsk(who.admin, ask.id, { grant: false });
+    expect([await notes('owner'), await notes('admin')]).toEqual([[], []]);
+    expect(await notes('cy')).toEqual([['access-answer', 'Your quality stays as it is for now', 'You can ask again whenever you like.']]);
+    expect(await ownBitrate(who.cy)).toEqual({ limit: 8, until: null, asked: undefined });
+  } finally {
+    await sql`delete from onboarding_provisioning where user_id=${who.cy.id}`;
+    await sql`delete from provider_instances where id=${server.id}`;
+  }
 });
 
 /** An admin on a request carries what the owner lets admins get to. */

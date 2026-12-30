@@ -206,13 +206,15 @@ export function managedRoute(path:string, method:string) {
   if (path==='/personalise' || path==='/settings/personalise') return method==='GET' || method==='HEAD';
   if (path==='/api/v1/settings/card-layout') return method==='POST';
   if (path==='/api/v1/analytics/events') return method==='POST';
+  // How much to report, and what went wrong in their browser. Reading the log itself asks for an admin.
+  if (path==='/api/v1/diagnostics') return method==='GET' || method==='POST';
   if (path==='/api/v1/security' || path.startsWith('/api/v1/security/')) return true;
   if (path==='/api/v1/requests/options') return method==='GET';
   if (path==='/api/v1/requests') return method==='POST';
   if (path==='/api/v1/settings/sidebar') return method==='GET' || method==='HEAD';
   if (/^\/media\/[0-9a-f-]{36}$/.test(path)) return method==='GET' || method==='HEAD';
   if (!path.startsWith('/api/v1/')) return false;
-  if (/^\/api\/v1\/notifications(?:\/(?:seen|toast-hidden|feedback|read-all|[0-9a-f-]{36}))?$/.test(path))
+  if (/^\/api\/v1\/notifications(?:\/(?:seen|toast-hidden|feedback|read-all|push(?:\/(?:off|told))?|[0-9a-f-]{36}))?$/.test(path))
     return method==='GET'||method==='POST';
   if (/^\/api\/v1\/reading\/(?:[0-9a-f-]{36}\/session|sessions\/[0-9a-f-]{36}\/(?:manifest|file|pages\/[^/]+|heartbeat|location|close))$/.test(path))return true;
   return /^(?:session(?:\/(?:presence|heartbeat))?|playback(?:\/[0-9a-f-]{36}\/(?:error|progress|stream)(?:\/.*)?)?|artwork\/[0-9a-f-]{36}\/[0-9a-f-]{32,36}\/primary|member-invites(?:\/(?:request|[0-9a-f-]{36}))?|settings(?:\/(?:account|preferences|password|reset|undo-reset))?|profile\/avatar\/[0-9a-f-]{36}\/[^/]+)$/.test(path.slice(8));

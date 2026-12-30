@@ -167,7 +167,8 @@ export function controlSurface(
     step = draw && own && ((now, dt) => {
       const size = own.size;
       const radii = own.radii;
-      if (!awake && lastSize === size && lastRadii === radii && !group) return false;
+      // A group places its members itself, so nothing here changes when the page under them moves.
+      if (!awake && lastSize === size && lastRadii === radii) return false;
       awake = draw(now, dt, own);
       lastSize = size;
       lastRadii = radii;

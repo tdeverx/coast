@@ -1,7 +1,8 @@
 <!-- All genres, themes, studios or people someone can have a taste for, as cards on a page in the sidebar. Pressed, one asks what they think of it. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Button, Card, Empty, Section, Stack, Waiting } from 'coastal';
+  import { Card, Empty, Section, Stack, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import Answers from './Answers.svelte';
   import { answerOf, signOf, taste } from './taste.svelte';
   import { exceptSays, faceOf, groupOf } from './words';
@@ -18,6 +19,6 @@
   {/each}</Section>
 {:else}<Stack>
   {#if all}<Empty icon="sparkle" title="Nothing to pick from yet" />
-  {:else if taste.failed}<Empty sky="fog" title="This didn’t load" line="Coast did not answer."><Button material="clear" icon="retry" label="Try again" onclick={() => void taste.load()} /></Empty>
+  {:else if taste.failed}<Trouble what="Your taste" onretry={() => void taste.load()} />
   {:else}<Waiting as="tiles" />{/if}
 </Stack>{/if}

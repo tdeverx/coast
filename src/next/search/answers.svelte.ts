@@ -3,10 +3,11 @@ import { api } from '#lib/ui/client.js';
 import type { SearchAnswer, SearchPerson } from '#lib/search-answer.js';
 import type { SearchSurface } from '#lib/search-selection.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import { typed } from '../typed';
 import { castOf, titleOf, type Title } from './found';
 
-/** by hand: long enough to be one word further, and to have stopped typing */
-const FIRST = 150, REST = 350;
+/** by hand: long enough to have stopped typing, before anyone outside is asked */
+const REST = 350;
 const wait = (ms: number, signal: AbortSignal) => new Promise<void>((done, stop) => { const timer = setTimeout(done, ms); signal.addEventListener('abort', () => { clearTimeout(timer); stop(signal.reason); }, { once: true }); });
 const workOf = (item: ShelfItem) => ('workId' in item && item.workId) || item.id;
 const titlesOf = ({ items, yours }: SearchAnswer) => items.map((item) => titleOf(item, yours.includes(workOf(item))));
@@ -50,7 +51,7 @@ export class Answers {
     if (!text) return;
     const going = this.#going = new AbortController(), { signal } = going;
     void (async () => {
-      await wait(again ? 0 : FIRST, signal);
+      await wait(again ? 0 : typed, signal);
       const answer = await this.#ask({ scope: 'library' }, signal);
       signal.throwIfAborted();
       this.keep(() => { this.#known = { text, titles: titlesOf(answer), people: answer.people }; this.busy = this.failed = false; this.tries = 0; });

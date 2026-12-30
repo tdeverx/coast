@@ -34,9 +34,10 @@ function lit({ shine, sheen, outline, shadow }: Light) {
 export const bodyOf = ({ colour, tint, opacity }: Plain) => layered(colour, tint, opacity / 100);
 /** Words and icons on a body with a colour of its own take the ink that can be read there, and so does what stands on it. */
 export function inkStyle(node: HTMLElement, ink: 'light' | 'dark' | undefined) {
-  if (node.dataset.inked === ink) return;
-  if (!ink) { delete node.dataset.inked; for (const name of ['--inked', '--inked-high']) node.style.removeProperty(name); return; }
+  if (!ink) { if (!node.dataset.inked) return; delete node.dataset.inked; for (const name of ['--inked', '--inked-high']) node.style.removeProperty(name); return; }
+  // The same ink is another colour once the page goes from dark to light.
   const of = rootToken, own = of(ink === 'dark' ? '--canvas' : '--ink');
+  if (node.dataset.inked === ink && node.style.getPropertyValue('--inked') === own) return;
   node.dataset.inked = ink;
   node.style.setProperty('--inked', own);
   // Someone's own colour for what is chosen stays.

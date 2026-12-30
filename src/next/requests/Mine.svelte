@@ -1,6 +1,7 @@
 <!-- Everything you asked for, by what can be done about it. What was just asked for is on top, and for a few seconds it can be taken back. -->
 <script lang="ts">
-  import { Button, Empty, Rows, Stack, Waiting, type NoteContent } from 'coastal';
+  import { Empty, Rows, Stack, Waiting, type NoteContent } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { RequestEntry } from '#lib/media/request-pages.js';
   import { plays } from '../plays.svelte';
   import { shownOf } from '../titles';
@@ -27,7 +28,7 @@
 <Stack gap="section">
   {#if groups.length || requests.follows?.length}{#each groups as { name, all, big } (name)}<Rows label={name} named={name !== 'Now'} notes={all.map((one) => row(one, big))} />{/each}
     {#if requests.follows?.length}<Rows named label="Asks by itself" notes={requests.follows.map(({ item, mode }) => { const { name, wide } = shownOf(item); return { id: item.id, title: name, line: followed[mode].title, art: wide || undefined, open: () => go(`ask:${item.id}`), actions: [{ text: 'Stop', run: () => void requests.unfollow(item.id) }] }; })} />{/if}
-  {:else if requests.failed}<Empty icon="warning" title="Your requests can’t be reached" line="Coast did not answer."><Button icon="retry" label="Try again" onclick={() => void requests.read()} /></Empty>
+  {:else if requests.failed}<Trouble what="Your requests" onretry={() => void requests.read()} />
   {:else if requests.mine}<Empty icon="ticket" title="Nothing asked for" line="Find a movie or a show that isn’t here and press Request." />
   {:else}<Waiting as="tiles" many={3} />{/if}
 </Stack>

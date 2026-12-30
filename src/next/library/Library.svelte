@@ -1,8 +1,7 @@
 <!-- The pages that have titles and are no rows: the library's grid for each type, and Later, the lists, what is upcoming, the calendar and each list. -->
 <script lang="ts">
   import { page } from '$app/state';
-  import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
-  import { Known, fits } from '../card/known.svelte';
+  import { knowing } from '../card/knowing.svelte';
   import List from '../lists/List.svelte';
   import Overview from '../lists/Overview.svelte';
   import type { Place } from '../places';
@@ -14,9 +13,8 @@
   import Whole from './Whole.svelte';
   import { laterOf } from './lists';
   let { place, list, onname }: { place?: Place; /** One list someone made, in the place of a place. */ list?: string; /** Hears what that is called. */ onname?: (name: string) => void } = $props();
-  const bar = useBar(), may = $derived(page.data.capabilities);
-  const known = new Known(() => ({ friends: !!may.social, taste: fits(page.data), scope: contentRevisionKey(page.data, ['social']) }));
-  $effect(() => known.stop);
+  const bar = useBar();
+  const known = knowing();
   /** Which lists turned out to have something. */
   let filled = $state<Record<string, boolean>>({});
   const told = (id: string) => (has: boolean) => { filled[id] = has; };

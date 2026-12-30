@@ -1,5 +1,6 @@
 // The automations that come with Coast, as they are before anyone changes them. The server and the browser read the same list.
 // Coast's own tasks are here by name only: when they run comes from the timing each service already has, so the update changes none of it.
+import { blocks } from './blocks';
 import { flat, made, type Step } from './steps';
 
 export type How = 'try' | 'ask' | 'does';
@@ -76,12 +77,26 @@ export const taskGroups: { id: string; name: string; icon: string; has: string[]
 ];
 export type TaskId = (typeof tasks)[number]['id'];
 /** When a task runs today, read from the service it belongs to. */
-export type Timing = { on: boolean; minutes?: number; at?: string };
+export type Timing = { on: boolean; minutes?: number; at?: string; /** Whose clock `at` goes by. */ zone?: string; /** How often it looks at everything again, in hours, where the rest of the time it only takes what is new. */ full?: number };
 /** A task as an automation: how often, at what time or what there has to be for it, then the task itself, at once and at full speed, as it has always run. */
-export function taskOf(id: TaskId, { on, minutes, at }: Timing): Automation {
+export function taskOf(id: TaskId, { on, minutes, at, zone, full }: Timing): Automation {
   const task = tasks.find((one) => one.id === id)!;
-  const start = 'starts' in task ? made(task.starts) : at ? made('time', { set: { often: 'day', at }, plain: { often: 'Every', at: 'At' } }) : made('every', { set: { often: oftenOf(minutes ?? 60) }, plain: { often: 'Every' } });
+  const start = 'starts' in task ? made(task.starts) : at ? made('nightly', { set: { at, zone: zone ?? 'UTC' }, plain: { at: 'Every day at', zone: 'Time zone' } })
+    : full ? made('scan', { set: { often: oftenOf(minutes ?? 60), full: `${full}` }, plain: { often: 'Every', full: 'All of it every' } }) : made('every', { set: { often: oftenOf(minutes ?? 60) }, plain: { often: 'Every' } });
   return one(id, task.name, task.icon, [start, made('job', { set: { which: task.which, speed: 'full' } })], { about: 'tasks', on, locked: task.locked, ...('needed' in task ? { needed: true } : {}) });
+}
+
+/** The steps of a task for one of your own. What only starts a task becomes the same timing as anyone can set it. */
+export const ownSteps = (steps: Step[]): Step[] => steps.map(({ id, block, set, ...rest }) => (block === 'scan' ? { ...made('every', { id, set: { often: set.often } }) } : block === 'nightly' ? made('time', { id, set: { often: 'day', at: set.at } }) : { id, block, set, ...rest }));
+
+/** Steps saved before a block had one of its options get what that option starts with, or what it is set to in `usual`. */
+export function filled(steps: Step[], usual: Step[] = []): Step[] {
+  const ours = flat(usual);
+  return steps.map((step) => {
+    const block = blocks.find(({ id }) => id === step.block), like = ours.find(({ id, block }) => id === step.id && block === step.block);
+    const lacks = (block?.options ?? []).filter(({ id }) => !(id in step.set));
+    return { ...step, ...(lacks.length && { set: { ...step.set, ...Object.fromEntries(lacks.map(({ id, start }) => [id, like?.set[id] ?? start])) } }), ...(step.ways && { ways: step.ways.map((way) => ({ ...way, steps: filled(way.steps, usual) })) }) };
+  });
 }
 
 /** Everything but the tasks. Whatever sends people something new, or changes what they may do, starts off or in "Try out". */
@@ -106,14 +121,14 @@ export const ready = (): Automation[] => [
     'let-it-go': [made('remove')],
     'no-answer': [made('set', { set: { level: 'down' } }), made('remove')],
   } })], { about: 'requests', how: 'try' }),
-  one('share', 'Share the bandwidth', 'broadcast', [made('audience'), made('share', { plain: { cap: 'For everyone together', most: 'Each, at most', least: 'Each, at least', split: 'Shared', full: 'When it’s full', when: 'Changes a stream', home: 'Leave out people at home' } })], { about: 'playback', how: 'try', locked: true }),
+  one('share', 'Share the bandwidth', 'broadcast', [made('audience', { set: { when: 'either' } }), made('share', { plain: { cap: 'For everyone together', most: 'Each, at most', least: 'Each, at least', split: 'Shared', full: 'When it’s full', when: 'Changes a stream', home: 'Leave out people at home' } })], { about: 'playback', how: 'try', locked: true }),
   one('more', 'Bitrate on request', 'hd', [made('access'), made('standing', { plain: { level: 'By itself from standing' }, ways: {
     yes: [made('bitrate', { plain: { to: 'Raised to', days: 'For' } })],
     no: [made('admin', { ways: { approve: [made('bitrate')], decline: [made('note', { set: { words: 'Not this time' } })] } })],
   } })], { about: 'playback', on: false }),
   one('episode', 'Next episode is ready', 'play', [made('playable'), made('note')], { on: false }),
   one('failed', 'Tell admins when something fails', 'warning', [made('fails'), made('note', { set: { who: 'admins' } })]),
-  one('asleep', 'Still watching?', 'eye', [made('audience'), made('wait', { set: { for: '4' } }), made('still', { ways: { 'no-answer': [made('stop')] } })], { on: false }),
+  one('asleep', 'Still watching?', 'eye', [made('audience'), made('wait', { set: { for: '4' } }), made('still', { ways: { 'no-answer': [made('stop')] } })], { about: 'playback', on: false }),
   one('round-up', 'Weekly round-up', 'mail', [made('time'), made('round-up', { set: { who: 'everyone', of: ['new-titles', 'requests'] } })], { on: false }),
 ];
 

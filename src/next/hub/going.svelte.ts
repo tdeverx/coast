@@ -41,6 +41,8 @@ export class Going {
   #gone = $state.raw<Room>();
   /** Opens the page of a party. */
   see?: (id: string) => void;
+  /** You are in a party now. */
+  oncame?: () => void;
   /** A party is over, or no longer yours to join. */
   ongone?: (id: string) => void;
 
@@ -91,6 +93,7 @@ export class Going {
   /** Why an answer was refused, by request. It stands on the row, because a note is behind the open sidebar. */
   #refused: Record<string, string> = $state.raw({});
   #answer = (id: string, action: 'approve' | 'cancel') => () => {
+    // by hand: Seerr needs a moment before it says so itself
     void api(`requests/${id}`, { action }).then(() => { this.#answered = [...this.#answered, id]; setTimeout(() => void this.read(), 4000); }, (cause) => { this.#refused = { ...this.#refused, [id]: cause instanceof Error ? cause.message : 'That didn’t go through.' }; told.failed('That answer', cause); void this.read(); });
   };
 
@@ -132,6 +135,7 @@ export class Going {
   join = async (id: string) => {
     const came = await intoParty(id);
     void this.read();
+    if (came !== false) this.oncame?.();
     return came;
   };
   /** Out of it. The one that plays here goes through the player, which then knows. */
@@ -164,6 +168,7 @@ export class Going {
     try {
       const { id } = await api<{ id: string }>('synced/open', { friendId });
       await joinSynced(await api<RoomState>(`synced/${id}`, undefined, 'GET'));
+      this.oncame?.();
     } catch (cause) { told.failed('Joining', cause); }
     void this.read();
   };

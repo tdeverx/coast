@@ -1,6 +1,7 @@
 <!-- A new party, or one that changes, one page at a time: how it goes, who comes, what is on, and when. From what is on its ticket stands over that. The way back is the sidebar's own. -->
 <script lang="ts">
-  import { Card, Cell, Cells, Crowd, Empty, Field, Section, Stack, Switch, Waiting, Weeks } from 'coastal';
+  import { Card, Cell, Cells, Crowd, Empty, Field, Section, Stack, Switch, Text, Waiting, Weeks } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import { heard, most, reminders } from '#lib/planning/parties.js';
   import { shownOf } from '../titles';
@@ -8,7 +9,7 @@
   import { ahead, FAR, isOver, isoOf, startsAt, times, WEEK } from './moments';
   import Night from './Night.svelte';
   import Rules from './Rules.svelte';
-  import { coverOf, faceOf, whenOf, type Planning } from './planning.svelte';
+  import { and, coverOf, faceOf, lacksOf, whenOf, type Planning } from './planning.svelte';
   import Ticket from './Ticket.svelte';
   let { draft, planning, step, onfind }: { draft: Draft; planning: Planning; step: Step; /** The ticket is pressed, for something to put on. */ onfind: () => void } = $props();
 
@@ -17,9 +18,12 @@
   $effect(() => { const gone = new AbortController(); void planning.look(who ? who.split(',') : [], '', gone.signal); return () => gone.abort(); });
   const named = $derived(planning.friends?.map(({ id }) => id).join());
   $effect(() => { if (!named || who) return; const gone = new AbortController(); void planning.hints(gone.signal); return () => gone.abort(); });
+  const on = $derived(draft.titles.map(({ id }) => id).join());
+  $effect(() => { const gone = new AbortController(); void planning.misses(on ? on.split(',') : [], gone.signal); return () => gone.abort(); });
+  const lacks = (id: string) => lacksOf(planning.lacks[id], draft.titles.map(({ id }) => id));
   const picked = $derived(draft.who.flatMap((id) => planning.named(id) ?? []));
   /** Popcorn for who comes. Eyes say that what is on is on their list. */
-  const people = $derived((planning.friends ?? []).map((one) => { const comes = draft.who.includes(one.id); return { ...faceOf(one), near: comes ? 1 : 0, sign: comes ? '🍿' : draft.titles.some(({ id }) => planning.theirs?.wants[id]?.includes(one.id)) ? '👀' : undefined, open: () => draft.brings(one.id) }; }));
+  const people = $derived((planning.friends ?? []).map((one) => { const comes = draft.who.includes(one.id); return { ...faceOf(one), line: lacks(one.id), near: comes ? 1 : 0, sign: comes ? '🍿' : draft.titles.some(({ id }) => planning.theirs?.wants[id]?.includes(one.id)) ? '👀' : undefined, open: () => draft.brings(one.id) }; }));
 
   const given = $derived(planning.shared);
   /** What is picked stays in sight, also when it is on nobody's list. */
@@ -28,6 +32,8 @@
   /** What only you want helps too. */
   const yours = $derived(draft.who.length ? planning.yours.filter((one) => !all.some(({ id }) => id === one.id)) : []);
   $effect(() => { if (step !== 'what') return; const gone = new AbortController(); void planning.mines(gone.signal); return () => gone.abort(); });
+  /** Who comes and has no copy of something that is on. */
+  const without = $derived(picked.filter(({ id }) => lacks(id)).map(({ name }) => name));
   const wants = (id: string) => (given?.wants[id] ?? []).flatMap((one) => planning.named(one) ?? []);
 
   const open = $derived(draft.picked.filter((one) => !isOver(one)).map(isoOf).sort()), one = $derived(open.length === 1 ? open[0]! : null), art = $derived(draft.titles[0] && (shownOf(draft.titles[0], true).wide || undefined));
@@ -39,7 +45,7 @@
   <Card name={shown.name} caption shape={heard(title) ? 'square' : 'poster'} art={shown.talls} picked={draft.titles.length ? draft.titles.some(({ id }) => id === title.id) : undefined} badges={by.length ? [{ id: 'wants', label: `On the list of ${by.map(({ name }) => name).join(', ')}`, faces: by.map(faceOf) }] : []} corners={{ 'top-left': ['wants'] }} onclick={() => draft.shows(title)} />
 {/snippet}
 {#snippet nothing()}
-  {#if planning.failed}<Empty icon="warning" title="Coast can’t be reached" line="It asks again when you change something." />
+  {#if planning.failed}<Trouble line="It asks again when you change something." />
   {:else}<Empty icon="bookmark" title="Nothing here yet" line="Search for something instead." />{/if}
 {/snippet}
 {#snippet comes()}<Waiting as="tiles" many={2} />{/snippet}
@@ -53,7 +59,7 @@
 {#if step === 'how'}
   <Stack gap="section">
     <Cells>
-      <Cell icon="ticket" label="Name"><Field label="What the party is called" placeholder="Optional" length={most.name} bind:value={draft.name} /></Cell>
+      <Cell icon="uppercase" label="Name"><Field label="What the party is called" placeholder="Optional" length={most.name} bind:value={draft.name} /></Cell>
       <Cell icon="chat" label="Note"><Field label="A note with the invite" placeholder="Bring snacks" length={most.note} bind:value={draft.note} /></Cell>
       {#if draft.titles.length > 1}<Cell icon="sparkle" label="Ticket" value={shownOf(coverOf(draft)!).name} menu={looks} />{/if}
       <Cell icon="bell" label="Reminder" value={before[draft.remind as keyof typeof before]} menu={earlier} />
@@ -67,6 +73,7 @@
   </Stack>
 {:else if step === 'what'}
   {@render ticket()}
+  {#if without.length}<Text as="p" quiet>{and(without)} can’t play {draft.titles.length > 1 ? 'all of it' : 'it'}, but can still come for the chat.</Text>{/if}
   {#if draft.titles.length > 1}<Section title="Your night" alone list="whole"><Night titles={draft.titles} pause={draft.pause} startsAt={one} onpause={(pause) => (draft.pause = pause)} onmove={draft.shifts} onout={(id) => draft.shows(draft.titles.find((one) => one.id === id)!)} /></Section>{/if}
   <Section title={label} list="cards" size="large" instead={all.length ? undefined : given || planning.failed ? nothing : comes}>{#each all as title (title.id)}{@render card(title)}{/each}</Section>
   {#if yours.length}<Section title="On your list" list="cards" size="large">{#each yours as title (title.id)}{@render card(title)}{/each}</Section>{/if}

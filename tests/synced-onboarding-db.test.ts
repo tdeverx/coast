@@ -51,8 +51,14 @@ run('open registration captures policy, validates confirmation, and requires exp
  expect((await beginOnboardingImports(session.user.id)).complete).toBe(true);
  await expect(registerAccount({...input,username:'invite-required',passwordConfirmation:input.password},'open-rejected')).rejects.toThrow('invite');
 });
+run('an invitation that says only a Coast account asks for no Jellyfin, and still for Trakt where the server does',async()=>{
+ const join=async(name:string)=>{const invite=await createInvite(admin,{days:1});const session=await registerAccount({code:invite.code,username:name,displayName:'Coast Only',password:'A strong fixture password!',passwordConfirmation:'A strong fixture password!'},name);extra.push(session.user.id);return (await onboardingStatus(session.user.id)).requiredProvider;};
+ expect(await join('coast-only-fixture')).toBe('none');
+ await updateConfig(admin,{registrationProvider:'trakt'});
+ try{expect(await join('coast-trakt-fixture')).toBe('trakt');}finally{await updateConfig(admin,{registrationProvider:'jellyfin'});}
+});
 run('required connections cannot be bypassed and a deleted selected account cannot complete',async()=>{
- const invite=await createInvite(admin,{days:1});const session=await registerAccount({code:invite.code,username:'required-fixture',displayName:'Required Fixture',password:'A strong fixture password!',passwordConfirmation:'A strong fixture password!'},'required');extra.push(session.user.id);
+ await updateConfig(admin,{registrationMode:'open',registrationProvider:'jellyfin'});const session=await registerAccount({username:'required-fixture',displayName:'Required Fixture',password:'A strong fixture password!',passwordConfirmation:'A strong fixture password!'},'required');extra.push(session.user.id);await updateConfig(admin,{registrationMode:'invite'});
  await expect(beginOnboardingImports(session.user.id)).rejects.toThrow('required');
  await getSql()`update user_onboarding set required_provider='none',imports_started_at=now(),account_generation=gen_random_uuid() where user_id=${session.user.id}`;
  const status=await onboardingStatus(session.user.id);expect(status.complete).toBe(false);expect(status.reconnect).toBe(true);

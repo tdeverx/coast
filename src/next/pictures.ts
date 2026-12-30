@@ -56,7 +56,7 @@ export function softerOf(src: string): string[] {
 
 const icons: Record<string, IconName> = {
   film: 'film', series: 'tv', season: 'tv', episode: 'tv', collection: 'collection',
-  album: 'headphones', track: 'headphones', artist: 'headphones', book: 'book', comic: 'book', volume: 'book', game: 'gamepad',
+  album: 'music', track: 'music', artist: 'music', book: 'book', comic: 'comic', volume: 'book', game: 'gamepad',
 };
 /** What stands where a title has no picture: the sign of what it is. */
 export const iconOf = (kind: string): IconName => icons[kind] ?? 'film';

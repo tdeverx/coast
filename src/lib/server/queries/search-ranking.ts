@@ -13,11 +13,14 @@ export function searchSql(query: string, documents: SQL[], titles: SQL[]) {
   const fallback = [...new Set(terms.filter(term => term.length >= 4).map(term => `${term.slice(0, 3)}:*`))].join(' | ');
   const matches = (text: string) => text ? or(...documents.map(document => sql`${document} @@ to_tsquery('simple',${text})`))! : sql`false`;
   const normalized = normalizeSearch(query);
-  const titleRanks = titles.map(title => sql`case when coast_search_text(${title})=${normalized} then 3
-    when coast_search_text(${title}) like ${normalized.replace(/[\\%_]/g, '\\$&') + '%'} then 2 else 0 end`);
+  const some = (compare: SQL) => or(...titles.map(title => sql`coast_search_text(${title}) ${compare}`))!;
+  const documentRanks = documents.map(document => exact ? sql`ts_rank(${document},to_tsquery('simple',${exact}),2)` : sql`0`);
   return {
     matches: matches(exact), fallback: matches(fallback),
-    rank: sql`greatest(${sql.join([...titleRanks, ...documents.map(document => exact
-      ? sql`ts_rank(${document},to_tsquery('simple',${exact}),2)` : sql`0`)], sql`,`)})`,
+    // How well the words fit is below 1, so it is only worked out where no title begins with them: that is most of the
+    // time a short query takes, and a short query finds thousands.
+    rank: sql`case when ${some(sql`like ${normalized.replace(/[\\%_]/g, '\\$&') + '%'}`)}
+      then case when ${some(sql`=${normalized}`)} then 3 else 2 end
+      else greatest(0,${sql.join(documentRanks, sql`,`)}) end`,
   };
 }

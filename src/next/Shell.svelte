@@ -3,7 +3,7 @@
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Pages, Weather, blurs, device, grey, onGlassStop, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
+  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Pages, Weather, blurs, device, grey, onGlassStop, screen, softer, watchDevice, type NoteContent } from 'coastal';
   import { greyAreaAt, isGreyIn, type GreyArea } from '#lib/media/grey-areas.js';
   import Picking from './card/Picking.svelte';
   import Grown from './card/Grown.svelte';
@@ -18,6 +18,7 @@
   import { falls } from './falls';
   import { along, clearFoot, foot } from './foot.svelte';
   import { keepPictures } from './kept';
+  import { onScreenPress, push, settleScreen } from './push.svelte';
   import { letGoOfLink } from './links';
   import { softerOf } from './pictures';
   import { levelOf, openAreas } from '#lib/auth/admin-areas.js';
@@ -28,9 +29,10 @@
   import { taste } from './taste/taste.svelte';
   import { telling } from './reports/telling';
   import { askFor, asking } from './requests/asking';
+  import { leftToAsk } from './requests/words';
   import { Hub, provideHub } from './hub/hub.svelte';
   import { Yours } from './settings/yours.svelte';
-  import { follow, onDevice } from './settings/themes.svelte';
+  import { onDevice, wearThemes } from './settings/themes.svelte';
   import { safe } from './settings/yours/safety.svelte';
   import { built } from './settings/yours/tabs';
   import { addressOf, isCanvas, sees } from './settings/backstage/parts';
@@ -119,11 +121,7 @@
   // The hub knows what is going on, for the side, the strip and the pill alike.
   const admin = $derived(user?.role === 'admin'), locked = $derived(user?.adminLocked === true), restricted = $derived(user?.access?.libraryOnly === true);
   // What everything is made of is known before the first piece is drawn, so nothing is glass for a moment that someone made plain.
-  const themes = onDevice();
-  follow(themes);
-  $effect(() => follow(themes));
-  Object.assign(theme, themes.theme);
-  $effect(() => { Object.assign(theme, themes.theme); });
+  const themes = wearThemes(onDevice());
   const yours = new Yours(() => data.settingsPolicy, () => restricted, (patch) => hub.saved(patch), () => admin);
   $effect(() => yours.take(user?.settings));
   const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, friends: data.capabilities.social && !restricted || !!data.homeParts?.friends, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen, reports: !!user && !restricted, looks: admin && !restricted && levelOf(user, user?.areas ?? openAreas, 'requests') !== 'hidden', admin, locked }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
@@ -135,8 +133,11 @@
   /** Only whoever sets up their cards needs it. */
   const exampleOf = () => import('./card/Example.svelte'), spokenOf = () => import('./player/Spoken.svelte');
   $effect(() => hub.take(user?.settings));
+  // On a phone it stands over the whole film, so it steps away once you are in.
+  hub.going.oncame = () => { if (screen.phone) hub.close(); };
   planning.open = (begins) => hub.planning.begin(begins); planning.going = () => hub.planning.going; planning.see = (id) => hub.plan(`party:${id}`);
   asking.open = (id, more) => { hub.requests.meant = { id, ...more }; hub.ask(...(more?.seasons ? [`ask:${id}`, `pick:${id}`] : [`ask:${id}`])); };
+  asking.more = (id) => hub.requests.choices(id).then(({ about, servers }) => leftToAsk(about, servers));
   asking.see = (item) => void hub.requests.nearest(item).then((one) => { if (one) hub.ask('list', `one:${one.id}`); else askFor(item); });
   telling.open = (id, caught) => { hub.reports.begin(id, caught); hub.report(`tell:${id}`); };
   // A pin or playback update replaces page.data. Only a change of viewer
@@ -171,7 +172,7 @@
     // Backstage has no page but the canvas of an automation. Everything else in it opens here, for whoever runs the server.
     if (first === 'backstage') { const path = pathname.split('/').slice(2).filter(Boolean).map(decodeURIComponent); if (locked && isCanvas(path)) { hub.proves?.(() => void goto(`/${['backstage', ...path].map(encodeURIComponent).join('/')}`)); return true; } if (!(admin || locked) || restricted || isCanvas(path)) return false; hub.see(addressOf(path)); return true; }
     if (first !== 'settings') return false;
-    hub.set(section === 'notifications' ? ['notifications'] : section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted || searchParams.get('view') === 'profile' ? ['profile', ...(home && !restricted ? [home] : [])] : ['security']);
+    hub.set(section === 'notifications' || section === 'playback' ? [section] : section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted || searchParams.get('view') === 'profile' ? ['profile', ...(home && !restricted ? [home] : [])] : ['security']);
     const link = new URLSearchParams(hash.slice(1)).get('confirm');
     if (link && user) void safe.read(user.id).then(() => safe.confirm(link));
     if (hash === '#stolen') safe.stolen = true;
@@ -292,6 +293,10 @@
   // How many pictures this browser keeps is set for the browser and not for the account.
   const keeps = $derived(yours.now('kept-pictures') as number);
   $effect(() => { if (user) void keepPictures(user.id, keeps); });
+  // What their device tells them while Coast is closed goes on in this browser, and what it still shows is gone once they are here.
+  const me = $derived(user?.id);
+  $effect(() => { const who = me; if (who) untrack(() => void push.look(who)); });
+  $effect(() => onScreenPress(go));
   // Rain and snow, once someone turned them on. Their own mix says which. Left to the season it is the season's theme, unless they turned it off. A device that struggles gets half, unless they set how much themselves.
   const season = $derived(yours.account.settings.seasonalEffects), usual = 65;
   const falling = $derived(falls(season));
@@ -318,9 +323,11 @@
     const expire = () => void goto(`/login?next=${encodeURIComponent(page.url.pathname + page.url.search)}`);
     let busy = false;
     const look = () => {
+      if (document.visibilityState === 'visible') void settleScreen();
       if (data.expiresAt && Date.now() > new Date(data.expiresAt).getTime()) expire();
       else if (user && !busy && document.visibilityState === 'visible') { busy = true; void refreshRouteDependencies(['session']).catch(() => {}).finally(() => { busy = false; }); }
     };
+    void settleScreen();
     const timer = setInterval(look, 60_000), seen = () => { if (document.visibilityState === 'visible') look(); };
     window.addEventListener('coast:auth-expired', expire);
     document.addEventListener('visibilitychange', seen);
