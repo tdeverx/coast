@@ -21,6 +21,7 @@
   import type { Thing } from './catalogue-offers';
   import { readingSays, roundSays } from './catalogue-shape';
   import CatalogueAsk, { type Wonder } from './CatalogueAsk.svelte';
+  import ListCells from './ListCells.svelte';
   import Opens from './Opens.svelte';
   import SeenBy from './SeenBy.svelte';
   import { wordsOf } from './said';
@@ -141,11 +142,8 @@
   {/if}
 {/snippet}
 {#snippet lists()}
-  <Opens onopen={() => void it.loadLists(true)} />
-  <Cell icon="plus" label="New list" opens onclick={() => { if (thing.workId) making.begin([entryOf(thing.workId, { name })]); }} />
-  <Divider />
-  {#each it.lists.items as list (list.id)}<Cell icon={list.playlist ? 'plus' : undefined} label={list.playlist ? `Add to ${list.name}` : list.name} pressed={list.playlist ? undefined : it.inList(list)} keeps={!list.playlist} disabled={it.busy} onclick={() => run(it.list(list))} />{/each}
-  {#if it.lists.more}<Cell icon="down" label="More lists" keeps onclick={() => void it.loadLists()} />{/if}
+  <ListCells lists={it.lists.items} busy={it.busy} looking={it.listsBusy} failed={it.listsFailed} more={it.lists.more} has={it.inList} onopen={() => void it.loadLists(true)}
+    onnew={() => { if (thing.workId) making.begin([entryOf(thing.workId, { name })]); }} onpick={(list) => run(it.list(list))} onmore={() => void it.loadLists()} onretry={() => void it.loadLists()} />
 {/snippet}
 {#snippet editions()}{#each it.editions as one (one.id)}<Cell label={one.label} line={one.line} pressed={now.edition === one.id} keeps disabled={it.busy} onclick={() => void it.pickEdition(one.id)} />{/each}{/snippet}
 {#snippet platforms()}{#each it.platforms as one (one)}<Cell label={one} pressed={now.platform === one} keeps onclick={() => it.pickPlatform(one)} />{/each}{/snippet}

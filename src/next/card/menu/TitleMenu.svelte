@@ -24,6 +24,7 @@
   import { askFor, asking, isAsked } from '../../requests/asking';
   import { long, type BadgeId, type Facts } from '../badges';
   import type { Can } from './can';
+  import ListCells from './ListCells.svelte';
   import Opens from './Opens.svelte';
   import SeenBy from './SeenBy.svelte';
   import { Screen, type Asked } from './screen.svelte';
@@ -205,14 +206,8 @@
     <Cell icon="trash" label="Remove from history" danger opens onclick={() => open('past')} />
   {/snippet}
   {#snippet lists()}
-    <Opens onopen={() => void it.lookLists()} />
-    <Cell icon="plus" label="New list" opens onclick={() => making.begin([entryOf(active.id, shownOf(active))])} />
-    <Divider />
-    {#each it.lists.items as list (list.id)}<Cell icon={list.playlist ? 'plus' : undefined} label={list.playlist ? `Add to ${list.name}` : list.name} pressed={list.playlist ? undefined : list.count > 0} keeps={!list.playlist} disabled={it.busy || it.listsBusy} onclick={() => it.list(list)} />{/each}
-    {#if it.listsBusy}<Cell label="Looking for your lists" busy disabled onclick={() => {}} />
-    {:else if it.listsFailed}<Again what="Your lists" keeps onretry={() => void it.lookLists(it.lists.page + 1)} />
-    {:else if !it.lists.items.length && it.lists.page}<Cell label="No lists yet" disabled onclick={() => {}} />
-    {:else if it.lists.page && it.lists.page < it.lists.pages}<Divider /><Cell icon="down" label="More lists" keeps onclick={() => it.moreLists()} />{/if}
+    <ListCells lists={it.lists.items} busy={it.busy} looking={it.listsBusy} failed={it.listsFailed} more={!!it.lists.page && it.lists.page < it.lists.pages} has={({ count }) => count > 0} onopen={() => void it.lookLists()}
+      onnew={() => making.begin([entryOf(active.id, shownOf(active))])} onpick={(list) => it.list(list)} onmore={() => it.moreLists()} onretry={() => void it.lookLists(it.lists.page + 1)} />
   {/snippet}
   {#snippet manage()}
     {#if can.all}

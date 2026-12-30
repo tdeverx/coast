@@ -272,7 +272,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
     if (file.endsWith('.css')) add(0, 'a page has no styling of its own, use or extend a piece');
     for (const match of markup.matchAll(/\s(class|style)(=|:[\w-]+)/g)) add(match.index, `a page only arranges pieces, it never sets ${match[1]}`);
     // In a script `<string>` is a type.
-    if (file.endsWith('.svelte')) for (const match of markup.replace(/<script[\s\S]*?<\/script>/g, (part) => part.replace(/[^\n]/g, ' ')).matchAll(/<([a-z][\w-]*)[\s>/]/g)) {
+    if (file.endsWith('.svelte')) for (const match of markup.replace(/<script[\s\S]*?<\/script>|<svelte:head>[\s\S]*?<\/svelte:head>/g, (part) => part.replace(/[^\n]/g, ' ')).matchAll(/<([a-z][\w-]*)[\s>/]/g)) {
       if (!['script', 'svelte', 'typeof'].includes(match[1])) add(match.index, `<${match[1]}> has no piece behind it`);
     }
   } else {
