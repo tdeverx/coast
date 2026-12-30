@@ -9,7 +9,7 @@ import * as s from '../db/schema';
 import { enabledCategories } from '../experimental';
 import { homeLimit } from '../auth/home-limits.server';
 import { getFeatureConfig } from '../features';
-import { libraryGenres, libraryScreenSource } from './library';
+import { libraryScreenSource } from './library';
 import { entryCards } from './lists';
 import { PAGE_SIZE } from './pagination';
 import { minutes, own, seenOf } from './screen-pages.server';
@@ -40,11 +40,10 @@ export async function wholeList(userId: string, id: string, signal?: AbortSignal
     type Placed = Found & { work: string; kind: string; chapter: string | null };
     const rows = Array.from(await getDb().execute(sql`select ${s.listItems.id} as id,${s.works.id} as work,${s.works.kind} as kind,coalesce(${s.media.title},${s.games.title},${s.musicWorks.title},${s.readingWorks.title}) as name,
       coalesce(${s.media.year},extract(year from ${s.games.releaseDate})::int,${s.musicWorks.year},${s.readingWorks.publishedYear}) as year,coalesce(${minutes},round(${s.musicWorks.durationSeconds}/60)::int) as minutes,
-      ${s.listItems.addedAt} as added,rated.value as stars,${seen(userId)} as seen,case when ${s.media.id} is null then ${away(userId)} else ${restOf} end as rest,${keptOf(userId, sql`${s.works.id}`)} as kept,case when ${s.media.id} is not null then ${libraryScreenSource(userId, 'all', true)} end as here,${s.listItems.chapter} as chapter,
-      coalesce(case when ${s.media.id} is not null then ${libraryGenres(config)} end,${s.games.genres},${s.musicWorks.genres}) as genres
+      ${s.listItems.addedAt} as added,rated.value as stars,${seen(userId)} as seen,case when ${s.media.id} is null then ${away(userId)} else ${restOf} end as rest,${keptOf(userId, sql`${s.works.id}`)} as kept,case when ${s.media.id} is not null then ${libraryScreenSource(userId, 'all', true)} end as here,${s.listItems.chapter} as chapter
       ${from(userId, config, and(eq(s.listItems.listId, id), limit)!)} order by ${s.listItems.position},${s.listItems.addedAt},${s.listItems.id}`), (row) => row as Placed);
-    const { genres, at } = genresOf(rows);
-    const titles = rows.map(({ work, kind, chapter, ...row }): ListEntry => ({ ...titleOf(row), work, kind, chapter: chapter ?? undefined, genres: at(row.genres) }));
+    const { genres, at } = await genresOf(rows.map(row => row.work));
+    const titles = rows.map(({ work, kind, chapter, ...row }): ListEntry => ({ ...titleOf(row), work, kind, chapter: chapter ?? undefined, genres: at(work) }));
     return { list: { ...headOf(list), many: titles.length, seen: titles.filter((one) => one.seen === 2).length, chapters: list.chapters }, titles, genres };
   });
 }

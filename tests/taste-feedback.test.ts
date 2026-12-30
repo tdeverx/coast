@@ -25,7 +25,8 @@ test('unprompted combinations can distinguish an exception from both of its part
     expect(hit.score!).toBeGreaterThanOrEqual(80);
     const reasons = measuredReasons({...hit, native:hit.score, rule:'personal'},[],new Map());
     expect(reasons[0].name).toContain(genre);
-    expect(reasons[0].name).toContain(theme);
+    expect(reasons[0].name).toContain(theme === 'Queer' ? 'Queer stories' : 'Other themes');
+    expect(reasons[0].name).not.toContain('Tidal clock');
     expect(reasons[0].points).toBeGreaterThan(0);
     expect(scorePersonalTaste(profile, pair(true, false)).score!).toBeLessThan(50);
     expect(scorePersonalTaste(profile, pair(false, true)).score!).toBeLessThan(50);
@@ -54,7 +55,9 @@ test('a trained preference distinguishes a favourite studio from other anime wit
   expect(scorePersonalTaste(saved, anime('Paper Moon')).score!).toBeLessThanOrEqual(
     scorePersonalTaste(independent, anime('Paper Moon')).score!);
   expect(scorePersonalTaste(saved, anime('Other')).score!).toBeLessThan(50);
-  expect(scorePersonalTaste(saved, {themes:named('Shounen')}).score!).toBeLessThan(50);
+  expect(scorePersonalTaste(saved, {themes:named('Japanese animation')}).score!).toBeLessThan(50);
+  // A target readership alone says nothing about whether the work is animated.
+  expect(scorePersonalTaste(saved, {themes:named('Shounen')}).score).toBeNull();
   expect(scorePersonalTaste(saved, {studios:named('Unseen')}).score).toBeNull();
   const alone = trainPersonalTaste('movie', [...history, ...favourites.slice(0,2)], {statements:[hate], excludeRoot:'a0'});
   expect(scorePersonalTaste(alone, anime('Paper Moon')).score!).toBeLessThan(50);
@@ -67,7 +70,7 @@ test('a trained hate or dislike cannot increase any score, even inside a favouri
     const prior = trainPersonalTaste('movie', rows, {statements});
     for (const how of [-1, -2] as const) {
       const model = trainPersonalTaste('movie', rows, {statements:[...statements, {...hate, how}]});
-      for (const features of [anime('Paper Moon'), anime('Elsewhere'), {themes:named('Shounen')}]) {
+      for (const features of [anime('Paper Moon'), anime('Elsewhere'), {themes:named('Japanese animation')}]) {
         const before = scorePersonalTaste(prior, features).score ?? 50;
         expect(scorePersonalTaste(model, features).score!).toBeLessThanOrEqual(before);
       }
@@ -110,7 +113,7 @@ test('overlapping preferences cannot erase the ratings that teach a broader trai
 test('a familiar theme still carries its own evidence if a new provider uses a different id', () => {
   const films = history.map(row => ({...row, features:{tags:named('Anime')}}));
   const model = trainPersonalTaste('movie', films, {statements:[{...hate, how:1}]});
-  const otherProvider = {themes:[{id:'another-provider:77', name:'Shounen'}]};
+  const otherProvider = {themes:[{id:'another-provider:77', name:'Japanese animation'}]};
   expect(scorePersonalTaste(model, otherProvider, {baseline:true}).score).toBeNull();
   expect(scorePersonalTaste(model, otherProvider).score!).toBeGreaterThan(65);
   expect(scorePersonalTaste(model, {tags:named('Anime')}).score!).toBeGreaterThanOrEqual(

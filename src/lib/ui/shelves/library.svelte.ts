@@ -77,7 +77,7 @@ export function createLibrarySource(getOptions: () => LibrarySourceOptions): She
   let sort=$state<LibrarySort>(untrack(()=>initialSort));
   let segment=$state<LibrarySegment>(untrack(()=>initialSegment));
   let genreOverride=$state<string>();
-  const selectedGenre=$derived(genreOverride??genre);
+  const selectedGenre=$derived(genreOverride??genreLabel(genre));
   let collection = $state(untrack(() => initialCollection));
   const title = $derived(getOptions().title ?? preview?.title ?? libraryTitles[surface]);
   const entities=$derived(libraryEntityOptions(surface,{...route.data,features:route.data.capabilities})
@@ -471,7 +471,7 @@ export function createLibrarySource(getOptions: () => LibrarySourceOptions): She
       const resetCollection = entity === 'artist' || entity === 'playlist' || username ? collection : initialCollection;
       const resetScope = entity === 'artist' ? scope : resetCollection ? initialAvailability === 'available' ? 'available' : 'all' : initialScope;
       return {
-        disabled: sort === initialSort && selectedGenre === genre && collection === resetCollection && kind === resetKind && selection === resetSelection && segment === resetSegment
+        disabled: sort === initialSort && selectedGenre === genreLabel(genre) && collection === resetCollection && kind === resetKind && selection === resetSelection && segment === resetSegment
           && scope === resetScope && relationship === initialRelationship && source === initialSource && availability === initialAvailability,
         run: () => {
           sort = initialSort; genreOverride = undefined; collection = resetCollection;

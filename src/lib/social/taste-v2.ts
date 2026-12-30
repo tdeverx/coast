@@ -6,7 +6,7 @@ import {asFit, fitOrderedRatings, fromStars, orderedValue, type OrderedModel, ty
 import type {TasteObservation} from './taste-training';
 import { castPull, isPerson, roleShares } from './taste-people';
 import { statementRatingMinimum, type Said, type Statement, type Trait as StatementKey } from './taste-said';
-import { topicOf } from './taste-topics';
+import { featureLabel, topicOf } from '../topics';
 import { favouritePattern, type TastePatterns } from './taste-patterns';
 import { sharedEstimate, type SharedTopics } from './taste-transfer';
 import { patternTraits, fitPreferences, fitStatements, statementEffect, type StatementFit } from './taste-feedback';
@@ -601,9 +601,10 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
             ? [...features.creators ?? [], ...features.directors ?? [], ...features.cast ?? []]
               .find(person => person.id === 'tmdb:' + key.slice(7))?.name ?? 'Person'
             : topicOf.get(key as StatementKey)?.name ??
+              (key.startsWith('tag:') ? 'Other themes' :
               [...features.studios ?? [], ...features.networks ?? [], ...features.developers ?? [], ...features.tags ?? [],
                 ...features.themes ?? [], ...features.genres ?? [], ...features.artists ?? [], ...features.writers ?? []]
-                .find(term => term.name.toLowerCase() === key.slice(key.indexOf(':') + 1))?.name ?? key.slice(key.indexOf(':') + 1);
+                .find(term => term.name.toLowerCase() === key.slice(key.indexOf(':') + 1))?.name ?? key.slice(key.indexOf(':') + 1));
           raw.signals.unshift({dimension:'combination', id:pairKey(topic, other), name:label(topic) + ' + ' + label(other),
             affinity:score, works:families, independent:families, rated:families, confidence,
             watched:0, completed:0, returns:0, favourites:0, drops:0, supporting:[], contradicting:[],
@@ -709,7 +710,7 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
     if(strongest) {
       const a=lookup.traits.get(strongest.left)!,b=lookup.traits.get(strongest.right)!;
       const contribution=clamp(score+strongest.offset,0,100)-score;
-      if(details) signals.push({dimension:'combination',id:pairKey(strongest.left,strongest.right),name:a.name+' + '+b.name,
+      if(details) signals.push({dimension:'combination',id:pairKey(strongest.left,strongest.right),name:featureLabel(a)+' + '+featureLabel(b),
         affinity:clamp((a.affinity+b.affinity)/2+strongest.offset,0,100),works:strongest.works,independent:strongest.distinct,rated:strongest.works,
         confidence:Math.min(a.confidence,b.confidence),watched:0,completed:0,returns:0,favourites:0,drops:0,
         supporting:strongest.offset>0?strongest.examples:[],contradicting:strongest.offset<0?strongest.examples:[],contribution});

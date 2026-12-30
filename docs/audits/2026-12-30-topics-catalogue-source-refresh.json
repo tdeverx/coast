@@ -1,0 +1,68 @@
+{
+  "epoch": "topics-catalogue-2026-12-30",
+  "baseline": "fce2ff39466dd27b6c65b278244806dbac4c55ed",
+  "blanketAcceptance": false,
+  "review": [
+    "The same catalogue projection handles verified aliases, tag evidence, administrator overrides, unsupported subjects and one-way parents. Each page or shelf limits by the viewer's permitted titles before counting. The domain revision invalidates the shared metadata without writing any mapped labels.",
+    "Validated legacy links, a theme in five kinds, a library filter, a warm home permission change, discovery, lists and history. Electronic includes Techno while the original Techno label remains. The Science fiction threshold now counts each title once across saved variants.",
+    "On the synthetic 12,000-title run a semi-join avoids rechecking a long array for each row and the Library finds all 3,000 spellings. Full timing in the shared topics audit."
+  ],
+  "files": {
+    "src/lib/profile/history.server.ts": {
+      "previous": "605f11b3ef71d5402b3ea65d88b4646a4b0e8a20ee8e7e6b75e11aac9819da75",
+      "current": "83da2abb15dade497ac6c41804a1f1c39a3e79e09d12e28c0beb0b9abfe85457"
+    },
+    "src/lib/recommendations/generic.server.ts": {
+      "previous": "dc789c2ed436662d6e6f7d3ff33ac89f088b3b38b1bf78bf9017b5a9fea18910",
+      "current": "dae276352534a6ced5ea63ff62a2dc1ab56ad4c3b1ee8b1a6051165e9e003c0b"
+    },
+    "src/lib/recommendations/query.server.ts": {
+      "previous": "bc2f74aed36db54b2d0280b070a3e84755e24771092c90c59e31530e54c2380e",
+      "current": "6a6b910cd319b240d0f97278cdabc649f1ef1528064f1697f948109015a2269e"
+    },
+    "src/lib/server/queries/list-pages.server.ts": {
+      "previous": "b08f8e5d4a495d9164bcb00f5e801be6da6f41bbfebeb498844cc79a2be221e1",
+      "current": "b2fc49f79e5f1a3a659af87f9b34f405ab2e1704c73e99eee7a4634543946747"
+    },
+    "src/lib/server/queries/screen-pages.server.ts": {
+      "previous": "535cfea92fd92838183d53983997be56fa32b62b65ad5c0964e328fa5dbac5ef",
+      "current": "ca9b3194e9be1f69fddfdbf5a6dbc6ab9163bce2dfa086e84266eac70dddaa19"
+    },
+    "src/lib/server/queries/shelf.server.ts": {
+      "previous": "3586418fd6eea5b172d2d15428a0d2ab00e4e584a42ebb70a360c9236e28f8ff",
+      "current": "acd8434364481d3424044267512eee029c64436b46c31fa3a838ef0e27c98b12"
+    },
+    "src/lib/server/queries/work-shelves.server.ts": {
+      "previous": "f9d81417e49697018961296d5519fa4b175e4f27c1e3274a899640bcb6ba6c2f",
+      "current": "0eb881f7bd86d00c33dfa8c7dcb254ad8f6dc9d26525923aaab988582d231dc4"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "0b654c4b04621139207102f1ebc6c537bf627423ceb3a0a40735c22e0a8e0d63",
+      "current": "3f7e1c54dff4af8e7e11edbc6aa504a2adc3364668ab7d7f23cfd96cb912af2b"
+    },
+    "src/lib/topics.ts": {
+      "previous": "64fafe668867a6129ff83eee2c18b4e646c76b9db0cda126a667c5476208f55b",
+      "current": "cdac9e53e5dc2d7f194bc8f59136538bc6b5db66d3335c06a1d6692fa72d153f"
+    },
+    "tests/discovery-db.test.ts": {
+      "previous": "97cdb89ee82fca8e729bae909d2c5bd5a63b9888586b04ed6f876d6059ebd2b0",
+      "current": "631a006b5e6d7b55d0b1ed6631da04d2f6dc4997ee8abd44fc62e820eaef2ad8"
+    },
+    "tests/home-new-coast-db.test.ts": {
+      "previous": "f7249cf60e7468126cca2fc1e3fe789c140881b6819b8e3fa2f63e13e2ab2e39",
+      "current": "cf8a3fc93567d9f0be152088d6f70fbdd63a029cb18d646d2c521bf13234cda8"
+    },
+    "tests/music-pages-db.test.ts": {
+      "previous": "f04be939878f187f16202e1032bae2b04fdd1c7289d193cb23f1df0b7897354c",
+      "current": "b58ed6495c53d2d0ca210ab0be8731918066cf05a8f536f76d6fcc9eaa2c3e76"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "908d46a067f7ca77c79aad1e0be44472f8cb450802c2d9b2b01668b0c7afcca8",
+      "current": "7628d8bffbab4e3e946c65e9a5d9aa918a424eb3a5898da87935ebfe308e37ee"
+    },
+    "tests/topics-db.test.ts": {
+      "previous": "7db1543f590306db08f8c3b217db0c4018236179afed261e2be673cf1b7cc298",
+      "current": "6853b7c708315c32be2eaad6c74841e163512b99e338209c238ab28fe8e03472"
+    }
+  }
+}

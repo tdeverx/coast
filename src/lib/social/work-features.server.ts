@@ -1,3 +1,4 @@
+import {joinedTopics} from '../topics';
 import {getSql} from '#lib/server/db/index.js';
 import {trackReadQuery} from '#lib/server/db/read-cancellation.js';
 import {sourceOrder,type MetadataPolicy} from '#lib/catalogue/metadata/resolve.js';
@@ -17,6 +18,28 @@ function screenPeople(snapshots:ScreenTasteSnapshot[]){
  const result=tmdbCrewFeatures(tmdb?.facts?.credits);
  if(Array.isArray(tmdb?.cast))result.cast=tmdbCastFeatures(tmdb.cast);
  return result;
+}
+
+/** A joined provider bucket is never a training signal for both sides
+ * without evidence. All other learned keys keep their provider identity. */
+function splitBuckets(features:TasteFeatures, manual:boolean) {
+ const tags=[...features.tags??[], ...features.themes??[]].map(f=>f.name);
+ for(const dimension of ['genres','tags','themes'] as const){
+  const original=features[dimension];
+  if(!original || (manual && dimension==='genres'))continue;
+  const out=new Map<string,TasteFeature>();
+  for(const feature of original){
+   const sides=joinedTopics(feature.name,tags);
+   if(!sides)out.set(feature.id,feature);
+   else for(const side of sides){
+    if(side.unsure)continue;
+    const id=side.name.toLowerCase();
+    out.set(id,{id,name:side.name});
+   }
+  }
+  if(out.size)features[dimension]=[...out.values()];
+  else delete features[dimension];
+ }
 }
 
 /** Read existing metadata in a bounded batch; never fetch providers from a page request. */
@@ -160,6 +183,7 @@ export async function workTasteFeatures(ids:string[],policy?:MetadataPolicy,audi
    features.genres=features.genres.filter(genre=>!subjects.has(genre.name.trim().toLocaleLowerCase('en-US')));
    if(!features.genres.length)delete features.genres;
   }
+  splitBuckets(features,row.overrideGenres!==null);
   return [row.id,features];
  }));
 }

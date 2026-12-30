@@ -10,6 +10,7 @@ import { TmdbAdapter } from '../src/lib/providers/tmdb/adapter.server';
 import * as accounts from '../src/lib/providers/seerr/connection.server';
 import { executeSeerrManagement, executeSeerrRequest } from '../src/lib/providers/seerr/requests.server';
 import { askAhead } from '../src/lib/providers/seerr/follows.server';
+import { searchableTopics } from '../src/lib/recommendations/generic.server';
 import { visibleTitles } from '../src/lib/server/auth/home-limits.server';
 import { managedNextRoute, managedRoute } from '../src/lib/server/auth/managed-library.server';
 import { createFirstAdmin, createUser, updateMemberFeatures, type SessionUser } from '../src/lib/server/auth';
@@ -401,11 +402,24 @@ run('a taste knows nothing of what is out of sight, also when it was rated befor
   expect([part.score === null, part.signals]).toEqual([false, []]);
   // Discover is made from what they rated and like, so none of its rows is named after what they can't see, or is there for it.
   for (const address of ['discover/feed?category=screen&seed=a', 'discover/feed?category=screen&seed=b', 'discover?surface=watch', 'discover/recommendations?category=screen&kind=movie', 'discover/row?category=screen&genre=Family&reason=liked&kind=movie']) await quiet(address);
+  // Warm a topic lookup before changing the limit. A shared catalogue cannot
+  // supply any title or count that the current profile may no longer see.
+  const slashers = async () => {
+    const response = await call(child, 'GET', 'discover/row?category=screen&kind=movie&genre=Slashers');
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+  expect(await slashers()).toMatchObject({ total: 0, items: [] });
+  await quiet('library/shelf?kind=movie');
   // The limit goes up and down again, and what is told goes with it.
   await limits({ maximumRating: 18 });
   expect((await call(child, 'GET', 'profile/taste/find?query=forbidden')).text).toContain(`${marker} Pictures`);
   expect((await personTaste(child.id)).rated.map(({ id }) => id)).toContain(titles.mature!);
+  expect((await slashers()).total).toBeGreaterThan(0);
+  expect(await searchableTopics(child.id)).toContain('Slashers');
   await limits({ maximumRating: 12 });
+  expect(await slashers()).toMatchObject({ total: 0, items: [] });
+  expect(await searchableTopics(child.id)).not.toContain('Slashers');
   await quiet('profile/taste/find?query=forbidden');
   expect((await personTaste(child.id)).rated.map(({ id }) => id)).toEqual([titles.kept!]);
   // Learned from nothing but what they may see, all of it is told.

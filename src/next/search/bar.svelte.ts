@@ -14,7 +14,8 @@ import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { LibraryType, LibraryTypeSummary } from '#lib/library-types.js';
 import type { Maker, MakersAnswer } from '#lib/recommendations/your-rows.js';
 import { historyPath } from '../history/words';
-import { genreOf, genresOf, historyOf, shelfOf, worksOf, type Shelf } from '../library/shelf.svelte';
+import { labelPath, searchWords, topicAt } from '#lib/topics.js';
+import { genreOf, historyOf, shelfOf, worksOf, type Shelf } from '../library/shelf.svelte';
 import { picturesOf } from '../pictures';
 import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
 import { changed, wordsOf, type Narrow } from '../narrow';
@@ -182,11 +183,21 @@ export class Bar {
     if (studios.status === 'rejected' && networks.status === 'rejected') this.#walled = '';
     this.walls = { studios: studios.status === 'fulfilled' ? studios.value.makers : this.walls.studios, networks: networks.status === 'fulfilled' ? networks.value.makers : this.walls.networks };
   };
-  /** Every genre of the movies and shows, once someone looks for something. They come with the library's own list, which its pages share. */
-  #genred = $state.raw<Shelf>();
-  #genres = () => { if (this.#genred || !this.places.some(({ id }) => id === 'genres')) return; this.#genred = genresOf(page.data.user?.id ?? ''); if (!this.#genred.all) void this.#genred.load(); };
-  readonly genres = $derived(this.#genred?.all?.genres ?? []);
-
+  readonly libraryKinds = $derived(this.places.flatMap(place => place.type ?? []));
+  readonly #genreScope = $derived(contentRevisionKey(page.data, ['tracking']) + this.libraryKinds.join(','));
+  #genred = $state.raw<{ scope: string; names: string[] }>();
+  #askingFor = '';
+  #genres = () => {
+    const scope = this.#genreScope;
+    if (this.#askingFor === scope || this.#genred?.scope === scope || !this.places.some(({ id }) => id === 'genres')) return;
+    this.#askingFor = scope;
+    void api<{ genres: string[] }>('library/topics', undefined, 'GET').then(({ genres }) => {
+      if (this.#genreScope === scope) this.#genred = { scope, names: genres };
+    }).catch(() => { /* Try again on the next search. */ }).finally(() => {
+      if (this.#askingFor === scope) this.#askingFor = '';
+    });
+  };
+  readonly genres = $derived(this.#genred?.scope === this.#genreScope ? this.#genred.names : []);
   #charted = async () => {
     if (!page.data.worlds) return;
     try { this.worlds = (await api<{ worlds: WorldTile[] }>('worlds', undefined, 'GET')).worlds; } catch { /* The ones from the last time stay. */ }
@@ -228,7 +239,7 @@ export class Bar {
   /** Whose history this page is. */
   readonly past = $derived(page.url.searchParams.get('view') === 'history' ? /^\/profile\/([^/]+)$/.exec(page.url.pathname)?.[1] : undefined);
   /** Where someone is, in words: the place, or the one genre, studio, network or person. A title's page says its own name. */
-  readonly where = $derived(this.spot ? this.spot : this.thing?.home || this.here ? this.here?.name : this.thing ? nameAt(page.url.pathname) ?? this.person : page.url.pathname.startsWith('/progress') ? 'Progress' : this.past ? 'History' : undefined);
+  readonly where = $derived(this.spot ? this.spot : this.thing?.home || this.here ? this.here?.name : this.thing ? nameAt(page.url.pathname, page.url.searchParams) ?? this.person : page.url.pathname.startsWith('/progress') ? 'Progress' : this.past ? 'History' : undefined);
   /** What the library is sorted and filtered by, when that is not how it comes. */
   readonly set = $derived(this.narrow && changed(this.narrow.settings).length ? wordsOf(this.narrow.settings) : '');
   /** Just before another page comes: what this one is called and how far down it is. */
@@ -488,7 +499,7 @@ export class Bar {
   };
   /** One genre, as a place to look in. */
   inGenre = (name: string): Item => {
-    const shelf = genreOf(name, page.data.user?.id ?? '') as Shelf<ShelfItem>;
+    const shelf = genreOf(name, page.data.user?.id ?? '', this.libraryKinds);
     return { id: `in-genre-${name}`, name, icon: 'layers', kind: 'page', fit: 'row', enter: () => { if (!shelf.all) void shelf.load(); }, find: (text) => this.#held(shelf, text, 'film') };
   };
   /** What one studio, network or person has in the library, asked for once someone looks in there. */
@@ -501,12 +512,12 @@ export class Bar {
   /** The genres, the studios or the networks, as a list of places. Each leads to its page. */
   inList = (of: 'genres' | 'studios' | 'networks'): Item | undefined => {
     const screen = [...(this.counts.movie?.covers ?? []), ...(this.counts.show?.covers ?? [])], wide = (cover: Parameters<typeof picturesOf>[0] | undefined) => (cover ? picturesOf(cover, true)[0] : undefined);
-    if (of === 'genres') return this.places.some(({ id }) => id === 'genres') ? { id: 'in-genres', name: 'Genres', icon: 'layers', also: 'genre mood', note: this.genres.length ? String(this.genres.length) : undefined, art: wide(screen[1] ?? screen[0]), kind: 'page', fit: 'row', enter: this.#genres, next: () => this.genres.map((name, at): Item => ({ id: `genre-${name}`, name, icon: 'layers', kind: 'page', fit: 'row', art: wide(screen[at % Math.max(1, screen.length)]), to: `/genres/${encodeURIComponent(name)}` })) } : undefined;
+    if (of === 'genres') return this.places.some(({ id }) => id === 'genres') ? { id: 'in-genres', name: 'Genres', icon: 'layers', also: 'genre theme mood', note: this.genres.length ? String(this.genres.length) : undefined, art: wide(screen[1] ?? screen[0]), kind: 'page', fit: 'row', enter: this.#genres, next: () => this.genres.map(this.asGenre) } : undefined;
     const all = this.walls[of], one = of === 'studios' ? 'studio' : 'network';
     return all.length ? { id: `in-${of}`, name: of === 'studios' ? 'Studios' : 'Networks', icon: of === 'studios' ? 'film' : 'tv', also: one, note: String(all.length), art: wide(all[0]!.covers[0]), kind: 'page', fit: 'row', next: () => all.map(this.asMaker(of)) } : undefined;
   };
   asMaker = (of: 'studios' | 'networks') => ({ name, many, covers }: Maker): Item => ({ id: `${of}-${name}`, name, note: `${many} ${of === 'studios' ? 'movies' : 'shows'}`, icon: of === 'studios' ? 'film' : 'tv', kind: 'page', fit: 'row', art: covers[0] && picturesOf(covers[0], true)[0], to: `/${of}/${encodeURIComponent(name)}` });
-  asGenre = (name: string, at: number): Item => { const screen = [...(this.counts.movie?.covers ?? []), ...(this.counts.show?.covers ?? [])], cover = screen[at % Math.max(1, screen.length)]; return { id: `genre-${name}`, name, icon: 'layers', also: 'genre', kind: 'page', fit: 'row', art: cover && picturesOf(cover, true)[0], to: `/genres/${encodeURIComponent(name)}` }; };
+  asGenre = (name: string, at: number): Item => { const screen = [...(this.counts.movie?.covers ?? []), ...(this.counts.show?.covers ?? [])], cover = screen[at % Math.max(1, screen.length)]; return { id: `genre-${name}`, name, icon: 'layers', also: ['genre', 'theme', ...searchWords(name)].join(' '), kind: 'page', fit: 'row', art: cover && picturesOf(cover, true)[0], to: labelPath(name) }; };
   /** The library's places as cards: the genres, the studios and the networks, each with how many and a few posters. */
   readonly lists = $derived.by(() => {
     const tall = (covers: readonly Parameters<typeof picturesOf>[0][]) => covers.flatMap((cover) => picturesOf(cover, false).slice(0, 1)).slice(0, 6), movies = this.counts.movie?.covers ?? [], shows = this.counts.show?.covers ?? [];
@@ -527,7 +538,7 @@ export class Bar {
     if (here?.type) return this.inType({ ...here, type: here.type });
     if (!of || !name) return undefined;
     const said = decodeURIComponent(name);
-    if (of === 'genres') return this.inGenre(said);
+    if (of === 'genres') return this.inGenre(topicAt(said, page.url.searchParams));
     if (of === 'people') return this.person ? this.inMade(`person-${said}`, this.person, 'user', `people/${said}/credits?${new URLSearchParams({ scope: 'library', roles: 'true', page: '1' })}`) : undefined;
     return this.inMade(`${of}-${said}`, said, of === 'studios' ? 'film' : 'tv', `for-you/${of === 'studios' ? 'studio' : 'network'}?${new URLSearchParams({ name: said })}`);
   };

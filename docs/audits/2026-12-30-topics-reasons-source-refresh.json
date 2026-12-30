@@ -1,0 +1,64 @@
+{
+  "epoch": "topics-reasons-2026-12-30",
+  "baseline": "5f0b158bca65fea9156b780da93eef38f633013f",
+  "blanketAcceptance": false,
+  "review": [
+    "A literal joined genre that survived the worker belongs to the person who entered it. Never split it a second time in training, corrections or transfer.",
+    "Show direct canonical labels on measured contributions, preserve the signed sum and group raw unknown tags under Other themes. A demographic alone is no longer treated as an Anime label. Preserve both the cross-provider and monotonicity tests with a genuine equivalent, plus a regression test for the demographic.",
+    "Exercise the already-resolved row title and the feed's catalogue boundary with the existing synthetic census."
+  ],
+  "files": {
+    "src/lib/social/taste-feedback.ts": {
+      "previous": "cc52b62e3407682a4eb162cdfc6a69b8ada287e042eb25b063f24ae74a05dedb",
+      "current": "726ef06c1ba2983a22cc84d58532de38d3baa1fb43ba23766b680ef87300966d"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "2cb4c7a1cff2a72131854a9e94acb3ba9892a08ec0d1fe4f04950396afd108ab",
+      "current": "7b630c8d2192af652776db55faad79b099d6a9916d2bb08083f6c4c555a94eb6"
+    },
+    "src/lib/social/taste-reasons.ts": {
+      "previous": "267f6dd458edd003fdb74a4f9417c6a4c62fa2bcc2b1cbb829025d4661c2e618",
+      "current": "c418170b97c9fe105561586e4147973c937ff14417f903e137ec543c8dcf722e"
+    },
+    "src/lib/social/taste-transfer.ts": {
+      "previous": "d69cf128b163cb7724f558dc4abf20f97f07f8b325575b91104ff921853efdda",
+      "current": "0123c4e602ad4bd58cd67299c90061b2bc7c6355cea0b827d8ca3569ea0f506e"
+    },
+    "src/lib/social/taste-v2.ts": {
+      "previous": "cc1cbfb3fe79626159832c38ebf663092f0684e270467013865155ddbad641ec",
+      "current": "64377a52d369ad9f8732e30572d9d95a92d05f510313a1dbe909e9f8e9258c30"
+    },
+    "src/lib/topics.ts": {
+      "previous": "b3b4368f9ade1b8131617cf1bbc37ce3a03c65b1725752c05d1e54723d70441d",
+      "current": "3d4972786bd768b7aaedc26087e886aa5a922359e7bbf43176391f9eadb93907"
+    },
+    "src/lib/topics/words.ts": {
+      "previous": "1ff04395d2e072ed42ac7e7451d6cda9cdcb5760c741450012dc7bab77f4b141",
+      "current": "147f0410f666ebd35d66908c03e151754aca658d0c4caf34446a448a1e50121b"
+    },
+    "tests/dynamic-feed.test.ts": {
+      "previous": "51a4090552412fd3d841098a2d4dfe11b2ff67b55f7a9b78c902a57107cb36af",
+      "current": "cd62af51310e496bf6b14169fb709bc3d082b12ff4013cc3dcf9fd55598cfd44"
+    },
+    "tests/next-taste.test.ts": {
+      "previous": "d5085d98f63efda3c5f348746210991566d481ea29a04c87ca33d9dcfd858ed2",
+      "current": "f4ae686c12e170915aaa1325a8691a487ab9409b3a59ef1665538076c87bc666"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "1291524cea69e33596355d44bc9b89e6e292e555760220242a9f80467eb19987",
+      "current": "ecaaf1610686bc1d58a51b079f5b477e7045e7a4e823ce9d0e5488cdfd27c89a"
+    },
+    "tests/row-titles.test.ts": {
+      "previous": "28e8eff2797a570231ab7f69d1de2a23b22992a8a3012c82346e5e1aa666d4de",
+      "current": "9c7fb022c0c81ae438b1303525fb6a5b56a956bf4a3c8168c58e93399a72fd5d"
+    },
+    "tests/taste-feedback.test.ts": {
+      "previous": "c5186c9f091dfaf56a2833767fda5f9fb6c303c2b887354b4f0f8e0ce2503d39",
+      "current": "f8c071a51c6adfe9b220d2efe68cdcbd0f96e66fc38847c1b80d843e6dfcb9bd"
+    },
+    "tests/topics-db.test.ts": {
+      "previous": "9bf32164120d590f42a6d52246d3350d034ea79204dead8a2e245d8d035d4082",
+      "current": "0cd07298fb6da782ff4449d7814e229e499c1f01f1a230600a9fe8256c81f0ad"
+    }
+  }
+}

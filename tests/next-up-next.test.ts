@@ -21,6 +21,6 @@ test('it only says when it starts if it starts by itself', () => {
 test('what a title is and its genres lead to their pages, for whoever may open those', () => {
   const one = view({ kind: 'movie', genres: ['Science Fiction'] }), says = heroOf(one, {}, true).facts!;
   expect(says[0]).toEqual({ label: 'Movie', href: '/discover?kind=movie' });
-  expect(says.at(-1)).toEqual({ label: 'Science Fiction', href: '/genres/Science%20Fiction' });
+  expect(says.at(-1)).toEqual({ label: 'Science fiction', href: '/genres/Science%20fiction' });
   expect(heroOf(one).facts).toEqual(says.map(factSays));
 });

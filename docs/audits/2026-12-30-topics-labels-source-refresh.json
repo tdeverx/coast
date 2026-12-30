@@ -1,0 +1,86 @@
+{
+  "epoch": "topics-labels-2026-12-30",
+  "baseline": "5e54a0b49bc6a10020bd2e2743938a5de6e420be",
+  "blanketAcceptance": false,
+  "review": [
+    "The display fields use the same stored metadata and title-level topic resolver as the catalogue and Taste. Keep classic filters working and retain legacy URLs while distinguishing a deliberately literal joined label. The original row request still breaks ties. Synthetic database tests check old filters, genre and theme membership, a manual label and its existing Taste trait. No provider records are rewritten."
+  ],
+  "files": {
+    "src/lib/catalogue/topics.server.ts": {
+      "previous": "1518d74a5969ebbb05ef59d5800816eabc555a1a6fdd41f48697b5ae3a6b55c8",
+      "current": "0a403daf54835044f77a8103bf5e860133ec63ec89f0a218637a1399c4b95aeb"
+    },
+    "src/lib/core/games/service.server.ts": {
+      "previous": "c48166f8084b40ea45364e8d0c1dfd7e189ab96dba712fa2bd2faa8645b09807",
+      "current": "54544838383c43268a7eb2af5d76ecef4facee1b5050476aa6946186eb6f6b73"
+    },
+    "src/lib/games/pages.server.ts": {
+      "previous": "58903cf25c390936dea5786ce15b1c07cb7c8cc8f76579368429b7337899c7af",
+      "current": "549d3756b43a626f455ebbdb07aa09f367a196a4de9b0fe4bad2f35ba168e7fd"
+    },
+    "src/lib/music/pages.server.ts": {
+      "previous": "05e5187b9721bbdf778b962442d0a44ef96919cd407b1114f7cfb8fc7bdcf2a8",
+      "current": "c877db67f178eda6bbf5289371ff3b0980d45903d73f7d59e69f06af52d6e175"
+    },
+    "src/lib/reading/presentation.ts": {
+      "previous": "8e615392cb3821816ce3063eec2ae37194fdd0fc36a25def21632cf413f3d228",
+      "current": "32f1032aed1b836ec9cf6a547a59fcd13e6ca8c6895c3b468ed8003455213a05"
+    },
+    "src/lib/reading/query.server.ts": {
+      "previous": "c9ae20c4f41d03bd7c5af3de5cc6714cb0c01f0fc752e91e2a35f16ba7d33cdf",
+      "current": "366637b36f2857d4b477460b771785b1762b7036ea23c35a970ddfeb9447b925"
+    },
+    "src/lib/recommendations/generic.server.ts": {
+      "previous": "a21c317ad844244857262e17206f9b42e432a09299f16eacb882a16d92969b58",
+      "current": "a094e1ad797df2a83ffc369a7db23b6177ddbf5b6d80671f5a7aa1fc9b2c8f31"
+    },
+    "src/lib/recommendations/query.server.ts": {
+      "previous": "72cd3942e5b6eebd16fcb4a8f8366d9e4f89985ac463fbb5456cfc4fa3f9464a",
+      "current": "5edaf950b7872190e078042b57e777774fd1fe9a54dd4715ab71acd61db52439"
+    },
+    "src/lib/recommendations/row-catalog.ts": {
+      "previous": "a966d68597c4c404aeeac4e8ab4eec2d2576eb6b96b3811e6546df21d0cd202e",
+      "current": "31b3091d806de53917b88ab9ee59d36968872fdbc2e9b5b7549e442ca9e1fd28"
+    },
+    "src/lib/recommendations/row-titles.ts": {
+      "previous": "c6c651645f49f18a50a9f6a4772f69b7181a95415c50f045a48ba1a3ac941871",
+      "current": "6318db20f9d9f48e2376693271ce60f9328a4f7e30e9c1ca0d584a04c0a93b00"
+    },
+    "src/lib/recommendations/said-genres.server.ts": {
+      "previous": "fcf0e05172c97edef9223561bd8affa5ded4ab91442463d68dee26b65ed5c740",
+      "current": "744d34df28de4dd02323b893f1cf413a4c654276b44fbd046944f23eb3852566"
+    },
+    "src/lib/server/queries/library.ts": {
+      "previous": "bd6e0f9cda8bce958d83ccf4ebbf44bd192e7a286ee5fd1246b33653acab5f21",
+      "current": "fe16da2f17534ea6f4127c38e8327195e118f5d0ceccfdcef5313f9541532e16"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "c1a9b782dd4b852d63119d2a3fd7b05144443b61f089a26df895dfb5416cb7bd",
+      "current": "d03cbf04ddbf4fb5b45aa7748add26b445d0fa793ce8f6ddb3cd063018933582"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "3f7e1c54dff4af8e7e11edbc6aa504a2adc3364668ab7d7f23cfd96cb912af2b",
+      "current": "4e037d1546cd73ea57fb6833de2d719b5c8e9bff0f6785018b4e6c18dc4f5860"
+    },
+    "src/lib/topics.ts": {
+      "previous": "c76c3e197371dfc03532c3f1ccc762a6e14a79e2d1cb0ed5b8e93cd0325f8b96",
+      "current": "b3b4368f9ade1b8131617cf1bbc37ce3a03c65b1725752c05d1e54723d70441d"
+    },
+    "src/lib/ui/shelves/library.svelte.ts": {
+      "previous": "70fec13717891978bbcba9377769ebccd5b0bbba73538cad47aca09012f77b29",
+      "current": "9daf5ff42bcaa7388ab25811b1cad661f624057f05715c883a3cc96a9de79249"
+    },
+    "src/lib/ui/types.ts": {
+      "previous": "b72f4c1e872908829465202146fbe36f781518c952870ab21734c4192f48ccc9",
+      "current": "90aa183dc50c881278757ffc2b53317632db544e2052113428fa37a3ee491cf6"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "b1ba9282822317fef182f747d0eb87b2f07ea7b117075d6b8c627a6dd7a71899",
+      "current": "fc71da3d0815f57181fef73d5096b1a7693d052cbbcbeabd1b9096c821d19bce"
+    },
+    "tests/topics-db.test.ts": {
+      "previous": "6a4b497ffd7ffa518baba5f937154193ac0b8ac87d968ab700825a8501879700",
+      "current": "9bf32164120d590f42a6d52246d3350d034ea79204dead8a2e245d8d035d4082"
+    }
+  }
+}

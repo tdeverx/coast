@@ -1,5 +1,6 @@
 // What the page of a genre has: some of it at the top, taking turns, and rows of it, what is in the library and what is not, for each of the types that have genres. No looks in here.
 import { untrack } from 'svelte';
+import { providerGenreKey } from '#lib/recommendations/row-catalog.js';
 import type { MediaView } from '#lib/ui/types.js';
 import type { Kind, Own } from '../for-you/spread';
 import { visitOf } from '../for-you/visit.svelte';
@@ -11,12 +12,23 @@ export const genre = (name: string): Fill => (hands) => {
   const bar = useBar();
   /** What is in the library first, then what there is to find, for movies and for shows in turn, and then the other types. */
   const own = (): Own[] => {
-    const has = (type: string) => bar.places.some((place) => place.type === type), screen = (['movie', 'show'] as const).filter(has), others = (['book', 'comic', 'game'] as const).filter(has);
-    const of = (kind: Kind): Own[] => [{ row: 'genre', genre: name, kind, here: true }, { row: 'genre', genre: name, kind }, { row: 'found', kind, variant: 'provider-popular', genre: name }, { row: 'found', kind, variant: 'provider-rated', genre: name }, { row: 'found', kind, variant: 'provider-upcoming', genre: name }];
+    const screen = (['movie', 'show'] as const).filter(kind => bar.libraryKinds.includes(kind));
+    const others = bar.libraryKinds.flatMap(type => type === 'movie' || type === 'show' ? [] : [type === 'music' ? 'album' as const : type]);
+    const of = (kind: Kind): Own[] => {
+      const key = providerGenreKey(name, kind);
+      return [
+        { row: 'genre', genre: name, kind, here: true, general: true },
+        { row: 'genre', genre: name, kind, general: true },
+        ...(key ? (['provider-genre', 'provider-rated', 'provider-upcoming'] as const).map((variant): Own => ({
+          row: 'found', kind, variant, genre: key, general: true,
+        })) : []),
+      ];
+    };
     const lists = screen.map(of);
-    return [...Array.from({ length: 5 }, (_, i) => lists.flatMap((list) => list[i] ?? [])).flat(), ...others.map((kind): Own => ({ row: 'genre', genre: name, kind }))];
+    return [...Array.from({ length: 5 }, (_, i) => lists.flatMap(list => list[i] ?? [])).flat(),
+      ...others.map((kind): Own => ({ row: 'genre', genre: name, kind, general: true }))];
   };
-  const visit = untrack(() => visitOf(hands.me, hands.personal, `genre ${name.toLowerCase()}`, { rows: own }));
+  const visit = untrack(() => visitOf(hands.me, hands.personal, `genre ${bar.libraryKinds.join(',')} ${name.toLowerCase()}`, { rows: own, plain: true, minimum: 1 }));
   /** Out of the first rows, so nothing more is asked for: movies and shows in turn, those with a picture to stand on. They are picked once, so the top stays as it is while more rows come. */
   let picked = $state.raw<MediaView[]>([]);
   $effect(() => {

@@ -1,5 +1,7 @@
 import {createHash} from 'node:crypto';
 import {sql as query, type SQL} from 'drizzle-orm';
+import {getConfig} from '#lib/server/config.js';
+import {topicInputs} from '#lib/catalogue/topics.server.js';
 import {getDb,getSql} from '#lib/server/db/index.js';
 import {trackReadQuery} from '#lib/server/db/read-cancellation.js';
 import {AppError} from '#lib/server/security/errors.js';
@@ -19,7 +21,7 @@ import {BoundedStore} from './taste-store';
 import {publishedScoreRevisionSql,scheduleTasteRefresh} from './taste-cache.server';
 import {isTrait,ofOf,statementRatingMinimum,statementSources,tasteOf,traitsOf,wordOf,type Rated,type Reason,type Said,type Statement,type Taste,type Trait,type TasteWork} from './taste-said';
 import type {TasteFeature,TasteMedium} from './taste-profile';
-import {topicOf} from './taste-topics';
+import {canonicalTrait,searchWords,topicOf} from '../topics';
 import {buildFamilyAliases} from './taste-personal-evidence.server';
 import type {TasteAnswer,TasteChoice,TasteGroup,TasteOffer,TasteRefused} from './taste-page';
 
@@ -32,6 +34,7 @@ type Held = TasteWork & {at:number; bytes:number; revision:string};
 type WorkRow = {
   id:string;
   genres:string[] | null;
+  manual:boolean;
   tags:string[] | null;
   studios:string[] | null;
   by:string[] | null;
@@ -52,30 +55,23 @@ export async function workTraits(ids:readonly string[], includePeople = true){
  const result = new Map<string, TasteWork>(), missing:string[] = [], now = Date.now();
  if (!ids.length) return result;
  const sql = getSql();
- const [catalogue] = await trackReadQuery(() => sql<{revision:string}[]>`
-   select revision::text from content_revisions where scope='global' and domain='tracking'`);
- const revision = catalogue?.revision ?? '0';
+ const [{metadataSource}, [catalogue]] = await Promise.all([getConfig(),trackReadQuery(() => sql<{revision:string}[]>`
+   select revision::text from content_revisions where scope='global' and domain='tracking'`)]);
+ const revision = JSON.stringify([catalogue?.revision,metadataSource]);
  for (const id of new Set(ids)) {
    const held = works.get(key(id));
    if (held && held.revision === revision && now - held.at < FRESH) result.set(id, held);
    else missing.push(id);
  }
+ const {fields,tables}=topicInputs(metadataSource);
  for(let from=0;from<missing.length;from+=BATCH){
   const rows=await trackReadQuery(()=>sql<WorkRow[]>`
-   select w.id,coalesce(o.genres,m.genres,nullif(g.genres,'{}'::text[]),pg.genres,a.genres) as genres,
-    coalesce(b.subjects,'{}'::text[])||coalesce(told.tags,'{}'::text[]) as tags,
+   select w.id,${fields},
     case when m.id is not null then facts.studios when g.id is not null then coalesce(nullif(g.developers,'{}'::text[]),pg.developers) end as studios,
     case when a.id is not null then case when a.kind='artist' then array[a.title] else a.artist_names end else b.authors end as by,
     ${includePeople ? sql`facts.credits, facts.cast, tmdb.features->'cast' as actors, tmdb.features->'directors' as directors` : sql`null as credits, null as cast, null as actors, null as directors`}
-   from works w left join media m on m.id=w.id left join metadata_overrides o on o.media_id=m.id
-   left join games g on g.id=w.id left join game_variants v on v.game_id=w.id and v.kind is not null left join games pg on pg.id=v.parent_id
-   left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
+   ${tables}
    left join work_features tmdb on tmdb.work_id=m.id and tmdb.provider='tmdb'
-   left join lateral (
-    select array_agg(distinct tag->>'name') as tags from work_features f
-    cross join lateral jsonb_array_elements(coalesce(f.features->'tags','[]'::jsonb)||coalesce(f.features->'themes','[]'::jsonb)) tag
-    where f.work_id in (w.id,v.parent_id)
-   ) told on true
    left join lateral (
     select array(select one->>'name' from jsonb_array_elements(coalesce(nullif(s.raw->'facts'->'studios','null'::jsonb),'[]'::jsonb)||coalesce(nullif(s.raw->'facts'->'networks','null'::jsonb),'[]'::jsonb)) one where one->>'name' is not null) as studios,
      case when s.provider='tmdb' then s.raw->'facts'->'credits' end as credits,
@@ -85,14 +81,15 @@ export async function workTraits(ids:readonly string[], includePeople = true){
    where w.id=any(${list(missing.slice(from,from+BATCH))}::uuid[])`);
   // by hand: more names than any catalogue has, so a shared list can't grow for ever
   if(names.size>100_000)names.clear();
-  for (const {id,genres,tags,studios,by,credits,actors,directors,cast} of rows) {
-    const traits = traitsOf({genres:genres??[],tags:tags??[],studios:(studios??[]).slice(0,6),by:(by??[]).slice(0,4)},names);
+  for (const {id,manual,genres,tags,studios,by,credits,actors,directors,cast} of rows) {
+    const unsure:Trait[] = [];
+    const traits = traitsOf({genres,tags,manual,studios:(studios??[]).slice(0,6),by:(by??[]).slice(0,4)},names,unsure);
     const makers = (credits ?? []).filter(c => c.role === 'Director' || c.role === 'Creator')
       .map(c => ({id:'tmdb:' + c.id, name:c.name}));
     const roles = screenRoles({directors:directors ?? [], creators:makers,
       cast:actors?.length ? actors : tmdbCastFeatures(cast ?? [])}, names);
     for (const trait of roles.keys()) traits.push(trait);
-    const work = {id, traits, roles, at:now, revision, bytes:240 + traits.length * 128};
+    const work = {id, traits, roles, ...(unsure.length && {unsure}), at:now, revision, bytes:240 + (traits.length+unsure.length) * 128};
     result.set(id, work);
     works.set(key(id), work);
   }
@@ -141,7 +138,7 @@ export async function personTaste(userId:string):Promise<Person>{
  ]);
  const families=buildFamilyAliases(rated);
  const traits=await workTraits(rated.map(({id})=>id)),all=Array.from(rated,({id,title,stars}):Rated=>({id,title,stars:Number(stars),traits:traits.get(id)?.traits??[],family:families[id]}));
- const said=Array.from(statements,one=>({trait:one.trait,name:one.name,how:Number(one.how) as Said,sure:one.sure})),called=new Map(said.map(({trait,name})=>[trait,name]));
+ const said=Array.from(statements,one=>({trait:one.trait,name:topicOf.get(canonicalTrait(one.trait))?.name??one.name,how:Number(one.how) as Said,sure:one.sure})),called=new Map(said.map(({trait,name})=>[trait,name]));
  // Only used while the job is pending. A published fold knows its own eligible count.
  const mature = new Set<TasteMedium>();
  for (const [medium, rows] of Map.groupBy(rated, row => row.medium)) {
@@ -186,7 +183,7 @@ export async function suggested<T>(userId:string|null,items:T[],genre?:string|nu
  return items.filter(item=>{const id=workOf(item);return !id||(!refused.has(id)&&!(counts&&taste.matchOf(traits.get(id) ?? {id,traits:[]},null,leave).hidden));});
 }
 /** What a row about one genre is about. */
-export const about=(genre?:string|null)=>new Set(genre?traitsOf({genres:[genre]}):[]);
+export const about=(genre?:string|null)=>new Set(genre?traitsOf({genres:[genre],manual:true}):[]);
 
 /** Titles that stand for what there is to pick from: what they have first, then whatever Coast knows. For a managed profile only what it may see, so no genre, studio or person is there because of another title. */
 async function sampleOf(userId:string){
@@ -258,7 +255,7 @@ export async function findTaste(userId:string,query:string):Promise<TasteChoice[
  if(!wanted)return [];
  const found=await picksOf(userId,wanted);
  const rank=({name}:Pick)=>{const at=name.toLowerCase().indexOf(wanted);return name.toLowerCase()===wanted?-1:at===0?0:at>0&&/\W/.test(name[at-1]!)?1:at>0?2:3;};
- const also=(trait:Trait)=>topicOf.get(trait)?.words.some(word=>word.startsWith(wanted));
+ const also=(trait:Trait)=>topicOf.has(trait)&&searchWords(nameOf(trait)).some(word=>word.startsWith(wanted));
  const all=[...found.inside].map(([trait,ids]):Pick=>({trait,name:nameOf(trait),of:ofOf(trait),many:found.popularity.get(trait)??ids.length})).filter(one=>rank(one)<3||also(one.trait)).sort((a,b)=>rank(a)-rank(b)||b.many-a.many||a.name.localeCompare(b.name)).slice(0,12);
  return withFaces(userId,all,found);
 }

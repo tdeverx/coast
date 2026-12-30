@@ -1,10 +1,10 @@
 import {expect,test} from 'bun:test';
 import type {InterestWork} from '../src/lib/recommendations/interests.server';
 const moduleUrl=(source:string)=>`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
-const stateUrl=moduleUrl('export let works=[],reads=0,queries=0;export const setWorks=next=>{works=next;reads=0;queries=0;};export const interestWorks=async()=>{reads++;return works;};const sql=async()=>{queries++;return [];};sql.array=value=>value;export const getSql=()=>sql;export const saidGenres=async()=>({unwanted:()=>false,wanted:[]});export const getFeatureConfig=async()=>({features:{screen:true,personalisation:true,social:true},experimentalGaming:true,experimentalMusic:true,experimentalBooks:true,experimentalComics:true});export const browseSources=async()=>({});export const libraryKinds=async()=>new Set();');
+const stateUrl=moduleUrl('export let works=[],reads=0,queries=0;export const setWorks=next=>{works=next;reads=0;queries=0;};export const interestWorks=async()=>{reads++;return works;};export const catalogueTopics=async()=>{queries++;return [];};export const saidGenres=async()=>({unwanted:()=>false,wanted:[]});export const getFeatureConfig=async()=>({features:{screen:true,personalisation:true,social:true},experimentalGaming:true,experimentalMusic:true,experimentalBooks:true,experimentalComics:true});export const browseSources=async()=>({});export const libraryKinds=async()=>new Set();');
 const source=(await Bun.file(new URL('../src/lib/recommendations/feed.server.ts',import.meta.url)).text())
  .replaceAll("'valibot'",JSON.stringify(import.meta.resolve('valibot')))
- .replaceAll("'#lib/server/db/index.js'",JSON.stringify(stateUrl))
+ .replaceAll("'./generic.server'",JSON.stringify(stateUrl))
  .replaceAll("'#lib/server/features.js'",JSON.stringify(stateUrl))
  .replaceAll("'./interests.server'",JSON.stringify(stateUrl))
  .replaceAll("'./browse-sources.server'",JSON.stringify(stateUrl))
@@ -13,11 +13,11 @@ const source=(await Bun.file(new URL('../src/lib/recommendations/feed.server.ts'
  .replaceAll("'#lib/server/security/errors.js'",JSON.stringify(import.meta.resolve('../src/lib/server/security/errors')))
  .replaceAll("'./row-titles'",JSON.stringify(import.meta.resolve('../src/lib/recommendations/row-titles')))
  .replaceAll("'./row-ranking'",JSON.stringify(import.meta.resolve('../src/lib/recommendations/row-ranking')));
-// Only configuration/evidence/SQL are synthetic; definition construction and
+// Only configuration/evidence/catalogue are synthetic; definition construction and
 // ranking run from the actual server owner without a database or provider.
 const {dynamicFeed}:typeof import('../src/lib/recommendations/feed.server')=await import(moduleUrl(new Bun.Transpiler({loader:'ts'}).transformSync(source)));
 const boundary=await import(stateUrl);
-const work=(index:number,genres:string[],category:InterestWork['category']='screen'):InterestWork=>({id:`00000000-0000-4000-8000-${String(index).padStart(12,'0')}`,category,kind:category==='screen'?'movie':'game',title:`Work ${index}`,genres,weight:5,consumed:true,positive:true,updated:'2026-10-15'});
+const work=(index:number,genres:string[],category:InterestWork['category']='screen'):InterestWork & {topics:string[]}=>({id:`00000000-0000-4000-8000-${String(index).padStart(12,'0')}`,category,kind:category==='screen'?'movie':'game',title:`Work ${index}`,genres,topics:genres,weight:5,consumed:true,positive:true,updated:'2026-10-15'});
 const feedUrl=()=>new URL('http://fixture/feed?seed=stable-seed');
 test('a definition census includes every ordered identity once and never hydrates cards',async()=>{
  boundary.setWorks(Array.from({length:20},(_,index)=>work(index,[`Genre ${index}`])));

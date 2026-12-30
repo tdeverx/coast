@@ -1,3 +1,4 @@
+import {topicsFor} from '#lib/catalogue/topics.server.js';
 import {getSql} from '#lib/server/db/index.js';
 import type {TasteMedium,TasteWorkEvidence} from '#lib/social/taste-profile.js';
 import type {DynamicMedium,DynamicKind} from './model';
@@ -287,7 +288,7 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
  ), grouped as (
   ${userId ? viewerInterests(userId,category) : sql`${groupedInterestRoots(null)} order by max(updated) desc,id limit 300`}
  ) select w.id,case when w.category in ('book','comic') then 'reading' else w.category end as category,w.kind,
-  coalesce(m.title,g.title,a.title,b.title) as title,coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]) as genres,p.weight,p.consumed,p.positive,p.updated${userId ? sql`,p.declared` : sql``}
+  coalesce(m.title,g.title,a.title,b.title) as title,p.weight,p.consumed,p.positive,p.updated${userId ? sql`,p.declared` : sql``}
   from grouped p join works w on w.id=p.id left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
   where w.kind in ('movie','show','game','album','track','book','comic')
   -- Joins can reorder the capped roots. Feed and provider callers consume ordered prefixes.
@@ -295,7 +296,12 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
 }
 
 export async function interestWorks(userId:string|null,category?:DynamicMedium){
- return interestQuery(userId,category);
+ const rows=await interestQuery(userId,category);
+ const topics=await topicsFor(rows.map(row=>row.id),category);
+ return rows.map(row=>{
+  const labels=topics.get(row.id);
+  return {...row,genres:labels?.genres??[],topics:labels?.certain??[]};
+ });
 }
 
 /** PostgreSQL groups the history once. The worker only hydrates one page of distinct roots at a time. */

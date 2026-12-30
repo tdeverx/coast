@@ -6,10 +6,10 @@ import { writeAs } from 'coastal/plain';
 writeAs('en-GB');
 
 const now = new Date('2026-06-10T20:00:00');
-const game = (more: Partial<GameAnswer> = {}): GameAnswer => ({ id: 'g', name: 'Deep Signal', card: { id: 'g', kind: 'game', title: 'Deep Signal', href: '/games/g', workId: 'g', available: true }, by: [], genres: ['Strategy', 'Simulator', 'Third'], facts: [], minutes: 0, days: 0, finished: false, prizes: [], alike: [], ...more }) as GameAnswer;
+const game = (more: Partial<GameAnswer> = {}): GameAnswer => ({ id: 'g', name: 'Deep Signal', card: { id: 'g', kind: 'game', title: 'Deep Signal', href: '/games/g', workId: 'g', available: true }, by: [], genres: ['Strategy', 'Simulation', 'Third'], facts: [], minutes: 0, days: 0, finished: false, prizes: [], alike: [], ...more }) as GameAnswer;
 
 test('The top of a game says when you played it and how long it still takes', () => {
-  expect(gameHero(game({ year: 2018, takes: 1800, minutes: 780, last: '2026-06-09T20:00:00' }), now)).toMatchObject({ facts: ['2018', 'Strategy', 'Simulator', 'Takes about 30 hr'], note: 'Played yesterday, about 17 hr to go' });
+  expect(gameHero(game({ year: 2018, takes: 1800, minutes: 780, last: '2026-06-09T20:00:00' }), now)).toMatchObject({ facts: ['2018', { label: 'Strategy', href: '/genres/Strategy' }, { label: 'Simulation', href: '/genres/Simulation' }, 'Takes about 30 hr'], note: 'Played yesterday, about 17 hr to go' });
   expect(gameHero(game({ minutes: 5000, takes: 1800, last: '2026-06-10T10:00:00' }), now).note).toBe('Played today');
   expect(gameHero(game({ finished: true, minutes: 10 }), now).note).toBe('You finished it');
   expect(gameHero(game(), now).note).toBeUndefined();

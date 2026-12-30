@@ -23,6 +23,7 @@ import { friendsOf } from '../title/friends';
 import { picturedTop } from '../title/gallery';
 import { gallery } from '../title/gallery.svelte';
 import { wholeLine } from '../title/lines';
+import { detailsWithTopics } from '../page/facts';
 import { shownOf } from '../titles';
 import { begun, cardFrom, issueName, placeIn, reachedIn, readingHero, runLine, type Reads, type Sort } from './words';
 
@@ -37,7 +38,7 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
   $effect(() => { const mine = credits; return () => mine?.stop(); });
 
   const run = $derived(around?.answer?.run), issues = $derived(run?.issues ?? []), more = $derived(around?.answer?.more ?? []);
-  const own = $derived.by((): Reads | undefined => detail && { id, card: cardFrom(detail, issues.find((one) => one.id === id)?.card), number: detail.item.issueNumber ?? issues.find((one) => one.id === id)?.number, year: detail.item.publishedYear ?? undefined, story: detail.item.overview ?? undefined, pages: detail.item.pageCount ?? detail.progress?.totalPages ?? undefined, by: detail.item.authors });
+  const own = $derived.by((): Reads | undefined => detail && { id, card: cardFrom(detail, issues.find((one) => one.id === id)?.card), number: detail.item.issueNumber ?? issues.find((one) => one.id === id)?.number, year: detail.item.publishedYear ?? undefined, story: detail.item.overview ?? undefined, pages: detail.item.pageCount ?? detail.progress?.totalPages ?? undefined, by: detail.item.authors, topics: detail.item.topics });
   const top = $derived(issues.find((one) => one.id === chosen) ?? own), card = $derived(top?.card), on = $derived(top?.id ?? '');
   // The same book to listen to. Another of the series brings its own.
   const sound = $derived.by(() => { const path = on && kind === 'book' ? `audiobooks/of/${on}` : ''; return untrack(() => (path ? new Asked<{ audiobook?: AudiobookAnswer }>(path) : undefined)); });
@@ -55,7 +56,7 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
   const pictures = gallery(hands, () => id || undefined, () => chosen, (which) => { chosen = chosen === which ? undefined : which; looked = undefined; hands.up(); }), picture = $derived(pictures.of(chosen));
   const hero = $derived.by(() => {
     if (!top || !own || !card) return undefined;
-    const written = readingHero(kind, top.id === id ? own : { ...top, by: own.by }, run && { name: run.name, all: issues.length, read: issues.filter(({ card }) => card.watched).length });
+    const written = readingHero(kind, top.id === id ? own : { ...top, by: own.by }, run && { name: run.name, all: issues.length, read: issues.filter(({ card }) => card.watched).length }, hands.can.all);
     return heard ? { ...written, facts: [...(written.facts ?? []), hearing(heard)], note: [begun(card) || card.watched ? written.note : undefined, heardTo(heard)].filter(Boolean).join(' · ') || undefined } : written;
   });
   const may = $derived(hands.can.play && !!card?.available), label = $derived(card?.watched ? 'Read again' : card && begun(card) ? 'Read on' : 'Read'), open = () => { if (card && top) plays.read({ workId: card.workId ?? top.id }); };
@@ -66,7 +67,7 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
   const talks = discussions(hands, () => card);
   const facts = $derived.by((): Line[] => (!detail ? [] : [
     ...(credits?.answer?.length ? [...Map.groupBy(credits.answer, ({ role }) => role)].map(([role, all]) => ({ label: role.charAt(0).toUpperCase() + role.slice(1), line: all.map(({ name }) => name).join(', '), long: true })) : []),
-    ...readingFacts(detail.item).filter(({ label }) => !(label === 'Subjects' || label === 'Series' || label === 'Issue')).map(({ label, value }) => ({ label, line: value, long: true })),
+    ...detailsWithTopics(readingFacts(detail.item).filter(({ label }) => label !== 'Series' && label !== 'Issue'), detail.item.topics ?? [], hands.can.all),
     ...(heard && page.data.user?.role === 'admin' ? [{ icon: 'headphones' as const, label: 'The audiobook is another book', line: 'Takes it off this page, for everyone here', disabled: busy, onclick: () => void apart(heard) }] : []),
   ]));
   const rows = $derived.by((): Spec[] => (!detail || !card ? [] : [

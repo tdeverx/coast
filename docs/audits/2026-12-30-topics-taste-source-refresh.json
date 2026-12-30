@@ -1,0 +1,63 @@
+{
+  "epoch": "topics-taste-2026-12-30",
+  "baseline": "f1fe51d0c8ec9770d801bc49278371f52f3c831d",
+  "blanketAcceptance": false,
+  "review": [
+    "Moved the vocabulary from social to the shared topics module, with names in topics/words.ts. No provider rows or saved answers are rewritten.",
+    "Checked both directions of strong answers against four joined-show fixtures. An uncertain half cannot decide visibility or supply a score. A supported hint counts only alongside a firm answer in that direction.",
+    "The old assertions identifying a provider bucket with both genres, torture with gore and isekai with all anime conflict with the narrower-subject rule. The new fixtures keep their names distinct and preserve both sides of compound evidence."
+  ],
+  "files": {
+    "src/lib/recommendations/said-genres.server.ts": {
+      "previous": "0a8aa3742a74dfd0b71764157cbf02efa874a0b55c0378dfaa9de6ee145bc391",
+      "current": "e0f367217c930f52a22b9cca707e2bf8e30528bc26b88ce699d0b8fd5c3dbf0a"
+    },
+    "src/lib/social/taste-feedback.ts": {
+      "previous": "e2337c8313b3de4a7bba0e644d9dfeffcd3e70e119b9a69137ba8b9ad9c809c0",
+      "current": "cc52b62e3407682a4eb162cdfc6a69b8ada287e042eb25b063f24ae74a05dedb"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "2ee6faaa1f02221283dc9a8f00a1199997ecac5ad4ed237e085184252f81295c",
+      "current": "0b654c4b04621139207102f1ebc6c537bf627423ceb3a0a40735c22e0a8e0d63"
+    },
+    "src/lib/social/taste-said.ts": {
+      "previous": "2d48fe39c166f90bb2e847e76e244abbe61ce158cc1e5b776d707671845af0aa",
+      "current": "5bba98d4f022aa01850b1832560b8a8621854661ff6ccca56dddceecbccc68f1"
+    },
+    "src/lib/social/taste-shortlist.server.ts": {
+      "previous": "9997da088317a53de98acbcff0bd97161d773d370eecde35637066e279cc55bd",
+      "current": "fa3b422ad8fa7e9cae28c1a8b77590e42892498fd8987bdbe68ec593a3da91bd"
+    },
+    "src/lib/social/taste-transfer.ts": {
+      "previous": "38641b6939122ce8524f42dac8ab04cea58e90d8b6db5942e39c88c5f2ff2591",
+      "current": "879eef2fd5f88c8464596626be130838e320bb4f295823ace0ca357cc0ae8d4f"
+    },
+    "src/lib/social/taste-v2.ts": {
+      "previous": "940810bf644c67f46a3d4db7f2dfb13d6477dd42a7e7b6adcd5e5794f5b5753f",
+      "current": "cc1cbfb3fe79626159832c38ebf663092f0684e270467013865155ddbad641ec"
+    },
+    "src/lib/topics.ts": {
+      "previous": "20fe95c32c0dd2eb82488f3349461c7fb85ab2f793a0a79b5adb7fb808d534c3",
+      "current": "00ebf42e728f6dbb451b2332f4afdc0e0e42ee79e2daf131fa9fd31b0b366b1c"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "0a58159927331e3ea8fa129b56fb83893f6058c40bc9cd989efb300f3df7b6a7",
+      "current": "3a371e25493d1c819f22c39e682b67c23e1561fe67ea924bcd857f1ed655ea66"
+    },
+    "tests/taste-said-db.test.ts": {
+      "previous": "1f8c0a7f65c93af2b6caf56a8165f157b0591d18e6c85096e3d0b6b8d621242d",
+      "current": "8790b041fc97f0ba8ac70581b54456a027d1a40aaeaebcdab5cafaa35a98657f"
+    },
+    "tests/taste-said.test.ts": {
+      "previous": "5fd158fe58fe6d029fd99134722d8395905b7f89443888948b331bd5ea301f9a",
+      "current": "a1eabca561d61ddedeecdab2b4fdec690109594ff8d6cf7d387974b67ab9f119"
+    }
+  },
+  "movedFiles": {
+    "src/lib/social/taste-topics.ts": {
+      "previous": "8795ab6ee37a62d6ebf355c0d5b14f9cc4380692f38d0f61dbb58c2a9bfbddac",
+      "current": "00ebf42e728f6dbb451b2332f4afdc0e0e42ee79e2daf131fa9fd31b0b366b1c",
+      "path": "src/lib/topics.ts"
+    }
+  }
+}

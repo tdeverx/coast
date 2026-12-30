@@ -22,7 +22,8 @@ import { under } from '../page/under';
 import { cardOf, picturedAs, picturesOf, stillOf } from '../pictures';
 import { plays } from '../plays.svelte';
 import { reads } from '../reading/sheet.svelte';
-import { episodeHero, factsOf, genreHref, heroOf, nameOf, shownOf } from '../titles';
+import { topicLines } from '../page/facts';
+import { episodeHero, factsOf, heroOf, nameOf, screenTopics, shownOf } from '../titles';
 import { detailsOf, peopleOf, reviewsOf, scoresOf } from './about';
 import { setEnds, showEnds } from './ends';
 import { friendsOf } from './friends';
@@ -166,7 +167,7 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
     if (episode) return episodeHero(episode, {}, wide, { season: seasons.find(({ seasonNumber }) => seasonNumber === episode.seasonNumber)?.mediaId ?? detail?.parents.find(({ kind }) => kind === 'season')?.id });
     const one = heroOf(item, {}, wide), [kind, year, ...rest] = one.facts ?? [], by = detail?.maker, maker = by && (wide ? { label: by.name, href: makerHref(by.kind, by.name) } : by.name), count = seasons.filter(({ seasonNumber }) => seasonNumber > 0).length;
     // Who made it stands with its genres, after what is only said.
-    const told = rest.length - (item.genres?.length ?? 0);
+    const told = Math.max(0, rest.length - screenTopics(item).length);
     return { ...one, facts: [kind, year, count ? `${count} season${count > 1 ? 's' : ''}` : undefined, ...rest.slice(0, told), maker, ...rest.slice(told)].flatMap((fact) => fact || []) };
   });
   const lead = $derived.by((): Featured | undefined => {
@@ -194,7 +195,7 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
   const details = $derived.by((): Line[] => {
     if (!detail || !item || !known) return [];
     const to: Record<string, (name: string) => string> = { Network: (name) => makerHref('networks', name), Studio: (name) => makerHref('studios', name) };
-    return [...detailsOf(visits ? { ...detail, availability: [] } : detail, tmdb).map((one) => ({ ...one, href: wide ? to[one.label]?.(one.value) : undefined })), ...(visits ? [] : (item.genres ?? []).slice(0, 2).map((genre) => ({ icon: 'layers' as const, label: 'Genre', value: genre, href: wide ? genreHref(genre) : undefined })))];
+    return [...detailsOf(visits ? { ...detail, availability: [] } : detail, tmdb).map((one) => ({ ...one, href: wide ? to[one.label]?.(one.value) : undefined })), ...(visits ? [] : topicLines(screenTopics(item), wide))];
   });
   const people = $derived(detail ? episode && from.people ? credited ? peopleOf({ cast: credited.cast }, credited.crew) : [] : peopleOf(detail, tmdb?.crew) : []);
   const talks = discussions(hands, () => (wide ? (item?.kind === 'movie' ? item : series?.item) : undefined), // everything said about a show is one conversation, also on the page of an episode

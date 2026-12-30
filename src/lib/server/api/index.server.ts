@@ -348,6 +348,8 @@ export const handler: RequestHandler = async (event) => {
       return Response.json(await (await import('#lib/server/queries/search-content.js')).searchContent(uid, url, request.signal));
     if (path[0] === 'library' && path.length === 1 && method === 'GET')
       return Response.json(await libraryContent(uid, url,request.signal));
+    if (path[0] === 'library' && path[1] === 'topics' && path.length === 2 && method === 'GET')
+      return Response.json({ genres: await (await import('#lib/recommendations/generic.server.js')).searchableTopics(uid, request.signal) });
     if (path[0] === 'library' && path[1] === 'types' && path.length === 2 && method === 'GET')
       return Response.json({ types: await (await import('#lib/server/queries/library-types.js')).libraryTypeSummaries(uid, request.signal) });
     // The same for albums, books, comics and games.

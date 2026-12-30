@@ -1,0 +1,68 @@
+{
+  "epoch": "topics-rows-2026-12-30",
+  "baseline": "524d7c5b7a842807e61df9e1b8d9343a3fc087f2",
+  "blanketAcceptance": false,
+  "review": [
+    "Apply topic names only at read time for discovery, row evidence, the shortlist and search. Restrict search and suggestion counts to titles the viewer may see. Recheck a warmed catalogue when a home limit changes.",
+    "Keep existing genre weighting separate from the tags already learned by Taste. The first attempt double counted themes and reduced row lift in the frozen development panel.",
+    "Verified the unchanged SQL scoring contract and 74 database tests for permissions, music, provider rows, Taste and topics. No provider data is rewritten."
+  ],
+  "files": {
+    "src/lib/catalogue/topics.server.ts": {
+      "previous": "4d4f57e6b845d410cc19d1f516e01587e37b66adef05505cb6a6249a0bc29206",
+      "current": "1518d74a5969ebbb05ef59d5800816eabc555a1a6fdd41f48697b5ae3a6b55c8"
+    },
+    "src/lib/recommendations/browse-remote.server.ts": {
+      "previous": "87cd2fdc2fd01377d678546a0018d277f081e5c02707d640884bd9577b4ce7f0",
+      "current": "f380be1022b853af3a5ca45d1c7d28f4052e7e345d56b305e11163b8d2d5bdd8"
+    },
+    "src/lib/recommendations/feed.server.ts": {
+      "previous": "4b2cdc752c808b293b06688b806851a7e695dfa7aaa0715d16c8178c562d154c",
+      "current": "e784fa453bfb4f81639491c9185b969fc5ae61e6406a1a58d447f1e8552f182d"
+    },
+    "src/lib/recommendations/generic.server.ts": {
+      "previous": "dae276352534a6ced5ea63ff62a2dc1ab56ad4c3b1ee8b1a6051165e9e003c0b",
+      "current": "a21c317ad844244857262e17206f9b42e432a09299f16eacb882a16d92969b58"
+    },
+    "src/lib/recommendations/interests.server.ts": {
+      "previous": "31a165b7d211e90a8f87c8c0cc96345d0642d8fdbbb0eddf974c56cbefb55aff",
+      "current": "2b8c927702962c9def5013e0cda95ba7ab4b3019171707e2219a8a8513836ab0"
+    },
+    "src/lib/recommendations/query.server.ts": {
+      "previous": "6a6b910cd319b240d0f97278cdabc649f1ef1528064f1697f948109015a2269e",
+      "current": "72cd3942e5b6eebd16fcb4a8f8366d9e4f89985ac463fbb5456cfc4fa3f9464a"
+    },
+    "src/lib/recommendations/said-genres.server.ts": {
+      "previous": "e0f367217c930f52a22b9cca707e2bf8e30528bc26b88ce699d0b8fd5c3dbf0a",
+      "current": "fcf0e05172c97edef9223561bd8affa5ded4ab91442463d68dee26b65ed5c740"
+    },
+    "src/lib/recommendations/your-rows.server.ts": {
+      "previous": "f6d922b9e4ec3e8b62bc5c1b77938595251cfb7880a3b96a958a01e6af870d25",
+      "current": "1f13c67f14beefa6b6eb1a050b90d7367c83233d7b0677d111ce4eec2f471057"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "c25c0cd0e51a65a652fda724aedeee57376b1bd55d9b869b639696199314db5d",
+      "current": "2a4aacfec0f5f394fadf18271a86e685e6bd1fb1879834c49b2e906cc457ee90"
+    },
+    "src/lib/social/taste-shortlist.server.ts": {
+      "previous": "fa3b422ad8fa7e9cae28c1a8b77590e42892498fd8987bdbe68ec593a3da91bd",
+      "current": "c01569213227232dbb4acec7f5c8b9d5228af8b995e7bfa472fa042dcc7ae946"
+    },
+    "src/lib/topics.ts": {
+      "previous": "cdac9e53e5dc2d7f194bc8f59136538bc6b5db66d3335c06a1d6692fa72d153f",
+      "current": "c76c3e197371dfc03532c3f1ccc762a6e14a79e2d1cb0ed5b8e93cd0325f8b96"
+    },
+    "tests/home-new-coast-db.test.ts": {
+      "previous": "cf8a3fc93567d9f0be152088d6f70fbdd63a029cb18d646d2c521bf13234cda8",
+      "current": "34bc321cf9db6b7a6a011ef91546024cdf11a55122abc462d3bff8a63544ee0c"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "7628d8bffbab4e3e946c65e9a5d9aa918a424eb3a5898da87935ebfe308e37ee",
+      "current": "b1ba9282822317fef182f747d0eb87b2f07ea7b117075d6b8c627a6dd7a71899"
+    },
+    "tests/topics-db.test.ts": {
+      "previous": "6853b7c708315c32be2eaad6c74841e163512b99e338209c238ab28fe8e03472",
+      "current": "6a4b497ffd7ffa518baba5f937154193ac0b8ac87d968ab700825a8501879700"
+    }
+  }
+}

@@ -35,8 +35,8 @@ run('music popularity respects activity privacy and unknown import dates',async(
 run('generic recommendations follow catalogue order across viewers and keep the public projection safe',async()=>{
  const db=getDb();
  const [first,second,third,serverOnly,unreleased]=await db.insert(s.media).values([
-  {kind:'movie',title:'First film',releaseDate:'2024-05-01',genres:['Science Fiction','Science Fiction']},
-  {kind:'movie',title:'Second film',releaseDate:'2024-04-01',genres:['Science Fiction']},
+  {kind:'movie',title:'First film',releaseDate:'2024-05-01',genres:['Science Fiction','Sci-Fi']},
+  {kind:'movie',title:'Second film',releaseDate:'2024-04-01',genres:['scifi']},
   {kind:'movie',title:'Third film',releaseDate:'2024-03-01',genres:['Science Fiction']},
   {kind:'movie',title:'Server-only film',releaseDate:'2024-02-01',posterPath:'/private-artwork'},
   {kind:'movie',title:'Upcoming film',releaseDate:'2099-01-01',genres:['Upcoming']},
@@ -52,7 +52,7 @@ run('generic recommendations follow catalogue order across viewers and keep the 
  expect(ids(await genericRecommendationRows(null,'recommendations',url))).toEqual([first,second,third].map(item=>item.id));
  const definitions=await genericFeed(null,url);
  expect(definitions.rows).toHaveLength(2);
- expect(definitions.rows.some(row=>row.surface==='genre'&&row.genre==='Science Fiction')).toBe(true);
+ expect(definitions.rows.some(row=>row.surface==='genre'&&row.genre==='Science fiction')).toBe(true);
  const genre=await genericRecommendationRows(null,'row',url);
  expect(genre.title).toBe('Science fiction movies');
  expect(new Set(ids(genre))).toEqual(new Set([first,second,third].map(item=>item.id)));

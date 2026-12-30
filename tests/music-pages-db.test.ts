@@ -82,7 +82,9 @@ run('the rows know this week, who you play and what has one song', async () => {
 run('a shelf of albums or books has what is here, and how far someone is', async () => {
   const albums = await workShelf(me, 'music');
   expect(albums.titles.map(({ name }) => name)).toEqual(['Dusk', 'Feather', 'First Light', 'Slow Tides']);
-  expect(albums.genres).toEqual(['Folk', 'Indie', 'Techno']);
+  expect(albums.genres).toEqual(['Folk', 'Electronic', 'Indie', 'Techno']);
+  const tagged = (genre: string) => albums.titles.filter(t => t.genres.includes(albums.genres.indexOf(genre)));
+  expect(tagged('Electronic')).toEqual(tagged('Techno'));
   expect((await worksCards(me, [slow.id, crypto.randomUUID(), dusk.id].join(','))).items.map(({ title }) => title)).toEqual(['Slow Tides', 'Dusk']);
   const db = getDb(), books = ['The Pier', 'Anchor', 'Away'].map((title) => ({ id: crypto.randomUUID(), title }));
   for (const [i, { id, title }] of books.entries()) {

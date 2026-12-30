@@ -1,10 +1,16 @@
 <!-- One private answer. Picking it again takes it back. -->
 <script lang="ts">
-  import { Cell, Divider } from 'coastal';
+  import { Cell, Divider, screen } from 'coastal';
+  import { page } from '$app/state';
+  import { canOf } from '../card/menu/can';
+  import { useHub } from '../hub/hub.svelte';
+  import { topicHref } from '../page/facts';
   import { answers, taste, turnsDown, type About, type What } from './taste.svelte';
   import type { Said } from '#lib/social/taste-said.js';
   let { what }: { what: What | About } = $props();
+  const hub = useHub();
   const now = $derived(taste.choice(what));
+  const href = $derived('trait' in what && canOf(page.data).all && topicHref(what.trait, what.name));
   function pick(value: Said) {
     if ('trait' in what) taste.tell(what, value === now ? undefined : value);
     else void taste.answer(what.id, value === now ? null : value, value === now ? value : undefined);
@@ -26,6 +32,10 @@
   <Divider />
 {/if}
 {#each answers as { value, label, icon } (value)}<Cell {icon} {label} pressed={now === value} onclick={() => pick(value)} />{/each}
+{#if href}
+  <Divider />
+  <Cell icon="layers" label={what.name} {href} onclick={() => { if (screen.narrow) hub.close(); }} />
+{/if}
 {#if 'id' in what && turnsDown(what.kind)}
   <Divider />
   <Cell icon="eyeOff" label="Not interested" pressed={now === 'not'} onclick={turn} />

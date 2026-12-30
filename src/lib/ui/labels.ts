@@ -1,3 +1,4 @@
+import {topicName} from '#lib/topics.js';
 /** Display labels stay separate from provider and queue identifiers. */
 const labels: Record<string, string> = {
   coast: 'Coast',
@@ -71,7 +72,7 @@ const labels: Record<string, string> = {
   'benchmark.run': 'Local performance benchmark',
 };
 export function genreLabel(value: string): string {
-  return value === 'Role-playing (RPG)' ? 'RPG' : value;
+  return topicName(value);
 }
 export function displayLabel(value: string): string {
   return (

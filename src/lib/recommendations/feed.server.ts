@@ -1,7 +1,7 @@
 import {categoryEnabled} from '#lib/experimental.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import * as v from 'valibot';
-import {getSql} from '#lib/server/db/index.js';
+import {catalogueTopics} from './generic.server';
 import {AppError} from '#lib/server/security/errors.js';
 import {browseRowTitle,genreRowTitle,relatedRowTitle,popularRowTitle,recommendationRowTitle} from './row-titles';
 import {genreReason,rankRows} from './row-ranking';
@@ -30,13 +30,13 @@ export async function dynamicFeed(userId:string,url:URL){
  }
  for(const work of interests){
   const recency=Date.now()-new Date(work.updated).getTime()<30*86400000?1.3:1;
-  for(const genre of new Set(work.genres)){
+  for(const genre of new Set(work.topics)){
    if(!genre.trim()||genre.length>100)continue;
    const key=`${work.category}:${genre}`;
    const entry=genres.get(key)??{category:work.category,genre,score:0,consumed:0,positive:0};
    entry.score+=work.weight*recency;entry.consumed+=Number(work.consumed&&work.weight>0);entry.positive+=Number(work.positive&&work.weight>0);genres.set(key,entry);
   }
-  if(work.weight>0&&(work.genres.length||work.category==='reading'))addDefinition({key:`seed:${work.id}`,surface:'seed',category:work.category,workId:work.id,title:relatedRowTitle(work.title,genreReason(Number(work.consumed),Number(work.positive)),seed),weight:Math.min(5,work.weight)*recency*.25});
+  if(work.weight>0&&(work.topics.length||work.category==='reading'))addDefinition({key:`seed:${work.id}`,surface:'seed',category:work.category,workId:work.id,title:relatedRowTitle(work.title,genreReason(Number(work.consumed),Number(work.positive)),seed),weight:Math.min(5,work.weight)*recency*.25});
  }
  for(const [key,{genre}] of genres)if(unwanted(genre))genres.delete(key);
  // by hand: what someone says they love counts as much as two titles they rated high, and what they like as one
@@ -71,8 +71,7 @@ export async function dynamicFeed(userId:string,url:URL){
    }
   }
   if(liked.length){
-   const db=getSql();
-   const adjacent=await db<{genre:string}[]>`with candidates as(select coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]) as genres from works w left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id where (w.category=${category} or ${category}='reading' and w.kind in ('book','comic')) and (w.kind<>'book' or ${config.experimentalBooks}) and (w.kind<>'comic' or ${config.experimentalComics}) and w.kind in ('movie','show','game','album','book','comic') and coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]) && ${db.array(liked.map(row=>row.genre),'TEXT')}::text[] order by w.id limit 2000) select genre from candidates cross join lateral unnest(genres) genre where length(trim(genre)) between 1 and 100 group by genre order by count(*) desc,genre limit 30`;
+   const adjacent=await catalogueTopics(userId,{category,alongside:new Set(liked.map(row=>row.genre))});
    for(const {genre} of adjacent.filter(g=>!genres.has(`${category}:${g.genre}`)&&!unwanted(g.genre)).slice(0,2))addGenre(category,genre,.35,'explore');
   }
   if(config.features.social&&positives.has(category))addDefinition({key:`popular:${category}`,surface:'popular',category,title:popularRowTitle(category,seed),weight:3});

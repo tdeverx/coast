@@ -108,23 +108,24 @@ export const shelfOf = (kind: Kind, who: string) => kept(kind, who, () => new Sh
 export const worksOf = (kind: Works, who: string, part?: MusicPart) => kept(kind === 'music' ? `music ${part ?? 'album'}` : kind, who, () => new Shelf<ShelfItem>({ kind, part, read: readWorks(kind, part), kept: readWorks(kind, part, true), cards: anyCards() }));
 
 /** Several kinds together, each genre and server once however any of them writes it, the genre with most titles first. */
-export function together(all: { kind: Held; answer: ShelfAnswer }[]): Known {
+export function together(all: { kind: Held | 'album'; answer: ShelfAnswer }[]): Known {
   const many = new Map<string, { name: string; many: number }>(), servers = new Map(all.flatMap(({ answer }) => (answer.servers ?? []).map((one) => [one.id, one] as const)));
   const said = all.flatMap(({ kind, answer }) => answer.titles.map((one) => ({ ...one, kind, named: one.genres.map((at) => answer.genres[at]!), ons: (one.on ?? []).map((at) => answer.servers![at]!.id) })));
   for (const { named } of said) for (const name of named) { const had = many.get(name.toLowerCase()); if (had) had.many += 1; else many.set(name.toLowerCase(), { name, many: 1 }); }
   const genres = [...many].sort(([, a], [, b]) => b.many - a.many || a.name.localeCompare(b.name)), at = new Map(genres.map(([key], i) => [key, i])), place = new Map([...servers.keys()].map((id, i) => [id, i]));
   return { genres: genres.map(([, { name }]) => name), ...(servers.size && { servers: [...servers.values()] }), titles: inOrder(said.map(({ named, ons, ...one }) => ({ ...one, on: ons.map((id) => place.get(id)!), genres: named.map((name) => at.get(name.toLowerCase())!) }))) };
 }
-const readBoth = (kept = false) => async (signal: AbortSignal) => together(await Promise.all((['movie', 'show'] as const).map(async (kind) => ({ kind, answer: await readOf(kind, kept)(signal) }))));
-/** Every genre there is. */
-export const genresOf = (who: string) => kept('genres', who, () => new Shelf({ kind: 'movie', read: readBoth() }));
-/** One genre by its name, whatever case that is in. */
-export const genreOf = (name: string, who: string) => kept(`genre ${name.toLowerCase()}`, who, () => {
-  const only = (read: (signal: AbortSignal) => Promise<Known>) => async (signal: AbortSignal) => {
-    const { titles, ...all } = await read(signal), at = all.genres.findIndex((one) => one.toLowerCase() === name.toLowerCase());
-    return { ...all, titles: titles.filter((one) => one.genres.includes(at)) };
+/** Only the enabled types, using the same filters and card reader as a mixed library. */
+export const genreOf = (name: string, who: string, kinds: readonly Held[]) => kept(`genre ${kinds.join(',')} ${name.toLowerCase()}`, who, () => {
+  const read = (kept = false) => async (signal: AbortSignal) => {
+    const { titles, ...all } = together(await Promise.all(kinds.map(async kind => ({
+      kind: kind === 'music' ? 'album' as const : kind,
+      answer: await (kind === 'movie' || kind === 'show' ? readOf(kind, kept) : readWorks(kind, undefined, kept))(signal),
+    }))));
+    const at = all.genres.findIndex(one => one.toLowerCase() === name.toLowerCase());
+    return { ...all, titles: titles.filter(one => one.genres.includes(at)) };
   };
-  return new Shelf({ kind: 'movie', read: only(readBoth()), kept: only(readBoth(true)) });
+  return new Shelf<ShelfItem>({ kind: 'movie', cards: anyCards(), read: read(), kept: read(true) });
 });
 /** Only the genres and the servers that are left once most of a shelf is not. */
 function only(all: Known, holds: (one: Shelved) => boolean): Known {

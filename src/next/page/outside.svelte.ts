@@ -5,6 +5,8 @@ import { gameCard, gameFacts, type GameMetadata } from '#lib/games/presentation.
 import { readingCard, readingFacts, readingHref, readingProviderLabel, type ReadingDetailData } from '#lib/reading/presentation.js';
 import { change } from '#lib/ui/client.js';
 import type { Featured } from 'coastal';
+import { resolveTopics } from '#lib/topics.js';
+import { detailsWithTopics } from './facts';
 import { gameHero } from '../games/words';
 import { Asked } from '../makers/asked.svelte';
 import { told } from '../notes/told';
@@ -14,7 +16,7 @@ import type { Acts, Fill, Spec } from './sheet';
 /** What Coast's server answers for an address like that. */
 type Answer = { kind: 'reading'; data: ReadingDetailData } | { kind: 'remote-game'; data: { item: GameMetadata & { externalId: string }; instanceId: string } };
 type Seen = {
-  id: string; name: string; what: 'book' | 'comic' | 'game'; top: Featured; story?: string; facts: { label: string; value?: string | number }[]; link?: { label: string; href: string };
+  id: string; name: string; what: 'book' | 'comic' | 'game'; topics: string[]; top: Featured; story?: string; facts: { label: string; value?: string | number }[]; link?: { label: string; href: string };
   /** Coast has it by now, and there its page is. */
   now?: string;
   /** What Coast is told to add it, and where it stands then. */
@@ -24,15 +26,17 @@ function seen(answer: Answer, href: string): Seen {
   if (answer.kind === 'reading') {
     const { item, kind, remote } = answer.data, card = readingCard(item, href, undefined, false);
     return {
-      id: item.id, name: item.title, what: kind, story: item.overview ?? undefined, facts: readingFacts(item), link: { label: readingProviderLabel(item.provider), href: item.sourceUrl },
-      top: readingHero(kind, { id: item.id, card, number: item.issueNumber ?? undefined, year: item.publishedYear ?? undefined, story: item.overview ?? undefined, pages: item.pageCount ?? undefined, by: item.authors }),
+      id: item.id, name: item.title, what: kind, story: item.overview ?? undefined, topics: item.topics ?? [], facts: readingFacts(item), link: { label: readingProviderLabel(item.provider), href: item.sourceUrl },
+      top: readingHero(kind, { id: item.id, card, number: item.issueNumber ?? undefined, year: item.publishedYear ?? undefined, story: item.overview ?? undefined, pages: item.pageCount ?? undefined, by: item.authors, topics: item.topics }),
       now: remote ? undefined : readingHref(item), add: { path: 'reading/import', body: { kind, externalId: item.externalId } }, at: (id) => `/media/${id}`,
     };
   }
   const { item, instanceId } = answer.data, card = gameCard({ ...item, id: item.externalId }, href, false), seconds = item.catalogueFacts?.timeToBeat?.normally, facts = gameFacts(item).map(({ label, value }) => ({ label, value }));
+  const extra = item.catalogueFacts?.enrichment;
+  const topics = resolveTopics({ genres: item.genres, tags: [...extra?.keywords ?? [], ...extra?.themes ?? []] }).map(topic => topic.name);
   return {
-    id: card.id, name: item.title, what: 'game', story: item.overview ?? undefined, facts,
-    top: gameHero({ id: card.id, name: item.title, card, story: item.overview ?? undefined, year: card.year ?? undefined, by: item.developers, genres: item.genres, facts: [], takes: seconds ? Math.round(seconds / 60) : undefined, minutes: 0, days: 0, longest: 0, finished: false, prizes: [], alike: [] }),
+    id: card.id, name: item.title, what: 'game', topics, story: item.overview ?? undefined, facts,
+    top: gameHero({ id: card.id, name: item.title, card, story: item.overview ?? undefined, year: card.year ?? undefined, by: item.developers, genres: topics, facts: [], takes: seconds ? Math.round(seconds / 60) : undefined, minutes: 0, days: 0, longest: 0, finished: false, prizes: [], alike: [] }),
     add: { path: 'games/import', body: { instanceId, externalId: item.externalId } }, at: (id) => `/games/${id}`,
   };
 }
@@ -50,7 +54,7 @@ export const outside = (href: string, what: string): Fill => () => {
     try { const { id } = await change<{ id: string }>(it.add.path, it.add.body); await goto(it.at(id), { replaceState: true }); }
     catch (cause) { told.failed(it.name, cause, add); } finally { busy = false; }
   }
-  const rows = $derived.by((): Spec[] => (it && !it.now ? [{ key: 'about', as: 'about', id: it.id, story: it.story, details: it.facts.flatMap(({ label, value }) => (value ? [{ label, line: String(value), long: true }] : [])) }] : []));
+  const rows = $derived.by((): Spec[] => (it && !it.now ? [{ key: 'about', as: 'about', id: it.id, story: it.story, details: detailsWithTopics(it.facts, it.topics, true) }] : []));
   return {
     get name() { return it?.name; }, get lives() { return it?.what; },
     get waits() { return it && !it.now ? undefined : { stage: asked.stage === 'ready' ? 'loading' as const : asked.stage, what, again: () => void asked.load() }; },

@@ -1,3 +1,4 @@
+import {featureLabel} from '../topics';
 import {visibleTasteEvidence} from './taste-history.server';
 import {sql} from 'drizzle-orm';
 import {getDb,getSql} from '#lib/server/db/index.js';
@@ -145,6 +146,8 @@ export async function selectedItemMatches(userId:string,workIds:readonly string[
     if (!inspect || !permitted) {
       match.signals = [];
       delete match.base;
+    } else {
+      match.signals = match.signals.map(signal => ({...signal, name:featureLabel(signal)}));
     }
   }
   return matches;

@@ -1,4 +1,4 @@
-<!-- One genre: all movies and shows of it on the grid of the library. -->
+<!-- One genre or theme across the enabled library types. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { page } from '$app/state';
@@ -14,7 +14,7 @@
   const may = $derived(page.data.capabilities);
   const known = new Known(() => ({ friends: !!may.social, taste: fits(page.data), scope: contentRevisionKey(page.data, ['social']) }));
   $effect(() => known.stop);
-  const shelf = untrack(() => genreOf(name, page.data.user?.id ?? '')), revision = $derived(contentRevisionKey(page.data, ['tracking']));
+  const shelf = untrack(() => genreOf(name, page.data.user?.id ?? '', bar.libraryKinds)), revision = $derived(contentRevisionKey(page.data, ['tracking']));
   $effect(() => { void revision; untrack(() => void shelf.load()); });
   const none = $derived(shelf.none), away = $derived(shelf.failed && !shelf.all);
   /** As the library writes it. */

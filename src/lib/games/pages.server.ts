@@ -1,3 +1,4 @@
+import { topicsFor } from '#lib/catalogue/topics.server.js';
 import { sql } from 'drizzle-orm';
 import { workCards } from '#lib/collection/query.server.js';
 import { gameDetails } from '#lib/core/games/service.server.js';
@@ -17,7 +18,8 @@ export async function gamePage(userId: string, id: string, signal?: AbortSignal)
   const item = await gameDetails(userId, id), root = item.groupId;
   return withReadCancellation(signal, async () => {
     const db = getDb(), genres = sql`${`{${item.genres.map((name) => JSON.stringify(name)).join(',')}}`}::text[]`;
-    const [played, won, like] = await Promise.all([
+    const [topics, played, won, like] = await Promise.all([
+      topicsFor([root]),
       // A day has more than one session now and then. What the account counted has the longer total, but no days.
       db.execute<{ minutes: number; days: number; longest: number | null; last: Date | string | null; finished: boolean }>(sql`with mine as (select p.id,p.status from game_playthroughs p where p.user_id=${userId} and coast_game_root(p.game_id)=${root}::uuid),
           days as (select (s.played_at at time zone 'UTC')::date as day,sum(s.minutes_played)::int as minutes,max(s.played_at) as last from game_sessions s join mine on mine.id=s.playthrough_id group by 1),
@@ -36,7 +38,7 @@ export async function gamePage(userId: string, id: string, signal?: AbortSignal)
       return { id: one.id, name: secret ? 'A secret one' : one.name, line: secret ? undefined : one.description || undefined, done: one.unlocked, at: day(one.unlocked_at), icon: (one.unlocked ? one.icon : one.locked_icon) ?? undefined };
     }).sort((one, other) => Number(other.done) - Number(one.done) || (other.at ?? '').localeCompare(one.at ?? '') || one.name.localeCompare(other.name) || one.id.localeCompare(other.id));
     return {
-      id: root, name: item.title, card: gameCard(item), story: item.overview ?? undefined, year: item.releaseDate ? Number(item.releaseDate.slice(0, 4)) : undefined, by: item.developers, genres: item.genres,
+      id: root, name: item.title, card: gameCard(item), story: item.overview ?? undefined, year: item.releaseDate ? Number(item.releaseDate.slice(0, 4)) : undefined, by: item.developers, genres: topics.get(root)?.names ?? [],
       facts: gameFacts(item).flatMap(({ label, value }) => (value ? [{ label, value: String(value) }] : [])), takes: seconds && seconds > 0 ? Math.round(seconds / 60) : undefined,
       minutes: time?.minutes ?? 0, days: time?.days ?? 0, longest: time?.longest ?? undefined, last: day(time?.last), finished: !!time?.finished,
       opens: steam && /^\d+$/.test(steam) ? { name: 'Steam', href: `steam://run/${steam}` } : undefined, prizes,
