@@ -81,7 +81,7 @@ export type Timing = { on: boolean; minutes?: number; at?: string; /** Whose clo
 export function taskOf(id: TaskId, { on, minutes, at, zone, full }: Timing): Automation {
   const task = tasks.find((one) => one.id === id)!;
   const start = 'starts' in task ? made(task.starts) : at ? made('nightly', { set: { at, zone: zone ?? 'UTC' }, plain: { at: 'Every day at', zone: 'Time zone' } })
-    : full ? made('scan', { set: { often: oftenOf(minutes ?? 60), full: `${full}` }, plain: { often: 'Every', full: 'All of it again every' } }) : made('every', { set: { often: oftenOf(minutes ?? 60) }, plain: { often: 'Every' } });
+    : full ? made('scan', { set: { often: oftenOf(minutes ?? 60), full: `${full}` }, plain: { often: 'Every', full: 'All of it every' } }) : made('every', { set: { often: oftenOf(minutes ?? 60) }, plain: { often: 'Every' } });
   return one(id, task.name, task.icon, [start, made('job', { set: { which: task.which, speed: 'full' } })], { about: 'tasks', on, locked: task.locked, ...('needed' in task ? { needed: true } : {}) });
 }
 

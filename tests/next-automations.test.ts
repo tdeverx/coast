@@ -110,7 +110,7 @@ test('a task is timed and waits until it’s quiet, and nothing else', () => {
   const backup = task('backup'), [time] = backup.steps;
   expect(fixed(backup, time!)).toBe(false);
   expect(few(backup).map(({ label }) => label)).toEqual(['Every day at', 'Time zone']);
-  expect([short(start!), short(time!)]).toEqual(['Every hour, all of it again every 24 hours', 'At 03:30, Amsterdam']);
+  expect([short(start!), short(time!)]).toEqual(['Every hour, all of it every 24 hours', 'At 03:30, Amsterdam']);
 });
 test('a copy of a task is one of your own, with the same timing', () => {
   const steps = [...task('library').steps, ...task('backup').steps].filter(({ block }) => block !== 'job');
