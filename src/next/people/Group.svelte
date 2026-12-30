@@ -43,7 +43,8 @@
     wrong = refuses(next) ?? '';
     if (wrong) return;
     looking = true;
-    try { await look(); no = ''; open = true; } catch (cause) { wrong = message(cause); } finally { looking = false; }
+    // Nobody is in a new one, so it changes nobody and there is nothing to say first.
+    try { await look(); no = ''; if (group) open = true; else { await save(); wrong = no; } } catch (cause) { wrong = message(cause); } finally { looking = false; }
   };
   const save = async () => {
     if (saving) return;
@@ -62,7 +63,7 @@
 </script>
 
 <!-- Where the page ends, as with every form. -->
-{#snippet end()}<Stack across="wrap"><Button icon="undo" label="Undo" disabled={!changed} onclick={reset} /><Button tinted icon="check" label="Save" disabled={!changed || !name.trim()} busy={looking} opens="dialog" onclick={ask} /></Stack>{/snippet}
+{#snippet end()}<Stack across="wrap"><Button icon="undo" label="Undo" disabled={!changed} onclick={reset} /><Button tinted icon="check" label="Save" disabled={!changed || !name.trim()} busy={looking || (saving && !open)} opens={group ? 'dialog' : undefined} onclick={ask} /></Stack>{/snippet}
 
 <Stack>
   <Cells label={group?.name ?? 'New group'} state={wrong ? 'wrong' : undefined} message={wrong || (off ? 'You can look, but not change this.' : undefined)}>

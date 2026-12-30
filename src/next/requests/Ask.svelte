@@ -53,6 +53,6 @@
     {#if mine.length}<Rows named label="You asked for" notes={mine.map((one) => ({ id: one.id, title: whatOf(one), line: stages[stageOf(one, requests.moves[one.id])], art: shownOf(one.item).wide || undefined, open: () => go(`one:${one.id}`) }))} />{/if}
     {#if about.follows}<Rows label="Asks by itself" notes={[{ id: 'follows', icon: 'refresh', ...followed[about.follows], actions: [{ text: 'Stop', run: () => { about = { ...about!, follows: undefined }; void requests.unfollow(about.item.id); } }] }]} />{/if}
     {#if notes.length}<Rows label="How much?" {notes} />
-    {:else if !mine.length && !about.follows}<Empty icon="info" title="Nothing to ask for" line={servers.length ? 'It is here or on its way already.' : 'There is no server you can ask for this.'} />{/if}
+    {:else if !mine.length && !about.follows}<Empty icon="info" title={about.item.available && servers.length ? 'Nothing more to ask for' : 'Nothing to ask for'} line={servers.length ? about.item.available ? 'It is in your library already.' : 'It is here or on its way already.' : 'There is no server you can ask for this.'} />{/if}
   {/if}
 </Stack>{/if}

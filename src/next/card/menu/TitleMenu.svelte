@@ -42,7 +42,7 @@
     /** Starts picking several, with this one. Only where the cards round it can be picked too. */
     onpick?: () => void;
     /** Gets the whole menu, for each badge the part of it that the badge is about, and how to ask for it right away, for a whole movie or show. Without `can.use` there is no menu, and without `can.all`, `can.keep` or `can.rate` nothing to keep or rate it with. */
-    children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined, it: Screen | undefined, /** Asks who to send it to. */ send: (() => void) | undefined]>;
+    children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined, it: Screen | undefined, /** Asks who to send it to. */ send: (() => void) | undefined, /** When it was watched, to pick from. */ logs: Snippet | undefined]>;
   } = $props();
   const settings = $derived(page.data.user?.settings);
   /** Films, series and their parts. Other kinds get theirs from the catalogue. */
@@ -267,7 +267,7 @@
   {#snippet asks()}
     {#if active.kind !== 'collection' && can.request && active.seasonNumber !== 0}
       {#if isAsked(now.request)}<Cell icon="download" label={whole ? 'Request' : 'Request season'} value={now.request === 'asked' ? 'Requested' : 'On its way'} disabled={it.busy} opens onclick={() => asking.see(active)} />
-      {:else if it.answers || !it.unaskable}<Cell icon="download" label={whole ? 'Request' : 'Request season'} disabled={it.busy} opens={!it.answers} menu={it.answers ? requests : undefined} onclick={it.answers ? undefined : wants} />
+      {:else if it.answers || !it.unaskable}<Cell icon="download" label={whole ? active.available ? 'Request more' : 'Request' : 'Request season'} disabled={it.busy} opens={!it.answers} menu={it.answers ? requests : undefined} onclick={it.answers ? undefined : wants} />
       {:else}<Cell icon="download" label="Request" hint={it.unaskable} disabled onclick={() => {}} />{/if}
     {/if}
   {/snippet}
@@ -315,6 +315,6 @@
 
   {@render children(can.use ? menu : undefined,
     can.use ? { ...(can.rate ? { rating: rated } : {}), ...(can.keep || can.lists ? { saved: kept } : {}), ...(can.suggest || can.all ? { match: taste } : {}), ...(can.all ? { friends: seenBy, planned: ahead, ahead: seenBy, wanted: seenBy, popular: seenBy, soon: ahead, back: ahead, comes: ahead, watched: behindYou } : {}), left: plays, behind: plays, seen: plays, new: plays, ends: plays, stopped: plays, playing: plays, finale: plays, subtitles: plays, notes: plays, gaps: can.request ? requests : undefined, request: now.request === 'ready' ? plays : can.request ? requests : undefined } : {},
-    can.use && can.request && ['film', 'series'].includes(title.kind) && !now.request ? wants : undefined, can.all || can.keep || can.rate ? it : undefined, can.use && can.social ? () => open('recommend') : undefined)}
+    can.use && can.request && ['film', 'series'].includes(title.kind) && !now.request ? wants : undefined, can.all || can.keep || can.rate ? it : undefined, can.use && can.social ? () => open('recommend') : undefined, can.all ? logs : undefined)}
   {#if ask}<TitleAsk {it} {ask} {subs} onclose={() => (ask = undefined)} />{/if}
-{:else}{@render children(undefined, {}, undefined, undefined, undefined)}{/if}
+{:else}{@render children(undefined, {}, undefined, undefined, undefined, undefined)}{/if}

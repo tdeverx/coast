@@ -133,6 +133,8 @@
   /** Only whoever sets up their cards needs it. */
   const exampleOf = () => import('./card/Example.svelte'), spokenOf = () => import('./player/Spoken.svelte');
   $effect(() => hub.take(user?.settings));
+  // On a phone it stands over the whole film, so it steps away once you are in.
+  hub.going.oncame = () => { if (screen.phone) hub.close(); };
   planning.open = (begins) => hub.planning.begin(begins); planning.going = () => hub.planning.going; planning.see = (id) => hub.plan(`party:${id}`);
   asking.open = (id, more) => { hub.requests.meant = { id, ...more }; hub.ask(...(more?.seasons ? [`ask:${id}`, `pick:${id}`] : [`ask:${id}`])); };
   asking.see = (item) => void hub.requests.nearest(item).then((one) => { if (one) hub.ask('list', `one:${one.id}`); else askFor(item); });

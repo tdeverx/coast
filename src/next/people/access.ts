@@ -3,7 +3,7 @@ import type { IconName } from 'coastal';
 import type { AdminArea, AdminAreas, AdminLevel } from '#lib/auth/admin-areas.js';
 import type { InviteDefaults, InviteServer } from '#lib/auth/invites.js';
 import { jellyfinHasFamilyLimits } from '#lib/auth/jellyfin-preset.js';
-import { laid, rightOf, rights, sameValue, says, sections, type AdminFeatures, type Right, type RightValue, type Sheet } from '#lib/auth/rights.js';
+import { laid, rightOf, rights, sameValue, says, sections, type AdminFeatures, type ServerFeatures, type Right, type RightValue, type Sheet } from '#lib/auth/rights.js';
 import { day, many, time, weekday } from '../when';
 
 export type Someone = {
@@ -20,6 +20,8 @@ export type Group = Sheet & { id: string; name: string; serverId: string | null 
 export type Ask = { id: string; userId: string; right: string; value: RightValue; why: string; createdAt: string };
 export type Everything = {
   you: { id: string; owner: boolean }; areas: AdminAreas; adminFeatures: AdminFeatures;
+  /** What the server gives everyone. */
+  gets: ServerFeatures;
   /** Whether admins may make a member an admin as well. */
   makes: boolean;
   may: { change: boolean; makeAdmins: boolean }; everyone: Someone[]; groups: Group[]; asks: Ask[];
@@ -201,7 +203,7 @@ const events: Record<string, string> = {
   'home.handover-offered': 'Offered a home', 'home.handover-declined': 'Home turned down', 'home.handover-withdrawn': 'Home no longer offered', 'home.handover': 'Home handed over',
   'home.invited': 'Asked into a home', 'home.joined': 'Joined a home', 'home.invitation-declined': 'Home invitation turned down', 'home.invitation-withdrawn': 'Home invitation taken back',
   'account.jellyfin-disable': 'Jellyfin switched off', 'account.jellyfin-restore': 'Jellyfin back on', 'invite.claimed': 'Joined with an invite', 'invite.ready': 'Ready to go', 'invite.provisioning-failed': 'Jellyfin account not made',
-  'account.group': 'Group changed', 'account.exception': 'Something of their own', 'account.exception-lifted': 'No longer something of their own', 'account.exception-ended': 'Something of their own ended', 'group.deleted': 'Group deleted', 'admins.areas': 'What admins get to',
+  'account.group': 'Group changed', 'account.exception': 'Something of their own', 'account.exception-lifted': 'No longer something of their own', 'account.exception-ended': 'Something of their own ended', 'group.deleted': 'Group deleted', 'admins.areas': 'What admins get to', 'server.features': 'What everyone gets',
   'member.grant-updated': 'What they may invite', 'member.approved': 'An invite to give away', 'member.denied': 'No invite to give away',
 };
 const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
@@ -215,6 +217,7 @@ export function didWords({ event, details }: Pick<Did, 'event' | 'details'>, nam
   if (event === 'account.exception-lifted' && right) return { label: right.label, line: 'Back to how it was' };
   if (event === 'account.exception-ended' && Array.isArray(details?.rights)) return { label, line: details.rights.map((id) => labelOf(String(id))).join(', ') };
   if (event === 'group.deleted') return { label, line: text(details?.name) };
+  if (event === 'server.features') return { label, line: Object.entries((details?.features ?? {}) as Partial<ServerFeatures>).map(([id, on]) => `${labelOf(id)}: ${on ? 'On' : 'Off'}`).join(', ') || undefined };
   if (event === 'admins.areas') {
     const changed = Object.entries((details?.areas ?? {}) as Record<string, string>).map(([id, level]) => `${areas.find((area) => area.id === id)?.label ?? id}: ${levels.find(({ value }) => value === level)?.label ?? level}`);
     for (const [id, value] of Object.entries((details?.features ?? {}) as AdminFeatures)) {

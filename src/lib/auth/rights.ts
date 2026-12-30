@@ -44,6 +44,10 @@ export const featureRights = [
   feature('parties', 'Parties'), feature('sharing', 'Sharing links'), feature('requests', 'Requests'), feature('homeProfiles', 'Home profiles'),
   feature('newInterface', 'New interface'),
 ] as const;
+/** What the server itself gives everyone, which “As the server” means. The new interface is given to groups and people. */
+export const serverRights = featureRights.filter((right): right is Exclude<typeof featureRights[number], { id: 'newInterface' }> => right.id !== 'newInterface');
+export type ServerFeature = Exclude<GroupFeature, 'newInterface'>;
+export type ServerFeatures = Record<ServerFeature, boolean>;
 export type GroupFeature = typeof featureRights[number]['id'];
 export type AdminFeatures = Partial<Record<GroupFeature, boolean>>;
 export const defaultAdminFeatures: AdminFeatures = { newInterface: true };
