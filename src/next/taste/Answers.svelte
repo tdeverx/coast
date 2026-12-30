@@ -14,6 +14,17 @@
   }
 </script>
 
+{#if 'trait' in what && what.picks}
+  {@const from = what.trait}
+  {@const picks = what.picks}
+  {#snippet people()}
+    {#each picks as pick (pick.trait)}
+      <Cell label={pick.title} value={picks.some(p => p !== pick && p.title === pick.title) ? 'TMDB ' + pick.trait.slice(7) : undefined} onclick={() => taste.choose(from, pick.trait)} />
+    {/each}
+  {/snippet}
+  <Cell icon="user" label="Choose a person" menu={people} />
+  <Divider />
+{/if}
 {#each answers as { value, label, icon } (value)}<Cell {icon} {label} pressed={now === value} onclick={() => pick(value)} />{/each}
 {#if 'id' in what && turnsDown(what.kind)}
   <Divider />

@@ -4,9 +4,10 @@ import {trackReadQuery} from '#lib/server/db/read-cancellation.js';
 import {getFeatureConfig} from '#lib/server/features.js';
 import {AppError} from '#lib/server/security/errors.js';
 import {isPerson, personKey} from './taste-people';
+import type {PersonPick} from './taste-page';
 import type {Statement, Trait} from './taste-said';
 
-type Resolved = Statement & {keys:Trait[]};
+type Resolved = Statement & {keys:Trait[]; picks?:PersonPick[]};
 
 /** Resolve a name only when it belongs to one known screen maker. Keep
  * ambiguous answers editable under the exact key the owner originally used.
@@ -30,19 +31,22 @@ export async function personStatements(userId:string):Promise<Resolved[]> {
   const answers = new Map<Trait, Resolved>();
   for (const one of rows) {
     let trait = one.trait;
+    let picks:PersonPick[] | undefined;
     if (trait.startsWith('by:')) {
       const name = trait.slice(3);
       if (!authors.some(a => a.name === name)) {
-        const candidates = known.filter(c => c.name.toLowerCase() === name);
+        const candidates = [...new Map(known.filter(c => c.name.toLowerCase() === name).map(c => [c.id,c])).values()];
         if (managed && !candidates.some(c => c.visible)) continue;
         if (candidates.length === 1 && candidates[0].maker) trait = personKey(Number(candidates[0].id));
+        else if (candidates.length) picks = candidates.flatMap(c => c.visible && c.title
+          ? [{trait:personKey(Number(c.id)),title:c.title}] : []);
       }
     }
     if (isPerson(trait) && (!config.features.screen ||
       managed && !known.some(c => c.id === trait.slice(7) && c.visible))) continue;
     const existing = answers.get(trait);
     if (existing) existing.keys.push(one.trait);
-    else answers.set(trait, {...one, trait, keys:[one.trait]});
+    else answers.set(trait, {...one, trait, keys:[one.trait], ...(picks?.length && {picks})});
   }
   return [...answers.values()];
 }

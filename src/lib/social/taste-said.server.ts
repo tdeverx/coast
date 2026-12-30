@@ -100,7 +100,7 @@ export async function workTraits(ids:readonly string[], includePeople = true){
  return result;
 }
 
-type Person={stamp:string;at:number;bytes:number;statements:Statement[];refused:ReadonlySet<string>;rated:Rated[];taste:Taste;
+type Person={stamp:string;at:number;bytes:number;statements:Statement[];picks:Map<Trait,TasteChoice['picks']>;refused:ReadonlySet<string>;rated:Rated[];taste:Taste;
   mature:ReadonlySet<TasteMedium>};
 const people=new BoundedStore<Person>(32*1024*1024,10*60_000);
 export async function savedStatements(userId: string) {
@@ -129,7 +129,7 @@ export async function personTaste(userId:string):Promise<Person>{
  const had=people.get(userId);
  if(had?.stamp===stamp&&Date.now()-had.at<FRESH)return had;
  const [statements,refused,rated]=await Promise.all([
-  savedStatements(userId),
+  personStatements(userId),
   trackReadQuery(()=>sql<{id:string}[]>`select work_id as id from not_interested where user_id=${userId} union all select work_id from title_taste where user_id=${userId} and how=-2`),
   trackReadQuery(()=>sql<{id:string;title:string;stars:number;medium:TasteMedium;keys:string[]}[]>`select w.id,coalesce(m.title,g.title,a.title,b.title) as title,r.value as stars,
    array[w.id::text] || array(select 'collection:'||parent_id from media_relationships where child_id=w.id and kind in ('collection','franchise'))
@@ -147,7 +147,8 @@ export async function personTaste(userId:string):Promise<Person>{
  for (const [medium, rows] of Map.groupBy(rated, row => row.medium)) {
    if (rows.length >= statementRatingMinimum) mature.add(medium);
  }
- const person:Person={stamp,at:Date.now(),bytes:2000+all.reduce((sum,{traits})=>sum+250+traits.length*140,0),statements:said,refused:new Set(Array.from(refused,({id})=>id)),rated:all,mature,
+ const picks = new Map(statements.filter(s => s.picks).map(s => [s.trait,s.picks]));
+ const person:Person={picks,stamp,at:Date.now(),bytes:2000+all.reduce((sum,{traits})=>sum+250+traits.length*140,0),statements:said,refused:new Set(Array.from(refused,({id})=>id)),rated:all,mature,
   taste:tasteOf(said,all,trait=>topicOf.get(trait)?.name??called.get(trait)??nameOf(trait))};
  people.set(userId,person);
  return person;
@@ -228,13 +229,17 @@ async function withFaces(userId:string,wanted:readonly {trait:Trait;name:string}
 /** Everything the page and the list about someone's taste say. */
 export async function tastePage(userId:string):Promise<TasteAnswer>{
  await requireFeature(userId,'personalisation');
- const [{taste,statements,rated},found]=await Promise.all([personTaste(userId),picksOf(userId)]);
+ const [{taste,statements,rated,picks},found]=await Promise.all([personTaste(userId),picksOf(userId)]);
  const rates=new Map<Trait,number>();
  for(const {traits} of rated)for(const trait of traits)rates.set(trait,(rates.get(trait)??0)+1);
  const all=[...found.inside].map(([trait,ids]):Pick=>({trait,name:nameOf(trait),of:ofOf(trait),many:found.popularity.get(trait)??ids.length+4*(rates.get(trait)??0)})).filter(({many,trait})=>many>=WORTH||isPerson(trait)).sort((a,b)=>b.many-a.many||a.name.localeCompare(b.name));
  const some=(of:keyof typeof MOST)=>{const own=statements.filter(({trait})=>ofOf(trait)===of),rest=all.filter(one=>one.of===of&&!own.some(({trait})=>trait===one.trait)).slice(0,Math.max(0,MOST[of]-own.length));const kept=new Set([...own,...rest].map(({trait})=>trait));return [...all.filter(({trait})=>kept.has(trait)),...own.filter(({trait})=>!all.some(one=>one.trait===trait))];};
  const parts=[{name:'Genres',all:some('genre')},{name:'Themes',all:some('tag')},{name:'Studios',all:some('studio')},{name:'People',all:some('by')}];
  const choices=new Map((await withFaces(userId,parts.flatMap(({all})=>all),found)).map(one=>[one.trait,one]));
+ for (const [trait, options] of picks) {
+   const choice = choices.get(trait);
+   if (choice) choice.picks = options;
+ }
  // The scorer uses the common subject. A confirmation or edit must refer
  // to the exact saved answer that supplied it, even if another spelling exists.
  const sources=statementSources(statements);
@@ -268,6 +273,18 @@ async function changeFeedback(userId: string, mutation: SQL) {
     await scheduleTasteRefresh(tx, false, userId);
     return true;
   });
+}
+
+/** Move the owner's saved opinion only after an explicit, still-visible
+ * choice. A newer ID-specific answer can never be overwritten by a pick. */
+export async function pickTastePerson(userId:string, from:string, person:string) {
+  await requireFeature(userId,'personalisation');
+  const old = (await personStatements(userId)).find(one => one.trait === from);
+  if (!old?.picks?.some(p => p.trait === person)) throw new AppError(400,'Choose a person from the list.');
+  const changed = await changeFeedback(userId, query`update taste_statements set trait=${person},updated_at=now()
+    where user_id=${userId} and trait=${from}
+      and not exists(select 1 from taste_statements where user_id=${userId} and trait=${person})`);
+  if (!changed) throw new AppError(409,'Check your existing answer for this person first.');
 }
 
 /** Love, like, dislike or hate something, or say nothing about it again. */

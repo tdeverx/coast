@@ -14,7 +14,7 @@
 {#if group}
   <Section title={group.name} list="cards" size="large" alone>{#each group.all as one (one.trait)}{@const said = saysOf(one.trait)}
     {#snippet menu()}<Answers what={one} />{/snippet}
-    <Card name={one.name} art={faceOf(one)} icon={signOf(one.trait)} caption line={said?.except} badges={said ? [{ id: 'said', label: said.label, icon: said.icon, on: true }] : []} corners={{ 'top-left': ['said'] }} {menu} />
+    <Card name={one.name} art={faceOf(one)} icon={signOf(one.trait)} caption line={one.picks ? 'Choose a person' : said?.except} badges={said ? [{ id: 'said', label: said.label, icon: said.icon, on: true }] : []} corners={{ 'top-left': ['said'] }} {menu} />
   {/each}</Section>
 {:else}<Stack>
   {#if all}<Empty icon="sparkle" title="Nothing to pick from yet" />

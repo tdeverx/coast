@@ -10,4 +10,4 @@
 </script>
 
 {#snippet menu()}<Answers what={one} />{/snippet}
-<Cell art={faceOf(one)[0]} label={one.name} value={how && answerOf(how).label} line={how && exceptSays(one.except)} {menu} />
+<Cell art={faceOf(one)[0]} label={one.name} value={how && answerOf(how).label} line={one.picks ? 'Choose a person' : how && exceptSays(one.except)} {menu} />

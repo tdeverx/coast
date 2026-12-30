@@ -10,7 +10,7 @@ export const answerOf = (how: Said) => answers.find(({ value }) => value === how
 const icons: Record<string, IconName> = { genre: 'film', tag: 'sparkle', studio: 'collection', by: 'user', person: 'user' };
 export const signOf = (trait: Trait): IconName => icons[trait.slice(0, trait.indexOf(':'))] ?? 'sparkle';
 /** What an answer is about. */
-export type What = Pick<TasteChoice, 'trait' | 'name'>;
+export type What = Pick<TasteChoice, 'trait' | 'name' | 'picks'>;
 /** The title a page about it is about. */
 export type About = { id: string; name: string; kind: string; href?: string };
 
@@ -162,6 +162,9 @@ export class Taste {
     if (before === how) return;
     this.#now = { ...this.#now, [trait]: how ?? null };
     void this.#send({ trait, name, how: how ?? null }, () => { this.#now = { ...this.#now, [trait]: before ?? null }; });
+  };
+  choose = (from: Trait, person: Trait) => {
+    void this.#change(() => api('profile/taste/person', { from, person }), () => {}, cause => told.failed('Your taste', cause));
   };
   /** Asked whether it is still true, and it is. */
   keep = (trait: Trait) => {

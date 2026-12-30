@@ -97,6 +97,12 @@ export async function handleProfile(context: ApiContext): Promise<Response | und
      if (how === 'sure') await said.keepTaste(uid, trait); else await said.sayTaste(uid, trait, how, name);
      return Response.json({ ok: true }, kept);
    }
+   if (method === 'POST' && path[2] === 'person') {
+     const key = v.pipe(v.string(), v.maxLength(200));
+     const { from, person } = v.parse(v.object({ from:key, person:key }), body);
+     await said.pickTastePerson(uid, from, person);
+     return Response.json({ ok: true }, kept);
+   }
    if (method === 'POST' && path[2] === 'title') {
      const { workId, how, expected } = v.parse(titleAnswer, body);
      const { answerTitle } = await import('#lib/social/title-taste.server.js');

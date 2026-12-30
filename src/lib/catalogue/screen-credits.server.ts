@@ -16,7 +16,7 @@ export function screenCredits({ids = [], names = []}: Filter) {
   const probes = ids.flatMap(id => [{cast:[{id:'tmdb:' + id}]}, {directors:[{id:'tmdb:' + id}]}]);
   const byId = ids.length && !names.length;
   return sql`
-    select c.work_id, c.id, c.name, c.role, c.portrait from (
+    select c.work_id, c.id, c.name, c.role, c.portrait, m.title from (
       select f.work_id, substring(p->>'id' from 6) as id, btrim(p->>'name') as name,
         case when d.kind='cast' then 'Actor' else 'Director' end as role, null::text as portrait
       from work_features f
@@ -183,7 +183,7 @@ export async function localPeople(userId:string, options:{text?:string; sample?:
   return [...best.values()].sort(order);
 }
 
-type Credit = {id:string; name:string; maker:boolean; visible:boolean};
+type Credit = {id:string; name:string; maker:boolean; visible:boolean; title:string|null};
 /** Count namesakes before applying home limits. Hiding one of two people
  * must never turn an ambiguous old name into a confident ID. */
 export async function knownPeople(userId: string, filter: Filter) {
@@ -191,7 +191,10 @@ export async function knownPeople(userId: string, filter: Filter) {
   if (!config.features.screen) return [];
   const sql = getSql();
   return trackReadQuery(() => sql<Credit[]>`
-    select id, name, bool_or(role in ('Director','Creator')) as maker,
-      ${config.homeOwnerId ? sql`bool_or(coast_home_shows(${userId}, (select coast_home_limits(${userId})), work_id))` : sql`true`} as visible
-    from (${screenCredits(filter)}) credits group by id, name order by id, name`);
+    select id, name, bool_or(role in ('Director','Creator')) as maker, bool_or(allowed) as visible,
+      min(title) filter(where allowed) as title
+    from (
+      select credits.*, ${config.homeOwnerId ? sql`coast_home_shows(${userId}, (select coast_home_limits(${userId})), work_id)` : sql`true`} as allowed
+      from (${screenCredits(filter)}) credits
+    ) listed group by id, name order by id, name`);
 }

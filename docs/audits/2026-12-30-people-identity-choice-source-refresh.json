@@ -1,0 +1,54 @@
+{
+  "epoch": "people-identity-choice-2026-12-30",
+  "baseline": "10a08c2916a5085cb0b312a60c1a2eae1e4c24fa",
+  "blanketAcceptance": false,
+  "review": [
+    "An old name with multiple candidates remains a private answer until the viewer picks an ID. Offer a title only from a visible credit. Protect a newer answer on that ID and reject hidden or unrelated picks. Checked the database, both Taste views and types."
+  ],
+  "files": {
+    "src/lib/catalogue/screen-credits.server.ts": {
+      "previous": "7c00641159614b40dab42080a18be2b4176e0e6b11ccec2cb2a89e7947439104",
+      "current": "1f97f7c2927eab488bbaf255c82c0cdb32a4e100c4cd21e6f3770cd68e5f58f3"
+    },
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "19eed78b5b72e5beff4498ef7d64765153a978c3d687f4ae271a3facd8e6b1a0",
+      "current": "e0aed1b18305351ab0f435da89884448b80a601ba7282c649c8307d98a940535"
+    },
+    "src/lib/social/taste-page.ts": {
+      "previous": "103cc887d9e9d02a2634b94edee8d16107046cf2c8c9078189efc3b9bb1c49dc",
+      "current": "e1d7d81669214c4d6a6de1ac6bfc781de8fd226c6b13b6c583d058865d4016c0"
+    },
+    "src/lib/social/taste-people.server.ts": {
+      "previous": "0aa9b7fb2091401fc4ee06ede806ff0c0c9185ed1570c971586d5136da17c69e",
+      "current": "18c545433d9158bdb449ee3d7ec5c130a4f80d0540bddc52d2b4e04db13afa3f"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "0e0e42d2f4e19a6cf79eeeed413a24a8130f7a98a8a9cd7fdbff60e050367641",
+      "current": "2c023c0bcf9fec091d4c7e8342bd6c8499081e7b6f3932e1108358ac0f296e9c"
+    },
+    "src/next/taste/Answers.svelte": {
+      "previous": "62b375a395ba2753ff4adab245c6357484d97ee05bde07061f4205f00779215b",
+      "current": "7226deca0b9b037291bb5f770eb52700fd0c9c8185b8f2c4f559e3f402ca77fd"
+    },
+    "src/next/taste/Grid.svelte": {
+      "previous": "d4d0c84402f561b674b57012ce68393a784747b6d37e737c4977aff8099e5c31",
+      "current": "5f378971eeffbb560d7bd6f763c822da1fc7db8c2e53b2963e74e3e9c59afa59"
+    },
+    "src/next/taste/Line.svelte": {
+      "previous": "722c8e4134e1dea3c43e1fbd69cfd230799c8efed46d8ba0fb8de79c2c479f32",
+      "current": "27fc2c043597e7f11f74108c4ab73dce3be9eea53e3ea26a1457cf66a58be1ac"
+    },
+    "src/next/taste/taste.svelte.ts": {
+      "previous": "17ad4b32f82eff0e945d6a634c2fe9df9928f0252a371107e18207fbbd631a97",
+      "current": "1ae29035c851ea23caedeaa2693021d12b92dd60cdeae001bd3d20866648cf04"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "68abaf8105c577e30d86f9c43fb8cb0e664e7344f0c47501bfb6c212d13aa908",
+      "current": "8a41b1d24f73f7a9f42a45d2ac63065ea627593e48ecd292021d7d39e15f99ec"
+    },
+    "tests/taste-actors-db.test.ts": {
+      "previous": "8407d944f94540814d887b252f01e89e463519a55b5ec3ea9f5e585e5e10917d",
+      "current": "8f302e317351fa871ebd615368f4e4982923e769c2087b6997deb723dc251e03"
+    }
+  }
+}
