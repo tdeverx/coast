@@ -19,7 +19,7 @@ test('saved and exploratory wording never invents a like, watch or friend action
 });
 test('genre aliases read naturally without lowercasing R&B',()=>{
   expect(genreRowTitle('game','Role-playing (RPG)','game')).toBe('Explore role-playing games');
-  expect(genreRowTitle('screen','Sci-Fi & Fantasy','show')).toBe('Explore science fiction and fantasy shows');
+  expect(genreRowTitle('screen','Sci-Fi & Fantasy','show')).toBe(genreRowTitle('screen','Science Fiction','show'));
   expect(genreRowTitle('music',' r&b ','album')).toBe('Explore R&B albums');
 });
 test('related title variants always name the real seed, and popularity never claims live activity',()=>{

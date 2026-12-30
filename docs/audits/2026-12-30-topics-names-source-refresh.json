@@ -1,0 +1,39 @@
+{
+  "epoch": "topics-names-2026-12-30",
+  "baseline": "881a8a9b8e583263667b54878971f56d3e514544",
+  "blanketAcceptance": false,
+  "review": [
+    "Every previous lookup word is accounted for. Exact spellings are unique, child pages stay narrow and all three joined labels have single, mixed and unclear title fixtures.",
+    "Preserved provider keys and request words. The game grid accepts a canonical label and an existing provider spelling."
+  ],
+  "files": {
+    "src/lib/core/games/service.server.ts": {
+      "previous": "c792fc484e58644a78cb2e1fb561c3e2a1addc15b266741cbc70a900b2f07622",
+      "current": "c48166f8084b40ea45364e8d0c1dfd7e189ab96dba712fa2bd2faa8645b09807"
+    },
+    "src/lib/library.ts": {
+      "previous": "7dcfa6142531a20bca7822f7c7d9566a64fb49f58c69b97b886cd1bec98ab462",
+      "current": "61851b3ff594e0799c0a94a372b2886cd9a02f61d0e6eb6af1d5ac85a522eac5"
+    },
+    "src/lib/recommendations/row-catalog.ts": {
+      "previous": "1ed4e9dd3610e14247c9aa3ec8616ab7f395aba763df542ecb90b2831340c5b8",
+      "current": "a966d68597c4c404aeeac4e8ab4eec2d2576eb6b96b3811e6546df21d0cd202e"
+    },
+    "src/lib/recommendations/row-titles.ts": {
+      "previous": "2f3f63f917d9ae9c1fe607b2ee03dfb2403a578dca713f75be705ebc48441008",
+      "current": "c6c651645f49f18a50a9f6a4772f69b7181a95415c50f045a48ba1a3ac941871"
+    },
+    "src/lib/ui/labels.ts": {
+      "previous": "c9b79ab34dd3cba43f3fb19a8eadaccd3c3756377a76b8c939b837f04602278b",
+      "current": "d79004f3a3989eb9545d5fe0918518b17ef72416d25fc97fc10ef1a6d95b1e76"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "5e54efc7226a336ebec36df5f60a315571c932a309b770f9e1615cddf9477e71",
+      "current": "0a58159927331e3ea8fa129b56fb83893f6058c40bc9cd989efb300f3df7b6a7"
+    },
+    "tests/row-titles.test.ts": {
+      "previous": "09ba46781940af2aba9b067036be6f7e263e6be7ac9a1bb13d6b9301ca4da35f",
+      "current": "28e8eff2797a570231ab7f69d1de2a23b22992a8a3012c82346e5e1aa666d4de"
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import type {BrowseVariant,GenreReason,DynamicMedium,DynamicKind} from './model';
-import { getProviderGenre } from './row-catalog';
+import { pageTopic } from '#lib/topics.js';
 
 /** Wording varies; the evidence and selection behind a row do not. */
 export const genreTitlePatterns:Record<GenreReason,readonly string[]> = {
@@ -64,13 +64,8 @@ export function recommendationRowTitle(category:DynamicMedium,seed='') {
   return choose(recommendationTitlePatterns,seed,`recommendations:${category}`).replaceAll('{Items}',capitalize(items)).replaceAll('{items}',items);
 }
 function genreName(genre:string){
-  const aliases:Record<string,string>={
-    'role-playing (rpg)':'role-playing', 'sci-fi & fantasy':'science fiction and fantasy',
-    'science fiction':'science fiction', 'action & adventure':'action and adventure',
-    'war & politics':'war and politics', 'r&b':'R&B', 'rnb':'R&B', 'rpg':'RPG',
-  };
-  const normalized=genre.trim().replace(/\s+/g,' ').toLocaleLowerCase('en-US');
-  return aliases[normalized]??normalized;
+  const topic = pageTopic(genre);
+  return topic ? topic.proper ? topic.name : topic.name.toLowerCase() : genre.trim();
 }
 /** Row and full-grid headings use the same visit seed, including during refreshes. */
 export function genreRowTitle(category:DynamicMedium,genre:string,kind?:DynamicKind,reason:GenreReason='saved',seed='') {
@@ -88,14 +83,13 @@ export function popularRowTitle(category:DynamicMedium,seed='') {
   return choose(popularTitlePatterns,seed,`popular:${category}`).replaceAll('{Items}',capitalize(items)).replaceAll('{items}',items);
 }
 
-const kindNames: Record<DynamicKind, string> = {movie:'movies', show:'TV shows', game:'games', album:'albums', book:'books', comic:'comics'};
+const kindNames: Record<DynamicKind, string> = {movie:'movies', show:'shows', game:'games', album:'albums', book:'books', comic:'comics'};
 export function catalogueRowTitle(kind: DynamicKind, genre?: string | null) {
   return genre ? `${capitalize(genreName(genre))} ${kindNames[kind]}` : `Explore ${kindNames[kind]}`;
 }
 export function browseRowTitle(kind: DynamicKind, variant: BrowseVariant, genre?: string | null) {
   const items = kindNames[kind];
-  const providerGenre = kind === 'show' && genre === 'scifi' ? 'sci-fi and fantasy' : kind === 'show' && genre === 'action' ? 'action and adventure'
-    : getProviderGenre(genre)?.label.toLowerCase();
+  const providerGenre = genre && genreName(genre);
   const providerItems = providerGenre ? `${providerGenre} ${items}` : items;
   switch (variant) {
     case 'library': return genre ? `${capitalize(genreName(genre))} ${items} in your library` : `${capitalize(items)} in your library`;
