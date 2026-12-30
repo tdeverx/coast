@@ -1,11 +1,11 @@
-<!-- For whoever asks for things: how they stand, and which of their requests wait and why. Goes in their own settings. Only ever their own. -->
+<!-- For whoever asks for things: how they stand, and which of their requests wait and why. Stands under the list of all they asked for. Only ever their own. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Cell, Cells, Stack } from 'coastal';
   import Again from '../Again.svelte';
   import { api } from '#lib/ui/client.js';
   import { earned, inDays, levelWord, quotaKinds, whyYours, type Level, type Quota } from './words';
-  let { onopen, listed = false }: { /** Opens the page of one that waits, where there is one. */ onopen?: (id: string) => (() => void) | undefined; /** All they asked for stands over it, so nothing has to say that nothing waits. */ listed?: boolean } = $props();
+  let { onopen }: { /** Opens the page of one that waits, where there is one. */ onopen?: (id: string) => (() => void) | undefined; } = $props();
   type Mine = { level: Level; watched: number; of: number; held: { id: string; why: string; title: string; titleId: string }[] };
   let mine = $state.raw<Mine>(), failed = $state(false), quota = $state.raw<Quota | null>();
   /** Seerr is asked beside the rest, so nothing waits for it. When it does not answer, nothing is said about it. */
@@ -16,8 +16,8 @@
 
 <Stack>
   {#if mine}
-    {#if mine.held.length || !listed}<Cells title="Waiting">
-      {#each mine.held as one (one.id)}{@const open = onopen?.(one.id)}<Cell icon="ticket" label={one.title} line={whyYours(one.why)} opens href={open ? undefined : `/media/${one.titleId}`} onclick={open} />{:else}<Cell icon="check" label="Nothing waits" />{/each}
+    {#if mine.held.length}<Cells title="Waiting">
+      {#each mine.held as one (one.id)}{@const open = onopen?.(one.id)}<Cell icon="ticket" label={one.title} line={whyYours(one.why)} opens href={open ? undefined : `/media/${one.titleId}`} onclick={open} />{/each}
     </Cells>{/if}
     <Cells title="Your standing" message="Watch what you ask for, and you can ask for more.">
       <Cell icon="userCheck" label={levelWord(mine.level)} value={mine.of ? `${mine.watched} of ${mine.of} watched` : undefined} />

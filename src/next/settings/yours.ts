@@ -158,8 +158,7 @@ export const yours: Tab[] = [
       onOff('mix-paused', 'Hold it still', 'pause', false, { keeps: 'seasonalEffects.mix.paused', needs: 'mix' }),
     ] },
   ] },
-  // What stands in these two is no setting, see `yours/`.
-  { id: 'requests', label: 'Requests', icon: 'ticket', groups: [] },
+  // What stands in it is no setting, see `yours/`.
   { id: 'automations', label: 'Automations', icon: 'refresh', groups: [] },
   { id: 'services', label: 'Services', icon: 'link', groups: [
     { id: 'differs', name: 'When they differ', settings: [
@@ -173,6 +172,6 @@ export const yours: Tab[] = [
 export const parts = [
   { name: 'You', tabs: ['profile', 'security', 'privacy'] },
   { name: 'Coast', tabs: ['appearance', 'playback', 'library', 'notifications'] },
-  { name: 'For you', tabs: ['requests', 'automations', 'services'] },
+  { name: 'For you', tabs: ['automations', 'services'] },
   { name: 'More', tabs: ['about'] },
 ];
