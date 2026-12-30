@@ -311,6 +311,7 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     case 'automation': return told(plain(entry, 'sparkle'), { side: entry.automation?.server && can.runs ? 'backstage' : 'activity', ...(entry.automation && { kin: 'automation', by: entry.automation.id }) });
     case 'automation-keep': return told(plain(entry, 'eyeOff'), { answers: asks(entry, [['Keep it', 'keep-it', 'It stays'], ['Let it go', 'let-it-go', 'Thanks for saying']]) });
     case 'automation-still': return told(plain(entry, 'eye'), { passes: true, answers: asks(entry, [['Still here', 'accept', 'Enjoy']]) });
+    case 'automation-ask': return told(plain(entry, 'sparkle'), { answers: asks(entry, [['Yes', 'yes', 'Answered'], ['No', 'no', 'Answered']]) });
     case 'automation-admin': return told(plain(entry, 'shield'), { answers: asks(entry, [['Approve', 'accept', 'Approved'], ['Decline', 'decline', 'Declined']]) });
     default: return told(plain(entry));
   }
