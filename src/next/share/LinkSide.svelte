@@ -50,7 +50,7 @@
       </Stack>
       <Stack center gap="tight"><Text as="h1" role="title" counts>{says}</Text></Stack>
       {#if !link.host}<Cells label="About you" state={link.wrong ? 'wrong' : undefined} message={link.wrong}>
-        <Cell icon="user" label="You are"><Field bind:value={link.name} length={40} note={link.name ? undefined : 'Your name'} ondone={link.call} /></Cell>
+        <Cell icon="user" label="You are"><Field bind:value={link.name} length={40} placeholder="Your name" ondone={link.call} /></Cell>
         <Cell icon="image" label="Your picture" opens onclick={() => (link.picking = true)}><Avatar name="" art={link.art} /></Cell>
       </Cells>{/if}
       <Crowd label="Who is coming" {people} />

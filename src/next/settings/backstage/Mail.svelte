@@ -28,8 +28,8 @@
       <Cell icon="globe" label="Address"><Field required length={253} autocomplete="off" placeholder="smtp.example.com" bind:value={post.host} /></Cell>
       <Picker icon="shield" label="Keeps it private" options={securities} bind:value={() => post.security, (to) => { post = secured(post, to as Post['security']); }} />
       <Cell icon="lowercase" label="Port"><Field kind="number" required min={1} max={65535} bind:value={post.port} /></Cell>
-      <Cell icon="atSign" label="Username"><Field note="Optional" length={254} autocomplete="off" bind:value={post.username} /></Cell>
-      <Cell icon="key" label="Password"><Field kind="password" note={post.username.trim() ? undefined : 'Optional'} autocomplete="off" placeholder={keeps(post, settings) ? 'Kept, type a new one' : undefined} bind:value={post.password} /></Cell>
+      <Cell icon="atSign" label="Username"><Field placeholder="Optional" length={254} autocomplete="off" bind:value={post.username} /></Cell>
+      <Cell icon="key" label="Password"><Field kind="password" autocomplete="off" placeholder={keeps(post, settings) ? 'Kept, type a new one' : post.username.trim() ? undefined : 'Optional'} bind:value={post.password} /></Cell>
       <Cell icon="mail" label="Sends from"><Field kind="email" required length={254} autocomplete="off" bind:value={post.from} /></Cell>
     </Cells>
     <Cells title="Try it" disabled={sending.busy || !mail.address}><Cell icon="send" label="Send a letter to"><Field kind="email" required length={254} autocomplete="off" bind:value={post.to} /></Cell></Cells>

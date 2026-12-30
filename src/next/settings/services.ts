@@ -3,7 +3,7 @@ import type { IconName } from 'coastal';
 import { choices, one, onOff, type Group, type Setting } from './kinds';
 
 /** What has to be filled in to connect it. */
-export type Asks = { id: string; label: string; icon: IconName; kind?: 'text' | 'url' | 'password'; note?: string; hint?: string };
+export type Asks = { id: string; label: string; icon: IconName; kind?: 'text' | 'url' | 'password'; /** It may stay empty. */ optional?: true; hint?: string };
 export type Service = {
   id: string; name: string; icon: IconName;
   /** What it is good for, in a few words. */
@@ -17,7 +17,7 @@ export type Service = {
   by?: string;
   groups: Group[];
 };
-const address: Asks = { id: 'address', label: 'Address', icon: 'globe', kind: 'url', hint: 'https://' }, home: Asks = { id: 'home', label: 'At home', icon: 'home', kind: 'url', note: 'Optional' };
+const address: Asks = { id: 'address', label: 'Address', icon: 'globe', kind: 'url', hint: 'https://' }, home: Asks = { id: 'home', label: 'At home', icon: 'home', kind: 'url', optional: true };
 const secret = (label = 'API key'): Asks => ({ id: 'key', label, icon: 'key', kind: 'password' });
 const client: Asks[] = [{ id: 'client', label: 'Client ID', icon: 'user' }, secret('Client secret')];
 
@@ -58,7 +58,7 @@ export const logins: Service[] = [
 
 // The server's own. Which of them there are, and what each is set to, comes from Coast.
 export const connected: Service[] = [
-  { id: 'jellyfin', name: 'Jellyfin', icon: 'server', for: 'Library, playback and sign-in', asks: [address, home, { ...secret(), note: 'Optional' }], groups: [
+  { id: 'jellyfin', name: 'Jellyfin', icon: 'server', for: 'Library, playback and sign-in', asks: [address, home, { ...secret(), optional: true }], groups: [
     { id: 'server-jellyfin', name: 'What it may do', settings: [
       onOff('jellyfin-private', 'On your own network', 'home', false, { keeps: 'integration.privateNetwork', also: 'private address' }),
       one('jellyfin-search', 'Who looks for subtitles', 'subtitles', choices({ viewer: 'Whoever watches', server: 'The server' }), { keeps: 'integration.subtitleSearch' }),

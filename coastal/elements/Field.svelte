@@ -19,9 +19,9 @@
     kind?: 'text' | 'email' | 'password' | 'url' | 'search' | 'tel' | 'number' | 'lines' | 'date' | 'month' | 'time' | 'file';
     /** For a screen reader, when it does not stand in a `Cell`. */
     label?: string;
-    /** What it says while it is empty, like an example. */
+    /** What it says while it is empty: an example, or `Optional` when it may stay that way. */
     placeholder?: string;
-    /** A quiet word behind it that stays, like `Optional` or `days`. */
+    /** A quiet word behind it that stays, for a unit like `days`. */
     note?: string;
     /** How it is: something to know, being looked at, good, or wrong. What the browser finds wrong shows by itself. */
     state?: 'info' | 'busy' | 'good' | 'wrong';

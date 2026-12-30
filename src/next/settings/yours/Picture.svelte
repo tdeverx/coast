@@ -1,6 +1,6 @@
 <!-- Picking a picture, for yourself or for someone in your home. It counts at once, and the face on top shows it. -->
 <script lang="ts">
-  import { Card, Cell, Cells, Empty, Field, Profile, Section, Stack } from 'coastal';
+  import { Card, Cell, Cells, Empty, Field, Section, Stack } from 'coastal';
   import { message } from '#lib/ui/client.js';
   import { pictureOf } from './picture';
   import { find, packs, pictures, setsOf } from './pictures';
@@ -34,7 +34,8 @@
 {#snippet everything()}<Cells title="Everything">{#each packs as { id, name, many } (id)}<Cell icon="layers" label={name} value={String(many)} opens onclick={() => onopen(id)} />{/each}</Cells>{/snippet}
 
 {#snippet top()}
-  <Profile {name} art={now} line={known ? known.from : now ? 'Your own picture' : 'No picture yet'} />
+  <!-- As big as on the page that leads here, so it is the same picture everywhere someone picks one. -->
+  <Card size="alone" shape="circle" caption {name} art={now} line={known ? known.from : now ? 'Your own picture' : 'No picture yet'} />
   {#if !only}
     {#if own}<Cells label="Your own" disabled={busy} state={wrong ? 'wrong' : undefined} message={wrong}>
       <Cell icon="upload" label="From this device" {busy}><Field kind="file" accept="image/png,image/jpeg,image/webp,image/gif" onfiles={(files) => { const file = files[0]; if (file) void puts(() => pictureOf(file)); }} /></Cell>

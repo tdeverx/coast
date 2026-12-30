@@ -1,0 +1,1 @@
+ALTER TABLE "registration_invites" ADD COLUMN "own_rights" jsonb;

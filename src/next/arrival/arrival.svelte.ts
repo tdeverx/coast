@@ -93,7 +93,7 @@ export class Arrival {
   titleOf = (step: StepId): string => ({
     how: 'Sign in', door: 'Sign in', address: 'Email me a code', password: 'Password', code: 'Check your email', second: 'Second step', recovery: 'Recovery code', link: 'Sign in',
     invite: this.invite ? (this.invite.inviter ? `${this.invite.inviter} invited you` : 'You’re invited') : 'Join Coast', you: this.server ? 'Set up Coast' : this.claim ? 'Your username' : 'Who are you?', safe: 'How will you sign in?', choose: 'Set a password',
-    picture: 'Picture', pack: 'Picture', titles: 'Movies and Shows', library: 'Jellyfin', email: 'Email', ready: this.server ? 'Coast is ready' : 'You’re in', claim: 'An account of your own', claimed: 'You’re in', bringing: 'Bringing in your library', waits: 'Almost there',
+    picture: 'Picture', pack: 'Picture', titles: 'Movies and Shows', library: 'Jellyfin', email: 'Email', ready: this.server ? 'Coast is ready' : 'You’re in', claim: 'An account of your own', claimed: 'You’re in', bringing: this.welcome?.brings ? 'Bringing in your library' : 'Getting Coast ready', waits: 'Almost there',
   })[step];
   readonly title = $derived(this.titleOf(this.step));
   lineOf = (step: StepId): string | undefined => ({
@@ -104,7 +104,7 @@ export class Arrival {
     claim: this.claim && `You stay in ${this.claim.home}’s home, and everything you watched, rated and listed comes along.`,
     claimed: 'Your history, ratings, lists and friends are all here.',
     titles: 'Coast gets its pictures from TMDB, with a free key.', library: this.server ? 'What you own, ready to play.' : 'With your own account there.', email: 'For codes, invites and new devices.',
-    bringing: 'This can take a few minutes.', waits: 'Whoever runs this server still has to finish setting it up.',
+    bringing: this.welcome?.brings ? 'This can take a few minutes.' : 'This won’t take long.', waits: 'Whoever runs this server still has to finish setting it up.',
   } as Partial<Record<StepId, string>>)[step];
   /** The picture behind everything. A new server has none, and shows the sky until it does. */
   readonly art = $derived.by(() => {

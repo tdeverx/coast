@@ -9,6 +9,7 @@ import { AppError } from '#lib/server/security/errors.js';
 import { decryptCredential, encryptCredential } from '#lib/server/security/credentials.js';
 import { sql } from 'drizzle-orm';
 import { checkLoginRate, randomToken } from '#lib/server/auth/index.js';
+import { keepOwnJellyfin } from '#lib/server/auth/joining.server.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { getInstance, jellyfinManagement } from '#lib/providers/instances.server.js';
 
@@ -222,6 +223,7 @@ async function provisionMember(userId:string,household:boolean) {
    if(!completed)throw superseded();
    await tx`update user_onboarding o set connection_id=c.id,account_generation=c.account_generation,requested_at=${started}
      from provider_connections c where o.user_id=${userId} and o.completed_at is null and c.id=${connection.id} and c.user_id=o.user_id`;
+   if(!household)await keepOwnJellyfin(tx,userId);
    await tx`update invite_claims set setup_failed_at=null where user_id=${userId} and setup_failed_at is not null`;
   });
  }catch(cause){

@@ -27,5 +27,5 @@
 {:else if option.kind === 'number'}
   <Cell {icon} {label}><Field kind="number" required note={option.note} min={option.min} max={option.max} value={now as string} ondone={typed} /></Cell>
 {:else}
-  <Cell {icon} {label}><Field kind={option.kind} required={option.kind === 'time'} note={option.kind === 'text' ? 'Optional' : undefined} length={option.kind === 'text' ? 200 : undefined} value={now as string} ondone={typed} /></Cell>
+  <Cell {icon} {label}><Field kind={option.kind} required={option.kind === 'time'} placeholder={option.kind === 'text' ? 'Optional' : undefined} length={option.kind === 'text' ? 200 : undefined} value={now as string} ondone={typed} /></Cell>
 {/if}

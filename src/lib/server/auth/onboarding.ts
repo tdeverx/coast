@@ -3,7 +3,7 @@ import type { SQL } from 'bun';
 import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
 import * as v from 'valibot';
 import { getSql } from '../db';
-import { inviteCode, inviteDefaultsSchema } from '#lib/auth/invites.js';
+import { inviteCode } from '#lib/auth/invites.js';
 import { firstPicture } from '#lib/auth/home-profile.js';
 import { registrationFields } from '#lib/auth/registration.js';
 import { getConfig } from '../config';
@@ -15,10 +15,12 @@ import { answer } from './challenges.server';
 import { keepPasskey, madeAnswer, verifyMade, type Made } from './passkeys.server';
 import { takeAddress } from './security.server';
 import { AppError } from '../security/errors';
+import { classifyFailure, logDiagnostic } from '../diagnostics';
 import { connectJellyfin } from '#lib/providers/jellyfin/connection.server.js';
 import { libraryScanProgress } from '#lib/sync/jellyfin.server.js';
 import { jellyfinImportStage, jellyfinScanProgressSchema } from '#lib/sync/jellyfin-progress.js';
 import { enqueueAction } from '../queue';
+import { joiningGroup, keepOwn } from './joining.server';
 import { findRedeemableInvite, inviteHash, recordAccountEvent } from './invites.server';
 import { lockFeaturePolicyInTransaction } from '#lib/server/features.js';
 import { addInviterFriend } from '#lib/social/service.server.js';
@@ -51,10 +53,11 @@ export async function registerAccount(input: unknown, client: string, inviteOnly
     const current = await getConfig(sql);
     const invite = data.code ? await findRedeemableInvite(sql,tokenHash,true) : undefined;
     if ((data.code || inviteOnly || current.registrationMode === 'invite') && !invite) throw new AppError(400,badInvite);
-    const defaults = invite?.defaults ? v.parse(inviteDefaultsSchema,invite.defaults) : null;
-    const [row] = await sql`insert into users (id,username,password_hash,role,settings,access_defaults,membership_expires_at)
-      values (${joined?.userId ?? crypto.randomUUID()},${data.username},${passwordHash},'user',${{...defaults?.preferences,...defaults?.sharingGrant&&{allowPlaybackSharing:true,featurePermissions:{sharing:true}},profile:{displayName:data.displayName,avatar:firstPicture()}}}::jsonb,
-      ${defaults?.access ?? {}}::jsonb,now()+${defaults?.membershipDays ?? null}::integer*interval '1 day')
+    const {defaults,access,permissions,shares,group,own} = await joiningGroup(sql,invite);
+    const featurePermissions = {...permissions,...shares&&{sharing:true}};
+    const [row] = await sql`insert into users (id,username,password_hash,role,settings,access_defaults,group_id,membership_expires_at)
+      values (${joined?.userId ?? crypto.randomUUID()},${data.username},${passwordHash},'user',${{...defaults?.preferences,...shares&&{allowPlaybackSharing:true},...Object.keys(featurePermissions).length&&{featurePermissions},profile:{displayName:data.displayName,avatar:firstPicture()}}}::jsonb,
+      ${access}::jsonb,${group},now()+${defaults?.membershipDays ?? null}::integer*interval '1 day')
       returning id,username,email,role,settings,access_defaults`;
     await sql`insert into user_onboarding(user_id,required_provider)
       values(${row.id},${invite?.provision_generation ? 'jellyfin' : current.registrationProvider})`;
@@ -68,13 +71,14 @@ export async function registerAccount(input: unknown, client: string, inviteOnly
         where id=${invite.id}`;
       await sql`insert into invite_claims(invite_id,user_id,username,add_inviter)
         values(${invite.id},${row.id},${data.username},${data.addInviter==='on' && !!invite.inviter})`;
+      await keepOwn(sql,row.id,own,invite.created_by);
       await recordAccountEvent(sql,'invite.claimed',row.id,invite.id);
     }
     await sql`insert into account_security(user_id,has_password,password_changed_at) values(${row.id},${!!data.password},${data.password ? new Date() : null})`;
     if (joined) await keepPasskey(sql,row.id,joined.made,visitor!);
     if (invite?.byMail && invite.email) await takeAddress(sql,row.id,invite.email);
-    const {access_defaults:access,...user}=row;
-    return {...user,access,...invite?.byMail&&{email:invite.email}} as SessionUser;
+    const {access_defaults,...user}=row;
+    return {...user,access:access_defaults,...invite?.byMail&&{email:invite.email}} as SessionUser;
   };
   let registered: SessionUser;
   try {
@@ -198,14 +202,15 @@ async function onboardingRow(userId:string) {
 }
 export async function onboardingConnections(userId:string) {
  const [row] = await getSql()`select o.connection_id, o.trakt_connection_id, t.settings, t.account_generation,
-    c.username as jellyfin_name, t.username as trakt_name, i.defaults->>'account' as invite_account
+    exists(select 1 from sync_checkpoints created where created.connection_id=c.id and created.kind='jellyfin-created' and created.cursor=c.account_generation::text) as jellyfin_made,
+    nullif(trim(c.username),'') as jellyfin_name, t.username as trakt_name, i.defaults->>'account' as invite_account
     from user_onboarding o left join provider_connections c on c.id=o.connection_id and c.user_id=o.user_id
     left join provider_connections t on t.id=o.trakt_connection_id and t.user_id=o.user_id
     left join invite_claims claim on claim.user_id=o.user_id left join registration_invites i on i.id=claim.invite_id
     where o.user_id=${userId}`;
  return {jellyfinId:row?.connection_id as string|null, traktId:row?.trakt_connection_id as string|null,
    traktGeneration:row?.account_generation as string|null, sync:row?.settings ? traktPreferences(row.settings) : initialTraktSync(),
-   jellyfinName:String(row?.jellyfin_name??''), traktName:String(row?.trakt_name??''), inviteAccount:String(row?.invite_account??'coast')};
+   jellyfinName:String(row?.jellyfin_name??''), jellyfinMade:row?.jellyfin_made===true, traktName:String(row?.trakt_name??''), inviteAccount:String(row?.invite_account??'coast')};
 }
 export async function beginOnboardingImports(userId:string) {
  const row=await onboardingRow(userId);
@@ -287,7 +292,11 @@ export async function onboardingStatus(userId:string):Promise<OnboardingStatus> 
      }
      return true;
    });
-   if(outcome)return onboardingStatus(userId);
+   if(outcome){
+    // Nobody waits for it, and the next change to their group brings it too.
+    if(row.claim_id)void import('./people.server').then(({catchUp})=>catchUp(userId)).catch(cause=>{void logDiagnostic('warn','job.failed',{stage:'joining-group',failure:classifyFailure(cause)});});
+    return onboardingStatus(userId);
+   }
   }
  }
  return {invited:!!row.invited,complete:false,phase:row.imports_started_at?'importing' as const:'connections' as const,progress,imports,reconnect,linked:jf&&!jfAuthFailed,traktLinked:trakt&&!traktAuthFailed,requiredProvider:row.required_provider};

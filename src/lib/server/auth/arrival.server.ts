@@ -111,9 +111,11 @@ export async function welcome(user: SessionUser) {
   const { requiredProvider: needs, linked, traktLinked, reconnect, complete, phase } = status;
   const enough = !reconnect && (needs === 'none' || needs !== 'trakt' && linked || needs !== 'jellyfin' && traktLinked);
   return {
+    // An account Coast makes starts empty, so nothing of theirs comes along.
+    brings: !!has.jellyfinId && !has.jellyfinMade || !!has.traktId,
     complete, phase, needs, enough, reconnect, face: greets(user.settings.profile?.avatar),
     // The invite says who makes the Jellyfin account: Coast, or whoever joins may choose.
-    jellyfin: { linked, name: has.jellyfinName, services, makes: offer && !linked ? { choice: has.inviteAccount === 'choice', state: offer.state } : null, assigned: !!offer?.managedReconnect },
+    jellyfin: { linked, name: has.jellyfinName || undefined, services, makes: offer && !linked ? { choice: has.inviteAccount === 'choice', state: offer.state } : null, assigned: !!offer?.managedReconnect },
     trakt: { linked: traktLinked, name: has.traktName, services: trakt },
     imports: status.imports.map(({ kind, label, state, stage, processed, total, error }) => ({ kind, label, state, stage, processed, total, error })),
   };
