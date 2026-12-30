@@ -2,7 +2,7 @@ import { getSql } from '#lib/server/db/index.js';
 import { trackReadQuery } from '#lib/server/db/read-cancellation.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import { ofOf, traitsOf } from '#lib/social/taste-said.js';
-import { topicOf } from '#lib/social/taste-topics.js';
+import { topicOf } from '#lib/topics.js';
 import { personTaste } from '#lib/social/taste-said.server.js';
 import type { DynamicMedium } from './model';
 

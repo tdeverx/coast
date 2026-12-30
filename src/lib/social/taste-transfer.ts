@@ -1,4 +1,4 @@
-import { subjectsFor, topicsFor } from './taste-topics';
+import { pageTopic, resolveTopics, topicOf } from '../topics';
 import { fromStars } from './taste-v2-ordinal';
 import type { TasteMedium } from './taste-profile';
 import type { TasteV2Features, TasteV2Observation } from './taste-v2';
@@ -7,15 +7,15 @@ type Evidence = {mass:number; sum:number; qualifies:boolean};
 export type SharedTopics = Record<string, {mass:number; lift:number}>;
 
 function topics(features: TasteV2Features) {
+  const genres = features.genres?.map(t => t.name);
+  const tags = [...features.tags ?? [], ...features.themes ?? []].map(t => t.name);
   const keys = new Set<string>();
-  for (const field of ['genres','tags','themes'] as const) {
-    for (const {name} of features[field] ?? []) {
-      const text = name.trim().toLowerCase();
-      if (!text || text.length > 120) continue;
-      const aliases = field === 'genres' ? topicsFor(text) : subjectsFor(text);
-      if (aliases.length) for (const topic of aliases) keys.add(topic.trait);
-      else keys.add('exact:' + text);
-    }
+  for (const topic of resolveTopics({genres, tags})) {
+    if (!topic.unsure && topicOf.has(topic.trait)) keys.add(topic.trait);
+  }
+  for (const raw of [...genres ?? [], ...tags]) {
+    const text = raw.trim().toLowerCase();
+    if (text && text.length <= 120 && !pageTopic(text)) keys.add('exact:' + text);
   }
   return keys;
 }

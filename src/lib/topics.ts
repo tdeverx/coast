@@ -50,6 +50,8 @@ function wider(topic: Topic): Topic[] {
   });
 }
 const parents = new Map(topics.map(t => [t.trait, wider(t)]));
+export const subtopicOf = (child: string, parent: string) =>
+  parents.get(child as TopicKey)?.some(topic => topic.trait === parent) ?? false;
 const sides = new Map(joined.flatMap(({ words, sides }) => {
   const choices = sides.map(([name, ...clues]) => {
     const topic = known(name);

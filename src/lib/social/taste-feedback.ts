@@ -2,7 +2,7 @@ import type { TasteFeature, TasteMedium } from './taste-profile';
 import { distinctStatements, narrower, traitsOf, type Statement, type Trait } from './taste-said';
 import { fitPatterns, type TastePatterns } from './taste-patterns';
 import { majorRole, screenRoles } from './taste-people';
-import { subjectsFor } from './taste-topics';
+import { pageTopic } from '../topics';
 import { ratingUtility } from './taste-selected-audience';
 import type { TasteV2Features, TasteV2Observation } from './taste-v2';
 
@@ -34,7 +34,7 @@ export function patternTraits(medium: TasteMedium, features: TasteV2Features, pr
   const terms = new Set<string>(predicting ? traits.filter(t => majorRole(roles, t)) : traits);
   for (const label of [...names(features.tags), ...names(features.themes)]) {
     const word = label.trim().toLowerCase();
-    if (word && !subjectsFor(word).length && !terms.has('genre:' + word)) terms.add('tag:' + word);
+    if (word && !pageTopic(word) && !terms.has('genre:' + word)) terms.add('tag:' + word);
   }
   return [...terms];
 }

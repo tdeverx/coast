@@ -11,7 +11,7 @@ import {savedStatements} from './taste-said.server';
 import {screenCredits} from '#lib/catalogue/screen-credits.server.js';
 import {statedGenres, statedPeople, statementRatingMinimum} from './taste-said';
 import type {SharedTopics} from './taste-transfer';
-import {wordsFor} from './taste-topics';
+import {wordsFor} from '../topics';
 
 type WarmScore = {workId: string; score: number | null; confidence: number; returnTieBreak: number; trained: boolean};
 

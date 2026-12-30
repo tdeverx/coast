@@ -6,7 +6,7 @@ import {asFit, fitOrderedRatings, fromStars, orderedValue, type OrderedModel, ty
 import type {TasteObservation} from './taste-training';
 import { castPull, isPerson, roleShares } from './taste-people';
 import { statementRatingMinimum, type Said, type Statement, type Trait as StatementKey } from './taste-said';
-import { topicOf } from './taste-topics';
+import { topicOf } from '../topics';
 import { favouritePattern, type TastePatterns } from './taste-patterns';
 import { sharedEstimate, type SharedTopics } from './taste-transfer';
 import { patternTraits, fitPreferences, fitStatements, statementEffect, type StatementFit } from './taste-feedback';

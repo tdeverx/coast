@@ -1,6 +1,6 @@
 import {expect,test} from 'bun:test';
 import {statedGenres,tasteOf,traitsOf,wordOf,type Rated,type Said,type Statement,type Trait} from '../src/lib/social/taste-said';
-import {topics} from '../src/lib/social/taste-topics';
+import {topics} from '../src/lib/topics';
 
 const names=new Map<Trait,string>();
 const about=(id:string,studio:string,genres:string[],tags:string[]=[],by?:string)=>({id,title:id,traits:traitsOf({genres,tags,studios:[studio],by:by?[by]:[]},names)});
@@ -23,11 +23,12 @@ test('equivalent science fiction labels work across subjects and genres without 
   expect(taste(said(['genre:sci-fi & fantasy', -2]), []).matchOf(work, null).hidden).toBe(false);
 });
 
-test('a compound subject has the same evidence as its two separate topics', () => {
+test('a compound keeps its name and provides both of its topics', () => {
   const apart = traitsOf({genres:['Romance'], tags:['Queer']});
-  expect(traitsOf({tags:['Queer romance']})).toEqual(apart);
+  expect(traitsOf({tags:['Queer romance']})).toEqual(['genre:queer romance', ...apart]);
   expect(statedGenres(said(['genre:romance',1]))).toContain('queer romance');
-  expect(traitsOf({genres:['Romance'], tags:['Gay romance','Queer']})).toEqual(apart);
+  expect(new Set(traitsOf({genres:['Romance'], tags:['Gay romance','Queer']}))).toEqual(
+    new Set([...apart, 'genre:gay romance', 'genre:queer romance']));
   expect(traitsOf({tags:['Queer']})).not.toContain('genre:romance');
 });
 
@@ -144,10 +145,33 @@ test('ten small likes are not one love, and what the page is about does not coun
  expect(love.matchOf(drama,50,new Set<Trait>(['genre:drama'])).score).toBe(50);
 });
 test('every catalogue calls the same thing by its own word',()=>{
- expect(traitsOf({genres:['Sci-Fi & Fantasy']})).toEqual(['genre:fantasy','genre:science fiction']);
- expect(traitsOf({genres:['Shoegaze'],tags:['Marvel Cinematic Universe (MCU)','sequel']})).toEqual(['genre:shoegaze','tag:superheroes']);
+ expect(traitsOf({genres:['Sci-Fi & Fantasy']})).toEqual([]);
+ expect(traitsOf({genres:['Shoegaze'],tags:['Marvel Cinematic Universe (MCU)','sequel']})).toEqual(['genre:shoegaze','tag:marvel cinematic universe (mcu)','tag:superheroes']);
  expect(wordOf('tag:world war ii','World War II')).toBe('World War II');
  expect(wordOf('genre:horror','Horror')).toBe('horror');
  expect(new Set(topics.map(({trait})=>trait)).size).toBe(topics.length);
  for(const {words} of topics)for(const word of words)expect(word).toBe(word.toLowerCase().trim());
+});
+
+test('a joined show uses its own evidence even with strong opposing answers', () => {
+  const answers = taste(said(['genre:fantasy', -2], ['genre:scifi', 2]), []);
+  function show(tags:string[], genres = ['Sci-Fi & Fantasy']) {
+    const unsure:Trait[] = [];
+    const traits = traitsOf({genres, tags}, names, unsure);
+    return {id:'A', traits, unsure};
+  }
+  const space = show(['spaceship']), magic = show(['witchcraft']);
+  const both = show(['spaceship','witchcraft']), unknown = show([]);
+  expect(answers.matchOf(space, 50).score!).toBeGreaterThan(50);
+  expect(answers.matchOf(space, 50).hidden).toBe(false);
+  expect(answers.matchOf(magic, 50).hidden).toBe(true);
+  expect(answers.matchOf(both, 50).hidden).toBe(true);
+  expect(unknown.unsure).toEqual(['genre:science fiction','genre:fantasy']);
+  for (const score of [null,25,50,85]) for (const trained of [false,true]) {
+    expect(answers.matchOf(unknown, score, undefined, trained)).toMatchObject({score, hidden:false, against:false});
+  }
+  const corroborated = taste(said(['genre:drama', 1], ['genre:science fiction', 2]), []);
+  const score = (genres:string[]) => corroborated.matchOf(show([], genres), 50).score!;
+  expect(score(['Drama','Sci-Fi & Fantasy'])).toBeGreaterThan(score(['Drama']));
+  expect(score(['Drama','Sci-Fi & Fantasy'])).toBeLessThan(score(['Drama','Sci-Fi']));
 });

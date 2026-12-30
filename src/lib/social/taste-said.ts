@@ -1,13 +1,13 @@
 // Shared statement vocabulary, explanations, suggestion controls and cold-start scoring.
 import {isPerson, majorRole, type PersonTrait} from './taste-people';
-import {canonicalTrait,subjectsFor,topicOf,topicsFor,wordsFor} from './taste-topics';
+import {canonicalTrait,pageTopics,subtopicOf,topicOf,wordsFor,type TopicInput} from '../topics';
 import {favouritePattern,fitPatterns} from './taste-patterns';
 
 /** Hate, dislike, like, love. Nothing said is not there at all. */
 export type Said=-2|-1|1|2;
 export type TraitOf='genre'|'tag'|'studio'|'by';
 export type Trait=`${TraitOf}:${string}` | PersonTrait;
-export type TasteWork = {id: string; traits: readonly Trait[]; roles?: ReadonlyMap<Trait, number>};
+export type TasteWork = {id: string; traits: readonly Trait[]; unsure?: readonly Trait[]; roles?: ReadonlyMap<Trait, number>};
 export type Statement={trait:Trait;name:string;how:Said;/** Asked, and still true. */sure:boolean};
 export const statementRatingMinimum = 12;
 /** Input order is newest first. One opinion per concept, even when different
@@ -37,7 +37,8 @@ export type Reason={trait:Trait;name:string;good:boolean;short:string;line:strin
 
 /** The narrower it is, the more it says. A theme is inside a genre, and whoever made it is narrower than both. */
 const WIDTH:Record<TraitOf,number>={genre:0,tag:1,studio:2,by:3};
-export const narrower = (child: Trait, parent: Trait) => WIDTH[ofOf(child)] > WIDTH[ofOf(parent)];
+export const narrower = (child: Trait, parent: Trait) => subtopicOf(child, parent)
+ || (WIDTH[ofOf(child)] > WIDTH[ofOf(parent)] && !subtopicOf(parent, child));
 /** by hand: where each answer pulls a match, and how hard. */
 const PULL:Record<Said,{to:number;hard:number}>={[-2]:{to:2,hard:.9},[-1]:{to:20,hard:.65},1:{to:80,hard:.45},2:{to:96,hard:.65}};
 /** by hand: from this many titles on it can be an exception. One can be chance. */
@@ -50,21 +51,18 @@ const WEAK=.3;
 export const ofOf=(trait:Trait)=>isPerson(trait) ? 'by' : trait.slice(0,trait.indexOf(':')) as TraitOf;
 
 export const isTrait=(value:string):value is Trait=>isPerson(value) || /^(genre|tag|studio|by):\S.*$/.test(value)&&value.length<=200&&value===value.toLowerCase();
-const upper=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 /** In the middle of a sentence: who made something keeps its capitals. */
 export const wordOf=(trait:Trait,name:string)=>{const of=ofOf(trait);return of==='studio'||of==='by'||topicOf.get(trait)?.proper?name:name.charAt(0).toLowerCase()+name.slice(1);};
 export const saidWords:Record<Said,string>={[-2]:'hate',[-1]:'dislike',1:'like',2:'love'};
 
 /** What a title is about, in the words people pick from. A genre of its own that no topic has stays one. */
-export function traitsOf(work:{genres?:readonly string[];tags?:readonly string[];studios?:readonly string[];by?:readonly string[]},names?:Map<Trait,string>):Trait[]{
+export function traitsOf(work:TopicInput & {studios?:readonly string[];by?:readonly string[]},names?:Map<Trait,string>,unsure?:Trait[]):Trait[]{
  const all=new Set<Trait>();
  const add=(trait:Trait,name:string)=>{all.add(trait);if(names&&!names.has(trait))names.set(trait,topicOf.get(trait)?.name??name);};
- for(const word of work.genres??[]){
-  const found=topicsFor(word),name=word.trim();
-  if(found.length)for(const topic of found)add(topic.trait,topic.name);
-  else if(name&&name.length<=60)add(`genre:${name.toLowerCase()}`,upper(name));
+ for(const topic of pageTopics(work)){
+  if(topic.unsure)unsure?.push(topic.trait);
+  else if(topic.name.length<=100)add(topic.trait,topic.name);
  }
- for(const word of work.tags??[])for(const topic of subjectsFor(word))add(topic.trait,topic.name);
  for(const [of,list] of [['studio',work.studios],['by',work.by]] as const)for(const raw of list??[]){const name=raw.trim();if(name&&name.length<=120)add(`${of}:${name.toLowerCase()}`,name);}
  return [...all];
 }
@@ -181,7 +179,23 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
   }).sort((a,b)=>PULL[b.how].hard*b.left-PULL[a.how].hard*a.left);
   if(!counts.length)return {score:base,hidden:false,against:false,said:[]};
   const controls = {hidden:counts.some(({how,left})=>how===-2&&left>.5),against:counts.some(({how,left})=>how<0&&left>WEAK),said:counts,exception};
-  if (trained) return {score:base, ...controls};
+  // An unresolved half can only reinforce an independent answer in the
+  // same direction. It cannot supply the initial score or decide visibility.
+  const supported = (value:number|null) => {
+   if(value===null || !work.unsure?.length)return value;
+   let result=value;
+   for(const trait of work.unsure){
+    const how=said.get(trait)?.how;
+    if(!how || leave?.has(trait) || !counts.some(c=>c.how*how>0 && c.left>WEAK))continue;
+    const {to,hard}=PULL[how];
+    if((to-result)*how<=0)continue;
+    const change=(to-result)*hard/10;
+    trace?.set(trait,change);
+    result+=change;
+   }
+   return Math.round(result);
+  };
+  if (trained) return {score:supported(base), ...controls};
   // A partial statement only takes up a place for its remaining share.
   // Without exceptions or doubt this is the ordinary strongest-first pass.
   pulls.sort((a,b)=>PULL[b.how].hard-PULL[a.how].hard);
@@ -203,7 +217,7 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
     score += (value - start) * (level - previous);
     previous = level;
   }
-  return {score:Math.round(score), ...controls};
+  return {score:supported(Math.round(score)), ...controls};
  }
  /** Whether Coast may suggest it: nothing they hate, and nothing that what they dislike brings under the middle. */
  const suggests=({score,hidden,against}:SaidMatch)=>!hidden&&!(against&&(score??50)<50);

@@ -45,7 +45,7 @@ const at=(query:Record<string,string>)=>new URL(`coast:/?${new URLSearchParams(q
 const shown=async(query:Record<string,string>={},feature='recommendations')=>(await recommendationRows(user,feature,at({category:'screen',...query}))).items.map(item=>item.title);
 
 run('a title is about its genres, themes, studio and director, by one word each',async()=>{
- expect((await workTraits([ids.saw])).get(ids.saw)?.traits).toEqual(['genre:horror','tag:gore','studio:lionsgate','person:6']);
+ expect((await workTraits([ids.saw])).get(ids.saw)?.traits).toEqual(['genre:horror','tag:torture','studio:lionsgate','person:6']);
 });
 run('confirming a newer spelling keeps its direction and leaves each original answer editable', async () => {
  const sql=getSql(), films=Array.from({length:3},()=>crypto.randomUUID());
@@ -159,7 +159,9 @@ run('the page has what was said, its exceptions, what to ask about and a title f
  expect(page.groups.map(({name})=>name)).toEqual(expect.arrayContaining(['Genres','Themes','Studios']));
  expect(page.groups.flatMap(({all})=>all).every(({face})=>!!face)).toBe(true);
  expect((await findTaste(user,'studio g')).map(({name})=>name)).toEqual(['Studio Ghibli','Head of Studio Ghibli']);
- expect((await findTaste(user,'isekai')).map(({name})=>name)).toEqual(['Anime']);
+ // Isekai is a specific subject. No title in this sample carries that label.
+ expect(await findTaste(user,'isekai')).toEqual([]);
+ expect((await findTaste(user,'alien')).map(({name})=>name)).toEqual(['Aliens']);
  await sayTaste(user,'studio:studio ghibli',null);
  await rate('name',5);await rate('ponyo',5);
  await getSql()`update metadata_snapshots set raw=jsonb_set(raw,'{facts,studios}','[{"name":"Third"}]') where media_id=${ids.suzume}`;
