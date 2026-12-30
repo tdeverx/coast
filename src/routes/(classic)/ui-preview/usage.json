@@ -342,6 +342,7 @@
     "src/next/settings/backstage/Watched.svelte": 1,
     "src/next/settings/backstage/Watches.svelte": 2,
     "src/next/settings/backstage/Webhook.svelte": 1,
+    "src/next/settings/backstage/Works.svelte": 1,
     "src/next/settings/backstage/Worlds.svelte": 1,
     "src/next/settings/backstage/Writing.svelte": 1,
     "src/next/settings/Lines.svelte": 15,

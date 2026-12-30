@@ -21,7 +21,7 @@
   .stack { display: grid; grid-template-columns: minmax(0, 1fr); }
   .across { display: flex; align-items: center; }
   /* What is as wide as there is room takes what the others leave. */
-  .across:not(.wrap) > :global(.coastal-surface:not([data-fit], [data-shape='circle'])) { flex: 1; }
+  .across:not(.wrap) > :global(.coastal-surface:not([data-fit], [data-shape='circle'])) { flex: 1; min-width: 0; }
   .wrap { flex-wrap: wrap; }
   .columns { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); align-items: start; }
   .center { justify-items: center; justify-content: center; text-align: center; }
