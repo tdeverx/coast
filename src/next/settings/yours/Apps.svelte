@@ -5,10 +5,8 @@
   import Again from '../../Again.svelte';
   import { apiScopeLabels, apiScopes } from '#lib/public-api.js';
   import { createOperation } from '#lib/ui/operation.svelte.js';
-  import { told } from '../../notes/told';
   import Lines from '../Lines.svelte';
   import type { Yours } from '../yours.svelte';
-  import { copied } from './copied';
   import { keys } from './keys.svelte';
   import { does } from './words';
   let { who, settings }: { who: string; settings: Yours } = $props();
@@ -19,10 +17,6 @@
   const forget = () => { name = made = ''; sending.error = ''; };
   const begin = () => { forget(); may = ['catalogue:read']; days = '30'; open = true; };
   const ends = ['7', '30', '90', '365'].map((value) => ({ value, label: `${value} days` })), good = $derived(!!name.trim() && !!may.length);
-  const copy = async () => {
-    try { await copied(Promise.resolve(made)); told.say({ icon: 'check', tone: 'success', title: 'Key copied' }); }
-    catch (cause) { told.say({ icon: 'warning', tone: 'danger', title: 'The key was not copied', line: cause instanceof Error ? cause.message : undefined }); }
-  };
   const send = () => { if (good && !made) void sending.run(async () => { made = await keys.make(name.trim(), $state.snapshot(may), Number(days)); }); };
 </script>
 
@@ -39,7 +33,7 @@
 
 <Dialog bind:open busy={sending.busy} title="Let an app in" message={made ? undefined : 'It gets a key to your account, for only what you pick.'} onsend={send} onclose={forget}>
   <Cells material="fill" disabled={sending.busy} state={sending.error ? 'wrong' : undefined} message={sending.error || undefined}>
-    {#if made}<Cell icon="key" label="Key"><Field readonly value={made} state="info" message="You only see it now." /></Cell><Cell icon="copy" label="Copy the key" onclick={() => void copy()} />
+    {#if made}<Cell icon="key" label="Key"><Field readonly value={made} state="info" message="You only see it now." /></Cell>
     {:else}
       <Cell icon="uppercase" label="Name"><Field required length={60} autocomplete="off" first bind:value={name} /></Cell>
       <Picker icon="shield" label="It may" options={apiScopes.map((value) => ({ value, label: apiScopeLabels[value] }))} all="Everything" empty="Nothing" bind:value={() => may, (value) => { may = value as string[]; }} />
