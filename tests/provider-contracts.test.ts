@@ -94,7 +94,7 @@ describe('TMDB boundary and relevant metadata', () => {
     expect(episode.tasteFeatures?.composers).toEqual([{id:'tmdb:5',name:'Episode composer'}]);
     expect(episode.tasteFeatures?.cinematographers).toEqual([{id:'tmdb:6',name:'Episode camera'}]);
     expect(episode.tasteFeatures?.cast?.[0]).toEqual({id:'tmdb:2',name:'Guest'});
-    expect(episode.tasteFeatures?.cast).toHaveLength(20);
+    expect(episode.tasteFeatures?.cast).toHaveLength(regulars.length + 1);
     expect(episode.cast?.map(person=>person.id)).toEqual([...regulars.map(person=>person.id),guest.id]);
     expect(episode.facts?.credits).toHaveLength(episodeCrew.length);
     const [embedded,shell]=season.children!;

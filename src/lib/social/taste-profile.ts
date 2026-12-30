@@ -27,7 +27,7 @@ export const tasteDimensionsByMedium = {
  book:['genres','tags','writers','publishers','franchises','languages','decades'],
  comic:['genres','tags','themes','writers','illustrators','publishers','franchises','languages','decades'],
 } as const satisfies Record<TasteMedium,readonly TasteDimension[]>;
-export type TasteFeature = {id:string;name:string};
+export type TasteFeature = {id:string; name:string; order?:number; episodes?:number; totalEpisodes?:number};
 export type TasteFeatures = Partial<Record<TasteDimension,TasteFeature[]>>;
 export type TasteEvidence = {id:string;weight:number;features:TasteFeatures};
 export type TasteAffinity = TasteFeature & {

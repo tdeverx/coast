@@ -104,7 +104,8 @@ function terms(features: TasteFeatures, names?: Map<string, string>, availableDi
       if (descriptions.has(concept)) return false;
       descriptions.add(concept);
       return true;
-    }) : (dimension === 'artists' ? available.filter(feature => !feature.id.startsWith('artist-name:')) : available).slice(0, dimension === 'cast' ? 14 : 8);
+    }) : dimension === 'cast' ? available
+      : (dimension === 'artists' ? available.filter(feature => !feature.id.startsWith('artist-name:')) : available).slice(0, 8);
     const singleWeight = weight / Math.sqrt(Math.max(1, entries.length));
     for (const { id, name } of entries) {
       const key = `${dimension}:${id}`;

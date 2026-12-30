@@ -23,6 +23,38 @@ afterAll(async()=>{
  if(process.env.COAST_DB_TEST==='1')await getSql()`delete from users where id=${reader}`;
 });
 
+run('one ordinary refresh replaces a truncated cast and retains role evidence past the hundredth credit', async () => {
+  const sql = getSql();
+  const cast = Array.from({length: 126}, (_, order) => ({id: order + 1, name: 'Performer ' + order, order}));
+  const adapter = new TmdbAdapter(async () => ({
+    id: 921231, title: 'An Ensemble', credits: {cast: [...cast, cast[125]], crew: []},
+  }));
+  const detail = await adapter.details('movie', '921231', false);
+  const saved = await ingestMetadata({...detail, tasteFeatures: {cast: detail.tasteFeatures?.cast?.slice(0, 20)}});
+  try {
+    await ingestMetadata(detail);
+    const updated = (await workTasteFeatures([saved.id])).get(saved.id)!;
+    expect(updated.cast).toHaveLength(126);
+    expect(updated.cast?.at(-1)).toEqual({id: 'tmdb:126', name: 'Performer 125', order: 125});
+    const series = new TmdbAdapter(async () => ({
+      id: 921232, name: 'A Long Story', number_of_episodes: 32, aggregate_credits: {cast: [
+        {...cast[0], total_episode_count: 1}, {...cast[1], total_episode_count: 31},
+        {...cast[2], roles: [{character: 'One', episode_count: 8}, {character: 'Two', episode_count: 6}]},
+        {...cast[3], total_episode_count: 60},
+      ]},
+    }));
+    const show = await series.details('show', '921232', false);
+    expect(show.tasteFeatures?.cast).toEqual([
+      {id: 'tmdb:1', name: 'Performer 0', episodes: 1, totalEpisodes: 32},
+      {id: 'tmdb:2', name: 'Performer 1', episodes: 31, totalEpisodes: 32},
+      {id: 'tmdb:3', name: 'Performer 2', episodes: 8, totalEpisodes: 32},
+      {id: 'tmdb:4', name: 'Performer 3'},
+    ]);
+  } finally {
+    await sql`delete from media where id=${saved.id}`;
+  }
+});
+
 run('a detail refresh replaces newest-season crew with roles verified across the series',async()=>{
  const db=getSql(),externalId='920001';
  const guest={id:11,name:'Guest director',job:'Director'};

@@ -147,7 +147,11 @@ export async function workTasteFeatures(ids:string[],policy?:MetadataPolicy,audi
    const editionSpecific=!!reading?.openLibrary&&(dimension==='publishers'||dimension==='languages');
    const resolved=editionSpecific||dimension==='genres'&&(row.overrideGenres!==null||catalogue.genres?.length);
    const lists=resolved?[catalogue[dimension]??[]]:[catalogue[dimension]??[],...row.features.map(feature=>feature[dimension]??[])];
-   for(const list of lists)for(const feature of list)if(!byId.has(feature.id)&&byId.size<100)byId.set(feature.id,feature);
+   for (const list of lists) for (const feature of list) {
+    if (byId.has(feature.id)) continue;
+    if (dimension !== 'cast' && byId.size >= 100) break;
+    byId.set(feature.id, feature);
+   }
    if(byId.size)features[dimension]=[...byId.values()];
   }
   if((medium==='book'||medium==='comic')&&features.tags?.length&&features.genres?.length){

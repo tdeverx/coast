@@ -32,7 +32,9 @@ const castMember = v.object({
   name: v.string(),
   character: text,
   profile_path: text,
-  roles: v.optional(v.array(v.object({ character: v.string() })), []),
+  order: number,
+  total_episode_count: number,
+  roles: v.optional(v.array(v.object({ character: v.string(), episode_count: number })), []),
 });
 const crewMember=v.object({id:v.number(),name:v.string(),job:v.optional(v.string(),'')});
 const releaseCreditFields = {
@@ -383,7 +385,7 @@ export class TmdbAdapter implements MetadataProvider {
     if(kind==='show'||data.credits)metadata.facts.credits=crew.slice(0,40);
     metadata.tasteFeatures={
       tags:[...(data.keywords?.keywords??[]),...(data.keywords?.results??[])].map(feature),
-      cast:tmdbCastFeatures(data.aggregate_credits?.cast??data.credits?.cast??[]),
+      cast:tmdbCastFeatures(data.aggregate_credits?.cast ?? data.credits?.cast ?? [], kind, data.number_of_episodes),
       ...tmdbCrewFeatures(crew),
       franchises:data.belongs_to_collection?[{id:`tmdb:${data.belongs_to_collection.id}`,name:data.belongs_to_collection.name}]:[],
     };
