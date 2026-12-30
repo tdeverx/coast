@@ -54,3 +54,20 @@ A queued job carries `_startedAt` from its first claim until it succeeds, fails 
 "Keep it for later" puts its run down for as many days as it is set to, and then goes back to the question it came from, as another round of the same run. It ends when somebody watched the title meanwhile or when the request is no longer there. While the question is open, someone else watching the title gives as long again from when they last did.
 
 - `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-again-db.test.ts` checks both.
+
+Someone watching through a shared link doesn't set it off: the link belongs to whoever shared it, and they aren't watching.
+
+## Sharing the bandwidth, and stopping a stream
+
+"Share the bandwidth" (`bandwidth.server.ts`) counts while its automation is on and does things by itself. In "Try out" it writes down who would have got how much, and in "Asks first" it only looks too, because a yes to one stream is no yes to every stream after it. It has to come after "Someone starts or stops watching", with nothing between but notes and the checks of hours, streams, title and standing. When several automations share, the first one counts.
+
+Each stream keeps three numbers on its session: what it would play at alone (`wanted_bitrate`), its part (`shared_bitrate`) and what it was started with (`max_bitrate`). Parts are worked out once a minute and as someone starts or stops, over everyone heard from in the last two minutes, or paused for less than ten.
+
+- A new stream starts under its part. When everything is taken and "New ones wait" is set, it is refused with a sentence that says so. Whoever watches already never waits: they get the least.
+- A stream that plays hears in the answer to its progress report that it should change (`change`: `now` or `pause`), as "Changes a stream" says: right away, a moment after the next pause or skip, or never. It goes down when its part is 5% less and up when it is 25% more, so that it doesn't change for nothing. The player changes it like another quality and stays with what the person picked. One that fails goes on as it was and isn't asked again.
+- What Jellyfin can't make smaller plays as it is, and so do parties and shared links. They count as used, and nobody else gets their bandwidth.
+- People at home are left out unless that is switched off: a private address, with no proxy naming a public one. Behind a proxy that names nobody, everyone looks like they are at home, and a device with a public IPv6 address looks like it is outside. See [deployment](deployment.md#people-at-home-behind-a-proxy).
+
+"Stop their stream" ends the viewing on the server as if they had stopped it, so their place is kept. The player closes at its next report (`ended`), within about ten seconds, and they get a note. It doesn't keep them from starting again.
+
+- `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-bandwidth-db.test.ts` checks the parts, full and at home, starting and changing against a made-up Jellyfin, and stopping. `bun test tests/automations-share.test.ts` checks how it is divided.

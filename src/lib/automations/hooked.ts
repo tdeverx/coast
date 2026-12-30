@@ -1,6 +1,7 @@
 // Which blocks Coast can run today. The rest can be set and is kept: what starts, checks, waits or asks and isn't here keeps the
 // whole automation from running, and something it would do that isn't here is left out when it runs, and says so.
 import { blockOf } from './blocks';
+import { sharers } from './share';
 import { askedBefore, flat, type Step } from './steps';
 
 export const hooked: ReadonlySet<string> = new Set([
@@ -8,7 +9,7 @@ export const hooked: ReadonlySet<string> = new Set([
   'quota', 'started', 'habit', 'lately', 'standing', 'title', 'hours', 'streams',
   'wait', 'until-watched', 'until-quota', 'until-quiet', 'until',
   'keep', 'admin', 'still',
-  'approve', 'decline', 'note', 'set', 'more-quota', 'less-quota', 'bitrate', 'job', 'round-up', 'save',
+  'approve', 'decline', 'note', 'set', 'more-quota', 'less-quota', 'bitrate', 'job', 'round-up', 'save', 'share', 'stop',
 ]);
 const has = (now: unknown, ...some: string[]) => (Array.isArray(now) ? now.some((one) => some.includes(one)) : some.includes(`${now}`));
 /** Only things Coast doesn't notice. */
@@ -26,10 +27,11 @@ export const runs = (steps: Step[]) => !(steps[0]?.block === 'access' && steps[0
 export const can = (id: string) => hooked.has(id);
 /** What Coast can't do of it yet, in sentences for whoever sets it. */
 export function cannot(steps: Step[]): string[] {
-  const said = new Set<string>();
+  const said = new Set<string>(), sharing = sharers(steps);
   for (const step of flat(steps)) {
     if (!hooked.has(step.block)) said.add(blockOf(step.block).as === 'Then' ? `Coast can’t do ${words(step)} yet. It leaves that step out.` : `Coast can’t do ${words(step)} yet, so this doesn’t run.`);
     if (step.block === 'save' && !askedBefore(steps, step)) said.add('Nothing was asked before “Keep it for later”, so nothing is asked again.');
+    if (step.block === 'share' && !sharing.includes(step)) said.add('Coast shares the bandwidth only right after “Someone starts or stops watching”, or after a check of the hours, the streams, the title or the standing. It leaves that step out.');
     for (const [option, why] of Object.entries(unheard[step.block] ?? {})) { const line = why(step.set[option]); if (line) said.add(line); }
   }
   return [...said];
