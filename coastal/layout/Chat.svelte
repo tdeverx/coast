@@ -329,7 +329,7 @@
     --ends: var(--size-control);
     position: absolute;
     bottom: 0;
-    --under: max(calc(var(--space-edge) + var(--above)), env(safe-area-inset-bottom));
+    --under: calc(var(--space-edge) + var(--above));
     width: calc(var(--broad) + 2 * var(--space-edge));
     height: min(100%, calc(var(--tall) + var(--height-row) + var(--more) + var(--under)));
     opacity: 0;

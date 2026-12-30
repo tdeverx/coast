@@ -7,6 +7,7 @@
   import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Pages, Weather, blurs, device, grey, onGlassStop, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
   import { greyAreaAt, isGreyIn, type GreyArea } from '#lib/media/grey-areas.js';
   import Picking from './card/Picking.svelte';
+  import Viewport from './Viewport.svelte';
   import Grown from './card/Grown.svelte';
   import type { Beside } from 'coastal/studio';
   import { growing } from './card/growing.svelte';
@@ -371,6 +372,7 @@
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
+<Viewport />
 <Frame {content} stage={picking.there ? who : playback.there ? stage : listening.there ? ears : reading.there ? book : whole.is ? whole.is : dressed ? card : undefined} {bar} {blur} hub={beside} {pill} player={held} {sfx} {toast} />
 <!-- The debug view. Beside the frame, since the glass redraws for what changes in it, and loaded only by whoever turned it on. -->
 {#if yours.now('numbers')}{#await import('coastal/tools') then { FrameRate }}<FrameRate all />{/await}{/if}

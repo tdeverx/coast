@@ -86,5 +86,5 @@
   .leaves { opacity: 0; visibility: hidden; }
   .own { inset: 0; outline: none; touch-action: none; }
   .over { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--canvas); pointer-events: auto; opacity: 0; visibility: hidden; }
-  .corner { position: absolute; top: var(--space-edge); left: var(--space-edge); pointer-events: auto; opacity: 0; visibility: hidden; }
+  .corner { position: absolute; top: calc(var(--space-edge) + var(--outer-head, 0px)); left: var(--space-edge); pointer-events: auto; opacity: 0; visibility: hidden; }
 </style>

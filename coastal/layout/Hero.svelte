@@ -274,7 +274,7 @@
   /* It goes on past the side of the screen where the blur is, so the blur has something real to blur there. */
   .world { position: absolute; inset: 0 0 0 calc(-1 * var(--space-section)); overflow: hidden; }
   .sky { position: absolute; inset: 0; }
-  .on { position: absolute; inset: 0 0 var(--more); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-edge); padding: var(--space-edge); pointer-events: none; }
+  .on { position: absolute; inset: 0 0 var(--more); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-edge); padding: var(--space-edge) var(--space-edge) calc(var(--space-edge) + var(--full) * var(--outer-foot, 0px)); pointer-events: none; }
   /* As far from the foot as from the sides, and from the buttons, which keep that themselves. */
   .more { position: absolute; inset: auto 0 0; padding-block-end: var(--space-edge); pointer-events: auto; }
   /* Clear of a `Rail`, which the picture goes on under. */
@@ -289,7 +289,7 @@
   .cover { --tall: calc(var(--size-hero) - 4 * var(--space-section)); display: grid; place-items: center; height: var(--tall); } /* by hand: clear of the bar and of the row under it */
   .disc { margin-inline-end: calc(var(--tall) * 0.3); } /* by hand: what comes out of a sleeve needs room */
   [data-place='across'] .cover { --tall: calc(var(--width-name) - 2 * var(--space-section)); }
-  .narrow .stands { inset: calc(2 * var(--space-edge) + var(--size-control)) 0 auto; }
+  .narrow .stands { inset: calc(var(--outer-head, 0px) + 2 * var(--space-edge) + var(--size-control)) 0 auto; }
   .narrow .cover { --tall: calc(var(--size-hero) * 0.42); } /* by hand: as said above */
   .face { width: var(--size-dial); height: var(--size-dial); }
   .narrow .words { gap: var(--space-nest); }

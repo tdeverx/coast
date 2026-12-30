@@ -79,7 +79,9 @@
     const at = from(), style = getComputedStyle(box), edge = parseFloat(style.getPropertyValue('--space-edge'));
     const gap = 'width' in at ? parseFloat(style.getPropertyValue('--space-nest')) : 0, round = 2 * parseFloat(style.getPropertyValue('--space-tight'));
     const { x, y, width: wide, height: high } = { width: 0, height: 0, ...('width' in at ? { x: at.x, y: at.y, width: at.width, height: at.height } : at) };
-    const under = innerHeight - y - high - gap - edge, over = y - gap - edge, room = Math.max(0, innerHeight - 2 * edge);
+    // What a phone keeps for itself counts as edge too.
+    const own = getComputedStyle(box.previousElementSibling!), head = Math.max(edge, parseFloat(own.paddingTop) || 0), foot = Math.max(edge, parseFloat(own.paddingBottom) || 0);
+    const under = innerHeight - y - high - gap - foot, over = y - gap - head, room = Math.max(0, innerHeight - head - foot);
     // By all there is to show: the glass is still small while it comes.
     const tall = Math.max(0, ...[...box.querySelectorAll<HTMLElement>('.layer:not([data-goes]) .list')].map((list) => list.scrollHeight)) + round;
     // Decided once, so it does not jump while it grows.
@@ -88,7 +90,7 @@
     const end = wide > box.offsetWidth || x + wide / 2 > innerWidth / 2;
     const left = Math.max(edge, Math.min(innerWidth - edge - box.offsetWidth, end ? x + wide - box.offsetWidth : x));
     /** How far one this high stands from the side of the screen it grows away from. */
-    const stands = (height: number) => Math.max(edge, Math.min(innerHeight - edge - Math.min(height, room), above ? innerHeight - y + gap : y + high + gap));
+    const stands = (height: number) => Math.max(above ? foot : head, Math.min(innerHeight - (above ? head : foot) - Math.min(height, room), above ? innerHeight - y + gap : y + high + gap));
     const put = (name: string, value: number | undefined) => (value === undefined ? box!.style.removeProperty(name) : box!.style.setProperty(name, `${value}px`));
     put('left', left);
     put('top', above ? undefined : stands(opened));
@@ -165,7 +167,7 @@
 </div>
 
 <style>
-  .beside { position: absolute; inset: 0; }
+  .beside { position: absolute; inset: 0; padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom); }
   .here { pointer-events: auto; }
   .menu { --room: 100svh; position: absolute; width: max-content; visibility: hidden; translate: 0 calc(-1 * var(--space-gap)); pointer-events: auto; }
   .above { translate: 0 var(--space-gap); }

@@ -24,7 +24,7 @@
 </main>
 
 <style>
-  main { pointer-events: auto; padding-block: var(--reach-blur); min-height: 100svh; }
+  main { pointer-events: auto; padding-block: calc(var(--reach-blur) + var(--outer-head, 0px)) calc(var(--reach-blur) + var(--outer-foot, 0px)); min-height: 100svh; }
   .hero { padding-top: 0; }
   /* A `Side` has that room itself, and its sections begin where everything else in it does. */
   .sided { padding-block: 0; min-height: 0; }

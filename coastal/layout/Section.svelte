@@ -138,7 +138,7 @@
 
 <style>
   /* It ends clear of a `Rail`, where there is one. A row goes on under it. */
-  section { scroll-margin-block-start: calc(var(--space-edge) + var(--size-control) + var(--space-gap)); --beside: 0; --clear: 0px; --end: calc(var(--space-edge) + var(--clear) + var(--beside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side) - var(--clear))); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); }
+  section { scroll-margin-block-start: calc(var(--outer-head, 0px) + var(--space-edge) + var(--size-control) + var(--space-gap)); --beside: 0; --clear: 0px; --end: calc(var(--space-edge) + var(--clear) + var(--beside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side) - var(--clear))); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); }
   .railed { --clear: calc(var(--space-edge) + var(--size-control)); }
   h2 { margin: 0; font: inherit; }
   .title { display: flex; align-items: end; gap: var(--space-gap); padding-inline: var(--space-edge) var(--end); }
