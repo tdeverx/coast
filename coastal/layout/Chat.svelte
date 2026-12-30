@@ -336,7 +336,7 @@
     visibility: hidden;
     pointer-events: none;
   }
-  /* It never lies over the side or a `Rail`. In the middle it leaves as much on the left, so it stays the middle. */
+  /* It never lies over the side or a `Rail`. In the middle it leaves as much on the left, so it stays the middle. by hand: how many sides it leaves that on */
   .held { --broad: min(var(--width-wide), var(--width-page) - var(--aside) * var(--width-side) - var(--railed) * var(--ways) * (var(--space-edge) + var(--size-control))); --ways: 1; --ends: calc(2 * var(--size-control) + var(--space-tight)); }
   .held[data-at='middle'] { --ways: 2; }
   /* Room for what stands beside the pill, on both sides so the middle stays the middle. */
