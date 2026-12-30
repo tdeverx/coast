@@ -154,7 +154,7 @@
   .line { position: absolute; top: calc(-1 * var(--space-tight)); left: calc(var(--names) + var(--now) * var(--minute)); height: calc(var(--high) + 2 * var(--space-tight)); width: var(--size-line); background: var(--ink); pointer-events: none; }
 
   /* What floats at the top and at the foot of the app lies over it, so the hours stand under that and the last line can come up over it. */
-  .view { --head: calc(var(--space-edge) + var(--size-control) + var(--space-gap)); --foot: calc(var(--space-edge) + var(--size-control) + var(--space-gap)); height: 100svh; overflow: auto; overscroll-behavior: none; scrollbar-width: none; outline: none; }
+  .view { --head: calc(var(--outer-head, 0px) + var(--space-edge) + var(--size-control) + var(--space-gap)); --foot: calc(var(--outer-foot, 0px) + var(--space-edge) + var(--size-control) + var(--space-gap)); height: 100svh; overflow: auto; overscroll-behavior: none; scrollbar-width: none; outline: none; }
   /* by hand: two thirds of a card high, so an hour is one whole wide picture and three lines and a bit are on the screen */
   .whole { --names: var(--space-edge); --high: calc(var(--outer-card, var(--size-card)) * 0.67); --minute: calc((var(--high) * var(--shape-wide) + var(--space-nest)) / 60); --above: calc(var(--size-icon-large) + var(--space-nest)); padding-block: calc(var(--head) + var(--size-icon) + var(--space-section)) var(--foot); }
   /* However little comes after the hours, it can stand at the edge like everything else. */

@@ -35,7 +35,7 @@
       <Cell icon="atSign" label="Username"><Field required length={32} autocomplete="off" state={gone ? 'wrong' : username && met(names) ? 'good' : 'info'} message={gone ? 'Already taken' : undefined} rules={names} bind:value={username} /></Cell>
       <Cell icon="key" label="Password"><Field kind="password" required length={128} autocomplete="new-password" state={password && met(words) ? 'good' : 'info'} rules={words} bind:value={password} /></Cell>
       <Cell icon="mail" label="Email"><Field kind="email" placeholder="Optional" length={254} autocomplete="off" bind:value={email} /></Cell>
-      <Picker icon="shield" label="Role" line={owner ? undefined : 'Only the owner makes an admin'} options={[{ value: 'user', label: 'Member' }, { value: 'admin', label: 'Admin', disabled: !owner }]} bind:value={() => role as string, (to) => { role = to as 'admin' | 'user'; }} />
+      <Picker icon="shield" label="Role" line={owner ? undefined : 'Only the owner makes an admin'} long options={[{ value: 'user', label: 'Member' }, { value: 'admin', label: 'Admin', disabled: !owner }]} bind:value={() => role as string, (to) => { role = to as 'admin' | 'user'; }} />
       {#if groups.length && role === 'user'}<Picker icon="friends" label="Group" options={[{ value: '', label: 'No group' }, ...groups.map(({ id, name }) => ({ value: id, label: name }))]} empty={unsaid ? 'Choose' : 'No group'} bind:value={() => group, (to) => { group = to as string; }} />{/if}
     </Cells>
     <Button tinted submit wide label="Make account" {busy} disabled={!good} />

@@ -41,7 +41,7 @@
 {:else}
   <Stack>
     <Cells title="Your accounts" state={accounts.failed ? 'wrong' : undefined} message={accounts.failed || (accounts.ready && !accounts.all.length ? 'The server is not connected to anything yet.' : undefined)}>
-      {#each accounts.all as { id, service, login } (login.id)}<Cell icon={service.icon} label={login.name} line={service.for} value={isOn(login) ? 'Connected' : undefined} opens onclick={() => onopen(id)} />
+      {#each accounts.all as { id, service, login } (login.id)}<Cell icon={service.icon} label={login.name} line={service.for} long value={isOn(login) ? 'Connected' : undefined} opens onclick={() => onopen(id)} />
       {:else}{#if !accounts.failed}<Cell icon="link" label={accounts.ready ? 'None yet' : 'Looking'} busy={!accounts.ready} />{/if}{/each}
       {#if accounts.failed}{@render again()}{/if}
       {#if first}<Cell icon="download" label="What came over at first" href="/onboarding?step=imports&view=background" />{/if}

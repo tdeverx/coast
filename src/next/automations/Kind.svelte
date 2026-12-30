@@ -21,7 +21,7 @@
   const make = async (from?: (typeof starters)[number]) => { const id = await kept.make(from); if (id) onmake?.(id); };
 </script>
 
-{#snippet row(one: One)}<Cell icon={iconOf(one)} label={one.name} line={lineOf(one, view)} value={stateOf(one, view)} opens onclick={() => onopen(one.id)} />{/snippet}
+{#snippet row(one: One)}<Cell icon={iconOf(one)} label={one.name} line={lineOf(one, view)} long value={stateOf(one, view)} opens onclick={() => onopen(one.id)} />{/snippet}
 {#snippet news()}
   <Cell icon="plus" label="Start from nothing" onclick={() => void make()} />
   {#each starters as one (one.id)}<Cell icon={iconOf(one)} label={one.name} onclick={() => void make(one)} />{/each}

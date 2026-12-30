@@ -184,6 +184,6 @@
   /* As far under it as what splits off from the `Pill`. Its place is kept, out or not, and takes no room. */
   .found { position: absolute; top: calc(100% + var(--off)); inset-inline: 0; }
   .found > :global([data-lg-piece] > *) { flex: 1; min-width: 0; }
-  .list { --top: 0px; --end: var(--space-edge); max-height: calc(100svh - max(var(--space-edge), var(--top)) - var(--end) - var(--height-row) - var(--off) - 2 * var(--space-tight)); --corner: var(--outer-corner); --side: var(--size-panel); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-  .over-foot { --end: calc(max(var(--space-edge), env(safe-area-inset-bottom)) + var(--size-control) + var(--space-gap)); }
+  .list { --top: 0px; --end: var(--space-edge); max-height: calc(100svh - max(var(--space-edge), var(--top)) - var(--end) - var(--height-row) - var(--off) - 2 * var(--space-tight) - max(0px, env(safe-area-inset-bottom) - var(--space-edge))); --corner: var(--outer-corner); --side: var(--size-panel); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .over-foot { --end: calc(var(--space-edge) + var(--size-control) + var(--space-gap)); }
 </style>

@@ -64,6 +64,9 @@
       <div class="dim alone" {@attach whole()}><div class="dark begins"><Shade edge={at} /></div><div class="dark column"><Shade /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /><Shade /></div></div>
     {:else if side && shade}
       <div class="dim" {@attach whole()}><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /><Shade /></div></div>
+    {:else if shade && above && blurs.none}
+      <!-- The words stand well over the foot here, where the dark has only begun. Without a blur it is all there from where they begin, and twice, as beside a column on a phone. -->
+      <div class="dark lead"><Shade edge={at} /><Shade edge={at} /></div><div class="dark under"><Shade /><Shade /></div>
     {:else if shade || slight}<div class="dark"><Shade edge={at} solid={slight} /></div><div class="dark past"><Shade solid={slight} /></div>{/if}
   {/snippet}
   {#if blurs.none}
@@ -130,6 +133,9 @@
   [data-at='right'] :is(.dark, .ground) { right: var(--space-section); }
   [data-at='left'] :is(.dark, .ground) { left: var(--space-section); }
   [data-at='bottom'] .past { inset: calc(100% - var(--space-section)) 0 0; }
+  .lead { height: var(--reach-blur); }
+  [data-at='bottom'] .dark.lead { bottom: auto; }
+  [data-at='bottom'] .dark.under { inset: var(--reach-blur) 0 0; }
   [data-at='top'] .past { inset: 0 0 calc(100% - var(--space-section)); }
   [data-at='right'] .past { inset: 0 0 0 calc(100% - var(--space-section)); }
   [data-at='left'] .past { inset: 0 calc(100% - var(--space-section)) 0 0; }

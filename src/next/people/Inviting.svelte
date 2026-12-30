@@ -68,7 +68,7 @@
       <Cell icon="uppercase" label="For"><Field required length={limits.label} autocomplete="off" bind:value={form.name} /></Cell>
       {#if joining.came.data?.letters}<Cell icon="mail" label="Email it to"><Field kind="email" placeholder="Optional" length={254} autocomplete="off" bind:value={form.email} /></Cell>{/if}
       <Picker icon="friends" label="Group" options={[{ value: '', label: 'No group' }, ...groups.map(({ id, name }) => ({ value: id, label: name }))]} empty={unsaid ? 'Choose' : 'No group'} bind:value={() => (unsaid ? undefined : form.group), (to) => pick(to as string)} />
-      <Picker icon="server" label="Jellyfin account" line={why(servers, group)} options={choices} bind:value={() => form.account as string, (to) => { form.account = to as Account; }} />
+      <Picker icon="server" label="Jellyfin account" line={why(servers, group)} long options={choices} bind:value={() => form.account as string, (to) => { form.account = to as Account; }} />
       <Swap id={form.account === 'coast' || usable(servers).length < 2 ? undefined : 'server'} what={form.account === 'coast' || usable(servers).length < 2 ? undefined : usable(servers)}>{#snippet children(there)}
         <Picker icon="link" label="On" disabled={held} options={there.map(({ id, name }) => ({ value: id, label: name }))} bind:value={() => form.server, (to) => { form = { ...form, server: to as string, libraries: [], every: false }; }} />
       {/snippet}</Swap>

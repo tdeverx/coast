@@ -22,7 +22,7 @@
     <Picker icon="globe" label="Language" bind:value={language} options={subtitles.languages.map(({ code, label }) => ({ value: code, label }))} onchange={() => void look()} />
     <Cell icon="search" label="Release"><Field kind="search" bind:value={filter} placeholder="Any" /></Cell>
     <Cell icon="check" label="Exact matches only"><Switch bind:on={exact} /></Cell>
-    <Cell icon="chat" label="Hide forced tracks" line="Those only translate what is in another language"><Switch bind:on={spoken} /></Cell>
+    <Cell icon="chat" label="Hide forced tracks" line="Those only translate what is in another language" long><Switch bind:on={spoken} /></Cell>
   </Cells>
   <Swap fit="high" id={shows} what={{ shows, all: all ?? [] }}>
     {#snippet children({ shows, all })}

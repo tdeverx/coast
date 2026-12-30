@@ -261,7 +261,7 @@
 <style>
   ol { --own-after: 0px; --own-whole: 0px; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-height: var(--own-whole); margin: 0; padding: 0; padding-block-end: var(--own-after); list-style: none; overflow-anchor: none; scroll-margin-top: var(--height-row); }
   /* As high as what is in it, never stretched: its height is what the list goes by. */
-  li { scroll-margin-block-start: calc(var(--space-edge) + var(--size-control) + var(--space-gap)); --own-before: 0px; align-self: start; min-width: 0; margin-block-start: var(--own-before); }
+  li { scroll-margin-block-start: calc(var(--outer-head, 0px) + var(--space-edge) + var(--size-control) + var(--space-gap)); --own-before: 0px; align-self: start; min-width: 0; margin-block-start: var(--own-before); }
   .grows { position: relative; }
   .grows > :global(.gone) { --top: 0px; position: absolute; inset: var(--top) 0 auto; margin: 0; }
   /* Its room opens from nothing, the gap that comes with it too. */

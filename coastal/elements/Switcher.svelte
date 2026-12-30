@@ -138,7 +138,7 @@
 </div>
 
 <style>
-  .switcher { --faces: var(--size-dial); position: absolute; inset: 0; pointer-events: none; }
+  .switcher { --faces: var(--size-dial); position: absolute; inset: var(--outer-head, 0px) 0 var(--outer-foot, 0px); pointer-events: none; }
   .faces { position: absolute; inset: var(--space-edge) var(--space-edge) auto; }
   /* Under the stack as well, so the two are one thing to press. */
   .name {
