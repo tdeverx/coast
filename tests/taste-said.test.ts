@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {tasteOf,traitsOf,wordOf,type Rated,type Said,type Statement,type Trait} from '../src/lib/social/taste-said';
+import {statedGenres,tasteOf,traitsOf,wordOf,type Rated,type Said,type Statement,type Trait} from '../src/lib/social/taste-said';
 import {topics} from '../src/lib/social/taste-topics';
 
 const names=new Map<Trait,string>();
@@ -8,6 +8,27 @@ const anime=(id:string,studio:string,by?:string)=>about(id,studio,['Animation','
 const said=(...all:[Trait,Said,boolean?][]):Statement[]=>all.map(([trait,how,sure=false])=>({trait,name:trait,how,sure}));
 const taste=(statements:Statement[],rated:Rated[])=>tasteOf(statements,rated,trait=>names.get(trait)??trait);
 const ghibli=[['Spirited Away',5],['My Neighbor Totoro',5],['Princess Mononoke',4.5]].map(([id,stars])=>({...anime(id as string,'Studio Ghibli','Hayao Miyazaki'),stars:stars as number}));
+
+test('equivalent science fiction labels work across subjects and genres without fuzzy matching', () => {
+  const spellings = ['SciFi', 'sci fi', 'sci-fi', 'SCI‑FI', 'Science Fiction', 'science-fiction'];
+  const seeds = statedGenres(said(['genre:science fiction', 2]));
+  for (const word of spellings) {
+    expect(traitsOf({genres:[word], tags:[word]})).toEqual(['genre:science fiction']);
+    expect(seeds).toContain(word.toLowerCase());
+  }
+  expect(traitsOf({tags:['science', 'scientific', 'fiction', 'sci-fit']})).toEqual([]);
+  const work = about('Moon', 'Cloud', ['Science Fiction']);
+  const stated = taste(said(['genre:scifi', 1], ['genre:science fiction', -1]), []);
+  expect(stated.matchOf(work, null).score).toBe(taste(said(['genre:science fiction', 1]), []).matchOf(work, null).score);
+  expect(taste(said(['genre:sci-fi & fantasy', -2]), []).matchOf(work, null).hidden).toBe(false);
+});
+
+test('a compound subject has the same evidence as its two separate topics', () => {
+  const apart = traitsOf({genres:['Romance'], tags:['Queer']});
+  expect(traitsOf({tags:['Queer romance']})).toEqual(apart);
+  expect(traitsOf({genres:['Romance'], tags:['Gay romance','Queer']})).toEqual(apart);
+  expect(traitsOf({tags:['Queer']})).not.toContain('genre:romance');
+});
 
 test('likes and loves never lower a match, dislikes and hates never raise one', () => {
   const work = about('Sky', 'Cloud', ['Drama', 'History']);

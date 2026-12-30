@@ -1,7 +1,7 @@
 import type { TasteFeature, TasteMedium } from './taste-profile';
-import { narrower, traitsOf, type Statement, type Trait } from './taste-said';
+import { distinctStatements, narrower, traitsOf, type Statement, type Trait } from './taste-said';
 import { fitPatterns, type TastePatterns } from './taste-patterns';
-import { topicsFor } from './taste-topics';
+import { subjectsFor } from './taste-topics';
 import { ratingUtility } from './taste-selected-audience';
 import type { TasteV2Features, TasteV2Observation } from './taste-v2';
 
@@ -30,7 +30,7 @@ export function patternTraits(medium: TasteMedium, features: TasteV2Features) {
   const terms = new Set<string>(feedbackTraits(medium, features));
   for (const label of [...names(features.tags), ...names(features.themes)]) {
     const word = label.trim().toLowerCase();
-    if (word && !topicsFor(word).length && !terms.has('genre:' + word)) terms.add('tag:' + word);
+    if (word && !subjectsFor(word).length && !terms.has('genre:' + word)) terms.add('tag:' + word);
   }
   for (const actor of features.cast ?? []) if (actor.id.startsWith('tmdb:')) terms.add('cast:' + actor.id);
   return [...terms];
@@ -62,6 +62,7 @@ function fit(rows: readonly Sample[], positive: boolean, prior: number, weight =
 
 export function fitStatements(medium: TasteMedium, statements: readonly Statement[],
   rows: readonly TasteV2Observation[], predict: (row: TasteV2Observation) => number | null, patterns?: TastePatterns): StatementFit {
+  statements = distinctStatements(statements);
   const samples = new Map(statements.map(({trait}) => [trait, [] as Sample[]]));
   for (const row of rows) {
     const {work, features} = row;

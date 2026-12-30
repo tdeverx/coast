@@ -1,5 +1,5 @@
 // Shared statement vocabulary, explanations, suggestion controls and cold-start scoring.
-import {topicOf,topicsFor} from './taste-topics';
+import {canonicalTrait,subjectsFor,topicOf,topicsFor} from './taste-topics';
 import {favouritePattern,fitPatterns} from './taste-patterns';
 
 /** Hate, dislike, like, love. Nothing said is not there at all. */
@@ -8,7 +8,17 @@ export type TraitOf='genre'|'tag'|'studio'|'by';
 export type Trait=`${TraitOf}:${string}`;
 export type Statement={trait:Trait;name:string;how:Said;/** Asked, and still true. */sure:boolean};
 export const statementRatingMinimum = 12;
-export const statedGenres = (statements: readonly Statement[]) => statements
+/** Input order is newest first. One opinion per concept, even when different
+ * catalogues used different spellings. Keep the saved rows editable as given. */
+export function distinctStatements(statements:readonly Statement[]) {
+ const resolved=new Map<Trait,Statement>();
+ for(const one of statements){
+  const trait=canonicalTrait(one.trait);
+  if(!resolved.has(trait))resolved.set(trait,trait===one.trait?one:{...one,trait});
+ }
+ return [...resolved.values()];
+}
+export const statedGenres = (statements: readonly Statement[]) => distinctStatements(statements)
   .filter(({trait, how}) => how > 0 && ofOf(trait) === 'genre')
   .flatMap(({trait}) => topicOf.get(trait)?.words ?? [trait.slice('genre:'.length)]);
 export type Rated={id:string;title:string;stars:number;traits:readonly Trait[];family?:string};
@@ -47,7 +57,7 @@ export function traitsOf(work:{genres?:readonly string[];tags?:readonly string[]
   if(found.length)for(const topic of found)add(topic.trait,topic.name);
   else if(name&&name.length<=60)add(`genre:${name.toLowerCase()}`,upper(name));
  }
- for(const word of work.tags??[])for(const topic of topicsFor(word))add(topic.trait,topic.name);
+ for(const word of work.tags??[])for(const topic of subjectsFor(word))add(topic.trait,topic.name);
  for(const [of,list] of [['studio',work.studios],['by',work.by]] as const)for(const raw of list??[]){const name=raw.trim();if(name&&name.length<=120)add(`${of}:${name.toLowerCase()}`,name);}
  return [...all];
 }
@@ -72,6 +82,7 @@ function remaining(start:number,how:Said,share:number,exception:Exception){
 }
 
 export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],nameOf:(trait:Trait)=>string){
+ statements=distinctStatements(statements);
  const said=new Map(statements.map(one=>[one.trait,one])),byTrait=new Map<Trait,Rated[]>();
  for(const one of rated)for(const trait of one.traits)byTrait.set(trait,[...(byTrait.get(trait)??[]),one]);
  const word=(trait:Trait)=>wordOf(trait,nameOf(trait));
