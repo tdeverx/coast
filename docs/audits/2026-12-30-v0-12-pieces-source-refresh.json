@@ -36,6 +36,10 @@
     "Cancelling jobs of a kind takes only those that were asked about."
   ],
   "files": {
+    ".github/workflows/verify-and-publish-preview.yml": {
+      "previous": "15f77f9fcce06f4668d813d68bf588346723f0700b1b7364b5246fbc52384199",
+      "current": "4bd0cdc12fbbe7898b5df7730dcee986443d1723ffef23a1a3624d8489f0517d"
+    },
     "README.md": {
       "previous": "621b19a099cf27fcc05a9c74143266ac6e6817c652ff59c6cdebfbc351ca7912",
       "current": "a7fc4e7c2203c08d87b0b6be41348dbfbe3517d5ea09367517092054c323c900"
