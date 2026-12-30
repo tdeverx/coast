@@ -4,6 +4,7 @@
   import { version } from '#lib/version.js';
   import { asker } from '../../ask.svelte';
   import { repository } from './credits';
+  import Install from './Install.svelte';
   import { over } from './over.svelte';
   let { who, onopen }: { who: string; onopen: (id: string) => void } = $props();
 </script>
@@ -11,6 +12,7 @@
 <Stack>
   <Cells label="Coast" message="Coast sends nothing about you to its makers.">
     <Cell icon="info" label="Coast" value={version} />
+    <Install />
     <Cell icon="heart" label="Credits" opens onclick={() => onopen('credits')} />
     <Cell icon="file" label="Source and licence" href={repository} away />
   </Cells>

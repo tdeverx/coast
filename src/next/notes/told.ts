@@ -10,10 +10,10 @@ type Undo = () => unknown;
 export type About = { title?: string; art?: string; undo?: Undo };
 
 export class Told {
-  #history?: Pick<History, 'say' | 'change' | 'leave'>;
+  #history?: Pick<History, 'say' | 'change' | 'leave' | 'joined'>;
   #made = 0;
   /** The history that says it. Whoever makes that hands it over, and nothing when it stops. */
-  by(history?: Pick<History, 'say' | 'change' | 'leave'>) { this.#history = history; }
+  by(history?: Pick<History, 'say' | 'change' | 'leave' | 'joined'>) { this.#history = history; }
 
   /** Something worked: saved, changes kept, a link copied. */
   did(what: Did, { undo, ...about }: About = {}) {
@@ -36,6 +36,8 @@ export class Told {
   offline(again: () => unknown = () => api('session', undefined, 'GET')) { this.#trouble({ id: 'offline', ...noteWords.offline }, 'Try again', again, () => ({ id: 'offline', ...noteWords.back, stays: lasts.brief })); }
   /** It answers again, by itself. */
   online() { this.#history?.change({ id: 'offline', ...noteWords.back, stays: lasts.brief }); }
+  /** In a party, from wherever that was pressed, so its invite asks no longer. */
+  joined(party: string) { this.#history?.joined(party); }
   /** The session ran out. */
   signedOut(signIn: () => void) { this.#say({ id: 'signedout', ...noteWords.signedOut, actions: [{ text: 'Sign in', run: signIn }] }); }
   /** Coast was updated while this page was open. */

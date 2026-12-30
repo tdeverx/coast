@@ -7,6 +7,7 @@ import { ownedGameAvailable } from '#lib/games/availability.server.js';
 import { libraryTypeEnabled, libraryTypes, type LibraryType } from '#lib/library-types.js';
 import type { ShelfAnswer } from '#lib/screen-pages.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import { homeLimit } from '../auth/home-limits.server';
 import { getDb } from '../db';
 import { withReadCancellation } from '../db/read-cancellation';
 import * as s from '../db/schema';
@@ -63,12 +64,14 @@ async function allow(userId: string, type: WorkType) {
 export async function workShelf(userId: string, type: string | null, signal?: AbortSignal, { part, kept = false }: { part?: string | null; kept?: boolean } = {}): Promise<ShelfAnswer> {
   const which = v.parse(v.picklist(workTypes), type), of = v.parse(v.picklist(musicParts), part ?? 'album');
   await allow(userId, which);
+  // A managed profile's own books to hear are held to its home where they are looked up.
+  const limit = await homeLimit(userId, sql`found.id`), shown = limit && sql`where ${limit} or found.id in (${heardBy(userId)})`;
   return withReadCancellation(signal, async () => {
     const reads = which === 'book' || which === 'comic';
     // Someone can have put a book among their comics, so both are looked through.
     const ids = kept ? await collectionIds(userId, reads ? 'reading' : which, which === 'music' ? [of] : reads ? ['book', 'comic'] : [which]) : undefined;
     const rows = Array.from(await getDb().execute(sql`select found.*,rated.value as stars,${keptOf(userId, sql`found.id`)} as kept from (${sources[which](userId, (id, here) => (ids ? among(id, ids) : here), of)}) found
-      left join ratings rated on rated.media_id=found.id and rated.user_id=${userId} left join tracking_state on tracking_state.media_id=found.id and tracking_state.user_id=${userId} order by found.added,found.id`), (row) => row as Found);
+      left join ratings rated on rated.media_id=found.id and rated.user_id=${userId} left join tracking_state on tracking_state.media_id=found.id and tracking_state.user_id=${userId} ${shown ?? sql``} order by found.added,found.id`), (row) => row as Found);
     return shelfOf(userId, ids ? rows : rows.map((row) => ({ ...row, here: null })), reads ? 'reading' : which);
   });
 }

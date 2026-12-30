@@ -104,7 +104,7 @@
 
 {#snippet picture(art: string | undefined)}{#if art}<img data-cover="out" src={art} alt="" draggable="false" onerror={gone} />{/if}{/snippet}
 
-<div class="world" data-as={as} {@attach here.watch} {@attach colours} {@attach share('--near', () => near, 'push')} {@attach share('--slid', () => near, 'push', { hear: (now) => { pace = Math.max(0, now); } })} {@attach share('--aside', () => aside, 'refocus')}>
+<div class="world" data-as={as} {@attach here.watch} {@attach colours} {@attach share('--near', () => near, 'push')} {@attach share('--slid', () => near, 'push', { hear: (now) => { pace = Math.max(0, now); } })} {@attach share('--aside', () => aside, 'refocus', { little: true })}>
   <div class="body" data-wall={as === 'wall' || undefined} {@attach drawn} {@attach share('--named', () => as === 'wall' && !near, 'push', { hear: (now) => { named = Math.min(1, Math.max(0, now)); if (!scrolls) moving?.draw(); } })}>
     {#if as === 'planet'}
       <canvas class="round-it" data-part="behind"></canvas>

@@ -21,7 +21,7 @@
 </script>
 
 <div class="piece" {@attach put}>
-  <span class="face" data-corner {@attach share('--done', () => done, 'refocus')} {@attach share('--near', () => near, 'carry')}>
+  <span class="face" data-corner {@attach share('--done', () => done, 'refocus', { little: true })} {@attach share('--near', () => near, 'carry', { little: true })}>
     <img data-cover="out" src={art} alt="" draggable="false" />
     <span class="dim"></span>
     <span class="lock" {@attach focus(() => !done && !near)}><Text quiet><Icon name="key" size="small" /></Text></span>

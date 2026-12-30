@@ -13,6 +13,8 @@ import { snapshot } from "./snapshot";
 const LEAST = 1;
 /** Cells of nothing round a blurred picture, where it runs out. Three times the blur is all of it. */
 const ROOM = 3;
+/** The pixels of these are read right after they are drawn. Kept away from the graphics card, as reading them back from there holds the page up each time. */
+export const READ = { willReadFrequently: true } as const;
 
 /**
  * How far something is blurred, in px on the page, with what its parents add. In steps, so that a blur on its way needs a
@@ -74,8 +76,8 @@ export function spread(pixels: Uint8ClampedArray, width: number, height: number)
 export function soften(picture: CanvasImageSource, source: Rect, grid: { columns: number; rows: number; width: number; height: number }): ImageBitmap | null {
   try {
     // By way of one four times as fine, as not every browser looks at all of a picture it draws this much smaller.
-    const fine = new OffscreenCanvas(grid.columns * 4, grid.rows * 4), first = fine.getContext("2d");
-    const canvas = new OffscreenCanvas(grid.width, grid.height), context = canvas.getContext("2d");
+    const fine = new OffscreenCanvas(grid.columns * 4, grid.rows * 4), first = fine.getContext("2d", READ);
+    const canvas = new OffscreenCanvas(grid.width, grid.height), context = canvas.getContext("2d", READ);
     if (!first || !context) return null;
     first.imageSmoothingQuality = context.imageSmoothingQuality = "high";
     first.drawImage(picture, source.x, source.y, source.width, source.height, 0, 0, fine.width, fine.height);

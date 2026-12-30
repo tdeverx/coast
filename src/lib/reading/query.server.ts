@@ -6,6 +6,7 @@ import {librarySortValues,librarySegmentValues} from '#lib/library.js';
 import {libraryOrder} from '#lib/server/queries/library-order.js';
 import { openLibraryShelfEligible } from '#lib/core/reading/service.server.js';
 import { categoryEnabled } from '#lib/experimental.js';
+import { homeLimit, visibleTitles } from '#lib/server/auth/home-limits.server.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import { presentationPreferences, personaliseWorkCards, presentationSearch } from '#lib/catalogue/overrides/presentation.server.js';
 import { and, count, desc, eq, or, sql, getTableColumns } from 'drizzle-orm';
@@ -98,7 +99,9 @@ export async function readingCatalogue(userId: string, raw: unknown = {}, firstP
       where p.user_id=${userId} and p.work_id=${readingWorks.id} and p.shelf_kind is not null
         and ${openLibraryShelfEligible}),${readingWorks.kind})`
     : readingWorks.kind;
+  const limit = await homeLimit(userId, sql`${readingWorks.id}`);
   const buildWhere = (fallback = false) => and(
+    limit,
     segment,
     enabledCategories(sql`${readingWorks.kind}`, config),
     input.available?sql`(exists(select 1 from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id where a.media_id=${readingWorks.id} and a.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled)
@@ -122,6 +125,7 @@ export async function readingCatalogue(userId: string, raw: unknown = {}, firstP
 
 /** Hydrate private page progress for only the selected card page, respecting the actual category. */
 export async function readingCards(ownerId: string, viewerId: string | null, items: ReadingCardWork[]) {
+  if (viewerId) { const shown = new Set(await visibleTitles(viewerId, items.map(item => item.id))); items = items.filter(item => shown.has(item.id)); }
   if (!items.length) return [];
   const progress = await getDb().select({ progress: readingProgress,
     shelf:sql<ReadingKind|null>`case when ${ownerId===viewerId} and ${readingProgress.shelfKind} is not null

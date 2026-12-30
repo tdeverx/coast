@@ -5,7 +5,7 @@ import { deeper, yours } from '../yours';
 import { names } from './names';
 import { packs } from './pictures';
 
-const pages = new Set(['profile', 'security', 'services', 'requests', 'about']);
+const pages = new Set(['profile', 'security', 'services', 'about']);
 /** A tab that is a page of its own is there whatever settings it has: `true`. One that is not built yet, or not for whoever looks, is not there: `false`. A profile in someone's home never signs in, so it has nothing to secure. */
 export const built = (tab: string, managed = false): boolean | undefined => (tab === 'automations' || (managed && (tab === 'security' || tab === 'services')) ? false : pages.has(tab) || undefined);
 
@@ -18,6 +18,6 @@ export function titleOf(path: string[]): string {
   if (tab === 'security') return ({ passkeys: 'Passkeys', devices: 'Devices', apps: 'Apps' } as Record<string, string>)[id] ?? 'Security';
   if (id === 'taste') return ({ genres: 'Genres', themes: 'Themes', studios: 'Studios', people: 'People' } as Record<string, string>)[path[2] ?? ''] ?? 'Your taste';
   if (deeper[id]) return deeper[id];
-  if (id === 'theme') return path[2] === 'materials' ? 'Materials' : 'Theme';
+  if (id === 'theme') return 'Theme';
   return logins.find((one) => one.id === id)?.name ?? kinds.find((one) => one.id === id)?.label ?? 'Settings';
 }

@@ -102,6 +102,27 @@ export function looseNumbers(text: string, svelte: boolean): Loose[] {
   return found.sort((a, b) => a.line - b.line);
 }
 
+/** Every wait in the code of a page that is a number of its own, also when it has a name. A page has other numbers, like how many of something and how often a server is asked, and those are its own business. */
+export function looseWaits(text: string, svelte: boolean): Loose[] {
+  const code = svelte ? text : `<script lang="ts">${text}\n</script>`, lines = text.split('\n'), found: Loose[] = [], shift = svelte ? 0 : '<script lang="ts">'.length;
+  const named = new Map<string, Node>(), used: Node[] = [];
+  const look = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(look);
+    if (!isNode(value)) return;
+    if (value.type === 'VariableDeclarator' && isNode(value.init) && value.init.type === 'Literal') named.set((value.id as Node).name as string, value.init);
+    if (callee(value) === 'setTimeout') { const wait = (value.arguments as Node[])[1]; if (wait) used.push(wait); }
+    for (const [name, part] of Object.entries(value)) if (!/^(css|loc|comments|leadingComments|trailingComments|metadata|parent)$/.test(name) && typeof part === 'object') look(part);
+  };
+  look(parse(code, { modern: true }));
+  for (const wait of used) {
+    const one = wait.type === 'Identifier' ? named.get(wait.name as string) : wait;
+    if (one?.type !== 'Literal' || typeof one.value !== 'number' || !one.value) continue;
+    const line = code.slice(shift, one.start).split('\n').length;
+    found.push({ line, what: String(one.value), why: why(lines, line) });
+  }
+  return found;
+}
+
 export function loose(file: string, text: string): Loose[] {
   if (outside(file) || file in drawn) return [];
   if (file.endsWith('.css')) return looseStyles(text);

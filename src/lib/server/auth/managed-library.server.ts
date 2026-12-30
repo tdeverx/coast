@@ -154,7 +154,7 @@ export async function managedDetails(userId:string, workId:string, after:string|
 const id = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 /** The pages of the new interface a managed profile gets to. Their classic namesakes stay closed. */
 const nextPages = /^\/(?:for-you|requests|progress|search)$/;
-const nextReads = new RegExp(`^(?:library(?:/(?:types|shelf|cards|recent))?|progress/experiment|search|heroes|cards(?:/${id}/parents)?|media/${id}(?:/(?:episodes|next|playable|actions))?|playback/${id}/(?:continuation|segments|queue)|playback/queued|welcome/week`
+const nextReads = new RegExp(`^(?:library(?:/(?:types|shelf|cards|works|work-cards|recent))?|progress/experiment|search|heroes|cards(?:/${id}/parents)?|media/${id}(?:/(?:episodes|next|playable|actions))?|playback/${id}(?:/(?:continuation|segments|queue))?|playback/queued|welcome/week`
   + `|requests/(?:mine|follows|moving|about|${id})|requests|artwork/[0-9a-f-]{36}/[0-9a-f-]{32,36}/[a-z]+|artwork/tmdb/[^/]+/[^/]+|artwork/fallback/${id}/[a-z]+)$`);
 const nextWrites = new RegExp(`^(?:welcome/(?:visit|skip)|requests/(?:follow|${id}(?:/bump)?))$`);
 /** What each part a home gives a profile opens, and only that part. The rest of the address stays closed without it. */
@@ -166,6 +166,8 @@ const nextParts: { part:HomePart; reads?:RegExp; writes?:RegExp; changes?:RegExp
   { part:'taste', reads:/^profile\/(?:taste(?:\/(?:find|not|less|answers))?|taste-match|card-taste)$/, writes:/^profile\/taste(?:\/(?:not|title))?$/ },
   { part:'friends', reads:/^social\/(?:friends|checkins)$/, writes:new RegExp(`^social/friends(?:/${id})?$`) },
   { part:'discover', reads:/^discover(?:\/(?:feed|row|recommendations|browse))?$/ },
+  { part:'music', reads:new RegExp(`^(?:music/(?:rows|queue|${id}/(?:page|lyrics|queue)|artists/${id}/queue)|providers/${id}/music/[0-9a-f-]{32,36}/artwork)$`) },
+  { part:'reading', reads:new RegExp(`^(?:reading/${id}(?:/(?:run|credits))?|audiobooks/(?:of/)?${id}|audiobooks/${id}/(?:cover|files/\\d{1,5}))$`), writes:new RegExp(`^audiobooks/${id}/place$`) },
 ];
 const isRead = (method:string) => method==='GET'||method==='HEAD';
 const partAt = (path:string, method:string) => nextParts.find(({reads,writes,changes}) => (isRead(method) ? reads : method==='POST' ? writes : ['PATCH','DELETE'].includes(method) ? changes : undefined)?.test(path))?.part;
@@ -174,6 +176,7 @@ export function managedNextRoute(path:string, method:string, parts?:HomeParts):'
   const reads=isRead(method);
   if (parts && reads && /^\/people\/[1-9]\d{0,14}$/.test(path)) return 'page';
   if (parts && reads && /^\/api\/v1\/people\/[1-9]\d{0,14}(?:\/(?:credits|shelf))?$/.test(path)) return 'api';
+  if (new RegExp(`^/music/work/${id}$`).test(path) && parts?.music || new RegExp(`^/audiobooks/${id}$`).test(path) && parts?.reading) return reads ? 'page' : undefined;
   if (nextPages.test(path) || path==='/lists' && (parts?.later || parts?.lists) || path==='/discover' && parts?.discover) return reads ? 'page' : undefined;
   if (!path.startsWith('/api/v1/')) return;
   const at=path.slice(8), part=partAt(at,method);
@@ -184,7 +187,10 @@ export async function guardManagedAddress(userId:string, path:string[], search:U
   if (search.has('username')) throw new AppError(404,'This page is unavailable for this profile.');
   const kept=path[0]==='progress' && ['watchlist','favourites'].includes(search.get('view') ?? ''), part=kept ? 'later' : partAt(path.join('/'),method);
   if (part) await requireHomePart(userId,part);
-  const title=['media','cards','trailer','collection'].includes(path[0]!) ? path[1] : path[0]==='artwork'&&path[1]==='fallback' ? path[2] : undefined;
+  // Discover also looks outside, so for a profile it stays with movies and shows, which its home's limits know.
+  if (part==='discover' && !(['watch',null].includes(search.get('surface')) && ['screen',null].includes(search.get('category')))) throw new AppError(404,'This discovery medium is unavailable.','feature_disabled');
+  const title=['media','cards','trailer','collection'].includes(path[0]!) ? path[1] : path[0]==='artwork'&&path[1]==='fallback' || path[0]==='music'&&path[1]==='artists' || path[0]==='audiobooks'&&path[1]==='of' ? path[2]
+    : ['music','reading'].includes(path[0]!) && is(validId,path[1]) ? path[1] : undefined;
   if (title) await requireVisibleTitles(userId,[title]);
   if (part==='taste') await requireVisibleTitles(userId,[search.get('workId')]);
 }
@@ -206,13 +212,15 @@ export function managedRoute(path:string, method:string) {
   if (path==='/personalise' || path==='/settings/personalise') return method==='GET' || method==='HEAD';
   if (path==='/api/v1/settings/card-layout') return method==='POST';
   if (path==='/api/v1/analytics/events') return method==='POST';
+  // How much to report, and what went wrong in their browser. Reading the log itself asks for an admin.
+  if (path==='/api/v1/diagnostics') return method==='GET' || method==='POST';
   if (path==='/api/v1/security' || path.startsWith('/api/v1/security/')) return true;
   if (path==='/api/v1/requests/options') return method==='GET';
   if (path==='/api/v1/requests') return method==='POST';
   if (path==='/api/v1/settings/sidebar') return method==='GET' || method==='HEAD';
   if (/^\/media\/[0-9a-f-]{36}$/.test(path)) return method==='GET' || method==='HEAD';
   if (!path.startsWith('/api/v1/')) return false;
-  if (/^\/api\/v1\/notifications(?:\/(?:seen|toast-hidden|feedback|read-all|[0-9a-f-]{36}))?$/.test(path))
+  if (/^\/api\/v1\/notifications(?:\/(?:seen|toast-hidden|feedback|read-all|push(?:\/(?:off|told))?|[0-9a-f-]{36}))?$/.test(path))
     return method==='GET'||method==='POST';
   if (/^\/api\/v1\/reading\/(?:[0-9a-f-]{36}\/session|sessions\/[0-9a-f-]{36}\/(?:manifest|file|pages\/[^/]+|heartbeat|location|close))$/.test(path))return true;
   return /^(?:session(?:\/(?:presence|heartbeat))?|playback(?:\/[0-9a-f-]{36}\/(?:error|progress|stream)(?:\/.*)?)?|artwork\/[0-9a-f-]{36}\/[0-9a-f-]{32,36}\/primary|member-invites(?:\/(?:request|[0-9a-f-]{36}))?|settings(?:\/(?:account|preferences|password|reset|undo-reset))?|profile\/avatar\/[0-9a-f-]{36}\/[^/]+)$/.test(path.slice(8));
@@ -226,6 +234,7 @@ export async function managedReadingSource(userId:string,workId:string) {
     join availability a on a.connection_id=c.connection_id and a.user_id=${userId} and a.media_id=${workId} and a.state='available'
     join provider_items p on p.id=a.provider_item_id and p.instance_id=c.instance_id
     where p.kind in ('book','comic') and coast_managed_observation(a.source,a.verified_at,c.access_after)
+      and coast_home_item_allowed(${userId}::uuid,a.connection_id,p.id)
     order by p.id limit 1`;
   if(!source)throw new AppError(404,'This edition is unavailable in your library.');
   return {source:'jellyfin',...source};
@@ -238,6 +247,6 @@ export async function requireManagedReadingSession(userId:string,id:string) {
     join availability a on a.connection_id=c.connection_id and a.user_id=s.user_id and a.media_id=s.work_id and a.state='available'
     join provider_items p on p.id=a.provider_item_id and p.instance_id=c.instance_id
     where s.id=${id} and s.user_id=${userId} and s.share_id is null and replace(lower(p.external_id),'-','')=replace(lower(s.external_id),'-','')
-      and coast_managed_observation(a.source,a.verified_at,c.access_after) limit 1`;
+      and coast_managed_observation(a.source,a.verified_at,c.access_after) and coast_home_item_allowed(${userId}::uuid,a.connection_id,p.id) limit 1`;
   if(!source)throw new AppError(404,'This reading session is no longer available.');
 }

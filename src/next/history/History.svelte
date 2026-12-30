@@ -4,18 +4,18 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Button, Hero, Page } from 'coastal';
+  import Lost from '../Lost.svelte';
   import type { PastKind } from '#lib/history-shelf.js';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
-  import { Known, fits } from '../card/known.svelte';
+  import { knowing } from '../card/knowing.svelte';
   import Grid from '../library/Grid.svelte';
   import { pastSettings } from '../library/sentence';
   import { historyOf } from '../library/shelf.svelte';
   import { shownOf } from '../titles';
   import { askedOf, historyPath, lineOf } from './words';
   let { username, onname }: { username: string; /** Hears what the page is called, for the name of the tab. */ onname?: (name: string) => void } = $props();
-  const known = new Known(() => ({ friends: !!page.data.capabilities.social, taste: fits(page.data), scope: contentRevisionKey(page.data, ['social']) }));
-  $effect(() => known.stop);
+  const known = knowing();
   const shelf = untrack(() => historyOf(username, page.data.user?.id ?? '')), revision = $derived(contentRevisionKey(page.data, ['tracking', 'social']));
   // An older link can ask for a part of it. After that it is what someone set.
   const asked = untrack(() => askedOf(page.url.searchParams));
@@ -35,7 +35,7 @@
 </script>
 
 {#snippet hero()}
-  {#if lost}<Hero full titles={[shelf.gone ? { id: 'history-gone', name: 'This isn’t shared', story: 'They keep what they watch to themselves, or there is nobody by that name.', sky: 'night' } : { id: 'history-away', name: 'This didn’t load', story: 'Coast did not answer.', sky: 'fog' }]}>{#snippet actions()}{#if shelf.gone}<Button material="clear" icon="home" label="For You" href="/for-you" />{:else}<Button material="clear" icon="retry" label="Try again" onclick={() => void shelf.load()} />{/if}{/snippet}</Hero>
+  {#if lost}<Lost stage={shelf.gone ? 'gone' : 'failed'} name="This isn’t shared" why="They keep what they watch to themselves, or there is nobody by that name." onretry={() => void shelf.load()} />
   {:else}<Hero full titles={[{ id: 'history-none', name: 'Nothing here yet', story: shelf.all?.mine ? 'What you watch, hear, read and play shows here.' : 'What they watch, hear, read and play shows here.', sky: 'clear' }]}>{#snippet actions()}<Button material="clear" icon="home" label="For You" href="/for-you" />{/snippet}</Hero>{/if}
 {/snippet}
 

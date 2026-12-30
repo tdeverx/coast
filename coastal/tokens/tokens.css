@@ -26,7 +26,7 @@
   --size-control: 44px;                      /* anything you press */
   --size-card: clamp(180px, 20vw, 260px);    /* height of every card, its shape sets the width */
   --size-panel: 360px;                       /* the hub, a dialog, a menu, the search */
-  --size-hero: clamp(500px, 72svh, 700px);    /* as high as Everyday Coast's, never so high that the page under it is out of sight */
+  --size-hero: min(100svh, clamp(500px, 72svh, 700px)); /* as high as Everyday Coast's, never higher than the screen, never so high that the page under it is out of sight */
   --size-line: 2px;                          /* the focus ring, and the rim of a dot */
   --size-thread: 3px;                        /* a line that leads from one thing to the next */
 
@@ -76,7 +76,7 @@
   :root {
     --space-edge: 16px;
     --space-section: 32px;
-    --size-hero: 520px;
+    --size-hero: min(100svh, 520px);
     --text-hero: 800 34px/1 var(--font);
     --text-hero-long: 800 24px/1.12 var(--font);
   }
@@ -84,6 +84,17 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root { --motion: 0s; --motion-shimmer: 0s; }
+}
+
+/* The same colours by day, see `scheme`. No name is new and nothing else changes: what is the ink is still the ink, only dark on a light page. */
+[data-scheme='light'] {
+  --canvas: #f5f6f9;
+  --ink: #12151c;
+  --accent: #3d55c9;
+  --success: #0b7a43;
+  --warning: #8f5c00;
+  --info: #0b66c8;
+  --danger: #c4263a;
 }
 
 /* Worked out from the values above, never chosen. */
@@ -106,3 +117,5 @@
   --width-read: calc(1.5 * var(--size-panel));  /* sentences, as long as is easy to read, and all the words on a hero */
   --width-wide: calc(2 * var(--size-panel));    /* a wide dialog, the open chat, all the controls */
 }
+/* A dark picture shows through white far more than a light one through black, so by day there is more of it: as much as leaves room for the shimmer. */
+:root[data-scheme='light'] { --fill-shade: color-mix(in srgb, var(--canvas) calc(100% - var(--opacity-shimmer)), transparent); }

@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Cell, Cells, Rows, Stack, type NoteContent } from 'coastal';
+  import Again from '../../Again.svelte';
   import { goto } from '$app/navigation';
   import { api } from '#lib/ui/client.js';
   import { displayLabel } from '#lib/ui/labels.js';
@@ -40,7 +41,7 @@
 {:else}
   <Stack>
     <Cells title="Your accounts" state={accounts.failed ? 'wrong' : undefined} message={accounts.failed || (accounts.ready && !accounts.all.length ? 'The server is not connected to anything yet.' : undefined)}>
-      {#each accounts.all as { id, service, login } (login.id)}<Cell icon={service.icon} label={login.name} line={service.for} value={isOn(login) ? 'Connected' : undefined} opens onclick={() => onopen(id)} />
+      {#each accounts.all as { id, service, login } (login.id)}<Cell icon={service.icon} label={login.name} line={service.for} long value={isOn(login) ? 'Connected' : undefined} opens onclick={() => onopen(id)} />
       {:else}{#if !accounts.failed}<Cell icon="link" label={accounts.ready ? 'None yet' : 'Looking'} busy={!accounts.ready} />{/if}{/each}
       {#if accounts.failed}{@render again()}{/if}
       {#if first}<Cell icon="download" label="What came over at first" href="/onboarding?step=imports&view=background" />{/if}
@@ -50,4 +51,4 @@
   </Stack>
 {/if}
 
-{#snippet again()}<Cell icon="retry" label="Try again" busy={accounts.busy} onclick={() => void accounts.read()} />{/snippet}
+{#snippet again()}<Again busy={accounts.busy} onretry={() => void accounts.read()} />{/snippet}

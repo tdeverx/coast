@@ -54,6 +54,8 @@ import type { GlidePlan, GlideStyle } from "./ios/glide";
 import { createDisplayRate } from "./ios/rate";
 import { createRoomWatch, restingRoom, room } from "./ios/room";
 import type { RoomWatch } from "./ios/room";
+import { whenCalm } from "./calm";
+import { RESERVE_AFTER_MS, onlyHeld } from "./reserve";
 import { createPacer } from "./pacer";
 import { cardsHeld, tellStop } from "./cards";
 import { createReturns, glassPossible } from "./returns";
@@ -1213,15 +1215,13 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   /** Coast: the same, for when it could not be fetched. */
   let fetchEngine: (() => void) | null = null;
 
-  let immediateScheduled = false;
+  /** Coast: once the page has settled, see `calm.ts`. */
+  const drawOnceCalm = whenCalm(() => {
+    if (destroyed || error || !dirty || !client || !capture) return;
+    if (client.inFlight() < 2) pacer.drawWithPage();
+  });
   const scheduleImmediateDraw = () => {
-    if (immediateScheduled || destroyed || error) return;
-    immediateScheduled = true;
-    queueMicrotask(() => {
-      immediateScheduled = false;
-      if (destroyed || error || !dirty || !client || !capture) return;
-      if (client.inFlight() < 2) pacer.drawWithPage();
-    });
+    if (!destroyed && !error) drawOnceCalm();
   };
 
   // Content moved by script is painted with the page, unevenly there: the compositor plays it back.
@@ -2027,6 +2027,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     return riding;
   };
   let roomTimer = 0;
+  /** Coast: glass that is only held ready is drawn once the page is still, see `reserve.ts`. */
+  let reserveTimer = 0, keepReady = false;
   /** Scratch for the cull test: the larger of each side's bleed now and as last placed. */
   const cullBleed: [number, number, number, number] = [0, 0, 0, 0];
   const draw = (now: number, dt: number): boolean => {
@@ -2059,6 +2061,15 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     dirty = false;
     // Before the engine has loaded, motion still runs; there is just nothing to draw with yet.
     if (error || destroyed || !client || !capture) return false;
+
+    window.clearTimeout(reserveTimer);
+    if (!keepReady && onlyHeld(surfaces.values())) {
+      // What moved until then is not known one by one any more.
+      measureAll = true;
+      reserveTimer = window.setTimeout(() => { keepReady = true; scene.requestFrame(); }, RESERVE_AFTER_MS);
+      return false;
+    }
+    keepReady = false;
 
     if (restacked.size) {
       if (!ranksDirty) ranksDirty = !ranking || !stillRanked(ranking, ranking.ranks.keys(), restacked);
@@ -2991,7 +3002,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     configure(next) {
       if (next.material !== undefined) material = next.material;
       if ("tintAmount" in next) tintAmount = next.tintAmount;
+      const before = appearance();
       if (next.appearance !== undefined) appearanceOption = next.appearance;
+      const turned = appearance() !== before;
       if (next.telemetry !== undefined) telemetry.setEnabled(next.telemetry);
       if (next.adaptive !== undefined) adaptiveOption = next.adaptive;
       if ("adaptiveTint" in next) adaptiveTint = next.adaptiveTint ?? true;
@@ -3003,6 +3016,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       for (const record of surfaces.values()) {
         record.material = null;
         record.element.setAttribute("data-lg-appearance", lookOf(record));
+        // What it read was the page as it was. Until it reads the new one, labels are the new look's.
+        if (turned && record.options.appearance === null) record.adapt = initialAdapt(appearance());
       }
       groupsDirty = true;
       if (next.backdrop !== backdropOption && "backdrop" in next) {
@@ -3027,6 +3042,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       if (destroyed) return;
       destroyed = true;
       window.clearTimeout(roomTimer);
+      window.clearTimeout(reserveTimer);
       window.clearTimeout(restTimer);
       window.clearTimeout(shownTimer);
       root.removeAttribute("data-lg-back");

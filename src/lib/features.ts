@@ -1,4 +1,4 @@
-import { defaultAdminFeatures, type AdminFeatures } from './auth/rights';
+import { defaultAdminFeatures, serverRights, type AdminFeatures, type ServerFeature, type ServerFeatures } from './auth/rights';
 
 /** Finite product choices. Permissions, privacy, provider readiness and schedules remain separate. */
 export const featureDefinitions = [
@@ -30,11 +30,14 @@ export type Feature = typeof featureDefinitions[number][0];
 /** Features with routes that keep the managed home's library boundary in force. */
 export const homeProfileFeatures = ['screen','playback','cardLayouts','requests'] as const satisfies readonly Feature[];
 /** What the owner of a home gives a managed profile in the new interface, one by one. All of it stays within what the profile may see. */
-export const homeParts = ['later','ratings','lists','trailers','taste','friends','discover'] as const;
+export const homeParts = ['later','ratings','lists','trailers','taste','friends','discover','music','reading'] as const;
 export type HomePart = typeof homeParts[number];
 export type HomeParts = Record<HomePart, boolean>;
-/** Everything but Discover is there until the owner says otherwise. */
-export const homePartsOf = (said?: Partial<HomeParts> | null) => Object.fromEntries(homeParts.map(part => [part, said?.[part] ?? part !== 'discover'])) as HomeParts;
+/** These are off until the owner turns them on. */
+const startsOff: readonly HomePart[] = ['discover','music','reading'];
+/** What each of these switches lets a profile use, as far as the owner has it. The age limit doesn't hold songs, books and comics back. */
+export const homePartFeatures = { music: ['music'], reading: ['book','comic','reader'] } as const satisfies Partial<Record<HomePart, readonly Feature[]>>;
+export const homePartsOf = (said?: Partial<HomeParts> | null) => Object.fromEntries(homeParts.map(part => [part, said?.[part] ?? !startsOff.includes(part)])) as HomeParts;
 export type PersonalFeature = Feature;
 export type FeaturePermissions = Partial<Record<Feature, boolean>>;
 export type FeatureChoices = Partial<Record<PersonalFeature, boolean>>;
@@ -53,6 +56,8 @@ export type FeatureConfiguration = {
   experimentalParties: boolean; experimentalPlanning: boolean;
   experimentalRichToasts?: boolean; experimentalCardTasteScores?: boolean;
   allowPlaybackSharing: boolean; enableRequests: boolean;
+  /** Everyone may have profiles in their home. Each still turns them on. */
+  homeProfiles?: boolean;
 };
 const experimentFields = {
   music: 'experimentalMusic', game: 'experimentalGaming', book: 'experimentalBooks', comic: 'experimentalComics',
@@ -78,12 +83,28 @@ export function featurePreferenceEnabled(key: Feature, choices?: FeatureChoices)
 
 export function featureGranted(config: FeatureConfiguration, key: Feature, permissions?: FeaturePermissions, legacySharing = true) {
   if (permissions?.[key] !== undefined) return permissions[key];
+  if (key === 'homeProfiles') return config.homeProfiles === true;
   if (optInExperiments.has(key)) return false;
   const experiment = experimentFields[key as keyof typeof experimentFields];
   if (experiment) return config[experiment] === true;
   if (key === 'sharing') return config.allowPlaybackSharing && legacySharing;
   if (key === 'requests') return config.enableRequests;
   return featurePolicyEnabled(config.features, key as AdministratorFeature);
+}
+
+/** What the server gives whoever has no other answer of their own or from their group. */
+export const everyoneGets = (config: FeatureConfiguration) => Object.fromEntries(serverRights.map(({ id }) => [id, featureGranted(config, id)])) as ServerFeatures;
+/** The settings that make it so. */
+export function everyoneSettings(changes: Partial<ServerFeatures>) {
+  const patch: Partial<Record<typeof experimentFields[keyof typeof experimentFields] | 'allowPlaybackSharing' | 'enableRequests' | 'homeProfiles', boolean>> & { features?: FeaturePolicy } = {};
+  for (const [key, on] of Object.entries(changes) as [ServerFeature, boolean][]) {
+    if (key === 'screen') patch.features = { screen: on };
+    else if (key === 'sharing') patch.allowPlaybackSharing = on;
+    else if (key === 'requests') patch.enableRequests = on;
+    else if (key === 'homeProfiles') patch.homeProfiles = on;
+    else patch[experimentFields[key]] = on;
+  }
+  return patch;
 }
 
 export type FeatureDecision = { enabled: boolean; reason: 'administrator' | 'experiment' | 'personal' | 'social' | 'playback' | 'personalisation' | null };

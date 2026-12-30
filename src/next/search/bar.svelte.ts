@@ -3,7 +3,7 @@ import { getContext, setContext, tick } from 'svelte';
 import { goto } from '$app/navigation';
 import { worldSays } from '#lib/worlds/model.js';
 import { page } from '$app/state';
-import type { Turned } from 'coastal';
+import { lasts, type Turned } from 'coastal';
 import { api, change } from '#lib/ui/client.js';
 import { setRelationship } from '#lib/ui/relationships.js';
 import type { RequestDestination } from '#lib/media/requests.js';
@@ -36,7 +36,7 @@ import { about, arrange, iconOf, inside, partOf, peopleOf, linesOf, lookOf, matc
 /** What `worlds` on Coast's server answers for each, with one title of it for a picture. */
 export type WorldTile = { id: string; name: string; titles: number; have: number; seen: number; item: MediaView | null };
 /** What became of asking for a title. With its `id` it can be taken back. */
-type Ask = { state: 'busy' | 'asked' | 'closed' | 'failed'; id?: string };
+type Ask = { state: 'busy' | 'asked' | 'closed' | 'failed'; id?: string; /** It went to Later along with this, so it leaves again with it. */ kept?: boolean };
 const asks = { none: ['Request', 'plus'], busy: ['Asking', 'clock'], asked: ['Requested', 'check'], closed: ['Can’t be requested', 'close'], failed: ['Didn’t go through, try again', 'retry'] } as const;
 
 /** Which of its options it is set to. */
@@ -141,7 +141,7 @@ export class Bar {
     planning: page.data.experiments?.planning, limited: page.data.user?.access?.libraryOnly, parts: page.data.homeParts,
   }));
   /** A profile only has Discover when its home says so. */
-  readonly #discovers = $derived(!page.data.user?.access?.libraryOnly || !!page.data.homeParts?.discover);
+  readonly #discovers = $derived(!page.data.user?.access?.libraryOnly || !!page.data.homeParts?.discover && 'screen');
   /** The one this page is, if it is one. */
   readonly here = $derived(placeAt(page.url, this.places));
   /** The ways to see Home or the part of the library this page is about. */
@@ -206,7 +206,7 @@ export class Bar {
   say(text: string) {
     this.said = text;
     clearTimeout(this.#quiet);
-    this.#quiet = setTimeout(() => (this.said = ''), 2400);
+    this.#quiet = setTimeout(() => (this.said = ''), lasts.brief * 1000);
   }
 
   /** Where you came from, the last one at the end. */
@@ -360,7 +360,7 @@ export class Bar {
     const control: Control | undefined = !mine || mine.off(setting) || setting.ask ? undefined : setting.kind === 'switch' ? { type: 'switch', on: now as boolean, set }
       : setting.kind === 'slider' && !setting.max ? { type: 'slider', value: now as number, set }
       : setting.kind === 'choice' && setting.options.length <= 3 ? { type: 'choice', value: now as string, options: setting.options, set } : undefined;
-    return [{ id: `set-${path[0]}-${id}`, name, icon, also: `${also} ${setting.in}`, note: setting.near && control ? undefined : setting.in, control, kind: 'setting', fit: 'line', stay: !!control, run: control ? undefined : () => sets.leads(path) }];
+    return [{ id: `set-${path[0]}-${id}`, name, icon, also: `${also} ${setting.in}`, note: setting.near && control ? undefined : path[0] === 'server' ? `Backstage, ${setting.in}` : setting.in, control, kind: 'setting', fit: 'line', stay: !!control, run: control ? undefined : () => sets.leads(path) }];
   };
   /** The tabs the settings stand in, your status, and every setting whoever looks gets to. */
   settings = (): Item[] => {
@@ -388,23 +388,31 @@ export class Bar {
     try { await setRelationship(title.id, 'watchlist', !was, change); this.say(was ? 'No longer kept' : 'Kept for later'); }
     catch { this.#later[title.id] = was; this.say('That wasn’t saved'); }
   }
-  mayAsk = (title: Title) => title.asks && !!page.data.capabilities?.requests;
+  mayAsk = (title: Title) => title.asks && !!page.data.capabilities?.requests && page.data.asks !== false;
   async #way(title: Title) {
     const { destinations } = await api<{ destinations: RequestDestination[] }>(`requests/options?mediaId=${title.id}`, undefined, 'GET');
     return wayOf(destinations);
   }
-  /** Asks for a film, or for one season. Pressed again it takes that back. */
+  /** Asks for a film, or for one season, and keeps it for later like everywhere else. Pressed again it takes that back. */
   async request(title: Title, season?: number) {
     const key = season === undefined ? title.id : `${title.id} ${season}`, now = this.#asked[key];
     if (now?.state === 'busy' || now?.state === 'asked' && !now.id) return;
     this.#asked[key] = { state: 'busy' };
     try {
-      if (now?.state === 'asked') { await change(`requests/${now.id}`, { action: 'cancel' }); delete this.#asked[key]; return this.say('Request taken back'); }
+      if (now?.state === 'asked') { await change(`requests/${now.id}`, { action: 'cancel' }); delete this.#asked[key]; if (now.kept && this.kept(title)) await this.#leave(title); return this.say('Request taken back'); }
       const known = this.#ways[title.id], way = season !== undefined && typeof known === 'object' ? known : await this.#way(title);
       if (typeof way === 'string') { this.#asked[key] = { state: way }; return this.say(asks[way][0]); }
-      const { id } = await change<{ id: string }>('requests', { mediaId: title.id, instanceId: way.instanceId, is4k: way.is4k, seasons: season === undefined ? [] : [season], watchlist: false });
-      this.#asked[key] = { state: 'asked', id }; this.say('Requested');
+      const { id } = await change<{ id: string }>('requests', { mediaId: title.id, instanceId: way.instanceId, is4k: way.is4k, seasons: season === undefined ? [] : [season] }), kept = !this.#limited && !this.kept(title);
+      if (kept) this.#later[title.id] = true;
+      this.#asked[key] = { state: 'asked', id, kept }; this.say('Requested');
     } catch { this.#asked[key] = now?.state === 'asked' ? now : { state: 'failed' }; this.say('That didn’t go through'); }
+  }
+  /** Out of Later again, unless another season that was asked for here still wants it. */
+  async #leave(title: Title) {
+    const other = Object.keys(this.#asked).find((key) => key.startsWith(`${title.id} `) && this.#asked[key]?.state === 'asked');
+    if (other) { this.#asked[other] = { ...this.#asked[other]!, kept: true }; return; }
+    this.#later[title.id] = false;
+    try { await setRelationship(title.id, 'watchlist', false, change); } catch { this.#later[title.id] = true; }
   }
   #seasons = async (title: Title) => {
     const { [title.id]: _, ...rest } = this.#ways;

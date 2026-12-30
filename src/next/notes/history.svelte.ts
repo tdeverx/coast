@@ -1,6 +1,6 @@
 // Everything Coast told you, as its server has it, and what it told whoever runs it, which is kept apart. The pill and Activity read the same list, so an answer in one is an answer in both.
 import { untrack } from 'svelte';
-import { lasts, type Moment, type NoteContent } from 'coastal';
+import { lasts, waits, type Moment, type NoteContent } from 'coastal';
 import { api, ApiError, message, refreshAfterChange } from '#lib/ui/client.js';
 import type { NotificationEntry, NotificationResult } from '#lib/notifications/model.js';
 import type { FriendEntry } from '#lib/social/model.js';
@@ -297,7 +297,7 @@ export class History {
       }
       // Busy while a movie plays is Busy.
       this.#holding = this.#holding === 'busy' ? 'busy' : why;
-    } else if (this.#holding) this.#letting = setTimeout(() => { const was = this.#holding!, held = this.#held; this.#holding = undefined; this.#held = []; this.#let(held, was); this.#hush(this.#unsaid); this.#unsaid = []; this.#once(); }, 1000);
+    } else if (this.#holding) this.#letting = setTimeout(() => { const was = this.#holding!, held = this.#held; this.#holding = undefined; this.#held = []; this.#let(held, was); this.#hush(this.#unsaid); this.#unsaid = []; this.#once(); }, waits.settles);
   }
   #passes(id: string) {
     const one = this.#shown.find((shown) => shown.id === id);

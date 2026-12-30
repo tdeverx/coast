@@ -9,12 +9,15 @@
   import Lines from '../Lines.svelte';
   import type { Asks, Service } from '../services';
   import { ServiceSets, type Connections } from './connections.svelte';
+  import Subtitles from './Subtitles.svelte';
   import { blank, checks, warns, type Changes, type Draft, type Instance, type Written } from './instance';
-  let { service, one, connections, onopen, onback }: {
+  let { service, one, connections, still, onopen, onback }: {
     service: Service;
     /** The one that is connected. Without it, this connects one. */
     one?: Instance;
     connections: Connections;
+    /** Only to look at. */
+    still: boolean;
     /** To one that was just connected. */
     onopen: (id: string) => void;
     onback: () => void;
@@ -59,17 +62,18 @@
 
 {#if one}
   <Stack>
-    <Cells title="Connection">
+    <Cells title="Connection" message="Another address is another connection.">
       <Cell icon={!one.configured ? 'warning' : one.enabled ? 'checkCircle' : 'pause'} tone={!one.configured ? 'warning' : one.enabled ? 'success' : undefined} label={!one.configured ? 'Needs its key' : one.enabled ? 'Connected' : 'Paused'} />
-      <Cell icon="lowercase" label="Name"><Field length={100} value={one.name} ondone={(name) => { if (name.trim() && name !== one.name) keep('The name', { name }); }} /></Cell>
+      <Cell icon="uppercase" label="Name"><Field length={100} value={one.name} ondone={(name) => { if (name.trim() && name !== one.name) keep('The name', { name }); }} /></Cell>
       {#each places as { id, label, icon, optional, hint } (id)}
-        {#if id === 'address'}<Cell {icon} {label} line="Another address is another connection"><Field readonly value={one.baseUrl} /></Cell>
+        {#if id === 'address'}<Cell {icon} {label}><Field readonly value={one.baseUrl} /></Cell>
         {:else}<Cell {icon} {label}><Field kind="url" placeholder={hint ?? (optional && 'Optional')} autocomplete="off" value={one.lanUrl ?? ''} ondone={(lanUrl) => { if (lanUrl !== (one.lanUrl ?? '')) keep('The address at home', { lanUrl }); }} /></Cell>{/if}
       {/each}
       {#if checks(one.provider)}<Cell icon="refresh" label="Check it now" tone={said ? 'success' : silent ? 'danger' : undefined} line={silent || undefined} long value={said} busy={busy === 'check'} disabled={!!busy} onclick={check} />{/if}
       <Cell icon={one.enabled ? 'pause' : 'play'} label={one.enabled ? 'Pause' : 'Go on'} busy={busy === 'pause'} disabled={!!busy} onclick={() => pause(one)} />
       <Cell icon="close" label="Disconnect" danger busy={busy === 'leave'} disabled={!!busy} onclick={() => disconnect(one)} />
     </Cells>
+    {#if one.provider === 'jellyfin'}<Subtitles id={one.id} {still} />{/if}
   </Stack>
   <Stack>
     {#each service.groups as { id } (id)}<Lines of={id} settings={sets} />{/each}
@@ -85,7 +89,7 @@
 {:else}
   <Stack onsend={connect}>
     <Cells title="Connect" disabled={busy === 'connect'} message={wrong || undefined} state={wrong ? 'wrong' : undefined}>
-      <Cell icon="lowercase" label="Name"><Field required length={100} bind:value={() => draft.name, (name) => { draft = { ...draft, name }; }} /></Cell>
+      <Cell icon="uppercase" label="Name"><Field required length={100} bind:value={() => draft.name, (name) => { draft = { ...draft, name }; }} /></Cell>
       {#each service.asks as ask (ask.id)}{#if ask.kind === 'url'}
         <Cell icon={ask.icon} label={ask.label}><Field kind="url" required={!ask.optional} placeholder={ask.hint ?? (ask.optional && 'Optional')} autocomplete="off" bind:value={() => (ask.id === 'home' ? draft.lanUrl : draft.baseUrl) ?? '', (value) => { draft = { ...draft, [ask.id === 'home' ? 'lanUrl' : 'baseUrl']: value }; }} /></Cell>
       {:else}{@render asks(ask)}{/if}{/each}

@@ -3,7 +3,7 @@ import type { ComponentProps } from 'svelte';
 import type { Cell, Field } from 'coastal';
 import { ticketCode } from '#lib/auth/invites.js';
 
-export type StepId = 'how' | 'door' | 'address' | 'password' | 'code' | 'second' | 'recovery' | 'link' | 'invite' | 'you' | 'safe' | 'choose' | 'picture' | 'pack' | 'titles' | 'library' | 'email' | 'ready' | 'claim' | 'claimed' | 'bringing' | 'waits';
+export type StepId = 'how' | 'door' | 'address' | 'password' | 'code' | 'second' | 'recovery' | 'link' | 'invite' | 'you' | 'safe' | 'choose' | 'picture' | 'pack' | 'titles' | 'library' | 'email' | 'ready' | 'claim' | 'claimed' | 'bringing' | 'waits' | 'scan';
 export type Key = 'username' | 'to' | 'password' | 'again' | 'recovery' | 'invite' | 'nickname' | 'tmdb' | 'address' | 'jellykey' | 'theirs' | 'theirpass' | 'host' | 'from' | 'hostname' | 'hostpass' | 'pin';
 export type Entry = { key: Key; label: string; icon: ComponentProps<typeof Cell>['icon'] } & Pick<ComponentProps<typeof Field>, 'kind' | 'autocomplete' | 'placeholder' | 'length'> & { /** It may stay empty, and says so for as long as it is. */ optional?: true };
 
@@ -21,7 +21,7 @@ export const entries: Partial<Record<StepId, Entry[]>> = {
   you: [username, { key: 'nickname', label: 'Nickname', icon: 'smile', optional: true, autocomplete: 'nickname', length: 60 }],
   choose: fresh,
   titles: [{ key: 'tmdb', label: 'API key', icon: 'key', kind: 'password', autocomplete: 'off' }],
-  email: [{ key: 'host', label: 'Mail server', icon: 'server', autocomplete: 'off', placeholder: 'smtp.example.com' }, { key: 'from', label: 'Sends from', icon: 'mail', kind: 'email', autocomplete: 'off' },
+  email: [{ key: 'host', label: 'Mail server', icon: 'mail', autocomplete: 'off', placeholder: 'smtp.example.com' }, { key: 'from', label: 'Sends from', icon: 'mail', kind: 'email', autocomplete: 'off' },
     { key: 'hostname', label: 'Username', icon: 'atSign', optional: true, autocomplete: 'off' }, { key: 'hostpass', label: 'Password', icon: 'key', kind: 'password', optional: true, autocomplete: 'off' }],
 };
 /** A new server asks for all of it at once. */

@@ -786,6 +786,10 @@ run('queued Jellyfin reads check current lease and server policy together on eve
       });
       expect(cost).toBe(1);
       expect(captured[0].approved).toBe(true);
+      // A new server has no row for its settings until one is changed. Its owner's library has to come in all the same.
+      const [saved]=await getSql()`delete from system_settings where key='coast' returning value`;
+      expect(await captured[0].beforeDispatch!()).toBe('job-policy-checked');
+      await getSql()`insert into system_settings(key,value) values('coast',${saved.value}::jsonb)`;
       await getSql()`update system_settings set value=jsonb_set(value,'{serverAllowlist}','["other.invalid"]'::jsonb) where key='coast'`;
       await expect(captured[1].beforeDispatch!()).rejects.toThrow('allowlist');
       await getSql()`update system_settings set value=value-'serverAllowlist' where key='coast'`;

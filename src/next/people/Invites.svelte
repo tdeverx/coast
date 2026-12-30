@@ -7,7 +7,7 @@
   import type { Joining } from './joined.svelte';
   let { joining, onopen, oninvite }: { joining: Joining; onopen: (id: string) => void; oninvite: () => void } = $props();
   const { found, which } = $derived(joining), groups = $derived(joining.groups.data ?? []), came = $derived(joining.came.data && funnel(joining.came.data.funnel));
-  $effect(() => untrack(() => { void joining.found.load(); void joining.came.load(); void joining.groups.load(); }));
+  $effect(() => untrack(() => { void joining.found.load(); void joining.came.load(); void joining.groups.load(); return joining.found.watch(() => void joining.came.load()); }));
   const narrowed = $derived(!!which.by || !!which.group || which.soon);
 </script>
 

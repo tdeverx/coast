@@ -1,0 +1,492 @@
+{
+  "epoch": "v0-12-pieces-2026-12-30",
+  "baseline": "578afd82ca2e2a1d89750b730f78a7267c40734a",
+  "blanketAcceptance": false,
+  "review": [
+    "The kit's part of 0.12: waits come from the kit's tokens and kit:check refuses loose ones in the app, one look for what didn't load or isn't here, one icon per action, and the first button on a phone keeps room for its word. No change to access, data or what is sent.",
+    "Speed: movements stop once nobody can see the rest, cards off the screen don't dim along, bars of choices rest while the page scrolls, recommendation rows work out each match once, and short searches look at less. The answers stay the same.",
+    "One set of cells for the lists in every card's menu, one way for a page to know friends, the top picture's own buttons go away under an open sidebar, and kit:check covers every new page.",
+    "The way through Coast: a new server's library comes in, a request can be answered without an own Seerr account, home profiles can be switched on in new Coast, and titles have a picture for people without them on Jellyfin.",
+    "A home profile may read the log level and report its own browser's errors. The log download refuses library-only accounts itself.",
+    "The waiting requests no longer wait long for a Seerr that doesn't answer. Requests on hold, What may be connected and Still watching stand where they belong, and Requests is no longer in someone's own settings a second time.",
+    "Settings are grouped by what they are about, kinds of media stand in one order with one icon each, and faces, forms and the page behind the sidebar on a phone are easier to read.",
+    "The library's full scan and the backup's time zone can be set in Automations, and both places that ask for a time zone share one picker.",
+    "Automations notice when someone stops watching, and Keep it for later asks again after its days.",
+    "What is requested from search goes to Later like everywhere else, and a new key for an app can be copied.",
+    "An automation can share the bandwidth among everyone who watches, and stop a stream.",
+    "The six dead ends and the small ones of the walk through Coast lead somewhere: tracking without requests, an empty For You, a new server, invites without Jellyfin, what everyone gets, and who can't play in a party.",
+    "Automations can slow Coast's own tasks down, or stop them while people watch.",
+    "Coast can be installed as an app, and says so when it can't be reached.",
+    "Automations can start from, check and wait for what Coast already knows.",
+    "A device can say what is new while Coast is closed, once someone switches it on there.",
+    "Backstage gets Jobs, Titles without a match, What members miss and a Speed test, subtitles that never load and who watches a shared link can be ended there, members can ask for a higher quality, and a job held back by an automation says so.",
+    "A new device can be signed in with one that is signed in already, by a code to scan or type that lasts three minutes and works once, and signing in never leads to another site.",
+    "Unwatched titles tells admins which titles can go, and Coast removes nothing itself.",
+    "The owner of a home can give a managed profile Music and Reading, off at first and only of what both have, migration 0166.",
+    "New Coast fits a phone: clear of its camera and foot bar, the top of a page fits one on its side, long words wrap, and a finger that opened a menu presses nothing in it.",
+    "One roadmap: the order and versions up to 1.0 as they stand, in the README and the documentation.",
+    "Glass is drawn once a page has settled, and blurred pictures for it are made without waiting for the graphics card.",
+    "An installed Coast on an iPhone keeps Classic's header out from under the clock.",
+    "Coast has two themes, Plain and Glass, each dark and light, and starts with Plain.",
+    "One speed step that didn't make anything faster is out again.",
+    "What a home profile plays goes on after the page is loaded again.",
+    "Joined from anywhere, a party's invite is answered; and over a film the pill opens the hub while in a party.",
+    "Blurs say ahead that they go on, and glass held ready is drawn once the page is still.",
+    "The chat makes way for the next episode's button while the hub is open.",
+    "Cancelling jobs of a kind takes only those that were asked about."
+  ],
+  "files": {
+    ".github/workflows/verify-and-publish-preview.yml": {
+      "previous": "15f77f9fcce06f4668d813d68bf588346723f0700b1b7364b5246fbc52384199",
+      "current": "4bd0cdc12fbbe7898b5df7730dcee986443d1723ffef23a1a3624d8489f0517d"
+    },
+    "README.md": {
+      "previous": "621b19a099cf27fcc05a9c74143266ac6e6817c652ff59c6cdebfbc351ca7912",
+      "current": "a7fc4e7c2203c08d87b0b6be41348dbfbe3517d5ea09367517092054c323c900"
+    },
+    "docs/README.md": {
+      "previous": "6b47b2941c6e594e64c8e872be777bcbf6bc7b029b29152649ba63db3785a6ad",
+      "current": "bee69ab2d61a826455068ca4cf392bd789fcba1dda512b5d37835433d6529abb"
+    },
+    "docs/behaviour.md": {
+      "previous": "5d5be17497bc285072ed67877d4661b702a988e061eccd59d6d886e50735690c",
+      "current": "75e53f33ae34a209a71b4a06bdfdfcd52d02b7fcf19fb1773d049f10dfb55243"
+    },
+    "docs/deployment.md": {
+      "previous": "af95cbdcd64f825800dccad089a18701d4095fbfa0ac39f3f8d534d744fdf75c",
+      "current": "dc1cddd939ba43e32be1e1f25def2c581737b4e3d228f13d3ef3d81dc1d2a299"
+    },
+    "docs/experimental-features.md": {
+      "previous": "7b359c4290124ac4e58f8064bb189b0b189908b2a97453d02d3957a61f88a6a6",
+      "current": "4b44539be85e605b24768fb7db5e3f3af43a0806196c954c4832ecb0b34d381b"
+    },
+    "docs/job-scheduling.md": {
+      "previous": "6b8df5189952540487960e9f8ea7daa4edd929633d85a905deb0bda275c4a1fc",
+      "current": "7f876bf4d1f4c6437ad3ebd5624b08d5bfab3909a0d9468db6a339d0ad469ff4"
+    },
+    "docs/providers.md": {
+      "previous": "f677729dec401a1dfd6b598158a5ac398fb0cbf464331feeaaf3706dbbf6e872",
+      "current": "a613e1fd6efc77bb3c70757ec7151918eda373a76487be0ee9256ca4b443dd12"
+    },
+    "docs/roadmap.md": {
+      "previous": "a757b5d99428fa2c8ace4b79eea0ef04afcc550e616ca022b61b6314a2f5b199",
+      "current": "79f1f5c35525c143b0bcb6cb51b8bb3468b58f13bbd84c759fb85cc8e2ae895e"
+    },
+    "docs/social.md": {
+      "previous": "eeb71a998dc86ce56c6a47fcd9cd9a445afbc59c5ec09050b9a34af1207eedaf",
+      "current": "fbac43ca2019e81c1b5a4207733b6bbb92d45e9dfae832bd45a7b6b83727195c"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "f8c6148a0fa52533916b4c9d0e4827150bfaaf9bcc27f600b7a561cb460ff2f4",
+      "current": "3b84cd74c9a232d68a50e14c3cc9769f52bdf25171be810a68b68c5ee47cda17"
+    },
+    "package.json": {
+      "previous": "eca8a4e4bd12ab430ad668d130a9c31319d34f550d5236f09c9c8ec261dfb88b",
+      "current": "62033da9734077b207f1eea312c93aeac1b012b62440c6e248fa0e16d8bd31d3"
+    },
+    "scripts/ui-inventory.ts": {
+      "previous": "4025d9719e59244f74544b90c55ec61d921a846f9c35da22a0cb8a323ba63b7e",
+      "current": "da642c34076d0b20b6a2e69b3acd2707147f7b6bc0db6af5bf3caf4829b60c26"
+    },
+    "src/hooks.server.ts": {
+      "previous": "cfac188bf165d42e3e159c3f85b1802d6a7cb3d55c9e7d90f8170241f2e48fa9",
+      "current": "986844ca1f10de0bf2604ad82386a9431a284ab947a77765765ee6d20b323d86"
+    },
+    "src/lib/application/feature-transition.server.ts": {
+      "previous": "b98c5b01a74e63662d412c2ba32d5278d54fe59000771febcab9a4d9c50fe8c8",
+      "current": "239ec7c3d02944c0b8c44d9d74c8c8ff0195536f88bfb725bdf83bb3c1454cc7"
+    },
+    "src/lib/auth/rights.ts": {
+      "previous": "c6aeba58fc0eb7f50872e210840960a60ab0fa8bf21708c8719869ce73593cae",
+      "current": "690e11bebd9135ca817482030adde655704e781b51ca05510c604cedd5ce9a71"
+    },
+    "src/lib/automations/blocks.ts": {
+      "previous": "a9e1e8645a2485fe8d2525a8d3f221425ac02a4a16d73a60ca207f92fbf72adb",
+      "current": "edefc774a52fa6926a4cf08bdfa53e408d1584377b8e06b72a9d10b7bbbf22cf"
+    },
+    "src/lib/automations/hooked.ts": {
+      "previous": "54272fc42217b3fb5ad37b0f2b324ada24b2f6110819c349facdc0a05c32361a",
+      "current": "ef4a1ca87207fa90f7d8fe563736a15e617f2392776f2aea28cedf7b492be233"
+    },
+    "src/lib/automations/ready.ts": {
+      "previous": "ced6e5f6b1694a90ef3fe89949ab9bb13eb939b97803ecb4680b2da913d005ae",
+      "current": "208520954022facc3042db60a357866a0416bb7dc519d73c8387fb29f99ad284"
+    },
+    "src/lib/collection/query.server.ts": {
+      "previous": "a00630f459d9a002726fd3892422aa2a52c1ef06169ef8a1aa1cc37099d72c35",
+      "current": "671427162819c3d8b5adfe0b82d866042039d3f9900a325b082c8163a3463245"
+    },
+    "src/lib/features.ts": {
+      "previous": "f3ae44a1eba62c7b319f41a7ce58961f3461e5520f5ac794fdbd2b5ad0d04150",
+      "current": "23f9170a0d5b2b56b39b14890262db0e9fe45bc781bddc0ba457a6acf8339d7e"
+    },
+    "src/lib/music/pages.server.ts": {
+      "previous": "c877db67f178eda6bbf5289371ff3b0980d45903d73f7d59e69f06af52d6e175",
+      "current": "a39a13213b4ff9cbeb509e4c2dca7dc61e68de362e4ffaf80c0b450cc5e5629a"
+    },
+    "src/lib/music/queue.server.ts": {
+      "previous": "f0d0eb0bb666869b778f311ee2ae032013a21a6551c668c446eb9abe50f53b37",
+      "current": "e521ac1f90e4939b8a9f2fde50eb6541ac04a15ee7230815d1d9c29493f9a8cd"
+    },
+    "src/lib/music/service.server.ts": {
+      "previous": "472183ce9c16ed79be59707b422ca73ef4ab91d9b4c0e169216a5fe971ac775c",
+      "current": "eef461f08a8aea81d7a0f8006cfc866597bd004f4456b9ff3fd25a7d06c1daf2"
+    },
+    "src/lib/playback/engine.svelte.ts": {
+      "previous": "6f17b1a08f408ef0db027e289692901d7fda0f5d3ccce14f0187d1ac870a1f05",
+      "current": "88f71ca6729aab9028f73d80aca2d7d0d2f5126d9b9bc910591ea044bbb3a081"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "c5cdc2eaa78b228a4bc3de91ac9e3635fded9a57275e961905e124737866deb8",
+      "current": "087dd9aca1d08d7a6a3f4a432d6cba7e5f1dc6486f60cec3e68547acadd5c908"
+    },
+    "src/lib/providers/instances.server.ts": {
+      "previous": "7e0b9d08e2a82852a192f9d391096a84515d7b0e3970c1452bfc9b1ada4de770",
+      "current": "52b6f4cfc1b46a8ceec1a3c17d1d777f8eda57c49bacc7255d9caf20668a488a"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "be90f2ce8bd8ed2b78b08e806d9d75b51d109a55fdc3ef942c95d49ab1447445",
+      "current": "c6db37ff16f2245c87df150cf407461071875a40172ce0fbd6192e77bae4f04d"
+    },
+    "src/lib/providers/seerr/connection.server.ts": {
+      "previous": "c500ddb3a5d9aadf5d6f3817f81b5706e3f197027f09e1d243051a21c4e72906",
+      "current": "569d16337badf898dd3ddbbf1de59e5ec893005ce6e162d2e6e25f3f17dcb5a7"
+    },
+    "src/lib/providers/seerr/requests.server.ts": {
+      "previous": "052df791f461c5a5fc0b93f3089f15373ba23a451105963286c142cedb55c5bc",
+      "current": "1bc2b4990b237f781afa53b9cab938599a4616ce1cbaf36d9ce6f8ebf4fcb412"
+    },
+    "src/lib/providers/task-control.ts": {
+      "previous": "52a3877e76a84a1729980ef0c7dc5f8c62eba0dc78ac65d1c38b8dd48c89534a",
+      "current": "1568e11bf08cafdfd42f963e10fa6dd2747fef0b41c84a14716f35147dd2b968"
+    },
+    "src/lib/reading/query.server.ts": {
+      "previous": "366637b36f2857d4b477460b771785b1762b7036ea23c35a970ddfeb9447b925",
+      "current": "c8eca9e6c65de522ea512954d0e45ed0c597091932461ac2d27b51860f758bbe"
+    },
+    "src/lib/reading/sessions.server.ts": {
+      "previous": "140d55438379ffd22c1109c5d9488ad4adee219b20994890631382e3ef11d925",
+      "current": "25b9e1e730cfdca4a9ecfec545d9963c94eefe936dce958b72aa914a38585e61"
+    },
+    "src/lib/recommendations/generic.server.ts": {
+      "previous": "a094e1ad797df2a83ffc369a7db23b6177ddbf5b6d80671f5a7aa1fc9b2c8f31",
+      "current": "96c74e2b6259e32b6b9e0e21a1b420e3bd869a3f289aca0d4debc8148f1f7992"
+    },
+    "src/lib/recommendations/query.server.ts": {
+      "previous": "5edaf950b7872190e078042b57e777774fd1fe9a54dd4715ab71acd61db52439",
+      "current": "bc71b92e39190c29eb44b00c4896199a72039acdbdbd138dafd375baba62961f"
+    },
+    "src/lib/server/api/admin.server.ts": {
+      "previous": "b30c9438bd2b55e7a34a6fdc4b9914ef7556158088ec3c76d08b5c07fbc563a8",
+      "current": "f7a1da5b4b8718cd6da2f3f3589ad1a27d3813dd627972dbfc51dba1785e45ef"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "2a4aacfec0f5f394fadf18271a86e685e6bd1fb1879834c49b2e906cc457ee90",
+      "current": "2259c78cb25257e3a660f445ea6b3327df787df8d2c24cf79850086edbcb97ad"
+    },
+    "src/lib/server/api/notifications.server.ts": {
+      "previous": "d72e14ca29861b23fdd92574db4aaabf5acebe7a4fab460cf2604b7618f389a3",
+      "current": "a14db30810b465af6fd53b99b524536a733fa6d6bcf13ea0c26a7a249eff045c"
+    },
+    "src/lib/server/api/playback.server.ts": {
+      "previous": "49698c205eca442b61b2cb17b8c0a30b0bde7e1d2bb57bdb08ddad8ec92fa0b2",
+      "current": "a7e1d974cc233f338e5ad1dae9fe2700cb2a0a10b9eef58f75803495e44de215"
+    },
+    "src/lib/server/api/queue.server.ts": {
+      "previous": "460da8f835b0d6e5d160c383ffaa7f549335c1c5303cd29756a1ff26ddb89341",
+      "current": "2679ad70b2a8d08920e507227ce37711855dcfe79a435a940eba8d9c0a29afdb"
+    },
+    "src/lib/server/api/settings.server.ts": {
+      "previous": "0fecb5462990cd2fed8db4aae4ec9171360db3bf076a29cce0581b2c8b3ddfe6",
+      "current": "629a178d00a4542ce2c0dd186114dc7154f24073b2653f7963ed6e72642180a9"
+    },
+    "src/lib/server/auth/home-profiles.server.ts": {
+      "previous": "fe1e55e960fffcf8ebda7c47c49c9224771cd857871ae9d764980a1ac3ef0a9b",
+      "current": "f07af5d4fba2da5d7d7ba952197fcb0636756f18106ca33b4f99849bad09f703"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "b1a653cfe8829406bafeb767d100a81d930551f2cae87a1cdba20228d93c76c0",
+      "current": "317d3b4452bfad7055c6dbab2fe73c405a71fe2a6d23abc323bb9a9271574eb0"
+    },
+    "src/lib/server/auth/managed-library.server.ts": {
+      "previous": "a94be65adfbe85fa2eab1624895acde9c92bd1a5edc5ca9abb1a0649a736d57b",
+      "current": "250777552ab0c1711bd193365c8d8a93ca2f878910b1612297a8bae298544634"
+    },
+    "src/lib/server/auth/onboarding.ts": {
+      "previous": "cce39677639c24f9886beac0a48328405bd43e6777cc7baf0f14a6102450e2ff",
+      "current": "1c5e330e6f814d407ad9841b445d0e7cbb4cf2e4c25bd4feb960f5ef1a65f94d"
+    },
+    "src/lib/server/auth/people.server.ts": {
+      "previous": "6b0bdf0ee39135c68713c60042ae564d9b140b4e9ce7cf2c0da3d864972774a2",
+      "current": "dc6c89cc14ef1a40dbfca654921e6ca534290daab5a324ad8d3fe0015c81409d"
+    },
+    "src/lib/server/automations/engine.server.ts": {
+      "previous": "40effb3c313d75d241c86344cb9c40d68d35f844a468777925c4b2a0af33dde6",
+      "current": "e53d40e08c42ac33383ddd6132f80f805a333ff3460f36969c598984cc559839"
+    },
+    "src/lib/server/automations/store.server.ts": {
+      "previous": "22c6144438669b15ef7da4a18c71b5e31887157b020c3b9916d6f7a942819d29",
+      "current": "9923337d4920f20065e04e37739c036e9bf19913debf31c871da9cc2a649e8f2"
+    },
+    "src/lib/server/automations/tasks.server.ts": {
+      "previous": "fea7b9c67a83382b9a44a91921665e830f4fa17eb650a8e64859f493480447a0",
+      "current": "28c1de51d4ce29e7b969ba38fb9ff5e11da57b5c75c5652162c8cdb4c464c2a1"
+    },
+    "src/lib/server/config.ts": {
+      "previous": "6286ed46e677d4a1a613997fddae99bd8d538e6b20891c6a1ba563cafb0598a3",
+      "current": "32073e58372b6164d1bcf1fdc87ed74930b23c9ef31976e582dfe551495d7dcf"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "e794cf313f8cc94af5304356d583feefe8128193f3a32df098bef97d26330759",
+      "current": "d89a92dbe18c010081c19d79225d36aaa7ccec513c6dd5fe4c1872ae106911df"
+    },
+    "src/lib/server/features.ts": {
+      "previous": "01f706d4fc6310f51acd67b608d07d4ba9037d82b30acabed9edcb54c1da4e2b",
+      "current": "2979d5e616da49d5e9a24913570695ce918cae7c6e74abbf44c9cf8559921c3e"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "8112dab1b64d90d02f5f555df7b1d8742b84167444879b6b711d7d2306606d57",
+      "current": "a429a4a44d84a1cf33155d2c139f4d59f79f976f926ae621ffa2772cc53ac864"
+    },
+    "src/lib/server/queries/library-containers.ts": {
+      "previous": "efdaf78a83c5a0395ffafdfaab4c0c27f16d4d56b7915ac12b164d7b44a697a4",
+      "current": "6baf3ad929eed0b49bc4a539e3f558bb3877be6ffff919b465a5270961f90b77"
+    },
+    "src/lib/server/queries/media-actions.ts": {
+      "previous": "89a4a08998f20af43543a62fa6536e1b60f7a84cc1bcc045d67df0b7210abb99",
+      "current": "55c815f4ffb89f4ca19fb244a94dcfbba1e1a5b81dec2e12d1f506937dd20001"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "0ecc26b60db456e7342ab9b3f01d3a9068920493b548b2bfb616ef47b9a28f53",
+      "current": "70db5cf48e09a5b7b24d8f56007c1d3bc64bed96196579796febb3b242753fce"
+    },
+    "src/lib/server/queries/search-content.ts": {
+      "previous": "64f84093e9386c6ea2792e99c1aaa6f3d5f8398601529c0949bb4a03d40fdbaf",
+      "current": "b83bfdf62d8e9502cec55bcabc485a14281ad362a65bda4dad23e479f239d998"
+    },
+    "src/lib/server/queries/work-shelves.server.ts": {
+      "previous": "0eb881f7bd86d00c33dfa8c7dcb254ad8f6dc9d26525923aaab988582d231dc4",
+      "current": "e7f438c2a2c0fe26396bc2c300525a86067b6f9bfcb04ce8f2b71fab586da71a"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "06886065ad7c9bd2151c1869700c5ac61503450241dc7bf48f1d553b6fa3a7b0",
+      "current": "09c322a036c6d9acc34fa34618c2849e170d3617153fcbf9712e91a5200524fe"
+    },
+    "src/lib/server/queue/task-commands.server.ts": {
+      "previous": "4b12c836e7696a70c2437e8a0052ef6e33af792b72ec08b7de78f4532d2033f4",
+      "current": "315e394577b4b6f705fdbc1c66cee260a650f87704985a95c9a427ca63967357"
+    },
+    "src/lib/server/queue/task-controls.server.ts": {
+      "previous": "4d253f2f807a1e16ddb714a41a6a2316fd75348109d533adcde01f4ab53b509e",
+      "current": "02f18ee4ae572c01435186a0451e7346dcf68ad25259902b35450a2af9359238"
+    },
+    "src/lib/server/startup.ts": {
+      "previous": "edbcc494762122f35377e5bdcbc97f776244789bec3a4bed442f6ba48d64ee00",
+      "current": "7cd225c9d7bb1ee47a0ddc9b8f470b9c127e38fe6da4d7ff857e2b7d1bc56474"
+    },
+    "src/lib/server/storage/retention.server.ts": {
+      "previous": "008ef49dec96cf452fe583035edf8a98f7aece4d5297ab72bfcc39459554c4ac",
+      "current": "803913bf8712b48a6e5c31aa8e75ca86162301f31e4701a1d9b3af912da89683"
+    },
+    "src/lib/ui/queue.ts": {
+      "previous": "20e05def1642aa7b7468ec9cba01815d9dae201d498e243ed8257afeb6383567",
+      "current": "a380f3adb1449220339f51460a5d5b2a9d7679a18e478be92b2fb28ddd42a17c"
+    },
+    "src/next/Shell.svelte": {
+      "previous": "862fb1a53512dfe5ad2afb128133994b8fdd0fd44a6eef82ff0b4ddf8f25075d",
+      "current": "fec7cec3a44ded3aa566a925a953bd18211c2211093c984b11eda4775fd4d021"
+    },
+    "src/next/automations/Kind.svelte": {
+      "previous": "84754d2cca4f59e6ab1f97b126f259353bbc111fd480a2dfc64d3dfb0d4db468",
+      "current": "51d6caa1b515fd2923b9ed299c1b4f85a982c5330e304cf56a9303bfc3ec6a22"
+    },
+    "src/next/automations/Settings.svelte": {
+      "previous": "80843aeb07d6bab874d1ffa5e170e10a8a0c289c4393bc661e5ccad8feaee196",
+      "current": "a5f9f0227912794cf53f80002418829ed3b115f1f9d97b84e40876d9efde079f"
+    },
+    "src/next/automations/words.ts": {
+      "previous": "169feb126ba526993bdce86597a687ae1de3f1e786cde015ad475a261223f2cd",
+      "current": "9ab0c65caab1137abd91357ffb990652e9a456265fde0e9e0673b587d05187b1"
+    },
+    "src/next/card/Picking.svelte": {
+      "previous": "118686ef53a85799dfffe473400b85ed43a383a8aefcec09aaf58b6207d6bc8b",
+      "current": "e311e08c8f9cb98f1b97520f70f6947139ec406977ea25a226598529e0d9d027"
+    },
+    "src/next/card/menu/CatalogueMenu.svelte": {
+      "previous": "d35cda0be7f052829664be298fc365f3de556594e5a29939fb8f1bbf52a654e4",
+      "current": "e10af7872c390bcc98da526a2167b45eced2fad8479886adf8cee32752db5c99"
+    },
+    "src/next/card/menu/TitleMenu.svelte": {
+      "previous": "55379411d2925cd2d05cabf9a6d51a40dd84162ce0ad6463b09217171cf73ac6",
+      "current": "f466572e6da72ab3ecfd03a21ebcaf16cd9dc5197e3dd161b67e2ce2644b8abd"
+    },
+    "src/next/card/menu/can.ts": {
+      "previous": "f072f3dae624c57e7762d5b075ca7cc9aa97f24ba5212044b96627d77e39136e",
+      "current": "46fba2b38bc3b4315aea08d179e53e9ba5c5c7cc72c4a04939f58615d5b278aa"
+    },
+    "src/next/for-you/Own.svelte": {
+      "previous": "0cfd38999a0523890e2507b47b9c0419bda0a120a850630341cc58d261681406",
+      "current": "79eec0a01f0a297bd4547c841288128baecea96ee81d90b324eaf2a05fd5d492"
+    },
+    "src/next/genres/Genre.svelte": {
+      "previous": "a27c3ee6434c4cd327a7ce7a237fb6c831d62a4bd73305959c568304cb787a81",
+      "current": "5ee580dac21a46288df13ea67c9727ec8873a83115e18280a05561be71c43bed"
+    },
+    "src/next/genres/sheet.svelte.ts": {
+      "previous": "aa006d22925ba4f9be16db73eee0999b77e07e1bbd0046121686fcdc97e60f66",
+      "current": "2addeb36d95180ad7174743ade79128501707510fbc047bdfdd9f7d540d203a1"
+    },
+    "src/next/makers/PersonSide.svelte": {
+      "previous": "d115c824b0264e5c5a1abbecabc8d7889b45b8d2bcbd4bf542a020390115ca07",
+      "current": "a21bda13726694eaba1042ae7ae70b1c163b6f9d2b5b54710862b20bbea50ccd"
+    },
+    "src/next/music/sheet.svelte.ts": {
+      "previous": "6f9d962e2bfa0b2c759ef9312e254b09e4ac4a5d04401ff9832fe2dd3d0fe932",
+      "current": "7e59f8e9f9441e11b6d29caacc9a0adf1e21c12c4e0e036ff7a3eeedf94285e0"
+    },
+    "src/next/notes/history.svelte.ts": {
+      "previous": "7278e63cf83b6ca060e2beaaeb5b4f787f273d7d11008091c9a7f33dce2646cc",
+      "current": "c76d6bab09ab60fbd46b98e59dd664cb2b665e2670329ccb1995ad9efac5a441"
+    },
+    "src/next/notes/kinds.ts": {
+      "previous": "3bf4c3015a2f53ac128897aec6f105c31cb1eae22aa8a90ac4a17a7eddf1b558",
+      "current": "74fc12a98de710c9100f353688a44b8f1b2661f5e9db347e374c9893b84b8ab9"
+    },
+    "src/next/page/Sheet.svelte": {
+      "previous": "c4eb30360917bfd3de8cb9ce8df0d922299a0a1de283920d6ade178492af7f01",
+      "current": "829af1a2af0bab9f8e77493d7faa2d972f3b3e6c1499ae766480ab0bd5a82a38"
+    },
+    "src/next/page/Top.svelte": {
+      "previous": "452143200ba06accc8bec4ac9a6ae3ee49e128a02da75c93035b9de6d5a6b9d1",
+      "current": "e0575ed12c8035d2ce4f1aa3e9575f42140581e7d3680ebea4f55d89bf45118f"
+    },
+    "src/next/people/Admins.svelte": {
+      "previous": "a9a43cfab218de33f5d7121b5539946899593dd0b0aae6b09abd23c070902862",
+      "current": "352bb4a0b46c45e122a2fe35bc00cd85bcf54d68603d724ad1fb9c0d9fee6295"
+    },
+    "src/next/people/access.ts": {
+      "previous": "3b2f9fd40508bfca658e30d03feab796b04e3e889063908f5f8e8bc9e731c8a2",
+      "current": "08b98b484774d4b14660bf82f3e301b0e40003f60e3de81a3303d3d294131df0"
+    },
+    "src/next/people/roster.svelte.ts": {
+      "previous": "6247ea7bc43b9db9ea845196d0173ff45a3956aa77d50211aa0af2eaefd5070d",
+      "current": "81bfdf4b23d72dbbfb4b00415085417e04e21916d78001025f8312bca7a406dc"
+    },
+    "src/next/places.ts": {
+      "previous": "512a14f19604e1cd6774bfeaf3ffc0309522617d963bc9a31037dde491d93423",
+      "current": "fd6f4a05af1ecdd55ca141b3ef80099fd0eba3b52c9b58858bcf81a1c083121f"
+    },
+    "src/next/reading/sheet.svelte.ts": {
+      "previous": "489e1e39974186f28ecc9c43d3a38b656c7d86bcbf98743ab7da7939531d18a9",
+      "current": "1e0134511d1fc08d3cab61dd09f0380ed0fc32948fdbeb2dbc5ee225b4da2b35"
+    },
+    "src/next/search/answers.svelte.ts": {
+      "previous": "e7d18e95f123ceaef983833790d3a89c7e317c03480c748def573b22d96e1a49",
+      "current": "5cb23f1dce00ad1a992eb01fe8abf930c3a29bbd5d70799cfe2f24c78976e4a0"
+    },
+    "src/next/search/bar.svelte.ts": {
+      "previous": "eeecb50ef5f34a6106a35d91f051ca30b8ef4a525e05ac0320c1a357e0b73a41",
+      "current": "80b7521ce3d8f498839a8e21e2eeaa48d719c6dddae2ec4f65886135c2ece6cc"
+    },
+    "src/next/search/doors.ts": {
+      "previous": "e37c70d4e25fc5dabb9203ed441ea52f0e03d2caa17af178db3a764b8fe0c69c",
+      "current": "237984cbd1301cbeba4fa3954c331c27464b54faf54cd1d15d44ba3d58687d5f"
+    },
+    "src/next/settings/backstage/Now.svelte": {
+      "previous": "8d7d00b42ff711b24e4486e155f1f51e1719a15af2703b1e82a781a35dbce204",
+      "current": "719476dccb784e46f88d3dfd17bfdf8276e40ae892cc30dfe59cc5d9ecd3b439"
+    },
+    "src/next/settings/backstage/Quick.svelte": {
+      "previous": "e3d832daac8f77c05a3559c7f300eb37c0a8c2516938e78f61ed5192b2612cf0",
+      "current": "1072da40fd67e3f03b8497a2e7ab64886d22f74a5808a4cde22d31d09223ace2"
+    },
+    "src/next/settings/backstage/Watches.svelte": {
+      "previous": "d8f239326eee0c5feca8a9130fca02ffd2522fd4931a90e63cb8b2302fa1f948",
+      "current": "6f7e169f6f573baf87ecafad2afc555d2865b88e52071359958073d9ad3875b0"
+    },
+    "src/next/settings/yours.ts": {
+      "previous": "85fdfbdb58a7edbead4d76416da0cf4c8c858d6c0b783b503988a1e185f64a62",
+      "current": "3042f4310b52b9f500f47e585ee3f3c15d8a75b457ba9c993020c0fe46ade008"
+    },
+    "src/next/taste/Grid.svelte": {
+      "previous": "5f378971eeffbb560d7bd6f763c822da1fc7db8c2e53b2963e74e3e9c59afa59",
+      "current": "ad125bdc2c10b14d410f8e44469578227b774bd9fb86d6c48d85a6fc06dfd789"
+    },
+    "src/next/taste/List.svelte": {
+      "previous": "76e43da431e203b088ad5b566b533ecc4f0e92562859cf9801bc2216f976f39a",
+      "current": "a974c53e1c08e3ee20225e8c5cde4cae33446f1e7c8913db8f59c197d3cfbf99"
+    },
+    "src/next/taste/Why.svelte": {
+      "previous": "15078068cbd271cf32058bb495b425c65cc18f3e3dec74a9114eeaca3f43b893",
+      "current": "d5ff56c9a52b1b9e590b85872f3a1aa7a50cd81d4ca2e2f5c6a2891da9c29f4c"
+    },
+    "src/routes/(classic)/home-profiles/+page.server.ts": {
+      "previous": "c359ab02a0b3d5cf1f597e516051ea4773631f93c395f5d231608226f2cfca6f",
+      "current": "fbf1c0bd70e32ac90a864c8c3174f9bd58f2d5422405b77b29e114973f335bec"
+    },
+    "src/routes/(classic)/ui-preview/demo/settings.ts": {
+      "previous": "142477c81e8ec149338bba2efa8d2172b514cc098274c48a7ebf1dc51014b960",
+      "current": "1980c2e4af74830e4bbf27a90deeedc830652185a43ca4730f02e7c2579998a3"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "1ee26189d62ef69fd224ea71e88923673fbf5916f957ea3fabf5a1ba84a2418d",
+      "current": "7e2fdbf8d819c28603b7cfef074adbc4e9652e94b8162019230f03f20f41669a"
+    },
+    "src/routes/+layout.server.ts": {
+      "previous": "66fde1035eebfce8f7d2ed9168eb1c96af93de0412edd0fe11fcc7ec00f1f439",
+      "current": "8647864adb3c2c6242efe2d47fcaea0d33fd6d8c59c43d67d37e5d2025204643"
+    },
+    "tests/fixtures/reading-request-context.ts": {
+      "previous": "3f0debf885d849bdcb06b85322b32bdb24fa73d83d43ea61af52b20550dc8451",
+      "current": "8a6ce177dd2b16900401db931b2b47af8a8d669d38303f0b569886f3914253bd"
+    },
+    "tests/home-new-coast-db.test.ts": {
+      "previous": "34bc321cf9db6b7a6a011ef91546024cdf11a55122abc462d3bff8a63544ee0c",
+      "current": "03f8b0f7e8907c24937d032766d39ee2751645924e6ad53373122d3a9bfaeb03"
+    },
+    "tests/home-profiles-db.test.ts": {
+      "previous": "c9be6e96001660d9e358c151a88cba9f1d010aa0bb43215f00da880eb0808732",
+      "current": "0463867047ff125f430c99c833f3191c0d83a0723cd72c6323efb007e151ced1"
+    },
+    "tests/jellyfin-bootstrap-db.test.ts": {
+      "previous": "a8a15c88db72d198242472e1e4e35fb6da38c3835e0b409dfe0d3c7fc8408d6f",
+      "current": "56a0f9c0e3f590e341dd38b5b3b61d44cf36fc577edb032a9c0119ff8fbfae4b"
+    },
+    "tests/next-automations.test.ts": {
+      "previous": "bbca86d716453a6f89973d63a0f21a2011c18e41a522f90ed140071d8f51b1c8",
+      "current": "0c370722d51838d0f5ab7381017fc20347d5b78aedd07fa435ebbf148c3c5011"
+    },
+    "tests/next-calm.test.ts": {
+      "previous": "29fd8b020fda4596ff2d88c271e9835bdaad0563abef4a3445cc4de99380fb82",
+      "current": "8b4770f838437fc00b707f47e91a20953675359bf22df02ac49655155db04350"
+    },
+    "tests/next-places.test.ts": {
+      "previous": "1488fc68f69b92f04386ab0f4c98eac35a1dbc8622f4058c8277f0fdd09955b9",
+      "current": "dd81122c83369749ad729463e027a36f05925a4d7379c2bffd7fcf77beb4d60e"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "f754dd3ccd528241884ea0a56645aa9526cad8889808e5eebe539a1a3e2055af",
+      "current": "e5d042e3957d80eac3e63efa805514b6fb5a761de0cf3943b3dffccfe379692a"
+    },
+    "tests/reading-request-context.test.ts": {
+      "previous": "26afdc8912b7aa28806ee5dae97cedbbdaa6171e79d3a6ab3182bc46799f21c3",
+      "current": "1d9d73c2bb7ffb4e59ba38fade89212e85e19bbe1471f90da8730dccf0fe3009"
+    },
+    "tests/synced-onboarding-db.test.ts": {
+      "previous": "e4eb5dd3c772744c6864398dc74ac18f87342c6bb525b0026b5f5133a1b1b972",
+      "current": "fe50efd3427ac01776569d25d341ca065b6ed09b88c3b033d29a3421eaabf1f7"
+    },
+    "tests/task-command-db.test.ts": {
+      "previous": "535a15c9e5490c63d48605d7cbbdafb213133c630aaeb9f1ef2367748859f8e9",
+      "current": "6d19c4c45f15797879250787c3690ca6976d149039013da99bf66e8cb3739f6e"
+    },
+    "tests/tmdb-artwork-scope-db.test.ts": {
+      "previous": "843afbdd78b47bc2c94eaaaa5370fe3931ee35d0be000f85f13ff89fd9cd64c0",
+      "current": "2d549be2fd42989468ecb1e1e2d444873e38498f7a6cf82b9a1ca690de9728a0"
+    },
+    "vite.config.ts": {
+      "previous": "2ab77199cff92411d2e0ad99e333d614f5e5b16de47cff918fd98a519d823e1a",
+      "current": "fc8f926bcee206c1be593909443093bce33023be0b989b0271827989264fe2d3"
+    }
+  }
+}

@@ -45,7 +45,7 @@ import {
   type Placement,
   videoReadable,
 } from "./media";
-import { blurOf, greyOf, gridOf, soften } from "./soft";
+import { READ, blurOf, greyOf, gridOf, soften } from "./soft";
 import { rasteriseSvg, svgMarkup } from "./svg";
 import {
   drawRun,
@@ -1623,7 +1623,7 @@ export class Walker {
     if (blur) {
       const grid = gridOf(rect, blur), name = `soft|${grid.columns}x${grid.rows}|${key}`;
       const soft = this.store.get(name) ?? this.store.putAsync(name, async () => {
-        const sharp = await rasteriseSvg(markup, pixelWidth, pixelHeight), made = sharp && soften(sharp, source, grid);
+        const sharp = await rasteriseSvg(markup, pixelWidth, pixelHeight, READ), made = sharp && soften(sharp, source, grid);
         sharp?.close();
         return made;
       });

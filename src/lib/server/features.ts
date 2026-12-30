@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { getConfig, parseConfig, featureSubject, homeFeatureSubject, homeFeatureJoin, type CoastConfig, type FeatureSubject } from './config';
 import { getSql, type Database } from './db';
 import { AppError } from './security/errors';
-import { accountPermissions, featureDefinitions, featureGranted, homePartsOf, homeProfileFeatures, resolveFeatures, type Feature, type FeatureChoices, type FeatureDecision, type FeatureValues, type HomePart, type HomeParts } from '#lib/features.js';
+import { accountPermissions, featureDefinitions, featureGranted, homePartFeatures, homePartsOf, homeProfileFeatures, resolveFeatures, type Feature, type FeatureChoices, type FeatureDecision, type FeatureValues, type HomePart, type HomeParts } from '#lib/features.js';
 
 export const featureChoicesSchema = v.partial(v.strictObject(Object.fromEntries(featureDefinitions.map(([key]) => [key, v.boolean()])) as Record<keyof FeatureChoices, v.BooleanSchema<undefined>>));
 const libraryOnlyFeatures = new Set<Feature>(['sharing','requests','api','personalisation','parties','planning','game','cardTasteScores','richToasts','homeProfiles','browseSidebar','newInterface']);
@@ -75,7 +75,9 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
       const said=homePartsOf(user.home_parts);
       // Coast learns what a profile likes and says why something suits it only with its switch, and only where its owner has that too.
       if (said.taste) for (const key of ['personalisation','cardTasteScores'] as const) if (decisions[key].enabled && owner.features[key]) { features[key]=true; delete featureDenials[key]; }
-      homeParts={...said,friends:said.friends && owner.features.social,taste:features.personalisation};
+      // Songs, books and comics likewise: with its switch, and as far as its owner has them.
+      for (const part of ['music','reading'] as const) if (said[part]) for (const key of homePartFeatures[part]) if (decisions[key].enabled && owner.features[key]) { features[key]=true; delete featureDenials[key]; }
+      homeParts={...said,friends:said.friends && owner.features.social,taste:features.personalisation,music:features.music,reading:features.book || features.comic};
     }
   }
   if (!features.social) {deny('presence','social');deny('parties','social');}

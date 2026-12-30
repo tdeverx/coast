@@ -3,7 +3,8 @@
   import { untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Button, Empty, Hero, Page, Rank, Section, Waiting, type Featured, screen as device } from 'coastal';
+  import { Button, Hero, Page, Rank, Section, Waiting, type Featured, screen as device } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import { api } from '#lib/ui/client.js';
   import type { LaterAnswer } from '#lib/screen-pages.js';
@@ -102,7 +103,7 @@
 {#snippet every()}<Button icon="download" label={`Request all ${missing.length}`} busy={asking} pressed={!missing.length} whenOn={{ icon: 'check', label: 'Requested' }} onclick={() => void ask()} />{/snippet}
 {#snippet waiting()}<Waiting caption />{/snippet}
 {#snippet unlike()}<NoneLike onclear={set.clear} />{/snippet}
-{#snippet away()}<Empty sky="fog" title="This didn’t load" line="Coast did not answer."><Button material="clear" icon="retry" label="Try again" onclick={() => void load()} /></Empty>{/snippet}
+{#snippet away()}<Trouble onretry={() => void load()} />{/snippet}
 {#snippet row({ id, name, all }: { id: string; name: string; all: Kept[] })}
   {@const near = shown(id, all)}
   <Section title={name} end={id === 'away' && can.request ? every : undefined} instead={cards.of(ids(near.slice(0, 1))).length || cards.has(ids(near)) ? undefined : cards.failed ? away : waiting} onend={near.length < all.length && cards.has(ids(near)) ? () => (upTo[id] = near.length + FIRST) : undefined}>

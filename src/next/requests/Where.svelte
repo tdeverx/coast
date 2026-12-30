@@ -25,10 +25,10 @@
 
 {#if several || sharper || follows || leaves || later || left !== undefined || message}<Cells state={message ? 'wrong' : undefined} {message}>
   {#if follows}
-    <Cell icon="refresh" label={followed.auto.title} line={followed.auto.line}><Switch bind:on={() => follows.mode === 'auto', (on) => follows.put(on ? 'auto' : undefined)} /></Cell>
-    <Cell icon="calendar" label="New seasons" line={followed.new.line}><Switch bind:on={() => follows.mode === 'new', (on) => follows.put(on ? 'new' : undefined)} /></Cell>
+    <Cell icon="refresh" label={followed.auto.title} line={followed.auto.line} long><Switch bind:on={() => follows.mode === 'auto', (on) => follows.put(on ? 'auto' : undefined)} /></Cell>
+    <Cell icon="calendar" label="New seasons" line={followed.new.line} long><Switch bind:on={() => follows.mode === 'new', (on) => follows.put(on ? 'new' : undefined)} /></Cell>
   {/if}
-  {#if leaves}<Cell icon="trash" label="Automatic removal" line="Tells an admin once it’s watched"><Switch bind:on={() => leaves.on, leaves.put} /></Cell>{/if}
+  {#if leaves}<Cell icon="trash" label="Automatic removal" line="Tells an admin once it’s watched" long><Switch bind:on={() => leaves.on, leaves.put} /></Cell>{/if}
   {#if several}<Picker icon="server" label="Server" bind:value={server} options={all.map(({ id, name }) => ({ value: id, label: name }))} {onchange} />{/if}
   {#if sharper}<Cell icon="hd" label="In 4K"><Switch bind:on={sharp} {onchange} /></Cell>{/if}
   {#if later}<Cell icon="bookmark" label="Add to Later"><Switch bind:on={() => later.on, later.put} /></Cell>{/if}

@@ -15,6 +15,8 @@ export interface SpringParams {
   readonly response: number;
   /** Stop at the target instead of overshooting it. */
   readonly clamp?: boolean;
+  /** Coast: when it is at rest, for one whose units are not those of `springRest`. */
+  readonly rest?: { readonly displacement: number; readonly speed: number };
 }
 
 export interface Spring {
@@ -26,7 +28,7 @@ export interface Spring {
   active: boolean;
 }
 
-/** Below both of these a spring is at rest. Absolute, in the spring's own units. */
+/** Below both of these a spring is at rest, unless its params say otherwise. Absolute, in the spring's own units. */
 export const springRest = { displacement: 1e-4, speed: 1e-3 } as const;
 
 export const createSpring = (value = 0): Spring => ({
@@ -116,8 +118,8 @@ export function stepSpring(spring: Spring, dt: number): boolean {
   const crossed =
     spring.params.clamp === true &&
     (offset === 0 || (x0 !== 0 && Math.sign(offset) !== Math.sign(x0)));
-  const resting =
-    Math.abs(offset) < springRest.displacement && Math.abs(velocity) < springRest.speed;
+  const { displacement, speed } = spring.params.rest ?? springRest;
+  const resting = Math.abs(offset) < displacement && Math.abs(velocity) < speed;
   if (crossed || resting) {
     spring.value = spring.target;
     spring.velocity = 0;

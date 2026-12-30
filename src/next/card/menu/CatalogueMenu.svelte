@@ -7,6 +7,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Button, Cell, Divider, Rating, written } from 'coastal';
+  import Again from '../../Again.svelte';
   import InMenu from '../../taste/InMenu.svelte';
   import Reactions from './Reactions.svelte';
   import { asker } from '../../ask.svelte';
@@ -20,6 +21,7 @@
   import type { Thing } from './catalogue-offers';
   import { readingSays, roundSays } from './catalogue-shape';
   import CatalogueAsk, { type Wonder } from './CatalogueAsk.svelte';
+  import ListCells from './ListCells.svelte';
   import Opens from './Opens.svelte';
   import SeenBy from './SeenBy.svelte';
   import { wordsOf } from './said';
@@ -140,11 +142,8 @@
   {/if}
 {/snippet}
 {#snippet lists()}
-  <Opens onopen={() => void it.loadLists(true)} />
-  <Cell icon="plus" label="New list" opens onclick={() => { if (thing.workId) making.begin([entryOf(thing.workId, { name })]); }} />
-  <Divider />
-  {#each it.lists.items as list (list.id)}<Cell icon={list.playlist ? 'plus' : undefined} label={list.playlist ? `Add to ${list.name}` : list.name} pressed={list.playlist ? undefined : it.inList(list)} keeps={!list.playlist} disabled={it.busy} onclick={() => run(it.list(list))} />{/each}
-  {#if it.lists.more}<Cell icon="right" label="More lists" keeps onclick={() => void it.loadLists()} />{/if}
+  <ListCells lists={it.lists.items} busy={it.busy} looking={it.listsBusy} failed={it.listsFailed} more={it.lists.more} has={it.inList} onopen={() => void it.loadLists(true)}
+    onnew={() => { if (thing.workId) making.begin([entryOf(thing.workId, { name })]); }} onpick={(list) => run(it.list(list))} onmore={() => void it.loadLists()} onretry={() => void it.loadLists()} />
 {/snippet}
 {#snippet editions()}{#each it.editions as one (one.id)}<Cell label={one.label} line={one.line} pressed={now.edition === one.id} keeps disabled={it.busy} onclick={() => void it.pickEdition(one.id)} />{/each}{/snippet}
 {#snippet platforms()}{#each it.platforms as one (one)}<Cell label={one} pressed={now.platform === one} keeps onclick={() => it.pickPlatform(one)} />{/each}{/snippet}
@@ -163,7 +162,7 @@
 <!-- Passing it on. -->
 {#snippet share()}
   {#if can.link}<Cell icon="link" label="Create a link" line="No sign-in, and it expires" opens onclick={() => open('link')} /><Divider />{/if}
-  {#if can.recommend}<Cell icon="user" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
+  {#if can.recommend}<Cell icon="send" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
   {#if can.plan}<Cell icon="calendar" label={say.plan} opens onclick={() => open('plan')} />{/if}
 {/snippet}
 {#snippet admin()}
@@ -189,7 +188,7 @@
   {@render starts()}
   {#if can.lookUp}<Cell icon="refresh" label="Look it up" line="Coast does not know this one yet" busy={it.working} keeps onclick={() => run(it.lookUp())} />
   {:else if it.loading && !it.ready}<Cell label="Looking what you can do" busy disabled onclick={() => {}} />
-  {:else if it.failed && !it.ready}<Cell icon="info" label="This can’t be reached" line="Try again in a moment" keeps onclick={() => void it.load()} />
+  {:else if it.failed && !it.ready}<Again keeps onretry={() => void it.load()} />
   {:else}
     {@render checkins()}
     <Divider />
@@ -226,6 +225,6 @@
   {:else}{@render all()}{/if}
 {/snippet}
 
-{#snippet seenBy()}{#if thing.workId}<SeenBy id={thing.workId} {kind} />{/if}{#if can.recommend}<Divider /><Cell icon="user" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}{/snippet}
+{#snippet seenBy()}{#if thing.workId}<SeenBy id={thing.workId} {kind} />{/if}{#if can.recommend}<Divider /><Cell icon="send" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}{/snippet}
 {@render children(can.use ? menu : undefined, can.use && kind !== 'volume' && thing.workId ? { rating: rated, match: fits, saved: kept, friends: seenBy, page: far, trophies: far, nearly: far, playing: far, repeat: far, unheard: far } : {}, undefined, undefined, it, can.recommend ? () => open('recommend') : undefined)}
 {#if ask}<CatalogueAsk {it} {ask} onclose={() => { ask = undefined; }} />{/if}

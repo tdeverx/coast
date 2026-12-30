@@ -24,12 +24,14 @@
 </main>
 
 <style>
-  main { pointer-events: auto; padding-block: var(--reach-blur); min-height: 100svh; }
+  main { pointer-events: auto; padding-block: calc(var(--reach-blur) + var(--outer-head, 0px)) calc(var(--reach-blur) + var(--outer-foot, 0px)); min-height: 100svh; }
   .hero { padding-top: 0; }
   /* A `Side` has that room itself, and its sections begin where everything else in it does. */
   .sided { padding-block: 0; min-height: 0; }
   .sided > .sections { gap: var(--space-gap); margin-inline: calc(-1 * var(--space-edge)); }
-  .only { padding-bottom: 0; }
+  /* Nothing under a hero that is all there is, so there is nothing to scroll to either. Sections that turned out empty count as none. */
+  .only, .hero:has(> .sections:empty) { padding-bottom: 0; overflow-y: clip; }
+  .sections:empty { display: none; }
   .sections { --aside: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-section); padding-inline-end: calc(var(--aside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side))); }
   .hero > .sections { padding-top: var(--space-section); }
 </style>

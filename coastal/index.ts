@@ -140,6 +140,7 @@ export { device, watchDevice } from './effects/device';
 export { ahead } from './materials/liquid-glass/vendor/scene/ahead';
 export { onGlassStop, type GlassStop } from './materials/liquid-glass/vendor/scene/cards';
 export { screen } from './tokens/screen';
+export { scheme, type Scheme } from './tokens/root';
 export { layers, type LayerName } from './tokens/layers';
 export { default as Chat } from './layout/Chat.svelte';
 export { reactions } from './elements/chat';

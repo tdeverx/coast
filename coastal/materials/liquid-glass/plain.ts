@@ -1,4 +1,5 @@
-import { rootToken } from '../../tokens/root';
+import { blurring } from '../blurring';
+import { rootToken, scheme } from '../../tokens/root';
 import { drawnLight } from '../../tokens/materials';
 import type { Light, Plain } from '../materials';
 import { layered } from '../theme';
@@ -15,13 +16,17 @@ export const CLEAR_SHEET: SurfaceOptions = { body: false, radius: 0, bleed: 0 };
 /** Light along the top and the bottom that runs out round the corners, what runs in from there, the thin dark line outside its sides, and the shadow. As the glass has them, and none of them in the way of what the glass reads. */
 function lit({ shine, sheen, outline, shadow }: Light) {
   const of = (colour: string, much: number) => `color-mix(in srgb, var(${colour}) ${(much * 100).toFixed(2)}%, transparent)`, both = (rest: (down: number) => string) => [1, -1].map(rest);
+  // Light is light and a shadow is dark, whichever of the two the page is.
+  const day = scheme.now === 'light', [bright, dim] = day ? ['--canvas', '--ink'] : ['--ink', '--canvas'];
   // Further in by `wide` where it faces up or down, and held back by `back`, so that it runs out round the corners as the light in the glass does and there is none on the other sides.
   const inwards = (way: number, wide: number, back: number, soft: number) => `${(way * (wide + back)).toFixed(2)}px ${soft}px ${-back}px`;
   const { shine: line, sheen: glow, outline: dark, shadow: cast } = drawnLight, all = [
-    ...(shine ? line.steps.flatMap(({ wide, share }) => both((way) => `inset 0 ${inwards(way, wide, wide, 0)} ${of('--ink', shine * share)}`)) : []),
-    ...(sheen ? both((way) => `inset 0 ${inwards(way, glow.wide / 2, glow.back, glow.soft)} ${of('--ink', sheen)}`) : []),
-    ...(outline ? both((way) => `${way * 2 * dark.wide}px 0 0 ${-dark.wide}px ${of('--canvas', outline)}`) : []),
-    ...(shadow ? [`0 ${cast.down}px ${cast.wide}px color-mix(in srgb, var(--canvas) calc(${(shadow * 100).toFixed(2)}% * var(--plain-large, 1)), transparent)`] : []),
+    ...(shine ? line.steps.flatMap(({ wide, share }) => both((way) => `inset 0 ${inwards(way, wide, wide, 0)} ${of(bright!, shine * share)}`)) : []),
+    ...(sheen ? both((way) => `inset 0 ${inwards(way, glow.wide / 2, glow.back, glow.soft)} ${of(bright!, sheen)}`) : []),
+    ...(outline ? both((way) => `${way * 2 * dark.wide}px 0 0 ${-dark.wide}px ${of(dim!, outline * (day ? dark.day : 1))}`) : []),
+    // Its light is lost on a light page, so the line goes all the way round there.
+    ...(outline && day ? [`0 0 0 ${dark.wide}px ${of(dim!, outline * dark.day)}`] : []),
+    ...(shadow ? [`0 ${cast.down}px ${cast.wide}px color-mix(in srgb, var(${dim}) calc(${(shadow * 100).toFixed(2)}% * var(--plain-large, 1)), transparent)`] : []),
   ];
   return all.length ? all.join(', ') : undefined;
 }
@@ -30,9 +35,10 @@ function lit({ shine, sheen, outline, shadow }: Light) {
 export const bodyOf = ({ colour, tint, opacity }: Plain) => layered(colour, tint, opacity / 100);
 /** Words and icons on a body with a colour of its own take the ink that can be read there, and so does what stands on it. */
 export function inkStyle(node: HTMLElement, ink: 'light' | 'dark' | undefined) {
-  if (node.dataset.inked === ink) return;
-  if (!ink) { delete node.dataset.inked; for (const name of ['--inked', '--inked-high']) node.style.removeProperty(name); return; }
+  if (!ink) { if (!node.dataset.inked) return; delete node.dataset.inked; for (const name of ['--inked', '--inked-high']) node.style.removeProperty(name); return; }
+  // The same ink is another colour once the page goes from dark to light.
   const of = rootToken, own = of(ink === 'dark' ? '--canvas' : '--ink');
+  if (node.dataset.inked === ink && node.style.getPropertyValue('--inked') === own) return;
   node.dataset.inked = ink;
   node.style.setProperty('--inked', own);
   // Someone's own colour for what is chosen stays.
@@ -87,12 +93,12 @@ export function partly(node: HTMLElement) {
       for (const body of bodies) body.style.setProperty('--plain-part', share.toFixed(4));
       for (const one of glass) one.style.opacity = share.toFixed(4);
       const look = share < 1 ? `${blurred === 'none' ? '' : `${blurred} `}opacity(${share.toFixed(4)})` : blurred;
-      for (const one of rest) { if (one.dataset.share !== undefined) one.style.transition = 'none'; one.style.filter = look; }
+      for (const one of rest) { if (one.dataset.share !== undefined) one.style.transition = 'none'; blurring(one, look); }
     },
     clear() {
       for (const body of bodies) body.style.removeProperty('--plain-part');
       for (const one of glass) one.style.removeProperty('opacity');
-      for (const one of rest) for (const name of ['filter', 'transition']) one.style.removeProperty(name);
+      for (const one of rest) for (const name of ['filter', 'will-change', 'transition']) one.style.removeProperty(name);
     },
   };
 }

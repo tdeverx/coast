@@ -1,6 +1,7 @@
 <!-- Who lives in your home, and the ways to add someone. One group of the page about you. -->
 <script lang="ts">
   import { Button, Cell, Cells, Dialog, Field } from 'coastal';
+  import Again from '../../Again.svelte';
   import type { HomeMemberProof } from '#lib/auth/home-profile.js';
   import { createOperation } from '#lib/ui/operation.svelte.js';
   import { page } from '$app/state';
@@ -47,7 +48,7 @@
     {#each homes.asked as one (one.id)}<Cell icon="user" art={one.artwork?.image} label={one.name} line="Asked to join" opens onclick={() => onopen(one.id)} />{/each}
     {#if homes.profiles.length}<Cell icon="plus" label="Add someone" menu={add} />{/if}
   {/if}
-  {#if homes.failed}<Cell icon="retry" label="Try again" busy={homes.busy} onclick={() => void homes.read()} />
+  {#if homes.failed}<Again busy={homes.busy} onretry={() => void homes.read()} />
   {:else if !homes.ready}<Cell icon="home" label="Looking" busy />{/if}
 </Cells>
 

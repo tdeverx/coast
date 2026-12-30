@@ -65,17 +65,17 @@
 
 <span class="look" class:small class:round class:clears class:across data-lg-capture-edge>
   <!-- Only on what uses it, not on the whole of it: the glass and the words in it would be worked out again with every step. -->
-  <span class="face" {@attach colours} {@attach clears && share('--near', () => near, 'carry')}>
+  <span class="face" {@attach colours} {@attach clears && share('--near', () => near, 'carry', { little: true })}>
     {@render children()}
     <!-- On the dark itself, not on the whole picture: all others on a page step back at once, and each step would have everything in them worked out again. -->
-    <span class="over dim" data-corner={corner} {@attach share('--held', () => held, 'carry')} {@attach share('--aside', () => aside || picked === false, 'refocus')}></span>
-    {#if inside && !small}<span class="over" class:quiets data-corner={corner} {@attach quiets && fade(() => !hushed, 'refocus')}><Shade edge="bottom" /></span>{/if}
+    <span class="over dim" data-corner={corner} {@attach share('--held', () => held, 'carry', { little: true })} {@attach share('--aside', () => aside || picked === false, 'refocus', { little: true })}></span>
+    {#if inside && !small}<span class="over" class:quiets data-corner={corner} {@attach quiets && fade(() => !hushed, 'refocus')}><Shade edge="bottom" words /></span>{/if}
   </span>
   {#if made}
-    <span class="over sheet" {@attach share('--frosts', () => !!picked, 'refocus', { hear: (now) => { frosts = now; } })} {@attach share('--gives', () => held, 'carry', { hear: (now) => { gives = now; } })} {@attach share('--here', () => here, 'refocus', { hear: (now) => { much = now; }, gone: still })}><Surface material="clear" {frosts} {gives} lit shape={round ? 'round' : 'corner'} size="panel" {much}><span class="high"></span></Surface></span>
+    <span class="over sheet" {@attach share('--frosts', () => !!picked, 'refocus', { little: true, hear: (now) => { frosts = now; } })} {@attach share('--gives', () => held, 'carry', { little: true, hear: (now) => { gives = now; } })} {@attach share('--here', () => here, 'refocus', { little: true, hear: (now) => { much = now; }, gone: still })}><Surface material="clear" {frosts} {gives} lit shape={round ? 'round' : 'corner'} size="panel" {much}><span class="high"></span></Surface></span>
   {/if}
   {#if inside && !small}
-    <Plane><span class="foot" class:large class:beside class:raised class:quiets {@attach quiets && focus(() => !hushed)} {@attach large && onroom ? measure : undefined}>{#if large}<Title name={name ?? ''} {logo} as="h3" />{:else}<Text lines={1}>{name}</Text>{/if}{#if line && large}<Text quiet lines={1}>{line}</Text>{:else if line}<span class="more" {@attach share('--near', () => near, 'carry')}><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span></Plane>
+    <Plane><span class="foot" class:large class:beside class:raised class:quiets {@attach quiets && focus(() => !hushed)} {@attach large && onroom ? measure : undefined}>{#if large}<Title name={name ?? ''} {logo} as="h3" />{:else}<Text lines={1}>{name}</Text>{/if}{#if line && large}<Text quiet lines={1}>{line}</Text>{:else if line}<span class="more" {@attach share('--near', () => near, 'carry', { little: true })}><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span></Plane>
   {/if}
   {#if !small}<span class="over tick" {@attach focus(() => !!picked, 'refocus')}><Icon name="check" size="large" /></span>{/if}
 </span>

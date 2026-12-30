@@ -23,7 +23,7 @@ One thing to answer or fill in before going on, in the middle of the screen. Eve
 
 For something that has to be answered or filled in before anything else, like a question before something is lost, or a short form. What can wait is a [Note](Note.md), and a choice next to what was pressed is a `menu`.
 
-Write it down next to what opens it, anywhere in the `Frame`. It is drawn in the dialog layer.
+Write it down next to what opens it, anywhere in the `Frame`. It is drawn in the dialog layer. Outside a `Frame` there is no such layer and nothing would show, so it says that in the console.
 
 ```svelte
 <Button label="Remove" danger opens="dialog" onclick={() => (asking = true)} />

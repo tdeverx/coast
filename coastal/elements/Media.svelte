@@ -48,7 +48,7 @@
 </div>
 
 <style>
-  .media { position: relative; height: var(--outer-card, var(--size-card)); --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); background: var(--fill-quiet); overflow: hidden; }
+  .media { position: relative; height: var(--outer-card, var(--size-card)); --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); background: linear-gradient(var(--fill-quiet), var(--fill-quiet)) var(--outer-under, transparent); overflow: hidden; }
   [data-shape='poster']:not([data-across]) { aspect-ratio: var(--shape-poster); }
   [data-shape='wide']:not([data-across]) { aspect-ratio: var(--shape-wide); }
   :is([data-shape='square'], [data-shape='circle']):not([data-across]) { aspect-ratio: var(--shape-square); }

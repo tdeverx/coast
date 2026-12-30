@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import type { ComponentProps } from 'svelte';
 import { all, blockOf, jobs } from '../src/lib/automations/blocks';
-import { ready, taskOf, tasks, type Automation } from '../src/lib/automations/ready';
-import { find, flat, lacks, made, put, take } from '../src/lib/automations/steps';
+import { ownSteps, ready, taskOf, tasks, type Automation } from '../src/lib/automations/ready';
+import { find, flat, lacks, made, put, short, take } from '../src/lib/automations/steps';
 import type Automations from '../src/next/automations/Automations.svelte';
 import type Mine from '../src/next/automations/Mine.svelte';
-import { byEvent, changed, choicesOf, days, earned, few, fits, fixed, forAdmins, goes, halfway, halted, laid, lineOf, others, said, standsAt, stateOf, takes, type One, was, watchedLine, when, why } from '../src/next/automations/words';
+import { byEvent, changed, choicesOf, days, earned, few, fits, fixed, forAdmins, goes, halfway, halted, laid, lineOf, others, said, standsAt, starts, stateOf, takes, type One, was, watchedLine, when, why } from '../src/next/automations/words';
 import { writeAs } from 'coastal/plain';
 
 writeAs('en-GB');
@@ -16,7 +16,7 @@ const mounted: [ComponentProps<typeof Automations>, ComponentProps<typeof Mine>]
 const now = new Date(2026, 11, 23, 18, 0), at = (...to: [number, number, number, number?]) => new Date(2026, ...to).toISOString();
 const one = (from: Automation, more: Partial<One> = {}): One => ({ ...from, runs: true, cannot: [], lacks: lacks(from.steps), waits: false, missing: false, ...more });
 const came = (id: string, more: Partial<One> = {}) => one(ready().find((one) => one.id === id)!, more);
-const task = (id: 'library' | 'trakt' | 'backup', more: Partial<One> = {}) => one(taskOf(id, id === 'backup' ? { on: true, at: '03:30' } : { on: true, minutes: 60 }), more);
+const task = (id: 'library' | 'trakt' | 'backup', more: Partial<One> = {}) => one(taskOf(id, id === 'backup' ? { on: true, at: '03:30', zone: 'Europe/Amsterdam' } : { on: true, minutes: 60, ...(id === 'library' && { full: 24 }) }), more);
 const runs = { paused: '' as const, developer: false, you: { owner: true } };
 
 test('they are mounted like the other tabs', () => { expect(mounted[0].path).toEqual(['queue']); });
@@ -80,7 +80,7 @@ test('steps that do nothing wait until they do, and only while it is on', () => 
   expect(halfway(laid(queue, { steps, on: false }))).toBe(false);
 });
 test('what Coast can’t do follows the steps, and what the server says beside it stays', () => {
-  const share = came('unwatched', { cannot: ['Coast can’t do “Remove it” yet. It leaves that step out.', 'No service.'] });
+  const share = came('unwatched', { steps: [made('request'), made('remove')], cannot: ['Coast can’t do “Remove it” yet. It leaves that step out.', 'No service.'] });
   expect(laid(share, { steps: [made('request'), made('approve')] }).cannot).toEqual(['No service.']);
   expect(laid(share, { on: false }).cannot).toBe(share.cannot);
 });
@@ -103,12 +103,20 @@ test('a task is timed and waits until it’s quiet, and nothing else', () => {
   expect(fits(library, { after: job!.id }, all)).toEqual([]);
   const quiet = made('until-quiet'), waits = { ...library, steps: [start!, quiet, job!] };
   expect(fits(waits, { after: start!.id }, all)).toEqual([]);
-  expect(few(waits).map(({ option }) => option.id)).toEqual(['often', 'streams', 'latest']);
+  expect(few(waits).map(({ option }) => option.id)).toEqual(['often', 'full', 'streams', 'latest']);
   expect([start!, quiet, job!].map((step) => goes(waits, step))).toEqual([false, true, false]);
   expect(others(library, start!, all)).toEqual([]);
-  expect(blockOf('job').options!.every((option) => fixed(library, job!, option))).toBe(true);
+  expect([start!, quiet, job!].map((step) => fixed(library, step))).toEqual([false, false, true]);
   const backup = task('backup'), [time] = backup.steps;
-  expect(blockOf('time').options!.map((option) => fixed(backup, time!, option))).toEqual([true, false]);
+  expect(fixed(backup, time!)).toBe(false);
+  expect(few(backup).map(({ label }) => label)).toEqual(['Every day at', 'Time zone']);
+  expect([short(start!), short(time!)]).toEqual(['Every hour, all of it every 24 hours', 'At 03:30, Amsterdam']);
+});
+test('a copy of a task is one of your own, with the same timing', () => {
+  const steps = [...task('library').steps, ...task('backup').steps].filter(({ block }) => block !== 'job');
+  expect(starts(all).map(({ id }) => id)).not.toContain('scan');
+  expect(ownSteps(steps).map(({ block, set }) => [block, set])).toEqual([['every', { often: 'hour' }], ['time', { often: 'day', at: '03:30' }]]);
+  expect(ownSteps(ready()[0]!.steps)).toEqual(ready()[0]!.steps);
 });
 test('another block for a step has the same ways on', () => {
   const queue = came('queue'), quota = flat(queue.steps).find(({ block }) => block === 'quota')!, some = others(queue, quota, all).map(({ id }) => id);

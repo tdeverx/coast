@@ -18,14 +18,14 @@
 </script>
 
 {#if setting.kind === 'switch'}
-  <Cell {icon} {label} {line} disabled={off} {onreset}><Switch {label} bind:on={() => now as boolean, set} /></Cell>
+  <Cell {icon} {label} {line} long disabled={off} {onreset}><Switch {label} bind:on={() => now as boolean, set} /></Cell>
 {:else if setting.kind === 'slider'}
-  <Cell {icon} {label} {line} disabled={off} {onreset} value={setting.tells ? share(now as number) : undefined}><Slider says={share} max={setting.max} step={setting.step} bind:value={() => now as number, set} /></Cell>
+  <Cell {icon} {label} {line} long disabled={off} {onreset} value={setting.tells ? share(now as number) : undefined}><Slider says={share} max={setting.max} step={setting.step} bind:value={() => now as number, set} /></Cell>
 {:else if setting.kind === 'number'}{@const { min, max, unit } = setting}
-  <Cell {icon} {label} {line} disabled={off} {onreset}><Field kind="number" {min} {max} note={unit} value={String(now)} ondone={(text) => { const value = Number(text); if (text && value >= min && value <= max && value !== now) set(value); }} /></Cell>
+  <Cell {icon} {label} {line} long disabled={off} {onreset}><Field kind="number" {min} {max} note={unit} value={String(now)} ondone={(text) => { const value = Number(text); if (text && value >= min && value <= max && value !== now) set(value); }} /></Cell>
 {:else if setting.kind === 'words'}
-  <Cell {icon} {label} {line} disabled={off} {onreset}><Field placeholder={setting.hint} value={now as string} ondone={(text) => { if (text !== now) set(text); }} /></Cell>
+  <Cell {icon} {label} {line} long disabled={off} {onreset}><Field placeholder={setting.hint} value={now as string} ondone={(text) => { if (text !== now) set(text); }} /></Cell>
 {:else}
-  <Picker {icon} {label} {line} disabled={off} {onreset} {options} all={setting.kind === 'several' ? setting.all : undefined} empty={setting.kind === 'several' ? setting.none : undefined}
+  <Picker {icon} {label} {line} long disabled={off} {onreset} {options} all={setting.kind === 'several' ? setting.all : undefined} empty={setting.kind === 'several' ? setting.none : undefined}
     bind:value={() => now as string | string[], (value) => set(value!)} />
 {/if}

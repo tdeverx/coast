@@ -1,6 +1,7 @@
 // Everything the way in knows: who is coming in and how, what is asked now, and going into Coast. The sidebar shows it one page at a time, like Settings.
 import { browserSupportsWebAuthn, browserSupportsWebAuthnAutofill, startAuthentication, startRegistration, WebAuthnAbortService } from '@simplewebauthn/browser';
 import type { Person } from 'coastal';
+import type { Scan } from '#lib/server/auth/scan.server.js';
 import type { SecondStep } from '#lib/auth/sign-in.js';
 import type { Arriving, Welcome } from '#lib/server/auth/arrival.server.js';
 import { passwordRules } from '#lib/auth/passwords.js';
@@ -50,6 +51,12 @@ export class Arrival {
   /** What the server calls the question that is open now. */
   #token = '';
   #link = '';
+  /** The code of another device they want to let in, which goes along until they are. */
+  #lets = '';
+  /** What another device reads to let this one in. */
+  scan = $state.raw<Scan>();
+  /** How often they pressed Try again where the code should be. */
+  scanned = $state(0);
   /** Someone is only coming in to open their own profile. */
   #straight = false;
   picking: Picking;
@@ -63,6 +70,7 @@ export class Arrival {
     this.me = page.me; this.arts = page.arts; this.front = page.faces[0]?.username ?? anyone;
     this.picking = new Picking({ in: (went) => this.#land(went), account: (username) => { this.#straight = true; this.#at(username); }, next: () => page.next });
     const { way } = page, link = location.hash.slice(1), hash = new URLSearchParams(link);
+    this.#lets = hash.get('let') ?? '';
     // What is in the address is a key, so it does not stay there.
     if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
     if (way === 'who' && page.who) { this.picking.take(page.who); this.whole = this.picking.there = this.picking.open = true; }
@@ -91,14 +99,14 @@ export class Arrival {
   readonly address = $derived(this.mails ? this.invite?.email ?? undefined : undefined);
 
   titleOf = (step: StepId): string => ({
-    how: 'Sign in', door: 'Sign in', address: 'Email me a code', password: 'Password', code: 'Check your email', second: 'Second step', recovery: 'Recovery code', link: 'Sign in',
+    how: 'Sign in', door: 'Sign in', address: 'Email me a code', password: 'Password', code: 'Check your email', second: 'Second step', recovery: 'Recovery code', link: 'Sign in', scan: 'Use another device',
     invite: this.invite ? (this.invite.inviter ? `${this.invite.inviter} invited you` : 'You’re invited') : 'Join Coast', you: this.server ? 'Set up Coast' : this.claim ? 'Your username' : 'Who are you?', safe: 'How will you sign in?', choose: 'Set a password',
-    picture: 'Picture', pack: 'Picture', titles: 'Movies and Shows', library: 'Jellyfin', email: 'Email', ready: this.server ? 'Coast is ready' : 'You’re in', claim: 'An account of your own', claimed: 'You’re in', bringing: this.welcome?.brings ? 'Bringing in your library' : 'Getting Coast ready', waits: 'Almost there',
+    picture: 'Picture', pack: 'Picture', titles: 'Movies and shows', library: 'Jellyfin', email: 'Email', ready: this.server ? 'Coast is ready' : 'You’re in', claim: 'An account of your own', claimed: 'You’re in', bringing: this.welcome?.brings ? 'Bringing in your library' : 'Getting Coast ready', waits: 'Almost there',
   })[step];
   readonly title = $derived(this.titleOf(this.step));
   lineOf = (step: StepId): string | undefined => ({
     address: 'If you gave Coast your email, a code goes there.', code: 'Type the code we sent, or open the link in it.', second: this.by === 'email' ? 'Type the code we sent to your email.' : 'Type what your authenticator app shows.',
-    recovery: 'One of those you kept. It works once.', link: 'The link from your email works once.',
+    recovery: 'One of those you kept. It works once.', link: 'The link from your email works once.', scan: 'Scan this with a phone that’s signed in. Or type the code on a device that is, in Settings, Security, Devices.',
     invite: this.invite ? `To watch together${this.invite.server ? `, on ${this.invite.server}` : ''}.` : 'Someone who’s in can invite you.', you: this.server ? 'You’ll run this server.' : this.claim ? 'You sign in with it from now on.' : undefined,
     choose: this.claim ? `Without a PIN, everyone in ${this.claim.home}’s home can open your account.` : undefined,
     claim: this.claim && `You stay in ${this.claim.home}’s home, and everything you watched, rated and listed comes along.`,
@@ -169,7 +177,7 @@ export class Arrival {
     if (this.#straight && me && !me.lock && !me.account) return this.#land(await goInAs(me.id, undefined, this.page.next));
     this.whole = this.picking.there = this.picking.open = true;
   }
-  #land(went: Went) { this.over = true; return this.leads.land(went); }
+  #land(went: Went) { this.over = true; if (this.#lets) went = { ...went, to: `/settings/account#let=${encodeURIComponent(this.#lets)}` }; return this.leads.land(went); }
   passkey = () => this.#does(async () => {
     if (this.step === 'safe') return this.#join('passkey');
     const { token, options } = await api<Options<typeof startAuthentication>>('sign-in/passkey', {});
@@ -186,6 +194,30 @@ export class Arrival {
       if (!gone) await this.#does(async () => this.#entered(await api<Entered>('sign-in/passkey/answer', { token, response, ...this.#next() })), 'That passkey didn’t work');
     })().catch(() => {});
     return () => { gone = true; WebAuthnAbortService.cancelCeremony(); };
+  };
+  /** Shows a code and waits until someone let this device in. One that ran out is followed by the next, for as long as the page is looked at. */
+  scans = () => {
+    let gone = false, timer: ReturnType<typeof setTimeout> | undefined;
+    // by hand: soon enough to feel like it follows the press on the phone
+    const next = () => { if (!gone) timer = setTimeout(() => void look(), 2000); };
+    const look = async () => {
+      if (document.hidden || this.busy) return next();
+      try {
+        if (!this.scan) { const made = await api<Scan>('sign-in/scan', {}); if (gone) return; this.scan = made; this.error = undefined; return next(); }
+        const answer = await api<Entered | { waits: true }>('sign-in/scan/wait', { token: this.scan.token, ...this.#next() });
+        // Coast let this browser in, so it goes on also when they pressed Back meanwhile.
+        if (!('waits' in answer)) { gone = true; this.scan = undefined; return void await this.#does(() => this.#entered(answer)); }
+      } catch (cause) {
+        if (gone) return;
+        // Without internet for a moment the code is still good. Only one that ran out makes room for the next.
+        if (codeOf(cause) === 'challenge_over') this.scan = undefined;
+        else if (!this.scan) { this.error = message(cause); return; }
+      }
+      next();
+    };
+    this.error = undefined;
+    void look();
+    return () => { gone = true; clearTimeout(timer); this.scan = undefined; };
   };
   letter = () => {
     const { step } = this;
@@ -288,7 +320,8 @@ export class Arrival {
   send = () => {
     const { step, values } = this;
     if (this.asked.some(({ key }) => key === 'again')) {
-      if (passwordRules(values.password).some(({ met }) => !met)) { this.error = 'The password needs a bit more'; return; }
+      const missing = passwordRules(values.password).find(({ met }) => !met);
+      if (missing) { this.error = `The password needs ${missing.label.toLowerCase()}`; return; }
       if (values.password !== values.again) { this.error = 'The two are not the same'; return; }
       if (values.pin && !/^\d{4}$/.test(values.pin)) { this.error = 'A PIN is four digits'; return; }
     }

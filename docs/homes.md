@@ -2,6 +2,8 @@
 
 How someone with an account gets into a home, how a home changes hands, how a managed profile becomes an account, and what each of them keeps. Signing in itself is in [sign-in.md](sign-in.md).
 
+Whoever an admin allows **Home profiles** turns it on for themselves, in the new interface under **Settings → Profile → Who’s watching**. **Your home** stands under it from then on.
+
 A home belongs to one account. In it are **managed** profiles, which have no password and are looked after by the owner, and **linked** ones, which are accounts of their own. Nobody is in two homes.
 
 ## Asking someone with an account to join
@@ -59,6 +61,12 @@ The owner decides what else it has, with a switch each under **They can use** on
 | Taste | Saying what they love and hate, "Not interested" and "Why this one" | On |
 | Friends at home | Being friends with the people of its home, and seeing what they are on | On |
 | Discover | Discover for movies and shows | Off |
+| Music | Songs, albums and artists of its library, with their pages, queues and lyrics | Off |
+| Reading | Books, comics and audiobooks of its library, and reading and hearing them | Off |
+
+**Music** and **Reading** can only be switched on by an owner who has them themselves, and what the owner loses later the profile loses too. **The age limit doesn't hold songs, books or comics back**, and the switch says so. Neither do "Hide without an age" and the tags in Coast. Each opens every library of its kind that the owner sees in Jellyfin, on the server the profile's movies and shows come from, so the profile needs at least one library of those. A library Jellyfin calls mixed stays closed. Nothing outside the library is found or asked for. When allowed or blocked tags are set, Jellyfin holds the profile's account to those for songs and books as well.
+
+A profile reads a book in Coast without getting downloads in Jellyfin: when its account can't download, Coast fetches the file with the server's key, right after checking that the profile may read it. Without such a key the profile's account needs **Downloads**.
 
 Switching one off closes it and keeps what is in it, so it is there again when it is switched back on. Marking as watched, history, the collection, people, genres, comments, parties, sending titles and reporting a problem need an account.
 

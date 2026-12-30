@@ -13,7 +13,7 @@
   /** Only whoever runs the server has it. What needs them comes out of it, the rest is its number. */
   const server = $derived(hub.pinned.find(({ id }) => id === 'server')), last = $derived(server && { ...server, open: hub.serve });
   const told = $derived(hub.told());
-  $effect(() => { hub.strip = there && !!server; return () => { hub.strip = false; }; });
+  $effect(() => { hub.strips = there; hub.strip = there && !!server; return () => { hub.strips = hub.strip = false; }; });
   /** Activity stays in the hub itself: beside the strip there is no bell. */
   const page = $derived.by((): SidePage | undefined => { const page = there && !hub.open && hub.place !== 'activity' ? pageOf(hub) : undefined; return page && { ...page, content: page.id === 'backstage/activity' ? servers : drawn }; });
   /** A party is in the pill on top. */

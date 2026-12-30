@@ -41,6 +41,7 @@ export function jobWaitingReason(action: QueueAction) {
     'connection-attention': 'Waiting for connection attention',
     'account-order': action.blockingAction?`Waiting for earlier ${displayLabel(action.blockingAction.kind)}${action.blockingAction.state==='failed'?' · Needs attention':''}`:'Waiting for an earlier account job',
     'provider-capacity': 'Waiting for the current service scan',
+    slowed: 'Held back by an automation',
     yielded: 'Import paused between pages · Waiting to continue',
     'worker-capacity': 'Queued · Waiting for other jobs',
   };

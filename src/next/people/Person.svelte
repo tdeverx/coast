@@ -2,6 +2,7 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import { Button, Cell, Cells, Dialog, Field, Picker, Stack, Switch, Waiting } from 'coastal';
+  import Again from '../Again.svelte';
   import type { Hours, Right, RightValue } from '#lib/auth/rights.js';
   import { rightOf, says } from '#lib/auth/rights.js';
   import { message } from '#lib/ui/client.js';
@@ -126,7 +127,7 @@
         </Cells>{/if}
     {/each}
     {@render more()}
-  {:else if people.lost.includes(who.id)}<Cells title="What they can do"><Cell icon="retry" label="Try again" line="Coast did not answer" onclick={() => void people.read(who.id)} /></Cells>
+  {:else if people.lost.includes(who.id)}<Cells title="What they can do"><Again onretry={() => void people.read(who.id)} /></Cells>
   {:else}{@render waiting()}{/if}
   {#if changed.length}<Cells title="What changed">{#each changed as one (one.id)}{@const words = didWords(one, people.names)!}<Cell icon="history" label={words.label} line={words.line} long value={seen(one.createdAt)} />{/each}</Cells>{/if}
 </Stack>

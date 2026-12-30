@@ -67,7 +67,7 @@
 <!-- On a phone these stand under it, or it would move down with them. -->
 {#snippet choose()}<Stack across="wrap">
   <Button icon="left" label="Back" onclick={onback} />
-  <Button icon="sliders" label="Settings" pressed={beside} onclick={settings} />
+  <Button icon="settings" label="Settings" pressed={beside} onclick={settings} />
   {#if !screen.phone}{@render tools()}{/if}
 </Stack>{/snippet}
 
@@ -86,7 +86,7 @@
 {/snippet}
 
 {#snippet options(id: string)}{@const page = of(id)}
-  {#if page?.step}{@const step = page.step}<Options {step} trouble={wrong.get(step.id)} others={others(one, step, all)} {still} fixed={(option) => fixed(one, step, option)} onset={(option, value) => set(step, option, value)} onswap={(to) => swap(step, to)} onremove={goes(one, step) ? () => { at = undefined; change((steps) => take(steps, step.id)); } : undefined} />
+  {#if page?.step}{@const step = page.step}<Options {step} trouble={wrong.get(step.id)} others={others(one, step, all)} {still} fixed={fixed(one, step)} onset={(option, value) => set(step, option, value)} onswap={(to) => swap(step, to)} onremove={goes(one, step) ? () => { at = undefined; change((steps) => take(steps, step.id)); } : undefined} />
   {:else if page?.place}<Stack>{@render add(page.place)}</Stack>
   {:else}<Choosing label="What starts it" from={starts(all)} onpick={(id) => { at = change((steps) => { const first = made(id); steps.splice(0, steps.length, first); return first; }).id; }} />{/if}
 {/snippet}

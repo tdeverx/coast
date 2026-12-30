@@ -214,7 +214,7 @@ export function validateReferenceCoverage(options: {
     if (!represented.has(owner)) throw new Error(`Dynamic reference owner is not represented: ${owner}`);
     for (const target of targets) if (!represented.has(target)) throw new Error(`Dynamic reference target is not represented: ${target}`);
   }
-  const unaccounted = options.sources.filter(path => path.endsWith('.svelte') && !path.startsWith('src/routes/(classic)/ui-preview/') && !path.startsWith('src/routes/(next)/') && !path.startsWith('src/routes/(door)/') && !path.startsWith('src/next/') && path !== emptyErrorRoute && !represented.has(path));
+  const unaccounted = options.sources.filter(path => path.endsWith('.svelte') && !path.startsWith('src/routes/(classic)/ui-preview/') && !path.startsWith('src/routes/(next)/') && !path.startsWith('src/routes/(away)/') && !path.startsWith('src/routes/(door)/') && !path.startsWith('src/next/') && path !== emptyErrorRoute && !represented.has(path));
   if (unaccounted.length) throw new Error(`User-facing Svelte owners missing reference coverage:\n${unaccounted.sort().join('\n')}`);
   return { recipes: options.recipes.length, owners: represented.size, internal: Object.keys(internalReferenceOwners).length, delegated: Object.keys(delegatedReferenceRoutes).length };
 }

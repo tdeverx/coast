@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One thing, the whole screen. The page underneath is out of sight and out of reach. What an app draws itself, like a book in 3D, gets an element of its own there. It may start as something on the page, so the dark comes up behind it, and leaves before it is back.
+One thing, the whole screen. The page underneath is out of sight and out of reach. It is dark on a light page too. What an app draws itself, like a book in 3D, gets an element of its own there. It may start as something on the page, so the dark comes up behind it, and leaves before it is back.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |

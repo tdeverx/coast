@@ -41,6 +41,63 @@ Matches between a person and a title (`taste.refresh`) and game details (`igdb.*
 
 All of them open on the automations canvas like any other task. Letters, webhooks and accesses start when something happens, so they have a starting block of their own instead of an interval, and these three blocks can't start an automation someone makes. Accesses that run out can't be turned off.
 
+The library's starting block (`scan`) also holds how often everything is read again, which is `fullIntervalHours` of the Jellyfin service: in between, a scan only takes what changed. The backup's (`nightly`) holds its time and the time zone that time goes by. Both blocks start nothing else, and a copy of such a task gets the ordinary `every` or `time` instead.
+
 A queued job carries `_startedAt` from its first claim until it succeeds, fails or is recovered. It survives yields, so the time shown is that of the whole job and not of its last part. `running.server.ts` puts jobs, rounds and backups together for `GET /api/v1/admin/automations/running`, which Backstage shows under Now: what goes on, what failed, what comes next, and how many runs wait.
 
+### Slower tasks
+
+A queued job works in pieces of ten seconds at most and then yields (`jobCheckpoint`). A slow one (`pace.server.ts`) rests after each piece for three times as long as the piece took, between five seconds and a minute, and only one slow job is at it at a time. So a task takes about a quarter of the time it otherwise would, and the rest of the queue goes on as before.
+
+- "Run a task" marks the jobs it starts (`_pace`): always slow, or slow while somebody watches. A task that goes in one piece, like a backup or artwork copies, always runs at full speed, and the automation says so.
+- "Slow all tasks down" is kept in `system_settings` as `automation-pace` and holds for everything Coast schedules itself, never for what someone started by hand, live activity, changes from Jellyfin, emails or webhooks. Set to "A stop", scheduled jobs stay on the queue and nothing new is scheduled. It ends once nobody watches any more, when its time is up, or when its automation is turned off. Backups go on in any case.
+
+- `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-pace-db.test.ts` checks this against the real queue.
 - `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-tasks-db.test.ts` checks these timings, the locked and event-started tasks, waiting until it's quiet, the time a job keeps across yields, and the running view.
+
+## Jobs in Backstage
+
+**Backstage → Now → Jobs** lists the background jobs of the server, one row for each kind and state, with the last error of whatever failed or is tried again and the moment it goes on. Whoever may change services can retry, move up or cancel all of a row at once, or one job alone. It uses the commands of the classic Jobs page (`/api/v1/queue/tasks`), so their rules are the same. **Library → Titles without a match** (`GET /api/v1/admin/unmatched`) lists what Jellyfin and Trakt have that Coast could not place, and why.
+
+## What automations notice of playback, and asking again
+
+`engine.server.ts` looks once a minute, so playing itself costs nothing more. A viewing starts once, whichever sessions it went through as its quality changed (`viewing_id`). It stops when its last session ended, or when nothing was heard from it for five minutes. A pause isn't a stop, and neither is going on with something else right away, like the next episode. "Someone starts or stops watching" says which of the two it is for, and one saved before that choice existed keeps starting only as someone begins.
+
+"Keep it for later" puts its run down for as many days as it is set to, and then goes back to the question it came from, as another round of the same run. It ends when somebody watched the title meanwhile or when the request is no longer there. While the question is open, someone else watching the title gives as long again from when they last did.
+
+- `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-again-db.test.ts` checks both.
+
+Someone watching through a shared link doesn't set it off: the link belongs to whoever shared it, and they aren't watching.
+
+Coast removes no files itself. The ready-made "Unwatched titles" asks whoever requested a title, and when they let it go or don't answer, admins get a note with the title and take care of it themselves. It comes in "Try out", which only writes down what it would do. "Remove it" is a step Coast can't do yet, and leaves out.
+
+## What else starts, checks and waits
+
+`moments.server.ts` reads back what happened, once a minute, from what the database keeps anyway: a title that can be played, arrived or comes out today; something watched, finished, dropped or rated; a request that was answered, is ready or got stuck; the server getting busy or quiet; someone new, a new device, a friend request or a recommendation; and a service that needs signing in. Nothing people do waits for it. It looks a quarter of an hour back, so an automation that was just turned on also starts for that, and each thing starts an automation once.
+
+- An import starts nothing: what was watched or dropped long ago, ratings from elsewhere, what a new server brings on its first day, and requests that were ready before someone connected Seerr.
+- Episodes of one show count once a day, a whole season marked at once counts once, and a show is finished with the last episode someone hadn't seen.
+- "A new episode airs" starts from 9 in the morning, by the clock of the server, because Coast knows the day and not the hour.
+- "Only what I follow" means the owner: shows they are in or keep for later, without what they dropped.
+- A server is quiet since the last moment more streams played than are set. That is read from the sessions, so a restart doesn't start it over.
+
+`checks.server.ts` holds the checks that only look something up. What Coast doesn't know, like the age a title suits, takes the way "Otherwise". "Bandwidth is left" goes by the limit in "Share the bandwidth" and says yes while nothing shares it. A check of the title, like "They saw it already", is about whoever set it off, or the owner when it is about nobody.
+
+"Ask them yes or no" puts its words in a note with two answers. "Try what failed again" takes the failed tasks Coast ran by itself in the last day, never what someone did by hand. A few blocks still say "Not yet", because Coast has nothing to do them with: they are listed by `cannot` in `hooked.ts`.
+
+- `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-moments-db.test.ts` checks all of these.
+
+## Sharing the bandwidth, and stopping a stream
+
+"Share the bandwidth" (`bandwidth.server.ts`) counts while its automation is on and does things by itself. In "Try out" it writes down who would have got how much, and in "Asks first" it only looks too, because a yes to one stream is no yes to every stream after it. It has to come after "Someone starts or stops watching", with nothing between but notes and the checks of hours, streams, title and standing. When several automations share, the first one counts.
+
+Each stream keeps three numbers on its session: what it would play at alone (`wanted_bitrate`), its part (`shared_bitrate`) and what it was started with (`max_bitrate`). Parts are worked out once a minute and as someone starts or stops, over everyone heard from in the last two minutes, or paused for less than ten.
+
+- A new stream starts under its part. When everything is taken and "New ones wait" is set, it is refused with a sentence that says so. Whoever watches already never waits: they get the least.
+- A stream that plays hears in the answer to its progress report that it should change (`change`: `now` or `pause`), as "Changes a stream" says: right away, a moment after the next pause or skip, or never. It goes down when its part is 5% less and up when it is 25% more, so that it doesn't change for nothing. The player changes it like another quality and stays with what the person picked. One that fails goes on as it was and isn't asked again.
+- What Jellyfin can't make smaller plays as it is, and so do parties and shared links. They count as used, and nobody else gets their bandwidth.
+- People at home are left out unless that is switched off: a private address, with no proxy naming a public one. Behind a proxy that names nobody, everyone looks like they are at home, and a device with a public IPv6 address looks like it is outside. See [deployment](deployment.md#people-at-home-behind-a-proxy).
+
+"Stop their stream" ends the viewing on the server as if they had stopped it, so their place is kept. The player closes at its next report (`ended`), within about ten seconds, and they get a note. It doesn't keep them from starting again.
+
+- `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-bandwidth-db.test.ts` checks the parts, full and at home, starting and changing against a made-up Jellyfin, and stopping. `bun test tests/automations-share.test.ts` checks how it is divided.

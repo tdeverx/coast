@@ -250,7 +250,8 @@
       {#if aside}<div class="aside">
       <div class="note"><Swap id={title.note && title.id} what={title.note}>{#snippet children(note)}<Text lines={2}>{note}</Text>{/snippet}</Swap></div>
       {#if titles.length > 1 || any}
-        <div class="turns">
+        <!-- A side comes in over them, and its words would stand on top of theirs. -->
+        <div class="turns" inert={side.near} {@attach motion.focus(() => !side.near)}>
           {#if titles.length > 1}<Arrow way="back" label="Previous" onclick={() => void step(-1)} />{/if}
           <Button bare material="none" icon="pause" label="Pause" pressed={paused} whenOn={{ icon: 'play', label: 'Play' }} onclick={flip} />
           {#if any}<Button bare material="none" icon="muted" label="Sound" pressed={sound} whenOn={{ icon: 'volume', label: 'Mute' }} disabled={!trailer} onclick={() => (sound = !sound)} />{/if}
@@ -273,7 +274,7 @@
   /* It goes on past the side of the screen where the blur is, so the blur has something real to blur there. */
   .world { position: absolute; inset: 0 0 0 calc(-1 * var(--space-section)); overflow: hidden; }
   .sky { position: absolute; inset: 0; }
-  .on { position: absolute; inset: 0 0 var(--more); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-edge); padding: var(--space-edge); pointer-events: none; }
+  .on { position: absolute; inset: 0 0 var(--more); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-edge); padding: var(--space-edge) var(--space-edge) calc(var(--space-edge) + var(--full) * var(--outer-foot, 0px)); pointer-events: none; }
   /* As far from the foot as from the sides, and from the buttons, which keep that themselves. */
   .more { position: absolute; inset: auto 0 0; padding-block-end: var(--space-edge); pointer-events: auto; }
   /* Clear of a `Rail`, which the picture goes on under. */
@@ -288,22 +289,25 @@
   .cover { --tall: calc(var(--size-hero) - 4 * var(--space-section)); display: grid; place-items: center; height: var(--tall); } /* by hand: clear of the bar and of the row under it */
   .disc { margin-inline-end: calc(var(--tall) * 0.3); } /* by hand: what comes out of a sleeve needs room */
   [data-place='across'] .cover { --tall: calc(var(--width-name) - 2 * var(--space-section)); }
-  .narrow .stands { inset: calc(2 * var(--space-edge) + var(--size-control)) 0 auto; }
+  .narrow .stands { inset: calc(var(--outer-head, 0px) + 2 * var(--space-edge) + var(--size-control)) 0 auto; }
   .narrow .cover { --tall: calc(var(--size-hero) * 0.42); } /* by hand: as said above */
   .face { width: var(--size-dial); height: var(--size-dial); }
   .narrow .words { gap: var(--space-nest); }
   .path { margin: 0; font: var(--text-body); }
   .path > span { display: inline-flex; max-width: 100%; }
-  /* One line, and whatever would start a second one is not there. */
-  .facts { display: flex; flex-wrap: wrap; column-gap: var(--space-gap); font: var(--text-body); height: 1lh; overflow: hidden; }
+  /* One line, and whatever would start a second one is not there. The room round it is only for a press beside the words. */
+  .facts { display: flex; flex-wrap: wrap; gap: var(--space-gap); font: var(--text-body); height: 1lh; box-sizing: content-box; margin-block: calc(-1 * var(--space-tight)); padding-block: var(--space-tight); overflow: hidden; }
   .facts > :global(*) { white-space: nowrap; }
   .story { text-wrap: pretty; }
   /* Always as high, whatever the note says: beside the buttons, or on a line of its own where that is too narrow. */
   .does, .can, .aside, .turns { display: flex; align-items: center; gap: var(--space-gap); min-height: var(--size-control); }
   .does { pointer-events: auto; }
   .can, .turns { flex: none; }
+  .turns[inert] { opacity: 0; visibility: hidden; }
   .aside, .note { flex: 1; min-width: 0; }
   .narrow .does { flex-direction: column; align-items: stretch; }
+  /* Closer together on a phone, so the first one keeps room for its word. */
+  .narrow .can { gap: var(--space-nest); }
   .narrow .aside { flex: none; }
   /* The blur goes on past the left of the picture by a section's space, and so does the picture, so there is something real to blur there. */
   .veil { position: absolute; inset: 0 0 0 calc(-1 * var(--space-section)); pointer-events: none; }

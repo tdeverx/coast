@@ -6,8 +6,8 @@ import { getDb, getSql } from '../src/lib/server/db';
 import { claimNextAction } from '../src/lib/server/queue';
 import { round, roundSoon, roundsNext, runRound, roundsGoing } from '../src/lib/server/automations/rounds.server';
 import { runningView } from '../src/lib/server/automations/running.server';
-import { fresh, makeAutomation, resetAutomation, saveAutomation } from '../src/lib/server/automations/store.server';
-import { taskGate, timings, waits } from '../src/lib/server/automations/tasks.server';
+import { checked, fresh, makeAutomation, resetAutomation, saveAutomation } from '../src/lib/server/automations/store.server';
+import { taskGate, taskShape, timings, waits } from '../src/lib/server/automations/tasks.server';
 import { automationsView, automationRuns, runNow } from '../src/lib/server/automations/view.server';
 import { scheduleGameMetadata } from '../src/lib/games/maintenance.server';
 import { made } from '../src/lib/automations/steps';
@@ -16,7 +16,7 @@ import type { SessionUser } from '../src/lib/server/auth';
 const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip;
 const sql = on ? getSql() : (undefined as never as ReturnType<typeof getSql>);
 const tag = `t${Date.now().toString(36)}`;
-let owner: SessionUser, igdb: string, tmdb: string, trakt: string, connection: string;
+let owner: SessionUser, igdb: string, tmdb: string, trakt: string, jellyfin: string, connection: string;
 
 const steps = async (id: string) => (await automationsView(owner)).all.find((one) => one.id === id)!.steps;
 /** Its steps with another timing, and with waiting until it's quiet. */
@@ -34,7 +34,7 @@ beforeAll(async () => {
   const [boss] = await sql`insert into users(username, role, owner, settings) values(${`${tag}-owner`}, 'admin', true, '{"featurePermissions":{"game":true}}'::jsonb) returning id, username`;
   owner = { id: boss.id, username: boss.username, email: null, role: 'admin', settings: {}, owner: true };
   const service = async (provider: string) => (await sql<{ id: string }[]>`insert into provider_instances(provider, name, base_url, credentials, settings) values(${provider}, ${`${tag}-${provider}`}, 'https://fixture.invalid', 'x', '{}'::jsonb) returning id`)[0].id;
-  [igdb, tmdb, trakt] = [await service('igdb'), await service('tmdb'), await service('trakt')];
+  [igdb, tmdb, trakt, jellyfin] = [await service('igdb'), await service('tmdb'), await service('trakt'), await service('jellyfin')];
   [{ id: connection }] = await sql`insert into provider_connections(user_id, instance_id, external_user_id) values(${owner.id}, ${trakt}, '42') returning id`;
   fresh();
 });
@@ -44,7 +44,7 @@ afterAll(async () => {
   await sql`delete from automations`;
   await sql`delete from system_settings where key in ('automation-rounds', 'automation-rounds-ended', 'taste-refresh', 'backup-job')`;
   await sql`delete from users where username like ${`${tag}-%`}`;
-  await sql`delete from provider_instances where id in ${sql([igdb, tmdb, trakt])}`;
+  await sql`delete from provider_instances where id in ${sql([igdb, tmdb, trakt, jellyfin])}`;
   fresh();
 });
 
@@ -68,6 +68,30 @@ run('a timing is kept by itself, and goes back to how it came', async () => {
   await saveAutomation(owner, 'hooks', { on: true });
   const after = await timings(sql);
   expect([after.copies.minutes, after.taste.minutes, after.hooks.on]).toEqual([360, 60, true]);
+});
+
+run('the library says how often it looks at all of it again, and everything else about its service stays', async () => {
+  const schedule = async () => (await sql`select settings->'schedule' as now from provider_instances where id = ${jellyfin}`)[0].now;
+  const [start, job] = await steps('library');
+  expect([start.block, start.set]).toEqual(['scan', { often: '10-minutes', full: '24' }]);
+  await saveAutomation(owner, 'library', { steps: [{ ...start, set: { often: '30-minutes', full: '168' } }, job] });
+  expect(await schedule()).toMatchObject({ intervalMinutes: 30, fullIntervalHours: 168, userIntervalMinutes: 10 });
+  expect((await steps('library'))[0].set).toEqual({ often: '30-minutes', full: '168' });
+  await saveAutomation(owner, 'history', { steps: await every('history', 'hour') });
+  expect(await schedule()).toMatchObject({ fullIntervalHours: 168, userIntervalMinutes: 60 });
+  expect(saveAutomation(owner, 'library', { steps: [{ ...start, set: { often: 'hour', full: '721' } }, job] })).rejects.toMatchObject({ status: 400 });
+  await resetAutomation(owner, 'library');
+  expect(await schedule()).toMatchObject({ intervalMinutes: 10, fullIntervalHours: 24 });
+});
+
+run('the backup goes by the clock that was picked for it', async () => {
+  const [start, job] = await steps('backup'), to = (zone: string) => checked([{ ...start, set: { at: '04:15', zone } }, job], true);
+  expect(start.block).toBe('nightly');
+  expect(taskShape('backup', to('Europe/Amsterdam')).start.set).toEqual({ at: '04:15', zone: 'Europe/Amsterdam' });
+  for (const wrong of ['', '+02:00', 'Europe/Nowhere']) expect(() => to(wrong)).toThrow('is set to something it can’t be');
+  await sql`insert into system_settings(key, value) values('backup-policy', ${JSON.stringify({ enabled: true, time: '04:15', timeZone: 'Asia/Tokyo', keep: 7, recipient: '' })}::text::jsonb) on conflict (key) do update set value = excluded.value`;
+  expect((await steps('backup'))[0].set).toEqual({ at: '04:15', zone: 'Asia/Tokyo' });
+  await sql`delete from system_settings where key = 'backup-policy'`;
 });
 
 run('access never goes off, and what starts a task starts nothing else', async () => {

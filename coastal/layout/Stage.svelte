@@ -1,5 +1,5 @@
 <!--
-  One thing, the whole screen. The page underneath is out of sight and out of reach.
+  One thing, the whole screen. The page underneath is out of sight and out of reach. It is dark on a light page too.
   What an app draws itself, like a book in 3D, gets an element of its own there. It may start as something on the page, so the dark comes up behind it, and leaves before it is back.
 -->
 <script lang="ts">
@@ -8,6 +8,7 @@
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
   import { light } from '../materials/light.svelte';
+  import { scheme } from '../tokens/root';
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
   import Swap from '../materials/Swap.svelte';
@@ -45,6 +46,8 @@
   } = $props();
   const { fade, focus, share } = useMotion(), scene = useMaterialScene(), side = useAside();
   $effect(() => { if (paper && open) return light.stand(); });
+  // What has the whole screen is dark round it, by day too.
+  $effect.pre(() => { if (open) return scheme.film(); });
   let last = $state.raw<Snippet>();
   $effect.pre(() => { if (over) last = over; });
   // What is there from the start does not come in. What is drawn does, from wherever it was on the page.
@@ -86,5 +89,5 @@
   .leaves { opacity: 0; visibility: hidden; }
   .own { inset: 0; outline: none; touch-action: none; }
   .over { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--canvas); pointer-events: auto; opacity: 0; visibility: hidden; }
-  .corner { position: absolute; top: var(--space-edge); left: var(--space-edge); pointer-events: auto; opacity: 0; visibility: hidden; }
+  .corner { position: absolute; top: calc(var(--space-edge) + var(--outer-head, 0px)); left: var(--space-edge); pointer-events: auto; opacity: 0; visibility: hidden; }
 </style>

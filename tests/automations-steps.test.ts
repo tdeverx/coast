@@ -69,7 +69,7 @@ test('what comes with Coast works as it stands', () => {
   expect(says(blockOf('every').options![0]!, '15-minutes')).toBe('15 minutes');
 });
 test('what Coast cannot run yet is said, and only what leads nowhere stops it', () => {
-  const fair = ready().find(({ id }) => id === 'fair')!, own = [made('watched'), made('note')];
+  const fair = ready().find(({ id }) => id === 'fair')!, own = [made('won'), made('note')];
   expect(runs(fair.steps)).toBe(true);
   expect(cannot(fair.steps)).toEqual([]);
   // Kept by who already had it, and said.

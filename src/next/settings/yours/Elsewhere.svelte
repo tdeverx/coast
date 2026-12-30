@@ -76,7 +76,7 @@
       {#if !service.by}<Cell icon="close" label="Disconnect" danger disabled={doing.busy} busy={doing.busy} onclick={() => void disconnect()} />{/if}
     </Cells>
   {:else if service.by}
-    <Cells title="Connect" message={`Comes with your ${service.by} account.`}><Cell icon="link" label="Not connected" /></Cells>
+    <Cells title="Connect" message={accounts.all.some((one) => one.service.name === service.by && isOn(one.login)) ? `Comes with your ${service.by} account, by itself, the first time you need it.` : `Comes with your ${service.by} account, so connect that first.`}><Cell icon="link" label="Not connected" /></Cells>
   {:else if service.id === 'comicvine'}
     <Cells title="Connect" message="The server looks comics up for everyone. There is nothing of yours to connect."><Cell icon="server" label="Through the server" /></Cells>
   {:else if service.id === 'jellyfin' && !login.managedReconnect}

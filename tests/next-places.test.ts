@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { libraryOptionsSchema } from '#lib/server/queries/library.js';
 import { libraryTypeOf, libraryTypeQuery, libraryTypes } from '#lib/library-types.js';
 import { labelPath } from '#lib/topics.js';
-import { homeOf, nameAt, pages, placeAt, placesFor, thingAt, types, type Has } from '../src/next/places';
+import { homeOf, inClassic, nameAt, pages, placeAt, placesFor, thingAt, types, type Has } from '../src/next/places';
 import { laterOf } from '../src/next/library/lists';
 import * as v from 'valibot';
 
@@ -38,11 +38,14 @@ describe('the places in the menu', () => {
   test('a profile that only gets what its home allows has For You, its library and what that says, and Discover only then', () => {
     const limited = { ...none, limited: true, features: { social: true }, planning: true };
     expect(names(limited)).toEqual(['For You', 'Movies', 'Shows']);
-    const parts = { later: true, ratings: true, lists: false, trailers: true, taste: true, friends: true, discover: true };
+    const parts = { later: true, ratings: true, lists: false, trailers: true, taste: true, friends: true, discover: true, music: false, reading: false };
     expect(names({ ...limited, parts })).toEqual(['For You', 'Later', 'Movies', 'Shows']);
     expect(names({ ...limited, parts: { ...parts, later: false, lists: true } })).toEqual(['For You', 'Lists', 'Movies', 'Shows']);
     const thing = (has: Has, discovers: boolean) => thingAt(new URL('/library?kind=movie', 'http://coast'), placesFor(has), discovers)?.ways.map(({ value }) => value);
     expect([thing({ ...limited, parts }, true), thing(limited, false)]).toEqual([['discover', 'library'], ['library']]);
+    // Theirs is of movies and shows only, whatever else its home lets it have.
+    const way = (kind: string) => thingAt(new URL(`/library?kind=${kind}`, 'http://coast'), undefined, 'screen')?.ways.map(({ value }) => value);
+    expect(['movie', 'show', 'music', 'book'].map(way)).toEqual([['discover', 'library'], ['discover', 'library'], ['library'], ['library']]);
   });
   test('each address leads back to its own place', () => {
     for (const { id, href } of [...pages, ...types]) expect(at(href)).toBe(id);
@@ -76,5 +79,11 @@ describe('what stands on them', () => {
   test('Later has a list for each other type someone has', () => {
     expect(laterOf(placesFor(none))).toEqual([]);
     expect(laterOf(placesFor(all)).map(({ name }) => name)).toEqual(['Music', 'Books', 'Comics', 'Games']);
+  });
+  test('only an address the classic interface has a page for leads there', () => {
+    const there = (href: string) => inClassic(new URL(href, 'http://coast'));
+    for (const href of ['/library?username=robin', '/planning', '/planning?view=plans', '/settings/account', '/synced/one', '/music/one/two']) expect(there(href)).toBe(true);
+    // Not a page anywhere, or switched off on this server and so in neither.
+    for (const href of ['/nonsense', '/friends', '/libraryfoo', '/planning?view=releases', '/planning?view=calendar']) expect(there(href)).toBe(false);
   });
 });

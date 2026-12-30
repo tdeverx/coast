@@ -7,6 +7,7 @@
   import type { StatusPreference } from '#lib/social/status.js';
   import Asking from '../Asking.svelte';
   import Proving from '../settings/yours/Proving.svelte';
+  import Letting from '../settings/yours/Letting.svelte';
   import type { Hub, HubPlace } from './hub.svelte';
   import PlanFoot from '../planning/Foot.svelte';
   import PlanTop from '../planning/Top.svelte';
@@ -72,11 +73,12 @@
   {:else}<Empty icon="server" title="All quiet" line="What Coast does by itself, and what needs you, shows up here." />{/if}
 {/snippet}
 
+<!-- The server answers this address, not the app, so the browser has to ask for it. -->
+{#snippet classic()}<Button label="Classic Coast" onclick={() => location.assign('/classic')} />{/snippet}
 {#snippet finds()}<PlanTop planning={hub.planning} />{/snippet}
-<Side bind:this={side} label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={hub.open && hub.place === 'planning' && hub.at.at(-1) === 'what' ? finds : screen.narrow ? beside?.preview : undefined} {deeper} {over} back={beside?.further?.back ?? (deeper || (hub.open && hub.place) ? hub.out : hub.return)} started={main && !welcome.greets} footed={greets || hub.place === 'planning' || (!!hub.feed && ahead !== undefined)}>
+<!-- A profile in someone's home follows the interface of that home, so it has no way to the classic one. -->
+<Side bind:this={side} label="Your hub" start={hub.settings.account.managed ? undefined : classic} open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={hub.open && hub.place === 'planning' && hub.at.at(-1) === 'what' ? finds : screen.narrow ? beside?.preview : undefined} {deeper} {over} back={beside?.further?.back ?? (deeper || (hub.open && hub.place) ? hub.out : hub.return)} started={main && !welcome.greets} footed={greets || hub.place === 'planning' || (!!hub.feed && ahead !== undefined)}>
   {#snippet foot()}{#if greets}<Button label="Skip" onclick={welcome.skip} />{:else if hub.place === 'planning'}<PlanFoot {hub} />{:else}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/if}{/snippet}
-  <!-- The server answers this address, not the app, so the browser has to ask for it. -->
-  {#snippet start()}<Button label="Classic Coast" onclick={() => location.assign('/classic')} />{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}
     <Switcher as="fan" {people} bind:value={() => switching?.value(you) ?? you.id, (id) => switching?.to(id)} bind:open={hub.who} unlock={async (id, pin) => !!switching && switching.unlock(id, pin)} statuses={may.social ? statuses : undefined} bind:status={() => userStatus.preference, (to) => void chooseStatus(to as StatusPreference)} leave={hub.room}>
@@ -97,3 +99,4 @@
 </Side>
 <Asking />
 <Proving />
+<Letting />

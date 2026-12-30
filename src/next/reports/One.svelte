@@ -1,6 +1,7 @@
 <!-- One thing you told: how far it is, whether it is right again for you, and what was said about it. -->
 <script lang="ts">
-  import { Button, Empty, Rows, Stack, Steps, Swap, Text, Waiting, clock, type Who } from 'coastal';
+  import { Button, Rows, Stack, Steps, Swap, Text, Waiting, clock, type Who } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import { saysOf } from '#lib/reports/model.js';
   import { shownOf } from '../titles';
   import { look, lookOf } from './look';
@@ -27,5 +28,5 @@
     {#if one.stage !== 'no'}<Steps label="How far it is" at={placeAt(one)} steps={stepsOf(one, keeper)} />{/if}
     {#if page}<Talk lines={page.lines} {you} hint={keeper ? `Write to ${keeper}` : 'Write something'} onsend={(text) => reports.step(id, 'say', text)} />{/if}
   </Stack>
-{:else if reports.gone.includes(id)}<Stack><Empty icon="info" title="This report is gone" line="It was taken back, or its title left your library." /></Stack>
+{:else if reports.gone.includes(id)}<Stack><Trouble stage="gone" what="report" line="It was taken back, or its title left your library." /></Stack>
 {:else}<Stack><Waiting as="note" /><Waiting caption /></Stack>{/if}

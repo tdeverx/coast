@@ -3,7 +3,7 @@
 import { untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import { innerWidth } from 'svelte/reactivity/window';
-import { Hands, screen, type Chapter, type Playing } from 'coastal';
+import { Hands, screen, waits, type Chapter, type Playing } from 'coastal';
 import { closeReading, hideReading, reader, retryReadingSave } from '#lib/reading/client.svelte.js';
 import { holdReading } from '#lib/reading/hold.svelte.js';
 import { keepLook, savedLook, type ReadingLook } from '#lib/reading/look.js';
@@ -91,7 +91,7 @@ export class Reading {
     $effect(() => {
       const now = innerWidth.current;
       if (now === wide || !this.there) { wide = now; one = screen.phone; return; }
-      const timer = setTimeout(() => { const other = one || screen.phone; wide = now; one = screen.phone; this.#pressed = undefined; if (other) this.#held.renew(); }, 300);
+      const timer = setTimeout(() => { const other = one || screen.phone; wide = now; one = screen.phone; this.#pressed = undefined; if (other) this.#held.renew(); }, waits.pauses);
       return () => clearTimeout(timer);
     });
   }

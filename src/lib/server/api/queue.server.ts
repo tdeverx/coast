@@ -13,7 +13,8 @@ export async function handleQueue(context: ApiContext): Promise<Response | undef
       else if(path[1]==='tasks'&&path.length===3&&method==='POST'&&['retry','cancel','promote'].includes(path[2])){
         const kind=typeof body.kind==='string'&&/^[a-z0-9][a-z0-9._-]{1,79}$/.test(body.kind)?body.kind:null;
         if(!kind)throw new AppError(400,'Invalid task kind.');
-        result=await updateTaskActions(user,kind,body.instanceId==null?null:uuid(body.instanceId),path[2] as 'retry'|'cancel'|'promote',uuid(body.commandId));
+        if(body.state!==undefined&&body.state!=='pending'&&body.state!=='failed')throw new AppError(400,'Invalid task state.');
+        result=await updateTaskActions(user,kind,body.instanceId==null?null:uuid(body.instanceId),path[2] as 'retry'|'cancel'|'promote',uuid(body.commandId),body.state);
       }
       else if(path[1]==='task-commands'&&path.length===2&&method==='GET')result=await listTaskCommands(user);
       else if(path[1]==='task-commands'&&path.length===3&&method==='GET')result=await readTaskCommand(user,uuid(path[2]));

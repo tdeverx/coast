@@ -31,7 +31,7 @@ export async function handlePlayback(context: ApiContext): Promise<Response | un
         await verifyPlaybackResume(uid, uuid(path[1]));
         return Response.json({ ok: true }, { headers: { 'Cache-Control': 'private, no-store' } });
       }
-      if (path.length === 1 && method === 'POST') result = await startPlayback(uid, body, undefined, context.request.signal);
+      if (path.length === 1 && method === 'POST') result = await startPlayback(uid, body, undefined, context.request.signal, await context.home?.());
       else if (path[2] === 'progress' && method === 'POST')
         result = await progressPlayback(uid, uuid(path[1]), body);
       else if (path[2] === 'error' && method === 'POST')

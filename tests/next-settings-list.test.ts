@@ -23,7 +23,6 @@ const gone: Record<string, string> = {
   'features.browseSidebar': 'there is no sidebar on the left any more, the search goes everywhere',
   'features.rowReflections': 'the glass of the new UI always takes what lies under it',
   'features.newInterface': 'it is the switch to the new UI itself: People hands it out and /classic turns it off',
-  'features.homeProfiles': 'whether someone has them, and how many, is a right of their group',
 };
 
 test('everything someone sets today is somewhere, or said to be gone', () => {
@@ -56,7 +55,7 @@ test('every tab has one row in the settings', () => {
 test('a row says what is set in it, and nothing that is not known or not there', () => {
   const now = (values: Record<string, Value>) => (id: string) => values[id];
   expect(says({ now: now({ audience: 'private', next: false }), theme: 'Mist', twice: false, connected: 0 })).toEqual({ security: 'Second step off', privacy: 'Only you', appearance: 'Mist', playback: 'Autoplay off', services: 'None' });
-  expect(says({ now: now({ audience: 'friends', next: true }), twice: true, connected: 2 })).toEqual({ security: 'Second step on', privacy: 'Friends', appearance: 'Your own', playback: 'Autoplay on', services: '2 connected' });
+  expect(says({ now: now({ audience: 'friends', next: true }), theme: 'Plain', twice: true, connected: 2 })).toEqual({ security: 'Second step on', privacy: 'Friends', appearance: 'Plain', playback: 'Autoplay on', services: '2 connected' });
   expect(says({ now: now({}), theme: 'Mist' })).toEqual({ security: undefined, privacy: undefined, appearance: 'Mist', playback: undefined, services: undefined });
 });
 

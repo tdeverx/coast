@@ -1,4 +1,6 @@
 export type TaskControlAction = 'retry' | 'cancel' | 'promote';
+/** Of a kind that both waits and failed, only the ones that stand like this. */
+export type TaskControlState = 'pending' | 'failed';
 export type TaskControlSpec = {kind:string;instanceId:string|null;action:TaskControlAction};
 export type TaskControlCommand = TaskControlSpec & {
   id:string;

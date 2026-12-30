@@ -68,7 +68,7 @@ const one = /^\/(genres|studios|networks|people)\/([^/]+)$/;
  * What an address is about, however it is seen: home, a type, or one genre, studio, network or person. Nothing for a page that is one of a kind.
  * Home has For You, Friends and Upcoming. The other places have Discover and Library.
  */
-export function thingAt({ pathname, searchParams }: Address, among: readonly Place[] = all, /** Whether whoever looks has Discover. */ discovers = true): { key: string; ways: Way[]; way: string; home?: boolean } | undefined {
+export function thingAt({ pathname, searchParams }: Address, among: readonly Place[] = all, /** Whether whoever looks has Discover, or only that of movies and shows. */ discovers: boolean | 'screen' = true): { key: string; ways: Way[]; way: string; home?: boolean } | undefined {
   const place = placeAt({ pathname, searchParams }, among);
   const home = ['for-you', 'friends', 'upcoming'];
   if (place && home.includes(place.id)) {
@@ -78,8 +78,8 @@ export function thingAt({ pathname, searchParams }: Address, among: readonly Pla
     });
     return { key: 'home', home: true, way: place.id, ways };
   }
-  const ways = (rows: string, grid: string): Way[] => [...(discovers ? [{ value: 'discover', label: 'Discover', icon: 'discover' as const, href: rows }] : []), { value: 'library', label: 'Library', icon: 'grid', href: grid }];
-  if ((pathname === '/library' || pathname === '/discover') && place?.type && !searchParams.get('username') && !searchParams.get('of')) return { key: `type ${place.type}`, way: pathname.slice(1), ways: ways(`/discover?kind=${place.type}`, place.href) };
+  const ways = (rows: string, grid: string, rowed = !!discovers): Way[] => [...(rowed ? [{ value: 'discover', label: 'Discover', icon: 'discover' as const, href: rows }] : []), { value: 'library', label: 'Library', icon: 'grid', href: grid }];
+  if ((pathname === '/library' || pathname === '/discover') && place?.type && !searchParams.get('username') && !searchParams.get('of')) return { key: `type ${place.type}`, way: pathname.slice(1), ways: ways(`/discover?kind=${place.type}`, place.href, discovers === true || discovers === 'screen' && ['movie', 'show'].includes(place.type)) };
   if (one.test(pathname)) {
     const href = pathname.startsWith('/genres/') ? labelPath(nameAt(pathname, searchParams)!) : pathname;
     return { key: href, way: searchParams.get('view') === 'library' ? 'library' : 'discover', ways: ways(href, href + (href.includes('?') ? '&' : '?') + 'view=library') };
@@ -93,3 +93,7 @@ export function nameAt(pathname: string, params?: Address['searchParams']) {
   const label = decodeURIComponent(name);
   return of === 'genres' ? topicAt(label, params) : label;
 }
+
+const classic = /^\/(?:discover|for-you|games|library|lists|media\/[^/]+|music|people\/[^/]+|personalise|planning|profile\/[^/]+|progress|search|settings|synced\/[^/]+)(?:\/|$)/;
+/** Whether the classic interface has a page for an address that has none here, so nobody is sent there for nothing. What comes out soon is there only where the server has it, and then it is here too. */
+export const inClassic = ({ pathname, searchParams }: Address) => classic.test(pathname) && !(pathname === '/planning' && ['releases', 'calendar'].includes(searchParams.get('view') ?? ''));

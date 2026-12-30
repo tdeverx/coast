@@ -22,7 +22,7 @@ const tip = (who: string, title: string, ago = 0) => entry('recommendation', 'x'
 async function load() {
   const root = new URL('../src/next/notes/', import.meta.url), source = (await Bun.file(new URL('history.svelte.ts', root)).text())
     .replace(/import \{ untrack \} from 'svelte';/, `import { flushSync, untrack } from '${new URL('index-client.js', svelteUrl)}'; export { flushSync }; let why = $state(); export const holds = () => why; export const hold = (to) => { why = to; flushSync(); };`)
-    .replace(/import \{ lasts, .*? \} from 'coastal';/, `import { lasts } from '${new URL('../coastal/tokens/hands.ts', import.meta.url)}';`)
+    .replace(/import \{ lasts, .*? \} from 'coastal';/, `import { lasts, waits } from '${new URL('../coastal/tokens/hands.ts', import.meta.url)}';`)
     .replace("'../share/sent'", `'${new URL('../share/sent.ts', root)}'`)
     .replace(/import \{ api, .*?;/, `const { api, ApiError, message, refreshAfterChange } = globalThis.coastClient;`)
     .replace(/^import type .*$/gm, '').replace(/'\.\/(\w+)'/g, (_, name) => `'${new URL(`${name}.ts`, root)}'`);
@@ -49,6 +49,15 @@ const said = () => history!.notes.map(({ title }) => title);
 const rows = (moments = history!.own) => moments.toSorted((a, b) => a.at - b.at).map(({ note }) => note.title);
 
 describe('while the sidebar is open', () => {
+  test('joining a party from anywhere answers its invite', async () => {
+    const told = await open([]), invite = () => told.invite?.title;
+    await came([entry('synced-invite', 'Join a party', { actor: someone('wren'), media: film('Night Ferry'), subjectId: 's1', ...at(-1) })]);
+    expect(invite()).toBe('wren saved you a seat');
+    told.joined('another');
+    expect(invite()).toBe('wren saved you a seat');
+    told.joined('s1'); flushSync();
+    expect([invite(), said()]).toEqual([undefined, ['You’re in']]);
+  });
   test('Caption says what you just did there, to the end, and news waits for the pill', async () => {
     let away = true;
     const told = await open([], { away: () => away });

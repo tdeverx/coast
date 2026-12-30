@@ -57,11 +57,14 @@
   // Between those it goes to the next chapter, and comes and goes with the jumps as one of them.
   const ahead = $derived(playing.kind === 'film' ? playing.chapters?.find(({ at }) => at > playing.at) : undefined), skips = $derived(jumps && !!ahead && !over.out && !(screen.phone && social));
   const flips = $derived(hands.full !== undefined && !(screen.phone && social && pages.length > 1) && !(crowds && (social || pages.length > 1)));
+  /** The line stands over the buttons where they have no room beside each other. A page on a phone on its side has more of that than of height. */
+  const stacks = $derived(screen.narrow && !(going && screen.low && !screen.phone));
   // What is seen stands equally far apart: a button of glass is all of its circle, one without is only its sign. On a narrow screen the row has all of the width, so what is left of that goes evenly between them.
   let sizes = $state.raw({ width: 0, control: 0, icon: 0, gap: 0, nest: 0 });
   const between = $derived.by(() => {
-    if (!screen.narrow || !sizes.width) return sizes.gap;
+    if (!stacks || !sizes.width) return sizes.gap;
     const round = Number(plays) + 2 * Number(social) + Number(leaves) + Number(over.out), signs = Number(backs) + Number(ons) + Number(skips) + pages.length + Number(player.volume !== undefined) + Number(flips);
+    if (!(round + signs)) return sizes.gap;
     // Where a sign stands at an end and no glass it stays clear of the round corner: all of what is between two before the first one, half of it after the last.
     const bare = Number(!plays) + Number(!(social || leaves)) / 2;
     return (sizes.width - round * sizes.control - signs * sizes.icon) / Math.max(1, round + signs - 1 + bare);
@@ -115,20 +118,21 @@
   {:else}<Button bare material="none" icon={back ? 'rewind' : 'forward'} label={back ? `Back ${hops.back} seconds` : `Forward ${hops.on} seconds`} disabled={!!host} onclick={() => go(back ? -hops.back : hops.on)} />{/if}
 {/snippet}
 {#snippet jump(back: boolean)}<Jump shown={back ? backs : ons}>{@render step(back)}</Jump>{/snippet}
-{#snippet where()}<Along id={now.id} name={now.name} line={now.line} at={now.at} rest={now.rest} ends={playing.kind === 'page' ? undefined : playing.ends} over={screen.narrow}>
+{#snippet where()}<Along id={now.id} name={now.name} line={now.line} at={now.at} rest={now.rest} ends={playing.kind === 'page' ? undefined : playing.ends} over={stacks}>
   <!-- Someone else has the controls: where it is and what is left stay, the line to go along it does not. -->
   {#if !host}<div {@attach track}><Scrubber tall kind={playing.kind === 'page' ? undefined : playing.kind} label={playing.title} at={playing.at} look={going && (going.look ?? going.at)} step={going && (going.step ?? 1)} says={going && ((to) => going.what(to).name)} length={playing.length} chapters={playing.chapters} segments={playing.segments} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>{/if}
 </Along>{/snippet}
 
 <!-- Play, the chat and the reactions stand over the room this leaves for them, small and grown. -->
-{#if all}<div class="all" data-at={at} {@attach room} {@attach follow('--between', () => between || undefined, 'push')}>
-  {#if screen.narrow}{@render where()}{/if}
-  <div class="row">
+{#if all}<div class="all" data-body data-at={at} {@attach room} {@attach follow('--between', () => between || undefined, 'push')}>
+  {#if stacks}{@render where()}{/if}
+  <!-- On a phone the line stands over this, so with nothing to press there is no room to keep for it. -->
+  {#if !stacks || !going || plays || leaps || pages.length || social || leaves}<div class="row">
     <div class="first" class:bare={!plays}>
       {#if plays}<span class="hole"></span>{/if}
       <div class="mid" inert={loud} {@attach (node) => pointed(node, (over) => { beside = over; })}>
         {@render jump(true)}
-        {#if !screen.narrow}{@render where()}{/if}
+        {#if !stacks}{@render where()}{/if}
         {@render jump(false)}
         {#if playing.kind === 'film'}<Jump shown={skips}><Button bare material="none" icon="skip" label="Next chapter" onclick={() => ahead && player.onseek(ahead.at)} /></Jump>{/if}
         {#if over.what}<Jump round shown={over.out} off={loud} gone={over.joined}><Button bare icon="skip" label={over.what.label} tinted onclick={() => pass(player, over.what!)} /></Jump>{/if}
@@ -143,7 +147,7 @@
       {#if hands.full !== undefined}<Jump shown={flips} off={loud}><Button bare material="none" icon="fullscreen" label={hands.full ? 'Leave full screen' : 'Full screen'} pressed={hands.full} onclick={hands.flip} /></Jump>{/if}
     </div>
     {#if social || leaves}<span class="hole ends" data-more={Number(social) * 2 + Number(leaves)}></span>{/if}
-  </div>
+  </div>{/if}
 </div>
 {:else if past}<div class="row rest past">
   <span class="hole"></span>

@@ -4,7 +4,7 @@ An administrator decides who may use a feature in **Backstage → People** in th
 
 ## Features for admins
 
-Only the server owner can change **Backstage → People → Admins → In Coast**. Other admins with access to People can see the settings. One choice applies to all admins for each of Movies & shows, Music, Games, Books, Comics, Parties, Sharing links, Requests, Home profiles and New interface.
+Only the server owner can change **Backstage → People → Admins → In Coast**. Other admins with access to People can see the settings. One choice applies to all admins for each of Movies and shows, Music, Games, Books, Comics, Parties, Sharing links, Requests, Home profiles and New interface.
 
 - **As the server** keeps each account’s existing permissions, including personal grants and refusals. This is the default for everything except New interface.
 - **On** gives permission. Each admin still chooses whether to use it in **Settings → Features**. New interface starts with permission for all admins and remains available to the owner.
@@ -13,6 +13,14 @@ Only the server owner can change **Backstage → People → Admins → In Coast*
 The owner is exempt from these shared choices. Library-only accounts are excluded. Membership restrictions and dependencies still apply, including Social for Parties and Playback for sharing. A managed home follows the effective interface of the person who runs it. Changes of role or ownership take effect without overwriting personal feature settings.
 
 The owner’s `POST /api/v1/admin/areas` accepts a `features` object. Send `true` for On, `false` for Off or `null` to return a feature to As the server. Omitted keys stay unchanged. Coast records the change in `admins.areas` and stores the shared choices in `adminFeatures` alongside `adminAreas`. General server settings cannot change them.
+
+## Features for everyone
+
+**Backstage → People → What everyone gets** sets what the server gives each account that has no other answer from its group or of its own: Movies and shows, Music, Games, Books, Comics, Parties, Sharing links, Requests and Home profiles. This is what **As the server** means in a group. Admins who can change People can change it, and others can look.
+
+Home profiles are allowed by this, and each person still turns them on. Sharing links reach admins, and everyone else gets them from their group or of their own. New interface is given to groups and people only.
+
+`POST /api/v1/admin/everyone` takes any of the features with `true` or `false`. Coast records the change in `server.features`. General server settings cannot change them.
 
 ## Other experiments
 

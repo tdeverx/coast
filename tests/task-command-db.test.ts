@@ -23,6 +23,15 @@ run('exact 100-job admission, later arrivals and response-loss replay preserve o
  const cancelled=await sql<{id:string}[]>`select id from outbox_actions where user_id=${actor.id} and state='cancelled' order by id`;
  expect(cancelled.map(x=>x.id)).toEqual(ids.slice(0,100));expect((await sql`select state from outbox_actions where id=${later[0]}`)[0].state).toBe('pending');
 });
+run('of a kind that both waits and failed, only those that were asked about are taken',async()=>{
+ await clear();const sql=getSql(),ids=await jobs(3);await sql`update outbox_actions set state='failed' where id=${ids[0]}`;
+ const states=async()=>(await sql<{state:string}[]>`select state from outbox_actions where user_id=${actor.id} order by id`).map(row=>row.state);
+ const failed=await updateTaskActions(actor,spec.kind,null,'cancel',crypto.randomUUID(),'failed');expect(failed.total).toBe(1);
+ await resumeTaskCommand(actor,failed.id,0);expect(await states()).toEqual(['cancelled','pending','pending']);
+ await sql`update outbox_actions set state='failed' where id=${ids[0]}`;
+ const waiting=await updateTaskActions(actor,spec.kind,null,'cancel',crypto.randomUUID(),'pending');expect(waiting.total).toBe(2);
+ await resumeTaskCommand(actor,waiting.id,0);expect(await states()).toEqual(['failed','cancelled','cancelled']);
+});
 run('receipt failure rolls back the native effect and notification, then resumes the committed prefix',async()=>{
  await clear();const sql=getSql(),ids=await jobs(4),c=await updateTaskActions(actor,spec.kind,null,'cancel',crypto.randomUUID());
  await sql`insert into notifications(user_id,kind,title,source_key) values(${actor.id},'external-action','Receipt boundary',${'outbox:'+ids[2]})`;

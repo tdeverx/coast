@@ -7,6 +7,7 @@
   import type { Felt, Who } from '../elements/chat';
   import Media from '../elements/Media.svelte';
   import Text from '../elements/Text.svelte';
+  import { blurring } from '../materials/blurring';
   import { outOfFocus, useLink } from '../materials/linked.svelte';
   import { rise, riser, shareOf } from './rise';
 
@@ -39,7 +40,7 @@
       node.style.translate = `calc(${within(x + at.x).toFixed(1)}px - 50%) calc(${(y + at.y).toFixed(1)}px - 50%)`;
       node.style.scale = still ? '1' : (0.3 + 0.7 * there).toFixed(3);
       node.style.opacity = (there * sharp).toFixed(3);
-      node.style.filter = outOfFocus(sharp);
+      blurring(node, outOfFocus(sharp));
     };
     draw();
     return link.run((dt) => {

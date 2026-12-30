@@ -190,6 +190,12 @@ export async function notificationInbox(actor:SessionUser|null,input:unknown={})
  return {items:await hydrate(user,page),hasMore:rows.length>60,next:last?{before:String(last.cursor_at),beforeId:last.id}:null,
    unread:Number(rows[0].unread),snapshot:String(rows[0].snapshot)};
 }
+/** These, as far as they are still there for someone. */
+export async function notificationEntries(user:SessionUser,ids:string[]):Promise<NotificationEntry[]>{
+ if(!ids.length)return [];
+ const rows=await getSql()`${visible(user)} select * from visible where id=any(${getSql().array(ids,'TEXT')}::uuid[]) order by created_at desc,id desc`;
+ return hydrate(user,Array.from(rows));
+}
 export async function markNotification(actor:SessionUser|null,id:string,action:'read'|'dismiss'){
  const user=requireUser(actor);v.parse(uuid,id);
  const rows=await getSql()`${visible(user)} update notifications n set read_at=coalesce(n.read_at,now()),dismissed_at=case when ${action}='dismiss' then now() else n.dismissed_at end

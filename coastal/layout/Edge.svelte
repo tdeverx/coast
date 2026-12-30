@@ -61,9 +61,12 @@
   {#snippet dark()}
     {#if side && shade && blurs.none}
       <!-- With no blur the words have only this to stand on, so it runs out beside the column and is all there under it. -->
-      <div class="dim alone" {@attach whole()}><div class="dark begins"><Shade edge={at} /></div><div class="dark column"><Shade /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /></div></div>
+      <div class="dim alone" {@attach whole()}><div class="dark begins"><Shade edge={at} /></div><div class="dark column"><Shade /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /><Shade /></div></div>
     {:else if side && shade}
-      <div class="dim" {@attach whole()}><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /></div></div>
+      <div class="dim" {@attach whole()}><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /><Shade /></div></div>
+    {:else if shade && above && blurs.none}
+      <!-- The words stand well over the foot here, where the dark has only begun. Without a blur it is all there from where they begin, and twice, as beside a column on a phone. -->
+      <div class="dark lead"><Shade edge={at} /><Shade edge={at} /></div><div class="dark under"><Shade /><Shade /></div>
     {:else if shade || slight}<div class="dark"><Shade edge={at} solid={slight} /></div><div class="dark past"><Shade solid={slight} /></div>{/if}
   {/snippet}
   {#if blurs.none}
@@ -118,7 +121,8 @@
   [data-at='left'] .alone .begins { left: auto; }
   [data-at='right'] .alone .column { left: var(--runs); }
   [data-at='left'] .alone .column { right: var(--runs); }
-  /* On a phone the column is the whole screen, so there are words where the shade has only just begun: there it is dark all over, and wider than that not at all. */
+  /* On a phone the column is the whole screen, so there are words where the shade has only just begun: there it is dark all over, and wider than that not at all.
+     Twice, as the words of the page lie right under those of the side there, and one is not enough to read past them. */
   .edge .throughout { inset: 0 auto 0 0; width: clamp(0px, (var(--reach-side) - 100vw) * 1000, 100%); }
   /* Even as it is, its end would be seen crossing the screen. So it comes up where it stands. */
   .dim .throughout { --here: var(--whole); translate: calc((var(--whole) - 1) * 100%); }
@@ -129,6 +133,9 @@
   [data-at='right'] :is(.dark, .ground) { right: var(--space-section); }
   [data-at='left'] :is(.dark, .ground) { left: var(--space-section); }
   [data-at='bottom'] .past { inset: calc(100% - var(--space-section)) 0 0; }
+  .lead { height: var(--reach-blur); }
+  [data-at='bottom'] .dark.lead { bottom: auto; }
+  [data-at='bottom'] .dark.under { inset: var(--reach-blur) 0 0; }
   [data-at='top'] .past { inset: 0 0 calc(100% - var(--space-section)); }
   [data-at='right'] .past { inset: 0 0 0 calc(100% - var(--space-section)); }
   [data-at='left'] .past { inset: 0 calc(100% - var(--space-section)) 0 0; }

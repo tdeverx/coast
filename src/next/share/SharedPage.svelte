@@ -6,7 +6,8 @@
   import { onMount, untrack } from 'svelte';
   import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
-  import { Avatar, Button, Caption, Edge, Frame, Hero, Page, Pill, Reel, Side, Stage, lasts, screen, softer, theme, watchDevice, type Featured, type NoteContent } from 'coastal';
+  import Viewport from '../Viewport.svelte';
+  import { Avatar, Button, Caption, Edge, Frame, Hero, Page, Pill, Reel, Side, Stage, lasts, screen, softer, watchDevice, type Featured, type NoteContent } from 'coastal';
   import type { Beside } from 'coastal/studio';
   import type { VideoCrop } from '#lib/playback/crop.js';
   import type { MediaInsights } from '#lib/media/details.js';
@@ -23,7 +24,7 @@
   import Whole from '../player/Whole.svelte';
   import Book from '../reading/Book.svelte';
   import { Reading } from '../reading/reading.svelte';
-  import { onDevice } from '../settings/themes.svelte';
+  import { onDevice, wearThemes } from '../settings/themes.svelte';
   import type { Source } from '../title/source';
   import type { Act } from '../page/sheet';
   import Sheet from '../page/Sheet.svelte';
@@ -36,7 +37,7 @@
   import { callOf, coverOf, detailOf, named, shownOf, skyOf, untilOf } from './shown';
 
   softer.of = softerOf;
-  Object.assign(theme, onDevice().theme);
+  wearThemes(onDevice());
   $effect(() => watchDevice());
 
   // What opens it stands in the address only until it was read. Loaded again before it was opened, it must not fall back to another link this browser once had.
@@ -58,7 +59,7 @@
   let notes = $state.raw<NoteContent[]>([]);
   const leave = ({ id }: Pick<NoteContent, 'id'>) => { notes = notes.filter((one) => one.id !== id); };
   $effect(() => {
-    told.by({ say: (note) => { notes = [note, ...notes.filter(({ id }) => id !== note.id)]; }, change: (note) => { notes = notes.map((one) => (one.id === note.id ? note : one)); }, leave });
+    told.by({ say: (note) => { notes = [note, ...notes.filter(({ id }) => id !== note.id)]; }, change: (note) => { notes = notes.map((one) => (one.id === note.id ? note : one)); }, leave, joined: () => {} });
     return () => told.by();
   });
   let heard = '';
@@ -149,4 +150,5 @@
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
+<Viewport />
 <Frame {content} stage={playback.there ? film : reading.there ? book : ends ? end : undefined} {blur} hub={side} {pill} player={held} {toast} />

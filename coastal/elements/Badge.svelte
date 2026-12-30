@@ -25,7 +25,7 @@
   .round { display: block; width: var(--size-icon); height: var(--size-icon); fill: currentColor; }
   .long { width: calc(var(--size-icon) + var(--space-nest)); }
   .shape { rx: calc(var(--size-icon) / 2); }
-  /* In a mask, what is light stays and what is dark goes. */
-  mask rect { fill: var(--ink); }
-  text { fill: var(--canvas); font: var(--text-small); font-variant-numeric: tabular-nums; text-anchor: middle; dominant-baseline: central; }
+  /* In a mask what is white stays and what is black goes, whichever of the two the ink is. */
+  mask rect { fill: white; }
+  text { fill: black; font: var(--text-small); font-variant-numeric: tabular-nums; text-anchor: middle; dominant-baseline: central; }
 </style>

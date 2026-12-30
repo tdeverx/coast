@@ -85,7 +85,7 @@ export const badges: One[] = [
 export const kinds: { id: Kind; label: string }[] = [{ id: 'film', label: 'Movies' }, { id: 'series', label: 'Shows' }, { id: 'episode', label: 'Episodes' }, { id: 'album', label: 'Albums' }, { id: 'book', label: 'Books and comics' }, { id: 'game', label: 'Games' }];
 /** The ones this server has. Books, comics and games are switched on by whoever runs it. */
 export const kindsOf = (has: { experimentalBooks?: boolean; experimentalComics?: boolean; experimentalGaming?: boolean }) => kinds.filter(({ id }) => (id === 'book' ? has.experimentalBooks || has.experimentalComics : id !== 'game' || has.experimentalGaming));
-export const signs: Record<Kind, IconName> = { film: 'film', series: 'tv', episode: 'play', album: 'headphones', book: 'book', game: 'gamepad' };
+export const signs: Record<Kind, IconName> = { film: 'film', series: 'tv', episode: 'play', album: 'music', book: 'book', game: 'gamepad' };
 const listed = new Map(badges.map((one) => [one.id, one]));
 /** Whether it is in colour until someone says otherwise. */
 export const colouredAtFirst = (id: BadgeId) => !!listed.get(id)?.coloured;

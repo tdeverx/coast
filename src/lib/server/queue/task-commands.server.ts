@@ -4,7 +4,7 @@ import { getSql } from '../db';
 import { requireAdmin, type SessionUser } from '../auth';
 import { AppError } from '../security/errors';
 import { purposePriority, readJobPurpose, taskControlLimit } from '#lib/providers/job-policy.js';
-import type { TaskControlAction, TaskControlCommand, TaskControlSpec, TaskControlListing } from '#lib/providers/task-control.js';
+import type { TaskControlAction, TaskControlState, TaskControlCommand, TaskControlSpec, TaskControlListing } from '#lib/providers/task-control.js';
 import { updateJobRequestPriority } from '../security/request-priority';
 import { cancelAction, retryAction, promoteAction, selectTaskTargets } from './task-controls.server';
 
@@ -30,15 +30,16 @@ function same(row:CommandRecord,spec:TaskControlSpec) {
     throw new AppError(409,'This command identity belongs to a different task action.','task_command_conflict');
 }
 /** Admission is bounded and has no queue effects. The supplied identity is fixed
- * before the first request; replay never selects a second batch. */
-export async function updateTaskActions(actor:SessionUser|null,kind:string,instanceId:string|null,action:TaskControlAction,id:string) {
+ * before the first request; replay never selects a second batch. `only` narrows
+ * that one selection, so nothing outside what was confirmed is taken along. */
+export async function updateTaskActions(actor:SessionUser|null,kind:string,instanceId:string|null,action:TaskControlAction,id:string,only?:TaskControlState) {
   const spec=v.parse(input,{kind,instanceId,action});v.parse(uuid,id);requireAdmin(actor, 'server');
   return getSql().begin(async sql=>{
     const user=await authorize(sql,actor);
     await sql`select pg_advisory_xact_lock(hashtextextended(${`task-command:${id}`},0))`;
     const [previous]=await sql<CommandRecord[]>`select * from task_control_commands where id=${id}`;
     if(previous){if(previous.actor_id!==user.id)throw new AppError(404,'Task action not found.');same(previous,spec);return receipt(previous);}
-    const selected=await selectTaskTargets(sql,kind,instanceId,action);
+    const selected=await selectTaskTargets(sql,kind,instanceId,action,only);
     const [row]=await sql<CommandRecord[]>`insert into task_control_commands(id,actor_id,kind,instance_id,action,status,target_ids,outcomes,total,has_more,blocked)
       values(${id},${user.id},${kind},${instanceId},${action},${selected.ids.length?'incomplete':'complete'},${sql.array(selected.ids,'UUID')},'[]'::jsonb,${selected.ids.length},${selected.hasMore},${selected.blocked}) returning *`;
     return receipt(row);
