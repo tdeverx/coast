@@ -32,7 +32,7 @@ test('only an address inside the house counts as one', () => {
 
 test('nobody is sent out of Coast, or back to the way in', () => {
   expect(ownPath('/media/tmdb/movie/1?tab=cast', here)).toBe('/media/tmdb/movie/1?tab=cast');
-  for (const next of [null, '', 'https://elsewhere.example/x', '//elsewhere.example', '/\\elsewhere.example', 'javascript:alert(1)', '/login', '/setup', '/onboarding', '/invite']) expect(ownPath(next, here)).toBe('/for-you');
+  for (const next of [null, '', 'https://elsewhere.example/x', '//elsewhere.example', '/.//elsewhere.example', '/\\elsewhere.example', 'javascript:alert(1)', '/login', '/setup', '/onboarding', '/invite']) expect(ownPath(next, here)).toBe('/for-you');
 });
 
 test('the rules someone sees are the ones the server keeps', () => {

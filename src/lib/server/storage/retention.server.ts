@@ -42,6 +42,6 @@ export async function pruneTransientRecords() {
     const commands=await tx.execute(sql`update task_control_commands set target_ids=null,outcomes=null,compacted_at=now()
       where id in (select id from task_control_commands where status<>'incomplete' and compacted_at is null and updated_at < now()-interval '30 days'
         order by updated_at,id limit 500 for update skip locked) returning id`);
-    return { busy: false, removed: sessions.length + challenges.length + previews.length + invites.length + rooms.length + said.length + diagnostics.length + staging.length + snapshots.length + reading.length, expired: expired.length, compacted:commands.length, more: [sessions, previews, invites, expired, rooms, said, diagnostics, staging, snapshots,reading,commands].some(rows => rows.length === 500) };
+    return { busy: false, removed: sessions.length + challenges.length + previews.length + invites.length + rooms.length + said.length + diagnostics.length + staging.length + snapshots.length + reading.length, expired: expired.length, compacted:commands.length, more: [sessions, challenges, previews, invites, expired, rooms, said, diagnostics, staging, snapshots,reading,commands].some(rows => rows.length === 500) };
   });
 }

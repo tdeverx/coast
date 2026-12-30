@@ -7,6 +7,7 @@
   import type { StatusPreference } from '#lib/social/status.js';
   import Asking from '../Asking.svelte';
   import Proving from '../settings/yours/Proving.svelte';
+  import Letting from '../settings/yours/Letting.svelte';
   import type { Hub, HubPlace } from './hub.svelte';
   import PlanFoot from '../planning/Foot.svelte';
   import PlanTop from '../planning/Top.svelte';
@@ -98,3 +99,4 @@
 </Side>
 <Asking />
 <Proving />
+<Letting />

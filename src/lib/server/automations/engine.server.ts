@@ -294,7 +294,7 @@ const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>
     if (!to.length && step.set.who === 'whoever-it-is-about') { c.said.push('This is about nobody, so nobody was told'); return; }
     const said = `${step.set.words}`.trim(), { title, stopped, person } = c.run.about, tells = happened[c.auto.steps[0].block];
     const about = c.run.about.what ?? tells?.(to.length === 1 && to[0] === person, await who(c), await what(c)) ?? (c.auto.steps[0].block === 'audience' ? `${await who(c)} ${stopped ? 'stopped watching' : 'started'} ${await what(c)}` : undefined);
-    await tell(c, step, to, 'automation', said || about || (title ? `${await what(c)} is ready` : c.auto.name), said && title ? await what(c) : said && about ? about : undefined);
+    await tell(c, step, to, 'automation', said || about || (title ? `${await what(c)} is ready` : c.auto.name), said && title && c.auto.steps[0].block !== 'quiet' ? await what(c) : said && about ? about : undefined);
     c.said.push(step.set.who === 'admins' ? 'Told the admins' : step.set.who === 'me' ? 'Told the owner' : step.set.who === 'everyone' || step.set.who === 'friends' ? `Told ${to.length === 1 ? 'one person' : `${to.length} people`}` : `Told ${await who(c)}`);
   },
   set: async (c, step) => {

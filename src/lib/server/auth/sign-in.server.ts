@@ -22,6 +22,7 @@ import { checkLoginRate, logout, newSession, publicUser, verifyPassword, type Se
 import { previewInvite, showsInviter } from './invites.server';
 import { onboardingPending, registerAccount } from './onboarding';
 import { askJoinPasskey, askPasskey, passkeyPlace, whoByPasskey } from './passkeys.server';
+import { askScan, takeScan } from './scan.server';
 import { facesOf, keptOf, secondStepsOf, token, useApp, useRecovery } from './security.server';
 
 type From = Pick<RequestEvent, 'cookies' | 'request' | 'url' | 'getClientAddress' | 'locals'>;
@@ -41,7 +42,7 @@ export async function signInPage({ cookies, url }: Pick<From, 'cookies' | 'url'>
 
 /** Only a page of Coast's own, so nobody is sent anywhere else by a link. */
 export function ownPath(next: string | null, url: URL) {
-  try { const asked = new URL(next || '/for-you', url); return asked.origin === url.origin && !['/login', '/setup', '/register', '/invite', '/onboarding', '/home-profiles/claim'].includes(asked.pathname) ? asked.pathname + asked.search : '/for-you'; }
+  try { const asked = new URL(next || '/for-you', url); return asked.origin === url.origin && !asked.pathname.startsWith('//') && !['/login', '/setup', '/register', '/invite', '/onboarding', '/home-profiles/claim'].includes(asked.pathname) ? asked.pathname + asked.search : '/for-you'; }
   catch { return '/for-you'; }
 }
 /** A picture for someone who is not all the way in yet. */
@@ -158,6 +159,8 @@ export async function handleSignIn(event: From, path: string[]): Promise<Respons
     case 'email/link': return Response.json(await takeEmailLink(event, rest, next));
     case 'passkey': checkLoginRate(`passkey:${client}`, 60); return Response.json(await askPasskey(url));
     case 'passkey/answer': { checkLoginRate(`passkey-answer:${client}`, 30); const visitor = visitorOf(event); return Response.json(await open(event, await whoByPasskey(url, rest), visitor, 'passkey', next)); }
+    case 'scan': return Response.json(await askScan(event));
+    case 'scan/wait': { const userId = await takeScan(rest); return Response.json(userId ? await open(event, userId, visitorOf(event), 'scan', next) : { waits: true }); }
     case 'invite': return Response.json(await previewInvite(rest.code, client));
     case 'join/passkey': {
       checkLoginRate(`register-passkey:${client}`);
