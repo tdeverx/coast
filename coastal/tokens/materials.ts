@@ -39,9 +39,6 @@ export const onPicture = {
   },
 } as const;
 
-/** The kit is dark only. The light values are the lab's too, ready for when it is not. */
-const appearance: 'dark' | 'light' = 'dark';
-
 /** The same for every finish. */
 const shared: OpticalTuning = {
   // The rim: how far it bends what is behind it. Its width follows the size of the surface.
@@ -65,7 +62,7 @@ const faces = {
 
 /** Taylor's Regular finish from the material lab. What the kit means by glass. */
 export const glass: OpticalTuning = {
-  ...shared, ...modes[appearance], ...faces[appearance],
+  ...shared, ...modes.dark, ...faces.dark,
   minimumFrost: 10, dispersion: 0, shadow: 1.35, shadowBlur: 24, shadowY: 8,
   adaptiveTintWeight: 0, adaptiveBlurWeight: 1,
 };
@@ -76,6 +73,14 @@ export const clear: OpticalTuning = {
   blackLift: 0, contrast: 1, highlightRolloff: 0, saturation: 1,
   minimumFrost: 0, dispersion: 0.22,
   adaptiveTintWeight: 1, adaptiveBlurWeight: 0,
+};
+
+/**
+ * The same two on a light page. Regular has the lab's own light values. Clear has none there: it darkens over something bright, and dark words need the opposite, so it lets less of a dark picture through instead.
+ */
+export const byDay: { glass: OpticalTuning; clear: OpticalTuning } = {
+  glass: { ...glass, ...modes.light, ...faces.light },
+  clear: { ...clear, ...modes.light, blackLift: 0.6, contrast: 0.4, adaptiveTintWeight: 0 },
 };
 
 /** A large piece of glass while it is held down, like a card: it bends more and deeper in from its edge, and shines more. Over whichever finish it has. */
@@ -117,7 +122,8 @@ export const drawnLight = {
   /** Two lines on each other, since the light on the glass is stronger right at its edge. `share` of `much`. */
   shine: { much: 0.22, steps: [{ wide: 0.5, share: 0.65 }, { wide: 1, share: 0.28 }] },
   sheen: { much: 0.0825, wide: 6, soft: 4, back: 5 },
-  outline: { much: 0.34, wide: 0.85 },
+  /** `day`: how much of that there is on a light page, where the line goes all the way round. */
+  outline: { much: 0.34, wide: 0.85, day: 0.3 },
   /** All of it on something large. Something small throws hardly any, see `panelAmount`. */
   shadow: { much: 0.06, wide: 24, down: 8, small: 0.2 },
 } as const;

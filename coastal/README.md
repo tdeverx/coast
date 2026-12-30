@@ -173,6 +173,14 @@ A piece only ever says `clear` or `glass`. Those are the primary and the seconda
 - The engine rests a second after the last thing it drew has gone. A progressive blur is drawn by it too, so it only rests where there is none in sight.
 - The browser does not blur through something that is masked, filtered or see-through itself. So what fades as a whole lets each part in it fade by itself while a plain body in it blurs: `partly` in `materials/liquid-glass/plain.ts` for what comes and goes, `runOut` in `materials/run-out.ts` for what scrolls away in a `Fade`. A new piece that holds others never puts a mask, a filter or an opacity on all of them for longer than a movement.
 
+### Dark and light
+
+`scheme.now` is `'dark'`, how the kit starts, or `'light'`. The app keeps what someone chose and says when their device goes from one to the other. It swaps the values of the colours in `tokens.css`, not their names, and the glass and what is plain take the light that goes with it, so no piece asks which it is.
+
+- What has the whole screen, a `FullPlayer` or a `Stage`, is dark for as long as it is open, with all that stands over it. A new one calls `scheme.film()` while it is open.
+- By day the words on glass stay dark, whatever is behind them, and a plain body has a thin line all the way round, since on a white page its shadow alone doesn't show where it ends.
+- A dark picture shows through white more than a light one through black. So by day a shade is thicker, and `words` on a `Shade` says that words stand on it over a picture.
+
 `Surface` is one piece of glass. `Group` lets neighbours flow together, `connected` on a surface makes it one with its neighbour or lets it pull away, `interactive` turns the touch on or off.
 
 Scrolling moves the page and draws the glass in one go (`linked-scroll.ts`, set up once in `Frame`, through the same link as every other movement), so the glass does not trail. It works for the page and for anything that scrolls in it, with a trackpad, a mouse wheel and the keyboard. The last two glide on `--motion`. A row of a `Section` settles on a card: under a finger the browser does that, and what is moved from here goes to its card on push (`materials/rests.ts`). A finger on a screen, dragging a scrollbar and zooming stay the browser's, so there the glass can be a picture behind.

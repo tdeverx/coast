@@ -69,7 +69,7 @@
     {@render children()}
     <!-- On the dark itself, not on the whole picture: all others on a page step back at once, and each step would have everything in them worked out again. -->
     <span class="over dim" data-corner={corner} {@attach share('--held', () => held, 'carry')} {@attach share('--aside', () => aside || picked === false, 'refocus')}></span>
-    {#if inside && !small}<span class="over" class:quiets data-corner={corner} {@attach quiets && fade(() => !hushed, 'refocus')}><Shade edge="bottom" /></span>{/if}
+    {#if inside && !small}<span class="over" class:quiets data-corner={corner} {@attach quiets && fade(() => !hushed, 'refocus')}><Shade edge="bottom" words /></span>{/if}
   </span>
   {#if made}
     <span class="over sheet" {@attach share('--frosts', () => !!picked, 'refocus', { hear: (now) => { frosts = now; } })} {@attach share('--gives', () => held, 'carry', { hear: (now) => { gives = now; } })} {@attach share('--here', () => here, 'refocus', { hear: (now) => { much = now; }, gone: still })}><Surface material="clear" {frosts} {gives} lit shape={round ? 'round' : 'corner'} size="panel" {much}><span class="high"></span></Surface></span>

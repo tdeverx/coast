@@ -30,7 +30,7 @@
   import { askFor, asking } from './requests/asking';
   import { Hub, provideHub } from './hub/hub.svelte';
   import { Yours } from './settings/yours.svelte';
-  import { onDevice } from './settings/themes.svelte';
+  import { follow, onDevice } from './settings/themes.svelte';
   import { safe } from './settings/yours/safety.svelte';
   import { built } from './settings/yours/tabs';
   import { addressOf, isCanvas, sees } from './settings/backstage/parts';
@@ -120,6 +120,8 @@
   const admin = $derived(user?.role === 'admin'), locked = $derived(user?.adminLocked === true), restricted = $derived(user?.access?.libraryOnly === true);
   // What everything is made of is known before the first piece is drawn, so nothing is glass for a moment that someone made plain.
   const themes = onDevice();
+  follow(themes);
+  $effect(() => follow(themes));
   Object.assign(theme, themes.theme);
   $effect(() => { Object.assign(theme, themes.theme); });
   const yours = new Yours(() => data.settingsPolicy, () => restricted, (patch) => hub.saved(patch), () => admin);

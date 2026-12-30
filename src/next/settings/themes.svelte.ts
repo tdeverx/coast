@@ -1,5 +1,6 @@
-import type { Slot, Finish, Theme } from 'coastal';
-import { alike, kept, keptIn, named, presets, read, written, type Named } from './themes';
+import { scheme, type Slot, type Finish, type Theme } from 'coastal';
+import { MediaQuery } from 'svelte/reactivity';
+import { alike, kept, keptIn, named, presets, read, written, type Mode, type Named } from './themes';
 
 /** Where the three materials are, for the themes to read and to set. */
 export type Holds = { readonly theme: Theme; put: (theme: Theme) => void };
@@ -10,8 +11,10 @@ export class Themes {
   own = $state.raw<Named[]>([]);
   #at = $state(presets[0]!.id);
   #many = 0;
-  constructor(private holds: Holds, kept: { at?: string; own?: Omit<Named, 'id'>[] } = {}, private keep: (kept: { at?: string; own: Named[] }) => void = () => {}) {
+  #mode = $state<Mode>('dark');
+  constructor(private holds: Holds, kept: { at?: string; mode?: Mode; own?: Omit<Named, 'id'>[] } = {}, private keep: (kept: { at?: string; mode: Mode; own: Named[] }) => void = () => {}) {
     this.own = (kept.own ?? []).map((one) => ({ id: `own-${++this.#many}`, ...one }));
+    this.#mode = kept.mode ?? 'dark';
     this.#at = [...this.own, ...presets].find(({ name }) => name === kept.at)?.id ?? presets[0]!.id;
   }
   readonly all = $derived([...presets, ...this.own]);
@@ -20,9 +23,13 @@ export class Themes {
   readonly now = $derived.by((): Named | undefined => { const it = this.all.find(({ id }) => id === this.#at); return it && alike(it.theme, this.theme) ? it : this.all.find(({ theme }) => alike(theme, this.theme)); });
   readonly mine = $derived(!!this.now && this.own.includes(this.now));
 
+  /** Light, dark, or as the device is. */
+  get mode() { return this.#mode; }
+  set mode(to: Mode) { this.#mode = to; this.#keep(); }
+
   pick = ({ id, theme }: Named) => { this.#at = id; this.#put(theme); };
   #put(theme: Theme) { this.holds.put(theme); this.#keep(); }
-  #keep() { this.keep({ at: this.all.find(({ id }) => id === this.#at)?.name, own: this.own }); }
+  #keep() { this.keep({ at: this.all.find(({ id }) => id === this.#at)?.name, mode: this.#mode, own: this.own }); }
   /** One of the materials, changed. */
   set = (slot: Slot, change: Partial<Finish>) => {
     const theme = { ...this.theme, [slot]: { ...this.theme[slot], ...change } }, { now } = this;
@@ -61,6 +68,10 @@ async function copied(words: string) {
   return did;
 }
 
+const day = new MediaQuery('(prefers-color-scheme: light)');
+/** Makes the page as light or dark as the themes say. Before the first piece is drawn, and in an effect after that. */
+export const follow = ({ mode }: Themes) => { scheme.now = mode === 'auto' ? (day.current ? 'light' : 'dark') : mode; };
+
 const key = 'coast:theme';
 /**
  * The themes of this device. What someone chose and what they made stay in the browser, as the progressive blur does, each as the line a theme is
@@ -69,9 +80,9 @@ const key = 'coast:theme';
 export function onDevice(): Themes {
   let words: string | null = null;
   try { words = localStorage.getItem(key); } catch { /* A browser that keeps nothing starts over each time. */ }
-  const { at, theme: was, own } = keptIn(words);
+  const { at, mode, theme: was, own } = keptIn(words);
   let theme = $state.raw(was);
-  return new Themes({ get theme() { return theme; }, put: (next) => { theme = next; } }, { at, own }, (now) => {
+  return new Themes({ get theme() { return theme; }, put: (next) => { theme = next; } }, { at, mode, own }, (now) => {
     try { localStorage.setItem(key, kept({ ...now, theme })); } catch { /* It still counts until the page is left. */ }
   });
 }

@@ -1,10 +1,10 @@
-<!-- The theme: the ready ones and your own as a grid, each three rounds made of it, and one press takes it. What one of your own is made of is one step further in, all three materials laid open. A ready one stays as it is, and New theme makes one of your own from it. -->
+<!-- Light or dark, and the theme: the ready ones and your own as a grid, each three rounds made of it, and one press takes it. What one of your own is made of is one step further in, all three materials laid open. A ready one stays as it is, and New theme makes one of your own from it. -->
 <script lang="ts">
-  import { Cell, Cells, Field, Picker, Slider, Stack, Themes as Grid, type Finish } from 'coastal';
+  import { Cell, Cells, Field, Picker, Segmented, Slider, Stack, Themes as Grid, type Finish } from 'coastal';
   import { extras, plain } from 'coastal/plain';
   import { colours, said } from '../colours';
   import { slots } from '../slots';
-  import { longest } from '../themes';
+  import { longest, modes, type Mode } from '../themes';
   import type { Themes } from '../themes.svelte';
   let { themes, art, path, onopen }: {
     themes: Themes;
@@ -13,7 +13,7 @@
     /** Where in it you are: nothing, or `materials`. */
     path: string[]; onopen: (id: string) => void;
   } = $props();
-  const all = colours();
+  const all = $derived(colours());
   const muchOf = (finish: Finish) => (finish.kind === 'glass' ? finish.amount : finish.opacity);
   let copied = $state(false), asks = $state(false), wrong = $state(false), line = $state('');
   const copy = async () => { if (themes.now && await themes.copy(themes.now)) { copied = true; setTimeout(() => (copied = false), 1600); } };
@@ -36,6 +36,7 @@
   </Stack>
 {:else}
   <Stack>
+    <Segmented label="Light or dark" options={[...modes]} bind:value={() => themes.mode as string, (to) => { themes.mode = to as Mode; }} />
     <Grid label="Themes" themes={themes.all} value={themes.now?.id} {art} onpick={themes.pick} />
     {#if themes.mine}<Cells><Cell icon="layers" label="Materials" opens onclick={() => onopen('materials')} /></Cells>{/if}
     <Cells title="This theme" state={wrong ? 'wrong' : undefined} message={wrong ? 'That is not a theme.' : undefined}>

@@ -19,7 +19,7 @@ test('a number past its slider ends where that does', () => {
 });
 
 test('anything else is refused', () => {
-  const good = written(presets[1]!);
+  const good = written(presets.find(({ id }) => id === 'midnight')!);
   for (const bad of ['', 'hello', '{"primary":{}}', `${good}:glass-dark-0-1-1-1`, good.replace('coast-theme', 'theme'), good.replace('glass-dark', 'wood-dark'), good.replace('glass-dark', 'glass-constructor'), good.replace('glass-dark', 'glass-url(x)'), good.replace('-45-', '--45-'), good.replace('-45-', '-4e1-'), good.replace(':Midnight:', '::'), good.replace(':Midnight:', ':%E0%A4%A:'), good.replace(':Midnight:', ':%E2%80%AE%00:'), good + 'x'.repeat(600)]) expect(read(bad)).toBeUndefined();
 });
 
@@ -30,15 +30,17 @@ test('a name is cut and has nothing hidden in it', () => {
 });
 
 test('what a device keeps comes back as it was, and anything else is Coast as it comes', () => {
-  const mine = { name: 'My Fog', theme: { ...presets[4]!.theme, controls: { ...presets[4]!.theme.controls, opacity: 40 } } };
-  const back = keptIn(kept({ at: 'My Fog', theme: mine.theme, own: [mine] }));
+  const fog = presets.find(({ id }) => id === 'fog')!.theme, mine = { name: 'My Fog', theme: { ...fog, controls: { ...fog.controls, opacity: 40 } } };
+  const back = keptIn(kept({ at: 'My Fog', mode: 'light', theme: mine.theme, own: [mine] }));
+  expect(back.mode).toBe('light');
   expect(back.at).toBe('My Fog');
   expect(alike(back.theme, mine.theme)).toBe(true);
   expect(back.own.map(({ name }) => name)).toEqual(['My Fog']);
   expect(alike(back.own[0]!.theme, mine.theme)).toBe(true);
-  for (const words of [null, '', 'null', '[]', '{"theme":7,"own":"x"}', '{"own":["coast-theme:x","nothing",5]}']) {
+  for (const words of [null, '', 'null', '[]', '{"theme":7,"own":"x","mode":"sideways"}', '{"own":["coast-theme:x","nothing",5]}']) {
     const none = keptIn(words);
     expect(alike(none.theme, presets[0]!.theme)).toBe(true);
     expect(none.own).toEqual([]);
+    expect(none.mode).toBe('dark');
   }
 });

@@ -86,6 +86,17 @@
   :root { --motion: 0s; --motion-shimmer: 0s; }
 }
 
+/* The same colours by day, see `scheme`. No name is new and nothing else changes: what is the ink is still the ink, only dark on a light page. */
+[data-scheme='light'] {
+  --canvas: #f5f6f9;
+  --ink: #12151c;
+  --accent: #3d55c9;
+  --success: #0b7a43;
+  --warning: #8f5c00;
+  --info: #0b66c8;
+  --danger: #c4263a;
+}
+
 /* Worked out from the values above, never chosen. */
 :root {
   --fill-quiet: color-mix(in srgb, var(--ink) calc(2 * var(--opacity-hover)), transparent);   /* a surface that is only just there: two steps */
@@ -106,3 +117,5 @@
   --width-read: calc(1.5 * var(--size-panel));  /* sentences, as long as is easy to read, and all the words on a hero */
   --width-wide: calc(2 * var(--size-panel));    /* a wide dialog, the open chat, all the controls */
 }
+/* A dark picture shows through white far more than a light one through black, so by day there is more of it: as much as leaves room for the shimmer. */
+:root[data-scheme='light'] { --fill-shade: color-mix(in srgb, var(--canvas) calc(100% - var(--opacity-shimmer)), transparent); }

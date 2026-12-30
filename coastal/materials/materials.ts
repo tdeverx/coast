@@ -1,14 +1,14 @@
 import { createSubscriber } from 'svelte/reactivity';
 import type { SurfaceOptions } from './liquid-glass/vendor';
 import { progressiveRamp } from './liquid-glass/vendor/render/progressive';
-import { blur, clear, curve, drawnLight, extras, glass, onPicture, pressed } from '../tokens/materials';
+import { blur, byDay, clear as clearAtNight, curve, drawnLight, extras, glass as glassAtNight, onPicture, pressed } from '../tokens/materials';
 import { mixOptics } from './liquid-glass/optics-motion';
 import type { OpticalTuning } from './liquid-glass/vendor/core/material';
 import { onItsWay } from './liquid-glass/eased-options.svelte';
 import { tintOf } from './answer.svelte';
 import { colourOf, heldBy, layered, theme, type Finish, type Theme } from './theme';
-import { rootToken } from '../tokens/root';
-import { black, inkFor, leastInk, parseColour } from './readable';
+import { rootToken, scheme } from '../tokens/root';
+import { inkFor, leastInk, parseColour, worstFor } from './readable';
 
 /** What a surface can be made of. `fill` is a plain tint, the others bend or blur what is behind them. */
 export type MaterialName = 'glass' | 'clear' | 'blur' | 'fill';
@@ -46,7 +46,9 @@ const bare = { ...blur, progressiveBlur: undefined, progressiveCurve: undefined,
 delete bare.progressiveBlur; delete bare.progressiveCurve;
 
 /** Clear glass over a whole picture. Nothing has to be read on it, so it does not go darker over a bright one. */
-const sheet: OpticalTuning = { ...clear, adaptiveTintWeight: 0 };
+const sheet: OpticalTuning = { ...clearAtNight, adaptiveTintWeight: 0 };
+/** The two finishes as the page is now, light or dark. */
+const finishes = () => (scheme.now === 'light' ? byDay : { glass: glassAtNight, clear: clearAtNight });
 
 /** Glass on its way: it bends first and catches the light after that, so its edge comes out of the glass and is no line that is there before it. How soft that light is does not change on the way, or it would jump. */
 function coming(whole: OpticalTuning, share: number): OpticalTuning {
@@ -65,7 +67,7 @@ export type Light = { shine: number; sheen: number; outline: number; shadow: num
 /** What a piece hands to `Material`. With `plain` nothing is drawn by the renderer. `ink` is which of the two can be read on its colour, when that much is sure. */
 export type Made = SurfaceOptions & { plain?: Plain; ink?: 'light' | 'dark' };
 /** The same for what comes up under a hand. `lens` is the tint of the glass itself. */
-export type Lifted = Pick<Made, 'material' | 'optics' | 'plain'> & { lens?: string };
+export type Lifted = Pick<Made, 'material' | 'optics' | 'plain' | 'adaptive'> & { lens?: string };
 
 /** A finish with as much of an edge, a light in it and a shadow as someone wants. Untouched it is the finish itself. */
 function dressed(still: OpticalTuning, { border, gradient, shadow }: Finish): OpticalTuning {
@@ -99,7 +101,7 @@ function inkOn(opacity: number, colour: string): Inks {
   let known = inks.get(key);
   if (!known) {
     const whole = parseColour(ink), page = parseColour(canvas), body = parseColour(colour), as = whole && page && body ? inkFor(whole, page, body, opacity) : undefined, own = as === 'dark' ? page : whole, answer = tintOf(ANSWERS, root, as === 'dark' ? canvas : undefined);
-    inks.set(key, (known = { ink: as, least: own && body ? leastInk(own, body, opacity, [answer ? parseColour(answer) : null], as === 'dark' ? black : undefined) : 0 }));
+    inks.set(key, (known = { ink: as, least: own && body ? leastInk(own, body, opacity, [answer ? parseColour(answer) : null], worstFor(own)) : 0 }));
   }
   return known;
 }
@@ -109,12 +111,13 @@ function flat(still: OpticalTuning, own: Finish, next: Finish, share: number, on
   const colour = on === 1 || from === to ? to : on ? `color-mix(in srgb, ${to} ${(on * 100).toFixed(1)}%, ${from})` : from, { ink, least } = inkOn(body, on === 1 ? to : from);
   return { ink: much === 1 ? ink : undefined, plain: { blur: own.blur * much, colour, opacity: body * much, tint: lit && here ? tintOf(1 + ANSWERS * hand, document.documentElement) : undefined, least, here: share, light: lightOf(still, own) } };
 }
-/** The ink on glass that holds a tint. Without one the glass sees to that itself. */
-const inkIn = (own: Finish) => { const { ink } = own.amount && typeof document !== 'undefined' ? inkOn(own.amount, colourOf(own.tint)) : { ink: undefined }; return ink && { ink, adaptive: false }; };
+/** The ink on glass that holds a tint. Without one the glass sees to that itself, but on a light page it is as light as that over anything, so its words stay dark. */
+const inkIn = (own: Finish) => { const { ink } = own.amount && typeof document !== 'undefined' ? inkOn(own.amount, colourOf(own.tint)) : { ink: undefined }; return ink ? { ink, adaptive: false } : scheme.now === 'light' ? { adaptive: false } : undefined; };
 
 /** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. `share` is how much of the blur or the glass there is while it comes and goes. `words`: words stand on a picture there, see `onPicture`. `over`: how many px of it are past the edge of the screen. The curve is complete at the edge, so every blur follows all of it in sight, whatever its size. `sliver`: how many px at the edge there is some of it before the rest comes, and how much of that. `fall`: how long the `falloff` is, as a part of how deep the blur is. `frosts`: how far clear glass is on its way to `glass`. `gives`: how far it is held down, see `pressed`. `lit`: clear glass leaves something bright as bright as it is. `of`: what the materials are made of there, see `useTheme`. */
 export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bottom', falloff?: Edge, tint?: string, share = 1, { words = false, over = 0, sliver, fall = 1, frosts = 0, gives = 0, lit = false, of = theme }: { words?: boolean; over?: number; sliver?: readonly [deep: number, much: number]; fall?: number; frosts?: number; gives?: number; lit?: boolean; of?: Theme } = {}): Made {
   const most = words ? onPicture.blur : blur.progressiveBlur!;
+  const { glass, clear } = finishes();
   // As in the lab, every finish starts from the sharp glass and the settings do the rest.
   if (material !== 'blur') {
     // Someone may have made it of something else, see `theme`. Untouched, none of this does anything.
@@ -124,7 +127,7 @@ export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bot
     const on = Math.min(1, Math.max(0, frosts)), hand = Math.min(1, Math.max(0, gives)), through = dressed(lit ? sheet : clear, own), full = dressed(glass, of.secondary), still = material === 'glass' || on === 1 ? full : on ? mixOptics(through, full, on) : through;
     const whole = hand ? mixOptics(still, { ...still, ...pressed }, hand) : still;
     if (share < 1 || hand || (on && on < 1)) return onItsWay({ material: 'clear', ...inkIn(on === 1 ? of.secondary : own), optics: share < 1 ? coming(whole, share) : whole, tint: material === 'glass' || held ? tint : undefined }, full);
-    if (material === 'clear') return { material: 'clear', optics: whole, ...(held && { tint, ...inkIn(own) }) };
+    if (material === 'clear') return { material: 'clear', optics: whole, ...(held && { tint }), ...inkIn(own) };
   }
   if (material === 'glass') return { material: 'clear', optics: dressed(glass, of.secondary), tint, ...inkIn(of.secondary) };
   return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, progressiveBlur: sliver ? most : most * share, progressiveOver: over, ...(sliver && { progressiveSliver: [...sliver, share] as const }), progressiveAngle: angles[edge], ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? fall : 0)) as [number, number, number, number] }) } };
@@ -132,8 +135,8 @@ export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bot
 
 /** What comes up under a hand in a segment, a switch or a slider, see `theme.controls`. */
 export function lifted(of: Theme = theme): Lifted {
-  const own = of.controls, held = heldBy(own);
-  if (own.kind === 'glass') return { material: 'clear', optics: dressed(clear, own), lens: held };
+  const own = of.controls, held = heldBy(own), { clear } = finishes();
+  if (own.kind === 'glass') return { material: 'clear', optics: dressed(clear, own), lens: held, ...(scheme.now === 'light' && { adaptive: false }) };
   return { material: 'clear', optics: clear, plain: flat(clear, own, own, 1, 0, 0, false).plain };
 }
 

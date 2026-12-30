@@ -36,4 +36,6 @@
     display: flex;
     pointer-events: auto;
   }
+  /* By day the ink is dark, and so would the round one be on its green. */
+  :global(:root[data-scheme='light']) .switch { --lg-switch-thumb: var(--canvas); }
 </style>

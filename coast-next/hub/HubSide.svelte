@@ -1,5 +1,6 @@
 <!-- The hub itself: who you are and switching, what is going on, and Activity, Settings and the way Backstage in its place. Goes in the hub layer. -->
 <script lang="ts">
+  import { follow } from '../../src/next/settings/themes.svelte';
   import type { Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { blurs, device, Button, Cell, Cells, Rows, Side, Stack, Swap, Switcher, Timeline, screen, theme, type NoteContent, type SidePage } from '../../coastal';
@@ -28,6 +29,7 @@
     blurs.away = chosen === 'on' || (chosen !== 'off' && !held.current && !device.struggles);
   });
   // What everything is made of. Untouched it is the glass the kit comes with.
+  $effect(() => follow(hub.themes));
   $effect(() => { const { now } = hub.settings; theme.primary = finishOf(now, 'primary'); theme.secondary = finishOf(now, 'secondary'); theme.controls = finishOf(now, 'controls'); });
   type Feed = NonNullable<Hub['feed']>;
   const feeds = $state<Partial<Record<Feed, Timeline>>>({}), ahead = $state<Partial<Record<Feed, number>>>({});

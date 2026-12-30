@@ -1,6 +1,7 @@
 /* The few things every element starts from. */
 *, *::before, *::after { box-sizing: border-box; }
 html { color-scheme: dark; background: var(--canvas); }
+html[data-scheme='light'] { color-scheme: light; }
 body {
   margin: 0;
   color: var(--ink);

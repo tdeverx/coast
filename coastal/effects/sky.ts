@@ -56,11 +56,12 @@ void main() {
 type Numbers = Record<string, number | number[]>;
 /** A build may shorten a colour to one letter each for red, green and blue. */
 const parts = (hex: string) => [0, 1, 2].map((i) => parseInt(hex.length === 4 ? hex[i + 1]!.repeat(2) : hex.slice(2 * i + 1, 2 * i + 3), 16) / 255);
-/** A colour of the kit as the page has it, read once. */
+/** A colour of the kit as the page has it, worked out once. */
 const read = new Map<string, number[]>();
 function colour(name: string) {
-  if (!read.has(name)) read.set(name, parts(name in own ? own[name as keyof typeof own] : rootToken(`--${name}`)));
-  return read.get(name)!;
+  const hex = name in own ? own[name as keyof typeof own] : rootToken(`--${name}`);
+  if (!read.has(hex)) read.set(hex, parts(hex));
+  return read.get(hex)!;
 }
 /** All of a mix together. What is left over is the page colour. */
 const mixed = (mix: Mix) => {

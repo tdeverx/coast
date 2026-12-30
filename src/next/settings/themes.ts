@@ -3,6 +3,9 @@ import type { Finish, Slot, Theme, Tint } from 'coastal';
 import { extras, plain, tinting, tints } from 'coastal/plain';
 import { slots } from './slots';
 
+/** Light, dark, or whatever the device is at that moment. Apart from the theme: every theme is there in both. */
+export type Mode = 'auto' | 'dark' | 'light';
+export const modes = [{ value: 'auto', label: 'Automatic' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }] as const satisfies readonly { value: Mode; label: string }[];
 export type Named = { id: string; name: string; theme: Theme };
 type Light = Partial<Pick<Finish, 'border' | 'gradient' | 'shadow'>>;
 
@@ -18,6 +21,7 @@ const of = (name: string, primary: Made, secondary: Made, controls: Made): Named
 /** The first is Coast as it comes. */
 export const presets: Named[] = [
   of('Coast', start, start, start),
+  of('Plain', flat('dark', plain.opacity.start, plain.blur.start), flat('dark', plain.opacity.start, plain.blur.start), flat('light', 15, 8)),
   of('Midnight', glass('dark', 45), glass('dark', 65, { border: 70 }), glass('blue', 30)),
   of('Lagoon', glass('teal', 30), glass('blue', 45, { gradient: 150 }), glass('teal', 35)),
   of('Sunset', glass('orange', 35), glass('pink', 35, { gradient: 150 }), glass('amber', 40)),
@@ -60,11 +64,11 @@ export function read(line: string): Omit<Named, 'id'> | undefined {
 const within = (value: number, { least, most }: { least: number; most: number }) => Math.min(most, Math.max(least, value));
 
 /** What a device keeps: the theme in use and someone's own, each as the line it is sent to a friend with. */
-export const kept = ({ at, theme, own }: { at?: string; theme: Theme; own: Pick<Named, 'name' | 'theme'>[] }) => JSON.stringify({ at, theme: written({ name: at ?? 'Mine', theme }), own: own.map(written) });
-/** That again. Whatever in it is not a theme is nothing, and without one in use Coast is as it comes. */
-export function keptIn(words: string | null): { at?: string; theme: Theme; own: Omit<Named, 'id'>[] } {
-  let saved: { at?: unknown; theme?: unknown; own?: unknown } = {};
+export const kept = ({ at, mode, theme, own }: { at?: string; mode?: Mode; theme: Theme; own: Pick<Named, 'name' | 'theme'>[] }) => JSON.stringify({ at, mode, theme: written({ name: at ?? 'Mine', theme }), own: own.map(written) });
+/** That again. Whatever in it is not a theme is nothing, and without one in use Coast is as it comes, and dark until someone says otherwise. */
+export function keptIn(words: string | null): { at?: string; mode: Mode; theme: Theme; own: Omit<Named, 'id'>[] } {
+  let saved: { at?: unknown; mode?: unknown; theme?: unknown; own?: unknown } = {};
   try { const found: unknown = JSON.parse(words ?? '{}'); if (found && typeof found === 'object') saved = found; } catch { /* nothing kept */ }
   const lines = (from: unknown) => (Array.isArray(from) ? from : []).flatMap((line) => (typeof line === 'string' ? read(line) ?? [] : []));
-  return { at: typeof saved.at === 'string' ? saved.at : undefined, theme: lines([saved.theme])[0]?.theme ?? presets[0]!.theme, own: lines(saved.own) };
+  return { at: typeof saved.at === 'string' ? saved.at : undefined, mode: modes.find(({ value }) => value === saved.mode)?.value ?? 'dark', theme: lines([saved.theme])[0]?.theme ?? presets[0]!.theme, own: lines(saved.own) };
 }
