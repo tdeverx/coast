@@ -1,0 +1,35 @@
+{
+  "epoch": "topics-split-2026-12-30",
+  "baseline": "9a7ec84fe9dd8eabcb8591e158b1151b9e2b3119",
+  "blanketAcceptance": false,
+  "review": [
+    "The candidate which changed the learned feature identifiers lost book accuracy. Kept ordinary learned provider keys. Joined labels supply only their confirmed sides, without editing metadata. Humour and Historical fiction retain their own pages and their old one-way broader associations.",
+    "The development panel holds screen at 67.74% and books at 53.08% with no clear losses. Explicit ratings and statements and all raw tag IDs remain in place. A one-time revision of the existing refresh invalidates scores once."
+  ],
+  "files": {
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "f787a15acd4c1a5381ded15edd3d67e16882891f51ca4b5cfe497f5aa5614c53",
+      "current": "d20bdcfef2719d9d0ae0d17eeefa7a9a4f3d4b5fbba1ea64c475a64ef525b304"
+    },
+    "src/lib/social/taste-transfer.ts": {
+      "previous": "879eef2fd5f88c8464596626be130838e320bb4f295823ace0ca357cc0ae8d4f",
+      "current": "d69cf128b163cb7724f558dc4abf20f97f07f8b325575b91104ff921853efdda"
+    },
+    "src/lib/social/work-features.server.ts": {
+      "previous": "08f8e642965f5b5e5996d1b9275b6d2469e5dceacfa8d7e8dddb43932d789f23",
+      "current": "2a9c8983c343dd969ffbf75126693dabd6e80ba0dba8fd2cd0951eb39298a441"
+    },
+    "src/lib/topics.ts": {
+      "previous": "00ebf42e728f6dbb451b2332f4afdc0e0e42ee79e2daf131fa9fd31b0b366b1c",
+      "current": "64fafe668867a6129ff83eee2c18b4e646c76b9db0cda126a667c5476208f55b"
+    },
+    "src/lib/topics/words.ts": {
+      "previous": "5f6023e9872ea68ede235cb4d2b0837fdb5b105d0f31f61427c273dd56d1be2e",
+      "current": "1ff04395d2e072ed42ac7e7451d6cda9cdcb5760c741450012dc7bab77f4b141"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "3a371e25493d1c819f22c39e682b67c23e1561fe67ea924bcd857f1ed655ea66",
+      "current": "908d46a067f7ca77c79aad1e0be44472f8cb450802c2d9b2b01668b0c7afcca8"
+    }
+  }
+}

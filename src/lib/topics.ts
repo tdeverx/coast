@@ -90,8 +90,8 @@ export const searchWords = (name: string) => {
   return [...topic.words, ...joined.flatMap(({words, sides}) => sides[0][0] === topic.name ? words : [])];
 };
 
-function split(word: string, tags: readonly string[]): WorkTopic[] | undefined {
-  const parts = sides.get(word);
+export function joinedTopics(word: string, tags: readonly string[]): WorkTopic[] | undefined {
+  const parts = sides.get(key(word));
   if (!parts) return;
   const clear = parts.filter(({evidence}) => tags.some(tag => {
     const raw = key(tag), topic = byWord.get(raw);
@@ -118,7 +118,7 @@ export function resolveTopics({genres, tags, manual}: TopicInput): WorkTopic[] {
       if (genre || exact.trait !== 'genre:fiction') put(found, exact);
       return;
     }
-    const parts = genre && manual ? undefined : split(word, tags ?? []);
+    const parts = genre && manual ? undefined : joinedTopics(word, tags ?? []);
     if (parts) for (const topic of parts) put(found, topic);
     else if (genre) put(found, {trait: `genre:${word}`, name: text.trim(), words: [word]});
   };

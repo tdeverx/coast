@@ -29,7 +29,9 @@ export const readableTasteProfileSql=query`coast_feature_enabled(u.id,'personali
  and split_part(p.revision,':',1)=${tastePolicySql}`;
 // Keep old personal evidence readable while the worker republishes. Only serve a warm
 // numeric result if it was calculated with the same scorer used for cache misses.
-const shortlistScoreFormat = 'personal-5';
+// This one change schedules the existing worker once for the profile,
+// fitted models and ranked rows. Topic reads never queue an extra refresh.
+const shortlistScoreFormat = 'personal-6';
 /** Presence and ordinary shelf refreshes do not change a published taste profile. */
 export async function cardTastePublication(userId:string) {
  const [row]=await getDb().execute<{scope:string|null;revision:string|null}>(query`

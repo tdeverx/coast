@@ -1,4 +1,4 @@
-import { pageTopic, resolveTopics, topicOf } from '../topics';
+import { pageTopic, pageTopics, topicOf } from '../topics';
 import { fromStars } from './taste-v2-ordinal';
 import type { TasteMedium } from './taste-profile';
 import type { TasteV2Features, TasteV2Observation } from './taste-v2';
@@ -10,7 +10,7 @@ function topics(features: TasteV2Features) {
   const genres = features.genres?.map(t => t.name);
   const tags = [...features.tags ?? [], ...features.themes ?? []].map(t => t.name);
   const keys = new Set<string>();
-  for (const topic of resolveTopics({genres, tags})) {
+  for (const topic of pageTopics({genres, tags})) {
     if (!topic.unsure && topicOf.has(topic.trait)) keys.add(topic.trait);
   }
   for (const raw of [...genres ?? [], ...tags]) {
