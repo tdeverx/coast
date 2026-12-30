@@ -33,12 +33,23 @@ run('personal feedback queues once, trains only its owner and is removed on undo
   await refreshTasteCaches();
   const before = await published();
   const unchanged = await cardTastePublication(other);
+  const current = await cardTastePublication(user);
+  const old = before.get(outside)!;
+  expect(old.score!).toBeGreaterThan(50);
+  expect(old.reasons?.some(r => r.trait === 'genre:drama')).toBe(true);
   // A recent run must not delay a new declaration by the ordinary interval.
   await sql`insert into outbox_actions(user_id,kind,state,payload) values(${user},'taste.refresh','succeeded','{}')`;
   await sayTaste(user, 'tag:anime', -2);
   expect(await pending()).toHaveLength(1);
-  expect((await published()).get(outside)).toMatchObject({pending:true, score:null});
+  // A click queues the next fit without taking the last safe score or
+  // the rest of the correction menu away, including on a new request.
+  const updating = (await published()).get(outside)!;
+  expect(updating).toMatchObject({pending:true, score:old.score});
+  expect(updating.reasons?.some(r => r.trait === 'genre:drama')).toBe(true);
+  expect((await selectedItemMatches(user,[outside])).get(outside)).toMatchObject({pending:true,score:old.score});
   const first = await cardTastePublication(user);
+  expect(first?.scope).toBe(current?.scope);
+  expect(first?.revision).not.toBe(current?.revision);
   await keepTaste(user, 'tag:anime');
   expect(await cardTastePublication(user)).not.toEqual(first);
   await refuse(user, skipped, true);
@@ -62,6 +73,7 @@ run('personal feedback queues once, trains only its owner and is removed on undo
   const after = await published();
   expect(after.get(skipped)?.withheld).toBe(true);
   expect(after.get(outside)?.score!).toBeLessThan(50);
+  expect(after.get(outside)?.pending).toBe(false);
   expect(after.get(favourite)?.score!).toBeGreaterThanOrEqual(80);
   expect(after.get(newTrait)?.score!).toBeLessThan(before.get(newTrait)!.score!);
   const warm = await sql`select work_id,score,breakdown from user_taste_scores where user_id=${user} and work_id in (${favourite},${outside},${newTrait})`;
@@ -77,6 +89,10 @@ run('personal feedback queues once, trains only its owner and is removed on undo
   await refuse(user, skipped, false);
   expect(await pending()).toHaveLength(1);
   expect(await personalModel(user, 'movie')).toBeNull();
+  await sayTaste(user, 'tag:anime', 2);
+  const changed = (await published()).get(outside)!;
+  expect(changed).toMatchObject({pending:true,score:after.get(outside)!.score});
+  expect(changed.reasons?.some(r => r.how === -2)).toBe(false);
   await sayTaste(user, 'tag:anime', null);
   await refreshTasteCaches();
   expect(await published()).toEqual(before);

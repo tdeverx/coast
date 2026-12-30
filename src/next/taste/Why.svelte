@@ -31,7 +31,7 @@
   {#if answer.error}<Empty sky="fog" title="This didn’t load" line={answer.error}><Button material="clear" icon="retry" label="Try again" onclick={() => void work()} /></Empty>{:else}<Waiting as="tiles" />{/if}
 {:else}<Stack>
   {#if match?.score == null}<Empty icon="sparkle" title="No match yet" line={unscored(match, kind)} />
-  {:else}<Cells label="Match"><Cell icon="sparkle" label="Your match" value={`${match.score}%`} hint={'pending' in match && match.pending ? 'Updating your match…' : '50% is neutral'} /></Cells>{/if}
+  {:else}<Cells label="Match"><Cell icon="sparkle" label="Your match" value={`${match.score}%`} hint="50% is neutral" line={'pending' in match && match.pending ? 'Updating your match…' : undefined} /></Cells>{/if}
   {#if sides.good.length}<Cells title="Speaks for it">{@render lines(sides.good)}</Cells>{/if}
   {#if sides.bad.length}<Cells title="Speaks against it">{@render lines(sides.bad)}</Cells>{/if}
   {#if turnsDown(about.kind)}<Cells label="What to do about it">

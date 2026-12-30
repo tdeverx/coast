@@ -13,13 +13,14 @@ import {addTasteOpportunities} from './taste-selection.server';
 import * as v from 'valibot';
 import {assertJobLease,jobCheckpoint,readJobCheckpoint,saveJobCheckpoint} from '#lib/server/queue/execution.js';
 type Tx=Parameters<Parameters<Database['transaction']>[0]>[0];
-// A saved profile can outlive a new watch. A withdrawn evidence source takes effect on the next read.
+// A private edit invalidates the next fit, but does not revoke permission
+// to see the previous one. A withdrawn source still takes effect on read.
+export const feedbackRevisionSql=query`coalesce((select revision::text from content_revisions where scope=u.id::text and domain='taste'),'0')`;
 const tastePolicySql=query`'taste-v14-'||md5(concat_ws(':',coast_feature_enabled(u.id,'social')::text,
  (select string_agg(category,',' order by category) from unnest(array['screen','music','game','book','comic']) category
   where coast_category_enabled(u.id,category)),
  (select concat_ws('/',p.owner_id,p.maximum_rating,p.hide_unrated,p.policy,coast_home_limits(u.id))
   from home_profiles p where p.member_id=u.id and u.password_hash is null),
- coalesce((select revision::text from content_revisions where scope=u.id::text and domain='taste'),'0'),
  coalesce((select string_agg(concat_ws('/',c.id,c.status,c.account_generation,c.sync_account_id,i.enabled),',' order by c.id)
   from provider_connections c join provider_instances i on i.id=c.instance_id where c.user_id=u.id),''),
  case when u.access_defaults->>'libraryOnly'='true' then 'library-only' end))`;
@@ -33,7 +34,7 @@ const shortlistScoreFormat = 'personal-4';
 export async function cardTastePublication(userId:string) {
  const [row]=await getDb().execute<{scope:string|null;revision:string|null}>(query`
   select md5(string_agg(p.medium||':'||split_part(p.revision,':',1),',' order by p.medium)) as scope,
-   md5(string_agg(p.medium||':'||p.revision||':'||p.published_at::text,',' order by p.medium)) as revision
+   md5(string_agg(p.medium||':'||p.revision||':'||p.published_at::text||':'||${feedbackRevisionSql},',' order by p.medium)) as revision
   from user_taste_match_models p join users u on u.id=p.user_id
   where u.id=${userId}::uuid and not u.disabled and p.fold=-1 and ${readableTasteProfileSql}
   and right(p.revision,length(${personalMatchVersion}::text)+1)=':'||${personalMatchVersion}::text`);
@@ -44,7 +45,7 @@ export async function cardTastePublication(userId:string) {
   where s.user_id=${userId}::uuid limit 1`);
  return said ? {scope:'said',revision:'said:'+said.revision} : null;
 }
-export const tasteRevisionSql=query`${tastePolicySql}||':'||md5(concat_ws(':',coalesce(u.settings->>'region','GB'),
+export const tasteRevisionSql=query`${tastePolicySql}||':'||${feedbackRevisionSql}||':'||md5(concat_ws(':',coalesce(u.settings->>'region','GB'),
  coalesce((select revision::text from content_revisions where scope=u.id::text and domain='tracking'),'0'),
  coalesce((select revision::text from content_revisions where scope=u.id::text and domain='social'),'0'),
  coalesce((select (value-'experimentalCardTasteScores')::text from system_settings where key='coast'),'{}'),coalesce(u.settings->'features','{}'::jsonb)::text,coalesce(u.settings->'featurePermissions','{}'::jsonb)::text))||':'||${shortlistScoreFormat}::text`;

@@ -6,7 +6,7 @@ import {AppError} from '#lib/server/security/errors.js';
 import {getFeatureConfig,requireFeature,type FeatureConfig} from '#lib/server/features.js';
 import {visibleTitles} from '#lib/server/auth/home-limits.server.js';
 import {maxTasteBatchSize} from './card-taste';
-import {personalMatchVersion,tasteRevisionSql,targetFeatures} from './taste-cache.server';
+import {feedbackRevisionSql,personalMatchVersion,tasteRevisionSql,targetFeatures} from './taste-cache.server';
 import {tasteRootJoin} from './taste-root.server';
 import {workTasteFeatures} from './work-features.server';
 import {familyKeys,familyFold,matchMetadata,readDonor,type MatchEvidence} from './taste-personal-evidence.server';
@@ -23,7 +23,7 @@ import type {Trait} from './taste-said';
 import {measuredReasons,type MatchReason} from './taste-reasons';
 import {withSaid} from './taste-said.server';
 
-type Stored={stamp:string;model:PersonalTasteProfile;families:MatchEvidence['families'];reference:ReturnType<typeof buildSelectedReference>|null;
+type Stored={stamp:string;updating?:boolean;model:PersonalTasteProfile;families:MatchEvidence['families'];reference:ReturnType<typeof buildSelectedReference>|null;
   residuals?:ReadonlyMap<string,number>;known:boolean;bytes:number};
 type Key={medium:TasteMedium;fold:number};
 type StoredRow=Key&{stamp:string;model:PersonalTasteProfile|null;evidence:MatchEvidence|null};
@@ -77,8 +77,9 @@ async function references(owner:string,keys:Key[],whole=false){
   const unique=new Map(keys.flatMap(k=>[{medium:k.medium,fold:-1},k]).map(k=>[referenceKey(k),k]));
   const result=new Map<string,Stored>();
   if(!unique.size)return result;
-  const read=(wanted:Key[],full:boolean)=>getDb().execute<StoredRow>(sql`
+  const read=(wanted:Key[],full:boolean)=>getDb().execute<StoredRow & {updating:boolean}>(sql`
     select m.medium,m.fold,m.published_at::text as stamp,
+      split_part(m.revision,':',2)<>${feedbackRevisionSql} as updating,
       case when ${full} then m.model end as model,case when ${full} then m.evidence end as evidence
     from jsonb_to_recordset(${JSON.stringify(wanted)}::text::jsonb) k(medium text,fold smallint)
     join user_taste_match_models m using(medium,fold) join users u on u.id=m.user_id
@@ -87,7 +88,7 @@ async function references(owner:string,keys:Key[],whole=false){
     and split_part(m.revision,':',1)=split_part(${tasteRevisionSql},':',1)
     and right(m.revision,length(${personalMatchVersion}::text)+1)=':'||${personalMatchVersion}::text
     order by m.fold`);
-  for(const {medium,fold,stamp} of Array.from(await read([...unique.values()],false))){
+  for(const {medium,fold,stamp,updating} of Array.from(await read([...unique.values()],false))){
     const k={medium,fold},key=cacheKey(owner,k);
     const held = () => {
       const entry = whole ? undefined : cache.get(key);
@@ -102,7 +103,9 @@ async function references(owner:string,keys:Key[],whole=false){
       if(!whole)cache.set(key,fresh);
       return fresh;
     });
-    if(entry)result.set(referenceKey(k),entry);
+    // An edit can arrive while the same publication is in memory.
+    // Freshness belongs to this read, never to the cached object.
+    if(entry)result.set(referenceKey(k),updating ? {...entry,updating} : entry);
   }
   return result;
 }
@@ -111,7 +114,8 @@ async function references(owner:string,keys:Key[],whole=false){
 export async function personalModel(userId:string,medium:TasteMedium){
   const config = await getFeatureConfig(userId);
   if (config.homeOwnerId && !(await visibleTasteEvidence(userId))) return null;
-  return (await references(userId,[{medium,fold:-1}],true)).get(referenceKey({medium,fold:-1}))?.model??null;
+  const entry = (await references(userId,[{medium,fold:-1}],true)).get(referenceKey({medium,fold:-1}));
+  return entry?.updating ? null : entry?.model??null;
 }
 
 /** How well titles fit someone: what Coast learned, and on top of that what they said themselves, with why. */
@@ -126,14 +130,17 @@ export async function selectedItemMatches(userId:string,workIds:readonly string[
   const { matches, trained } = await matchTargets(userId, targets, config, permitted, keys => references(userId, keys, inspect), traces);
   const told = await withSaid(userId, targets.map(({id, root, medium}) => {
     const {score, pending} = matches.get(id)!;
-    return {id, root, medium, score, trace:traces.get(id), trained:pending ? undefined : trained.has(id)};
+    return {id, root, medium, score, trace:traces.get(id), trained:trained.has(id) || (pending ? undefined : false)};
   }));
   for (const [id,match] of matches) {
     const {score,reasons,prior,pattern} = told.get(id) ?? {score:match.score,reasons:[]};
     if(score!==match.score)Object.assign(match,{learned:prior ?? match.score,score,
       ...(match.score===null&&{reason:prior === undefined ? 'From what you said' : 'Signed personal preferences'})});
     if (permitted && match.score !== null) {
-      match.reasons = measuredReasons(match,reasons,traces.get(id)!,pattern);
+      // The last fit may still contain a declaration the viewer has just
+      // reversed. Never attribute those points to today's answer.
+      const pulls = match.pending && trained.has(id) ? new Map<Trait,number>() : traces.get(id)!;
+      match.reasons = measuredReasons(match,reasons,pulls,pattern);
     }
     if (!inspect || !permitted) {
       match.signals = [];
@@ -169,7 +176,7 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
     const entry=t.fold===null?full:primary.get(referenceKey({medium:t.medium,fold:t.fold}));
     const pending=!entry||entry.stamp!==full?.stamp||full?.stamp!==t.stamp;
     if(!pending&&(entry.model.works&&entry.known||entry.model.shared))return true;
-    result.set(t.id,{root:t.root,withheld:t.fold!==null,pending,score:null,confidence:0,native:null,rule:null,signals:[],
+    result.set(t.id,{root:t.root,withheld:t.fold!==null,pending:pending || !!entry?.updating,score:null,confidence:0,native:null,rule:null,signals:[],
       reason:pending?'Taste profile is being prepared':'Insufficient shared evidence'});
     return false;
   });
@@ -200,6 +207,7 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
       score:null,native:null,rule:null,confidence:0,signals:[],reason:'Taste profile is being prepared'};
     result.set(t.id,match);
     if(!entry||match.pending)continue;
+    match.pending=!!entry.updating;
     const item=targetFeatures({...t,precise:t.id!==t.root},features);
     if (entry.model.statements) trained.add(t.id);
     const { baseline, ...own } = scorePersonalTaste(entry.model,item,{details:inspect,trace:traces?.get(t.id)});

@@ -603,6 +603,7 @@ run('private profile and match reads withdraw old source permissions immediately
   }finally{spy.mockRestore();}
   await db`update users set access_defaults='{"social":false}' where id=${owner}`;
   expect(await cardTastePublication(owner)).toBeNull();
+  expect((await selectedItemMatches(owner,[ids[2]],true)).get(ids[2])?.score ?? null).toBeNull();
   expect(await personalTaste(owner)).toEqual([]);
   expect(await personalTasteAffinities(owner,'movie','genres',1)).toEqual({items:[],pages:1});
   expect(await titleTaste(owner,ids[2])).toBeNull();

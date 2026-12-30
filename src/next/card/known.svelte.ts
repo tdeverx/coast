@@ -69,7 +69,9 @@ export class Known {
     if (ids.some(id => this.#pending.has(id) && !pending.includes(id))) taste.settled++;
     for (const id of ids) this.#pending.delete(id);
     for (const id of pending) this.#pending.add(id);
-    const settled = ids.filter(id => !(id in scores) && !pending.includes(id) && id in this.matches);
+    // A usable previous number now comes from the permission-checked
+    // response itself. Never carry one over a change of viewing limits.
+    const settled = ids.filter(id => !(id in scores) && id in this.matches);
     if (settled.length) {
       const rest = { ...this.matches };
       for (const id of settled) delete rest[id];

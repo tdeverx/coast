@@ -14,6 +14,7 @@ export type MatchReason = Omit<Reason,'trait'> & {
 type Match = {
   score:number | null;
   native:number | null;
+  pending?:boolean;
   learned?:number | null;
   rule:SelectedRule | null;
   signals:TasteV2Signal[];
@@ -74,7 +75,7 @@ export function measuredReasons(match:Match, stated:readonly Reason[], pulls:Rea
       reasons.set(trait,{...learned,points,good:points>0,source:change ? 'both' : 'learned'});
     } else {
       reasons.set(trait,{...reason,key:trait,points,source:learned ? 'both' : 'said',
-        line:change ? reason.line : 'No change to this match'});
+        line:change ? reason.line : match.pending ? 'Updating your match…' : 'No change to this match'});
     }
   }
   return [...reasons.values()].sort((a,b) => Math.abs(b.points!) - Math.abs(a.points!));

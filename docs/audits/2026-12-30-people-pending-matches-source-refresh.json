@@ -1,0 +1,42 @@
+{
+  "epoch": "people-pending-matches-2026-12-30",
+  "baseline": "9c0c957eb2120c191223159e8fe8411bb28ff9ea",
+  "blanketAcceptance": false,
+  "review": [
+    "Separate the viewer's permission scope from the feedback revision. The previous safe match and its correction menu stay usable while the worker republishes. Before the fix the new database assertion returned null for a 91 percent match. The revised test checks a second edit, settlement, and the quick read. Withdrawing access still invalidates the score."
+  ],
+  "files": {
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "53f0e287ca5bbb10d071e9db62a5714d447e747e856927be5bd9fb15fe3dbf5c",
+      "current": "74785e1cd7f1fa56a36e7362037a6d0e0a45cee0f1bec1e6bd0e012e464dfc0a"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "ed1296df1fdda9e4f72d010ef99e37f157ab467fdc58433fbf8b211f180b89c3",
+      "current": "dca6718ab2ae9ac786fd3b4bab6ca7c076831dd515d5d09a8ab99d6a41a4ad4f"
+    },
+    "src/lib/social/taste-reasons.ts": {
+      "previous": "f4950cb4fe44225958ecf9b7476187d79e7e5e893821fda49c7ae63b74a10cd0",
+      "current": "267f6dd458edd003fdb74a4f9417c6a4c62fa2bcc2b1cbb829025d4661c2e618"
+    },
+    "src/next/card/known.svelte.ts": {
+      "previous": "fe7a88e211b79219483eef4540200d29ce363addf2bdbc392a20c9b4af3793a9",
+      "current": "21b900bd281494d5545eb4caadb94c1e24e23cfb2f103a82c17ecc83ff0f2d88"
+    },
+    "src/next/taste/Why.svelte": {
+      "previous": "ce2fd52066721c867a4c58c6b3df0ef2033f7898a5eafd0233973b03e829496a",
+      "current": "15078068cbd271cf32058bb495b425c65cc18f3e3dec74a9114eeaca3f43b893"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "9531578b205d6e9f6284a607b19f734d8a0bde0d5dddeea5015aa50e056702e1",
+      "current": "715dbd25ce80a49a8ac94dd96789bb0fc77ebbedf25829ade3ba57c49a94ad3d"
+    },
+    "tests/taste-cache-db.test.ts": {
+      "previous": "fb9ce78ad0941a9f712b7cbdc0e79715ca2b7eecc36fb5738566dffbb6d1a208",
+      "current": "1ed2a4f451a99094d318ba020e67cc6663245c22f68892544585a21c77c86708"
+    },
+    "tests/taste-feedback-db.test.ts": {
+      "previous": "9261802ea5b71f1df9f2daa9802c41ac0ee9180d0a69c87b059845e92727a63b",
+      "current": "860ab85b58586e5755bfee78b5019e6460e30f5e5c001adb92da02ffd0e1a18b"
+    }
+  }
+}
