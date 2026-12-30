@@ -1,5 +1,5 @@
 // The jobs Coast has for itself, as Backstage says them: what failed, what waits and for what, and what can be done about all of one kind at once.
-import type { TaskControlAction, TaskControlCommand, TaskControlSpec } from '#lib/providers/task-control.js';
+import type { TaskControlAction, TaskControlCommand, TaskControlSpec, TaskControlState } from '#lib/providers/task-control.js';
 import { displayLabel } from '#lib/ui/labels.js';
 import type { QueueAction } from '#lib/ui/queue.js';
 import { lately, many, time } from '../../when';
@@ -52,12 +52,12 @@ export const doneOf = (action: TaskControlAction, { updated, skipped }: Done) =>
 });
 type Send = (path: string, body: object) => Promise<TaskControlCommand>;
 /** Does it to all of them. The server takes them a hundred at a time, and what broke off goes on where it was when this is called again, so nothing is done twice. */
-export function everyOne(spec: TaskControlSpec, send: Send, made: () => string): () => Promise<Done> {
+export function everyOne(spec: TaskControlSpec & { /** Those that wait and those that failed are two rows, and each is asked about by itself. */ state?: TaskControlState }, send: Send, made: () => string): () => Promise<Done> {
   const done: Done = { updated: 0, skipped: 0 };
   let id = made(), now: TaskControlCommand | undefined, over = false;
   return async () => {
     while (!over) {
-      now ??= await send(`queue/tasks/${spec.action}`, { kind: spec.kind, instanceId: spec.instanceId, commandId: id });
+      now ??= await send(`queue/tasks/${spec.action}`, { kind: spec.kind, instanceId: spec.instanceId, state: spec.state, commandId: id });
       while (now.status === 'incomplete') { now = await send(`queue/task-commands/${now.id}/resume`, { revision: now.revision }); if (now.error) throw new Error(now.error); }
       done.updated += now.updated; done.skipped += now.skipped;
       // What could not be changed is offered again and again, so without any that could, it is over.

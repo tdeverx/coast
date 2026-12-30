@@ -46,6 +46,11 @@ test('all of a kind are done in parts, and what broke off goes on without doing 
   expect(await go()).toEqual({ updated: 130, skipped: 0 });
   expect(sent).toEqual(['queue/tasks/retry', 'queue/task-commands/c1/resume', 'queue/task-commands/c1/resume', 'queue/tasks/retry', 'queue/task-commands/c2/resume']);
 });
+test('those that failed are cancelled without those that wait', async () => {
+  const sent: object[] = [];
+  await everyOne({ kind: 'x', instanceId: null, action: 'cancel', state: 'failed' }, async (_, body) => { sent.push(body); return { status: 'complete', updated: 1, skipped: 0 } as TaskControlCommand; }, () => 'c')();
+  expect(sent).toEqual([{ kind: 'x', instanceId: null, state: 'failed', commandId: 'c' }]);
+});
 test('jobs that can’t be changed are not asked for again and again', async () => {
   let asked = 0;
   const go = everyOne({ kind: 'x', instanceId: null, action: 'retry' }, async () => { asked++; return { status: 'complete', updated: 0, skipped: 100, hasMore: true } as TaskControlCommand; }, () => 'c');

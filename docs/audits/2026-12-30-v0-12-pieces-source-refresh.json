@@ -32,7 +32,8 @@
     "What a home profile plays goes on after the page is loaded again.",
     "Joined from anywhere, a party's invite is answered; and over a film the pill opens the hub while in a party.",
     "Blurs say ahead that they go on, and glass held ready is drawn once the page is still.",
-    "The chat makes way for the next episode's button while the hub is open."
+    "The chat makes way for the next episode's button while the hub is open.",
+    "Cancelling jobs of a kind takes only those that were asked about."
   ],
   "files": {
     "README.md": {
@@ -151,6 +152,10 @@
       "previous": "052df791f461c5a5fc0b93f3089f15373ba23a451105963286c142cedb55c5bc",
       "current": "1bc2b4990b237f781afa53b9cab938599a4616ce1cbaf36d9ce6f8ebf4fcb412"
     },
+    "src/lib/providers/task-control.ts": {
+      "previous": "52a3877e76a84a1729980ef0c7dc5f8c62eba0dc78ac65d1c38b8dd48c89534a",
+      "current": "1568e11bf08cafdfd42f963e10fa6dd2747fef0b41c84a14716f35147dd2b968"
+    },
     "src/lib/reading/query.server.ts": {
       "previous": "366637b36f2857d4b477460b771785b1762b7036ea23c35a970ddfeb9447b925",
       "current": "c8eca9e6c65de522ea512954d0e45ed0c597091932461ac2d27b51860f758bbe"
@@ -182,6 +187,10 @@
     "src/lib/server/api/playback.server.ts": {
       "previous": "49698c205eca442b61b2cb17b8c0a30b0bde7e1d2bb57bdb08ddad8ec92fa0b2",
       "current": "a7e1d974cc233f338e5ad1dae9fe2700cb2a0a10b9eef58f75803495e44de215"
+    },
+    "src/lib/server/api/queue.server.ts": {
+      "previous": "460da8f835b0d6e5d160c383ffaa7f549335c1c5303cd29756a1ff26ddb89341",
+      "current": "2679ad70b2a8d08920e507227ce37711855dcfe79a435a940eba8d9c0a29afdb"
     },
     "src/lib/server/api/settings.server.ts": {
       "previous": "0fecb5462990cd2fed8db4aae4ec9171360db3bf076a29cce0581b2c8b3ddfe6",
@@ -258,6 +267,14 @@
     "src/lib/server/queue/index.ts": {
       "previous": "06886065ad7c9bd2151c1869700c5ac61503450241dc7bf48f1d553b6fa3a7b0",
       "current": "09c322a036c6d9acc34fa34618c2849e170d3617153fcbf9712e91a5200524fe"
+    },
+    "src/lib/server/queue/task-commands.server.ts": {
+      "previous": "4b12c836e7696a70c2437e8a0052ef6e33af792b72ec08b7de78f4532d2033f4",
+      "current": "315e394577b4b6f705fdbc1c66cee260a650f87704985a95c9a427ca63967357"
+    },
+    "src/lib/server/queue/task-controls.server.ts": {
+      "previous": "4d253f2f807a1e16ddb714a41a6a2316fd75348109d533adcde01f4ab53b509e",
+      "current": "02f18ee4ae572c01435186a0451e7346dcf68ad25259902b35450a2af9359238"
     },
     "src/lib/server/startup.ts": {
       "previous": "edbcc494762122f35377e5bdcbc97f776244789bec3a4bed442f6ba48d64ee00",
@@ -455,8 +472,12 @@
       "previous": "e4eb5dd3c772744c6864398dc74ac18f87342c6bb525b0026b5f5133a1b1b972",
       "current": "fe50efd3427ac01776569d25d341ca065b6ed09b88c3b033d29a3421eaabf1f7"
     },
+    "tests/task-command-db.test.ts": {
+      "previous": "535a15c9e5490c63d48605d7cbbdafb213133c630aaeb9f1ef2367748859f8e9",
+      "current": "6d19c4c45f15797879250787c3690ca6976d149039013da99bf66e8cb3739f6e"
+    },
     "tests/tmdb-artwork-scope-db.test.ts": {
-      "previous": "",
+      "previous": "843afbdd78b47bc2c94eaaaa5370fe3931ee35d0be000f85f13ff89fd9cd64c0",
       "current": "2d549be2fd42989468ecb1e1e2d444873e38498f7a6cf82b9a1ca690de9728a0"
     },
     "vite.config.ts": {

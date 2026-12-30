@@ -22,7 +22,7 @@
   async function does(job: Job, action: TaskControlAction) {
     if (busy) return;
     // One that waits to be tried again isn't among those that failed, so it is asked for by itself.
-    const all = job.state === 'pending' && action === 'retry' ? undefined : everyOne({ kind: job.kind, instanceId: job.instanceId ?? null, action }, (path, body) => api<TaskControlCommand>(path, body), randomId);
+    const all = job.state === 'pending' && action === 'retry' ? undefined : everyOne({ kind: job.kind, instanceId: job.instanceId ?? null, action, state: job.state === 'failed' ? 'failed' : 'pending' }, (path, body) => api<TaskControlCommand>(path, body), randomId);
     const run = async () => {
       busy = keyOf(job);
       try { const done = all ? await all() : (await api(`queue/${job.id}/retry`, {}), { updated: 1, skipped: 0 }); told.say({ icon: done.updated ? 'check' : 'info', tone: done.updated ? 'success' : undefined, ...doneOf(action, done) }); }

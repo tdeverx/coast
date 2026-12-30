@@ -8,7 +8,7 @@ import { maintenanceKinds } from '#lib/providers/tasks.js';
 import { isConfirmedRequestDenial, requestDestinationLock } from '#lib/providers/contracts.js';
 import { taskControlLimit, jobIdentityScope, purposePriority, readJobPurpose, promotedPurpose } from '#lib/providers/job-policy.js';
 import { updateJobRequestPriority } from '../security/request-priority';
-import type { TaskControlAction } from '#lib/providers/task-control.js';
+import type { TaskControlAction, TaskControlState } from '#lib/providers/task-control.js';
 const sqlKinds = (kinds: readonly string[]) => `(${kinds.map(kind => `'${kind}'`).join(',')})`;
 function transact<T>(tx: SQL | undefined, run: (sql: SQL) => Promise<T>): Promise<T> {
   return tx ? run(tx) : getSql().begin(run) as Promise<T>;
@@ -31,8 +31,8 @@ function retryConflictSql(action:string,connection:string){
         or (${action}.kind not in ${shared} and busy.connection_id is not distinct from ${action}.connection_id
           and busy.user_id=${action}.user_id and busy.account_generation is not distinct from ${action}.account_generation))))`;
 }
-export async function selectTaskTargets(db: SQL, kind: string, instanceId: string | null, action: TaskControlAction) {
-  const states=action==='retry'?['failed']:action==='cancel'?['pending','failed']:['pending','running'];
+export async function selectTaskTargets(db: SQL, kind: string, instanceId: string | null, action: TaskControlAction, only?: TaskControlState) {
+  const states=(action==='retry'?['failed']:action==='cancel'?['pending','failed']:['pending','running']).filter(state=>!only||state===only);
   const rows=await db<{id:string}[]>`select outbox_actions.id from outbox_actions
     left join provider_connections on provider_connections.id=outbox_actions.connection_id
     where outbox_actions.kind=${kind} and ${db.unsafe(taskInstanceSql('outbox_actions','provider_connections'))} is not distinct from ${instanceId}
