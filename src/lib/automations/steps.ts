@@ -71,13 +71,13 @@ export function take(steps: Step[], id: string) {
 /** What a step is set to, in a few words for the canvas. What limits nothing is left out. */
 export function short(step: Step): string {
   const lower = (words: string) => (/^([A-Z]\w+day|Seerr|Trakt)/.test(words) ? words : words.replace(/^./, (first) => first.toLowerCase()));
-  const said = (blockOf(step.block).options ?? []).flatMap((option) => {
+  const said = (blockOf(step.block).options ?? []).flatMap((option): { words: string; named?: boolean }[] => {
     const now = step.set[option.id];
-    if (option.kind === 'switch') return now ? [option.label] : [];
+    if (option.kind === 'switch') return now ? [{ words: option.label }] : [];
     if (!now.toString()) return [];
-    return [option.alone || option.kind === 'text' ? says(option, now) : `${option.label} ${lower(says(option, now))}`];
+    return [{ words: option.alone || option.kind === 'text' ? says(option, now) : `${option.label} ${lower(says(option, now))}`, named: option.kind === 'zone' }];
   });
-  return said.map((words, i) => (i ? lower(words) : words)).join(', ');
+  return said.map(({ words, named }, i) => (i && !named ? lower(words) : words)).join(', ');
 }
 /** The steps that no longer get what they need, like after one before them was taken out, and why. */
 export function troubles(steps: Step[]): Map<string, string> {

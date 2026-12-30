@@ -46,7 +46,7 @@
     {#if !one.ready}{#if still}<Cell icon="uppercase" label="Name" value={one.name} />{:else}<Cell icon="uppercase" label="Name"><Field required length={60} value={one.name} ondone={(name) => { if (name.trim() && name.trim() !== one.name) kept.set(one, { name: name.trim() }); }} /></Cell>{/if}{/if}
   </Cells>
   {#if !there}<Cells label="Its steps"><Cell icon="layers" label="On the canvas" line={still ? 'Every step' : 'Every step, and what comes after it'} opens onclick={() => oncanvas(one.id)} /></Cells>{/if}
-  {#if lines.length}<Cells title="Timing and limits">{#each lines as { step, option, label } (`${step.id} ${option.id}`)}<OptionLine {step} {option} {label} still={still || fixed(one, step, option)} onset={(value) => set(step, option.id, value)} />{/each}</Cells>{/if}
+  {#if lines.length}<Cells title="Timing and limits">{#each lines as { step, option, label } (`${step.id} ${option.id}`)}<OptionLine {step} {option} {label} still={still || fixed(one, step)} onset={(value) => set(step, option.id, value)} />{/each}</Cells>{/if}
   {#if !task && !still}<LeaveOut skips={one.skips} standing={kept.view.standing} onset={(skips) => kept.set(one, { skips })} />{/if}
   {#if shares}<Watching step={shares} />{/if}
   <Cells title="What it did">

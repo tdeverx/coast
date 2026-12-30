@@ -4,7 +4,7 @@ import { blockOf } from './blocks';
 import { flat, type Step } from './steps';
 
 export const hooked: ReadonlySet<string> = new Set([
-  'request', 'time', 'every', 'person', 'weekly', 'quiet', 'audience', 'access', 'fails', 'member', 'mail-due', 'news-due', 'access-ends',
+  'request', 'time', 'every', 'scan', 'nightly', 'person', 'weekly', 'quiet', 'audience', 'access', 'fails', 'member', 'mail-due', 'news-due', 'access-ends',
   'quota', 'started', 'habit', 'lately', 'standing', 'title', 'hours', 'streams',
   'wait', 'until-watched', 'until-quota', 'until-quiet', 'until',
   'keep', 'admin', 'still',

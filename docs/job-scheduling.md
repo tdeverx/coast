@@ -41,6 +41,8 @@ Matches between a person and a title (`taste.refresh`) and game details (`igdb.*
 
 All of them open on the automations canvas like any other task. Letters, webhooks and accesses start when something happens, so they have a starting block of their own instead of an interval, and these three blocks can't start an automation someone makes. Accesses that run out can't be turned off.
 
+The library's starting block (`scan`) also holds how often everything is read again, which is `fullIntervalHours` of the Jellyfin service: in between, a scan only takes what changed. The backup's (`nightly`) holds its time and the time zone that time goes by. Both blocks start nothing else, and a copy of such a task gets the ordinary `every` or `time` instead.
+
 A queued job carries `_startedAt` from its first claim until it succeeds, fails or is recovered. It survives yields, so the time shown is that of the whole job and not of its last part. `running.server.ts` puts jobs, rounds and backups together for `GET /api/v1/admin/automations/running`, which Backstage shows under Now: what goes on, what failed, what comes next, and how many runs wait.
 
 - `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-tasks-db.test.ts` checks these timings, the locked and event-started tasks, waiting until it's quiet, the time a job keeps across yields, and the running view.
