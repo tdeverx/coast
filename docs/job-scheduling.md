@@ -55,6 +55,10 @@ A queued job works in pieces of ten seconds at most and then yields (`jobCheckpo
 - `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-pace-db.test.ts` checks this against the real queue.
 - `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-tasks-db.test.ts` checks these timings, the locked and event-started tasks, waiting until it's quiet, the time a job keeps across yields, and the running view.
 
+## Jobs in Backstage
+
+**Backstage → Now → Jobs** lists the background jobs of the server, one row for each kind and state, with the last error of whatever failed or is tried again and the moment it goes on. Whoever may change services can retry, move up or cancel all of a row at once, or one job alone. It uses the commands of the classic Jobs page (`/api/v1/queue/tasks`), so their rules are the same. **Library → Titles without a match** (`GET /api/v1/admin/unmatched`) lists what Jellyfin and Trakt have that Coast could not place, and why.
+
 ## What automations notice of playback, and asking again
 
 `engine.server.ts` looks once a minute, so playing itself costs nothing more. A viewing starts once, whichever sessions it went through as its quality changed (`viewing_id`). It stops when its last session ended, or when nothing was heard from it for five minutes. A pause isn't a stop, and neither is going on with something else right away, like the next episode. "Someone starts or stops watching" says which of the two it is for, and one saved before that choice existed keeps starting only as someone begins.
@@ -64,6 +68,22 @@ A queued job works in pieces of ten seconds at most and then yields (`jobCheckpo
 - `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-again-db.test.ts` checks both.
 
 Someone watching through a shared link doesn't set it off: the link belongs to whoever shared it, and they aren't watching.
+
+## What else starts, checks and waits
+
+`moments.server.ts` reads back what happened, once a minute, from what the database keeps anyway: a title that can be played, arrived or comes out today; something watched, finished, dropped or rated; a request that was answered, is ready or got stuck; the server getting busy or quiet; someone new, a new device, a friend request or a recommendation; and a service that needs signing in. Nothing people do waits for it. It looks a quarter of an hour back, so an automation that was just turned on also starts for that, and each thing starts an automation once.
+
+- An import starts nothing: what was watched or dropped long ago, ratings from elsewhere, what a new server brings on its first day, and requests that were ready before someone connected Seerr.
+- Episodes of one show count once a day, a whole season marked at once counts once, and a show is finished with the last episode someone hadn't seen.
+- "A new episode airs" starts from 9 in the morning, by the clock of the server, because Coast knows the day and not the hour.
+- "Only what I follow" means the owner: shows they are in or keep for later, without what they dropped.
+- A server is quiet since the last moment more streams played than are set. That is read from the sessions, so a restart doesn't start it over.
+
+`checks.server.ts` holds the checks that only look something up. What Coast doesn't know, like the age a title suits, takes the way "Otherwise". "Bandwidth is left" goes by the limit in "Share the bandwidth" and says yes while nothing shares it. A check of the title, like "They saw it already", is about whoever set it off, or the owner when it is about nobody.
+
+"Ask them yes or no" puts its words in a note with two answers. "Try what failed again" takes the failed tasks Coast ran by itself in the last day, never what someone did by hand. A few blocks still say "Not yet", because Coast has nothing to do them with: they are listed by `cannot` in `hooked.ts`.
+
+- `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-moments-db.test.ts` checks all of these.
 
 ## Sharing the bandwidth, and stopping a stream
 

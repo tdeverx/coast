@@ -65,7 +65,8 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   // A request that changes nothing may share the answer another one just got. One that changes something reads afresh.
   const token = event.cookies.get(SESSION_COOKIE), reads = ['GET', 'HEAD'].includes(event.request.method), round = gateRound(), asked = Date.now();
   const gate = reads && !loginPreview ? keptGate(token) : undefined;
-  const session = loginPreview ? null : gate ? gate.session : await authenticateSession(token);
+  // A device that hears of something new while nobody holds it isn't being used, so that alone must not keep it signed in for ever.
+  const session = loginPreview ? null : gate ? gate.session : await authenticateSession(token, event.url.pathname !== '/api/v1/notifications/push/told');
   if (session) {
     // What the owner lets admins get to goes with the admin for the request, so every check of it is the same one.
     if (session.user.role === 'admin' && !session.user.owner) session.user.areas = (await getConfig()).adminAreas;

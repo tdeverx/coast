@@ -103,6 +103,7 @@ export const yours: Tab[] = [
     { id: 'hear-library', name: 'Library', settings: [hears('requests', 'Your requests', 'ticket'), hears('reports', 'Your reports', 'flag'), hears('new', 'New on your list', 'bookmark'), hears('episodes', 'New episodes', 'tv')] },
     { id: 'hear-coast', name: 'Coast', settings: [hears('sync', 'Trakt', 'refresh'), hears('notices', 'From whoever runs it', 'shield')] },
     { id: 'hear-less', name: 'Only in Activity', settings: [several('fewer', 'Fewer from', 'friends', [], { keeps: 'notices.fewer', own, also: 'notify less person mute' })] },
+    { id: 'closed', name: 'When Coast is closed', settings: [] },
     { id: 'stay', name: 'In the pill', settings: [
       one('notes-stay', 'How long they stay', 'clock', choices({ server: 'Like the server', normal: 'A moment', persistent: 'Until you close them' }), { keeps: 'notificationLevel', also: 'notification duration toast' }),
     ] },

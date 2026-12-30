@@ -1,8 +1,10 @@
 /// <reference lib="webworker" />
 import { createKeptPictures, isKept } from '#lib/media/kept-pictures.js';
+import { pushMost, type Pushed, type PushTold } from '#lib/push/model.js';
+import { screenOf, something, type Screen } from './next/notes/pushed';
 import { createKeptPage, isAway, offlineFor, offlineRoom } from '#lib/offline/kept-page.js';
 
-// It keeps pictures, and the page that says Coast can't be reached. Every other request goes its own way, as if this were not here.
+// It keeps pictures and the page that says Coast can't be reached, and says what is new while Coast is closed. Every other request goes its own way, as if this were not here.
 declare const InstallEvent: { prototype: object };
 const worker = self as unknown as ServiceWorkerGlobalScope;
 const name = 'coast-pictures';
@@ -37,11 +39,42 @@ worker.addEventListener('activate', event => event.waitUntil(Promise.all([
   // The same for a browser without those routes: it asks for the page while this wakes up.
   'addRoutes' in InstallEvent.prototype ? undefined : worker.registration.navigationPreload?.enable().catch(() => {})
 ])));
+type Shown = { open?: string; many?: number };
+const badge = navigator as Navigator & { setAppBadge?: (many?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+/** Whoever is signed out leaves nothing behind on the screen. */
+async function quiet() { for (const one of await worker.registration.getNotifications()) one.close(); await badge.clearAppBadge?.(); }
+/** A push only holds ids. What they are about is asked of Coast, as whoever is signed in here, so nobody on the way can read it. */
+async function askedFor(data: PushMessageData | null): Promise<Screen> {
+  try {
+    const { ids } = data?.json() as Pushed;
+    if (!Array.isArray(ids) || !ids.length) return something;
+    // by hand: a browser soon wants something shown, and a phone that just woke up may have no internet yet
+    const response = await fetch(`/api/v1/notifications/push/told?ids=${ids.slice(0, pushMost).map(encodeURIComponent).join(',')}`, { signal: AbortSignal.timeout(10_000), cache: 'no-store' });
+    return response.ok ? screenOf(await response.json() as PushTold) : something;
+  } catch { return something; }
+}
+worker.addEventListener('push', event => event.waitUntil((async () => {
+  const { title, body, tag, open, many } = await askedFor(event.data);
+  await worker.registration.showNotification(title, { body, tag, icon: '/app/icon-192.png', badge: '/app/badge.png', data: { open, many } satisfies Shown });
+  const all = await worker.registration.getNotifications();
+  await badge.setAppBadge?.(all.reduce((sum, one) => sum + ((one.data as Shown | null)?.many ?? 1), 0)).catch(() => {});
+})()));
+worker.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const said = (event.notification.data as Shown | null)?.open, to = new URL(said ?? '/', worker.location.origin);
+  const open = to.origin === worker.location.origin ? to.pathname + to.search + to.hash : '/';
+  event.waitUntil((async () => {
+    const [there] = await worker.clients.matchAll({ type: 'window' });
+    if (!there) return void await worker.clients.openWindow(open);
+    await there.focus().catch(() => {});
+    there.postMessage({ go: open });
+  })());
+});
 worker.addEventListener('fetch', event => {
   const { request } = event, address = new URL(request.url);
   if (request.method === 'GET' && address.origin === worker.location.origin && address.pathname.startsWith(offlineRoom)) event.respondWith(page.answer(address).then(found => found ?? fetch(request)));
   else if (request.mode === 'navigate' && request.method === 'GET') event.respondWith(opened(request, event.preloadResponse));
-  else if (empties(request, address)) event.waitUntil(pictures.empty().catch(() => {}));
+  else if (empties(request, address)) event.waitUntil(Promise.all([pictures.empty(), address.pathname === '/logout' ? quiet() : undefined]).catch(() => {}));
   else if (isKept(request, worker.location.origin)) event.respondWith(pictures.answer(request, work => event.waitUntil(work)));
 });
 worker.addEventListener('message', event => {
