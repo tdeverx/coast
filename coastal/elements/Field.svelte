@@ -81,6 +81,12 @@
     if (time && value && !found) draft = say(time, value);
     ondone?.(value);
   }
+  /** Sent while it is not right. It says so itself, so the browser's own bubble stays away. With that goes what it does for the first one, which is to give it the keyboard. */
+  function refused(event: Event) {
+    event.preventDefault();
+    found = element?.validationMessage ?? '';
+    if (element?.form?.querySelector(':is(input, textarea):invalid') === element) element.focus();
+  }
   function select() {
     if (!time || !element || !steps) return;
     const at = element.selectionStart ?? 0, all = partsOf(time, draft), one = all.find(({ end }) => at <= end) ?? all.at(-1);
@@ -118,7 +124,7 @@
   const signs = { info: 'info', busy: 'refresh', good: 'checkCircle', wrong: 'closeCircle' } as const, tones = { info: undefined, busy: undefined, good: 'success', wrong: 'danger' } as const;
   const shared = $derived({
     disabled: off, readonly, required, placeholder: placeholder ?? (time && shape(time)), 'aria-label': label, 'aria-labelledby': label ? undefined : line?.id,
-    'aria-invalid': now === 'wrong' || undefined, 'aria-busy': now === 'busy' || undefined, 'aria-describedby': [note && `${id}-note`, says && `${id}-says`].filter(Boolean).join(' ') || undefined, oninvalid: () => { found = element?.validationMessage ?? ''; }, maxlength: length,
+    'aria-invalid': now === 'wrong' || undefined, 'aria-busy': now === 'busy' || undefined, 'aria-describedby': [note && `${id}-note`, says && `${id}-says`].filter(Boolean).join(' ') || undefined, oninvalid: refused, maxlength: length,
   });
 </script>
 

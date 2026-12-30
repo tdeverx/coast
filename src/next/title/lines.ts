@@ -69,7 +69,8 @@ export function row(many: number, now: number, onlook: (at: number) => void) {
 export function wholeLine({ id, name, one, at, length, play, onplay }: Does & { /** What it counts in, like `hour`. */ one: string; at: number; length: number; /** What the button says. Left out, there is none. */ play?: string }): Along {
   const said = one[0]!.toUpperCase() + one.slice(1), whole = Math.max(1, Math.round(length)), far = Math.min(whole, Math.max(0, at));
   return {
-    onplay: () => onplay?.(), play: onplay && play, onseek: () => {}, pages: [wayBack(false, () => {})],
+    onplay: () => onplay?.(), play: onplay && play, onseek: () => {}, // With nothing to play there is nothing to press, so it is only the line.
+    pages: onplay ? [wayBack(false, () => {})] : [],
     playing: { kind: 'page', one, id, title: name, at: far, length: whole, what: (to) => { const on = Math.min(whole, Math.max(0, Math.round(to))); return { id: `${one} ${on}`, name, at: on ? `${said} ${on}` : 'Not started', rest: on >= whole ? 'Done' : toGo(whole - on, one) }; } },
   };
 }

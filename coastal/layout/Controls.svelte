@@ -62,6 +62,7 @@
   const between = $derived.by(() => {
     if (!screen.narrow || !sizes.width) return sizes.gap;
     const round = Number(plays) + 2 * Number(social) + Number(leaves) + Number(over.out), signs = Number(backs) + Number(ons) + Number(skips) + pages.length + Number(player.volume !== undefined) + Number(flips);
+    if (!(round + signs)) return sizes.gap;
     // Where a sign stands at an end and no glass it stays clear of the round corner: all of what is between two before the first one, half of it after the last.
     const bare = Number(!plays) + Number(!(social || leaves)) / 2;
     return (sizes.width - round * sizes.control - signs * sizes.icon) / Math.max(1, round + signs - 1 + bare);
@@ -123,7 +124,8 @@
 <!-- Play, the chat and the reactions stand over the room this leaves for them, small and grown. -->
 {#if all}<div class="all" data-at={at} {@attach room} {@attach follow('--between', () => between || undefined, 'push')}>
   {#if screen.narrow}{@render where()}{/if}
-  <div class="row">
+  <!-- On a phone the line stands over this, so with nothing to press there is no room to keep for it. -->
+  {#if !screen.narrow || !going || plays || leaps || pages.length || social || leaves}<div class="row">
     <div class="first" class:bare={!plays}>
       {#if plays}<span class="hole"></span>{/if}
       <div class="mid" inert={loud} {@attach (node) => pointed(node, (over) => { beside = over; })}>
@@ -143,7 +145,7 @@
       {#if hands.full !== undefined}<Jump shown={flips} off={loud}><Button bare material="none" icon="fullscreen" label={hands.full ? 'Leave full screen' : 'Full screen'} pressed={hands.full} onclick={hands.flip} /></Jump>{/if}
     </div>
     {#if social || leaves}<span class="hole ends" data-more={Number(social) * 2 + Number(leaves)}></span>{/if}
-  </div>
+  </div>{/if}
 </div>
 {:else if past}<div class="row rest past">
   <span class="hole"></span>
