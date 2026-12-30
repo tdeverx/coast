@@ -134,6 +134,7 @@ export async function rasteriseSvg(
   markup: string,
   width: number,
   height: number,
+  how?: CanvasRenderingContext2DSettings,
 ): Promise<ImageBitmap | null> {
   const image = new Image();
   image.decoding = "async";
@@ -144,7 +145,7 @@ export async function rasteriseSvg(
     return null;
   }
   const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext("2d");
+  const context = canvas.getContext("2d", how);
   if (!context) return null;
   context.drawImage(image, 0, 0, width, height);
   return snapshot(canvas);
