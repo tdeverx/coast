@@ -1,5 +1,6 @@
 import { requireFeature } from '#lib/server/features.js';
 import { and,eq,inArray,sql } from 'drizzle-orm';
+import { homeLimit, visibleTitles } from '#lib/server/auth/home-limits.server.js';
 import { getDb } from '#lib/server/db/index.js';
 import { musicWorks,musicProgress,lists } from '#lib/server/db/schema.js';
 import { workAssessments } from '#lib/collection/query.server.js';
@@ -14,8 +15,9 @@ export async function musicQueue(userId:string,workId:string){
   await requireFeature(userId,'music');
   const db=getDb();const [work]=await db.select().from(musicWorks).where(eq(musicWorks.id,workId));if(!work)throw new DomainError('Music not found.',404);
   if(work.kind==='artist')return artistMusicQueue(userId,workId);
-  const entries=work.kind==='track'?[work]:await musicAlbumMembers(workId,db,MUSIC_QUEUE_LIMIT+1);
-  requireQueueWithinLimit(entries);
+  const members=work.kind==='track'?[work]:await musicAlbumMembers(workId,db,MUSIC_QUEUE_LIMIT+1);
+  requireQueueWithinLimit(members);
+  const seen=new Set(await visibleTitles(userId,[...new Set(members.map(e=>e.id))])),entries=members.filter(e=>seen.has(e.id));
   if (!entries.length) return { items: [], continueId: null };
   const assessments=await workAssessments(userId,userId,entries.map(e=>e.id));const states=new Map(assessments.map(a=>[a.id,a.availability]));
   const progress=await db.select().from(musicProgress).where(and(eq(musicProgress.userId,userId),inArray(musicProgress.trackId,entries.map(e=>e.id))));
@@ -32,7 +34,7 @@ function artistMembersSql(id: ReturnType<typeof sql>) {
 export async function artistMusicQueue(userId: string, workId: string) {
   await requireFeature(userId, 'music');
   const rows = await getDb().select({ id: musicWorks.id, title: musicWorks.title }).from(musicWorks)
-    .where(and(eq(musicWorks.kind, 'track'), canonicalArtistPlayableTrackSql(userId, workId, sql`${musicWorks.id}`)))
+    .where(and(eq(musicWorks.kind, 'track'), canonicalArtistPlayableTrackSql(userId, workId, sql`${musicWorks.id}`), await homeLimit(userId, sql`${musicWorks.id}`)))
     .orderBy(sql`${musicWorks.releaseDate} nulls last`, musicWorks.title, musicWorks.id)
     .limit(MUSIC_QUEUE_LIMIT + 1);
   requireQueueWithinLimit(rows);
@@ -53,13 +55,14 @@ export async function savedMusicQueue(userId:string,listId?:string){
  }
  const seed=listId?sql`select li.media_id,li.position::bigint position,li.id::text entry from list_items li where li.list_id=${listId}`:
   sql`select q.media_id,row_number() over(order by q.created_at,q.media_id) position,q.media_id::text entry from up_next q join works w on w.id=q.media_id where q.user_id=${userId} and w.category='music'`;
+ const limit=await homeLimit(userId,sql`tracks.id`);
  const rows=await db.execute<{id:string;title:string}>(sql`with selected as (${seed}), tracks as (
   select t.id,t.title,selected.position,0 member_position,selected.entry from selected join music_works t on t.id=selected.media_id and t.kind='track'
   union all select t.id,t.title,selected.position,t.position member_position,selected.entry from selected cross join lateral (${musicAlbumMembersSql(sql`selected.media_id`)}) t
   union all select t.id,t.title,selected.position,t.position member_position,selected.entry
    from selected join music_works artist on artist.id=selected.media_id and artist.kind='artist'
    cross join lateral (${artistMembersSql(sql`selected.media_id`)}) t
- ) select id,title from tracks order by position,member_position,entry,id limit ${MUSIC_QUEUE_LIMIT+1}`);
+ ) select id,title from tracks ${limit?sql`where ${limit}`:sql``} order by position,member_position,entry,id limit ${MUSIC_QUEUE_LIMIT+1}`);
  const entries=Array.from(rows) as {id:string;title:string}[];
  requireQueueWithinLimit(entries);
  const assessments=await workAssessments(userId,userId,[...new Set(entries.map(e=>e.id))]);

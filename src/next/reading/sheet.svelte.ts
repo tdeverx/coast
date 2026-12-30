@@ -53,7 +53,7 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
     finally { busy = false; }
   }
 
-  const pictures = gallery(hands, () => id || undefined, () => chosen, (which) => { chosen = chosen === which ? undefined : which; looked = undefined; hands.up(); }), picture = $derived(pictures.of(chosen));
+  const pictures = gallery(hands, () => (hands.can.all && id) || undefined, () => chosen, (which) => { chosen = chosen === which ? undefined : which; looked = undefined; hands.up(); }), picture = $derived(pictures.of(chosen));
   const hero = $derived.by(() => {
     if (!top || !own || !card) return undefined;
     const written = readingHero(kind, top.id === id ? own : { ...top, by: own.by }, run && { name: run.name, all: issues.length, read: issues.filter(({ card }) => card.watched).length }, hands.can.all);

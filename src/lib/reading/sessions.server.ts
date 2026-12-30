@@ -1,4 +1,5 @@
-import { lockFeaturePolicyInTransaction, requireFeature, requireFeatureInTransaction } from '#lib/server/features.js';
+import { requireManagedReadingSession } from '#lib/server/auth/managed-library.server.js';
+import { getFeatureConfig, lockFeaturePolicyInTransaction, requireFeature, requireFeatureInTransaction } from '#lib/server/features.js';
 import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { getDb, getSql } from '#lib/server/db/index.js';
@@ -224,11 +225,20 @@ export async function readingDeliverySource(userId:string,id:string,signal:Abort
   throw cause;
  }
 }
+/** Whose key opens the file. A managed profile reads what its home lets it, checked right before, without being given downloads in Jellyfin itself. Everyone else uses their own. */
+async function readingToken(userId:string,{connection,instance,adapter,session}:Pick<Awaited<ReturnType<typeof remoteReadingContext>>,'connection'|'instance'|'adapter'|'session'>,signal:AbortSignal,shared:boolean) {
+ if(!shared&&(await getFeatureConfig(userId)).homeOwnerId&&typeof instance.settings.managementKeyGeneration==='string'&&instance.credentials){
+  await requireManagedReadingSession(userId,session.id);
+  const policy=await adapter.downloadPolicy(connection.externalUserId!,instance.serverIdentity,signal);
+  if(policy.IsDisabled!==false||policy.EnableMediaPlayback!==true)throw new AppError(403,'Jellyfin has disabled reading for this account.');
+  if(policy.EnableContentDownloading!==true)return v.parse(v.object({apiKey:v.pipe(v.string(),v.nonEmpty())}),JSON.parse(await decryptCredential(instance.credentials))).apiKey;
+ }
+ return v.parse(v.object({accessToken:v.string()}),JSON.parse(await decryptCredential(connection.credentials!))).accessToken;
+}
 export async function streamReading(userId:string,id:string,request:Request,shareId?:string) {
  const {session,connection,instance,adapter}=await remoteReadingContext(userId,id,request.signal,shareId);
  if(shareId&&!await adapter.downloadAllowed(connection.externalUserId!,instance.serverIdentity,request.signal))throw new AppError(403,'Jellyfin has disabled downloads for this account.');
- const credentials=v.parse(v.object({accessToken:v.string()}),JSON.parse(await decryptCredential(connection.credentials!)));
- const headers=new Headers({Authorization:jellyfinAuthorization(userId,credentials.accessToken)});
+ const headers=new Headers({Authorization:jellyfinAuthorization(userId,await readingToken(userId,{connection,instance,adapter,session},request.signal,!!shareId))});
  const range=request.headers.get('range');if(range){if(!/^bytes=\d*-\d*$/.test(range))throw new AppError(400,'Choose one byte range.');headers.set('Range',range);}
  const config={...await instanceFetchConfig(instance),timeoutMs:20000},path=`/Items/${encodeURIComponent(session.externalId!)}/Download`;
  // Reading transfers have no file-size cap; streaming idle/cancellation and access guards remain.

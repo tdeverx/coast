@@ -64,7 +64,7 @@ export const music = (id: string): Fill => (hands) => {
   $effect(() => { if (answer?.kind === 'track') void goto(`/music/work/${answer.album}`, { replaceState: true }); });
   const talks = discussions(hands, () => one?.kind === 'album' ? one.item : undefined);
   let picked = $state<string>();
-  const pictures = gallery(hands, () => one?.id, () => picked, (which) => { picked = picked === which ? undefined : which; hands.up(); }), picture = $derived(pictures.of(picked));
+  const pictures = gallery(hands, () => (hands.can.all ? one?.id : undefined), () => picked, (which) => { picked = picked === which ? undefined : which; hands.up(); }), picture = $derived(pictures.of(picked));
   const made = $derived(one && (one.kind === 'album' ? album(one, hands, pictures.row, talks.rows) : artist(one, hands, pictures.row)));
   return {
     get name() { return one?.name; }, lives: 'album',

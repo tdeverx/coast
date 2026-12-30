@@ -25,7 +25,7 @@ async function heard(userId: string, id: string) {
     .innerJoin(audiobookAccess, and(eq(audiobookAccess.audiobookId, audiobooks.id), eq(audiobookAccess.userId, userId)))
     .innerJoin(providerConnections, and(eq(providerConnections.id, audiobookAccess.connectionId), eq(providerConnections.userId, userId), eq(providerConnections.status, 'connected')))
     .innerJoin(providerInstances, and(eq(providerInstances.id, providerConnections.instanceId), eq(providerInstances.enabled, true)))
-    .where(eq(audiobooks.id, id)).orderBy(desc(audiobookAccess.verifiedAt)).limit(1);
+    .where(and(eq(audiobooks.id, id), sql`${audiobooks.id} in (${heardBy(userId)})`)).orderBy(desc(audiobookAccess.verifiedAt)).limit(1);
   if (!found) throw new AppError(404, 'This audiobook is not in your library.');
   return found;
 }
