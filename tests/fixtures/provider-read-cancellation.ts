@@ -28,7 +28,7 @@ for(const kind of ['browse','detail','artwork','trailer-list','trailer-info']){
   return queueProviderRequest(origin,0,async()=>{providerExecutions++;throw Error('Cancelled work reached provider');},observed);
  },'fixture-device');
  const getJellyfin=async()=>({adapter,connection:{id:connectionId,externalUserId:'provider-user',accountGeneration:'fixture',credentials:'fixture'},instance:{id:'fixture-instance'}});
- const deps={v,getJellyfin,musicBrowseSchema,jellyfinMusicIdSchema,requireFeature:async()=>{},
+ const deps={v,getJellyfin,musicBrowseSchema,jellyfinMusicIdSchema,requireFeature:async()=>{},getFeatureConfig:async()=>({}),
   observeMusicLibraryAccess:async()=>{observations++;throw Error('Cancelled browse persisted');},
   observeMusicAccess:async()=>{observations++;throw Error('Cancelled detail persisted');},
   personaliseMusicItems:async()=>{throw Error('Cancelled read personalized');},

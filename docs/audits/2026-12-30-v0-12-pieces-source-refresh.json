@@ -381,6 +381,10 @@
       "previous": "66fde1035eebfce8f7d2ed9168eb1c96af93de0412edd0fe11fcc7ec00f1f439",
       "current": "8647864adb3c2c6242efe2d47fcaea0d33fd6d8c59c43d67d37e5d2025204643"
     },
+    "tests/fixtures/reading-request-context.ts": {
+      "previous": "3f0debf885d849bdcb06b85322b32bdb24fa73d83d43ea61af52b20550dc8451",
+      "current": "8a6ce177dd2b16900401db931b2b47af8a8d669d38303f0b569886f3914253bd"
+    },
     "tests/home-new-coast-db.test.ts": {
       "previous": "34bc321cf9db6b7a6a011ef91546024cdf11a55122abc462d3bff8a63544ee0c",
       "current": "ed2b00c027e8d7604b788c1f6640d576eb7471b8c746423d2b531045553fdc58"
@@ -408,6 +412,10 @@
     "tests/performance-audit-register.test.ts": {
       "previous": "f754dd3ccd528241884ea0a56645aa9526cad8889808e5eebe539a1a3e2055af",
       "current": "e5d042e3957d80eac3e63efa805514b6fb5a761de0cf3943b3dffccfe379692a"
+    },
+    "tests/reading-request-context.test.ts": {
+      "previous": "26afdc8912b7aa28806ee5dae97cedbbdaa6171e79d3a6ab3182bc46799f21c3",
+      "current": "1d9d73c2bb7ffb4e59ba38fade89212e85e19bbe1471f90da8730dccf0fe3009"
     },
     "tests/synced-onboarding-db.test.ts": {
       "previous": "e4eb5dd3c772744c6864398dc74ac18f87342c6bb525b0026b5f5133a1b1b972",
