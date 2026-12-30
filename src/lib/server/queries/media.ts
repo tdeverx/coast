@@ -262,7 +262,7 @@ export async function mediaViews(
     .orderBy(
       ...(options.yoursFirst ? [desc(sql`(${hasPermittedMediaSource(viewerId)} or exists(select 1 from tracking_state mine where mine.user_id=${viewerId} and mine.media_id=${s.media.id}))`)] : options.availableFirst ? [desc(hasPermittedMediaSource(viewerId))] : []),
       ...(search && options.query ? [desc(sql`greatest(${search.rank},
-        coalesce((select max(${searchSql(options.query, [searchDocument(sql`ms.title`, sql`ms.original_title`)], [sql`ms.title`, sql`ms.original_title`]).rank}) from metadata_snapshots ms where ms.media_id=${s.media.id}),0),
+        coalesce((select max(${searchSql(options.query, [searchDocument(sql`ms.title`, sql`ms.original_title`)], [sql`ms.title`, sql`ms.original_title`]).rank}) from metadata_snapshots ms where ms.media_id=${s.media.id} and (ms.title,ms.original_title) is distinct from (${s.media.title},${s.media.originalTitle})),0),
         coalesce((select max(${searchSql(options.query, [searchDocument(sql`mo.title`, sql`mo.original_title`)], [sql`mo.title`, sql`mo.original_title`]).rank}) from metadata_overrides mo where mo.media_id=${s.media.id}),0),
         coalesce((select max(${searchSql(options.query, [searchDocument(sql`mp.title`)], [sql`mp.title`]).rank}) from user_metadata_preferences mp where mp.media_id=${s.media.id} and mp.user_id=${viewerId}),0))`)] : [desc(s.media.updatedAt)]),
       asc(s.media.id)
