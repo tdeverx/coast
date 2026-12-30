@@ -295,8 +295,8 @@
   .narrow .words { gap: var(--space-nest); }
   .path { margin: 0; font: var(--text-body); }
   .path > span { display: inline-flex; max-width: 100%; }
-  /* One line, and whatever would start a second one is not there. */
-  .facts { display: flex; flex-wrap: wrap; column-gap: var(--space-gap); font: var(--text-body); height: 1lh; overflow: hidden; }
+  /* One line, and whatever would start a second one is not there. The room round it is only for a press beside the words. */
+  .facts { display: flex; flex-wrap: wrap; gap: var(--space-gap); font: var(--text-body); height: 1lh; box-sizing: content-box; margin-block: calc(-1 * var(--space-tight)); padding-block: var(--space-tight); overflow: hidden; }
   .facts > :global(*) { white-space: nowrap; }
   .story { text-wrap: pretty; }
   /* Always as high, whatever the note says: beside the buttons, or on a line of its own where that is too narrow. */
