@@ -1,9 +1,10 @@
+import { sql, type SQL } from 'drizzle-orm';
 import { getSql } from '#lib/server/db/index.js';
 import { getConfig } from '#lib/server/config.js';
 import { trackReadQuery } from '#lib/server/db/read-cancellation.js';
 import type { DynamicMedium } from '#lib/recommendations/model.js';
 import { BoundedStore } from '#lib/social/taste-store.js';
-import { includingParents, resolveTopics, topicName, type TopicInput } from '#lib/topics.js';
+import { includingParents, isBucket, resolveTopics, topicName, type TopicInput } from '#lib/topics.js';
 import { sourceOrder, type MetadataPolicy } from './metadata/resolve';
 
 /** The same evidence for one title and for a whole shelf. Overrides, even an
@@ -110,11 +111,14 @@ export async function topicsFor(ids: string[], category?: DynamicMedium) {
 
 /** Candidate IDs only. The enclosing catalogue query applies scope,
  * availability, home limits and pagination in that order. */
-export async function topicIds(category: DynamicMedium, name: string) {
+export async function topicFilter(category: DynamicMedium, id: SQL, name?: string | null) {
+  if (!name) return;
   const {metadataSource} = await getConfig();
   const {groups} = await indexFor(category, metadataSource);
-  const match = topicName(name).toLowerCase();
-  return groups.flatMap(({ids, labels}) => labels.pages.some(label => label.toLowerCase() === match) ? ids : []);
+  const match = (isBucket(name) ? name : topicName(name)).toLowerCase();
+  const matches = groups.flatMap(({ids, labels}) => labels.pages.some(label => label.toLowerCase() === match) ? ids : []);
+  // Unnest once, avoiding repeated scans of a large array in a prepared generic plan.
+  return sql`${id} in (select unnest(${'{' + matches.join(',') + '}'}::uuid[]))`;
 }
 
 /** Each set of names is transferred once. A row uses only confirmed

@@ -65,7 +65,13 @@ const sides = new Map(joined.flatMap(({ words, sides }) => {
  * address has no title evidence and therefore always opens its first side. */
 export const pageTopic = (word: string) => byWord.get(key(word)) ?? sides.get(key(word))?.[0]?.topic;
 export const topicName = (word: string) => pageTopic(word)?.name ?? word.trim();
+/** Only a manual genre can still carry the literal name of a provider bucket.
+ * Keep its links distinct from old bookmarks with the same text. */
+export const isBucket = (word: string) => sides.has(key(word));
+export const topicAt = (word: string, params?: Pick<URLSearchParams, 'get'>) =>
+  params?.get('exact') === '1' && isBucket(word) ? word.trim() : topicName(word);
 export const topicPath = (word: string) => '/genres/' + encodeURIComponent(topicName(word));
+export const labelPath = (label: string) => isBucket(label) ? '/genres/' + encodeURIComponent(label) + '?exact=1' : topicPath(label);
 
 /** Never recast a statement about a whole joined label as an opinion of
  * one of its members. A person or studio can share a topic's name. */
@@ -85,7 +91,7 @@ for (const topic of topics) {
  * needs a title-level decision before it can appear on a page. */
 export const wordsFor = (trait: string) => [...(labels.get(trait) ?? [trait.slice(trait.indexOf(':') + 1)])];
 export const searchWords = (name: string) => {
-  const topic = pageTopic(name);
+  const topic = byWord.get(key(name));
   if (!topic) return [];
   return [...topic.words, ...joined.flatMap(({words, sides}) => sides[0][0] === topic.name ? words : [])];
 };

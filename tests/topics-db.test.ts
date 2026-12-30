@@ -2,6 +2,8 @@ import {afterAll, beforeAll, expect, test} from 'bun:test';
 import {closeDb, getSql} from '../src/lib/server/db';
 import {genericRecommendationRows, searchableTopics, catalogueTopics} from '../src/lib/recommendations/generic.server';
 import {topicsFor, topicEvidence} from '../src/lib/catalogue/topics.server';
+import {libraryData} from '../src/lib/server/queries/library';
+import {listGames} from '../src/lib/core/games/service.server';
 import {genresOf} from '../src/lib/server/queries/shelf.server';
 import {refreshTasteCaches} from '../src/lib/social/taste-cache.server';
 import {workTasteFeatures} from '../src/lib/social/work-features.server';
@@ -70,12 +72,25 @@ const page = async (category:string, kind:string, genre:string) => {
 };
 
 run('legacy links and Library agree on confirmed and uncertain halves', async () => {
+  const db = getSql();
+  await db`with instance as (
+    insert into provider_instances(provider,name,base_url) values('jellyfin','Shelf','https://example.invalid') returning id
+  ), link as (
+    insert into provider_connections(user_id,instance_id,status) select ${viewer},id,'connected' from instance returning id
+  ), items as (
+    insert into provider_items(instance_id,external_id,media_id,kind)
+    select instance.id,m.id::text,m.id,m.kind from media m cross join instance where m.kind='show' returning id,media_id
+  ) insert into availability(user_id,connection_id,media_id,provider_item_id,state)
+    select ${viewer},link.id,items.media_id,items.id,'available' from items cross join link`;
   const {genres,at} = await genresOf(shows);
   for (const [name,expected] of [['Science fiction',[0,2,3]], ['Fantasy',[1,2,3]]] as const) {
     const visible = new Set(expected.map(i => shows[i]!));
     const answer = await page('screen','show',name);
     expect(answer.total).toBe(3);
     expect(new Set(answer.items.map(item => item.id))).toEqual(visible);
+    const classic = await libraryData(viewer, {kind:'show',genre:name === 'Science fiction' ? 'Sci-Fi' : name});
+    expect(new Set(classic.items.map(item => item.id))).toEqual(visible);
+    for (const title of classic.items) expect(title.topics).toContain(name);
     expect(new Set(shows.filter(id => at(id).includes(genres.indexOf(name))))).toEqual(visible);
   }
   expect(await page('screen','show','Sci-Fi & Fantasy')).toEqual(await page('screen','show','Science fiction'));
@@ -100,6 +115,8 @@ run('Time travel is the same theme in a movie, show, book, comic and game', asyn
     ['reading','comic',comic],['game','game',game]] as const) {
     expect((await page(category,kind,'time travel')).items.map(item => item.id)).toEqual([id]);
   }
+  const games = await listGames('',1,{userId:viewer,personal:false,genre:'Time travel'});
+  expect(games.items.map(item=>item.id)).toEqual([game]);
   const names = await searchableTopics(viewer);
   expect(names.filter(name => name === 'Time travel')).toHaveLength(1);
   expect(names).not.toContain('Private card notes');
@@ -113,6 +130,11 @@ run('Time travel is the same theme in a movie, show, book, comic and game', asyn
   expect((await page('screen','movie','Crime')).total).toBe(0);
   expect((await page('screen','movie','Harbour noir')).items.map(item => item.id)).toEqual([movie]);
   expect(editing.genres).toEqual(['Harbour noir','Sci-Fi','Science Fiction']);
+  await db`update metadata_overrides set genres=array['Harbour noir','Sci-Fi','War & Politics'] where media_id=${movie}`;
+  const exact = new URL('https://example.invalid/?category=screen&kind=movie&genre=War+%26+Politics&exact=1');
+  expect((await genericRecommendationRows(viewer,'row',exact)).items.map(item => item.id)).toEqual([movie]);
+  expect((await page('screen','movie','War & Politics')).items).toEqual([]);
+  expect((await workTraits([movie])).get(movie)?.traits).toContain('genre:war & politics');
 });
 
 run('search, scores and suggestions use the same words without a second bonus for a theme', async () => {

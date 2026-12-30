@@ -1,9 +1,8 @@
-import { sourcePreference } from '#lib/catalogue/metadata/resolve.js';
-import { snapshotRank } from '#lib/catalogue/metadata/release-date.server.js';
+import { topicFilter } from '#lib/catalogue/topics.server.js';
+import { topicName } from '#lib/topics.js';
 import {librarySegmentCondition} from './library-segments';
 import {librarySortValues,librarySegmentValues} from '#lib/library.js';
 import {libraryOrder} from './library-order';
-import { getFeatureConfig } from '#lib/server/features.js';
 import { homeLimit } from '#lib/server/auth/home-limits.server.js';
 import { rewatchBoundary, rewatchFields } from '../../core/tracking/rewatch.server';
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
@@ -63,14 +62,6 @@ export function libraryTrackingCondition(
           : undefined;
 }
 
-/** The genres its card shows, by the same override and provider precedence. */
-export const libraryGenres = (config: Pick<Awaited<ReturnType<typeof getFeatureConfig>>, 'metadataSource'>) => sql`coalesce(
-    (select genres from metadata_overrides where media_id=${s.media.id}),
-    (select genres from metadata_snapshots where media_id=${s.media.id} and genres is not null
-      and (${sourcePreference(config.metadataSource,'details') !== 'tmdb-only'} or provider='tmdb')
-      order by ${snapshotRank(config.metadataSource,'details',sql`provider`)}, updated_at desc, id limit 1),
-    ${s.media.genres})`;
-
 /** Probe the title and its episodes through the availability indexes. */
 export function libraryScreenSource(userId: string, source: string, includesShows: boolean) {
   const available = (id: SQL) => sql`exists (
@@ -101,11 +92,7 @@ async function libraryRead(userId:string,rawOptions:unknown,firstPage?:number,si
     ? hasPermittedWorkSource(userId)
     : libraryScreenSource(userId, input.source, input.kind !== 'movie');
   const tracking = libraryTrackingCondition(userId, input.tracking);
-  const config = await getFeatureConfig(userId);
-  // Match the same override/provider precedence used by the cards, before pagination.
-  const genre = input.genre
-    ? sql`exists(select 1 from unnest(${libraryGenres(config)}) g where lower(g)=lower(${input.genre}))`
-    : undefined;
+  const genre = await topicFilter('screen', sql`${s.media.id}`, topicName(input.genre));
   const segment=await librarySegmentCondition(userId,userId,input.segment,s.media.id,'screen');
   signal?.throwIfAborted();
   const progressSegment=input.segment==='continue'||input.segment==='next';

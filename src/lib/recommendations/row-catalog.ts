@@ -1,4 +1,4 @@
-import {topicName} from '#lib/topics.js';
+import {isBucket, topicName} from '#lib/topics.js';
 import type { BrowseVariant, DynamicKind, DynamicMedium } from './model';
 
 export const kindsByMedium: Record<DynamicMedium, readonly DynamicKind[]> = {
@@ -45,7 +45,7 @@ export function getProviderGenre(key: string | null | undefined): Genre | undefi
 }
 
 export function providerGenreKey(name: string, kind: DynamicKind) {
-  if (kind === 'album' || kind === 'comic') return;
+  if (kind === 'album' || kind === 'comic' || isBucket(name)) return;
   const text = topicName(name);
   return (Object.keys(providerGenres) as ProviderGenre[]).find(key => {
     const entry: Genre = providerGenres[key];

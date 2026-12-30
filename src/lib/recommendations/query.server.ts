@@ -1,5 +1,5 @@
 import { topicEvidence } from '#lib/catalogue/topics.server.js';
-import { topicName } from '#lib/topics.js';
+import { topicAt } from '#lib/topics.js';
 import { homeScreenLimit } from '#lib/server/auth/home-limits.server.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import {categoryEnabled} from '#lib/experimental.js';
@@ -29,7 +29,9 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
  const category=v.parse(v.picklist(['screen','game','music','reading']),url.searchParams.get('category')??'screen');
  const workId=feature==='row'&&url.searchParams.has('work')?v.parse(v.pipe(v.string(),v.uuid()),url.searchParams.get('work')):null;
  const kind=url.searchParams.has('kind')?v.parse(v.picklist(dynamicKinds),url.searchParams.get('kind')):null;
- const genre=feature==='row'&&!workId?topicName(v.parse(v.pipe(v.string(),v.minLength(1),v.maxLength(100)),url.searchParams.get('genre'))):null;
+ // Preserve the request's existing tie-break seed when its display name changes.
+ const requestedGenre=feature==='row'&&!workId?v.parse(v.pipe(v.string(),v.minLength(1),v.maxLength(100)),url.searchParams.get('genre')):null;
+ const genre=requestedGenre && topicAt(requestedGenre, url.searchParams);
  const reason=v.parse(v.picklist(['liked','watched','saved','explore']),url.searchParams.get('reason')??'saved') as GenreReason;
  const orderSeed=url.searchParams.has('seed')?v.parse(v.pipe(v.string(),v.minLength(1),v.maxLength(64),v.regex(/^[a-zA-Z0-9-]+$/)),url.searchParams.get('seed')):`${userId}:${new Date().toISOString().slice(0,10)}`;
  const available=url.searchParams.get('available')==='true';
@@ -101,7 +103,7 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
  ), scored as (
   select c.id,c.learned,c.trained,c.medium,c.return_tie_break,c.provider_score+c.taste_rank+least(20,coalesce((select sum(e.weight*2) from evidence e where c.authors&&e.authors or c.series is not null and c.series=e.series),0))+least(30,coalesce((select sum(e.weight) from unnest(c.genres) as candidate_genre(genre) join evidence_genres e on e.genre=candidate_genre.genre),0))-3*(select count(*) from unnest(c.genres) genre where genre=any(${sql.array(negative,'TEXT')}::text[])) as score from ranked c
  ), selected as(select * from scored where score>0 or ${bring}), totals as(select count(*)::int as total from selected)
- select total,coalesce((select jsonb_agg(row_to_json(p)) from(select id,score,learned,trained,medium from selected order by score desc,return_tie_break desc,case when ${feature}='row' then md5(${orderSeed}||coalesce(${genre}::text,${workId}::text,'')||id::text) else id::text end,id limit ${said?2000:PAGE_SIZE} offset ${said?sql`0`:sql`(least(${requested},greatest(1,ceil(total::numeric/${PAGE_SIZE})::int))-1)*${PAGE_SIZE}`})p),'[]'::jsonb) as candidates from totals`;
+ select total,coalesce((select jsonb_agg(row_to_json(p)) from(select id,score,learned,trained,medium from selected order by score desc,return_tie_break desc,case when ${feature}='row' then md5(${orderSeed}||coalesce(${requestedGenre}::text,${workId}::text,'')||id::text) else id::text end,id limit ${said?2000:PAGE_SIZE} offset ${said?sql`0`:sql`(least(${requested},greatest(1,ceil(total::numeric/${PAGE_SIZE})::int))-1)*${PAGE_SIZE}`})p),'[]'::jsonb) as candidates from totals`;
  let candidates=result.candidates as {id:string;score:number;learned:number|null;trained:boolean|null;medium:TasteMedium}[],total=result.total as number;
  if(said){
   // A row that is about something says nothing about that: only what else a title is about counts there.

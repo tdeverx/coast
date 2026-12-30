@@ -1,3 +1,4 @@
+import { topicsFor } from '#lib/catalogue/topics.server.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import { homeLimit, visibleTitles } from '#lib/server/auth/home-limits.server.js';
 import { booksHeardBy } from '#lib/audiobooks/access.server.js';
@@ -344,6 +345,7 @@ export async function mediaViews(
     artworkRows,
     tmdbIdentities,
     artworkMedia,
+    topics,
   ] = await Promise.all([
     db
       .select({
@@ -404,6 +406,7 @@ export async function mediaViews(
         )
       ),
     db.select().from(s.media).where(inArray(s.media.id, artworkIds)),
+    topicsFor(rows.filter(row => row.kind === 'movie' || row.kind === 'show').map(row => row.id), 'screen'),
   ]);
   const tmdbIds = new Map(tmdbIdentities.map((identity) => [identity.mediaId, identity.externalId]));
   const settings = userRows[0]?.settings ?? {};
@@ -581,6 +584,7 @@ export async function mediaViews(
       releaseDate: metadata.releaseDate,
       runtimeMinutes: metadata.runtimeMinutes,
       genres: metadata.genres ?? [],
+      topics: topics.get(row.id)?.names,
       certification: metadata.certificate,
       category: 'screen',
       canOpen: canTryPlayback,

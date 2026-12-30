@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { sql, type SQL } from 'drizzle-orm';
-import { topicIds, topicsFor } from '#lib/catalogue/topics.server.js';
-import { topicName } from '#lib/topics.js';
+import { topicFilter, topicsFor } from '#lib/catalogue/topics.server.js';
+import { topicAt } from '#lib/topics.js';
 import { categoryEnabled } from '#lib/experimental.js';
 import { workCards } from '#lib/collection/query.server.js';
 import { getDb, getSql } from '#lib/server/db/index.js';
@@ -160,7 +160,7 @@ export async function genericRecommendationRows(userId: string | null, feature: 
   const { category, seed, kinds, limit } = await discoveryScope(userId, url, signal);
   const kind = v.parse(v.picklist(dynamicKinds), url.searchParams.get('kind'));
   if (!kinds.includes(kind)) throw new AppError(404, 'This discovery type is unavailable.', 'feature_disabled');
-  const genre = feature === 'row' ? topicName(v.parse(genreSchema,url.searchParams.get('genre'))) : null;
+  const genre = feature === 'row' ? topicAt(v.parse(genreSchema,url.searchParams.get('genre')), url.searchParams) : null;
   const number = v.parse(pageNumberSchema,Number(url.searchParams.get('page')??1));
   const available = url.searchParams.get('available')==='true';
   const {total,items} = await cataloguePage(userId,limit,category,kind,number,seed,genre,available,false,signal);
@@ -169,14 +169,12 @@ export async function genericRecommendationRows(userId: string | null, feature: 
 
 async function cataloguePage(userId: string | null, limit: SQL | undefined, category: DynamicMedium, kind: DynamicKind, number: number, seed: string,
   genre: string | null, available: boolean, upcoming: boolean, signal?: AbortSignal) {
-  // Unnest once. Testing every title against a large array in a prepared
-  // generic plan can repeatedly scan the entire array.
-  const matches = genre ? await topicIds(category, genre) : null;
+  const matches = await topicFilter(category, sql`id`, genre);
   const dateOrder = upcoming ? sql`asc` : sql`desc nulls last`;
   const [row] = await getDb().execute<{total:number;ids:string[]}>(sql`
     with catalogue as not materialized (${catalogue(category,userId,limit,available,upcoming)}), sample as materialized (
       select id,release_date from catalogue where kind=${kind}
-      ${matches ? sql`and id in (select unnest(${'{' + matches.join(',') + '}'}::uuid[]))` : sql``}
+      ${matches ? sql`and ${matches}` : sql``}
       order by release_date ${dateOrder},id limit ${samplePerKind}
     ), count as (select count(*)::int as total from sample)
     select total,array(select id from sample

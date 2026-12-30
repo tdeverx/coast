@@ -1,4 +1,4 @@
-import { pageTopic, wordsFor } from '#lib/topics.js';
+import { topicFilter } from '#lib/catalogue/topics.server.js';
 import { mergedIgdbFacts } from './igdb-batch.server';
 import { linkGameVariant } from './groups.server';
 import {gameArtwork,type GalleryAsset} from '#lib/media/gallery.js';
@@ -7,7 +7,7 @@ import {librarySortValues,librarySegmentValues,type LibrarySort,type LibrarySegm
 import {libraryOrder} from '#lib/server/queries/library-order.js';
 import { requireFeature, requireFeatureInTransaction } from '#lib/server/features.js';
 import { presentationPreferences, presentationSearch } from '#lib/catalogue/overrides/presentation.server.js';
-import { and, count, desc, eq, inArray, sql, getTableColumns } from 'drizzle-orm';
+import { and, count, desc, eq, sql, getTableColumns } from 'drizzle-orm';
 import * as v from 'valibot';
 import { searchDocument, searchSql } from '../../server/queries/search-ranking';
 import { rankSearch } from '../../search';
@@ -69,13 +69,13 @@ export async function listGames(search = '', requestedPage = 1, tracking?: { use
   const searchQuery = query ? searchSql(query, [searchDocument(sql`${games.title}`)], [sql`${games.title}`]) : null;
   const segment=await librarySegmentCondition(tracking?.userId??'',tracking?.userId??'',v.parse(v.picklist(librarySegmentValues),tracking?.segment??'all'),games.id,'game');
   const variantSearch=query?searchSql(query,[searchDocument(sql`variant.title`)],[sql`variant.title`]):null;
+  const topic = await topicFilter('game', sql`${games.id}`, genre);
   const buildWhere = (fallback = false) => and(sql`${games.groupRootId} is null`,segment,searchQuery ? sql`(${fallback ? searchQuery.fallback : searchQuery.matches} or ${aliases.matches(fallback)} or exists(select 1 from games variant where (variant.group_root_id=${games.id} or variant.id=${games.id}) and ${fallback?variantSearch!.fallback:variantSearch!.matches}))` : undefined,
     tracking && (tracking.personal !== false || tracking.status) ? (tracking.status
       ? sql`(select status from game_playthroughs where coast_game_root(game_id) = ${games.id} and user_id = ${tracking.userId} order by created_at desc, id desc limit 1) = ${tracking.status}`
       : sql`(exists(select 1 from game_playthroughs where coast_game_root(game_id) = ${games.id} and user_id = ${tracking.userId}) or exists(select 1 from tracking_state where media_id=${games.id} and user_id=${tracking.userId} and (collected or watchlist or favourite)))`) : undefined,
     tracking?.availableOnly ? ownedGameAvailable(tracking.userId) : undefined,
-    genre ? sql`exists(select 1 from unnest(${games.genres}) g
-      where ${inArray(sql`lower(btrim(g))`, wordsFor(pageTopic(genre)?.trait ?? 'genre:' + genre.toLowerCase()))})` : undefined);
+    topic);
   const db = getDb();
   let where = buildWhere();
   let [totals] = await db.select({ total: count() }).from(games).where(where);

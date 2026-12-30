@@ -1,3 +1,5 @@
+import { resolveTopics } from '#lib/topics.js';
+import { topicsFor } from '#lib/catalogue/topics.server.js';
 import { booksHeardBy } from '#lib/audiobooks/access.server.js';
 import {librarySegmentCondition} from '#lib/server/queries/library-segments.js';
 import {librarySortValues,librarySegmentValues} from '#lib/library.js';
@@ -62,7 +64,8 @@ export async function readingWork(userId: string, id: string) {
 
 export async function readingDetails(userId:string,id:string){
   const item=await readingWork(userId,id),db=getDb();
-  const [[progress], [relationships], [rating]] = await Promise.all([
+  const [topics, [progress], [relationships], [rating]] = await Promise.all([
+    topicsFor([id]),
     db.select().from(readingProgress).where(and(eq(readingProgress.userId, userId), eq(readingProgress.workId, id))),
     db.select({ favourite: trackingState.favourite, watchlist: trackingState.watchlist, collected: trackingState.collected }).from(trackingState).where(and(eq(trackingState.userId, userId), eq(trackingState.mediaId, id))),
     db.select({ value: ratings.value }).from(ratings).where(and(eq(ratings.userId, userId), eq(ratings.mediaId, id))),
@@ -70,7 +73,7 @@ export async function readingDetails(userId:string,id:string){
   const preference=(await presentationPreferences(userId,[id])).get(id);
   const presented=preference?{...item,artwork:preference.artwork,title:preference.title??item.title,coverUrl:preference.posterPath??item.coverUrl,
     ...(preference.backdropPath ? {backdropUrl:preference.backdropPath} : {})}:item;
-  return { item:presented, shelfKind:item.shelfEligible ? progress?.shelfKind ?? null : null, progress: progress ?? null, relationships: relationships ?? { favourite: false, watchlist: false, collected: false }, rating: rating?.value ?? null };
+  return { item:{...presented,topics:topics.get(id)?.names}, shelfKind:item.shelfEligible ? progress?.shelfKind ?? null : null, progress: progress ?? null, relationships: relationships ?? { favourite: false, watchlist: false, collected: false }, rating: rating?.value ?? null };
 }
 
 /** Personal membership and state filters precede both counts and the bounded page read. */
@@ -186,5 +189,7 @@ export async function readingRemoteDetail(userId:string,kind:ReadingKind,id:stri
  if(storedId){const detail=await readingDetails(userId,storedId);return {...detail,kind:detail.item.kind,remote:false};}
  const item=await readingProviderDetails(kind,id);
  requireEnabledCategory(await getFeatureConfig(userId),item.kind);
- return {kind:item.kind,remote:true,item:{...item,id:item.externalId,shelfEligible:item.provider==='openlibrary'&&!item.identities?.some(identity=>identity.provider==='comic-vine')},progress:null,relationships:{favourite:false,watchlist:false,collected:false},rating:null};
+ const comic = item.facts?.comicVine;
+ const topics = resolveTopics({tags:[...item.subjects,...comic?.subjects??[],...comic?.concepts??[]]}).map(topic => topic.name);
+ return {kind:item.kind,remote:true,item:{...item,topics,id:item.externalId,shelfEligible:item.provider==='openlibrary'&&!item.identities?.some(identity=>identity.provider==='comic-vine')},progress:null,relationships:{favourite:false,watchlist:false,collected:false},rating:null};
 }

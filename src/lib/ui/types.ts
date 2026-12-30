@@ -86,6 +86,8 @@ export interface MediaView {
   logo?: string | null;
   artwork?: ArtworkImages;
   genres?: string[];
+  /** Display labels resolved from the stored genres and title-specific tags. */
+  topics?: string[];
   certification?: string | null;
   certificationHref?: string;
   source?: string;

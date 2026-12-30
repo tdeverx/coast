@@ -3,7 +3,7 @@ import { comicCoverUrl } from './cover';
 import type { ReadingKind, ReadingProvider, ReadingState } from './model';
 export type ReadingDisplay = {
   id: string; kind: ReadingKind; provider: ReadingProvider; externalId: string;
-  title: string; authors: string[]; subjects: string[]; sourceUrl: string;
+  title: string; authors: string[]; subjects: string[]; topics?: string[]; sourceUrl: string;
   backdropUrl?: string | null;
   overview?: string | null; coverUrl?: string | null; publishedYear?: number | null;
   editionIds?: string[]; releaseDate?: string | null;

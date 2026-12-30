@@ -1,3 +1,4 @@
+import { topicsFor } from '#lib/catalogue/topics.server.js';
 import { eq, sql, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
 import { workCards } from '#lib/collection/query.server.js';
@@ -58,7 +59,8 @@ type Work = typeof musicWorks.$inferSelect;
 async function albumPage(userId: string, work: Work): Promise<AlbumAnswer> {
   const db = getDb(), { id } = work;
   const members = work.kind === 'track' ? [{ id, title: work.title, entryId: id, position: 1, discNumber: 1, trackNumber: 1 }] : await musicAlbumMembers(id), tracks = [...new Set(members.map((one) => one.id))];
-  const [known, listens, credits] = await Promise.all([
+  const [topics, known, listens, credits] = await Promise.all([
+    topicsFor([id]),
     db.execute<{ id: string; seconds: number | null; names: string[]; plays: number; here: boolean }>(sql`select m.id,m.duration_seconds as seconds,m.artist_names as names,${played(userId, sql`m.id`)}::int as plays,m.id in (${playable(userId)}) as here
       from music_works m where m.id=any(${list(tracks)})`),
     db.execute<{ last: Date | string | null }>(sql`select max(l.occurred_at) filter(where l.occurred_at_known) as last from music_listens l where l.user_id=${userId} and l.track_id=any(${list(tracks)})`),
@@ -84,7 +86,7 @@ async function albumPage(userId: string, work: Work): Promise<AlbumAnswer> {
   const cards = await cardsOf(userId, [id, ...more, ...after]), pick = (wanted: string[]) => wanted.flatMap((one) => cardOf(cards, one) ?? []);
   const last = Array.from(listens)[0]?.last;
   return {
-    kind: 'album', id, name: work.title, item: cardOf(cards, id)!, by: by.length ? by : work.artistNames.map((name) => ({ id: '', name })), year: work.year ?? undefined, genres: work.genres, story: work.overview || undefined,
+    kind: 'album', id, name: work.title, item: cardOf(cards, id)!, by: by.length ? by : work.artistNames.map((name) => ({ id: '', name })), year: work.year ?? undefined, genres: topics.get(id)?.names ?? [], story: work.overview || undefined,
     plays: [...of.values()].reduce((sum, { plays }) => sum + plays, 0), last: last ? new Date(last).toISOString() : undefined, songs, more: pick(more), after: pick(after),
   };
 }

@@ -21,7 +21,7 @@ import {BoundedStore} from './taste-store';
 import {publishedScoreRevisionSql,scheduleTasteRefresh} from './taste-cache.server';
 import {isTrait,ofOf,statementRatingMinimum,statementSources,tasteOf,traitsOf,wordOf,type Rated,type Reason,type Said,type Statement,type Taste,type Trait,type TasteWork} from './taste-said';
 import type {TasteFeature,TasteMedium} from './taste-profile';
-import {canonicalTrait,searchWords,topicName,topicOf} from '../topics';
+import {canonicalTrait,searchWords,topicOf} from '../topics';
 import {buildFamilyAliases} from './taste-personal-evidence.server';
 import type {TasteAnswer,TasteChoice,TasteGroup,TasteOffer,TasteRefused} from './taste-page';
 
@@ -182,7 +182,7 @@ export async function suggested<T>(userId:string|null,items:T[],genre?:string|nu
  return items.filter(item=>{const id=workOf(item);return !id||(!refused.has(id)&&!(counts&&taste.matchOf(traits.get(id) ?? {id,traits:[]},null,leave).hidden));});
 }
 /** What a row about one genre is about. */
-export const about=(genre?:string|null)=>new Set(genre?traitsOf({genres:[topicName(genre)]}):[]);
+export const about=(genre?:string|null)=>new Set(genre?traitsOf({genres:[genre],manual:true}):[]);
 
 /** Titles that stand for what there is to pick from: what they have first, then whatever Coast knows. For a managed profile only what it may see, so no genre, studio or person is there because of another title. */
 async function sampleOf(userId:string){

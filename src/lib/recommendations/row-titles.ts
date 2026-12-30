@@ -1,5 +1,5 @@
 import type {BrowseVariant,GenreReason,DynamicMedium,DynamicKind} from './model';
-import { pageTopic } from '#lib/topics.js';
+import { isBucket, pageTopic } from '#lib/topics.js';
 
 /** Wording varies; the evidence and selection behind a row do not. */
 export const genreTitlePatterns:Record<GenreReason,readonly string[]> = {
@@ -64,7 +64,7 @@ export function recommendationRowTitle(category:DynamicMedium,seed='') {
   return choose(recommendationTitlePatterns,seed,`recommendations:${category}`).replaceAll('{Items}',capitalize(items)).replaceAll('{items}',items);
 }
 function genreName(genre:string){
-  const topic = pageTopic(genre);
+  const topic = !isBucket(genre) && pageTopic(genre);
   return topic ? topic.proper ? topic.name : topic.name.toLowerCase() : genre.trim();
 }
 /** Row and full-grid headings use the same visit seed, including during refreshes. */
