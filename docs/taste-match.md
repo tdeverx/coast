@@ -53,7 +53,11 @@ Someone can say outright that they love, like, dislike or hate a genre, a theme,
 
 Equivalent spellings such as SciFi, Sci-Fi and Science Fiction count once. When the viewer has saved different answers under those names, the latest one determines the score. Confirmation, exceptions and offers to suggest less refer to that same saved answer. Each original stays editable. Removing the newest one leaves an earlier answer in effect if there is one.
 
-A compound subject such as “Queer romance” can supply two traits on a work. This never turns a narrower declaration into a preference for either broad subject by itself.
+The [shared vocabulary](../src/lib/topics/words.ts) keeps a narrower subject such as Queer romance under its own name. Titles with it also appear on both wider pages. A declaration about the narrower subject never becomes a preference for either wider one.
+
+[Resolve joined provider genres](../src/lib/topics.ts) using the title’s own tags. An uncertain half cannot exclude a title, produce a score or raise a match alone. It contributes weakly alongside a confirmed preference. The learner only gets confirmed halves. An editor’s literal joined label remains intact.
+
+The [frozen comparison](audits/2026-12-30-shared-topics/README.md) found lower accuracy on books when all the learner’s provider identifiers were replaced. Ordinary features therefore keep their original identifiers. Shared names apply to statements, explanations, navigation and confirmed splits. An unknown tag can still contribute under Other themes. The one change to the published score format queues an ordinary refresh. Browsing a topic does not queue another.
 
 - With fewer than 12 direct ratings for the medium in a fit, `taste-said.ts` uses what the viewer said to adjust the match at read time. A like or love can only raise a learned match. A dislike or hate can only lower it.
 - With no prediction yet, a repeated favourite combination can supply the starting score. It is learned from independent rated families, even when there are no statements. Otherwise a statement starts at 50. A positive statement alone can never be the reason for a match below 50.
