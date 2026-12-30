@@ -163,7 +163,7 @@ const nextParts: { part:HomePart; reads?:RegExp; writes?:RegExp; changes?:RegExp
   { part:'ratings', writes:/^ratings$/ },
   { part:'lists', reads:new RegExp(`^(?:lists/(?:rows|cards|${id}/whole)|collection/${id}/lists)$`), writes:new RegExp(`^lists(?:/${id}/(?:items|arrange))?$`), changes:new RegExp(`^lists/${id}(?:/items)?$`) },
   { part:'trailers', reads:new RegExp(`^(?:media/${id}/trailers?|trailer/${id}(?:/(?:picture|crop))?)$`) },
-  { part:'taste', reads:/^profile\/(?:taste(?:\/(?:find|not|less|answers))?|taste-match|card-taste)$/, writes:/^profile\/taste(?:\/not)?$/ },
+  { part:'taste', reads:/^profile\/(?:taste(?:\/(?:find|not|less|answers))?|taste-match|card-taste)$/, writes:/^profile\/taste(?:\/(?:not|title))?$/ },
   { part:'friends', reads:/^social\/(?:friends|checkins)$/, writes:new RegExp(`^social/friends(?:/${id})?$`) },
   { part:'discover', reads:/^discover(?:\/(?:feed|row|recommendations|browse))?$/ },
 ];

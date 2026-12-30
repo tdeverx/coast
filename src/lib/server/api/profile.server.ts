@@ -16,6 +16,8 @@ import { uuid, type ApiContext } from './context.server';
 const cardTasteIds = v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.minLength(1), v.maxLength(maxTasteBatchSize));
 
 const tasteSaid = v.object({ trait: v.pipe(v.string(), v.maxLength(200)), name: v.optional(v.pipe(v.string(), v.maxLength(200))), how: v.nullable(v.union([v.picklist([-2, -1, 1, 2]), v.literal('sure')])) });
+const answer = v.nullable(v.picklist([-2, -1, 1, 2, 'not']));
+const titleAnswer = v.object({ workId: v.pipe(v.string(), v.uuid()), how: answer, expected: v.optional(answer) });
 const turnedDown = v.object({ workId: v.pipe(v.string(), v.uuid()), on: v.boolean() });
 
 async function cardTasteConfig(uid:string) {
@@ -89,6 +91,11 @@ export async function handleProfile(context: ApiContext): Promise<Response | und
      const { trait, how, name } = v.parse(tasteSaid, body);
      if (how === 'sure') await said.keepTaste(uid, trait); else await said.sayTaste(uid, trait, how, name);
      return Response.json({ ok: true }, kept);
+   }
+   if (method === 'POST' && path[2] === 'title') {
+     const { workId, how, expected } = v.parse(titleAnswer, body);
+     const { answerTitle } = await import('#lib/social/title-taste.server.js');
+     return Response.json(await answerTitle(uid, workId, how, expected), kept);
    }
    if (method === 'POST' && path[2] === 'not') {
      const { workId, on } = v.parse(turnedDown, body);

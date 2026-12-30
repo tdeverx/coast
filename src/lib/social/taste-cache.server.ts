@@ -39,7 +39,7 @@ export async function cardTastePublication(userId:string) {
  if(row?.scope && row.revision) return {scope:row.scope,revision:row.revision};
  // What someone said counts before Coast has learned anything about them.
  const [said]=await getDb().execute<{revision:string}>(query`select coalesce(r.revision,0)::text as revision
-  from taste_statements s left join content_revisions r on r.scope=s.user_id::text and r.domain='taste'
+  from (select user_id from taste_statements union all select user_id from title_taste) s left join content_revisions r on r.scope=s.user_id::text and r.domain='taste'
   where s.user_id=${userId}::uuid limit 1`);
  return said ? {scope:'said',revision:'said:'+said.revision} : null;
 }

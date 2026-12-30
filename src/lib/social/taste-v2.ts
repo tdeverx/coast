@@ -5,7 +5,7 @@ import {applyTasteV2Display, fitTasteV2Display, tasteV2DisplayFolds, tasteV2Disp
 import {asFit, fitOrderedRatings, fromStars, orderedValue, type OrderedModel, type OrderedObservation} from './taste-v2-ordinal';
 import type {TasteObservation} from './taste-training';
 import { castPull, isPerson } from './taste-people';
-import { statementRatingMinimum, type Statement, type Trait as StatementKey } from './taste-said';
+import { statementRatingMinimum, type Said, type Statement, type Trait as StatementKey } from './taste-said';
 import { topicOf } from './taste-topics';
 import { favouritePattern, type TastePatterns } from './taste-patterns';
 import { sharedEstimate, type SharedTopics } from './taste-transfer';
@@ -16,7 +16,7 @@ export type TasteV2Medium = 'movie' | 'show';
 export type TasteV2Dimension = TasteDimension | 'creators';
 export type TasteV2Features = TasteFeatures & {creators?: TasteFeature[]};
 export type TasteV2Observation = Omit<TasteObservation, 'features'> & {
-  features: TasteV2Features; refused?: boolean; statementEligible?: boolean; family?: string;
+  features: TasteV2Features; answer?: Said; refused?: boolean; statementEligible?: boolean; family?: string;
 };
 export type TasteV2Stage = 'baseline' | 'ordinal' | 'metadata' | 'actions' | 'combined' | 'context' | 'personal' | 'contrast' | 'balanced' | 'calibrated';
 export type TasteV2Options = {
@@ -113,8 +113,9 @@ function tokens(features:TasteV2Features, dimensions:readonly Family[]):Trait[] 
 }
 
 type Vote = {value:number; mass:number; weak?:boolean};
-const refusalStars = 2;
-const refusalVote: Vote = {value:fromStars(refusalStars), mass:.2, weak:true};
+// Use the ordinal scale for learning only. No private answer is a real
+// rating, a calibration target or a peer example.
+const answerLevel:Record<Said,number> = {2:5,1:4,[-1]:2,[-2]:1};
 function ratingVote(stars:number|null, reliability=1):Vote|undefined {
   if (stars === null || !Number.isFinite(stars) || stars < 0 || stars > 5 || !(reliability>0)) return;
   const value = fromStars(stars);
@@ -353,15 +354,19 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
   const rows:RatingRow[]=[];
   let works=0, ratings=0, chosen=0;
   for(const observation of observations) {
-    const {work}=observation;
+    const {answer, refused} = observation;
+    const original = observation.work;
+    const work = original.explicit && (original.rating !== null || answer || refused)
+      ? {...original, explicit:0} : original;
     if(work.medium!==medium || work.id===options.excludeRoot || seen.has(work.id)) continue;
     seen.add(work.id);
     const entries=tokens(observation.features,dimensions);
     const group=observation.features.franchises?.[0]?.id ? 'series:'+observation.features.franchises[0].id : 'work:'+work.id;
     const reliability=work.ratingReliability??1;
-    // One fifth of a two-star label. A rating or explicit favourite takes priority.
-    const weak = !!observation.refused && work.rating === null && work.explicit <= 0 && ratingsEnabled;
-    const opinion = weak ? refusalVote : ratingsEnabled ? ratingVote(work.rating, reliability) : undefined;
+    const weak = !!(answer || refused) && work.rating === null && ratingsEnabled;
+    const level = answer ? answerLevel[answer] : 2;
+    const opinion = weak ? {value:fromStars(level),mass:answer ? .5 : .2,weak:true}
+      : ratingsEnabled ? ratingVote(work.rating, reliability) : undefined;
     const action=actionsEnabled ? behaviour(work,options.habits??false) : undefined;
     const scoped=ratingsEnabled ? observation.credits : undefined;
     if(signed) {
@@ -374,7 +379,7 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
     if(action && work.consumed) chosen++;
     if(opinion) {
       if (!weak) ratings++;
-      rows.push({id:work.id,group,rating:weak ? refusalStars : work.rating!,reliability:weak ? opinion.mass : reliability,traits:entries,weak});
+      rows.push({id:work.id,group,rating:weak ? level : work.rating!,reliability:weak ? opinion.mass : reliability,traits:entries,weak});
     }
     const admitted=new Set<string>();
     function addTrait(t:Trait, rating:Vote|undefined, actionVote:Vote|undefined) {

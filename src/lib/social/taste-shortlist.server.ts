@@ -36,7 +36,8 @@ export async function warmTasteScores(userId:string,region:string,config:Feature
   const loved = statedGenres(statements);
   const people = statedPeople(statements);
   const borrowed = await borrowedTopics(userId, publication);
-  const scoreable=[...profiles].filter(([medium,row])=>borrowed.media.includes(medium)||Object.keys(row.reference.dimensions).length>0||!!row.reference.selection
+  const seeded = new Set(evidence.filter(work=>work.declared && work.weight>0).map(work=>work.category==='music'?'music':work.kind));
+  const scoreable=[...profiles].filter(([medium,row])=>borrowed.media.includes(medium)||Object.keys(row.reference.dimensions).length>0||!!row.reference.selection||seeded.has(medium)
     || mature.includes(medium) && (loved.length > 0 || people.length > 0 && (medium === 'movie' || medium === 'show')));
   const candidateKinds=scoreable.map(([medium])=>medium==='music'?'album':medium);
   const probes=scoreable.flatMap(([medium,{profile}])=>tasteDimensions.flatMap(dimension=>{

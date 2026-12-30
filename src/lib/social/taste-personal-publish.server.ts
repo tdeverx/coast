@@ -9,10 +9,10 @@ import {visitTasteObservations} from './taste-history.server';
 import {tasteMedia,type TasteMedium} from './taste-profile';
 import {tasteOpportunityIds} from './taste-selection.server';
 import {workTasteFeatures} from './work-features.server';
-import {tasteRootJoin} from './taste-root.server';
+import {privateTitleVotes} from './taste-root.server';
 import {savedStatements} from './taste-said.server';
 import {sharedTopics} from './taste-transfer';
-import type {Statement} from './taste-said';
+import type {Said, Statement} from './taste-said';
 import {trainPersonalTaste,scorePersonalTaste,preparePersonalCatalogue,type PersonalTasteObservation} from './taste-personal';
 import {fingerprint, type TasteV2Catalogue} from './taste-v2';
 import {selectedWork,type SelectedDonor,type SelectedWork} from './taste-selected-rules';
@@ -119,29 +119,24 @@ async function prepareMedium(medium:TasteMedium,history:PersonalTasteObservation
 
 /** The private label belongs to the same canonical work and fold as a rating.
  * Never put a refusal in shared history or in the set of rated correction peers. */
-async function addRefusals(userId: string, config: FeatureConfig, region: string, history: Map<TasteMedium, PersonalTasteObservation[]>) {
+async function addTitleVotes(userId: string, config: FeatureConfig, region: string, history: Map<TasteMedium, PersonalTasteObservation[]>) {
   const sql = getSql();
-  const roots = await sql<{id:string; kind:string; medium:TasteMedium}[]>`
-    select distinct root.id, root.kind, case when w.category='music' then 'music' else root.kind end as medium
-    from not_interested n join works w on w.id=n.work_id ${tasteRootJoin(sql)}
-    where n.user_id=${userId} and coast_category_enabled(n.user_id,w.category)
-    ${config.homeOwnerId ? sql`and coast_home_shows(n.user_id,(select coast_home_limits(${userId})),w.id)
-      and coast_home_shows(n.user_id,(select coast_home_limits(${userId})),root.id)` : sql``}
-    order by root.id`;
+  const roots = await sql<{id:string; kind:string; medium:TasteMedium; how:Said|null}[]>`${privateTitleVotes(userId)}`;
+  const vote = (how:Said|null) => how === null ? {refused:true} : {answer:how};
   if (!roots.length) return;
   const known = new Map([...history.values()].flat().map(row => [row.work.id, row]));
-  const missing = roots.filter(({id, medium}) => {
+  const missing = roots.filter(({id, medium, how}) => {
     if (!history.has(medium)) return false;
     const existing = known.get(id);
-    if (existing) existing.refused = true;
+    if (existing && existing.work.rating === null) Object.assign(existing, vote(how));
     return !existing;
   });
   for (let start = 0; start < missing.length; start += 300) {
     await assertJobLease(sql);
     const batch = missing.slice(start, start + 300);
     const features = await workTasteFeatures(batch.map(row => row.id), config.metadataSource, undefined, region, userId, true);
-    for (const {id, kind, medium} of batch) {
-      history.get(medium)!.push({refused:true, features:features.get(id) ?? {},
+    for (const {id, kind, medium, how} of batch) {
+      history.get(medium)!.push({...vote(how), features:features.get(id) ?? {},
         work:{id, kind, medium, rating:null, implicit:0, explicit:0, consumed:false, chosen:false, repeated:false}});
     }
   }
@@ -164,7 +159,7 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
       row.credits = [];
     }
   }
-  await addRefusals(userId, config, region, history);
+  await addTitleVotes(userId, config, region, history);
   const nonempty=media.filter(m=>history.get(m.value)!.length).map(m=>m.value);
   const shared = nonempty.length >= 2 && nonempty.length < media.length ? sharedTopics() : undefined;
   const counts=await catalogueCounts(userId,nonempty,config,region,history);

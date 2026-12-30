@@ -136,6 +136,22 @@ test('learning a like or love cannot lower a calibrated match, including at a co
   }
 });
 
+test('private title answers are ordered, leave no stars and cannot double count a pin or change a rated vote', () => {
+  const scores = ([-2, -1, 1, 2] as const).map(answer => {
+    const row = {...movie('answer', null, drama), answer};
+    const model = trainPersonalTaste('movie', [row]);
+    expect(model.ratings).toBe(0);
+    expect(trainPersonalTaste('movie', [{...row,work:{...row.work,explicit:5}}])).toEqual(model);
+    expect(trainPersonalTaste('movie', history.map(r => ({...r,answer,work:{...r.work,explicit:5}}))))
+      .toEqual(trainPersonalTaste('movie', history));
+    return scorePersonalTaste(model,drama).score!;
+  });
+  expect(scores[0]).toBeLessThan(scores[1]);
+  expect(scores[1]).toBeLessThan(50);
+  expect(scores[2]).toBeGreaterThan(50);
+  expect(scores[3]).toBeGreaterThan(scores[2]);
+});
+
 test('a refusal is a weak training label, never another rating or an explanation for its own fold', () => {
   const refused = {...movie('pass', null, drama), refused:true};
   const plain = trainPersonalTaste('movie', history);

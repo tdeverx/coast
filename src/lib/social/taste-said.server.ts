@@ -11,6 +11,7 @@ import type {ShelfItem} from '#lib/ui/shelves/types.js';
 import {tmdbCastFeatures} from '#lib/providers/tmdb/taste-credits.js';
 import type {CastMember, CatalogueFacts} from '#lib/providers/contracts.js';
 import {localPeople} from '#lib/catalogue/screen-credits.server.js';
+import {answerTitle,titleAnswers} from './title-taste.server';
 import type {MatchReason} from './taste-reasons';
 import {personStatements, statementTarget} from './taste-people.server';
 import {isPerson, personKey, screenRoles} from './taste-people';
@@ -108,8 +109,9 @@ export async function savedStatements(userId: string) {
 /** Only the signed-in viewer's choices, without the cards from Your taste. */
 export async function tasteAnswers(userId:string) {
   await requireFeature(userId,'personalisation');
-  const traits = Object.fromEntries((await savedStatements(userId)).map(({trait,how}) => [trait,how]));
-  return {traits};
+  const [statements,titles] = await Promise.all([savedStatements(userId),titleAnswers(userId)]);
+  const traits = Object.fromEntries(statements.map(({trait,how}) => [trait,how]));
+  return {traits,titles};
 }
 /** What someone said, turned down and rated, ready to weigh. It is read again as soon as any of that changes. */
 export async function personTaste(userId:string):Promise<Person>{
@@ -128,7 +130,7 @@ export async function personTaste(userId:string):Promise<Person>{
  if(had?.stamp===stamp&&Date.now()-had.at<FRESH)return had;
  const [statements,refused,rated]=await Promise.all([
   savedStatements(userId),
-  trackReadQuery(()=>sql<{id:string}[]>`select work_id as id from not_interested where user_id=${userId}`),
+  trackReadQuery(()=>sql<{id:string}[]>`select work_id as id from not_interested where user_id=${userId} union all select work_id from title_taste where user_id=${userId} and how=-2`),
   trackReadQuery(()=>sql<{id:string;title:string;stars:number;medium:TasteMedium;keys:string[]}[]>`select w.id,coalesce(m.title,g.title,a.title,b.title) as title,r.value as stars,
    array[w.id::text] || array(select 'collection:'||parent_id from media_relationships where child_id=w.id and kind in ('collection','franchise'))
     || array(select 'feature:'||(item->>'id') from work_features f cross join lateral jsonb_array_elements(nullif(f.features->'franchises','null'::jsonb)) item
@@ -296,15 +298,8 @@ export async function keepTaste(userId:string,trait:string){
  await changeFeedback(userId, query`update taste_statements set sure=true,updated_at=now() where user_id=${userId} and trait=${keys[0]} and not sure`);
 }
 /** One title is never suggested again, or may be again. */
-export async function refuse(userId:string,workId:string,on:boolean){
- await requireFeature(userId,'personalisation');
- if (!on) {
-   await changeFeedback(userId, query`delete from not_interested where user_id=${userId} and work_id=${workId}`);
-   return;
- }
- const inserted = await changeFeedback(userId, query`insert into not_interested(user_id,work_id)
-  select ${userId},id from works where id=${workId} on conflict(user_id,work_id) do nothing`);
- if (!inserted && !(await getSql()`select id from works where id=${workId}`).length) throw new AppError(404,'This title was not found.');
+export async function refuse(userId:string,workId:string,on:boolean) {
+  await answerTitle(userId,workId,on ? 'not' : null,on ? undefined : 'not');
 }
 
 /** Everything someone turned down, the latest first. */

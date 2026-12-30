@@ -370,7 +370,7 @@ run('a taste knows nothing of what is out of sight, also when it was rated befor
   expect((await family()).gone).toBeLessThanOrEqual(1);
   const scores = await quiet(`profile/card-taste?ids=${[...hidden, ...shown].map((key) => titles[key]).join(',')}`);
   for (const key of hidden) expect([key, JSON.stringify(scores).includes(titles[key]!)]).toEqual([key, false]);
-  for (const key of hidden) for (const [method, address, body] of [['GET', `profile/taste-match?workId=${titles[key]}`], ['GET', `profile/taste/less?workId=${titles[key]}`], ['POST', 'profile/taste/not', { workId: titles[key], on: true }]] as const) expect([key, address, (await call(child, method, address, body)).status]).toEqual([key, address, 404]);
+  for (const key of hidden) for (const [method, address, body] of [['GET', `profile/taste-match?workId=${titles[key]}`], ['GET', `profile/taste/less?workId=${titles[key]}`], ['POST', 'profile/taste/not', { workId: titles[key], on: true }], ['POST', 'profile/taste/title', { workId: titles[key], how: 2 }]] as const) expect([key, address, (await call(child, method, address, body)).status]).toEqual([key, address, 404]);
   // What a match was learned from is told in its parts, until any of it is out of sight.
   await sql`update tracking_state set watched = true, last_watched_at = now() where user_id = ${child.id}`;
   await refreshTasteCaches();
@@ -415,7 +415,7 @@ run('each part a home gives is open with its switch, closed without, and all are
     lists: [['GET', 'lists/rows'], ['GET', `lists/cards?ids=${id}`], ['GET', `collection/${kept}/lists`], ['POST', 'lists', { name: 'Mine' }]],
     trailers: [['GET', `media/${kept}/trailer`], ['GET', `media/${kept}/trailers`]],
     friends: [['GET', 'social/friends?state=accepted&home=true'], ['GET', 'social/friends?state=home'], ['GET', 'social/checkins']],
-    taste: [['GET', 'profile/taste'], ['GET', 'profile/taste/answers'], ['GET', 'profile/taste/find?query=drama'], ['GET', 'profile/taste/not'], ['GET', `profile/taste/less?workId=${kept}`], ['GET', `profile/taste-match?workId=${kept}`], ['GET', `profile/card-taste?ids=${kept}`], ['POST', 'profile/taste', { trait: 'genre:drama', how: null }], ['POST', 'profile/taste/not', { workId: kept, on: false }]],
+    taste: [['GET', 'profile/taste'], ['GET', 'profile/taste/answers'], ['GET', 'profile/taste/find?query=drama'], ['GET', 'profile/taste/not'], ['GET', `profile/taste/less?workId=${kept}`], ['GET', `profile/taste-match?workId=${kept}`], ['GET', `profile/card-taste?ids=${kept}`], ['POST', 'profile/taste', { trait: 'genre:drama', how: null }], ['POST', 'profile/taste/not', { workId: kept, on: false }], ['POST', 'profile/taste/title', { workId: kept, how: 1 }]],
     discover: [['GET', 'discover?surface=watch'], ['GET', 'discover/feed?category=screen'], ['GET', 'discover/recommendations?category=screen&kind=movie'], ['GET', 'discover/row?category=screen&genre=Drama&reason=liked&kind=movie'], ['GET', 'discover/browse?category=screen&variant=library&kind=movie']],
   };
   for (const part of Object.keys(every) as (keyof typeof every)[]) for (const on of [true, false]) {
