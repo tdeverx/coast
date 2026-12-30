@@ -87,7 +87,7 @@
 {#snippet lot(name: string, title = name)}{@const some = lotOf(name)}{#if some.length}<Cells {title}>{#each some as one (one.id)}{@render line(one)}{/each}</Cells>{/if}{/snippet}
 {#snippet autos(of: 'requests' | 'playback' | 'messages' | 'tasks' | 'own', title: string)}{#if may('automations') !== 'hidden' && kept.stage === 'ready'}<Kind {of} {title} {kept} onopen={auto} onmake={made} />{/if}{/snippet}
 {#snippet hours(value: Played, disabled: boolean, onchange: (value: Played) => void)}<Hours value={value.windows as Schedule[]} zone={value.zone ?? ''} {disabled} onchange={(windows, zone) => onchange({ windows: windows as Window[], zone: zone || undefined })} />{/snippet}
-{#snippet joins()}<Cells title="Joining">{#each lotOf('New people').filter(({ id }) => ['people/joining', 'people/changes'].includes(id)) as one (one.id)}{@render line(one)}{/each}</Cells><JoiningLines {joining} onopen={toPeople} />{/snippet}
+{#snippet joins()}<Cells title="Joining">{#each lotOf('New people').filter(({ id }) => id === 'people/joining') as one (one.id)}{@render line(one)}{/each}</Cells><JoiningLines {joining} onopen={toPeople} />{/snippet}
 {#snippet gone(thing: string, what: string, to: string)}<Trouble stage="gone" what={thing}><Cells label="Where to"><Cell icon="left" label={what} onclick={() => instead(to)} /></Cells></Trouble>{/snippet}
 
 {#if part === 'now'}<Now {hub} {running} may={there} held={says(lineOf('automations/waiting')!)} onopen={go} />
@@ -96,9 +96,9 @@
       {#each connected as service (service.id)}{@const there = connections.of(service)}
         {#each there as one (one.id)}<Cell icon={service.icon} label={service.name} line={one.name === service.name ? service.for : one.name} value={one.enabled ? 'Connected' : 'Paused'} opens onclick={() => go(`services/${one.id}`)} />
         {:else}{#if connections.may(service)}<Cell icon={service.icon} label={service.name} line={service.for} opens onclick={() => go(`services/${service.id}`)} />{/if}{/each}
-        <!-- There can be more than one server of these. -->
-        {#if there.length && service.asks.some(({ id }) => id === 'address')}<Cell icon="plus" label={`Another ${service.name}`} opens onclick={() => go(`services/${service.id}`)} />{/if}
       {/each}
+      <!-- There can be more than one server of these. -->
+      {#each connected.filter((service) => connections.of(service).length && service.asks.some(({ id }) => id === 'address')) as service (service.id)}<Cell icon="plus" label={`Another ${service.name}`} opens onclick={() => go(`services/${service.id}`)} />{/each}
       {#each lotOf('Connected to') as one (one.id)}{@render line(one)}{/each}
     </Cells></Until>{/if}
     {@render lot('Facts and artwork')}

@@ -13,6 +13,7 @@
   import { Gathering, nearer, sizeOf } from './crowd';
   import { moves } from '../tokens/hands';
   import type { Face } from './note';
+  import Named from './Named.svelte';
   import Text from './Text.svelte';
   type One = Face & {
     /** A word under the name, like who the host is. */
@@ -65,7 +66,12 @@
   $effect(() => {
     const many = shown.filter(({ leaves }) => !leaves).length, now = room;
     if (!now.high) return;
-    const bodies = shown.map(({ name, near, leaves }) => ({ id: name, r: leaves ? 0 : now.high * sizeOf(many) * nearer(near) }));
+    const bodies = shown.map(({ name, near, leaves }) => {
+      const r = leaves ? 0 : now.high * sizeOf(many) * nearer(near), node = nodes.get(name);
+      // A little wider than the face, and what is longer than that is cut off, or a long name would push everyone else out of the way.
+      if (r) node?.style.setProperty('--most', `${(2 * (r + now.gap)).toFixed(2)}px`);
+      return { id: name, r, w: node?.querySelector<HTMLElement>('.name')?.offsetWidth };
+    });
     for (const { id, r } of bodies) if (r) whole.set(id, r);
     untrack(() => { all.set(bodies, now); paint(); go(); });
   });
@@ -91,11 +97,11 @@
   <Avatar name={one.name} art={one.art} status={one.status} size="fill" />
   {#if one.open}<i data-tint data-answer={steps}></i>{/if}
   <span class="sign"><Swap fit={false} what={one.sign}>{#snippet children(sign)}<Text role="title">{sign}</Text>{/snippet}</Swap></span>
-  <span class="name"><Text>{one.name}</Text>{#if one.line}<Text role="small" quiet>{one.line}</Text>{/if}</span>
+  <span class="name"><Named name={one.name} line={one.line} center /></span>
 {/snippet}
 
 <!-- by hand: where the circles are at their smallest, see sizeOf -->
-<div class="crowd" class:many={people.length > 9} role="list" aria-label={label} data-arrives bind:this={box} {@attach measure}>
+<div class="crowd" class:many={people.length > 6} role="list" aria-label={label} data-arrives bind:this={box} {@attach measure}>
   {#each shown as one (one.name)}
     <div class="one" role="listitem" inert={one.leaves} {@attach keep(one.name)}>
       {#if one.open}{@const answer = answerOf(one.name)}<button type="button" aria-label={[one.name, one.line].filter(Boolean).join(', ')} data-ink={inkOf(answer.steps)} {@attach answer.watch} onclick={() => { if (taken) taken = false; else one.open?.(); }} onpointerdown={(event) => down(event, one.name)} onpointermove={move} onpointerup={up} onpointercancel={up}>{@render inside(one, answer.steps)}</button>
@@ -107,9 +113,9 @@
 <style>
   .crowd { position: relative; height: calc(var(--size-panel) - var(--size-control)); }
   .many { height: calc(var(--size-panel) + 2 * var(--size-control)); }
-  .one { position: absolute; top: 0; left: 0; width: 0; height: 0; }
+  .one { --most: none; position: absolute; top: 0; left: 0; width: 0; height: 0; }
   button { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: var(--radius-round); background: none; color: inherit; cursor: pointer; user-select: none; -webkit-user-select: none; }
   i { position: absolute; inset: 0; border-radius: var(--radius-round); pointer-events: none; }
-  .name { position: absolute; top: calc(100% + var(--space-tight)); left: calc(100% / 2); display: grid; justify-items: center; width: max-content; translate: calc(-100% / 2); }
+  .name { position: absolute; top: calc(100% + var(--space-tight)); left: calc(100% / 2); width: max-content; max-width: var(--most); translate: calc(-100% / 2); }
   .sign { position: absolute; top: 0; right: 0; width: max-content; pointer-events: none; }
 </style>
