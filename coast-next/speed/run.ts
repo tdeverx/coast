@@ -12,7 +12,7 @@ const option = (name: string, or: string) => { const at = args.indexOf(name); re
 const browser = option('--browser', process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/opt/pw-browsers/chromium');
 const scale = option('--scale', '2');
 const size = option('--size', '1440,1000');
-/** Which of the tests, like `weather`, for a build made with SPEED_PAGE=weather. */
+/** Which of the tests, like `weather`, for a build made with SPEED_PAGE=weather. `opens` and `activity` need no build of their own. */
 const only = option('--only', '');
 const profiled = option('--profile', '');
 const extra = option('--flags', '').split(' ').filter(Boolean);

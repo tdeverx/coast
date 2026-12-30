@@ -165,6 +165,15 @@ export async function measure() {
     return result;
   }
   if (new URLSearchParams(location.search).get('speed') === 'weather') { result.runs.push({ waitsForCard: false, phases: await weather() }); return result; }
+  // `?speed=opens`: only what opens for the first time, which a page does once. For many short runs in a row.
+  if (new URLSearchParams(location.search).get('speed') === 'opens') {
+    await rest(5000);
+    const phases = [await phase('hub opens', 1200, once(pill))];
+    await rest(1200);
+    phases.push(await phase('activity opens', 1200, once(() => [...document.querySelectorAll<HTMLElement>('button')].find((one) => /^Activity/.test(one.ariaLabel ?? ''))!.click())));
+    result.runs.push({ waitsForCard: false, phases });
+    return result;
+  }
   // Someone who scrolls right away, while the glass still gets its shaders ready and the first trailer starts.
   const early = await phase('first seconds', 8000, (at) => scrollTo(0, (1 - Math.cos(at * Math.PI * 6)) * 200));
   // `?speed=activity` leaves out all but that.
