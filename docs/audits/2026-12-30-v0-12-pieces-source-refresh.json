@@ -11,7 +11,8 @@
     "The waiting requests no longer wait long for a Seerr that doesn't answer. Requests on hold, What may be connected and Still watching stand where they belong, and Requests is no longer in someone's own settings a second time.",
     "Settings are grouped by what they are about, kinds of media stand in one order with one icon each, and faces, forms and the page behind the sidebar on a phone are easier to read.",
     "The library's full scan and the backup's time zone can be set in Automations, and both places that ask for a time zone share one picker.",
-    "Automations notice when someone stops watching, and Keep it for later asks again after its days."
+    "Automations notice when someone stops watching, and Keep it for later asks again after its days.",
+    "What is requested from search goes to Later like everywhere else, and a new key for an app can be copied."
   ],
   "files": {
     "docs/experimental-features.md": {
@@ -136,7 +137,7 @@
     },
     "src/next/search/bar.svelte.ts": {
       "previous": "eeecb50ef5f34a6106a35d91f051ca30b8ef4a525e05ac0320c1a357e0b73a41",
-      "current": "eddb4677eb2fbad6b41a92f09aea70169b4eb86c03a2bc2e7860ad6752e4775e"
+      "current": "9763695b00811bcdd7356968d4e812010a870f251b745180b78591393801ce62"
     },
     "src/next/search/doors.ts": {
       "previous": "e37c70d4e25fc5dabb9203ed441ea52f0e03d2caa17af178db3a764b8fe0c69c",
