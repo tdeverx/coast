@@ -10,7 +10,7 @@ export type Job = QueueAction;
 const waits: Record<string, string> = {
   'service-cooldown': 'The service asked Coast to wait', 'retry-backoff': 'It tries again by itself', 'feature-transition': 'Until a changed setting is worked through',
   paused: 'Nothing starts by itself in developer mode', 'connection-attention': 'The account has to be connected again', 'account-order': 'After an earlier job of the same account',
-  'provider-capacity': 'After the scan that goes on now', yielded: 'It goes on in a moment', 'worker-capacity': 'For its turn',
+  'provider-capacity': 'After the scan that goes on now', slowed: 'An automation holds it back', yielded: 'It goes on in a moment', 'worker-capacity': 'For its turn',
 };
 export const countOf = ({ taskCount = 1 }: Job) => taskCount;
 export const nameOf = ({ kind }: Job) => displayLabel(kind);
