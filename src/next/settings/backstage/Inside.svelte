@@ -94,8 +94,8 @@
 {:else if part === 'library'}<Stack>
     {#if there('services')}<Until stage={connections.stage} what="The services" again={() => void connections.load()}><Cells title="Connected to">
       {#each connected as service (service.id)}{@const there = connections.of(service)}
-        {#each there as one (one.id)}<Cell icon={service.icon} label={service.name} line={one.name === service.name ? service.for : one.name} value={one.enabled ? 'Connected' : 'Paused'} opens onclick={() => go(`services/${one.id}`)} />
-        {:else}{#if connections.may(service)}<Cell icon={service.icon} label={service.name} line={service.for} opens onclick={() => go(`services/${service.id}`)} />{/if}{/each}
+        {#each there as one (one.id)}<Cell icon={service.icon} label={service.name} line={one.name === service.name ? service.for : one.name} long value={one.enabled ? 'Connected' : 'Paused'} opens onclick={() => go(`services/${one.id}`)} />
+        {:else}{#if connections.may(service)}<Cell icon={service.icon} label={service.name} line={service.for} long opens onclick={() => go(`services/${service.id}`)} />{/if}{/each}
       {/each}
       <!-- There can be more than one server of these. -->
       {#each connected.filter((service) => connections.of(service).length && service.asks.some(({ id }) => id === 'address')) as service (service.id)}<Cell icon="plus" label={`Another ${service.name}`} opens onclick={() => go(`services/${service.id}`)} />{/each}
@@ -111,7 +111,7 @@
       {#if webhooks.stage === 'failed'}<Again what="Your webhooks" onretry={() => void webhooks.load()} />
       {:else}
         {#each webhooks.all as one (one.id)}<Cell icon={formatOf(one.format).icon} label={one.name} line={one.host} value={stateOf(one)} opens onclick={() => go(`services/webhook-${one.id}`)} />{/each}
-        <Cell icon="plus" label="Add a webhook" line="News of your server, sent to Discord and more" busy={webhooks.stage === 'loading'} opens onclick={() => go('services/webhook')} />
+        <Cell icon="plus" label="Add a webhook" line="News of your server, sent to Discord and more" long busy={webhooks.stage === 'loading'} opens onclick={() => go('services/webhook')} />
       {/if}
     </Cells>{/if}
     {@render autos('messages', 'By itself')}
