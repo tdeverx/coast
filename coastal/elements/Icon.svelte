@@ -2,6 +2,14 @@
 <script module lang="ts">
   import {
     Alert02Icon,
+    BulbIcon,
+    CloudFogIcon,
+    CloudIcon,
+    FireworksIcon,
+    Leaf01Icon,
+    PartyPopperIcon,
+    SnowflakeIcon,
+    Sun03Icon,
     AudioWave01Icon,
     FourKIcon,
     HourglassIcon,
@@ -247,6 +255,14 @@
     puzzle: PuzzleIcon,
     speed: DashboardSpeed01Icon,
     rising: TrendingUpIcon,
+    sun: Sun03Icon,
+    cloud: CloudIcon,
+    fog: CloudFogIcon,
+    leaf: Leaf01Icon,
+    confetti: PartyPopperIcon,
+    fireworks: FireworksIcon,
+    snowflake: SnowflakeIcon,
+    bulb: BulbIcon,
   } as const;
   export type IconName = keyof typeof icons;
   /** Every one there is, for something that shows them all. */

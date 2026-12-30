@@ -48,4 +48,8 @@ export const centre: Partial<Record<IconName, readonly [across: number, down: nu
   trophy: [0, 0.9],
   translate: [0.4, -0.4],
   puzzle: [1.1, -1.1],
+  cloud: [0, -0.6],
+  fog: [0, -0.8],
+  confetti: [0.3, 0],
+  fireworks: [0.4, 0.8],
 };
