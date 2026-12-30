@@ -1128,6 +1128,20 @@
       "when": 1798637913152,
       "tag": "0161_invite_own_rights",
       "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1798651200000,
+      "tag": "0162_home_profiles_for_everyone",
+      "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1798651210299,
+      "tag": "0164_shared_bandwidth",
+      "breakpoints": true
     }
   ]
 }

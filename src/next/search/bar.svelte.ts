@@ -388,7 +388,7 @@ export class Bar {
     try { await setRelationship(title.id, 'watchlist', !was, change); this.say(was ? 'No longer kept' : 'Kept for later'); }
     catch { this.#later[title.id] = was; this.say('That wasn’t saved'); }
   }
-  mayAsk = (title: Title) => title.asks && !!page.data.capabilities?.requests;
+  mayAsk = (title: Title) => title.asks && !!page.data.capabilities?.requests && page.data.asks !== false;
   async #way(title: Title) {
     const { destinations } = await api<{ destinations: RequestDestination[] }>(`requests/options?mediaId=${title.id}`, undefined, 'GET');
     return wayOf(destinations);

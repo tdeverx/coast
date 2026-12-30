@@ -120,6 +120,7 @@ test('what changed, without what was written down twice', () => {
   expect(didWords(all[0]!, {}, now)).toEqual({ label: 'Group changed', line: 'No group to Friends' });
   expect(didWords(did('6', 'account.exception', 0, { right: 'music', value: true, until: endOf('week', now) }), {}, now)).toEqual({ label: 'Music', line: 'On, until 7 February' });
   expect(didWords(did('9', 'account.exception', 0, { right: 'music', value: false, until: endOf('tonight', now) }), {}, now)?.line).toBe('Off, until 31 January');
+  expect(didWords(did('10', 'server.features', 0, { features: { music: true, game: false } }), {}, now)?.line).toBe('Music: On, Games: Off');
   expect(didWords(did('7', 'admins.areas', 0, { areas: { server: 'view' }, makes: true }), {}, now)).toEqual({ label: 'What admins get to', line: 'Server: View, Make admins: On' });
   expect(didWords(did('8', 'something.else', 0))).toBeUndefined();
 });

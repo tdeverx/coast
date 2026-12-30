@@ -53,3 +53,9 @@ test('a time the host took away again is not among what someone can make', async
   expect(planning.made(party)).toEqual(['8', '9']);
   expect(planning.made({ ...party, slots: ['9', '10'], asked: [{ id: 'me', answer: 'asked', slots: [] }] })).toEqual(['9']);
 });
+
+test('who cannot play what is on is said short, and with a number when it is only some', async () => {
+  const source = (await Bun.file('src/next/planning/planning.svelte.ts').text()).split('\n').find((line) => line.startsWith('export const lacksOf'))!;
+  const { lacksOf } = await import(moduleUrl(new Bun.Transpiler({ loader: 'ts' }).transformSync(source))) as { lacksOf: (lacks: string[] | undefined, titles: string[]) => string | undefined };
+  expect([lacksOf(undefined, ['a']), lacksOf([], ['a']), lacksOf(['a'], ['a']), lacksOf(['a'], ['a', 'b', 'c'])]).toEqual([undefined, undefined, 'Can’t play', 'Can’t play 1 of 3']);
+});

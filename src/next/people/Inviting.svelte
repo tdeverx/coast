@@ -19,8 +19,12 @@
   /** Starts once it is known which servers there are. */
   let began = false;
   $effect.pre(() => { if (stage === 'ready' && !began) { began = true; form = blank(servers); } });
+  /** Which group is said by whoever invites, so nobody comes in without one by accident. */
+  let said = $state(false);
+  const unsaid = $derived(!said && groups.length > 0);
   const group = $derived(groups.find(({ id }) => id === form.group)), choices = $derived(kinds(servers, group)), held = $derived(limited(group));
   const pick = (id: string) => {
+    said = true;
     const group = groups.find((one) => one.id === id), next = { ...form, ...takes(group, servers) }, can = kinds(servers, group);
     // A group that asks for Jellyfin still works for a Coast account while Jellyfin is not there, unless it has limits.
     form = can.find(({ value }) => value === next.account)?.disabled ? { ...next, account: can.find(({ disabled }) => !disabled)?.value ?? next.account } : next;
@@ -42,7 +46,7 @@
 
   const lasts = $derived([...new Set(['', '30', '90', '365', form.member])].map((value) => ({ value, label: memberFor(value ? Number(value) : null) })));
   const works = $derived([...new Set(['1', '7', '14', '30', form.days])].sort((a, b) => Number(a) - Number(b)).map((value) => ({ value, label: lastDay(Number(value)) })));
-  const ready = $derived(good(form, servers, group));
+  const ready = $derived(!unsaid && good(form, servers, group));
   const send = async () => {
     if (!ready || busy) return;
     busy = true; wrong = '';
@@ -63,7 +67,7 @@
     <Cells label="Invite someone" disabled={busy} message={wrong || undefined} state={wrong ? 'wrong' : undefined}>
       <Cell icon="uppercase" label="For"><Field required length={limits.label} autocomplete="off" bind:value={form.name} /></Cell>
       {#if joining.came.data?.letters}<Cell icon="mail" label="Email it to"><Field kind="email" placeholder="Optional" length={254} autocomplete="off" bind:value={form.email} /></Cell>{/if}
-      <Picker icon="friends" label="Group" options={[{ value: '', label: 'No group' }, ...groups.map(({ id, name }) => ({ value: id, label: name }))]} empty="No group" bind:value={() => form.group, (to) => pick(to as string)} />
+      <Picker icon="friends" label="Group" options={[{ value: '', label: 'No group' }, ...groups.map(({ id, name }) => ({ value: id, label: name }))]} empty={unsaid ? 'Choose' : 'No group'} bind:value={() => (unsaid ? undefined : form.group), (to) => pick(to as string)} />
       <Picker icon="server" label="Jellyfin account" line={why(servers, group)} options={choices} bind:value={() => form.account as string, (to) => { form.account = to as Account; }} />
       <Swap id={form.account === 'coast' || usable(servers).length < 2 ? undefined : 'server'} what={form.account === 'coast' || usable(servers).length < 2 ? undefined : usable(servers)}>{#snippet children(there)}
         <Picker icon="link" label="On" disabled={held} options={there.map(({ id, name }) => ({ value: id, label: name }))} bind:value={() => form.server, (to) => { form = { ...form, server: to as string, libraries: [], every: false }; }} />

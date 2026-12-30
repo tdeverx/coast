@@ -1143,6 +1143,13 @@ export const playbackSessions = pgTable('playback_sessions', {
   providerDeviceId:text('provider_device_id'),
   maxBitrate:integer('max_bitrate'),
   bitrateCeiling:integer('bitrate_ceiling'),
+  /** What it would play at if nobody else watched. Nothing when it can't be lowered. */
+  wantedBitrate:integer('wanted_bitrate'),
+  /** Its part when an automation shares the bandwidth. */
+  sharedBitrate:integer('shared_bitrate'),
+  atHome:boolean('at_home').notNull().default(false),
+  /** The automation that stopped it. */
+  endedBy:text('ended_by'),
   cleanupPending:boolean('cleanup_pending').notNull().default(false),
   cleanupAttemptedAt:timestamp('cleanup_attempted_at',{withTimezone:true}),
   mediaType: text('media_type').$type<'audio' | 'video'>().notNull().default('video'),
