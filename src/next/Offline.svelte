@@ -4,6 +4,7 @@
   import { Button, Frame, Hero, Page, lasts, theme } from 'coastal';
   import { landing } from '#lib/interface.js';
   import { noteWords } from './notes/local';
+  import Viewport from './Viewport.svelte';
   import { onDevice } from './settings/themes.svelte';
 
   Object.assign(theme, onDevice().theme);
@@ -22,6 +23,7 @@
   });
 </script>
 
+<Viewport />
 <svelte:head><title>Coast</title></svelte:head>
 <svelte:window ononline={look} />
 <svelte:document onvisibilitychange={() => { if (!document.hidden) void look(); }} />

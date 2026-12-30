@@ -25,7 +25,8 @@
     "The owner of a home can give a managed profile Music and Reading, off at first and only of what both have, migration 0166.",
     "New Coast fits a phone: clear of its camera and foot bar, the top of a page fits one on its side, long words wrap, and a finger that opened a menu presses nothing in it.",
     "One roadmap: the order and versions up to 1.0 as they stand, in the README and the documentation.",
-    "Glass is drawn once a page has settled, and blurred pictures for it are made without waiting for the graphics card."
+    "Glass is drawn once a page has settled, and blurred pictures for it are made without waiting for the graphics card.",
+    "An installed Coast on an iPhone keeps Classic's header out from under the clock."
   ],
   "files": {
     "README.md": {
@@ -78,7 +79,7 @@
     },
     "src/hooks.server.ts": {
       "previous": "cfac188bf165d42e3e159c3f85b1802d6a7cb3d55c9e7d90f8170241f2e48fa9",
-      "current": "b9b8adca27abac140dca35c488673f28fa2c5b98ee6e577007d18f0b0e17461d"
+      "current": "986844ca1f10de0bf2604ad82386a9431a284ab947a77765765ee6d20b323d86"
     },
     "src/lib/application/feature-transition.server.ts": {
       "previous": "b98c5b01a74e63662d412c2ba32d5278d54fe59000771febcab9a4d9c50fe8c8",
@@ -402,7 +403,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "1ee26189d62ef69fd224ea71e88923673fbf5916f957ea3fabf5a1ba84a2418d",
-      "current": "ced6f59bf366eda81930eb083b64fd413fad396a6a69d1a392251d0266029d47"
+      "current": "7e2fdbf8d819c28603b7cfef074adbc4e9652e94b8162019230f03f20f41669a"
     },
     "src/routes/+layout.server.ts": {
       "previous": "66fde1035eebfce8f7d2ed9168eb1c96af93de0412edd0fe11fcc7ec00f1f439",

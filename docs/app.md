@@ -15,6 +15,8 @@ Settings, About, Install Coast. The line is there only where it leads somewhere:
 
 On an iPhone, an iPad and in the Dock the app keeps its own sign-in, apart from the browser it was added from.
 
+There the new interface goes on under the clock and keeps what is pressed clear of it. Classic has no room for that, so it gets a black bar above it: `hooks.server.ts` leaves out the line in `app.html` that asks for the other.
+
 `static/manifest.webmanifest` says what the app is called and looks like, and holds nothing about anybody. The icons in `static/app` are drawn from Coast's mark by `bun scripts/app-icons.ts`.
 
 ## Without a connection
