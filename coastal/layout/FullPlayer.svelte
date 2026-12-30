@@ -303,20 +303,20 @@
   .ground { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
   .shade { position: absolute; inset: 0; background: var(--fill-shade); }
   .all { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); opacity: 0; visibility: hidden; }
-  .corner { position: absolute; top: var(--space-edge); left: var(--space-edge); }
+  .corner { position: absolute; top: calc(var(--space-edge) + var(--outer-head, 0px)); left: var(--space-edge); }
   /* A record with its words beside it, or under it on a phone. It glides to the middle when there are none. by hand: how much of the room the words have */
   .record { --sung: 0; position: relative; margin: var(--space-section) var(--space-edge) var(--space-edge); }
   .turns, .sung { position: absolute; inset: 0; }
   .turns { right: calc(100% * 0.52 * var(--sung)); } /* by hand: as said above */
   .sung { left: calc(100% * 0.52); padding-right: var(--space-section); opacity: 0; visibility: hidden; } /* by hand: as said above */
-  .small > .record { margin-block: calc(var(--space-edge) + var(--size-control)) 0; }
+  .small > .record { margin-block: calc(var(--space-edge) + var(--size-control) + var(--outer-head, 0px)) 0; }
   .small > .record > .turns { right: 0; bottom: calc(100% * 0.46 * var(--sung)); } /* by hand: as said above */
   .small > .record > .sung { left: 0; top: calc(100% * 0.56); padding-inline: var(--space-edge); } /* by hand: as said above */
   .pill { --clear: 0px; grid-row: 2; height: var(--clear); }
   /* How high the controls stand that it makes way for. */
-  .said { --rise: 0px; --beside: 0; position: absolute; inset: auto calc(var(--space-edge) + var(--beside) * var(--width-side)) calc(max(var(--rise), var(--space-edge)) + var(--space-gap)) var(--space-edge); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }
+  .said { --rise: 0px; --beside: 0; position: absolute; inset: auto calc(var(--space-edge) + var(--beside) * var(--width-side)) calc(max(var(--rise), var(--space-edge)) + var(--space-gap) + var(--outer-foot, 0px)) var(--space-edge); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }
   /* Under the corners, while friends talk where it stood. */
-  .said.top { inset-block: calc(var(--space-edge) + var(--size-control) + var(--space-gap)) auto; }
+  .said.top { inset-block: calc(var(--space-edge) + var(--outer-head, 0px) + var(--size-control) + var(--space-gap)) auto; }
   /* In the middle of what the controls leave free, as large as a panel or as fits. */
   .cover { container-type: size; margin: var(--reach-blur) var(--space-edge) var(--space-section); }
   .cover :global(.slot) { display: grid; place-content: center; }

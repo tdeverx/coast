@@ -54,6 +54,7 @@ import type { GlidePlan, GlideStyle } from "./ios/glide";
 import { createDisplayRate } from "./ios/rate";
 import { createRoomWatch, restingRoom, room } from "./ios/room";
 import type { RoomWatch } from "./ios/room";
+import { whenCalm } from "./calm";
 import { createPacer } from "./pacer";
 import { cardsHeld, tellStop } from "./cards";
 import { createReturns, glassPossible } from "./returns";
@@ -1213,15 +1214,13 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   /** Coast: the same, for when it could not be fetched. */
   let fetchEngine: (() => void) | null = null;
 
-  let immediateScheduled = false;
+  /** Coast: once the page has settled, see `calm.ts`. */
+  const drawOnceCalm = whenCalm(() => {
+    if (destroyed || error || !dirty || !client || !capture) return;
+    if (client.inFlight() < 2) pacer.drawWithPage();
+  });
   const scheduleImmediateDraw = () => {
-    if (immediateScheduled || destroyed || error) return;
-    immediateScheduled = true;
-    queueMicrotask(() => {
-      immediateScheduled = false;
-      if (destroyed || error || !dirty || !client || !capture) return;
-      if (client.inFlight() < 2) pacer.drawWithPage();
-    });
+    if (!destroyed && !error) drawOnceCalm();
   };
 
   // Content moved by script is painted with the page, unevenly there: the compositor plays it back.

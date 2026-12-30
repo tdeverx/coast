@@ -37,8 +37,9 @@ export function leastInk(ink: Colour, body: Colour, opacity: number, tints: read
   return 100;
 }
 
-/** Which ink can be read on so much of a colour, whatever is behind it: the usual one, the other one, or neither for sure. They are called by what they are on a dark page. */
+/** Which ink can be read on so much of a colour, whatever is behind it: the usual one, the other one, or neither for sure, where the usual one stays. They are called by what they are on a dark page. */
 export function inkFor(ink: Colour, dark: Colour, body: Colour, opacity: number): 'light' | 'dark' | undefined {
   const on = (behind: Colour) => over([body[0], body[1], body[2], opacity / 100], behind), light = apart(ink, on(worstFor(ink))), low = apart(dark, on(worstFor(dark)));
-  return light >= READS && light >= low ? 'light' : low >= READS ? 'dark' : undefined;
+  // Too little of it to be sure of either: the usual one, unless the colour itself is that dark or that light.
+  return light >= READS && light >= low ? 'light' : low >= READS || apart(dark, body) > apart(ink, body) && apart(ink, body) < READS ? 'dark' : undefined;
 }

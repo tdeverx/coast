@@ -44,7 +44,7 @@
       {#if vrchat && page.data.allowVrchatHevc}<Picker icon="film" label="Video" bind:value={codec} options={[{ value: 'h264', label: 'H.264', line: 'Works in every world' }, { value: 'hevc', label: 'H.265', line: 'Experimental' }]} />{/if}
       {#if !reads}
         {#if !party}<Cell icon="closeCircle" label="Close after playback" line="Once everyone has left, or nobody came" long><Switch bind:on={after} /></Cell>{/if}
-        {#if kind !== 'track'}<Cell icon="history" label="Count as watched by you" line={vrchat ? 'Estimated from what was sent' : undefined}><Switch bind:on={track} /></Cell>{/if}
+        {#if kind !== 'track'}<Cell icon="history" label="Count as watched by you" line={vrchat ? 'Estimated from what was sent' : undefined} long><Switch bind:on={track} /></Cell>{/if}
       {/if}
     {/if}
   </Cells>

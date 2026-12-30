@@ -309,7 +309,7 @@
   /* From under the pill, or the player it stands in, to what stays put. The sheet goes on past the screen and so does this, for the blur to see. As wide as leaves room for the ring of the keyboard. */
   .many { position: absolute; inset: 0 calc(var(--space-section) + var(--space-edge) - var(--space-nest)) 0 auto; width: calc(var(--size-control) + 2 * var(--space-nest)); padding-inline: var(--space-nest); padding-block: calc(var(--space-section) + var(--top)) calc(var(--space-section) + var(--bottom)); scroll-padding-block: calc(var(--space-section) + var(--top)) calc(var(--space-section) + var(--bottom)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: none; }
   .above { --pill: 0px; position: absolute; top: var(--space-edge); right: var(--space-edge); width: var(--size-control); height: max(var(--size-control), var(--pill) - var(--space-edge)); pointer-events: none; }
-  .few { position: absolute; inset: auto var(--space-edge) max(var(--space-edge), env(safe-area-inset-bottom)) auto; width: var(--size-control); display: grid; gap: var(--space-gap); }
+  .few { position: absolute; inset: auto var(--space-edge) var(--space-edge) auto; width: var(--size-control); display: grid; gap: var(--space-gap); }
   /* As high as the pill is at rest: an icon, and the number over it. What it turns into while its page is open stands in this place too, so nothing else moves. */
   .kept { --news: 0; width: var(--size-control); height: calc(var(--size-control) + var(--news) * (var(--space-nest) + var(--size-icon))); }
   .count { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-nest); min-height: var(--size-control-small); }

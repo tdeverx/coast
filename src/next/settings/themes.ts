@@ -8,13 +8,13 @@ export const modes = [{ value: 'auto', label: 'Automatic' }, { value: 'dark', la
 /** One theme: what it is made of on a dark page, and on a light one. */
 export type Named = { id: 'plain' | 'glass'; name: string; dark: Theme; light: Theme };
 
-const of = (kind: Finish['kind']): Theme => {
-  const body: Finish = { kind, tint: 'dark', amount: tinting.start, blur: plain.blur.start, opacity: plain.opacity.start, border: extras.start, gradient: extras.start, shadow: extras.start };
-  // What comes up under a finger is light, or it would be lost on the dark.
-  return { primary: body, secondary: body, controls: { ...body, tint: 'light', opacity: 15, ...(kind === 'plain' ? { blur: 8 } : {}) } };
-};
+const body: Finish = { kind: 'glass', tint: 'dark', amount: tinting.start, blur: plain.blur.start, opacity: plain.opacity.start, border: extras.start, gradient: extras.start, shadow: extras.start };
+/** Hardly there, and what comes up under a finger is glass. */
+const thin: Finish = { ...body, kind: 'plain', blur: 2, opacity: 10, gradient: 50 };
+const plainly: Theme = { primary: thin, secondary: { ...thin, blur: 10, opacity: 20 }, controls: body };
+const glassy: Theme = { primary: body, secondary: body, controls: { ...body, tint: 'light' } };
 /** The first is Coast as it comes. */
-export const presets = [{ id: 'plain', name: 'Plain', dark: of('plain'), light: of('plain') }, { id: 'glass', name: 'Glass', dark: of('glass'), light: of('glass') }] as const satisfies readonly Named[];
+export const presets = [{ id: 'plain', name: 'Plain', dark: plainly, light: plainly }, { id: 'glass', name: 'Glass', dark: glassy, light: glassy }] as const satisfies readonly Named[];
 
 export type Kept = { id: Named['id']; mode: Mode };
 const start: Kept = { id: 'plain', mode: 'dark' };

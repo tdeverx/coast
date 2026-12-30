@@ -3,7 +3,9 @@ import { keptIn, presets } from '../../src/next/settings/themes';
 
 test('there are two themes, and plain is the one Coast comes with', () => {
   expect(presets.map(({ id }) => id)).toEqual(['plain', 'glass']);
-  for (const { id, dark, light } of presets) for (const theme of [dark, light]) for (const slot of ['primary', 'secondary', 'controls'] as const) expect(theme[slot].kind).toBe(id);
+  for (const { id, dark, light } of presets) for (const theme of [dark, light]) for (const slot of ['primary', 'secondary'] as const) expect(theme[slot].kind).toBe(id);
+  // What comes up under a finger is glass in both.
+  for (const { dark, light } of presets) expect([dark.controls.kind, light.controls.kind]).toEqual(['glass', 'glass']);
   expect(keptIn(null)).toEqual({ id: 'plain', mode: 'dark' });
 });
 

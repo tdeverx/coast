@@ -67,7 +67,7 @@
     <Cells>
       <Cell icon="friends" label="Friends can bring someone"><Switch label="Friends can bring someone" bind:on={draft.lets.bring} /></Cell>
       <Cell icon="bookmark" label="Friends can suggest more"><Switch label="Friends can suggest more" bind:on={draft.lets.suggest} /></Cell>
-      <Cell icon="play" label="Everyone can pause and skip"><Switch label="Everyone can pause and skip" bind:on={draft.lets.control} /></Cell>
+      <Cell icon="play" label="Everyone can pause and skip" long><Switch label="Everyone can pause and skip" bind:on={draft.lets.control} /></Cell>
       <Cell icon="settings" label="Advanced">{#snippet details()}<Rules rules={draft.lets} onchange={(changed) => (draft.lets = { ...draft.lets, ...changed })} />{/snippet}</Cell>
     </Cells>
   </Stack>

@@ -8,7 +8,7 @@ import { hashToken, randomToken } from './index';
  * What Coast asked and waits for the answer to. The browser that asked holds a token, so a code only works there, and
  * whoever reads a letter over someone's shoulder needs both. A link carries its own token and works in any browser.
  */
-export type ChallengeKind = 'email' | 'step' | 'prove' | 'address' | 'app' | 'passkey' | 'passkey-prove' | 'passkey-new' | 'passkey-join';
+export type ChallengeKind = 'email' | 'step' | 'prove' | 'address' | 'app' | 'passkey' | 'passkey-prove' | 'passkey-new' | 'passkey-join' | 'scan';
 export type Challenge = { id: string; userId: string | null; data: Record<string, unknown>; codeHash: string | null; expiresAt: Date };
 /** How often one question takes a wrong answer. A new question starts over, but how many of those there are is limited too. */
 const TRIES = 5;
@@ -18,11 +18,12 @@ export const sixDigits = () => {
   for (;;) { const [n] = crypto.getRandomValues(new Uint32Array(1)); if (n < 4_294_000_000) return String(n % 1_000_000).padStart(6, '0'); }
 };
 
+/** `link` as text: the hash of what opens it from outside, for one that made its own. */
 export async function ask(kind: ChallengeKind, { userId = null, data = {}, code = false, link = false, minutes = 10 }:
-  { userId?: string | null; data?: Record<string, unknown>; code?: boolean; link?: boolean; minutes?: number } = {}) {
-  const id = crypto.randomUUID(), token = randomToken(), digits = code ? sixDigits() : undefined, linkToken = link ? randomToken() : undefined;
+  { userId?: string | null; data?: Record<string, unknown>; code?: boolean; link?: boolean | string; minutes?: number } = {}) {
+  const id = crypto.randomUUID(), token = randomToken(), digits = code ? sixDigits() : undefined, linkToken = link === true ? randomToken() : undefined;
   await getSql()`insert into sign_in_challenges(id, kind, user_id, token_hash, code_hash, link_hash, data, expires_at)
-    values(${id}, ${kind}, ${userId}, ${await hashToken(token)}, ${digits ? await codeHashOf(id, digits) : null}, ${linkToken ? await hashToken(linkToken) : null},
+    values(${id}, ${kind}, ${userId}, ${await hashToken(token)}, ${digits ? await codeHashOf(id, digits) : null}, ${linkToken ? await hashToken(linkToken) : link || null},
       ${data}::jsonb, now() + ${minutes} * interval '1 minute')`;
   return { token, code: digits, link: linkToken };
 }

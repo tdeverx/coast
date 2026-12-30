@@ -78,10 +78,10 @@ export async function searchContent(userId: string, url: URL, signal?: AbortSign
     play: async () => { const { items, discover, failure, more } = await searchPresentations(userId, 'play', query, 'all', signal, page); return { items: page > 1 ? discover : [...items, ...discover], failed: !!failure, more }; },
     read: async () => { const { items, failure, truncated } = await readingSearch(userId, { query, page }, undefined, 'complete', signal); return { items, failed: !!failure, more: truncated }; },
   };
-  // A managed profile that can't ask for anything finds what is in its library, and nothing outside is looked through for it.
-  const from = scope === 'library' || config.homeOwnerId && !config.features.requests ? known : beyond;
+  // A managed profile that can't ask for anything finds what is in its library, and nothing outside is looked through for it. It can't ask for music or something to read at all.
+  const from = (one: SearchSurface) => (scope === 'library' || config.homeOwnerId && !(one === 'watch' && config.features.requests) ? known : beyond)[one];
   // What Coast knows itself has to answer. A service that does not leaves the rest as it is.
-  const parts = await Promise.all(searchSurfaces.filter(wants).map((one) => (scope === 'library' ? from[one]() : from[one]().catch(missed))));
+  const parts = await Promise.all(searchSurfaces.filter(wants).map((one) => (scope === 'library' ? from(one)() : from(one)().catch(missed))));
   signal?.throwIfAborted();
   const items = rankSearch<ShelfItem>(parts.flatMap(({ items }) => items), query);
   const people = parts.flatMap(part => part.people ?? []).map(one => ({ ...one, portrait: tmdbArtworkUrl(one.portrait, config.cacheTmdbArtwork) ?? undefined }));

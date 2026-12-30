@@ -13,6 +13,8 @@ export const load = (async ({ locals, url, depends }) => {
   const config = await getFeatureConfig(locals.user!.id), asked = libraryTypeOf(url.searchParams), type = asked && libraryTypeEnabled(config, asked) ? asked : libraryTypes.find((one) => libraryTypeEnabled(config, one));
   if (!type) redirect(307, '/for-you');
   if (type !== asked) redirect(307, `/discover?kind=${type}`);
+  // A managed profile has Discover for movies and shows only.
+  if (config.libraryOnly && type !== 'movie' && type !== 'show') redirect(307, `/library?kind=${type}`);
   if (type !== 'movie' && type !== 'show') return { type, heroes: [], featured: false };
   const { heroes } = await homeData(locals.user!.id, config, RANDOM);
   return { type, heroes, featured: heroes.some(({ id }) => config.featuredHeroIds.includes(id)) };

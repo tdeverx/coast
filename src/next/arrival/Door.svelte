@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto, replaceState } from '$app/navigation';
+  import Viewport from '../Viewport.svelte';
   import { Button, Dialog, Edge, Frame, Hero, Page, Pill, Sky, Stage, Swap, softer } from 'coastal';
   import type { Arriving } from '#lib/server/auth/arrival.server.js';
   import { softerOf } from '../pictures';
@@ -57,4 +58,5 @@
   {#snippet beside(connected)}<Button bare icon={corner.icon} label={corner.label} {connected} onclick={corner.onclick} />{/snippet}
 </Pill>{/snippet}
 
+<Viewport />
 {#if arrival.missing}<Frame {content} />{:else}<Frame {content} {stage} {blur} hub={side} {pill} />{/if}

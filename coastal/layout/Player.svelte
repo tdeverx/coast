@@ -20,6 +20,7 @@
   import Sky from '../effects/Sky.svelte';
   import Mirror from '../elements/Mirror.svelte';
   import Swap from '../materials/Swap.svelte';
+  import Themed from '../materials/Themed.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import { useAfloat } from './afloat.svelte';
   import { useAside } from './aside.svelte';
@@ -200,7 +201,7 @@
       </div>
       <!-- On a sheet of its own, or the glass under it would show the words a second time along its rim. -->
       <Plane>
-      <div class="pin" inert={!pin} {@attach fade(() => pin, 'push')}><Button bare material="clear" icon={floats ? 'undo' : 'pin'} label={floats ? 'Put it back' : 'Keep it open'} pressed={floats ? undefined : pinned} whenOn={{ icon: 'unpin', label: 'Let it close' }} onclick={() => { if (floats) afloat.back(); else pinned = !pinned; }} /></div>
+      <Themed pictured><div class="pin" inert={!pin} {@attach fade(() => pin, 'push')}><Button bare material="clear" icon={floats ? 'undo' : 'pin'} label={floats ? 'Put it back' : 'Keep it open'} pressed={floats ? undefined : pinned} whenOn={{ icon: 'unpin', label: 'Let it close' }} onclick={() => { if (floats) afloat.back(); else pinned = !pinned; }} /></div></Themed>
       <div class="foot" inert={!opened} {@attach fade(() => opened, 'push')}>
         {#if !host}<div class="line"><Scrubber kind={what.kind} label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>{/if}
         <div class="row">
@@ -215,7 +216,7 @@
     </div>
     {#if what}<div class="size"></div>{/if}
     <!-- Last, so everything comes out from behind it. -->
-    <div class="corner" data-pill bind:this={stand}>{@render children()}</div>
+    <div class="corner" data-pill bind:this={stand}><Themed pictured={opened && !beside && !apart}>{@render children()}</Themed></div>
   </div>
 </div>
 

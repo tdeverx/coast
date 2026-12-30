@@ -53,7 +53,7 @@
 <MaterialScene bind:element bind:scene class="coastal-frame" appearance={scheme.now} options={{ presentation: 'direct', hoverStyles: false }}>
   {#each reading as { layer, z } (layer.name)}
     {@const content = filled[layer.name]}
-    <div class="layer" class:flows={'flows' in layer} data-layer={layer.name} data-lg-still={'still' in layer ? '' : undefined} style:z-index={z} data-hidden={z < under ? '' : undefined} inert={z < cover}>
+    <div class="layer" class:flows={'flows' in layer} class:clear={'clear' in layer} data-layer={layer.name} data-lg-still={'still' in layer ? '' : undefined} style:z-index={z} data-hidden={z < under ? '' : undefined} inert={z < cover}>
       {@render content?.()}
       <!-- Wherever they are written down, dialogs stand here, the newest in front. -->
       {#if layer.name === 'dialog'}{#each dialogs.list as one (one)}{@render one.draw()}{/each}{/if}
@@ -66,5 +66,9 @@
 <style>
   :global(.coastal-frame) { isolation: isolate; }
   .layer { position: fixed; inset: 0; isolation: isolate; pointer-events: none; }
+  /* What a phone keeps for itself, as far as it is more than the distance everything has from the edge anyway. */
+  .layer { --outer-head: max(0px, env(safe-area-inset-top) - var(--space-edge)); --outer-foot: max(0px, env(safe-area-inset-bottom) - var(--space-edge)); }
+  .clear { inset: var(--outer-head) 0 var(--outer-foot); }
+  .clear > :global(*) { --outer-head: 0px; --outer-foot: 0px; }
   .flows { position: relative; }
 </style>

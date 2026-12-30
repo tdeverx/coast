@@ -187,8 +187,8 @@
     /* As far as the blur behind it goes, so the two move as one. */
     translate: calc(var(--reach-side) + var(--space-section));
   }
-  /* On one line, clear of the bar a phone draws along its bottom. */
-  .foot, .corner, .back { bottom: max(var(--space-edge), env(safe-area-inset-bottom)); }
+  /* On one line. */
+  .foot, .corner, .back { bottom: var(--space-edge); }
   .corner { position: absolute; right: var(--space-edge); }
   .back { position: absolute; left: var(--space-edge); visibility: hidden; translate: 0 var(--reach-blur); }
   .foot { position: absolute; inset-inline: 0; display: grid; justify-items: center; visibility: hidden; translate: 0 var(--reach-blur); }

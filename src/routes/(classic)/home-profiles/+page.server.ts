@@ -8,9 +8,13 @@ import { SESSION_COOKIE, setSessionCookie } from '#lib/server/auth/cookies.js';
 import { visitorOf } from '#lib/server/auth/visitor.server.js';
 import { authArtwork } from '#lib/auth/artwork.server.js';
 import { requireAdmin } from '#lib/server/auth/index.js';
+import { homePartsOf } from '#lib/features.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import { AppError } from '#lib/server/security/errors.js';
 import type { Actions, PageServerLoad } from './$types';
+
+/** Which of Music and Reading are on: those bring libraries of their own in Jellyfin. */
+const opens = (access: { parts?: Parameters<typeof homePartsOf>[0] }) => { const { music, reading } = homePartsOf(access.parts); return [music, reading].join(); };
 
 export const load: PageServerLoad = async ({ locals, url, depends }) => {
   depends('coast:home-profiles');
@@ -93,7 +97,7 @@ export const actions = {
             if (previous.access.suspended!==input.access.suspended)
               await changeManagedHomeSuspension(user,profile.id,!!input.access.suspended,adminOwner ?? undefined);
             else if (!input.access.suspended && previous.jellyfinStatus==='complete' &&
-              (input.libraries !== undefined || previous.hideUnrated!==input.hideUnrated ||
+              (input.libraries !== undefined || previous.hideUnrated!==input.hideUnrated || opens(previous.access)!==opens(input.access) ||
                 JSON.stringify(previous.access.jellyfin)!==JSON.stringify(input.access.jellyfin) ||
                 JSON.stringify(previous.access.jellyfinConfiguration??{})!==JSON.stringify(input.access.jellyfinConfiguration??{}) ||
                 previous.access.jellyfinTimeZone!==input.access.jellyfinTimeZone))

@@ -45,7 +45,7 @@ import {
   type Placement,
   videoReadable,
 } from "./media";
-import { blurOf, greyOf, gridOf, soften } from "./soft";
+import { Kept, READ, blurOf, greyOf, gridOf, smaller, soften } from "./soft";
 import { rasteriseSvg, svgMarkup } from "./svg";
 import {
   drawRun,
@@ -82,6 +82,9 @@ import type {
   TextRecord,
   Walk,
 } from "./types";
+
+/** Coast: the last icons that were blurred, sharp, as a blur on its way takes each of them several times. */
+const icons = new Kept<string, Promise<ImageBitmap | null>>(64);
 
 export interface WalkHost {
   surfaceOf(element: Element): { id: number; labelsInGlass: boolean; body: boolean; unshown?: boolean } | null;
@@ -1584,7 +1587,9 @@ export class Walker {
     const known = `soft|${grid.columns}x${grid.rows}|${[x, y, width, height].map((one) => (one / natural.width).toFixed(4)).join(" ")}|${name}`;
     let resource = this.store.get(known);
     if (!resource) {
-      const made = soften(picture, place.source, grid);
+      // One that may be another each time (`still`) is taken as it is.
+      const from = picture instanceof HTMLImageElement ? smaller(picture, name, natural, place.source, grid.columns, grid.rows) : { picture, source: place.source };
+      const made = soften(from.picture, from.source, grid);
       if (!made) return false;
       resource = this.store.putSync(known, made);
     }
@@ -1623,9 +1628,8 @@ export class Walker {
     if (blur) {
       const grid = gridOf(rect, blur), name = `soft|${grid.columns}x${grid.rows}|${key}`;
       const soft = this.store.get(name) ?? this.store.putAsync(name, async () => {
-        const sharp = await rasteriseSvg(markup, pixelWidth, pixelHeight), made = sharp && soften(sharp, source, grid);
-        sharp?.close();
-        return made;
+        const sharp = await icons.get(key, () => rasteriseSvg(markup, pixelWidth, pixelHeight, READ));
+        return sharp && soften(sharp, source, grid);
       });
       // Until it is there the sharp one stands in, so an icon is never gone for a moment.
       if (soft.state === "ready" || resource.state !== "ready") {

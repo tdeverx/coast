@@ -1,11 +1,13 @@
 <!-- The new interface round every page: what is always there, and the work nobody sees. Pages only fill the content. -->
 <script lang="ts">
+  import { innerHeight, scrollY } from 'svelte/reactivity/window';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Pages, Weather, blurs, device, grey, onGlassStop, screen, softer, watchDevice, type NoteContent } from 'coastal';
   import { greyAreaAt, isGreyIn, type GreyArea } from '#lib/media/grey-areas.js';
   import Picking from './card/Picking.svelte';
+  import Viewport from './Viewport.svelte';
   import Grown from './card/Grown.svelte';
   import type { Beside } from 'coastal/studio';
   import { growing } from './card/growing.svelte';
@@ -173,8 +175,9 @@
     if (first === 'backstage') { const path = pathname.split('/').slice(2).filter(Boolean).map(decodeURIComponent); if (locked && isCanvas(path)) { hub.proves?.(() => void goto(`/${['backstage', ...path].map(encodeURIComponent).join('/')}`)); return true; } if (!(admin || locked) || restricted || isCanvas(path)) return false; hub.see(addressOf(path)); return true; }
     if (first !== 'settings') return false;
     hub.set(section === 'notifications' || section === 'playback' ? [section] : section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted || searchParams.get('view') === 'profile' ? ['profile', ...(home && !restricted ? [home] : [])] : ['security']);
-    const link = new URLSearchParams(hash.slice(1)).get('confirm');
+    const behind = new URLSearchParams(hash.slice(1)), link = behind.get('confirm'), lets = behind.get('let');
     if (link && user) void safe.read(user.id).then(() => safe.confirm(link));
+    if (lets && user) void safe.read(user.id).then(() => { safe.lets = { code: lets }; });
     if (hash === '#stolen') safe.stolen = true;
     return true;
   }
@@ -246,8 +249,10 @@
   const leave = (note: NoteContent, sent?: boolean) => { if (hub.going.ready.some(({ id }) => id === note.id)) hub.going.later(); else if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note, sent); };
   let said: NoteContent | undefined = $state.raw(), stands = $state(0);
   // On a page the pill with the chat makes way for that, where the two would meet.
+  /** On a phone on its side the top of a page fills the screen, down to its Play. The bar would lie over that, so it comes once someone goes on down. */
+  const opening = $derived(screen.low && (scrollY.current ?? 0) < (innerHeight.current ?? 0) / 2);
   /** The foot of the page is there for what the page has there. */
-  const free = $derived(!full && !alone && !picks.on && !(making.on && !listing) && !(screen.narrow && hub.open)), goes = $derived(free ? along.is : undefined);
+  const free = $derived(!full && !alone && !picks.on && !(making.on && !listing) && !(screen.narrow && hub.open)), goes = $derived(free && !opening ? along.is : undefined);
   // What is said stands over the bar of a page, as over the controls of a film.
   const lifted = $derived(!playback.whole && !listening.whole && !goes && said && (screen.phone || side() === 'middle') ? stands : 0);
   /** The chat of the party you are in. */
@@ -377,6 +382,7 @@
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
+<Viewport />
 <Frame {content} stage={picking.there ? who : playback.there ? stage : listening.there ? ears : reading.there ? book : whole.is ? whole.is : dressed ? card : undefined} {bar} {blur} hub={beside} {pill} player={held} {sfx} {toast} />
 <!-- The debug view. Beside the frame, since the glass redraws for what changes in it, and loaded only by whoever turned it on. -->
 {#if yours.now('numbers')}{#await import('coastal/tools') then { FrameRate }}<FrameRate all />{/await}{/if}

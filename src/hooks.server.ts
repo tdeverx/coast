@@ -219,6 +219,9 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   return response;
 };
 
+/** An installed Coast on an iPhone goes on under the clock. Only the new interface keeps room for it, so Classic is told nothing and gets a bar above it. */
+const underClock = /\n[^\n]*apple-mobile-web-app-status-bar-style[^\n]*/, keepsRoom = /^\/\((?:next|door|away)\)/;
+
 export const handle: Handle = async ({ event, resolve }) => {
   if (building) return resolve(event);
   // The router asks this before every page. It reads nothing but the request.
@@ -243,7 +246,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     if (!self)
       void logDiagnostic('debug', 'request.start', fields);
     try {
-      const response = await applicationHandle({ event, resolve });
+      const response = await applicationHandle({ event, resolve: (at) => resolve(at, { transformPageChunk: ({ html }) => keepsRoom.test(at.route.id ?? '') ? html : html.replace(underClock, '') }) });
       response.headers.set('x-coast-correlation-id', id);
       response.headers.set('x-coast-request-id', requestId);
       response.headers.set('x-coast-diagnostic-level', diagnosticStore.level);

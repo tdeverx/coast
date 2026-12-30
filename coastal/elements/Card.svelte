@@ -14,6 +14,7 @@
   import { pointed } from '../materials/pointed';
   import { resized } from '../materials/resized';
   import Swap from '../materials/Swap.svelte';
+  import Themed from '../materials/Themed.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import { lasts, moves } from '../tokens/hands';
   import { SIDE } from '../tokens/screen';
@@ -236,7 +237,7 @@
     {#if href}<a class="open" data-hit data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" data-hit type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>
     {:else if presses}<button class="open" data-hit type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint bind:this={body} {@attach answer.watch} aria-label={says} aria-haspopup="menu" aria-expanded={opener.open} onclick={() => opener.toggle()}></button>{/if}
-    {#if near || at}
+    {#if near || at}<Themed pictured>
       <div class="top" class:quiets class:both={!!shown['top-left'] && !!shown['top-right']} {@attach quietly} {@attach fits('top', [shown['top-left'], shown['top-right']])}>
         <div class="corner" class:aside={round} bind:this={spots['top-left']} {@attach round && share('--aside', () => here && !!menu && !slim, 'carry', { little: true })} {@attach round && !!shown['top-left'] && reach}>{@render corner('top-left')}</div>
         {#if !round}<div class="corner aside" bind:this={spots['top-right']} {@attach share('--aside', () => here && !!menu && !slim, 'carry', { little: true })}>{@render corner('top-right')}</div>{/if}
@@ -245,15 +246,15 @@
         <div class="corner" bind:this={spots['bottom-left']}>{@render corner('bottom-left')}</div>
         {#if !round}<div class="corner" bind:this={spots['bottom-right']}>{@render corner('bottom-right')}</div>{/if}
       </div>
-    {/if}
+    </Themed>{/if}
     {#if nest && place === 'page' && size !== 'small'}<Plane><div class="nest" class:quiets inert={hushed} {@attach quietly} {@attach (node) => { node.style.setProperty('--room', spans && above && room !== undefined ? `${room}px` : '100%'); }}>{@render nest(spans && above)}</div></Plane>{/if}
     {#if large && leads && picked === undefined && (near || at)}<Plane><div class="leads" class:quiets inert={hushed} {@attach quietly}><Button material="clear" icon={leads.icon} label={leads.label} {href} {onclick} />{@render does?.()}{#if aloud}<div class="aloud">{@render aloud()}</div>{/if}</div></Plane>{/if}
-    {#if made}
+    {#if made}<Themed pictured>
       <div class="controls" inert={!here || hushed || slim} {@attach focus(() => here && !hushed && !slim, 'carry', { gone })} {@attach still}>
         {#if action && !does}<div class="middle" {@attach (node) => { node.style.setProperty('--room', large && room !== undefined ? `${room}px` : '100%'); }}><Button bare size="large" material="clear" icon={action.icon} label={action.label} onclick={action.onclick} /></div>{/if}
         {#if menu}<div class="more" class:lone={!shown['top-left']} bind:this={more}><Button bare size="small" material="clear" icon="more" label={`More for ${name}`} opens="menu" open={opener.open} onclick={() => opener.toggle()} /></div>{/if}
       </div>
-    {/if}
+    </Themed>{/if}
   </div>
 {/snippet}
 

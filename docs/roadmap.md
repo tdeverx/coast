@@ -1,16 +1,92 @@
-# App follow-up roadmap
+# Roadmap
 
-Reviewed 26 November 2026 against the current source and implementation reports. This lists remaining work only; implemented features are documented elsewhere, even when not yet published. Parked proposals are not implementation authorization. Fixture coverage does not replace real-provider, deployment or device acceptance.
+Reviewed 30 December 2026 against v0.12. This lists remaining work only, in one place: the order towards 1.0, then what comes after it. An entry is a direction, not a promise of a date or permission to build. Finished work is described in the [documentation](README.md); dated reports keep their own evidence.
 
-## Performance and stability — deferred audit coverage
+## The road to 1.0
 
-Books/comics delivery has a separate [reading investigation roadmap](audits/2026-10-19-reading-performance/investigation-roadmap.md): session input reuse, versioned manifests, ZIP/TAR ranges, solid RAR/7z costs and companion-side page delivery. These are research/benchmark candidates, not implementation authorization. Loading feedback and the default-on odd-face sanitization preference do not adopt those delivery designs.
+1.0 is the release in which the classic interface is gone. In this order:
 
-The prescribed-method implementation pass and later authorized Activity investigation closed on **19 October 2026**. See the [current handoff](audits/2026-10-17-app-performance/implementation-handoff.md) for applied repairs and exact limits. Resume future work with the [investigation checklist](audits/2026-10-17-app-performance/next-investigation-checklist.md) and [area roadmap](audits/2026-10-17-app-performance/follow-up-roadmap.md): unchecked areas/new observations first, failed methods afterward. Wider acceptance and explicit design deferrals remain; this does not authorize automatic continuation or a new architecture.
+1. **Statistics, calendar, widgets and a dashboard.**
+2. **Challenges, achievements, streaks, recaps and collecting.** Wanted, but it does not block removing the classic interface.
+3. **Seasons and holidays.**
+4. **Accessibility.** Reduced motion as a plain fade, no glass with the same styling, high contrast, readable colours, keyboard, screen readers, larger text and more time.
+5. **Remove the classic interface.** The new one still imports about 15 modules from `src/lib/ui`, and home profiles still use a server route in `(classic)`; those move first. The browse sidebar and artwork reflections go with it.
 
-## Performance follow-up — remaining acceptance, 23 October 2026
+Before the new interface becomes the default:
 
-The [current report](audits/2026-10-22-performance-followup/completion/independent/README.md) records implemented repairs, real-data comparisons, the three-account thirty-minute observation, rejected candidates and cleanup. Local acceptance is complete with explicit blockers; full deployment/device acceptance remains open. The identifiers below are shared with the [blocker register](audits/2026-10-22-performance-followup/completion/independent/blockers.json). Resume only the selected item when its input/decision is available; preserve the existing source/runtime/evidence epochs and rerun its relevant regression guard.
+- **The plain theme as the default** until everything is stable, then the new interface for everyone. Today a stored `false` for `newInterface` can mean either "went back on purpose" or "was only granted it"; that has to be told apart first.
+
+Planned for 1.0 beta 2:
+
+- **Glass returns as the default** once it holds up against the plain theme. Known: Safari pauses as a scroll starts, Discover is rough in Firefox, and Zen is unmeasured since its last fix. Keep the measurement as a check for every version. See [performance](performance.md).
+
+### Versions
+
+Alpha means features are still going in. Beta starts once they are all in and the new interface is the default. This is a plan and can move. Work on the same part of Coast lands together; none of the smaller entries is approved to build yet.
+
+| Version | Main work | Comes along |
+|---|---|---|
+| 0.12, alpha | One long pass over speed, the kit and the way through Coast; light and dark themes; phones, an installable app and notifications; automations, requests and Backstage | |
+| 0.13, alpha | Statistics and calendar | Seeing and cancelling your own plans; reactions along the timeline; watching without tracking; episodes as cards; missing episodes and specials; content warnings |
+| 0.14, alpha | Widgets and a dashboard | The sidebar, profiles, favourites in your own order, privacy for each profile row, profile pictures |
+| 0.15, alpha | Challenges, achievements and recaps; may move to after 1.0 without holding it up | |
+| 0.16, alpha | Seasons and holidays | Recent searches and saved filters; Library and Collection together, and why a title is in your Collection; undo and unsaved edits; list descriptions; book clean-up; games in full; a personal title and artwork |
+| 0.17, alpha ends | Version numbers, a stable image, exports; then the new interface becomes the default | A clearer first visit; Caps Lock feedback; old settings links |
+| 1.0 beta 1 | No new features from here. Accessibility, and tests on real browsers, devices and services | Hardware encoding, larger parties, load with many people |
+| 1.0 beta 2 | Glass returns as the default | |
+| Further betas | Only if needed, for what people run into | Updating on a copy, a fresh installation by someone else, the guide |
+| 1.0 release candidate | The classic interface is removed | |
+| 1.0 | The same build, once nothing serious turns up | |
+
+## After 1.0
+
+6. **Coastal as a separate UI kit.**
+
+Beside that, without an order:
+
+- A Discord connection, and other Jellyfin and Seerr apps connecting through Coast.
+- What changed since your last visit, once versions are steady.
+- Parties: voice, sharing transcodes between people, playing together with VRChat.
+- Reading: exact editions, author pages and release dates, MOBI and AZW, music while reading, audiobooks beside their words, comics panel by panel.
+- At home: a local route.
+
+High priority, not started and without a version yet: a screen after finishing a movie or a show, and a personal channel that replays finished titles like television.
+
+Also left without a version: keyboard shortcuts and picture-in-picture for the player, scrubber pictures from what is loaded, saying who a party waits for, and faster jumps in a party.
+
+## Suggested for 1.0, not decided
+
+The table above says where each part goes. Whether each gap is built is still open.
+
+- **Close the last gaps to the classic interface.** Each of these is built or deliberately dropped: a statistics page for people and administrators; seeing and cancelling your own plans; ordering favourites; a personal title and artwork; playtime, full cast and other versions of a game; list descriptions, copying a profile link, adding a season by hand, removing many history entries, and filters on friends' activity and notifications.
+- **Tried for real.** Safari, Firefox and physical phones; Trakt, Steam and Seerr with intentional accounts; signing up by invitation; music from a real server; VRChat players; an iPhone joining a running party. Jumps in a party still take 15 to 20 seconds. Nothing may be cut off on a narrow phone.
+- **A proper release.** Versions tagged on GitHub, a stable image beside `preview`, release notes, updates that keep people's data and are tried on a copy, a fresh installation by someone else, an export of a person's own history, ratings and lists, and a guide that describes the new interface.
+- Movies and shows, friends, parties and requests carry 1.0. Music, games, books and comics stay marked as experiments and do not hold it up.
+
+## Details for the smaller entries
+
+- Content warnings from Does the Dog Die, with credit, an installation's own key and copies kept for at most 30 days.
+- Episodes as cards to swipe between.
+- Missing episodes: tell unaired, no source and no TMDB match apart, and keep the exact next episode. Progress and rewatches of their own for specials.
+- Books: wrong covers, missing series and ISBNs, chapter files of one audiobook, exact editions. MOBI and AZW need their own review.
+- Full cast and crew for games, once a dependable source exists. No matching by name only. See the [research](audits/2026-12-11-game-credits-research.md).
+- Managed profiles cannot report problems yet.
+- Recent searches, saved filters and lists made together. Undo in more places, and protection for unsaved edits.
+- A watch-without-tracking mode. Requests stay by season: nothing found says that Seerr takes single episodes.
+- A clearer first visit: connected libraries against a personal Collection, and an empty Collection that says what to do.
+- Privacy controls on each profile row, and what the marks on a friend's picture mean. Both need design approval.
+- An administrator export, separate from backups: chosen data only, signed in again, recorded, expiring, and never keys, passwords or tokens.
+- More providers (Plex, Emby, Simkl) are a long-term goal.
+
+## Parked
+
+Clubs, group feeds and polls, comic levels from collection to issue ([investigation](audits/2026-10-17-comic-collection-providers.md)), comparing profiles, synchronising a browser with VRChat, and following, user discovery and cross-instance friendships. Direct messages, mentions, mute and block were never decided. Watching what plays in other Jellyfin apps was only kept as a discussion. Lists made together and more providers wait for a decision. Nobody picks these up without being asked.
+
+<a id="performance-follow-up--remaining-acceptance-23-october-2026"></a>
+
+## Acceptance and measurements still open
+
+The identifiers are shared with the [blocker register](audits/2026-10-22-performance-followup/completion/independent/blockers.json). Take up an item only when its input is available, and rerun its regression guard.
 
 | ID | Remaining work | Required input and acceptance |
 |---|---|---|
@@ -21,147 +97,8 @@ The [current report](audits/2026-10-22-performance-followup/completion/independe
 | BLOCK-FORMAT | Additional reading formats and linked documents | Actual CB7/CBT/solid archives and provider-linked EPUB/PDF; verify identity/access, decompression peaks and party locations. |
 | BOUND-CAPACITY | Deployment capacity and cold/tail measurements | Define target hardware, workload/concurrency and duration; collect attributable startup, tail latency and decoder/GPU evidence. Finite local results already recorded. |
 
-The user selected and the local implementation now verifies [100-job bulk recovery and preview/retention policy](audits/2026-10-23-bulk-recovery-input-retention.md), resolving BLOCK-BULK and BLOCK-POLICY. Existing durable history is preserved. Six independent acceptance boundaries remain above.
-
-Playback Stop semantics are selected and implemented: close immediately, wait for the previous save before starting a successor, and offer Retry after failure. The older PR-02 undecided wording is superseded. Task-history and membership SQL candidates were rejected on measured results; retain the current production query/index pairs unless a new matched comparison wins. This roadmap entry does not authorize provider side effects, retention deletion, a new architecture or automatic recurring audit work.
-
-## Highest priority — recovery, reliable backups and data ownership
-
-- Complete rollout acceptance for the [shared Bun SQL retention repair](audits/2026-10-21-live-freeze/research-followup.md). The user selected 1.4.4 and [source adoption](audits/2026-10-21-live-freeze/runtime-adoption.md) pins the official canary image across Docker/CI. Complete remaining CPU-architecture, actual mixed-workload and deployment checks before rollout; source adoption alone does not update live. Research verifies memory/cache/type/lease behavior; it does not certify elimination of the original VM freeze. Avoid enabling connection lifetime expiry on Bun 1.4.3: real reservation/transaction tests fail.
-- Roll out and enable [Coast's built-in scheduled backups](deployment.md#recovery-verification) on the bundled PostgreSQL deployment. Verify the first scheduled capture and rehearse restoring it into an isolated container. The live installation keeps snapshots under its Coast data folder. Track storage capacity, stale backups, and recovery-point and recovery-time targets separately.
-- Add an administrator export for explicitly selected installation/user data with reauthentication, authorization, an audit trail, bounded asynchronous generation, private storage, expiration and cancellation. Separate portable data export from disaster-recovery backups; exclude credential keys, passwords, session/API/provider tokens and raw diagnostics from ordinary exports. Define whether any cross-user personal data is included and require an explicit administrator choice.
-- Add user self-service exports of their own Collection, lists, ratings, history, progress and account/profile data in documented, versioned portable formats. Scope every query and download to the authenticated user's permitted data; exclude other users' private activity, provider credentials and installation secrets. Test ownership boundaries, revocation, bounded memory/disk usage and expiring downloads. Export enables users to manage their data; deletion/import are separately designed operations.
-
-## Acceptance and reliability
-
-- Strengthen the missing-episode pipeline. Distinguish unaired episodes, released episodes with no stream, and Jellyfin items waiting for a TMDB match. In Progress, preserve the exact next episode and make it clear when availability hides that continuation. Verify that correcting Jellyfin metadata or adding a source restores the right episode without resetting watch history or skipping a gap.
-- Improve dedicated tracking for specials. Give Season 0 its own progress and rewatch behaviour, keep special episode history visible, and decide how users can choose where specials belong in a viewing order.
-
-- After the menu rollout, investigate shared material repaint artifacts using a temporary Clear material built and tested one layer at a time. Hovering adjacent Customiser checkboxes or bottom segments can leave sharp rectangular backdrop patches. SVG bypass, border-blend and isolation comparisons did not resolve it; a separate backdrop-plane experiment also failed once glass was restored. All material experiments were reverted at the user's request. Preserve existing materials until the cause and a working fix are verified.
-
-- Real-account provider/social acceptance: Jellyfin video, audio and reading access; Trakt linking, history and live activity; Steam ownership/achievements; Seerr requests, cancellations and partial-season updates. Exercise reconnects/account switching, genuine sync conflicts, privacy and taste results with intentional accounts.
-- Validate shared-library onboarding, companion updates and queue recovery under real multi-account load. Measure import throughput, memory and interactive latency; synthetic cache/staging tests do not establish production speed. See [provider job verification limits](audits/2026-10-07-provider-jobs.md).
-- Validate playback on physical desktop/mobile devices and multiple party clients, including codecs, autoplay, source transitions, drift, reconnects and HLS outages. Extend representative accessibility checks to real assistive technology.
-- Extend the unified context-menu fixture checks to Safari/Firefox and physical touch/assistive devices, real-provider permissions and long-running retained-heap measurements. The [implementation record](audits/2026-10-15-context-menus.md#implementation-follow-up--16-october-2026) separates verified local behavior from those remaining acceptance limits.
-- Exercise bundled-volume backup/restore on the intended deployment. Disposable logical database/key recovery does not certify an installation restore.
-- Continue measured production performance work: investigate remaining CPU/RAM spikes and long-running heap behavior, browser rendering and decoding, cold-cache/network behavior and background contention. Use the existing benchmark history and [performance methods](performance.md); the local benchmark does not cover these workloads.
-- Revisit reviewed transitive dependency advisories when compatible parent upgrades are available; confirm current lockfile paths and reachability before changing dependencies.
-
-### Picture-in-picture detection — discovery
-
-Discovery only: verify reliable PiP enter/leave signals for browser-native Zen/Firefox PiP and standard web PiP in other supported browsers, recording browser/version and native versus API behavior. Show Coast-owned affordances only when an explicit reliable signal exists; keep the native notice and window browser-owned, with no focus/blur heuristics. Use [Mozilla issue 2065118](https://bugzilla.mozilla.org/show_bug.cgi?id=2065118) and [MDN’s exitPictureInPicture reference](https://developer.mozilla.org/en-US/docs/Web/API/Document/exitPictureInPicture) as investigation leads. Record unsupported or missing signals before choosing a design. This entry selects future discovery, with no implementation or new test added.
-
-## Feature permission acceptance
-
-- Verify per-account grants and preferences on the intended deployment, including direct routes, in-flight provider jobs, active sessions and public/share access. Exercise Personalise with the granted, disabled and revoked states. See [Experimental features](experimental-features.md) for the implemented controls.
-
-## Account and invitation follow-ups
-
-- Recipient-bound invites (#17) with email ownership verification before the code can be claimed, plus delivery through a configured mail service.
-- Shared Jellyfin and Coast password change and recovery for managed accounts.
-- Optional Jellyfin-backed Coast sign-in with explicit session and outage behavior.
-
-## Product and metadata follow-ups
-
-- Comprehensive game cast and crew — partial principal-cast enrichment is implemented in the current gaming work using exact IGDB → Wikidata → IMDb IDs and IMDb → TMDB person IDs. Full cast, crew and role/language provenance remain parked pending a dependable source. No name-only matching. See the [20-game evidence and limitations](audits/2026-12-11-game-credits-research.md).
-
-- Seasonal scheduling. Define the dates, regions and precedence for automatically applying the themes a profile enables in Appearance → Seasonal effects. Profiles can already save a custom mix there.
-- New-user Library experience: explain connected libraries versus personal Collection, guide users during initial imports, and make an empty Collection useful without hiding the server catalogue.
-- Dynamic For You: refine exact-next-item prioritisation and evaluate relevance, diversity and repetition with real user data. Extend the existing lazy rows and cached provider/taste ranking rather than rebuilding the feed.
-- Media detail panels: preserve loaded rows and horizontal/vertical scroll when navigating back. The panel presentation is now standard signed-in navigation, with no experimental or personal toggle.
-- Adaptive detail hero alignment: currently left-aligned. Retain the existing center-to-left capability, but revisit the transition's layout and scroll behavior before enabling it again.
-- Books/comics: expand real-provider acceptance beyond the verified comic search, verify deployment reader files, and expand author entities and verified book-series navigation (comic volumes now have exact provider groups), provider recommendation sources, trustworthy exact book release dates and operator contact identification for Open Library. Resolve remaining edition/collected-volume/issue identity conflicts with verified evidence, not title matching.
-- Comic collection hierarchy — parked: support verified collection → collected volume → original issue navigation, using Harley Quinn: The Animated Series as the acceptance example. GCD's beta v2 reprint/story relationships supply the tested hierarchy, but production API availability and a dependable Comic Vine/Open Library ↔ GCD identity bridge remain unresolved. Do not adopt publication-title matching as the default or infer a parent from similar names. Investigate maintained explicit identifier crosswalks and their actual coverage before choosing an integration; Metron is excluded from the current proposal. Preserve separate issue, collected-publication and edition identities, overlapping memberships and specials. See the [provider investigation](audits/2026-10-17-comic-collection-providers.md). Further integration work is parked at the user's request on 17 October 2026.
-- Reading formats: investigate remaining Jellyfin formats (MOBI/AZW/AZW3) and audiobooks with their own capability/dependency review; no formats beyond Jellyfin’s supported list are selected. CBR/CB7/CBT and their archive aliases now use the shared reader. Cross-server and local/server file equivalence needs verified content identity; see [reading boundaries](reading.md).
-- Reader/playback convergence: replace the reader's separate controls with the shared media controller and consistent Show UI behavior. Investigate a full-screen reading surface, background music while reading, a Reading/Music controller switch and explicit foreground ownership for party synchronization. Layering and concurrent sessions need design approval before implementation; keep this separate from the approved media-detail parity work.
-- External provider connector grants and protocol negotiation for the public API.
-- Profile comparison / versus view: parked after the rejected design exploration. Revisit identities, blended backgrounds and per-medium charts only when selected again, with privacy and design approval.
-
-## Small–medium quality-of-life audit — parked
-
-Source audit recorded 5 October 2026. These are proposals, not implementation authorization. Value is rated from 1–5 (5 = broad everyday benefit; 3 = useful occasionally). Size is S (small) or M (medium); size and regression risk are estimates to confirm during implementation. Reuse the existing approved buttons, menus, dialogs and row controls.
-
-| Improvement | Value | Size | Risk |
-|---|:---:|:---:|:---:|
-| Show the last error for a pending retry alongside its waiting/Developer-mode pause reason in task details; failed-task and last-run error displays already exist. | 5 | S | Low |
-| Clear one Library filter without resetting other selections; clearing genre currently drops other filter state. | 4 | S | Low |
-| Prevent duplicate list creation by disabling submission while saving and guarding repeated clicks. | 4 | S | Low |
-| Protect unsaved profile and metadata dialog edits, matching the protection already present in Settings. | 5 | S | Low |
-| Extend Undo to reversible music/game relationship changes, Collection changes and list removal. | 5 | M | Medium |
-| Add a search keyboard shortcut using `/`, ignoring typing inside inputs. | 4 | S | Low |
-| Offer recent searches, with individual removal and Clear history. | 4 | S | Low |
-| Add password visibility and Caps Lock feedback to login, registration and credential forms. | 4 | S | Low |
-| Add explicit Copy buttons for invite links, share links and API tokens instead of relying on input selection. | 4 | S | Low |
-| Add Library sorting by title, release date, recently added, personal rating and recent activity. | 5 | M | Low |
-| Add saved filter presets for frequently used combinations. | 3 | M | Low |
-| Fetch search results beyond the current caps in bounded batches. | 4 | M | Medium |
-| Add search across the entire friends roster and optional online/active-first sorting. | 4 | M | Low |
-| Explain Collection membership in a menu detail: playback, import, list or explicit addition. | 4 | S | Low |
-| Expose existing list rename/description commands through the approved list UI. | 4 | S | Low |
-| Add drag rearrangement for ordered lists alongside the existing keyboard-accessible move actions. | 3 | M | Medium |
-| Add bulk Library/list relationship actions to save, favourite, collect or remove selected items. | 5 | M | Medium |
-| Add personal playback queue reorder, remove, clear and Play next using the party queue's existing patterns. | 4 | M | Medium |
-| Extend playback shortcuts to seek, mute and fullscreen, respecting party permissions and editable fields. | 5 | S | Medium |
-| Remember playback volume per device instead of starting at full volume after remounting. | 4 | S | Low |
-| Show the projected finishing time through the existing timeline information. | 3 | S | Low |
-| Add optional next-episode autoplay with cancellation, respecting party ownership, availability and progress. | 5 | M | Medium |
-| Add a sleep timer for a duration, track or episode, with explicit personal behaviour in parties. | 3 | M | Medium |
-| Extend subtitle preferences with size, timing offset and remembered manual choices. | 4 | M | Medium |
-| Expose picture-in-picture when supported, maintaining playback through normal navigation. | 3 | M | Medium |
-| Add Why this recommendation? using existing taste reasons and confidence in a menu/detail view. | 4 | S | Low |
-| Add Not interested and Already seen feedback to influence personal recommendations; friend recommendations already have Dismiss. | 5 | M | Medium |
-| Give notifications problem-specific actions: retry transient failures, reconnect accounts or review conflicts directly. | 5 | M | Medium |
-| Allow planned items to be rescheduled without cancelling and recreating them. | 4 | M | Low |
-
-### First quality-of-life batch — parked
-
-Parked at the user's request on 14 October 2026. These six proposals have been scoped but are not selected for implementation. Preserve the approved interface and reuse existing controls, mutation helpers, feedback and confirmation methods; no redesign or new dependencies is planned.
-
-1. Job errors: show the last failure for pending retries alongside the waiting or Developer-mode pause reason in existing task details.
-2. Library filters: clearing a genre removes only that filter, preserves other selections and resets pagination.
-3. List creation: guard repeated submissions and disable the existing Create button while saving.
-4. Unsaved edits: protect profile and metadata dialog edits when closing or navigating away, following Settings' confirmation pattern.
-5. Undo: reuse the existing Undo notification for reversible music/game relationships, Collection changes and list removal; restore the list position where applicable.
-6. Copy buttons: add explicit Copy actions beside invitation links, playback share links and newly generated API tokens, with existing success/error feedback.
-
-Suggested later batch: Library sorting, playback shortcuts and recommendation explanations. The audit's ratings remain estimates; the list-edit row is scoped to its missing UI because server commands already exist.
-
-## Social and shared experiences
-
-- Owner-only profile-row privacy controls and richer friend-avatar meanings require explicit design approval.
-- Daily/monthly/yearly recaps; collaborative lists, shared planning/polls, groups and clubs. Challenges, achievements and streaks need a separate product/design pass. See [social roadmap](social.md#roadmap).
-- Movie-night recommendation responses, group recommendations and planning/calendar refinement behind its existing switch.
-- Wider invitation/onboarding design approval and real-server provisioning acceptance; retain the existing signup and permission-controlled single-use playback links.
-- In-session chat/reaction overlays and guest/public party sessions. Ordinary direct messaging, comments/reviews, spoiler protection and mute/block remain undecided, not selected features.
-
-### Unified playback sharing — remaining acceptance
-
-Reusable expiring grants, browser/media resolution, cookie-free HLS resources, per-viewer provider sessions, administrator-controlled personal/shared bitrate limits, durable bitrate handoff and shared-link attribution in Active streams are implemented. See [reusable playback links](synced-experiences.md#reusable-playback-links) for scope, bounds and verification.
-
-- Verify the single copied URL and explicit `?play=1` media selection in actual VRChat/AVPro/Quest over the intended HTTPS proxy, including HEAD probing, seeking, expiry and revocation.
-- Exercise active quality changes under real contention and simultaneous seeks; retain duration, audio/video continuity and independent player control. Browser feasibility is evidence for the approach, not native-client certification.
-- Verify music-track HLS and bitrate changes on actual target players, including pause/resume and long buffers.
-- Measure address/user-agent lease merging/splitting with real worlds; retain estimated labels and avoid claiming unique people or VRChat usernames.
-- Evaluate budget margins and configurable quality/concurrency bounds from measured deployments. Negotiated bitrate targets are not exact instantaneous byte limits. Browser ↔ game synchronization remains out of v1.
-
-### Browser ↔ VRChat playback sync — investigation needed, parked
-
-Investigate optional two-way synchronization separately from sharing the media URL. VRChat must retain working play/pause/seek controls; browser-only control or inferring player state from buffered segment requests is insufficient. Establish a feasible world/client integration, separate viewing/control permissions, timeline authority and handoff, command ordering, drift correction, feedback-loop prevention and reconnect behavior. Account for external request limits and validate real clients before choosing an approach. This is not part of v1 and does not authorize implementation.
-
-## Profiles and playback without personal tracking
-
-- **Home profiles** is an opt-in account experiment. It includes the profile picker, managed profiles with verified Jellyfin video library grants, parental controls, account images and optional PINs. Each profile manages itself from the shared panel. A managed profile keeps its own progress in Coast and can claim an independent Coast account with its existing identity and activity.
-- Existing Coast members can sign in to join a home and choose whether to set a PIN for opening their linked profile there. Without one, anyone using the home can open it. They keep their own library access, history, progress, recommendations and provider connections. Either account can revoke the link.
-- Managed profiles use the invite provisioning pipeline to create their own Jellyfin user and play through that user’s connection. Owners and administrators share the scoped household editor. Coast checks library membership, access hours, tags and owner capabilities before serving content.
-- Link the provisioned Jellyfin identity to Seerr with owner-scoped request permissions and quotas.
-- Let an owner hand over a home to a linked Coast member. The previous owner stays as a linked profile. Managed profiles cannot own a home.
-- Let an owner promote a managed profile to a Coast account that stays in the home.
-- Extend managed library grants to music and reading when Coast has provider evidence for per-library membership in those media.
-- Add a watch-without-tracking mode that omits personal progress, watched history and recommendation activity and exports. Temporary playback sessions remain necessary to serve and control playback.
-
-General monitoring of other Jellyfin clients remains a separate discussion. Other clients can use the guest account with normal reporting, but a configured guest account does not restore accurate playback visibility when a client disables reports. Server-side HTTP/FFmpeg monitoring can observe delivery activity, not reliably infer actual viewing, pause state or completion. No monitoring plugin implementation is selected by this roadmap entry.
-
-
-## Implementation records
-
-Completed work belongs in the [selected audit report](audits/2026-10-03-selected-follow-ups.md), [performance implementation](audits/2026-10-03-performance-implementation.md), [provider jobs report](audits/2026-10-07-provider-jobs.md), [reading guide](reading.md) and [public API guide](public-api.md). Current switches and availability are documented in [experimental features](experimental-features.md). Historical reports retain their dated evidence and limits; they are not an active backlog.
+- Shared playback links: real VRChat, AVPro and Quest players over HTTPS, quality changes under contention, and music on target players. See [reusable playback links](synced-experiences.md#reusable-playback-links).
+- A second copy of backups on another drive is supported and needs setting up per installation. See [recovery](deployment.md#recovery-verification).
+- Dependency advisories, when compatible parent upgrades exist.
+- Picture-in-picture signals in browsers: record what is reliable before choosing a design ([Mozilla issue 2065118](https://bugzilla.mozilla.org/show_bug.cgi?id=2065118)).
+- Reading delivery and performance research keep their own lists: [reading](audits/2026-10-19-reading-performance/investigation-roadmap.md), [performance checklist](audits/2026-10-17-app-performance/next-investigation-checklist.md).

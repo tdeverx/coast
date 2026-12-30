@@ -5,6 +5,7 @@ import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { answer, round } from '../src/lib/server/automations/engine.server';
 import { automation, fresh, makeAutomation, saveAutomation } from '../src/lib/server/automations/store.server';
 import { made as step } from '../src/lib/automations/steps';
+import { ready } from '../src/lib/automations/ready';
 import type { SessionUser } from '../src/lib/server/auth';
 
 const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip;
@@ -141,4 +142,24 @@ run('it isn’t asked again once somebody watched it, or it is gone', async () =
   };
   expect(await later(() => sql`insert into tracking_state(user_id, media_id, position_seconds, last_watched_at) values(${bob}, ${film}, 300, now() + interval '2 days')`)).toEqual(['done', 'Somebody watched it']);
   expect(await later(() => sql`update media_requests set state = 'cancelled' where user_id = ${ann.id}`)).toEqual(['done', 'It isn’t there any more']);
+});
+
+run('admins hear which unwatched titles can go, and Coast removes nothing', async () => {
+  const unwatched = ready().find(({ id }) => id === 'unwatched')!;
+  expect(JSON.stringify(unwatched.steps)).not.toContain('"block":"remove"');
+  const [{ id: request }] = await sql`insert into media_requests(user_id, media_id, instance_id, state, ready_at) values(${ann.id}, ${film}, ${seerr}, 'available', now() - interval '40 days') returning id`;
+  const start = Date.now(), at = (days: number) => new Date(start + days * day), told = async (run: string) => (await sql<{ title: string; body: string }[]>`select title, body from notifications where user_id = ${owner.id} and source_key like ${`automation:${run}:%`}`).map(({ title, body }) => ({ title, body }));
+  const body = `${ann.username} hasn’t watched Kept fixture`;
+  const goes = await own('goes', unwatched.steps), quiet = await own('silent', unwatched.steps);
+  await round(sql, at(0));
+  const [one] = await runsOf(goes), [other] = await runsOf(quiet);
+  expect(await told(one.id!)).toEqual([]);
+  await answer(ann, one.id!, 'let-it-go', at(1));
+  expect((await runsOf(goes))[0].state).toBe('done');
+  expect(await told(one.id!)).toEqual([{ title: 'This one can go', body }]);
+  await round(sql, at(15)); await round(sql, at(20));
+  expect((await runsOf(quiet))[0].state).toBe('done');
+  expect(await told(other.id!)).toEqual([{ title: 'Nobody said to keep this one', body }]);
+  expect((await sql`select state from media_requests where id = ${request}`)[0].state).toBe('available');
+  await sql`delete from media_requests where id = ${request}`;
 });

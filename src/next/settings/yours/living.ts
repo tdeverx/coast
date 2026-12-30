@@ -64,16 +64,18 @@ export type Lock = { locked: true; pin: string } | { locked: false };
 export const fresh = (name: string, pin: string) => ({ name: name.trim(), locked: !!pin, ...(pin && { pin }), libraries: [], maximumRating: 'none', hideUnrated: false, access: initialManagedAccess() });
 
 type Use = (typeof homeProfileFeatures)[number];
-const uses: Record<Use | HomePart, string> = { screen: 'Movies and shows', playback: 'Playing', cardLayouts: 'How cards are laid out', requests: 'Requests', later: 'Later and likes', ratings: 'Ratings', lists: 'Lists', trailers: 'Trailers', taste: 'Taste', friends: 'Friends at home', discover: 'Discover' };
+const uses: Record<Use | HomePart, string> = { screen: 'Movies and shows', playback: 'Playing', cardLayouts: 'How cards are laid out', requests: 'Requests', later: 'Later and likes', ratings: 'Ratings', lists: 'Lists', trailers: 'Trailers', taste: 'Taste', friends: 'Friends at home', discover: 'Discover', music: 'Music', reading: 'Reading' };
+/** The switch says it itself: an age is about movies and shows. */
+const beyondAge: Partial<Record<Use | HomePart, string>> = { music: 'The age limit doesn’t hold songs back', reading: 'The age limit doesn’t hold books or comics back' };
 /** Those of the new interface are nothing in a home that is on the classic one. */
 const partsIn = (scope: HomeAccessScope | null) => (scope?.features.newInterface === false ? [] : homeParts);
-const without = (key: Use | HomePart, scope: HomeAccessScope | null) => (key === 'friends' ? scope?.features.social : key === 'taste' ? scope?.features.personalisation : (scope?.features as Record<string, boolean> | undefined)?.[key]) === false;
+const without = (key: Use | HomePart, scope: HomeAccessScope | null) => key === 'reading' ? scope?.features.book === false && scope.features.comic === false : (key === 'friends' ? scope?.features.social : key === 'taste' ? scope?.features.personalisation : (scope?.features as Record<string, boolean> | undefined)?.[key]) === false;
 /** What they may use. Coast keeps apart what they may and what is on: here it is one thing. */
 export const usesOf = ({ permissions, preferences, parts }: Pick<ManagedProfileAccess, 'permissions' | 'preferences' | 'parts'>, scope: HomeAccessScope | null): string[] => [
   ...homeProfileFeatures.filter((key) => { const may = permissions[key] ?? (key === 'screen' || key === 'playback'); return may && (preferences[key] ?? may) && !without(key, scope); }),
   ...partsIn(scope).filter((part) => homePartsOf(parts)[part] && !without(part, scope))];
 /** `whose`: who looks after the home, when that is not you. */
-export const useOptions = (scope: HomeAccessScope | null, whose?: string) => [...homeProfileFeatures, ...partsIn(scope)].map((value) => { const not = without(value, scope); return { value, label: uses[value], disabled: not, line: not ? (whose ? `${whose} can’t use this` : 'You can’t use this yourself') : undefined }; });
+export const useOptions = (scope: HomeAccessScope | null, whose?: string) => [...homeProfileFeatures, ...partsIn(scope)].map((value) => { const not = without(value, scope); return { value, label: uses[value], disabled: not, line: not ? (whose ? `${whose} can’t use this` : 'You can’t use this yourself') : beyondAge[value] }; });
 /** Only what is another now is said anything about. */
 export const using = (to: string[], scope: HomeAccessScope | null): Change => inAccess((access) => {
   const now = new Set(usesOf(access, scope)), next = new Set(to);

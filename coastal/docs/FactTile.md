@@ -20,6 +20,6 @@ For one short thing that is always true of something. [About](About.md) draws on
 <FactTile icon="film" label="Studio" value="Low Tide" href={studio} />
 ```
 
-- A short value is as large as a title. One with a long word in it is as large as a name, so it stays in the square.
+- A short value is as large as a title. One with a long word in it is as large as a name, so it stays in the square. That also goes for a word that is too long for a smaller square, as on a phone, so a word is never split over two lines.
 - One that is longer than a square has room for, or is a `control`, takes the room of two in an `About`.
 - For a list of facts to read one after the other, use [Cells](Cells.md).
