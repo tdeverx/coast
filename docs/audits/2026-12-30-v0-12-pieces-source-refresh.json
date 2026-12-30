@@ -27,7 +27,8 @@
     "One roadmap: the order and versions up to 1.0 as they stand, in the README and the documentation.",
     "Glass is drawn once a page has settled, and blurred pictures for it are made without waiting for the graphics card.",
     "An installed Coast on an iPhone keeps Classic's header out from under the clock.",
-    "Coast has two themes, Plain and Glass, each dark and light, and starts with Plain."
+    "Coast has two themes, Plain and Glass, each dark and light, and starts with Plain.",
+    "One speed step that didn't make anything faster is out again."
   ],
   "files": {
     "README.md": {
