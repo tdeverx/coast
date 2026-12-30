@@ -13,5 +13,12 @@ export const motions = {
   carry: { response: 0.5, bounce: 0.22, travel: 18, step: 30 },
 } as const;
 export type MotionName = keyof typeof motions;
+/**
+ * When a spring has arrived. The last third of its time it is too close for anyone to see, and until it says it is there, all glass is drawn again for every step.
+ * A share of a `way` may stand for the whole width of the screen, so it goes on the longest. by hand: less than half a step of a colour, and than what is written down of a px
+ */
+const rests = { way: undefined, look: { displacement: 0.002, speed: 0.05 }, px: { displacement: 0.01, speed: 0.2 } };
+/** What a spring moves: a share of a way of any length, a share of how something looks or of a few px, or the px themselves. */
+export type Moves = keyof typeof rests;
 /** One of them, as the spring takes it. */
-export const springOf = (name: MotionName) => ({ response: motions[name].response, dampingRatio: 1 - motions[name].bounce });
+export const springOf = (name: MotionName, moves: Moves = 'way') => ({ response: motions[name].response, dampingRatio: 1 - motions[name].bounce, rest: rests[moves] });

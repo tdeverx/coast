@@ -118,7 +118,7 @@ export function linkScroll(host: HTMLElement, link: Link, held: () => boolean = 
     const go = (left: number) => { el.scrollTo({ left, behavior: 'instant' }); link.moved([el]); };
     if (link.still || !el.isConnected) { go(to); leave(row); return; }
     if (!row.stop) springSet(spring, el.scrollLeft);
-    springTo(spring, to, springOf('push'));
+    springTo(spring, to, springOf('push', 'px'));
     let was = el.scrollLeft;
     row.stop ??= link.glide((dt) => {
       // Somebody else scrolled it meanwhile, like a finger. Theirs goes first, and the browser settles it.
