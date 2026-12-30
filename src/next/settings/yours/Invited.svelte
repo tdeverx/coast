@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Button, Cell, Cells, Dialog, Field } from 'coastal';
+  import Again from '../../Again.svelte';
   import { createOperation } from '#lib/ui/operation.svelte.js';
   import { asker } from '../../ask.svelte';
   import { told } from '../../notes/told';
@@ -24,7 +25,7 @@
     <Cell icon={one.status === 'claimed' ? 'userCheck' : 'mail'} label={nameOf(one)} value={cameTo(one)} busy={invites.taking === one.id} menu={one.status === 'active' ? menu : undefined} />
   {/each}
   {#if invites.next}<Cell icon="down" label="Show more" busy={invites.busy} onclick={() => void invites.read(invites.next!)} />{/if}
-  {#if invites.failed}<Cell icon="retry" label="Try again" busy={invites.busy} onclick={() => void invites.read()} />
+  {#if invites.failed}<Again busy={invites.busy} onretry={() => void invites.read()} />
   {:else if !invites.ready}<Cell icon="mail" label="Looking" busy />
   {:else if more}<Cell icon="plus" label="Invite someone" opens onclick={() => begin(false)} />
   {:else}<Cell icon="ticket" label={!mayAsk(invites.allowed) ? 'You asked an admin' : invites.allowed.grant ? 'Ask for more' : 'Ask for an invite'} opens={mayAsk(invites.allowed)} disabled={!mayAsk(invites.allowed)} onclick={() => begin(true)} />{/if}

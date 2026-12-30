@@ -47,7 +47,7 @@
   <Stack>
     <Cells title="Webhook">
       <Cell icon={!one.on ? 'pause' : one.wrong ? 'warning' : 'checkCircle'} tone={!one.on ? undefined : one.wrong ? 'warning' : 'success'} label={!one.on ? 'Paused' : one.wrong ? 'Needs a look' : 'On'} line={(one.on && one.wrong) || one.host} long />
-      <Cell icon="lowercase" label="Name"><Field length={100} value={one.name} ondone={(name) => rename(one, name)} /></Cell>
+      <Cell icon="uppercase" label="Name"><Field length={100} value={one.name} ondone={(name) => rename(one, name)} /></Cell>
       <Cell icon="send" label="Send a test" busy={busy === 'test'} disabled={!!busy} onclick={() => test(one)} />
       <Cell icon={one.on ? 'pause' : 'play'} label={one.on ? 'Pause' : 'Go on'} busy={busy === 'pause'} disabled={!!busy} onclick={() => pause(one)} />
       <Cell icon="trash" label="Remove" danger busy={busy === 'remove'} disabled={!!busy} onclick={() => remove(one)} />
@@ -64,7 +64,7 @@
   <Stack onsend={add}>
     <Cells title="Where it goes" disabled={busy === 'form'} message={wrong || undefined} state={wrong ? 'wrong' : undefined}>
       <Picker label="Kind" options={formats} bind:value={() => hook.format, (to) => { hook = turned(hook, to as Format); }} />
-      <Cell icon="lowercase" label="Name"><Field required length={100} bind:value={() => hook.name, (name) => set({ name })} /></Cell>
+      <Cell icon="uppercase" label="Name"><Field required length={100} bind:value={() => hook.name, (name) => set({ name })} /></Cell>
       {@render where()}
     </Cells>
     {@render hears((kind) => hook.kinds.includes(kind), (kind, on) => set({ kinds: on ? [...hook.kinds, kind] : hook.kinds.filter((other) => other !== kind) }))}

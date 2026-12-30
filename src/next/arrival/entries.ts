@@ -21,7 +21,7 @@ export const entries: Partial<Record<StepId, Entry[]>> = {
   you: [username, { key: 'nickname', label: 'Nickname', icon: 'smile', optional: true, autocomplete: 'nickname', length: 60 }],
   choose: fresh,
   titles: [{ key: 'tmdb', label: 'API key', icon: 'key', kind: 'password', autocomplete: 'off' }],
-  email: [{ key: 'host', label: 'Mail server', icon: 'server', autocomplete: 'off', placeholder: 'smtp.example.com' }, { key: 'from', label: 'Sends from', icon: 'mail', kind: 'email', autocomplete: 'off' },
+  email: [{ key: 'host', label: 'Mail server', icon: 'mail', autocomplete: 'off', placeholder: 'smtp.example.com' }, { key: 'from', label: 'Sends from', icon: 'mail', kind: 'email', autocomplete: 'off' },
     { key: 'hostname', label: 'Username', icon: 'atSign', optional: true, autocomplete: 'off' }, { key: 'hostpass', label: 'Password', icon: 'key', kind: 'password', optional: true, autocomplete: 'off' }],
 };
 /** A new server asks for all of it at once. */

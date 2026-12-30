@@ -1,9 +1,10 @@
 <!-- Coast's own search in the sidebar, for what everyone could watch, hear or read together. A press puts it on or takes it off, and it stays open for the next one. -->
 <script lang="ts">
-  import { Button, Card, Empty, Search, Tiles, type TileContent } from 'coastal';
+  import { Button, Card, Empty, Search, Tiles, lasts, type TileContent } from 'coastal';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import { heard, minutesOf } from '#lib/planning/parties.js';
   import { iconOf } from '../pictures';
+  import { typed } from '../typed';
   import { about, titleOf } from '../search/found';
   import { shownOf } from '../titles';
   import type { Draft } from './draft.svelte';
@@ -16,7 +17,7 @@
   $effect(() => {
     const asked = words, people = who, gone = new AbortController();
     if (!asked) { planning.found = undefined; return; }
-    const wait = setTimeout(() => void planning.look(people ? people.split(',') : [], asked, gone.signal), 200);
+    const wait = setTimeout(() => void planning.look(people ? people.split(',') : [], asked, gone.signal), typed);
     return () => { clearTimeout(wait); gone.abort(); };
   });
   /** The best answer is the large one, as in the search of the pages. */
@@ -30,8 +31,7 @@
   $effect(() => () => clearTimeout(clock));
   const pick = ({ title, label }: Found) => {
     draft.shows(title); said = has(title) ? `${label} is on` : `${label} is off`; query = ''; at = 0; input?.focus();
-    // by hand: long enough to read a title
-    clearTimeout(clock); clock = setTimeout(() => { said = undefined; }, 1600);
+    clearTimeout(clock); clock = setTimeout(() => { said = undefined; }, lasts.brief * 1000);
   };
   const keys = (event: KeyboardEvent) => {
     const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];

@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import { Button, Cell, Cells, Dialog, Empty, Stack, Swap } from 'coastal';
+  import Trouble from '../../Trouble.svelte';
   import { createOperation } from '#lib/ui/operation.svelte.js';
   import { Friends } from './friends.svelte';
   let { title, message, none, yes, busy, more, onsend, onclose }: {
@@ -30,7 +31,7 @@
   <Swap id={shows} what={shows}>
     {#snippet children(shows)}
       {#if shows === 'busy'}<Cells material="fill" label="Friends"><Cell icon="friends" label="Loading your friends" busy /></Cells>
-      {:else if shows === 'failed'}<Empty icon="friends" title="Your friends didn’t load" line={friends.failed}><Button icon="retry" label="Try again" onclick={() => void friends.next()} /></Empty>
+      {:else if shows === 'failed'}<Trouble dialog what="Your friends" line={friends.failed} onretry={() => void friends.next()} />
       {:else if shows === 'none'}<Empty icon="friends" title="No friends yet" line={none} />
       {:else}
         <Stack>

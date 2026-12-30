@@ -304,6 +304,8 @@
   .can, .turns { flex: none; }
   .aside, .note { flex: 1; min-width: 0; }
   .narrow .does { flex-direction: column; align-items: stretch; }
+  /* Closer together on a phone, so the first one keeps room for its word. */
+  .narrow .can { gap: var(--space-nest); }
   .narrow .aside { flex: none; }
   /* The blur goes on past the left of the picture by a section's space, and so does the picture, so there is something real to blur there. */
   .veil { position: absolute; inset: 0 0 0 calc(-1 * var(--space-section)); pointer-events: none; }

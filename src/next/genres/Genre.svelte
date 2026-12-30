@@ -3,6 +3,7 @@
   import { untrack } from 'svelte';
   import { page } from '$app/state';
   import { Button, Hero, Page } from 'coastal';
+  import Lost from '../Lost.svelte';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import { Known, fits } from '../card/known.svelte';
   import Grid from '../library/Grid.svelte';
@@ -22,7 +23,7 @@
 </script>
 
 {#snippet hero()}
-  {#if away}<Hero full titles={[{ id: 'genre-away', name: 'This didn’t load', story: 'Coast did not answer.', sky: 'fog' }]}>{#snippet actions()}<Button material="clear" icon="retry" label="Try again" onclick={() => void shelf.load()} />{/snippet}</Hero>
+  {#if away}<Lost stage="failed" onretry={() => void shelf.load()} />
   {:else}<Hero full titles={[{ id: 'genre-none', name, story: 'Nothing in your library is called that.', sky: 'clear' }]}>{#snippet actions()}<Button material="clear" icon="layers" label="All genres" onclick={() => void bar.find('in-genres')} />{/snippet}</Hero>{/if}
 {/snippet}
 

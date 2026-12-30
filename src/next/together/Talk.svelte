@@ -2,7 +2,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
-  import { Bubble, Button, Cell, Cells, Empty, Group, Lazy, Rating, Rows, Stack, Text, Waiting, Write } from 'coastal';
+  import { Bubble, Cell, Cells, Group, Lazy, Rating, Rows, Stack, Text, Waiting, Write } from 'coastal';
+  import Again from '../Again.svelte';
+  import Trouble from '../Trouble.svelte';
   import type { Word } from '#lib/social/words.js';
   import { asker } from '../ask.svelte';
   import { useHub } from '../hub/hub.svelte';
@@ -69,12 +71,11 @@
   }
 </script>
 
-{#snippet retry()}<Button icon="retry" label="Try again" onclick={talk.again} />{/snippet}
 {#snippet erase(word: Word)}
   {#if word.mine && word.body}<Cell icon="trash" label="Delete review text" danger onclick={() => remove(word)} />{/if}
 {/snippet}
 {#if talk.missing}
-  <Empty icon="eyeOff" title="This conversation isn’t available" />
+  <Trouble stage="gone" what="conversation" line="It was taken down, or is not shared with you." />
 {:else if talk.data}
   <Stack>
     <Rows label="What it is about" notes={[{ id: title.id, big: true, title: title.name, line: about, faces: theirs ? [face(theirs)] : undefined, art: title.wide, open }]} />
@@ -110,7 +111,7 @@
       {/if}
       {#if waiting}<Text quiet>{waitingFor(waiting)}</Text>{/if}
     {/if}
-    {#if talk.failed}{@render retry()}{/if}
+    {#if talk.failed}<Cells label="The rest"><Again what="The rest" onretry={talk.again} /></Cells>{/if}
     {#if talk.wrong}<Text quiet>{talk.wrong}</Text>{/if}
     {#if !theirs || theirs.canReply}
       <Write bind:this={field} {hint} first stays {reactions} onsend={send} editing={choice?.edit} oncancel={choice ? cancel : undefined}
@@ -119,7 +120,7 @@
     {/if}
   </Stack>
 {:else if talk.failed}
-  <Empty icon="retry" title="This conversation couldn’t be reached">{@render retry()}</Empty>
+  <Trouble what="This conversation" onretry={talk.again} />
 {:else}
   <Waiting as="note" />
 {/if}

@@ -2,6 +2,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Cell, Cells, Stack } from 'coastal';
+  import Again from '../Again.svelte';
   import { api } from '#lib/ui/client.js';
   import { earned, inDays, levelWord, quotaKinds, whyYours, type Level, type Quota } from './words';
   let { onopen, listed = false }: { /** Opens the page of one that waits, where there is one. */ onopen?: (id: string) => (() => void) | undefined; /** All they asked for stands over it, so nothing has to say that nothing waits. */ listed?: boolean } = $props();
@@ -24,6 +25,6 @@
     {#if quota && !quota.free && (quota.counts.movie || quota.counts.tv)}<Cells title="What you can ask for" message={earned(quota)}>
       {#each quotaKinds as { value: kind, label, icon } (kind)}<Cell {icon} {label} line={quota.counts[kind] ? inDays(quota.days[kind]) : undefined} value={quota.counts[kind] ? `${quota.left[kind]} of ${quota.counts[kind]} left` : 'No limit'} />{/each}
     </Cells>{/if}
-  {:else if failed}<Cells label="Your requests"><Cell icon="retry" label="Try again" line="Coast did not answer" onclick={() => void load()} /></Cells>
+  {:else if failed}<Cells label="Your requests"><Again onretry={() => void load()} /></Cells>
   {:else}<Cells label="Your requests"><Cell icon="ticket" label="Looking" busy /></Cells>{/if}
 </Stack>

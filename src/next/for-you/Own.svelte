@@ -7,6 +7,7 @@
   import { page } from '$app/state';
   import { canOf } from '../card/menu/can';
   import { Button, Card, Cutout, Deck, Empty, Guide, Heads, Hero, Rank, Rating, Section, Stack, Stub, Swap, Text, Waiting, World } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import { makerHref } from '#lib/media/makers.js';
   import { labelPath } from '#lib/topics.js';
   import { getProviderGenre } from '#lib/recommendations/row-catalog.js';
@@ -107,7 +108,7 @@
 
 {#snippet waiting()}<Waiting shape={makes(own) ? 'wall' : own.row === 'tonight' ? 'wide' : aboutOf(own).includes('album') ? 'square' : 'poster'} caption />{/snippet}
 {#snippet nothing()}
-  {#if filled === 'failed'}<Empty caption sky="fog" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={onretry} /></Empty>
+  {#if filled === 'failed'}<Trouble caption {onretry} />
   {:else}<Empty caption sky="clear" title={own.row === 'in-time' ? 'Nothing is over by then' : 'Nothing with this many stars'} />{/if}
 {/snippet}
 {#snippet one(it: One)}<Title title={it.title} caption still={own.row === 'miss' || line.large} large={line.large} why={explains.has(own.row)} {known} onpoint={point(it)} />{/snippet}

@@ -1,6 +1,7 @@
 <!-- How much of a title someone wants: each choice opens the page that asks for it, filled in to fit. -->
 <script lang="ts">
-  import { Button, Empty, Rows, Stack, Waiting, type NoteContent } from 'coastal';
+  import { Empty, Rows, Stack, Waiting, type NoteContent } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import { unmarked } from 'coastal/plain';
   import type { RequestAbout } from '#lib/media/request-pages.js';
   import { cardOf } from '../pictures';
@@ -46,7 +47,7 @@
 
 {#if single}<Pick {id} {requests} {onsent} />
 {:else}<Stack gap="section">
-  {#if failed}<Empty icon="warning" title="Requests can’t be reached" line="Coast or Seerr did not answer."><Button icon="retry" label="Try again" onclick={() => read(true)} /></Empty>
+  {#if failed}<Trouble what="Requests" line="Coast or Seerr did not answer." onretry={() => read(true)} />
   {:else if !about}<Waiting as="tiles" many={3} />
   {:else}
     {#if mine.length}<Rows named label="You asked for" notes={mine.map((one) => ({ id: one.id, title: whatOf(one), line: stages[stageOf(one, requests.moves[one.id])], art: shownOf(one.item).wide || undefined, open: () => go(`one:${one.id}`) }))} />{/if}

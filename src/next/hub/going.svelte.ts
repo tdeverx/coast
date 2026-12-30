@@ -91,6 +91,7 @@ export class Going {
   /** Why an answer was refused, by request. It stands on the row, because a note is behind the open sidebar. */
   #refused: Record<string, string> = $state.raw({});
   #answer = (id: string, action: 'approve' | 'cancel') => () => {
+    // by hand: Seerr needs a moment before it says so itself
     void api(`requests/${id}`, { action }).then(() => { this.#answered = [...this.#answered, id]; setTimeout(() => void this.read(), 4000); }, (cause) => { this.#refused = { ...this.#refused, [id]: cause instanceof Error ? cause.message : 'That didn’t go through.' }; told.failed('That answer', cause); void this.read(); });
   };
 

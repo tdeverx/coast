@@ -1,0 +1,82 @@
+{
+  "epoch": "v0-12-pieces-2026-12-30",
+  "baseline": "578afd82ca2e2a1d89750b730f78a7267c40734a",
+  "blanketAcceptance": false,
+  "review": [
+    "The kit's part of 0.12: waits come from the kit's tokens and kit:check refuses loose ones in the app, one look for what didn't load or isn't here, one icon per action, and the first button on a phone keeps room for its word. No change to access, data or what is sent."
+  ],
+  "files": {
+    "package.json": {
+      "previous": "eca8a4e4bd12ab430ad668d130a9c31319d34f550d5236f09c9c8ec261dfb88b",
+      "current": "ee4e44aec30ce4ff071f34bc6b2440f5ce2227a4d4f7060f5d179c45c1a3897b"
+    },
+    "src/next/card/menu/CatalogueMenu.svelte": {
+      "previous": "d35cda0be7f052829664be298fc365f3de556594e5a29939fb8f1bbf52a654e4",
+      "current": "23ed47103d89081b3fb2cf40ae0146012112b2507cf29e134a74e6e9d2fd6a1f"
+    },
+    "src/next/card/menu/TitleMenu.svelte": {
+      "previous": "55379411d2925cd2d05cabf9a6d51a40dd84162ce0ad6463b09217171cf73ac6",
+      "current": "81c4085728fbed248a130dd3bb9bf5331a1bbd193b4f3ff126e6ad685348d152"
+    },
+    "src/next/for-you/Own.svelte": {
+      "previous": "0cfd38999a0523890e2507b47b9c0419bda0a120a850630341cc58d261681406",
+      "current": "79eec0a01f0a297bd4547c841288128baecea96ee81d90b324eaf2a05fd5d492"
+    },
+    "src/next/genres/Genre.svelte": {
+      "previous": "a27c3ee6434c4cd327a7ce7a237fb6c831d62a4bd73305959c568304cb787a81",
+      "current": "40da149695f302b1d5fd0f70145a42b2a0c790b035e0a4b30856624d0357b53b"
+    },
+    "src/next/genres/sheet.svelte.ts": {
+      "previous": "aa006d22925ba4f9be16db73eee0999b77e07e1bbd0046121686fcdc97e60f66",
+      "current": "2addeb36d95180ad7174743ade79128501707510fbc047bdfdd9f7d540d203a1"
+    },
+    "src/next/makers/PersonSide.svelte": {
+      "previous": "d115c824b0264e5c5a1abbecabc8d7889b45b8d2bcbd4bf542a020390115ca07",
+      "current": "a21bda13726694eaba1042ae7ae70b1c163b6f9d2b5b54710862b20bbea50ccd"
+    },
+    "src/next/notes/history.svelte.ts": {
+      "previous": "7278e63cf83b6ca060e2beaaeb5b4f787f273d7d11008091c9a7f33dce2646cc",
+      "current": "c76d6bab09ab60fbd46b98e59dd664cb2b665e2670329ccb1995ad9efac5a441"
+    },
+    "src/next/page/Top.svelte": {
+      "previous": "452143200ba06accc8bec4ac9a6ae3ee49e128a02da75c93035b9de6d5a6b9d1",
+      "current": "349894ceecce338d16f1033556be05a899f90818ec90e0e6f012ea63d85c2bb5"
+    },
+    "src/next/search/answers.svelte.ts": {
+      "previous": "e7d18e95f123ceaef983833790d3a89c7e317c03480c748def573b22d96e1a49",
+      "current": "5cb23f1dce00ad1a992eb01fe8abf930c3a29bbd5d70799cfe2f24c78976e4a0"
+    },
+    "src/next/search/bar.svelte.ts": {
+      "previous": "eeecb50ef5f34a6106a35d91f051ca30b8ef4a525e05ac0320c1a357e0b73a41",
+      "current": "82d3df629db5141cf991dec17bdecdaf4200b30122f548da44119dcd101292cf"
+    },
+    "src/next/settings/backstage/Watches.svelte": {
+      "previous": "d8f239326eee0c5feca8a9130fca02ffd2522fd4931a90e63cb8b2302fa1f948",
+      "current": "c4a498f694718329bcbd866e32629eefc0d20dca01dde66856868692ef83ab35"
+    },
+    "src/next/taste/Grid.svelte": {
+      "previous": "5f378971eeffbb560d7bd6f763c822da1fc7db8c2e53b2963e74e3e9c59afa59",
+      "current": "ad125bdc2c10b14d410f8e44469578227b774bd9fb86d6c48d85a6fc06dfd789"
+    },
+    "src/next/taste/List.svelte": {
+      "previous": "76e43da431e203b088ad5b566b533ecc4f0e92562859cf9801bc2216f976f39a",
+      "current": "a974c53e1c08e3ee20225e8c5cde4cae33446f1e7c8913db8f59c197d3cfbf99"
+    },
+    "src/next/taste/Why.svelte": {
+      "previous": "15078068cbd271cf32058bb495b425c65cc18f3e3dec74a9114eeaca3f43b893",
+      "current": "d5ff56c9a52b1b9e590b85872f3a1aa7a50cd81d4ca2e2f5c6a2891da9c29f4c"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "1ee26189d62ef69fd224ea71e88923673fbf5916f957ea3fabf5a1ba84a2418d",
+      "current": "15e67de316791598273cd7f5df788c03e548f0429a0e7c519438b9f9ecdd7d68"
+    },
+    "tests/next-calm.test.ts": {
+      "previous": "29fd8b020fda4596ff2d88c271e9835bdaad0563abef4a3445cc4de99380fb82",
+      "current": "349bdbec22cc058fc9a4ea97f3ed131bb13ee5a53264d9b1d54c1e36404bbb1f"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "f754dd3ccd528241884ea0a56645aa9526cad8889808e5eebe539a1a3e2055af",
+      "current": "e5d042e3957d80eac3e63efa805514b6fb5a761de0cf3943b3dffccfe379692a"
+    }
+  }
+}

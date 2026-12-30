@@ -1,7 +1,8 @@
 <!-- What an admin writes over what the providers say about a title, for everyone. A locked line cannot be changed by anyone for themselves. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Button, Cell, Cells, Dialog, Empty, Field, Swap, Switch, written as shortly } from 'coastal';
+  import { Button, Cell, Cells, Dialog, Field, Swap, Switch, written as shortly } from 'coastal';
+  import Trouble from '../../Trouble.svelte';
   import { api, change } from '#lib/ui/client.js';
   import { displayLabel } from '#lib/ui/labels.js';
   import { createOperation } from '#lib/ui/operation.svelte.js';
@@ -23,10 +24,10 @@
 <Dialog bind:open busy={saving.busy} title={`Edit ${name}`} message="For everyone. What the providers say is kept under it, and comes back when a line is emptied." {onclose} onsend={() => void save()}>
   <Swap id={now.error ? 'failed' : 'here'} what={{ failed: now.error }}>
     {#snippet children({ failed })}
-      {#if failed}<Empty icon="warning" title="This didn’t load" line={failed}><Button icon="retry" label="Try again" onclick={() => void load()} /></Empty>
+      {#if failed}<Trouble dialog line={failed} onretry={() => void load()} />
       {:else}
         <Cells material="fill" title="Words" disabled={waits}>
-          <Cell icon="info" label="Title" busy={now.busy}><Field bind:value={written.name} placeholder={name} /></Cell>
+          <Cell icon="uppercase" label="Title" busy={now.busy}><Field bind:value={written.name} placeholder={name} /></Cell>
           <Cell icon="shield" label="Lock title" line="Nobody changes it for themselves"><Switch bind:on={title.on} /></Cell>
           <Cell icon="info" label="Overview" busy={now.busy}><Field kind="lines" bind:value={written.story} placeholder="Optional" /></Cell>
         </Cells>

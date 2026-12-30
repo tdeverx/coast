@@ -1,6 +1,7 @@
 <!-- A new party, or one that changes, one page at a time: how it goes, who comes, what is on, and when. From what is on its ticket stands over that. The way back is the sidebar's own. -->
 <script lang="ts">
   import { Card, Cell, Cells, Crowd, Empty, Field, Section, Stack, Switch, Waiting, Weeks } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import { heard, most, reminders } from '#lib/planning/parties.js';
   import { shownOf } from '../titles';
@@ -39,7 +40,7 @@
   <Card name={shown.name} caption shape={heard(title) ? 'square' : 'poster'} art={shown.talls} picked={draft.titles.length ? draft.titles.some(({ id }) => id === title.id) : undefined} badges={by.length ? [{ id: 'wants', label: `On the list of ${by.map(({ name }) => name).join(', ')}`, faces: by.map(faceOf) }] : []} corners={{ 'top-left': ['wants'] }} onclick={() => draft.shows(title)} />
 {/snippet}
 {#snippet nothing()}
-  {#if planning.failed}<Empty icon="warning" title="Coast can’t be reached" line="It asks again when you change something." />
+  {#if planning.failed}<Trouble line="It asks again when you change something." />
   {:else}<Empty icon="bookmark" title="Nothing here yet" line="Search for something instead." />{/if}
 {/snippet}
 {#snippet comes()}<Waiting as="tiles" many={2} />{/snippet}
@@ -53,7 +54,7 @@
 {#if step === 'how'}
   <Stack gap="section">
     <Cells>
-      <Cell icon="ticket" label="Name"><Field label="What the party is called" placeholder="Optional" length={most.name} bind:value={draft.name} /></Cell>
+      <Cell icon="uppercase" label="Name"><Field label="What the party is called" placeholder="Optional" length={most.name} bind:value={draft.name} /></Cell>
       <Cell icon="chat" label="Note"><Field label="A note with the invite" placeholder="Bring snacks" length={most.note} bind:value={draft.note} /></Cell>
       {#if draft.titles.length > 1}<Cell icon="sparkle" label="Ticket" value={shownOf(coverOf(draft)!).name} menu={looks} />{/if}
       <Cell icon="bell" label="Reminder" value={before[draft.remind as keyof typeof before]} menu={earlier} />

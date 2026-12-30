@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { Button, Cell, Cells, Dialog, Field, Media, Picker, Rows, Stack, Switch, Swap, Text } from 'coastal';
+  import Again from '../../Again.svelte';
   import { passwordRules } from '#lib/auth/passwords.js';
   import { api } from '#lib/ui/client.js';
   import { createOperation } from '#lib/ui/operation.svelte.js';
@@ -61,7 +62,7 @@
 
 <Stack>
   {#if !view}<Cells label="Security" state={safe.failed ? 'wrong' : undefined} message={safe.failed || undefined}>
-    {#if safe.failed}<Cell icon="retry" label="Try again" onclick={() => void safe.read()} />{:else}<Cell icon="shield" label="Looking" busy />{/if}
+    {#if safe.failed}<Again onretry={() => void safe.read()} />{:else}<Cell icon="shield" label="Looking" busy />{/if}
   </Cells>
   {:else}
     {#if notes.length}<Rows label="To look at" {notes} />{/if}

@@ -1,6 +1,7 @@
 <!-- Why something fits someone, or does not: what speaks for it and against it, each to be corrected right there, and what the number adds up from. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Empty, Stack, Waiting } from 'coastal';
+  import { Cell, Cells, Empty, Stack, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import { untrack } from 'svelte';
   import { api } from '#lib/ui/client.js';
   import { createResource } from '#lib/ui/resource.svelte.js';
@@ -28,7 +29,7 @@
 {/snippet}
 
 {#if !answer.ready}
-  {#if answer.error}<Empty sky="fog" title="This didn’t load" line={answer.error}><Button material="clear" icon="retry" label="Try again" onclick={() => void work()} /></Empty>{:else}<Waiting as="tiles" />{/if}
+  {#if answer.error}<Trouble line={answer.error} onretry={() => void work()} />{:else}<Waiting as="tiles" />{/if}
 {:else}<Stack>
   {#if match?.score == null}<Empty icon="sparkle" title="No match yet" line={unscored(match, kind)} />
   {:else}<Cells label="Match"><Cell icon="sparkle" label="Your match" value={`${match.score}%`} hint="50% is neutral" line={'pending' in match && match.pending ? 'Updating your match…' : undefined} /></Cells>{/if}

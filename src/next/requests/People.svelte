@@ -1,6 +1,7 @@
 <!-- What waits for a yes, by who asked for it. A press on a poster opens it, and the button says yes to all of someone's at once. The last answer stands on top, and can be taken back for a moment. -->
 <script lang="ts">
   import { Button, Card, Empty, Heads, Rows, Section, Stack, Text, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { RequestEntry } from '#lib/media/request-pages.js';
   import { shownOf } from '../titles';
   import type { Requests } from './requests.svelte';
@@ -24,7 +25,7 @@
     {#each all as wanted (wanted.id)}{@const title = shownOf(wanted.item)}<Card name={title.name} art={title.talls} caption line={wanted.also ? `${many(wanted.also.length, 'other')} too` : wanted.bumped ? 'Bumped' : whatOf(wanted)} onclick={() => go(`answer:${wanted.id}`)} />{/each}
   </Section>
 {:else}
-  <Stack>{#if requests.failed}<Empty icon="warning" title="Requests can’t be reached" line="Coast did not answer."><Button icon="retry" label="Try again" onclick={() => void requests.readWaits()} /></Empty>
+  <Stack>{#if requests.failed}<Trouble what="Requests" onretry={() => void requests.readWaits()} />
     {:else if requests.waits}<Empty icon="check" title="Nothing waits" line="Everyone has an answer." />{:else}<Waiting caption />{/if}</Stack>
 {/each}
 <Stack>

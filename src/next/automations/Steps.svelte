@@ -67,7 +67,7 @@
 <!-- On a phone these stand under it, or it would move down with them. -->
 {#snippet choose()}<Stack across="wrap">
   <Button icon="left" label="Back" onclick={onback} />
-  <Button icon="sliders" label="Settings" pressed={beside} onclick={settings} />
+  <Button icon="settings" label="Settings" pressed={beside} onclick={settings} />
   {#if !screen.phone}{@render tools()}{/if}
 </Stack>{/snippet}
 
