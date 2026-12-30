@@ -507,7 +507,6 @@ export function fitWithTitleAnswers<M extends TasteMedium>(medium:M, history:rea
     const value = fromStars(answerLevel[answer]);
     const group = features.franchises?.[0]?.id ? 'series:'+features.franchises[0].id : 'work:'+work.id;
     if (hold) held[work.id] = {};
-    const unpinned = work.explicit ? {...work,explicit:0} : work;
     for (const t of tokens(features,base.dimensions)) {
       // A one-off actor without any other evidence cannot survive keepAffinity.
       if (works >= 12 && t.dimension === 'cast' && !repeatedActors.has(t.id) && !totals.has(t.key)) continue;
@@ -517,7 +516,7 @@ export function fitWithTitleAnswers<M extends TasteMedium>(medium:M, history:rea
         changed.set(t.key,sample);
       }
       if (sample.total.groups.has(group)) sample.repeated.add(group);
-      observe(sample.total,unpinned,group,{value,mass:.5,weak:true},undefined);
+      observe(sample.total,work,group,{value,mass:.5,weak:true},undefined);
       if (hold) sample.votes.push({id:work.id,value,group});
     }
   }

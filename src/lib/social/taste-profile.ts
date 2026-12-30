@@ -403,7 +403,7 @@ export function createTasteAccumulator(ratings:RatingSummary={count:0,median:nul
    if(evidence.rating===null&&!evidence.explicit&&!evidence.implicit&&!evidence.consumed&&!evidence.dropped)return;
    const strongReturn=!!evidence.deliberateReturn&&!evidence.dropped&&evidence.implicit>=0&&(evidence.rating===null||evidence.rating>=3);
    const vote=workVote(evidence,negativeWeight,strongReturn);
-   // A dated watch is evidence of a choice, regardless of when a rating or favourite was imported.
+   // A dated watch is evidence of a choice, regardless of when a rating was imported.
    const experience=evidence.consumed?datedChoice(evidence.lastExperiencedAt,asOfMs,evidence.deliberateReturn||evidence.repeated?1:0,1):undefined;
    const ratingChoice=evidence.rating===null?undefined:datedChoice(evidence.lastRatedAt,asOfMs,
     ratingVote(evidence.rating,negativeWeight),ratingInfluence(evidence.rating)*(evidence.ratingReliability??1));

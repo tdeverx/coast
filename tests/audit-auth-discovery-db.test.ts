@@ -364,7 +364,7 @@ run('recommendations admit positive genre, provider and fresh taste evidence bef
       { id: providerOnly, kind: 'movie', title: 'Provider only', genres: [], releaseDate: '2020-01-01' },
       { id: tasteOnly, kind: 'movie', title: 'Fresh taste only', genres: [], releaseDate: '2020-01-01' },
     ]);
-    await db.insert(s.trackingState).values({ userId: owner.id, mediaId: seed, favourite: true });
+    await db.insert(s.trackingState).values({ userId: owner.id, mediaId: seed, watched: true });
     const [provider] = await db.insert(s.providerInstances).values({
       provider: 'tmdb', name: 'Cached recommendation fixture', baseUrl: 'https://api.themoviedb.org',
     }).returning();
@@ -414,7 +414,7 @@ run('author-only and series-only recommendations survive more than 2000 unrelate
       { id: author, externalId: 'OL988820002W', title: 'Shared author', authors: ['Fixture Writer'], seriesTitle: null },
       { id: series, externalId: 'OL988820003W', title: 'Shared series', authors: ['Another Writer'], seriesTitle: 'Fixture Series' },
     ].map(value => ({ ...value, provider: 'openlibrary' as const, kind: 'book' as const, subjects: [], sourceUrl: `https://openlibrary.org/works/${value.externalId}` })));
-    await db.insert(s.trackingState).values({ userId: owner.id, mediaId: seed, favourite: true });
+    await db.insert(s.trackingState).values({ userId: owner.id, mediaId: seed, watched: true });
     const result = await recommendationRows(owner.id, 'recommendations', new URL('http://coast/recommendations?category=reading'));
     expect(result.items.map(item => item.id).sort()).toEqual([author, series].sort());
     expect(result.total).toBe(2);

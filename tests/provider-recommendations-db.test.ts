@@ -27,7 +27,7 @@ beforeAll(async()=>{
  for(const [index,id] of works.entries()){
   await db`insert into media(id,kind,title) values(${id},'movie','Seed fixture')`;
   await db`insert into external_ids(media_id,provider,external_id,media_kind) values(${id},'tmdb',${String(base+index)},'movie')`;
-  await db`insert into tracking_state(user_id,media_id,favourite) values(${user},${id},true)`;
+  await db`insert into tracking_state(user_id,media_id,watched) values(${user},${id},true)`;
  }
 });
 afterAll(async()=>{
@@ -39,7 +39,7 @@ afterAll(async()=>{
 });
 run('a forced recommendation refresh freezes six seeds and resumes without repeating completed sets',async()=>{
  const paths:string[]=[];
- await getSql()`update tracking_state set updated_at='2026-01-01' where user_id=${user}`;
+ await getSql()`update tracking_state set last_watched_at='2026-01-01' where user_id=${user}`;
  const expected=[...works].sort().slice(0,6).map(id=>String(base+works.indexOf(id)));
  TmdbAdapter.prototype.recommendations=async(_kind,id)=>{paths.push(id);return [];};
  registerActionHandler('tmdb.recommendations',refreshProviderRecommendations);
@@ -51,7 +51,7 @@ run('a forced recommendation refresh freezes six seeds and resumes without repea
   expect(paused.payload._checkpoint.next).toBe(5);expect(paused.payload._checkpoint.seeds).toHaveLength(6);
   expect(paths).toHaveLength(5);
   // Changing taste/freshness while paused must not replace the retained batch.
-  await getSql()`update tracking_state set favourite=false,watchlist=false where user_id=${user}`;
+  await getSql()`update tracking_state set watched=false,watchlist=false where user_id=${user}`;
   expect(await runQueueOnce()).toBe(true);
   const [finished]=await getSql()`select state,payload from outbox_actions where id=${id}`;
   expect(finished.state).toBe('succeeded');expect(finished.payload._jobOutcome).toEqual({checked:6,added:0});
@@ -92,7 +92,7 @@ run('independent interest reads agree on the recent 300 roots and the first 100 
  const url=new URL('https://fixture.invalid/?category=screen&seed=stable');
  const all=[...ids,included,excluded];
  try{
-  await db`update tracking_state set favourite=false where user_id=${user}`;
+  await db`update tracking_state set watched=false where user_id=${user}`;
   await db`insert into media(id,kind,title,genres)
    select id,'movie',id::text,array[case when id in (${ids[98]},${included}) then 'Included'
      when id in (${ids[99]},${excluded}) then 'Excluded' else 'Other' end]
@@ -100,7 +100,7 @@ run('independent interest reads agree on the recent 300 roots and the first 100 
   let first:string[]|undefined;
   for(const order of [ids,[...ids].reverse()]){
    await db`delete from tracking_state where user_id=${user} and media_id=any(${db.array(ids,'UUID')}::uuid[])`;
-   await db`insert into tracking_state(user_id,media_id,favourite,updated_at)
+   await db`insert into tracking_state(user_id,media_id,watched,last_watched_at)
     select ${user},id,true,case when id=${latest} then '2026-01-02' else '2026-01-01' end::timestamptz
     from unnest(${db.array(order,'UUID')}::uuid[]) id`;
    await db`analyze media,works,tracking_state`;
@@ -114,6 +114,6 @@ run('independent interest reads agree on the recent 300 roots and the first 100 
   }
  }finally{
   await db`delete from works where id=any(${db.array(all,'UUID')}::uuid[])`;
-  await db`update tracking_state set favourite=true where user_id=${user} and media_id=any(${db.array(works,'UUID')}::uuid[])`;
+  await db`update tracking_state set watched=true where user_id=${user} and media_id=any(${db.array(works,'UUID')}::uuid[])`;
  }
 });

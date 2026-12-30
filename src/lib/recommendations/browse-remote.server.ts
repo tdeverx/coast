@@ -47,7 +47,7 @@ export async function unseenProviderCards(userId: string, items: RowCard[]) {
   const seen = await getDb().execute<{id:string}>(sql`
     select w.id from works w where w.id in (${sql.join(ids.map(id=>sql`${id}::uuid`),sql`, `)}) and (
       exists (select 1 from tracking_state t where t.media_id=w.id and t.user_id=${userId}
-        and (t.watched or t.dropped or t.watchlist or t.collected or t.favourite))
+        and (t.watched or t.dropped or t.watchlist or t.collected))
       or exists (select 1 from ratings r where r.media_id=w.id and r.user_id=${userId} and r.value<2.5)
       or exists (select 1 from reading_progress p where p.work_id=w.id and p.user_id=${userId})
       or exists (select 1 from game_playthroughs p where p.game_id=w.id and p.user_id=${userId} and p.status in ('completed','dropped','in-progress')))

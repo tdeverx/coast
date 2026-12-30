@@ -1,5 +1,7 @@
 import {beforeAll,beforeEach,expect,test} from 'bun:test';
 import {getSql} from '../src/lib/server/db';
+import {track} from '../src/lib/core/tracking/service.server';
+import {recommendationRows} from '../src/lib/recommendations/query.server';
 import {selectionPinned} from '../src/lib/server/queries/lists';
 import {profileTop} from '../src/lib/profile/top.server';
 import {interestWorks} from '../src/lib/recommendations/interests.server';
@@ -50,6 +52,7 @@ run('existing pins keep their order and profile visibility while negative feedba
   expect(old).toEqual([second,first]);
   const shared = await pins(friend);
   const providerSeeds = await interestWorks(null);
+  expect(providerSeeds).toHaveLength(0);
   expect(await mine()).toEqual({});
   await answerTitle(owner,first,-1);
   await answerTitle(owner,last,2);
@@ -62,7 +65,7 @@ run('existing pins keep their order and profile visibility while negative feedba
   expect(await pins(friend)).toEqual(shared);
   expect(await interestWorks(null)).toEqual(providerSeeds);
   const seeds = await interestWorks(owner);
-  expect(seeds.map(w => w.id).sort()).toEqual([second,last].sort());
+  expect(seeds.map(w => w.id)).toEqual([last]);
   expect(await db`select * from tracking_events`).toHaveLength(0);
   expect(await db`select * from ratings`).toHaveLength(0);
   await answerTitle(owner,first,2);
@@ -134,7 +137,7 @@ run('answering an untracked title keeps its prediction independent without dropp
   expect(await read()).toEqual(pinned);
 });
 
-run('only one private opinion trains per work, with real stars above answers and answers above pins',async () => {
+run('only one private opinion trains per work, with real stars above answers and pins ignored',async () => {
   const db = getSql();
   const fit = async () => {
     await refreshTasteCaches();
@@ -161,4 +164,55 @@ run('only one private opinion trains per work, with real stars above answers and
   await answerTitle(owner,first,null);
   await db`update tracking_state set favourite=false`;
   expect(await fit()).toEqual(rated);
+});
+
+run('pinning and unpinning change the shelf but neither the match nor recommendations',async () => {
+  const db = getSql();
+  await db`insert into ratings(user_id,media_id,value) values(${owner},${last},5)`;
+  // This candidate reaches the row only through the learned match.
+  await db`update media set genres=array['Adventure'] where id=${first}`;
+  const anchors = [crypto.randomUUID(),crypto.randomUUID()];
+  for (const id of anchors) {
+    await db`insert into media(id,kind,title) values(${id},'movie','Paper Lantern')`;
+    await db`insert into ratings(user_id,media_id,value) values(${owner},${id},5)`;
+  }
+  for (const id of [first,last,...anchors]) {
+    await db`insert into work_features(work_id,provider,features)
+      values(${id},'tmdb','{"cast":[{"id":"tmdb:925","name":"Lane Tide","order":0}],"tags":[{"id":"tmdb:surf","name":"Surfing"}]}')`;
+  }
+  const read = async () => {
+    const matches = await selectedItemMatches(owner,[first,second],true);
+    const row = await recommendationRows(owner,'recommendations',new URL('http://test/?category=screen&seed=lantern'));
+    return {
+      row:row.items.map(item => item.id),
+      cards:[...matches].map(([id,{score,confidence}]) => ({id,score,confidence})),
+      shortlist:await db`select work_id,score,confidence from user_taste_scores where user_id=${owner} order by work_id`,
+      own:await interestWorks(owner),shared:await interestWorks(null),
+    };
+  };
+  await refreshTasteCaches();
+  const before = await read();
+  expect(before.row).toContain(first);
+  expect(before.cards.find(card => card.id === first)?.score!).toBeGreaterThan(50);
+  const model = await personalModel(owner,'movie');
+  for (const value of [true,false]) {
+    await track(owner,{mediaId:first,action:'favourite',value});
+    expect(await pins(owner)).toEqual(value ? [first] : []);
+    expect(await read()).toEqual(before);
+    await refreshTasteCaches();
+    expect(await read()).toEqual(before);
+    expect(await personalModel(owner,'movie')).toEqual(model);
+  }
+});
+
+run('a pin never makes an older watchlist seed appear more recent',async () => {
+  await track(owner,{mediaId:second,action:'watchlist',value:true});
+  const own = await interestWorks(owner);
+  const shared = await interestWorks(null);
+  expect(own[0]).toMatchObject({id:second,weight:1});
+  for (const value of [true,false]) {
+    await track(owner,{mediaId:second,action:'favourite',value});
+    expect(await interestWorks(owner)).toEqual(own);
+    expect(await interestWorks(null)).toEqual(shared);
+  }
 });

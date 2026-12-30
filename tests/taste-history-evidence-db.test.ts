@@ -80,7 +80,7 @@ run('history separates opinions and exposure and gives each canonical work one v
   await db`update ratings set source='trakt' where user_id=${viewer} and media_id=${secondShow}`;
   let works=await collect(['screen','book','music']);
   expect(works.size).toBe(5);
-  expect(works.get(show)).toMatchObject({rating:3.75,ratingCount:2,ratingReliability:expect.closeTo(Math.sqrt(2/4)),medianRating:4.125,explicit:5,implicit:3,dropped:false,consumed:true,repeated:false});
+  expect(works.get(show)).toMatchObject({rating:3.75,ratingCount:2,ratingReliability:expect.closeTo(Math.sqrt(2/4)),medianRating:4.125,explicit:0,implicit:3,dropped:false,consumed:true,repeated:false});
   expect(works.get(show)?.childRatings).toEqual(expect.arrayContaining([{id:episode1,rating:2.5},{id:episode2,rating:5}]));
   expect(works.get(show)?.lastRatedAt).toBeNull();
   expect(works.get(secondShow)?.lastExperiencedAt).toBeNull();
@@ -94,7 +94,7 @@ run('history separates opinions and exposure and gives each canonical work one v
   works=await collect(['screen']);
   expect(works.size).toBe(3);
   expect(new Date(works.get(show)!.lastRatedAt!).toISOString()).toBe('2020-05-01T12:00:00.000Z');
-  expect(works.get(show)).toMatchObject({rating:2,ratingCount:2,ratingReliability:1,medianRating:3.25,explicit:5,implicit:-2,dropped:true,consumed:true,repeated:false});
+  expect(works.get(show)).toMatchObject({rating:2,ratingCount:2,ratingReliability:1,medianRating:3.25,explicit:0,implicit:-2,dropped:true,consumed:true,repeated:false});
   expect(works.get(movie)).toMatchObject({implicit:4,consumed:true,repeated:true});
   await db`update users set settings=jsonb_set(settings,'{features}','{"social":false}') where id=${viewer}`;
   expect((await collect(['screen'])).get(movie)).toMatchObject({explicit:0,implicit:4});
@@ -183,8 +183,8 @@ run('show completion evidence requires an ended show and a complete episode cens
    await db`insert into media(id,kind,title) values(${id},'show','Completion fixture')`;
    await db`insert into metadata_snapshots(media_id,provider,raw)
     values(${id},'tmdb',${{facts:{status,episodeCount:10}}}::jsonb)`;
-   await db`insert into tracking_state(user_id,media_id,watched,favourite,position_seconds,completed_episodes,total_episodes,paused,last_watched_at)
-    values(${viewer},${id},${completed===total},true,${completed>0?1:0},${completed},${total},${paused??false},now()-make_interval(days=>${days}::int))`;
+   await db`insert into tracking_state(user_id,media_id,watched,watchlist,position_seconds,completed_episodes,total_episodes,paused,last_watched_at)
+    values(${viewer},${id},${completed===total},${completed===0},${completed>0?1:0},${completed},${total},${paused??false},now()-make_interval(days=>${days}::int))`;
   }
   const outcomes=new Map<string,boolean|null|undefined>();
   await visitTasteHistory(viewer,['screen'],async page=>{

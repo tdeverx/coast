@@ -6,7 +6,7 @@ import {getConfig} from '#lib/server/config.js';
 import {interestWorks} from '#lib/recommendations/interests.server.js';
 import {type TasteReference,tasteDimensions,tasteMedia,type LifetimeTasteProfile,type TasteAffinity,type TasteDimension,type TasteFeatures,type TasteMedium} from './taste-profile';
 import {visibleTasteEvidence,visitTasteObservations} from './taste-history.server';
-import {titleVotes,type PrivateTitleVote} from './taste-root.server';
+import {titleVotes} from './taste-root.server';
 import {trainTasteMedium} from './taste-training';
 import {createTasteSelectionTrainer,summarizeTasteSelection,type TasteSelection} from './taste-selection';
 import {addTasteOpportunities} from './taste-selection.server';
@@ -16,7 +16,7 @@ type Tx=Parameters<Parameters<Database['transaction']>[0]>[0];
 // A private edit invalidates the next fit, but does not revoke permission
 // to see the previous one. A withdrawn source still takes effect on read.
 export const feedbackRevisionSql=query`coalesce((select revision::text from content_revisions where scope=u.id::text and domain='taste'),'0')`;
-const tastePolicySql=query`'taste-v14-'||md5(concat_ws(':',coast_feature_enabled(u.id,'social')::text,
+const tastePolicySql=query`'taste-v15-'||md5(concat_ws(':',coast_feature_enabled(u.id,'social')::text,
  (select string_agg(category,',' order by category) from unnest(array['screen','music','game','book','comic']) category
   where coast_category_enabled(u.id,category)),
  (select concat_ws('/',p.owner_id,p.maximum_rating,p.hide_unrated,p.policy,coast_home_limits(u.id))
@@ -29,7 +29,7 @@ export const readableTasteProfileSql=query`coast_feature_enabled(u.id,'personali
  and split_part(p.revision,':',1)=${tastePolicySql}`;
 // Keep old personal evidence readable while the worker republishes. Only serve a warm
 // numeric result if it was calculated with the same scorer used for cache misses.
-const shortlistScoreFormat = 'personal-4';
+const shortlistScoreFormat = 'personal-5';
 /** Presence and ordinary shelf refreshes do not change a published taste profile. */
 export async function cardTastePublication(userId:string) {
  const [row]=await getDb().execute<{scope:string|null;revision:string|null}>(query`
@@ -49,6 +49,12 @@ export const tasteRevisionSql=query`${tastePolicySql}||':'||${feedbackRevisionSq
  coalesce((select revision::text from content_revisions where scope=u.id::text and domain='tracking'),'0'),
  coalesce((select revision::text from content_revisions where scope=u.id::text and domain='social'),'0'),
  coalesce((select (value-'experimentalCardTasteScores')::text from system_settings where key='coast'),'{}'),coalesce(u.settings->'features','{}'::jsonb)::text,coalesce(u.settings->'featurePermissions','{}'::jsonb)::text))||':'||${shortlistScoreFormat}::text`;
+// Shelf edits change the tracking revision. Rows keep the last published rank,
+// just like cards, while the worker checks the new history. Permissions,
+// direct feedback and the scorer format must still agree.
+export const publishedScoreRevisionSql=query`coalesce((select p.revision from user_taste_profiles p
+ where p.user_id=u.id and ${readableTasteProfileSql} and split_part(p.revision,':',2)=${feedbackRevisionSql}
+ and split_part(p.revision,':',-1)=${shortlistScoreFormat}::text order by p.medium limit 1),${tasteRevisionSql})`;
 // A provider list changes which titles need a warm score, independently of the viewer's evidence.
 const shortlistRevisionSql=query`coalesce((select max(s.updated_at)::text from recommendation_sets s
  left join provider_connections c on c.id=s.connection_id where s.connection_id is null or c.user_id=u.id),'')`;
@@ -56,7 +62,7 @@ const hasFreshTasteProfile=query`coalesce((select min(p.updated_at)>now()-interv
  and bool_and(p.scoring is not null) and min(p.revision)=max(p.revision) and min(p.revision)=${tasteRevisionSql}
  from user_taste_profiles p where p.user_id=u.id),false)`;
 const hasFreshShortlist=query`exists(select 1 from user_taste_profiles p where p.user_id=u.id and p.shortlist_revision=${shortlistRevisionSql})`;
-export const personalMatchVersion='personal-v6';
+export const personalMatchVersion='personal-v7';
 export const personalMatchRevision=query`${tasteRevisionSql}||':'||${personalMatchVersion}::text`;
 // A publication updates all admitted media atomically. Empty histories publish an empty model.
 const hasFreshMatches=query`exists(select 1 from user_taste_match_models m where m.user_id=u.id and m.fold=-1
@@ -201,8 +207,7 @@ const refreshCheckpointSchema=v.object({
 });
 type RefreshCheckpoint=v.InferOutput<typeof refreshCheckpointSchema>;
 
-async function buildLifetimeProfiles(userId:string,config:FeatureConfig,region:string,votes:PrivateTitleVote[]){
- const answered=new Set(votes.map(row=>row.id));
+async function buildLifetimeProfiles(userId:string,config:FeatureConfig,region:string){
  const enabled=tasteMedia.filter(({category})=>categoryEnabled(config,category));
  const categories=[...new Set(enabled.map(({category})=>category))];
  const accumulators=new Map<TasteMedium,ReturnType<typeof trainTasteMedium>>();
@@ -215,9 +220,7 @@ async function buildLifetimeProfiles(userId:string,config:FeatureConfig,region:s
    accumulator=trainTasteMedium(work.medium,ratingCount,medianRating);
    accumulators.set(work.medium,accumulator);
   }
-  // Keep the original history intact. The summary, like the private fit,
-  // must not treat a pin as an extra vote beside the viewer's stars.
-  accumulator.add(work.explicit === 5 && (work.rating !== null || answered.has(work.id)) ? { ...row, work: { ...work, explicit: 0 } } : row);
+  accumulator.add(row);
   knownTitles.set(work.id,work.chosen);
  });
  for(const [medium,accumulator] of accumulators)
@@ -260,7 +263,7 @@ export async function refreshTasteCaches(){
   const needsShortlist = !snapshot.reuse || !snapshot.freshShortlist || !snapshot.freshMatches;
   const votes = snapshot.reuse && snapshot.freshMatches ? [] : await titleVotes(user.id);
   const [profiles,evidence]=needsShortlist?await Promise.all([
-    snapshot.reuse?loadPublishedProfiles(user.id,snapshot.revision):buildLifetimeProfiles(user.id,config,snapshot.region,votes),
+    snapshot.reuse?loadPublishedProfiles(user.id,snapshot.revision):buildLifetimeProfiles(user.id,config,snapshot.region),
     interestWorks(user.id)]):[new Map(),[]];
   const personal=await import('./taste-personal-publish.server');
   const matches=snapshot.freshMatches?null:await personal.buildPersonalMatches(user.id,config,snapshot.region,votes);

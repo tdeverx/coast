@@ -372,21 +372,19 @@ async function partyNights(userId: string): Promise<NightsAnswer> {
   return { nights: rows.flatMap(({ id, at, media, people }) => { const item = cards.get(media); return item ? [{ id, at: new Date(at).toISOString(), item, with: people }] : []; }) };
 }
 
-/** What friends gave at least four stars or a heart and you have not seen. Only what each of them shows you counts. */
+/** What friends gave at least four stars and you have not seen. Only what each of them shows you counts. */
 async function lovedOf(userId: string) {
   return getDb().execute<{ id: string; people: { username: string; avatar: string | null }[] }>(sql`
     with friends as materialized (
       select u.id,u.username,case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar,
-        social_visible(u.id,${userId}::uuid,'ratings','screen') as ratings,social_visible(u.id,${userId}::uuid,'favourites','screen') as hearts
+        social_visible(u.id,${userId}::uuid,'ratings','screen') as ratings
       from friendships link join users u on u.id=case when link.user_a=${userId}::uuid then link.user_b else link.user_a end
       where ${userId}::uuid in (link.user_a,link.user_b) and link.state='accepted' and not u.disabled and coast_feature_enabled(u.id,'social')
     ), loves as (
       select f.id as friend,r.media_id,r.updated_at as at from friends f join ratings r on r.user_id=f.id where f.ratings and r.value>=${LOVES}
-      union all
-      select f.id,t.media_id,t.updated_at from friends f join tracking_state t on t.user_id=f.id and t.favourite where f.hearts
-    ), each_one as (select friend,media_id,max(at) as at from loves group by friend,media_id)
+    )
     select one.media_id as id,jsonb_agg(jsonb_build_object('username',f.username,'avatar',f.avatar) order by one.at desc,f.username) as people
-    from each_one one join friends f on f.id=one.friend join media m on m.id=one.media_id and m.kind in ('movie','show') and not m.catalogue_excluded
+    from loves one join friends f on f.id=one.friend join media m on m.id=one.media_id and m.kind in ('movie','show') and not m.catalogue_excluded
     where not exists(select 1 from tracking_state mine where mine.user_id=${userId} and mine.media_id=m.id and (mine.watched or mine.last_watched_at is not null))
       and not exists(select 1 from ratings mine where mine.user_id=${userId} and mine.media_id=m.id)
       and not exists(select 1 from episodes e join tracking_state mine on mine.media_id=e.media_id and mine.user_id=${userId} and mine.watched where e.show_id=m.id)

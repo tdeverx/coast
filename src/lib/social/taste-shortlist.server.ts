@@ -81,7 +81,7 @@ export async function warmTasteScores(userId:string,region:string,config:Feature
     ${loved.length ? sql`or exists(select 1 from unnest(coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[])) word
       where lower(word)=any(${sql.array(loved,'TEXT')}::text[]))` : sql``})
    and not w.id=any(${sql.array(evidence.map(work=>work.id),'UUID')}::uuid[])
-   and not exists(select 1 from tracking_state t where t.user_id=${userId} and t.media_id=w.id and (t.watched or t.dropped or t.collected or t.watchlist or t.favourite))
+   and not exists(select 1 from tracking_state t where t.user_id=${userId} and t.media_id=w.id and (t.watched or t.dropped or t.collected or t.watchlist))
    ${config.homeOwnerId ? sql`and ${homeScreenLimit(userId, sql`w.id`)}` : sql``}
    order by medium,w.id`:[];
   const match = rowMatcher(userId, config, region, publication);

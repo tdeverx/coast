@@ -56,20 +56,17 @@ async function catalogueCounts(userId:string, media:TasteMedium[],config:Feature
 }
 
 const onlyAnswer = ({work,answer,credits}:PersonalTasteObservation) =>
-  !!answer && work.rating === null && !work.implicit && !work.consumed && !credits?.length;
+  !!answer && work.rating === null && !work.explicit && !work.implicit && !work.consumed && !credits?.length;
 
 /** A target family and a donor family must both be hidden from the model that estimates donor errors. */
 async function prepareMedium(medium:TasteMedium,observations:PersonalTasteObservation[],metadata:Map<string,MatchMetadata>,
   catalogue:TasteV2Catalogue,asOf:number, statements: readonly Statement[]):Promise<Publication>{
   const answers = observations.filter(onlyAnswer);
   const history = answers.length ? observations.filter(row => !onlyAnswer(row)) : observations;
-  // A pin already put this work in a holdout. Its answer takes over the
-  // training weight, but must not move the work to another comparison set.
-  const tracked = answers.length ? observations.filter(row => !onlyAnswer(row) || row.work.explicit > 0) : history;
-  const aliases=buildFamilyAliases(tracked.map(({work,features})=>({id:work.id,
+  const aliases=buildFamilyAliases(history.map(({work,features})=>({id:work.id,
     keys:familyKeys(work.id,metadata.get(work.id)?.collections??[],features)})));
-  for (const row of tracked) row.family = aliases[row.work.id];
-  const members=tracked.map(({work})=>({id:work.id,medium,fold:familyFold(aliases[work.id]??work.id)}));
+  for (const row of history) row.family = aliases[row.work.id];
+  const members=history.map(({work})=>({id:work.id,medium,fold:familyFold(aliases[work.id]??work.id)}));
   const foldById=new Map(members.map(m=>[m.id,m.fold]));
   const folds=[...new Set(members.map(m=>m.fold))].sort();
   const direct:{work:SelectedWork;stars:number;features:PersonalTasteObservation['features'];fold:number}[]=[];

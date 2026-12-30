@@ -6,7 +6,7 @@ import {AppError} from '#lib/server/security/errors.js';
 import {workCards} from '#lib/collection/query.server.js';
 import * as v from 'valibot';
 import {pagination,PAGE_SIZE} from '#lib/server/queries/pagination.js';
-import {tasteRevisionSql} from '#lib/social/taste-cache.server.js';
+import {publishedScoreRevisionSql} from '#lib/social/taste-cache.server.js';
 import {getDb} from '#lib/server/db/index.js';
 import {sql as drizzleSql} from 'drizzle-orm';
 import {interestWorks} from './interests.server';
@@ -37,7 +37,7 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
  const positive=interests.filter(work=>work.weight>0&&(!workId||work.id===workId)).slice(0,100);
  const ids=positive.map(work=>work.id),weights=positive.map(work=>work.weight);
  const negative=interests.filter(work=>work.weight<0).flatMap(work=>work.genres);
- const [revision]=await getDb().execute<{revision:string}>(drizzleSql`select ${tasteRevisionSql} as revision from users u where u.id=${userId}::uuid`);
+ const [revision]=await getDb().execute<{revision:string}>(drizzleSql`select ${publishedScoreRevisionSql} as revision from users u where u.id=${userId}::uuid`);
  const {taste,statements,refused,mature}=await personTaste(userId),said=statements.length>0||refused.size>0;
  // What they love brings in titles that nothing they watched leads to.
  const loved=said&&!workId&&!genre ? statedGenres(statements) : [];
@@ -71,7 +71,7 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
   where (w.category=${category} or ${category}='reading' and w.kind in ('book','comic')) and (w.kind<>'book' or ${config.experimentalBooks}) and (w.kind<>'comic' or ${config.experimentalComics}) and w.kind in ('movie','show','game','album','book','comic') and (${kind}::text is null or w.kind=${kind})
   ${config.homeOwnerId ? sql`and ${homeScreenLimit(userId, sql`w.id`)}` : sql``}
   and (${genre}::text is null or ${genre}::text=any(coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[])))
-  and not exists(select 1 from tracking_state t where t.media_id=w.id and t.user_id=${userId} and (t.watched or t.dropped or t.watchlist or t.collected or t.favourite))
+  and not exists(select 1 from tracking_state t where t.media_id=w.id and t.user_id=${userId} and (t.watched or t.dropped or t.watchlist or t.collected))
   and not exists(select 1 from reading_progress r where r.work_id=w.id and r.user_id=${userId})
   and not exists(select 1 from ratings r where r.media_id=w.id and r.user_id=${userId} and r.value<2.5)
   and not exists(select 1 from game_playthroughs g where g.game_id=w.id and g.user_id=${userId} and g.status in ('completed','dropped','in-progress'))

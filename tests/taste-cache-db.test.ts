@@ -22,6 +22,7 @@ import {createTasteAccumulator,namedFeatures,prepareTasteReference} from '../src
 import {visibleFriendTaste} from '../scripts/benchmarks/incumbent-friend-taste';
 import {tasteOpportunityIds} from '../src/lib/social/taste-selection.server';
 const run=process.env.COAST_DB_TEST==='1'?test:test.skip;
+const rate = (owner:string,id:string) => getSql()`insert into ratings(user_id,media_id,value) values(${owner},${id},5)`;
 const user=crypto.randomUUID(),other=crypto.randomUUID(),ids=Array.from({length:4},()=>crypto.randomUUID());
 beforeAll(async()=>{if(process.env.COAST_DB_TEST!=='1')return;const sql=getSql();for(const id of [user,other])await sql`insert into users(id,username) values(${id},${'taste-'+id})`;
  await sql`insert into system_settings(key,value) values('coast','{"experimentalGaming":true,"experimentalMusic":true}') on conflict(key) do update set value=excluded.value`;
@@ -31,7 +32,7 @@ afterAll(async()=>{if(process.env.COAST_DB_TEST!=='1')return;const sql=getSql();
 run('task computes private bounded scores and excludes stale cached rankings',async()=>{
  const sql=getSql();
  for(const id of ids)await sql`insert into metadata_snapshots(media_id,provider,language,region,certificate) values(${id},'tmdb','en-GB','GB','15')`;
- for(const id of [ids[0],ids[1],ids[3]])await track(user,{mediaId:id,action:'favourite',value:true});
+ for(const id of [ids[0],ids[1],ids[3]])await sql`insert into social_reactions(user_id,target_kind,target_id,emoji) values(${user},'work',${id},'🔥')`;
  // Match creators/tags even when the candidate's genres do not overlap.
  await getSql()`update media set genres=array['Comedy'] where id=${ids[2]}`;
  await refreshTasteCaches();
@@ -66,7 +67,7 @@ run('task computes private bounded scores and excludes stale cached rankings',as
   await track(user,{mediaId:ids[0],action:'drop',value:true});
  const [current]=await getDb().execute<{revision:string}>(query`select ${tasteRevisionSql} as revision from users u where u.id=${user}::uuid`);expect(score.revision).not.toBe(current.revision);
  await refreshTasteCaches();const [updated]=await sql`select revision from user_taste_profiles where user_id=${user} and medium='movie'`;expect(updated.revision).toBe(current.revision);
- // Hiding a favourite from progress does not undo the user's explicit preference.
+ // Hiding a title with a positive reaction from progress does not undo the user's explicit preference.
  const [rebuilt]=await sql`select score,revision from user_taste_scores where user_id=${user} and work_id=${ids[2]}`;
  expect(rebuilt.revision).toBe(current.revision);expect(rebuilt.score).toBeGreaterThan(50);
  expect(await sql`select 1 from user_taste_scores where user_id=${user} and revision=${score.revision}`).toHaveLength(0);
@@ -489,7 +490,7 @@ run('taste jobs defer concurrent personal edits once and commit the frozen curso
  let changed=false;
  const reads=spyOn(featureReads,'workTasteFeatures').mockImplementation(async workIds=>{
   const result=await original(workIds);
-  if(!changed){changed=true;await db`update tracking_state set favourite=not favourite where user_id=${user} and media_id=${ids[0]}`;}
+  if(!changed){changed=true;await db`update tracking_state set dropped=not dropped where user_id=${user} and media_id=${ids[0]}`;}
   return result;
  });
  try{
@@ -547,7 +548,7 @@ run('private profile and match reads withdraw old source permissions immediately
  const db=getSql(),owner=crypto.randomUUID();
  await db`insert into users(id,username) values(${owner},${'taste-policy-'+owner})`;
  try{
-  for(const id of [ids[0],ids[1],ids[3]])await track(owner,{mediaId:id,action:'favourite',value:true});
+  for(const id of [ids[0],ids[1],ids[3]])await rate(owner,id);
   await refreshTasteCaches();
   const saved=await titleTaste(owner,ids[2]);
   expect(saved?.score).toBeGreaterThan(50);
@@ -632,7 +633,7 @@ run('card score batches are viewer-only, bounded and independent of profile rebu
  };
  try{
   await db`insert into users(id,username) values(${viewer},${'card-taste-'+viewer})`;
-  for(const id of [ids[0],ids[1],ids[3]])await track(viewer,{mediaId:id,action:'favourite',value:true});
+  for(const id of [ids[0],ids[1],ids[3]])await rate(viewer,id);
   await refreshTasteCaches();
   const expected=(await selectedItemMatches(viewer,[ids[2]],true)).get(ids[2]),before=await revision();
   expect(expected?.score).toBeGreaterThan(50);
@@ -671,7 +672,7 @@ run('a withdrawn medium or personalisation permission is checked again when priv
  const db=getSql(),owner=crypto.randomUUID();
  await db`insert into users(id,username) values(${owner},${'taste-withdraw-'+owner})`;
  try{
-  for(const id of ids.slice(0,2))await track(owner,{mediaId:id,action:'favourite',value:true});
+  for(const id of ids.slice(0,2))await rate(owner,id);
   await refreshTasteCaches();
   const admit=permissions.requireFeature;
   for(const feature of ['screen','personalisation'] as const){
@@ -694,7 +695,7 @@ run('one observed work is retained in the summary without preparing or hydrating
  const db=getSql(),owner=crypto.randomUUID();
  await db`insert into users(id,username) values(${owner},${'taste-single-'+owner})`;
  try{
-  await track(owner,{mediaId:ids[0],action:'favourite',value:true});
+  await track(owner,{mediaId:ids[0],action:'watch',value:true});
   await refreshTasteCaches();
   expect((await personalTaste(owner)).find(entry=>entry.medium==='movie')?.works).toBe(1);
   expect(await db`select 1 from user_taste_scores where user_id=${owner}`).toHaveLength(0);
@@ -757,7 +758,7 @@ run('linked tracks use the album reference on warm and on-demand item reads',asy
   await db`insert into music_credits(work_id,artist_id,role)
    select id,${artistId},'album-artist' from unnest(${db.array(albums,'UUID')}::uuid[]) as a(id)`;
   await db`insert into media_relationships(parent_id,child_id,kind,position) values(${albums[6]},${trackId},'contains',1)`;
-  for(const id of albums.slice(0,6))await track(owner,{mediaId:id,action:'favourite',value:true});
+  for(const id of albums.slice(0,6))await rate(owner,id);
   await refreshTasteCaches();
   const expected=await titleTaste(owner,albums[6]);
   expect(expected?.score).toBeGreaterThan(50);
@@ -805,7 +806,7 @@ run('verified episode credits score the individual item while uncredited episode
   await db`insert into seasons(media_id,show_id,season_number) values(${season},${target},1)`;
   await db`insert into metadata_snapshots(media_id,provider,raw) values
    (${season},'tmdb','{"facts":{"credits":[{"id":"45","name":"Guest director","role":"Director"}]}}')`;
-  for(const id of shows.slice(0,6))await track(owner,{mediaId:id,action:'favourite',value:true});
+  for(const id of shows.slice(0,6))await rate(owner,id);
   await refreshTasteCaches();
   const read=spyOn(featureReads,'workTasteFeatures');
   try{

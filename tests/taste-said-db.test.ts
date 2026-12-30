@@ -1,5 +1,7 @@
 import {afterAll,beforeAll,beforeEach,expect,test} from 'bun:test';
-import {getSql} from '../src/lib/server/db';
+import {sql as query} from 'drizzle-orm';
+import {getDb,getSql} from '../src/lib/server/db';
+import {tasteRevisionSql} from '../src/lib/social/taste-cache.server';
 import {recommendationRows} from '../src/lib/recommendations/query.server';
 import {dynamicFeed} from '../src/lib/recommendations/feed.server';
 import {yourRows} from '../src/lib/recommendations/your-rows.server';
@@ -138,11 +140,14 @@ run('turning one title down only takes that one out, and it can come back',async
 });
 run('it says how many others would go before anything is said',async()=>{
  const sql=getSql();
- for(const name of ['name','suzume','saw','arrival'] as const)await sql`insert into user_taste_scores(user_id,work_id,score,confidence,revision,breakdown) values(${user},${ids[name]},70,80,'x','{}')`;
+ const [{revision}]=await getDb().execute<{revision:string}>(query`select ${tasteRevisionSql} as revision from users u where u.id=${user}::uuid`);
+ for(const name of ['name','suzume','saw','arrival'] as const)await sql`insert into user_taste_scores(user_id,work_id,score,confidence,revision,breakdown) values(${user},${ids[name]},70,80,${revision},'{}')`;
  const offers=await tasteOffers(user,ids.ponyo);
  expect(offers.find(({trait})=>trait==='tag:anime')).toEqual({trait:'tag:anime',name:'Anime',word:'anime',gone:2});
  expect(offers.find(({trait})=>trait==='studio:studio ghibli')).toMatchObject({word:'Studio Ghibli',gone:0});
  expect((await personTaste(user)).statements).toEqual([]);
+ await sql`update user_taste_scores set revision='retired' where user_id=${user}`;
+ expect((await tasteOffers(user,ids.ponyo)).every(offer=>offer.gone===0)).toBe(true);
  await sql`delete from user_taste_scores where user_id=${user}`;
 });
 run('the page has what was said, its exceptions, what to ask about and a title for each',async()=>{
