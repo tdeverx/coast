@@ -1,6 +1,7 @@
 // How what someone says about their taste is written. No looks in here.
 import type { SaidPart } from 'coastal';
-import { saidWords, wordOf, type Reason } from '#lib/social/taste-said.js';
+import type { MatchReason as Reason } from '#lib/social/taste-reasons.js';
+import { saidWords, wordOf } from '#lib/social/taste-said.js';
 import type { TasteAnswer, TasteChoice, TasteLine } from '#lib/social/taste-page.js';
 import { picturesOf } from '../pictures';
 import { many } from '../when';
@@ -32,7 +33,17 @@ function clauses(reasons: readonly Reason[], leads: (reason: Reason) => SaidPart
 const joined = (parts: SaidPart[]) => parts.reduce<SaidPart[]>((all, part) => { const last = all.at(-1); if (typeof part === 'string' && typeof last === 'string') all[all.length - 1] = last + part; else all.push(part); return all; }, []);
 /** Why it fits someone or does not, as sentences: first what brings the number where it is, then what goes against that. `leads`: where a name goes. */
 export function whySays(score: number, reasons: readonly Reason[], leads: (reason: Reason, text: string) => SaidPart = (_, text) => ({ text })): SaidPart[] {
-  const to = (reason: Reason) => leads(reason, wordOf(reason.trait, reason.name)), fits = score >= 50, { good, bad } = sidesOf(reasons);
+  const to = (reason: Reason) => leads(reason, reason.trait ? wordOf(reason.trait, reason.name) : reason.name);
+  const fits = score >= 50, { good, bad } = sidesOf(reasons.filter(reason => reason.points !== 0));
+  if (reasons.some(reason => reason.points !== undefined)) {
+    const sentence = (one: Reason | undefined): SaidPart[] => {
+      if (!one) return [];
+      if (one.source === 'said' && one.how) return ['You ', saidWords[one.how], ' ', to(one), '.'];
+      return [one.good ? 'Your match goes up for ' : 'Your match goes down for ', to(one), '.'];
+    };
+    const [first, second] = fits ? [good[0], bad[0]] : [bad[0], good[0]];
+    return joined([...sentence(first), ...(first && second ? [' '] : []), ...sentence(second)]);
+  }
   const [first, second] = clauses(fits ? good : bad, to), other = clauses(fits ? bad : good, to);
   const capital = (parts: SaidPart[]) => parts.map((part, i) => (!i && typeof part === 'string' ? part.charAt(0).toUpperCase() + part.slice(1) : part));
   return joined([

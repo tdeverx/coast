@@ -5,17 +5,17 @@
 import * as v from 'valibot';
 import { adminAreas, adminLevels, levelOf, mayChange, mayMakeAdmin, type AdminArea, type AdminAreas } from '#lib/auth/admin-areas.js';
 import { emptyInviteDefaults, inviteDefaultsSchema, inviteDraftSchema, uuid, type CoastAccess, type InviteDefaults } from '#lib/auth/invites.js';
-import { coastOnly, differences, laid, rightOf, sameValue, type RightValue, type Sheet } from '#lib/auth/rights.js';
+import { coastOnly, differences, featureRights, laid, rightOf, sameValue, type GroupFeature, type RightValue, type Sheet } from '#lib/auth/rights.js';
 import { changeConfig } from '#lib/application/configuration.server.js';
 import type { FeaturePermissions } from '#lib/features.js';
 import { classifyFailure, logDiagnostic } from '../diagnostics';
-import { getConfig } from '../config';
+import { getConfig, invalidateFeatureSubject } from '../config';
 import { getSql } from '../db';
 import { notify, notifyMany } from '../notifications';
-import { featureChoicesSchema } from '../features';
+import { featureChoicesSchema, getFeatureConfig } from '../features';
 import { AppError } from '../security/errors';
 import { changeMemberAccess } from './account-management.server';
-import { hashToken, requireArea, requireUser, updateMemberFeatures, type SessionUser } from './index';
+import { applyFeatureWithdrawal, hashToken, requireArea, requireUser, updateMemberFeatures, type SessionUser } from './index';
 import { saveInvitePreset } from './invites.server';
 import { requireProof } from './security.server';
 
@@ -140,7 +140,7 @@ export async function people(actor: SessionUser | null) {
   }
   return {
     you: { id: admin.id, owner: !!admin.owner || everyone.some(({ id, owner }) => owner && id === admin.id) },
-    areas: config.adminAreas, makes: config.adminsMakeAdmins,
+    areas: config.adminAreas, adminFeatures: config.adminFeatures, makes: config.adminsMakeAdmins,
     may: { change: levelOf(admin, config.adminAreas, 'people') === 'change', makeAdmins: mayMakeAdmin(admin, config.adminAreas, config.adminsMakeAdmins) },
     everyone: everyone.map((one) => ({ ...one, mayChange: one.id !== admin.id && mayChange(admin, config.adminAreas, one) })),
     groups, asks,
@@ -437,6 +437,8 @@ export async function settleAsk(actor: SessionUser | null, id: string, raw: unkn
 
 const areasPatch = v.strictObject({
   areas: v.optional(v.partial(v.strictObject(Object.fromEntries(adminAreas.map((area) => [area, v.picklist(adminLevels)])) as Record<AdminArea, v.PicklistSchema<typeof adminLevels, undefined>>))),
+  features: v.optional(v.partial(v.strictObject(Object.fromEntries(featureRights.map(({id}) =>
+    [id, v.nullable(v.boolean())])) as Record<GroupFeature, v.NullableSchema<v.BooleanSchema<undefined>, undefined>>))),
   makes: v.optional(v.boolean()),
 });
 /** What admins get to, and whether they may make admins. Only the owner says. */
@@ -444,12 +446,24 @@ export async function saveAdminAreas(actor: SessionUser | null, raw: unknown) {
   const admin = requireUser(actor);
   if (!admin.owner) throw new AppError(403, 'Only the owner says what admins get to.', 'coast_owner_required');
   const input = v.parse(areasPatch, raw);
-  const next = await changeConfig(admin, (previous) => ({
-    ...(input.areas && { adminAreas: { ...previous.adminAreas, ...input.areas } as AdminAreas }),
-    ...(input.makes !== undefined && { adminsMakeAdmins: input.makes }),
-  }));
-  await audit(getSql(), 'admins.areas', admin.id, null, input as Record<string, unknown>);
-  return { areas: next.adminAreas, makes: next.adminsMakeAdmins };
+  const next = await changeConfig(admin, async (previous, db) => {
+    // A handover can have completed since the request was authenticated.
+    const [still] = await db`select id from users where id=${admin.id} and owner and role='admin' and not disabled for update`;
+    if (!still) throw new AppError(403, 'Only the owner says what admins get to.', 'coast_owner_required');
+    const adminFeatures = { ...previous.adminFeatures };
+    for (const key of Object.keys(input.features ?? {}) as GroupFeature[]) {
+      const value = input.features![key];
+      if (value == null) delete adminFeatures[key];
+      else adminFeatures[key] = value;
+    }
+    await audit(db, 'admins.areas', admin.id, null, input as Record<string, unknown>);
+    return {
+      ...(input.areas && { adminAreas: { ...previous.adminAreas, ...input.areas } as AdminAreas }),
+      ...(input.features && { adminFeatures }),
+      ...(input.makes !== undefined && { adminsMakeAdmins: input.makes }),
+    };
+  });
+  return { areas: next.adminAreas, adminFeatures: next.adminFeatures, makes: next.adminsMakeAdmins };
 }
 
 /** Hands the server to another admin. There is always exactly one owner, so whoever it was is an admin from then on. */
@@ -459,6 +473,7 @@ export async function handOver(actor: SessionUser | null, raw: unknown, sessionI
   const input = v.parse(v.strictObject({ to: uuid, password: v.optional(v.pipe(v.string(), v.maxLength(128))) }), raw);
   if (input.to === owner.id) throw new AppError(400, 'Choose another admin.');
   await getSql().begin(async (db) => {
+    await db`select pg_advisory_xact_lock_shared(hashtextextended('coast:configuration',0))`;
     await db`select pg_advisory_xact_lock(73001602)`;
     const [mine] = await db<{ hash: string | null; owner: boolean }[]>`select password_hash as hash, owner from users where id = ${owner.id} for update`;
     if (!mine?.owner) throw new AppError(403, 'Only the owner hands the server over.', 'coast_owner_required');
@@ -471,9 +486,15 @@ export async function handOver(actor: SessionUser | null, raw: unknown, sessionI
     if (!next.ready) throw new AppError(409, 'Make them an admin first. The owner is an admin with a password of their own.');
     const [home] = await db`select 1 from home_profiles where member_id = ${input.to}`;
     if (home) throw new AppError(409, 'They are in someone else’s home. They leave that one first, because whoever owns the server can’t be in one.');
+    const previous = await getFeatureConfig(owner.id, db);
+    const incoming = await getFeatureConfig(input.to, db);
     await db`update users set owner = false where id = ${owner.id}`;
     await db`update users set owner = true where id = ${input.to}`;
+    await applyFeatureWithdrawal(db, owner.id, owner.id, previous.features);
+    await applyFeatureWithdrawal(db, owner.id, input.to, incoming.features);
     await audit(db as unknown as Sql, 'account.owner', owner.id, input.to);
   });
+  invalidateFeatureSubject(owner.id);
+  invalidateFeatureSubject(input.to);
   return { ok: true };
 }

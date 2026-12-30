@@ -18,6 +18,8 @@ One size, one stroke: a little heavier than the text beside it. The pictures are
 
 Next to text, or alone in a circle with a `label` on the surface.
 
+Use `thumbsUp` for Taste and Like, `thumbsDown` for Dislike, `heart` for Love and `closeCircle` for Hate. Use `eyeOff` for Not interested and `pin` for Pin.
+
 ```svelte
 <Icon name="search" />
 ```

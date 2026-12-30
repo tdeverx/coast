@@ -1,5 +1,6 @@
 import { isDescriptiveTasteDimension, ratingInfluence, ratingVote, tasteCombinations, tasteRatingAdjustment, tasteReturnTieBreak, type FriendTasteAdjustment, type TasteRatingTerm } from './taste-rating-model';
 import { tasteSelectionAdjustment, type TasteSelection, type TasteSelectionBreakdown, type TasteSelectionSummary } from './taste-selection';
+import {castPull, roleShares} from './taste-people';
 import {applicableCreatorPattern,type CreatorPreferences} from './taste-creators';
 
 export const tasteMedia = [
@@ -27,7 +28,7 @@ export const tasteDimensionsByMedium = {
  book:['genres','tags','writers','publishers','franchises','languages','decades'],
  comic:['genres','tags','themes','writers','illustrators','publishers','franchises','languages','decades'],
 } as const satisfies Record<TasteMedium,readonly TasteDimension[]>;
-export type TasteFeature = {id:string;name:string};
+export type TasteFeature = {id:string; name:string; order?:number; episodes?:number; totalEpisodes?:number};
 export type TasteFeatures = Partial<Record<TasteDimension,TasteFeature[]>>;
 export type TasteEvidence = {id:string;weight:number;features:TasteFeatures};
 export type TasteAffinity = TasteFeature & {
@@ -116,11 +117,12 @@ function recordOutcome(target:{outcomes?:Outcomes},{opinion,completion}:Observat
  }
 }
 
-function recordVote(totals:Map<TasteDimension,Map<string,AffinityTotals>>,known:Map<TasteDimension,DimensionTotals>,features:TasteFeatures,vote:number,observations:Observations){
+function recordVote(totals:Map<TasteDimension,Map<string,AffinityTotals>>,known:Map<TasteDimension,DimensionTotals>,features:TasteFeatures,vote:number,observations:Observations,actors?:ReadonlySet<string>){
  const weightedVote=vote*observations.weight;
  const ratedReturnEvidence=observations.explicit&&observations.consumed&&vote>=0&&
  (vote>0||observations.returned);
  return visitFeatures(features,(dimension,{id,name})=>{
+  if(dimension==='cast' && actors && !actors.has(id))return;
   const values=totals.get(dimension)!;
   let entry=values.get(id);
   if(!entry){
@@ -388,7 +390,7 @@ function affinityEvidence(samples:number,explicit:number,observed:number,positiv
 }
 
 /** The job streams distinct roots. Only feature totals and constant-size counters survive each page. */
-export function createTasteAccumulator(ratings:RatingSummary={count:0,median:null},asOfMs=Date.now()){
+export function createTasteAccumulator(ratings:RatingSummary={count:0,median:null},asOfMs=Date.now(),actors?:ReadonlySet<string>){
  const totals=featureTotals<AffinityTotals>();
  const known=new Map<TasteDimension,DimensionTotals>(tasteDimensions.map(dimension=>[dimension,{inferredConsumed:0,inferredRepeated:0,explicitConsumed:0,explicitRepeated:0}]));
  const combinations=new Map<string,CombinationTotals>();
@@ -401,7 +403,7 @@ export function createTasteAccumulator(ratings:RatingSummary={count:0,median:nul
    if(evidence.rating===null&&!evidence.explicit&&!evidence.implicit&&!evidence.consumed&&!evidence.dropped)return;
    const strongReturn=!!evidence.deliberateReturn&&!evidence.dropped&&evidence.implicit>=0&&(evidence.rating===null||evidence.rating>=3);
    const vote=workVote(evidence,negativeWeight,strongReturn);
-   // A dated watch is evidence of a choice, regardless of when a rating or favourite was imported.
+   // A dated watch is evidence of a choice, regardless of when a rating was imported.
    const experience=evidence.consumed?datedChoice(evidence.lastExperiencedAt,asOfMs,evidence.deliberateReturn||evidence.repeated?1:0,1):undefined;
    const ratingChoice=evidence.rating===null?undefined:datedChoice(evidence.lastRatedAt,asOfMs,
     ratingVote(evidence.rating,negativeWeight),ratingInfluence(evidence.rating)*(evidence.ratingReliability??1));
@@ -413,7 +415,7 @@ export function createTasteAccumulator(ratings:RatingSummary={count:0,median:nul
     opinion:evidence.dropped&&vote.value<0?false:strongReturn||evidence.rating!==null&&evidence.rating>=4||evidence.explicit>0&&evidence.rating===null?true
      :evidence.rating!==null&&evidence.rating<=2.5?false:null,
     completion:evidence.completion??null};
-   if(!recordVote(totals,known,features,vote.value,observations))return;
+   if(!recordVote(totals,known,features,vote.value,observations,actors))return;
    if(vote.explicit)explicitWorks++;
    else inferredWorks++;
    if(observations.consumed&&(!vote.explicit||vote.value>0||vote.value===0&&observations.returned)){
@@ -435,7 +437,7 @@ export function createTasteAccumulator(ratings:RatingSummary={count:0,median:nul
    for(const {rating,features} of groups){
     const vote=ratingVote(rating);
     recordVote(totals,known,features,vote,{explicit:true,weight:ratingInfluence(rating),rating,
-     consumed:false,repeated:false,returned:false,positiveFeedback:rating>=3.5,opinion:null,completion:null});
+     consumed:false,repeated:false,returned:false,positiveFeedback:rating>=3.5,opinion:null,completion:null},actors);
    }
   },
   returnWeights(){return combinationReturnWeights(combinations);},
@@ -523,7 +525,7 @@ export type TasteReference={
  creators?: CreatorPreferences;
 };
 type TasteReason={dimension:TasteDimension;name:string;direction:Direction;samples:number};
-type SignalEvidence=Omit<TasteReason,'dimension'>&{explicit:number;affinity:number;support:number;creator?:{liked:number;rated:number;independent:number}};
+type SignalEvidence=Omit<TasteReason,'dimension'>&{id?:string;share?:number;explicit:number;affinity:number;support:number;creator?:{liked:number;rated:number;independent:number}};
 export type TasteSignalBreakdown={dimension:TasteDimension;context:boolean;fit:number;matched:number;compared:number;weightShare:number;evidence:SignalEvidence[]};
 export type TasteScoreBreakdown={
  signals:TasteSignalBreakdown[];
@@ -574,7 +576,7 @@ export function prepareTasteReference(profile:SavedTasteProfile,ratingWeights?:T
 }
 
 /** JSONB key order is immaterial. Evaluate genres before their descriptive aliases on every read. */
-export function scorerFromReference(reference:TasteReference,inspect=false){
+export function scorerFromReference(reference:TasteReference,inspect:boolean|'terms'=false){
  return (features:TasteFeatures):TasteFit=>{
   const dimensions:TasteFit['dimensions']={},reasons:(TasteReason&{strength:number})[]=[];
   const signals: (Omit<TasteSignalBreakdown,'weightShare'>&{weight:number})[]|undefined=inspect?[]:undefined;
@@ -603,6 +605,8 @@ export function scorerFromReference(reference:TasteReference,inspect=false){
    const evidence: (SignalEvidence&{strength:number})[]|undefined=inspect?[]:undefined;
    let support=0,numerator=0,strongestSupport=0,strongestContribution=0,creatorWeight=0,known=0,compared=0;
    let best:TasteReason|undefined,bestStrength=-1;
+   const role = dimension === 'cast' ? roleShares(candidates, feature =>
+    Object.hasOwn(lookup,feature.id) ? castPull(feature) : undefined) : undefined;
    for(const feature of candidates){
     if(seen.has(feature.id))continue;
     seen.add(feature.id);
@@ -623,6 +627,7 @@ export function scorerFromReference(reference:TasteReference,inspect=false){
     const rolesForPerson=personDimensions.has(dimension)?roles.get(feature.id)??1:1;
     let reliability=featureSupport/rolesForPerson;
     if(dimension==='artists'&&feature.id.startsWith('artist-name:'))reliability*=0.35;
+    if (role) reliability *= role(castPull(feature));
     const baseReliability=reliability;
     strongestSupport=Math.max(strongestSupport,reliability);
     const pattern=value>0&&(dimension==='directors'||dimension==='writers')?
@@ -636,7 +641,7 @@ export function scorerFromReference(reference:TasteReference,inspect=false){
     numerator+=value*reliability;
     strongestContribution=Math.max(strongestContribution,reliability);
     const strength=Math.abs(value)*reliability;
-    evidence?.push({name,direction,samples,explicit,affinity:Math.round(50+50*value),support:baseReliability,strength,
+    evidence?.push({...(inspect==='terms' && {id:feature.id,share:value*reliability}),name,direction,samples,explicit,affinity:Math.round(50+50*value),support:baseReliability,strength,
      ...(pattern?{creator:{liked:pattern.liked,rated:pattern.rated,independent:pattern.independent}}:{})});
     if(strength>bestStrength||strength===bestStrength&&best&&name<best.name){
      best={dimension,name,direction,samples};bestStrength=strength;
@@ -663,7 +668,8 @@ export function scorerFromReference(reference:TasteReference,inspect=false){
    matches+=known;
    dimensions[dimension]=Math.round(50+50*fit);
    if(evidence)signals?.push({dimension,context:contextual,fit:dimensions[dimension]!,matched:known,compared,weight,
-    evidence:evidence.sort((a,b)=>b.strength-a.strength||a.name.localeCompare(b.name)).slice(0,5).map(({strength,...entry})=>entry)});
+    evidence:inspect==='terms' ? evidence.map(({strength,...entry})=>({...entry,share:entry.share! / support}))
+      : evidence.sort((a,b)=>b.strength-a.strength||a.name.localeCompare(b.name)).slice(0,5).map(({strength,...entry})=>entry)});
    if(best)reasons.push({...best,strength:bestStrength*weight/strongestContribution});
   }
   // Correlated context such as language and country corroborates the primary evidence.

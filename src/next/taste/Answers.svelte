@@ -1,10 +1,32 @@
-<!-- The four answers, and taking one back, as the lines of a menu. The same everywhere. -->
+<!-- One private answer. Picking it again takes it back. -->
 <script lang="ts">
   import { Cell, Divider } from 'coastal';
-  import { answers, taste, type What } from './taste.svelte';
-  let { what }: { what: What } = $props();
-  const now = $derived(taste.how(what.trait));
+  import { answers, taste, turnsDown, type About, type What } from './taste.svelte';
+  import type { Said } from '#lib/social/taste-said.js';
+  let { what }: { what: What | About } = $props();
+  const now = $derived(taste.choice(what));
+  function pick(value: Said) {
+    if ('trait' in what) taste.tell(what, value === now ? undefined : value);
+    else void taste.answer(what.id, value === now ? null : value, value === now ? value : undefined);
+  }
+  function turn() {
+    if ('id' in what) void (now === 'not' ? taste.allow(what.id) : taste.refuse(what));
+  }
 </script>
 
-{#each answers as { value, label, icon } (value)}<Cell {icon} {label} pressed={now === value} onclick={() => taste.tell(what, value)} />{/each}
-{#if now}<Divider /><Cell icon="undo" label="Say nothing" onclick={() => taste.tell(what)} />{/if}
+{#if 'trait' in what && what.picks}
+  {@const from = what.trait}
+  {@const picks = what.picks}
+  {#snippet people()}
+    {#each picks as pick (pick.trait)}
+      <Cell label={pick.title} value={picks.some(p => p !== pick && p.title === pick.title) ? 'TMDB ' + pick.trait.slice(7) : undefined} onclick={() => taste.choose(from, pick.trait)} />
+    {/each}
+  {/snippet}
+  <Cell icon="user" label="Choose a person" menu={people} />
+  <Divider />
+{/if}
+{#each answers as { value, label, icon } (value)}<Cell {icon} {label} pressed={now === value} onclick={() => pick(value)} />{/each}
+{#if 'id' in what && turnsDown(what.kind)}
+  <Divider />
+  <Cell icon="eyeOff" label="Not interested" pressed={now === 'not'} onclick={turn} />
+{/if}

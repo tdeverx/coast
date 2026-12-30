@@ -4,7 +4,9 @@ import {createTasteAccumulator, prepareTasteReference, scorerFromReference, tast
 import {applyTasteV2Display, fitTasteV2Display, tasteV2DisplayFolds, tasteV2DisplayFoldCount, type TasteV2Display, type DisplayPoint} from './taste-v2-display';
 import {asFit, fitOrderedRatings, fromStars, orderedValue, type OrderedModel, type OrderedObservation} from './taste-v2-ordinal';
 import type {TasteObservation} from './taste-training';
-import { statementRatingMinimum, type Statement } from './taste-said';
+import { castPull, isPerson, roleShares } from './taste-people';
+import { statementRatingMinimum, type Said, type Statement, type Trait as StatementKey } from './taste-said';
+import { topicOf } from './taste-topics';
 import { favouritePattern, type TastePatterns } from './taste-patterns';
 import { sharedEstimate, type SharedTopics } from './taste-transfer';
 import { patternTraits, fitPreferences, fitStatements, statementEffect, type StatementFit } from './taste-feedback';
@@ -14,7 +16,7 @@ export type TasteV2Medium = 'movie' | 'show';
 export type TasteV2Dimension = TasteDimension | 'creators';
 export type TasteV2Features = TasteFeatures & {creators?: TasteFeature[]};
 export type TasteV2Observation = Omit<TasteObservation, 'features'> & {
-  features: TasteV2Features; refused?: boolean; statementEligible?: boolean; family?: string;
+  features: TasteV2Features; answer?: Said; refused?: boolean; statementEligible?: boolean; family?: string;
 };
 export type TasteV2Stage = 'baseline' | 'ordinal' | 'metadata' | 'actions' | 'combined' | 'context' | 'personal' | 'contrast' | 'balanced' | 'calibrated';
 export type TasteV2Options = {
@@ -48,14 +50,18 @@ const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(h
 export type TasteV2Catalogue = {size:number; counts:Record<string,number>; known:Partial<Record<Family,number>>};
 
 /** Counts describe the eligible catalogue, not what the viewer saw or disliked. */
-export function prepareTasteV2Catalogue(rows:Iterable<TasteV2Features>, dimensions:readonly Family[]=screenFamilies):TasteV2Catalogue {
+export function prepareTasteV2Catalogue(rows:Iterable<TasteV2Features>, dimensions:readonly Family[]=screenFamilies, actors?:ReadonlySet<string>):TasteV2Catalogue {
   const counts:Record<string,number>=Object.create(null);
   const known:Partial<Record<Family,number>>={};
   let size=0;
   for(const features of rows) {
     size++;
-    const terms=tokens(features,dimensions);
     const seen=new Set<Family>();
+    // Retain coverage even when every credit is new to this viewer. Avoid
+    // allocating a key and counter per unrelated actor just to discard it.
+    const filter = actors && features.cast?.length && dimensions.includes('cast');
+    if (filter) seen.add('cast');
+    const terms=tokens(filter ? {...features,cast:features.cast!.filter(c => actors!.has(c.id))} : features,dimensions);
     for(const t of terms) {
       counts[t.key]=(counts[t.key]??0)+1;
       seen.add(t.dimension);
@@ -66,7 +72,7 @@ export function prepareTasteV2Catalogue(rows:Iterable<TasteV2Features>, dimensio
 }
 
 type Counts = {watched:number; completed:number; returns:number; favourites:number; drops:number};
-type Trait = {dimension: Family; id:string; name:string; key:string};
+type Trait = {dimension: Family; id:string; name:string; key:string; pull?:number};
 export type TasteV2Affinity = Omit<Trait, 'key'> & Counts & {
   affinity:number; confidence:number; works:number; independent:number; rated:number;
   supporting:string[]; contradicting:string[]; familiarity?:number; ratingFit?:number; ratingConfidence?:number; actionFit?:number; actionConfidence?:number;
@@ -81,6 +87,8 @@ export type TasteV2Profile<M extends TasteMedium = TasteV2Medium> = {
   statements?: StatementFit;
   patterns?: TastePatterns;
   shared?: SharedTopics;
+  /** Sparse replacements for the traits touched by each standalone title answer. */
+  heldAnswers?: Record<string, Record<string, HeldTrait>>;
   /** Stands in for `affinities` on a server that keeps many profiles at hand. Never published. */
   traits?:TasteV2Traits;
 };
@@ -103,15 +111,17 @@ function tokens(features:TasteV2Features, dimensions:readonly Family[]):Trait[] 
         if (descriptions.has(label)) continue;
         descriptions.add(label);
       }
-      result.push({dimension, id:f.id, name:f.name || f.id, key:fingerprint(dimension,f.id)});
+      result.push({dimension, id:f.id, name:f.name || f.id, key:fingerprint(dimension,f.id),
+        pull: dimension === 'cast' ? castPull(f) : undefined});
     }
   }
   return result;
 }
 
 type Vote = {value:number; mass:number; weak?:boolean};
-const refusalStars = 2;
-const refusalVote: Vote = {value:fromStars(refusalStars), mass:.2, weak:true};
+// Use the ordinal scale for learning only. No private answer is a real
+// rating, a calibration target or a peer example.
+const answerLevel:Record<Said,number> = {2:5,1:4,[-1]:2,[-2]:1};
 function ratingVote(stars:number|null, reliability=1):Vote|undefined {
   if (stars === null || !Number.isFinite(stars) || stars < 0 || stars > 5 || !(reliability>0)) return;
   const value = fromStars(stars);
@@ -177,7 +187,10 @@ function observe(total:Total, work:TasteV2Observation['work'], group:string, opi
   if (value<0) remember(total.bad,work.id,-value);
 }
 
-function affinity(total:Total,chosen:number,catalogue?:TasteV2Catalogue):TasteV2Affinity {
+const incidental=new Set<Family>(['cast','cinematographers','composers']);
+const keepAffinity = (t: Total, works: number) => works < 12 || t.works > 1 || !incidental.has(t.trait.dimension);
+
+function affinity(total:Total,chosen:number,catalogue?:TasteV2Catalogue, groups=total.groups.size):TasteV2Affinity {
   const {dimension,id,name} = total.trait;
   // Behaviours are a distinct source of evidence. A large number of single watches
   // cannot overwhelm a well-supported explicit affinity for the same trait.
@@ -185,7 +198,7 @@ function affinity(total:Total,chosen:number,catalogue?:TasteV2Catalogue):TasteV2
   const mass = total.ratingMass+actionMass;
   const actionMean = total.behaviorMass ? total.behaviorSum/total.behaviorMass : 0;
   const signed = (total.ratingSum + actionMass*actionMean) / Math.max(mass,Number.EPSILON);
-  const groupRatio = total.groups.size/total.works;
+  const groupRatio = groups/total.works;
   const independentFactor = specific.has(dimension) && dimension!=='franchises' ? Math.sqrt(groupRatio) : 1;
   const confidence = mass*independentFactor;
   const certainty=(amount:number)=>Math.round(100*amount*independentFactor/(amount*independentFactor+3));
@@ -198,10 +211,16 @@ function affinity(total:Total,chosen:number,catalogue?:TasteV2Catalogue):TasteV2
   // is absent for this entire family in the catalogue, use only actual return breadth.
   const familiar=observed===0 ? 0 : frequency*(catalogue && (catalogue.known[dimension]??0)>0
     ? clamp(Math.log(rateRatio)/2,0,1) : 1);
+  // An answer alone can suggest interest. Give positive answers at
+  // least one rating's denominator, so one Love can establish a Like,
+  // and two Loves can go further. Retain the neutral prior
+  // for inferred dislikes. Actual ratings use their observed mass.
+  const denominator = total.rated ? total.ratingMass
+    : total.ratingSum > 0 ? Math.max(1,total.ratingMass) : 1+total.ratingMass;
   return {dimension,id,name,familiarity:familiar,
-    ...(total.ratingMass ? {ratingFit:asFit(total.ratingSum/(total.rated ? total.ratingMass : 1+total.ratingMass)),ratingConfidence:certainty(total.ratingMass)} : {}),
+    ...(total.ratingMass ? {ratingFit:asFit(total.ratingSum/denominator),ratingConfidence:certainty(total.ratingMass)} : {}),
     ...(total.behaviorMass ? {actionFit:asFit(actionMean),actionConfidence:certainty(total.behaviorMass)} : {}),
-    works:total.works,independent:total.groups.size,rated:total.rated,
+    works:total.works,independent:groups,rated:total.rated,
     confidence:Math.round(100*confidence/(confidence+3)),affinity:asFit(signed),...total.counts,
     supporting:total.good.map(v=>v.id),contradicting:total.bad.map(v=>v.id)};
 }
@@ -288,7 +307,37 @@ function jointFit(rows:RatingRow[], totals:Map<string,Total>):Pair[] {
   return result;
 }
 
+/** In a mature profile both scorers already discard one-off credits.
+ * Skip their per-person accumulators, keeping the title, actor order,
+ * episode credits and coverage available to every other calculation. */
+function recurringCast(rows:readonly TasteV2Observation[],medium:TasteMedium,exclude?:string) {
+  if (medium !== 'movie' && medium !== 'show') return;
+  const rated = new Set<string>();
+  for (const {work} of rows) if (work.medium===medium && work.id!==exclude && ratingVote(work.rating,work.ratingReliability)) {
+    rated.add(work.id);
+    if (rated.size===12) break;
+  }
+  if (rated.size<12) return;
+  const seen = new Set<string>(), recurring = new Set<string>();
+  function add(features:TasteV2Features) {
+    for (const {id} of features.cast ?? []) {
+      if (seen.has(id)) recurring.add(id);
+      else seen.add(id);
+    }
+  }
+  for (const row of rows) {
+    add(row.features);
+    for (const child of row.credits ?? []) add(child.features);
+  }
+  return recurring;
+}
+
 export function trainTasteV2<M extends TasteMedium>(medium:M, observations:readonly TasteV2Observation[], options:TasteV2Options={}):TasteV2Profile<M> {
+  return fitTaste(medium, observations, options);
+}
+
+function fitTaste<M extends TasteMedium>(medium:M, observations:readonly TasteV2Observation[], options:TasteV2Options,
+  capture?: { totals: Map<string,Total>; actors: Set<string> }):TasteV2Profile<M> {
   const stage=options.stage??'personal';
   if(stage==='calibrated') {
     // Exact exclusion applies to every training step, including learning the card
@@ -300,7 +349,7 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
       return true;
     });
     const base:TasteV2Options={...options,stage:'balanced',excludeRoot:undefined};
-    const model=trainTasteV2(medium,rows,base);
+    const model=fitTaste(medium,rows,base,capture);
     const rated=rows.filter(r=>r.work.rating!==null && (r.work.ratingReliability??1)>=1);
     const eligible = rated.filter(row => row.statementEligible !== false);
     const established = eligible.length >= statementRatingMinimum;
@@ -342,23 +391,28 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
     const at=work.lastExperiencedAt ? new Date(work.lastExperiencedAt).getTime() : 0;
     return Number.isFinite(at)?Math.max(last,at):last;
   },0);
-  const viewing=personal && medium==='show' ? createTasteAccumulator({count:0,median:null},lastExperience) : undefined;
-  const signed=stage==='balanced' ? createTasteAccumulator({count:0,median:null},lastExperience) : undefined;
+  const actors = stage==='balanced' ? recurringCast(observations,medium,options.excludeRoot) : undefined;
+  const viewing=personal && medium==='show' ? createTasteAccumulator({count:0,median:null},lastExperience,actors) : undefined;
+  const signed=stage==='balanced' ? createTasteAccumulator({count:0,median:null},lastExperience,actors) : undefined;
   const dimensions=personalDimensionsFor(medium).filter(f=>(options.dimensions ? options.dimensions.includes(f) :
     (stage==='baseline' || stage==='ordinal') ? f==='genres' || f==='tags' : true) && (f!=='networks' || medium==='show'));
-  const totals=new Map<string,Total>(), seen=new Set<string>();
+  const totals=capture?.totals ?? new Map<string,Total>(), seen=new Set<string>();
   const rows:RatingRow[]=[];
   let works=0, ratings=0, chosen=0;
   for(const observation of observations) {
-    const {work}=observation;
+    const {answer, refused} = observation;
+    const original = observation.work;
+    const work = original.explicit && (original.rating !== null || answer || refused)
+      ? {...original, explicit:0} : original;
     if(work.medium!==medium || work.id===options.excludeRoot || seen.has(work.id)) continue;
     seen.add(work.id);
     const entries=tokens(observation.features,dimensions);
     const group=observation.features.franchises?.[0]?.id ? 'series:'+observation.features.franchises[0].id : 'work:'+work.id;
     const reliability=work.ratingReliability??1;
-    // One fifth of a two-star label. A rating or explicit favourite takes priority.
-    const weak = !!observation.refused && work.rating === null && work.explicit <= 0 && ratingsEnabled;
-    const opinion = weak ? refusalVote : ratingsEnabled ? ratingVote(work.rating, reliability) : undefined;
+    const weak = !!(answer || refused) && work.rating === null && ratingsEnabled;
+    const level = answer ? answerLevel[answer] : 2;
+    const opinion = weak ? {value:fromStars(level),mass:answer ? .5 : .2,weak:true}
+      : ratingsEnabled ? ratingVote(work.rating, reliability) : undefined;
     const action=actionsEnabled ? behaviour(work,options.habits??false) : undefined;
     const scoped=ratingsEnabled ? observation.credits : undefined;
     if(signed) {
@@ -371,11 +425,11 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
     if(action && work.consumed) chosen++;
     if(opinion) {
       if (!weak) ratings++;
-      rows.push({id:work.id,group,rating:weak ? refusalStars : work.rating!,reliability:weak ? opinion.mass : reliability,traits:entries,weak});
+      rows.push({id:work.id,group,rating:weak ? level : work.rating!,reliability:weak ? opinion.mass : reliability,traits:entries,weak});
     }
     const admitted=new Set<string>();
     function addTrait(t:Trait, rating:Vote|undefined, actionVote:Vote|undefined) {
-      if(admitted.has(t.key)) return;
+      if(admitted.has(t.key) || (t.dimension==='cast' && actors && !actors.has(t.id) && !capture?.actors.has(t.id))) return;
       admitted.add(t.key);
       let total=totals.get(t.key);
       if(!total) {
@@ -395,8 +449,7 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
   }
   // A lone incidental credit is not a pattern, and storing every such performer
   // more than doubles a mature profile. The canonical work still trains other traits.
-  const incidental=new Set<Family>(['cast','cinematographers','composers']);
-  const retained=[...totals.values()].filter(t=>stage!=='balanced' || works<12 || t.works>1 || !incidental.has(t.trait.dimension));
+  const retained=[...totals.values()].filter(t=>stage!=='balanced' || keepAffinity(t,works));
   const result:TasteV2Profile<M>={version:tasteV2Version,medium,stage,works,ratings,dimensions,
     affinities:retained.map(t=>affinity(t,chosen,personal && medium==='movie' ? undefined : options.catalogue)),pairs:[]};
   const personalDimensions = medium!=='movie' ? dimensions : dimensions.filter(f=>descriptive.has(f) ||
@@ -424,6 +477,87 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
   return result;
 }
 
+// Only these measurements can change when a vote with no viewing history is removed.
+// Keep the hot path small for long casts. A missing trait has no other evidence.
+type HeldTrait = null | [independent:number, affinity:number, confidence:number,
+  ratingFit:number|null, ratingConfidence:number|null, actionConfidence:number|null];
+
+/** Title-only answers have no stars, watches or examples. Learn their half votes
+ * after fitting the rating scale and peer errors. Each vote touches just its own
+ * traits, so removing it needs neither a new fit nor a slice of unrelated history. */
+export function fitWithTitleAnswers<M extends TasteMedium>(medium:M, history:readonly TasteV2Observation[],
+  answers:readonly TasteV2Observation[], options:TasteV2Options, hold:boolean) {
+  const calibrated = {...options,stage:'calibrated' as const};
+  if (!answers.length) {
+    const base = fitTaste(medium,history,calibrated);
+    return {base,model:base};
+  }
+  const actors = new Set<string>(), repeatedActors = new Set<string>();
+  for (const {features} of answers) for (const {id} of features.cast ?? []) {
+    if (actors.has(id)) repeatedActors.add(id);
+    actors.add(id);
+  }
+  const totals = new Map<string,Total>();
+  const base = fitTaste(medium,history,calibrated,{totals,actors});
+  const works = base.works + answers.length;
+  const held: NonNullable<TasteV2Profile['heldAnswers']> = {};
+  const changed = new Map<string,{ total:Total; repeated:Set<string>; votes:{id:string; value:number; group:string}[] }>();
+  for (const {work,features,answer} of answers) {
+    if (!answer) continue;
+    const value = fromStars(answerLevel[answer]);
+    const group = features.franchises?.[0]?.id ? 'series:'+features.franchises[0].id : 'work:'+work.id;
+    if (hold) held[work.id] = {};
+    for (const t of tokens(features,base.dimensions)) {
+      // A one-off actor without any other evidence cannot survive keepAffinity.
+      if (works >= 12 && t.dimension === 'cast' && !repeatedActors.has(t.id) && !totals.has(t.key)) continue;
+      let sample = changed.get(t.key);
+      if (!sample) {
+        sample = {total:totals.get(t.key) ?? newTotal(t), repeated:new Set(), votes:[]};
+        changed.set(t.key,sample);
+      }
+      if (sample.total.groups.has(group)) sample.repeated.add(group);
+      observe(sample.total,work,group,{value,mass:.5,weak:true},undefined);
+      if (hold) sample.votes.push({id:work.id,value,group});
+    }
+  }
+  const affinities = new Map(base.affinities.map(t => [fingerprint(t.dimension,t.id),t]));
+  for (const [key,{total,repeated,votes}] of changed) {
+    if (!keepAffinity(total,works)) continue;
+    const original = affinities.get(key);
+    const updated = affinity(total,0);
+    updated.familiarity = original?.familiarity ?? 0;
+    affinities.set(key,updated);
+    for (const vote of votes) {
+      const without = {...total,works:total.works-1,ratingMass:total.ratingMass-.5,ratingSum:total.ratingSum-.5*vote.value};
+      if (!without.works || !keepAffinity(without,works-1)) {
+        held[vote.id][key] = null;
+        continue;
+      }
+      const t = affinity(without,0,undefined,total.groups.size - Number(!repeated.has(vote.group)));
+      held[vote.id][key] = [t.independent,t.affinity,t.confidence,t.ratingFit ?? null,t.ratingConfidence ?? null,t.actionConfidence ?? null];
+    }
+  }
+  return {base,model:{...base, works,
+    affinities:[...affinities.values()], ...(hold && {heldAnswers:held})}};
+}
+
+/** A projection over either the compact reader or the in-memory model. */
+export function withoutTitleAnswer<M extends TasteMedium>(profile:TasteV2Profile<M>, root:string) {
+  const held = profile.heldAnswers?.[root];
+  if (!held) return profile;
+  const source = index(profile).traits;
+  const get = (key:string) => {
+    const value = held[key];
+    if (value === null) return;
+    const t = source.get(key);
+    if (!value || !t) return t;
+    const [independent,affinity,confidence,ratingFit,ratingConfidence,actionConfidence] = value;
+    return {...t, works:t.works-1, independent, affinity, confidence, ratingFit:ratingFit ?? undefined,
+      ratingConfidence:ratingConfidence ?? undefined, actionConfidence:actionConfidence ?? undefined};
+  };
+  return {...profile, works:profile.works-1, affinities:[], traits:{get,has:(key:string) => !!get(key)}};
+}
+
 type Index = {traits:TasteV2Traits;pairs:Map<string,Pair>};
 const indices = new WeakMap<TasteV2Profile<TasteMedium>,Index>();
 function index(profile:TasteV2Profile<TasteMedium>) {
@@ -436,7 +570,7 @@ function index(profile:TasteV2Profile<TasteMedium>) {
 }
 
 /** Compact server-side result. Contributions are points on the card's scale. */
-export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:TasteV2Features, options:{details?:boolean; baseline?:boolean}={}):TasteV2Result {
+export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:TasteV2Features, options:{details?:boolean; baseline?:boolean; trace?:Map<StatementKey,number>}={}):TasteV2Result {
   if (!profile.works && profile.shared) {
     const hint = sharedEstimate(profile.shared, features);
     return hint ? {...hint, signals:[], reason:'Shared personal preferences'}
@@ -452,7 +586,7 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
       {score:null,confidence:0,signals:[],reason:profile.works?'Insufficient shared evidence':'No personal evidence'};
     if(profile.stage==='personal' || profile.stage==='contrast') return fit;
     const raw = supported ? balance(profile,features,fit,details) : fit;
-    const context = profile.patterns && patternTraits(profile.medium, features);
+    const context = profile.patterns && patternTraits(profile.medium, features, true);
     if (context) {
       const favourite = favouritePattern(profile.patterns, context);
       if (favourite && favourite.score > (raw.score ?? 50)) {
@@ -463,9 +597,13 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
           if (details) raw.base = 50;
         }
         if (details) {
-          const label = (key:string) => key.startsWith('cast:')
-            ? features.cast?.find(actor => key === 'cast:' + actor.id)?.name ?? key
-            : key.slice(key.indexOf(':') + 1);
+          const label = (key:string) => isPerson(key)
+            ? [...features.creators ?? [], ...features.directors ?? [], ...features.cast ?? []]
+              .find(person => person.id === 'tmdb:' + key.slice(7))?.name ?? 'Person'
+            : topicOf.get(key as StatementKey)?.name ??
+              [...features.studios ?? [], ...features.networks ?? [], ...features.developers ?? [], ...features.tags ?? [],
+                ...features.themes ?? [], ...features.genres ?? [], ...features.artists ?? [], ...features.writers ?? []]
+                .find(term => term.name.toLowerCase() === key.slice(key.indexOf(':') + 1))?.name ?? key.slice(key.indexOf(':') + 1);
           raw.signals.unshift({dimension:'combination', id:pairKey(topic, other), name:label(topic) + ' + ' + label(other),
             affinity:score, works:families, independent:families, rated:families, confidence,
             watched:0, completed:0, returns:0, favourites:0, drops:0, supporting:[], contradicting:[],
@@ -475,8 +613,9 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
         raw.score = score;
       }
     }
+    const before = raw.score ?? 50;
     const effect = !options.baseline && profile.statements ?
-      statementEffect(profile.statements, profile.medium, features, raw.score, context) : undefined;
+      statementEffect(profile.statements, profile.medium, features, raw.score, context, options.trace) : undefined;
     if (effect !== undefined) {
       raw.baseline = raw.score === null ? null : Math.round(applyTasteV2Display(profile.display, raw.score));
       const from = raw.score ?? 50;
@@ -489,7 +628,9 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
     }
     if(raw.score===null || !profile.display) return raw;
     const adjusted=applyTasteV2Display(profile.display,raw.score);
-    const factor=raw.score===50 ? 1 : (adjusted-50)/(raw.score-50);
+    // Display the learned terms on their own scale. A later declaration
+    // moves only its own line, never the relative weight of the cast.
+    const factor = before === 50 ? 1 : (applyTasteV2Display(profile.display,before)-50)/(before-50);
     const signals=raw.signals.map(t=>({...t,contribution:t.contribution*factor}));
     return {...raw,score:Math.round(adjusted),signals,
       ...(details?{base:adjusted-signals.reduce((total,s)=>total+s.contribution,0)}:{})};
@@ -505,32 +646,38 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
   if(!evidence) return {score:null,confidence:0,signals:[],reason:profile.works?'Insufficient shared evidence':'No personal evidence'};
 
   const details=options.details!==false;
-  const familyCounts=new Map<Family,number>(), ordinalCounts=new Map<Family,number>();
+  const familyMass=new Map<Family,number>(), ordinalMass=new Map<Family,number>();
   const present=new Map<Family,number>();
-  for(const t of entries) present.set(t.dimension,1+(present.get(t.dimension)??0));
+  const role = roleShares(matches, ({t}) => t.pull);
+  for(const t of entries) present.set(t.dimension,role(t.pull)+(present.get(t.dimension)??0));
   const model=profile.ordinal;
   for(const {t} of matches) {
-    familyCounts.set(t.dimension,1+(familyCounts.get(t.dimension)??0));
-    if(model && Object.hasOwn(model.coefficients,t.key)) ordinalCounts.set(t.dimension,1+(ordinalCounts.get(t.dimension)??0));
+    familyMass.set(t.dimension,role(t.pull)+(familyMass.get(t.dimension)??0));
+    if(model && Object.hasOwn(model.coefficients,t.key)) ordinalMass.set(t.dimension,role(t.pull)+(ordinalMass.get(t.dimension)??0));
   }
-  let mass=0, confidenceSum=0, latent=0;
+  // Keep at least one whole role in the denominator so a lone guest never
+  // gets promoted to lead. Shrink one-ensemble evidence towards neutral.
+  // Retain the strongest share after normalisation, even for a cast-only match.
+  let mass=0, confidenceSum=0, latent=0, strongestShare=0;
   const terms=matches.map(({t,known})=>{
-    const weight=weights[t.dimension]/familyCounts.get(t.dimension)! * Math.sqrt(known.confidence/100);
+    const share = t.pull === undefined ? 1 : role(t.pull) * known.independent / (known.independent + 2);
+    strongestShare = Math.max(strongestShare, share);
+    const weight=weights[t.dimension]/Math.max(1,familyMass.get(t.dimension)!) * Math.sqrt(known.confidence/100) * share;
     const coefficient=model?.coefficients[t.key]??0;
-    const value=coefficient ? coefficient*Math.sqrt(weights[t.dimension]/ordinalCounts.get(t.dimension)!) : 0;
+    const value=coefficient ? coefficient*Math.sqrt(weights[t.dimension]/Math.max(1,ordinalMass.get(t.dimension)!)) * share : 0;
     mass+=weight;
     confidenceSum+=weight*known.confidence;
     latent+=value;
-    return {t,known,weight,value};
+    return {t,known,weight,value,share};
   });
   if(!mass) return {score:null,confidence:0,signals:[],reason:'Insufficient shared evidence'};
   // The preference model only participates when the target has a fitted term.
   // Separate its typical rating from the feature-specific evidence in the explanation.
-  const learned=model && ordinalCounts.size ? Math.min(.85,profile.ratings/(profile.ratings+20)) : 0;
+  const learned=model && ordinalMass.size ? Math.min(.85,profile.ratings/(profile.ratings+20)) : 0;
   let base=50, ordinalSlope=0;
   if(model && learned) {
     const typical=orderedValue(model,0);
-    base+=learned*(typical-50);
+    base+=learned*(typical-50)*strongestShare;
     ordinalSlope=Math.abs(latent)>1e-8 ? (orderedValue(model,latent)-typical)/latent :
       (orderedValue(model,.0001)-orderedValue(model,-.0001))/.0002;
   }
@@ -539,10 +686,10 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
   const choiceFamilies=[...present.keys()].filter(f=>descriptive.has(f) || specific.has(f));
   const signals:TasteV2Signal[]=[];
   let score=base;
-  for(const {known,t,weight,value} of terms) {
-    let contribution=(1-learned)*(known.affinity-50)*weight/mass + learned*value*ordinalSlope;
+  for(const {known,t,weight,value,share} of terms) {
+    let contribution=(1-learned)*(known.affinity-50)*weight/mass*strongestShare + learned*value*ordinalSlope;
     if(actionScale && choiceFamilies.includes(t.dimension) && known.familiarity) {
-      contribution+=actionScale*32*known.familiarity/(choiceFamilies.length*present.get(t.dimension)!);
+      contribution+=actionScale*32*known.familiarity*share/(choiceFamilies.length*Math.max(1,present.get(t.dimension)!));
     }
     score+=contribution;
     if(details) signals.push({...known,contribution});
@@ -554,7 +701,9 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
       for(const {t:right} of matches) {
         if(!specific.has(right.dimension) && !(left.dimension==='genres' && right.dimension==='tags')) continue;
         const pair=lookup.pairs.get(pairKey(left.key,right.key));
-        if(pair && (!strongest || Math.abs(pair.offset)>Math.abs(strongest.offset))) strongest=pair;
+        if (!pair) continue;
+        const offset = pair.offset * (right.pull ?? 1);
+        if (!strongest || Math.abs(offset) > Math.abs(strongest.offset)) strongest = {...pair, offset};
       }
     }
     if(strongest) {
@@ -568,7 +717,7 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
     }
   }
   signals.sort((a,b)=>Math.abs(b.contribution)-Math.abs(a.contribution) || a.name.localeCompare(b.name));
-  return {score:Math.round(clamp(score,0,100)),base,confidence:Math.round(confidenceSum/mass),signals,
+  return {score:Math.round(clamp(score,0,100)),base,confidence:Math.round(confidenceSum/mass*strongestShare),signals,
     reason:learned?'Personal ratings and shared traits':profile.stage==='actions'?'Personal viewing choices':'Shared personal preferences'};
 }
 
@@ -597,7 +746,7 @@ function personalModels(profile:TasteV2Profile<TasteMedium>):PersonalScorers {
     }
     models={rated,actions,retained:profile.retainedViewing?scorerFromReference(profile.retainedViewing):undefined,
       signed:profile.signed?scorerFromReference(profile.signed):undefined,
-      signedDetail:profile.signed?scorerFromReference(profile.signed,true):undefined};
+      signedDetail:profile.signed?scorerFromReference(profile.signed,'terms'):undefined};
     personalScorers.set(profile,models);
   }
   return models;
@@ -661,10 +810,11 @@ function scorePersonal(profile:TasteV2Profile<TasteMedium>,features:TasteV2Featu
     const contrast=profile.contrast;
     const matched=tokens(features,models.rated.dimensions).filter(t=>contrast.coefficients[t.key]);
     const counts=new Map<Family,number>();
-    for(const t of matched) counts.set(t.dimension,1+(counts.get(t.dimension)??0));
+    const role = roleShares(matched, t => t.pull);
+    for(const t of matched) counts.set(t.dimension,role(t.pull)+(counts.get(t.dimension)??0));
     let latent=0;
     for(const t of matched) {
-      const value=contrast.coefficients[t.key]*Math.sqrt(weights[t.dimension]/counts.get(t.dimension)!);
+      const value=contrast.coefficients[t.key]*Math.sqrt(weights[t.dimension]/Math.max(1,counts.get(t.dimension)!))*role(t.pull);
       latent+=value;
       if(details) contrastTerms.push({t,value});
     }
@@ -724,16 +874,22 @@ function balance(profile:TasteV2Profile<TasteMedium>, features:TasteV2Features, 
   if(details) {
     for(const s of personal.signals) signals.push({...s,contribution:s.contribution*(1-fraction)});
     const parts=(signed.breakdown?.signals??[]).filter(s=>s.weightShare>0 && s.evidence.length);
-    const partialSum=parts.reduce((sum,s)=>sum+(s.fit-50)*s.weightShare,0);
-    const scale=Math.abs(partialSum)>1e-5 ? (signed.score-50)/partialSum : 0;
-    for(const part of parts) {
-      const top=part.evidence[0];
-      const trait=features[part.dimension]?.find(t=>t.name===top.name);
-      if(!trait) continue;
-      const known=index(profile).traits.get(fingerprint(part.dimension,trait.id));
-      if(!known) continue;
-      signals.push({...known,name:part.dimension+' · '+top.name,id:'signed:'+known.id,affinity:part.fit,groupExample:top.name,
-        contribution:scale*fraction*(part.fit-50)*part.weightShare});
+    // Attribute the signed score to the actual identities and signed
+    // shares. A name may belong to several people with opposing evidence.
+    const terms = parts.flatMap(part => part.evidence.map(item => ({
+      dimension:part.dimension, id:item.id!, weight:part.weightShare * item.share!,
+    })));
+    const partialSum = terms.reduce((sum,term) => sum + term.weight,0);
+    const scale = Math.abs(partialSum)>1e-5 ? Math.max(0,(signed.score-50)/partialSum) : 0;
+    const existing = new Map(signals.map(s => [fingerprint(s.dimension,s.id),s]));
+    for (const term of terms) {
+      const key = fingerprint(term.dimension,term.id);
+      const known = index(profile).traits.get(key);
+      if (!known || !term.weight || !scale) continue;
+      const delta = scale * fraction * term.weight;
+      const same = existing.get(key);
+      if (same) same.contribution += delta;
+      else signals.push({...known,contribution:delta});
     }
     signals.sort((a,b)=>Math.abs(b.contribution)-Math.abs(a.contribution));
   }

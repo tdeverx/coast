@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { metadataSourceSchema } from '#lib/catalogue/metadata/resolve.js';
+import { defaultAdminFeatures, featureRights, type GroupFeature } from '#lib/auth/rights.js';
 import type { CoastAccess } from '#lib/auth/invites.js';
 import { adminAreas, adminLevels, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
 import { administratorFeatures, type FeatureChoices, type FeaturePermissions } from '#lib/features.js';
@@ -53,6 +54,9 @@ export const configSchema = v.object({
   enableRequests: v.boolean(),
   /** What admins get to, set by the owner. */
   adminAreas: v.optional(v.strictObject(Object.fromEntries(adminAreas.map(area => [area, v.picklist(adminLevels)])) as Record<AdminArea, v.PicklistSchema<typeof adminLevels, undefined>>), openAreas),
+  /** Omitted keys follow the normal account policy. Only a missing object gets the upgrade default. */
+  adminFeatures: v.optional(v.partial(v.strictObject(Object.fromEntries(featureRights.map(({id}) =>
+    [id, v.boolean()])) as Record<GroupFeature, v.BooleanSchema<undefined>>)), defaultAdminFeatures),
   /** Whether admins may make a member an admin as well. */
   adminsMakeAdmins: v.optional(v.boolean(), false),
   /** Who paused every automation. An admin's pause leaves the locked ones going. */
@@ -96,6 +100,7 @@ export const defaultConfig: CoastConfig = {
   enableTrakt: true,
   enableRequests: true,
   adminAreas: openAreas,
+  adminFeatures: defaultAdminFeatures,
   adminsMakeAdmins: false,
   automationsPaused: '',
 };
@@ -103,6 +108,7 @@ export const defaultConfig: CoastConfig = {
 type ConfigDatabase = ReturnType<typeof getSql> | Pick<Database, 'execute'>;
 export type FeatureSubject = {
   role: string;
+  owner: boolean;
   feature_choices: FeatureChoices | null;
   feature_permissions: FeaturePermissions | null;
   playback_sharing: boolean;
@@ -194,9 +200,8 @@ export function featureSubject(userId: string) {
   async function read() {
     const db = getSql();
     const [user] = await db<FeatureSubject[]>`
-      select u.role, u.settings->'features' as feature_choices,
-        -- The owner may always switch to the new interface, which is where everyone else is let in.
-        case when u.owner then coalesce(u.settings->'featurePermissions', '{}'::jsonb) || '{"newInterface":true}'::jsonb else u.settings->'featurePermissions' end as feature_permissions,
+      select u.role, u.owner, u.settings->'features' as feature_choices,
+        u.settings->'featurePermissions' as feature_permissions,
         (u.settings->'allowPlaybackSharing') is not distinct from 'true'::jsonb as playback_sharing,
         u.access_defaults, u.disabled or not coalesce(u.membership_expires_at > now(), true) as disabled,
         ${db.unsafe(homeFeatureSubject)}

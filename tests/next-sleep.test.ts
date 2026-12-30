@@ -22,6 +22,8 @@ test('beside Play it says when that is over, only where it plays', () => {
   const movie = view('m', { kind: 'movie', runtimeMinutes: 100 }), of = (item: MediaView, plays = true) => noteOf({ item, next: null, seasons: [] }, now, plays);
   expect(of(movie)).toBe('Over at 23:40');
   expect(because('You love anime', of(movie))).toBe('You love anime, over at 23:40');
+  expect(because('Updating your match…', of(movie))).toBe('Updating your match… Over at 23:40');
+  expect(because('Updating your match…', 'You have seen it')).toBe('Updating your match… You have seen it');
   expect(of(movie, false)).toBeUndefined();
   expect(of({ ...movie, duration: 6000, progress: 3000 })).toBe('50 min left, over at 22:50');
   expect(of({ ...movie, watched: true })).toBe('You have seen it');

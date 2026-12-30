@@ -1,11 +1,12 @@
+import {visibleTasteEvidence} from './taste-history.server';
 import {sql} from 'drizzle-orm';
 import {getDb,getSql} from '#lib/server/db/index.js';
 import {trackReadQuery} from '#lib/server/db/read-cancellation.js';
 import {AppError} from '#lib/server/security/errors.js';
-import {requireFeature,type FeatureConfig} from '#lib/server/features.js';
+import {getFeatureConfig,requireFeature,type FeatureConfig} from '#lib/server/features.js';
 import {visibleTitles} from '#lib/server/auth/home-limits.server.js';
 import {maxTasteBatchSize} from './card-taste';
-import {personalMatchVersion,tasteRevisionSql,targetFeatures} from './taste-cache.server';
+import {feedbackRevisionSql,personalMatchVersion,tasteRevisionSql,targetFeatures} from './taste-cache.server';
 import {tasteRootJoin} from './taste-root.server';
 import {workTasteFeatures} from './work-features.server';
 import {familyKeys,familyFold,matchMetadata,readDonor,type MatchEvidence} from './taste-personal-evidence.server';
@@ -15,13 +16,14 @@ import type {Publication} from './taste-personal-publish.server';
 import {selectedLowerScore} from './taste-v2';
 import {buildSelectedReference,scoreSelected,selectedWork} from './taste-selected-rules';
 import type {SelectedRule} from './taste-selected';
-import type {TasteV2Result} from './taste-v2';
+import {withoutTitleAnswer,type TasteV2Result} from './taste-v2';
 import {compactTraits,TraitNames} from './taste-compact';
 import {BoundedStore} from './taste-store';
-import type {Reason} from './taste-said';
+import type {Trait} from './taste-said';
+import {measuredReasons,type MatchReason} from './taste-reasons';
 import {withSaid} from './taste-said.server';
 
-type Stored={stamp:string;model:PersonalTasteProfile;families:MatchEvidence['families'];reference:ReturnType<typeof buildSelectedReference>|null;
+type Stored={stamp:string;updating?:boolean;model:PersonalTasteProfile;families:MatchEvidence['families'];reference:ReturnType<typeof buildSelectedReference>|null;
   residuals?:ReadonlyMap<string,number>;known:boolean;bytes:number};
 type Key={medium:TasteMedium;fold:number};
 type StoredRow=Key&{stamp:string;model:PersonalTasteProfile|null;evidence:MatchEvidence|null};
@@ -29,7 +31,7 @@ type Target={id:string;kind:string;root:string;medium:TasteMedium;fold:number|nu
 export type PersonalItemMatch={root:string;withheld:boolean;pending:boolean;score:number|null;confidence:number;
   native:number|null;rule:SelectedRule|null;reason:string;signals:TasteV2Result['signals'];base?:number;
   /** What Coast learned by itself, before what they said counted. Only there when that changed it. */
-  learned?:number|null;reasons?:Reason[]};
+  learned?:number|null;reasons?:MatchReason[]};
 
 // A person's models are kept as numbers while that person looks at cards, and given back after
 // that. The database keeps the whole publication: names of films behind a trait come from there.
@@ -53,14 +55,17 @@ function inTurn<T>(work:()=>Promise<T>):Promise<T>{
 }
 const cacheKey=(owner:string,k:Key)=>[owner,k.medium,k.fold].join('/');
 const referenceKey=(k:Key)=>k.medium+'/'+k.fold;
-const BYTES={signed:110,fitted:24,donor:1000,name:130};
+const BYTES={signed:110,fitted:24,donor:1000,credit:128,name:130};
 function keep({model,evidence,stamp,fold,medium}:StoredRow,whole:boolean,localNames?:TraitNames):Stored{
   const {affinities}=model!,compact=whole?undefined:compactTraits(affinities,localNames ?? namesFor(medium));
   // Measured per entry. The names are counted in as well, because they are only given back with the last model.
   const signed=Object.values(model!.signed?.dimensions??{}).reduce((sum,entries)=>sum+Object.keys(entries).length,0);
-  const statementBytes = 2 * JSON.stringify([model!.statements, model!.patterns, model!.shared]).length;
+  const statementBytes = 2 * JSON.stringify([model!.statements, model!.patterns, model!.shared, model!.heldAnswers]).length;
+  // Each retained identity also has a lookup key and an index entry.
+  const peers=evidence!.donors.reduce((n,d)=>n+BYTES.donor+(d.people.length+d.credits.length)*BYTES.credit
+    +(d.synopsis ? 384*8 : 0),0);
   const bytes=statementBytes+(compact?.bytes??0)+signed*BYTES.signed+Object.keys(model!.ordinal?.coefficients??{}).length*BYTES.fitted
-    +evidence!.donors.length*BYTES.donor+(fold===-1?affinities.length*BYTES.name:0);
+    +peers+(fold===-1?affinities.length*BYTES.name:0);
   return {stamp,known:affinities.length>0 || !!model!.statements || !!model!.patterns,bytes,
     model:compact?{...model!,affinities:[],traits:compact}:model!,families:evidence!.families,
     // Shares the full peer index across folds. Per-fold entries hold only independent predictions.
@@ -72,8 +77,9 @@ async function references(owner:string,keys:Key[],whole=false){
   const unique=new Map(keys.flatMap(k=>[{medium:k.medium,fold:-1},k]).map(k=>[referenceKey(k),k]));
   const result=new Map<string,Stored>();
   if(!unique.size)return result;
-  const read=(wanted:Key[],full:boolean)=>getDb().execute<StoredRow>(sql`
+  const read=(wanted:Key[],full:boolean)=>getDb().execute<StoredRow & {updating:boolean}>(sql`
     select m.medium,m.fold,m.published_at::text as stamp,
+      split_part(m.revision,':',2)<>${feedbackRevisionSql} as updating,
       case when ${full} then m.model end as model,case when ${full} then m.evidence end as evidence
     from jsonb_to_recordset(${JSON.stringify(wanted)}::text::jsonb) k(medium text,fold smallint)
     join user_taste_match_models m using(medium,fold) join users u on u.id=m.user_id
@@ -82,7 +88,7 @@ async function references(owner:string,keys:Key[],whole=false){
     and split_part(m.revision,':',1)=split_part(${tasteRevisionSql},':',1)
     and right(m.revision,length(${personalMatchVersion}::text)+1)=':'||${personalMatchVersion}::text
     order by m.fold`);
-  for(const {medium,fold,stamp} of Array.from(await read([...unique.values()],false))){
+  for(const {medium,fold,stamp,updating} of Array.from(await read([...unique.values()],false))){
     const k={medium,fold},key=cacheKey(owner,k);
     const held = () => {
       const entry = whole ? undefined : cache.get(key);
@@ -97,14 +103,19 @@ async function references(owner:string,keys:Key[],whole=false){
       if(!whole)cache.set(key,fresh);
       return fresh;
     });
-    if(entry)result.set(referenceKey(k),entry);
+    // An edit can arrive while the same publication is in memory.
+    // Freshness belongs to this read, never to the cached object.
+    if(entry)result.set(referenceKey(k),updating ? {...entry,updating} : entry);
   }
   return result;
 }
 
 /** Returns the owner's full model. Sharing needs a separate visibility-filtered projection. */
 export async function personalModel(userId:string,medium:TasteMedium){
-  return (await references(userId,[{medium,fold:-1}],true)).get(referenceKey({medium,fold:-1}))?.model??null;
+  const config = await getFeatureConfig(userId);
+  if (config.homeOwnerId && !(await visibleTasteEvidence(userId))) return null;
+  const entry = (await references(userId,[{medium,fold:-1}],true)).get(referenceKey({medium,fold:-1}));
+  return entry?.updating ? null : entry?.model??null;
 }
 
 /** How well titles fit someone: what Coast learned, and on top of that what they said themselves, with why. */
@@ -113,22 +124,28 @@ export async function selectedItemMatches(userId:string,workIds:readonly string[
   if (workIds.length > maxTasteBatchSize) throw new AppError(400,`Choose up to ${maxTasteBatchSize} titles.`);
   const config = verified ?? await requireFeature(userId,'personalisation');
   if (!config.features.personalisation) return new Map<string,PersonalItemMatch>();
-  const targets = await publishedTargets(userId, workIds);
-  const { matches, trained } = await matchTargets(userId, targets, config, inspect, keys => references(userId, keys, inspect));
+  const targets = await publishedTargets(userId, config.homeOwnerId ? await visibleTitles(userId, [...workIds]) : workIds);
+  const permitted = !config.homeOwnerId || await visibleTasteEvidence(userId);
+  const traces = new Map(targets.map(t => [t.id,new Map<Trait,number>()]));
+  const { matches, trained } = await matchTargets(userId, targets, config, permitted, keys => references(userId, keys, inspect), traces);
   const told = await withSaid(userId, targets.map(({id, root, medium}) => {
     const {score, pending} = matches.get(id)!;
-    return {id, root, medium, score, trained:pending ? undefined : trained.has(id)};
+    return {id, root, medium, score, trace:traces.get(id), trained:trained.has(id) || (pending ? undefined : false)};
   }));
-  for(const [id,{score,reasons,prior}] of told){
-    const match=matches.get(id)!;
+  for (const [id,match] of matches) {
+    const {score,reasons,prior,pattern} = told.get(id) ?? {score:match.score,reasons:[]};
     if(score!==match.score)Object.assign(match,{learned:prior ?? match.score,score,
       ...(match.score===null&&{reason:prior === undefined ? 'From what you said' : 'Signed personal preferences'})});
-    match.reasons=reasons;
-  }
-  // The parts of the number name and count what a model learned from. Once any of that is out of a managed profile's sight, it gets the number alone.
-  if(inspect&&matches.size&&config.homeOwnerId){
-    const learned=Array.from(await trackReadQuery(()=>getSql()<{root:string}[]>`select distinct root from user_taste_match_members where user_id=${userId}`),({root})=>root);
-    if((await visibleTitles(userId,learned)).length<learned.length)for(const match of matches.values())match.signals=[];
+    if (permitted && match.score !== null) {
+      // The last fit may still contain a declaration the viewer has just
+      // reversed. Never attribute those points to today's answer.
+      const pulls = match.pending && trained.has(id) ? new Map<Trait,number>() : traces.get(id)!;
+      match.reasons = measuredReasons(match,reasons,pulls,pattern);
+    }
+    if (!inspect || !permitted) {
+      match.signals = [];
+      delete match.base;
+    }
   }
   return matches;
 }
@@ -150,7 +167,7 @@ type ReadModels = (keys: Key[]) => Promise<Map<string, Stored>>;
 
 /** Both readers use the same features, independent family predictions and selected rules.
  * During a refresh the new publication is still private to the job until it commits. */
-async function matchTargets(userId: string, targets: Target[], config: FeatureConfig, inspect: boolean, read: ReadModels) {
+async function matchTargets(userId: string, targets: Target[], config: FeatureConfig, inspect: boolean, read: ReadModels, traces?:Map<string,Map<Trait,number>>) {
   const result = new Map<string, PersonalItemMatch>();
   const trained = new Set<string>();
   const primary = await read(targets.map(t => ({ medium: t.medium, fold: t.fold ?? -1 })));
@@ -159,7 +176,7 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
     const entry=t.fold===null?full:primary.get(referenceKey({medium:t.medium,fold:t.fold}));
     const pending=!entry||entry.stamp!==full?.stamp||full?.stamp!==t.stamp;
     if(!pending&&(entry.model.works&&entry.known||entry.model.shared))return true;
-    result.set(t.id,{root:t.root,withheld:t.fold!==null,pending,score:null,confidence:0,native:null,rule:null,signals:[],
+    result.set(t.id,{root:t.root,withheld:t.fold!==null,pending:pending || !!entry?.updating,score:null,confidence:0,native:null,rule:null,signals:[],
       reason:pending?'Taste profile is being prepared':'Insufficient shared evidence'});
     return false;
   });
@@ -190,9 +207,12 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
       score:null,native:null,rule:null,confidence:0,signals:[],reason:'Taste profile is being prepared'};
     result.set(t.id,match);
     if(!entry||match.pending)continue;
+    match.pending=!!entry.updating;
     const item=targetFeatures({...t,precise:t.id!==t.root},features);
     if (entry.model.statements) trained.add(t.id);
-    const { baseline, ...own } = scorePersonalTaste(entry.model,item,{details:inspect});
+    const independent = withoutTitleAnswer(entry.model, t.root);
+    if (independent !== entry.model) match.withheld = true;
+    const { baseline, ...own } = scorePersonalTaste(independent,item,{details:inspect,trace:traces?.get(t.id)});
     Object.assign(match,{...own,native:baseline ?? own.score,rule:'personal'});
     if (baseline !== undefined && baseline !== own.score) {
       // Preserve the existing breakdown's separate "What you said" line.
@@ -208,7 +228,7 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
     // Estimate the correction on the same scale as the donors. Neither its
     // eligibility nor its size can change just because a viewer added a like.
     const reference = baseline ?? own.score;
-    const outcome=scoreSelected(full.reference,work,reference,()=>selectedLowerScore(entry.model,item),overrides);
+    const outcome=scoreSelected(full.reference,{...work,cast:item.cast},reference,()=>selectedLowerScore(independent,item),overrides);
     match.score = Math.max(0, Math.min(100, own.score + (outcome.score - reference)));
     if (baseline !== undefined && baseline !== own.score) match.learned = outcome.score;
     match.rule = outcome.rule;

@@ -1,3 +1,6 @@
+import { measuredReasons } from '../src/lib/social/taste-reasons';
+import { partsOf, type Match } from '../src/next/card/asks/words';
+import type { TasteV2Signal } from '../src/lib/social/taste-v2';
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { Reason, Trait } from '../src/lib/social/taste-said';
 import type { TasteAnswer, TasteChoice } from '../src/lib/social/taste-page';
@@ -6,7 +9,7 @@ import { apartOf, factOf } from '../src/next/page/facts';
 import { doubtSays, exceptSays, goneSays, openOf, sidesOf, whySays } from '../src/next/taste/words';
 import { compileRunes, moduleUrl } from './fixtures/ui-script';
 
-type Asked = { path: string; body?: { trait?: string; name?: string; how?: number | string | null; workId?: string; on?: boolean }; done: (answer?: unknown) => void; fail: () => void };
+type Asked = { path: string; body?: { trait?: string; name?: string; how?: number | string | null; workId?: string; expected?: number | string | null }; done: (answer?: unknown) => void; fail: () => void };
 type Said = { words: { title: string; line?: string }; undo?: () => Promise<unknown>; also?: { text: string; run: () => void } };
 const asked: Asked[] = [], said: Said[] = [], failed: string[] = [];
 Object.assign(globalThis, { tasteTest: { asked, said, failed } });
@@ -36,6 +39,24 @@ test('an answer is there at once, goes out one after the other, and only then co
   expect(asked[2]!.body).toEqual({ trait: 'tag:anime', name: 'Anime', how: null });
   expect(taste.how('tag:anime')).toBeUndefined();
 });
+test('a person page and its menu share one private read and discard late answers on a profile switch', async () => {
+  const taste = new Taste();
+  const stop = taste.watch('meadow')!;
+  const first = taste.read();
+  expect(taste.read()).toBe(first);
+  expect(asked.map(ask => ask.path)).toEqual(['profile/taste/answers']);
+  asked[0]!.done({ traits: { 'person:37': 1 }, titles: { dawn: -2 } });
+  await first;
+  expect(taste.how('person:37')).toBe(1);
+  expect(taste.hidden('dawn')).toBe(true);
+  expect(taste.isNot('dawn')).toBe(false);
+  const change = taste.read(true);
+  stop();
+  asked[1]!.done({ traits: { 'person:37': 2 }, titles: { dawn: 2 } });
+  await change;
+  expect(taste.how('person:37')).toBeUndefined();
+  expect(taste.title('dawn')).toBeUndefined();
+});
 test('an answer Coast did not take is not shown as if it did', async () => {
   const taste = new Taste();
   taste.tell(anime, 2); await soon();
@@ -49,18 +70,39 @@ test('what is turned down is gone at once, can come back, and says why only when
   const turned = taste.refuse(about);
   expect(taste.isNot('ponyo')).toBe(true);
   expect(said).toEqual([]);
-  asked[0]!.done(); await turned;
-  expect(asked[0]!.body).toEqual({ workId: 'ponyo', on: true });
+  await soon();
+  expect(asked[0]!.path).toBe('profile/taste/title');
+  expect(asked[0]!.body).toMatchObject({ workId: 'ponyo', how: 'not' });
+  asked[0]!.done({ before: 2, how: 'not' }); await turned;
   expect(said[0]!.words).toMatchObject({ line: 'Ponyo' });
   said[0]!.also!.run();
   expect(opened).toEqual(['less Ponyo']);
   const back = said[0]!.undo!();
-  asked[1]!.done(); await back;
+  await soon();
+  expect(asked[1]!.body).toEqual({ workId: 'ponyo', how: 2, expected: 'not' });
+  asked[1]!.done({ before: 'not', how: 2 }); await back;
+  expect(taste.title('ponyo')).toBe(2);
   expect(taste.isNot('ponyo')).toBe(false);
   const again = taste.refuse(about);
-  asked[2]!.fail(); await again;
+  await soon(); asked[2]!.fail(); await again;
+  expect(taste.title('ponyo')).toBe(2);
   expect(taste.isNot('ponyo')).toBe(false);
   expect(failed).toEqual(['That']);
+});
+
+test('a late acknowledgement cannot replace a newer answer and a failed edit reverts to the last saved answer', async () => {
+  const taste = new Taste();
+  const first = taste.answer('dawn', 2), next = taste.answer('dawn', -2);
+  expect(taste.hidden('dawn')).toBe(true);
+  await soon();
+  expect(asked).toHaveLength(1);
+  asked[0]!.done({ before: null, how: 2 });
+  await first; await soon();
+  expect(taste.hidden('dawn')).toBe(true);
+  asked[1]!.fail(); await next;
+  expect(taste.title('dawn')).toBe(2);
+  expect(taste.hidden('dawn')).toBe(false);
+  expect(taste.revision).toBe(1);
 });
 
 test('the words for an exception, a doubt and what goes along', () => {
@@ -75,6 +117,28 @@ test('a few reasons on either side, and a few things of each group to begin with
   expect([good.length, bad.map(({ short }) => short)]).toEqual([4, ['9']]);
   const one = (trait: string): TasteChoice => ({ trait: trait as Trait, name: trait, word: trait }), all: TasteAnswer = { said: [], doubts: [], groups: [{ name: 'Genres', all: ['genre:a', 'genre:b', 'genre:c', 'genre:d'].map(one) }, { name: 'Themes', all: ['tag:a', 'tag:b'].map(one) }] };
   expect(openOf(all, (trait) => trait === 'genre:a').map(({ trait }) => trait)).toEqual(['genre:b', 'genre:c', 'genre:d', 'tag:a', 'tag:b']);
+});
+test('the largest measured lift leads the card, About and the addition, even beside a stated love', () => {
+  const signal = {works:4,rated:3,affinity:75};
+  const signals = [
+    {...signal,dimension:'combination',id:'pair',name:'Harbor Studio + Drama',contribution:15.13},
+    {...signal,dimension:'cast',id:'tmdb:772',name:'Fable Grey',contribution:7.79},
+    {...signal,dimension:'genres',id:'crime',name:'Crime',contribution:-2.92},
+  ] as TasteV2Signal[];
+  const core = {score:71,native:70,learned:70,rule:'personal' as const,signals};
+  const said:Reason = {trait:'genre:drama',name:'Drama',short:'You love drama',how:2,good:true,line:'You said so yourself'};
+  const reasons = measuredReasons(core,[said],new Map([['genre:drama',.02]]));
+  expect(reasons.map(one => one.short)).toEqual(['Harbor Studio + Drama','Fable Grey','Crime','You love drama']);
+  expect(reasons[1]?.trait).toBe('person:772');
+  const about = whySays(71,reasons).map(one => typeof one === 'string' ? one : one.text).join('');
+  expect(about).toContain('Harbor Studio + Drama');
+  expect(about).not.toContain('love drama');
+  const parts = partsOf({...core,base:50,reasons} as Match,'film');
+  expect(parts[1].label).toBe(reasons[0].short);
+  const value = (word:string) => Number(word.replace('%','').replace('−','-'));
+  expect(parts.reduce((sum,part) => sum + value(part.value!),0)).toBeCloseTo(71,6);
+  const zero = measuredReasons({...core,score:70},[said],new Map([['genre:drama',0]]));
+  expect(zero.at(-1)?.points).toBe(0);
 });
 describe('why it fits, in a sentence', () => {
   const own = (trait: Trait, name: string, how: -2 | -1 | 1 | 2): Reason => ({ trait, name, how, good: how > 0, short: '', line: '' }), learned = (trait: Trait, name: string, like: string, good = true): Reason => ({ trait, name, good, short: '', line: '', like });

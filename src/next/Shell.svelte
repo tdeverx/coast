@@ -136,6 +136,11 @@
   planning.open = (begins) => hub.planning.begin(begins); planning.going = () => hub.planning.going; planning.see = (id) => hub.plan(`party:${id}`);
   asking.open = (id, more) => { hub.requests.meant = { id, ...more }; hub.ask(...(more?.seasons ? [`ask:${id}`, `pick:${id}`] : [`ask:${id}`])); };
   telling.open = (id, caught) => { hub.reports.begin(id, caught); hub.report(`tell:${id}`); };
+  // A pin or playback update replaces page.data. Only a change of viewer
+  // or of permission ends the lifetime of the private answers.
+  const tasteViewer = $derived(page.data.capabilities?.personalisation ? page.data.user?.id : undefined);
+  $effect(() => { const viewer = tasteViewer; return untrack(() => taste.watch(viewer)); });
+  $effect(() => { taste.publication = page.data.tastePublication?.revision ?? ''; });
   taste.open = (what, about) => { taste.about = about; hub.weigh(`${what}:${about.id}`); };
   // Something new came in, and it may be an invite to a party: the hub looks at once, and not at its next half minute.
   $effect(() => { if (hub.open) untrack(() => hub.fresh()); });
@@ -200,7 +205,7 @@
   const switching = new Switching(() => hub.close(), () => admin || !data.activeHomeProfile), { picking } = switching;
   onMount(() => { void switching.arrive(); });
   // Whatever else there is to open is found by the search as well.
-  search.house = new House(hub, () => ({ ...hub.may(), planning: hub.planning.can, screen: data.capabilities.screen === true, admin: admin && !restricted, managed: yours.account.managed, lists: !restricted || !!data.homeParts?.lists, media: data }), {
+  search.house = new House(hub, () => ({ ...hub.may(), planning: hub.planning.can, screen: data.capabilities.screen === true, admin: admin && !restricted, managed: yours.account.managed, pins: !restricted || !!data.homeParts?.later, lists: !restricted || !!data.homeParts?.lists, media: data }), {
     activity: () => hub.hear('activity'), settings: () => hub.set([]), friends: () => hub.meet(), asked: () => hub.ask('list'), asking: () => hub.ask('people'), told: () => hub.report('list'), reports: () => hub.report('waits'), plan: () => hub.planning.begin(), list: () => making.begin(),
     who: () => void switching.widen(), leave: () => { hub.open = hub.who = true; }, classic: () => location.assign('/classic'), backstage: () => hub.see(''), served: () => hub.hear('backstage'), card: (kind) => hub.makes?.(kind),
   }, (address) => search.sets!.reaches(['server', ...address.split('/')]));

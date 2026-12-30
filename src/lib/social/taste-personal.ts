@@ -11,6 +11,6 @@ export function trainPersonalTaste<M extends TasteMedium>(medium:M, observations
   return trainTasteV2(medium,observations,{...options,stage:'calibrated'});
 }
 
-export function preparePersonalCatalogue(medium:TasteMedium,features:Iterable<PersonalTasteFeatures>) {
-  return prepareTasteV2Catalogue(features,personalDimensionsFor(medium));
+export function preparePersonalCatalogue(medium:TasteMedium,features:Iterable<PersonalTasteFeatures>, actors?:ReadonlySet<string>) {
+  return prepareTasteV2Catalogue(features,personalDimensionsFor(medium),actors);
 }

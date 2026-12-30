@@ -93,6 +93,17 @@ export function partsOf(match: Match, kind: Made): Line[] {
       ...(kind === 'collection' ? [{ id: 'bonus', label: 'What you watched of it', value: points(breakdown.bonus), line: many(breakdown.watched, 'title') }] : []),
     ];
   }
+  const moves = match.reasons?.filter(reason => reason.points !== undefined && Math.abs(reason.points) >= .05);
+  if (moves?.length) {
+    // Use tenths throughout, so the displayed numbers sum exactly even
+    // after the scale and several individually rounded contributions.
+    const changes = moves.map(move => Math.round(move.points! * 10));
+    const base = (match.score * 10 - changes.reduce((sum, n) => sum + n, 0)) / 10;
+    return [
+      { id: 'base', label: 'Starts at', value: `${base}%`, line: match.reason || undefined },
+      ...moves.map(({ key, short, line }, i) => ({ id: key!, label: short, line, value: points(changes[i]! / 10) })),
+    ];
+  }
   const medium = mediumForTasteKind(rated[kind] ?? kind);
   return [
     ...(match.base == null ? [] : [{ id: 'base', label: 'Starts at', value: `${round(match.base)}%`, line: match.reason || undefined }]),

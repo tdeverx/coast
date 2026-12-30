@@ -1,3 +1,4 @@
+import { castPull } from './taste-people';
 import type {SelectedRule} from './taste-selected';
 import {audienceConfirmsDislike, ratingUtility, type AudienceVote, type AudiencePeer} from './taste-selected-audience';
 import type {TasteV2Features,TasteV2Medium} from './taste-v2';
@@ -5,6 +6,8 @@ import type {TasteV2Features,TasteV2Medium} from './taste-v2';
 export type SelectedWork = {
   id:string; family:string; genres:string[]; tags:string[]; leads:string[]; people:string[];
   credits:string[]; companies:string[]; audience?:AudienceVote; synopsis?:number[];
+  /** Target only. A small part in an example can still teach a preference. */
+  cast?: TasteV2Features['cast'];
 };
 export type SelectedDonor = SelectedWork & {stars:number; native:number|null; publicNative:number|null};
 export type SelectedMetadata = {
@@ -32,6 +35,29 @@ export function selectedWork(id:string,family:string,medium:TasteV2Medium,featur
     crowd.score>0 && crowd.score<=10 ? {score:crowd.score,votes:crowd.votes} : undefined;
   return {id,family,genres:unique((features.genres??[]).map(f=>f.id)),tags:unique((features.tags??[]).map(f=>f.id)),
     leads,people:unique([...leads,...groups.map(c=>c.id)]),credits,companies,audience,synopsis:metadata.synopsis};
+}
+
+/** Only the comparison rules read these two indexes. A person requires
+ * dislikes in two families. A story credit requires at least one dislike
+ * and both a favourite and a low plot to compare. Retain every supporting
+ * AND contrary example for a key that could qualify, even across roles.
+ * Individual actor learning and declarations have their own full inputs. */
+export function comparisonDonors(rows:readonly SelectedDonor[]) {
+  const plots = rows.some(d => d.synopsis?.length && d.stars > 3)
+    && rows.some(d => d.synopsis?.length && d.stars <= 2.5);
+  const first = new Map<string,string>();
+  const people = new Set<string>(), credits = new Set<string>();
+  for (const row of rows) {
+    if (row.stars > 2.5) continue;
+    if (plots) for (const key of row.credits) credits.add(key);
+    for (const key of row.people) {
+      const previous = first.get(key);
+      if (previous && previous !== row.family) people.add(key);
+      else first.set(key,row.family);
+    }
+  }
+  return rows.map(row => ({...row,people:row.people.filter(key => people.has(key)),
+    credits:row.credits.filter(key => credits.has(key))}));
 }
 
 type Index = Map<string,SelectedDonor[]>;
@@ -96,7 +122,7 @@ function publicPeers(ref:Reference,t:SelectedWork,overrides?:ReadonlyMap<string,
     similarity:(jaccard(t.genres,d.genres)+jaccard(t.tags,d.tags))/2});
   return peers;
 }
-type Clue = {members:SelectedDonor[]; lows:SelectedDonor[]; families:Set<string>; leads:Set<string>; estimate:number};
+type Clue = {share:number; members:SelectedDonor[]; lows:SelectedDonor[]; families:Set<string>; leads:Set<string>; estimate:number};
 function independent(a:Clue,b:Clue) {
   return ![...a.families].some(f=>b.families.has(f)) && ![...a.leads].some(p=>b.leads.has(p));
 }
@@ -113,7 +139,9 @@ function clues(index:Index,keys:string[],t:SelectedWork,story:boolean) {
     if(story ? !low.length || low.length!==families.size : low.length<2 || 2*low.length<=families.size) continue;
     const lows=low.flat();
     if(lows.some(d=>!d.leads.length)) continue;
-    out.push({members,lows,families:new Set(lows.map(d=>d.family)),leads:new Set(lows.flatMap(d=>d.leads)),
+    const actor = t.cast?.find(c => key === 'cast:' + c.id || key === c.id && !t.leads.includes(c.id)
+      && !t.credits.includes('directors:' + c.id) && !t.credits.includes('writers:' + c.id));
+    out.push({share:actor ? castPull(actor) : 1, members,lows,families:new Set(lows.map(d=>d.family)),leads:new Set(lows.flatMap(d=>d.leads)),
       estimate:median([...families.values()].map(group=>mean(group.map(d=>ratingUtility(d.stars)))))});
   }
   return out;
@@ -136,7 +164,7 @@ function personCompany(ref:Reference,t:SelectedWork,start:number) {
   let highest:number|undefined;
   for(const p of clues(ref.indices.people,t.people,t,false)) for(const f of firms) {
     if(!independent(p,f) || sharedFavourite(p,f)) continue;
-    const strength=Math.min(genreMargin(t,p),genreMargin(t,f)), proposed=display(Math.max(p.estimate,f.estimate));
+    const strength=p.share*Math.min(genreMargin(t,p),genreMargin(t,f)), proposed=display(Math.max(p.estimate,f.estimate));
     highest=Math.max(highest??0,start+strength*(proposed-start));
   }
   return highest===undefined ? undefined : display(highest);
@@ -167,7 +195,8 @@ function storyCredit(ref:Reference,t:SelectedWork,start:number) {
   let estimate:number|undefined;
   for(const [a,b] of pairs) {
     if(a.families.has(best.family) || b.families.has(best.family) || best.leads.some(p=>a.leads.has(p)||b.leads.has(p))) continue;
-    estimate=Math.max(estimate??0,display(a.estimate),display(b.estimate));
+    const proposal = Math.max(display(a.estimate), display(b.estimate));
+    estimate = Math.max(estimate ?? 0, start + (proposal - start) * b.share);
   }
   return estimate===undefined ? start : display(start+(estimate-start)*(first-Math.max(0,positive))/first);
 }

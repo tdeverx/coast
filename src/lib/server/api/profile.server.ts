@@ -16,6 +16,8 @@ import { uuid, type ApiContext } from './context.server';
 const cardTasteIds = v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.minLength(1), v.maxLength(maxTasteBatchSize));
 
 const tasteSaid = v.object({ trait: v.pipe(v.string(), v.maxLength(200)), name: v.optional(v.pipe(v.string(), v.maxLength(200))), how: v.nullable(v.union([v.picklist([-2, -1, 1, 2]), v.literal('sure')])) });
+const answer = v.nullable(v.picklist([-2, -1, 1, 2, 'not']));
+const titleAnswer = v.object({ workId: v.pipe(v.string(), v.uuid()), how: answer, expected: v.optional(answer) });
 const turnedDown = v.object({ workId: v.pipe(v.string(), v.uuid()), on: v.boolean() });
 
 async function cardTasteConfig(uid:string) {
@@ -71,6 +73,11 @@ export async function handleProfile(context: ApiContext): Promise<Response | und
    const data = await read(uid, url.searchParams.get('username') ?? '', context.request.signal, url.searchParams.get('as') === 'friend');
    return Response.json(data, { headers: { 'Cache-Control': 'private, no-store' } });
  }
+ if (path[0] === 'profile' && path[1] === 'pins' && path.length === 2 && method === 'GET') {
+   const { selectionPinned } = await import('#lib/server/queries/lists.js');
+   const pinned = await withReadCancellation(context.request.signal, () => selectionPinned(uid, url.searchParams.get('ids')?.split(',')));
+   return Response.json({ pinned }, { headers: { 'Cache-Control': 'private, no-store' } });
+ }
  // Everything someone did, for the library's grid.
  if (path[0] === 'profile' && path[1] === 'history' && path.length === 2 && method === 'GET') {
    const { historyShelf } = await import('#lib/profile/history.server.js');
@@ -81,6 +88,7 @@ export async function handleProfile(context: ApiContext): Promise<Response | und
  if (path[0] === 'profile' && path[1] === 'taste' && path.length <= 3) {
    const said = await import('#lib/social/taste-said.server.js'), kept = { headers: { 'Cache-Control': 'private, no-store' } };
    if (method === 'GET' && path.length === 2) return Response.json(await withReadCancellation(context.request.signal, () => said.tastePage(uid)), kept);
+   if (method === 'GET' && path[2] === 'answers') return Response.json(await withReadCancellation(context.request.signal, () => said.tasteAnswers(uid)), kept);
    if (method === 'GET' && path[2] === 'find') return Response.json({ found: await withReadCancellation(context.request.signal, () => said.findTaste(uid, v.parse(v.pipe(v.string(), v.maxLength(100)), url.searchParams.get('query') ?? ''))) }, kept);
    if (method === 'GET' && path[2] === 'not') return Response.json(await withReadCancellation(context.request.signal, () => said.refusals(uid)), kept);
    if (method === 'GET' && path[2] === 'less') return Response.json({ offers: await withReadCancellation(context.request.signal, () => said.tasteOffers(uid, uuid(url.searchParams.get('workId')))) }, kept);
@@ -88,6 +96,17 @@ export async function handleProfile(context: ApiContext): Promise<Response | und
      const { trait, how, name } = v.parse(tasteSaid, body);
      if (how === 'sure') await said.keepTaste(uid, trait); else await said.sayTaste(uid, trait, how, name);
      return Response.json({ ok: true }, kept);
+   }
+   if (method === 'POST' && path[2] === 'person') {
+     const key = v.pipe(v.string(), v.maxLength(200));
+     const { from, person } = v.parse(v.object({ from:key, person:key }), body);
+     await said.pickTastePerson(uid, from, person);
+     return Response.json({ ok: true }, kept);
+   }
+   if (method === 'POST' && path[2] === 'title') {
+     const { workId, how, expected } = v.parse(titleAnswer, body);
+     const { answerTitle } = await import('#lib/social/title-taste.server.js');
+     return Response.json(await answerTitle(uid, workId, how, expected), kept);
    }
    if (method === 'POST' && path[2] === 'not') {
      const { workId, on } = v.parse(turnedDown, body);

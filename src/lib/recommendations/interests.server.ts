@@ -3,8 +3,9 @@ import type {TasteMedium,TasteWorkEvidence} from '#lib/social/taste-profile.js';
 import type {DynamicMedium,DynamicKind} from './model';
 import type {MetadataSource} from '#lib/catalogue/metadata/resolve.js';
 import type {WorkKind} from '#lib/server/db/schema.js';
+import {privateTitleVotes} from '#lib/social/taste-root.server.js';
 import {watchHabitsCtes} from './watch-habits.server';
-export type InterestWork={id:string;category:DynamicMedium;kind:DynamicKind|'track';title:string;genres:string[];weight:number;consumed:boolean;positive:boolean;updated:Date|string};
+export type InterestWork={id:string;category:DynamicMedium;kind:DynamicKind|'track';title:string;genres:string[];weight:number;consumed:boolean;positive:boolean;declared?:boolean;updated:Date|string};
 type TasteHistoryWork=TasteWorkEvidence & {
  id:string;medium:TasteMedium;kind:WorkKind;
  ratingCount:number;medianRating:number|null;ratingReliability:number;chosen:boolean;
@@ -32,6 +33,31 @@ export function groupedInterestRoots(userId: string | null) {
    case when ${userId}::uuid is null then max(weight) when min(weight)<0 then min(weight) else max(weight) end as weight,
    bool_or(consumed) as consumed,bool_or(positive) as positive
   from roots group by id`;
+}
+
+/** Only the viewer's own feed may use title answers. A negative answer
+ * removes the seed. It trains the private model without
+ * adding a second penalty to every genre this title happens to have. */
+function viewerInterests(userId:string, category?:DynamicMedium) {
+  const sql = getSql();
+  return sql`with tracked as (
+    select id,max(updated) as updated,bool_or(consumed) as consumed,bool_or(positive) as positive,
+      case when min(weight)<0 then min(weight) else max(weight) end as weight,
+      coalesce(max(rating) filter(where source_id=id),
+        percentile_cont(0.5) within group(order by rating) filter(where rating is not null)) as stars
+    from roots group by id
+  ), votes as (
+    select * from (${privateTitleVotes(userId)}) v
+    ${category ? category === 'reading' ? sql`where v.category in ('book','comic')` : sql`where v.category=${category}` : sql``}
+  )
+  select coalesce(t.id,v.id) as id,case when t.stars is not null then t.updated else greatest(t.updated,v.updated_at) end as updated,
+    coalesce(t.consumed,false) as consumed,t.stars is null and v.id is not null as declared,
+    case when t.stars is not null and v.id is not null then t.stars>=3.5 when v.id is not null then true else t.positive end as positive,
+    case when t.stars is not null and v.id is not null then case when t.stars<2.5 then -5 when t.stars>=3.5 then 5 else 0 end
+      when v.id is not null then 3+v.how else t.weight end as weight
+    from tracked t full join votes v using(id)
+    where t.stars is not null or v.id is null or v.how>0
+    order by updated desc,id limit 300`;
 }
 
 /** Keep explicit opinions separate from behavior until each canonical work has one vote. */
@@ -84,11 +110,17 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
  ),${watchHabitsCtes(sql,userId!,metadataSource,independentHabits)}`:sql``}
  signals(user_id,id,updated,implicit,consumed,explicit,rating,experienced,repeated,minutes,completed,deliberate_return,chosen,known_at) as (
   select t.user_id,t.media_id,
-   case when t.watched and not (t.dropped or t.favourite or t.watchlist or t.position_seconds>0)
-    then coalesce(t.last_watched_at,t.updated_at) else t.updated_at end,
+   -- Shelf edits, including pins, also touch tracking_state.updated_at.
+   -- Only a dated viewing or choice can make a recommendation seed recent.
+   case when t.watched and t.last_watched_at is not null and not (t.dropped or t.watchlist or t.position_seconds>0)
+    then t.last_watched_at else coalesce(greatest(t.last_watched_at,(
+      select e.occurred_at from tracking_events e where e.user_id=t.user_id and e.media_id=t.media_id
+       and e.applied and e.occurred_at_known and e.action in ('watch','progress','watchlist','drop','pause','resume')
+      order by e.occurred_at desc limit 1
+    )),timestamptz 'epoch') end,
    case when t.dropped then -2 when ${playCount}>1 then 4 when t.watched or ${playCount}>0 then 3
     when t.position_seconds>0 then 2 when t.watchlist then 1 else 0 end,
-   t.watched,case when t.favourite then 5 else 0 end,null::float8,t.watched or ${playCount}>0 or t.position_seconds>0,${playCount}>1,null::float8,null::boolean,false,
+   t.watched,0,null::float8,t.watched or ${playCount}>0 or t.position_seconds>0,${playCount}>1,null::float8,null::boolean,false,
    t.watched or ${playCount}>0 or t.position_seconds>=least(1200,greatest(120,coalesce(t.duration_seconds*0.25,1200))),
    null::timestamptz
   from tracking_state t join users u on coast_feature_enabled(u.id,'personalisation') and u.id=t.user_id and not u.disabled
@@ -96,7 +128,7 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
    left join screen_watches h on h.media_id=t.media_id
    left join jellyfin_plays j on j.media_id=t.media_id
   `:sql``}
-  where (${userId}::uuid is null or t.user_id=${userId}) and (t.dropped or t.watched or t.favourite or t.watchlist or t.position_seconds>0 or t.play_count>0)
+  where (${userId}::uuid is null or t.user_id=${userId}) and (t.dropped or t.watched or t.watchlist or t.position_seconds>0 or t.play_count>0)
   union all select p.user_id,p.work_id,p.updated_at,
    case when p.state='dropped' then -2 when p.state='completed' then 3 when p.state in ('reading','paused') then 2 else 1 end,
    p.state='completed',0,null,p.state='completed' or p.page>0,false,null,
@@ -164,6 +196,10 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
     and (p.user_id,admitted.category) in (select user_id,category from enabled_categories)`}
   left join episodes e on e.media_id=p.id left join seasons s on s.media_id=p.id
   ${root.albumJoin}
+  ${userId && !tasteCategories ? sql`where not exists(select 1 from home_profiles home join users viewer on viewer.id=home.member_id
+      where home.member_id=${userId} and viewer.password_hash is null)
+    or (coast_home_shows(${userId},(select coast_home_limits(${userId})),p.id)
+      and coast_home_shows(${userId},(select coast_home_limits(${userId})),${root.id}))` : sql``}
  ${tasteCategories?sql`
  ), estimates as (
   -- A direct title rating wins over its children. A dropped episode alone cannot undo seeing the rest of the show.
@@ -249,10 +285,9 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
    where exists(select 1 from users u where u.id=${userId} and not u.disabled and coast_feature_enabled(u.id,'personalisation'))
  `:sql`
  ), grouped as (
-  ${groupedInterestRoots(userId)}
-  order by max(updated) desc,id limit 300
+  ${userId ? viewerInterests(userId,category) : sql`${groupedInterestRoots(null)} order by max(updated) desc,id limit 300`}
  ) select w.id,case when w.category in ('book','comic') then 'reading' else w.category end as category,w.kind,
-  coalesce(m.title,g.title,a.title,b.title) as title,coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]) as genres,p.weight,p.consumed,p.positive,p.updated
+  coalesce(m.title,g.title,a.title,b.title) as title,coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]) as genres,p.weight,p.consumed,p.positive,p.updated${userId ? sql`,p.declared` : sql``}
   from grouped p join works w on w.id=p.id left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
   where w.kind in ('movie','show','game','album','track','book','comic')
   -- Joins can reorder the capped roots. Feed and provider callers consume ordered prefixes.

@@ -5,7 +5,7 @@ export type Type = 'all' | 'film' | 'series' | 'book' | 'comic' | 'game';
 /** What someone wants to see of it. */
 export type Filter = { type: Type; here: boolean };
 
-const labels: Record<View, string> = { continue: 'Continue', next: 'Next', paused: 'Paused', later: 'Later', favourites: 'Favourites', finished: 'Finished', dropped: 'Dropped' };
+const labels: Record<View, string> = { continue: 'Continue', next: 'Next', paused: 'Paused', later: 'Later', favourites: 'Pinned', finished: 'Finished', dropped: 'Dropped' };
 /** What is behind you is only on a profile. Favourites have a row of their own there. */
 const mine: View[] = ['continue', 'next', 'paused', 'later', 'favourites'], profile: View[] = ['continue', 'next', 'paused', 'later', 'finished', 'dropped'];
 /** Nothing comes next of what has no episodes. `keeps`: whether whoever looks can keep a title at all. */

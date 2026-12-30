@@ -14,14 +14,14 @@ import {AppError} from '#lib/server/security/errors.js';
 const friendTasteOptions=v.object({page:v.optional(v.pipe(v.number(),v.integer(),v.minValue(1),v.maxValue(100000)),1),medium:v.optional(v.picklist(comparisonMediaValues),'all'),overlap:v.optional(v.picklist(['shared','onlyYou','onlyFriend']),'shared')});
 type FriendTasteOptions={page?:number;medium?:string;overlap?:'shared'|'onlyYou'|'onlyFriend'};
 type VisibleSample={id:string;userId:string;medium:string;kind:string;rating:number|null;ratingSupport:number;reaction:string|null;
- endorsed:boolean;consumed:boolean;dropped:boolean;repeated:boolean;features?:TasteV2Features};
+ consumed:boolean;dropped:boolean;repeated:boolean;features?:TasteV2Features};
 const preferenceLimit=300;
 
 function comparisonScope(viewer:string,friend:string) {
  const sql=getSql();
  return trackReadQuery(()=>sql<{category:string;sections:boolean[];region:string}[]>`
    select c.category,coalesce(nullif(viewer.settings->>'region',''),'GB') as region,array(select social_visible(${friend}::uuid,${viewer}::uuid,s.name,c.category)
-     from unnest(array['ratings','activity','progress','favourites','collection','reactions']) s(name)) as sections
+     from unnest(array['ratings','activity','progress','collection','reactions']) s(name)) as sections
    from unnest(array['screen','game','music','book','comic']) c(category) join users viewer on viewer.id=${viewer}::uuid and not viewer.disabled
    where social_visible(${friend}::uuid,${viewer}::uuid,'insights',c.category)
      and exists(select 1 from friendships f where f.user_a=least(${friend}::uuid,${viewer}::uuid)
@@ -34,8 +34,8 @@ function comparisonScope(viewer:string,friend:string) {
 function publicAffinities(medium:TasteMedium,rows:VisibleSample[]) {
  const independent=rows.map((r):TasteV2Observation=>({
    features:r.features??{},work:{id:r.id,kind:r.kind,medium,rating:r.rating??null,ratingReliability:r.ratingSupport,
-     chosen:r.consumed||!!r.endorsed,consumed:r.consumed,repeated:r.repeated,dropped:!!r.dropped,implicit:0,
-     explicit:r.endorsed?5:['❤️','🔥'].includes(r.reaction??'')?4:0}
+     chosen:r.consumed,consumed:r.consumed,repeated:r.repeated,dropped:!!r.dropped,implicit:0,
+     explicit:['❤️','🔥'].includes(r.reaction??'')?4:0}
  }));
  return trainTasteV2(medium,independent,{stage:'combined',ordinal:false}).affinities;
 }
@@ -58,7 +58,7 @@ async function readFriendInsights(viewerId:string,friendId:string,options:v.Infe
  union all select user_id,work_id,count(distinct occurred_at)>1 from reading_history
   where user_id in (${viewerId},${friendId}) and state='completed' group by user_id,work_id
  ), candidates as (
- select user_id,media_id as work_id from tracking_state where user_id in (${viewerId},${friendId}) and (collected or watchlist or favourite or watched or play_count>0 or completed_episodes>0 or position_seconds>0 or dropped or paused)
+ select user_id,media_id as work_id from tracking_state where user_id in (${viewerId},${friendId}) and (collected or watchlist or watched or play_count>0 or completed_episodes>0 or position_seconds>0 or dropped or paused)
  union select user_id,media_id from ratings where user_id in (${viewerId},${friendId})
  union select user_id,target_id from social_reactions where user_id in (${viewerId},${friendId}) and target_kind='work'
  union select user_id,id from completed_history
@@ -75,8 +75,7 @@ async function readFriendInsights(viewerId:string,friendId:string,options:v.Infe
     social_visible(u.id,${viewerId}::uuid,'activity',c.category) as activity,
     social_visible(u.id,${viewerId}::uuid,'ratings',c.category) as ratings,
     social_visible(u.id,${viewerId}::uuid,'reactions',c.category) as reactions,
-    social_visible(u.id,${viewerId}::uuid,'collection',c.category) as collection,
-    social_visible(u.id,${viewerId}::uuid,'favourites',c.category) as favourites
+    social_visible(u.id,${viewerId}::uuid,'collection',c.category) as collection
   from users u cross join (values ('screen'),('music'),('game'),('book'),('comic')) c(category)
   where u.id in (${viewerId},${friendId}) and not u.disabled and coast_feature_enabled(u.id,'social')
     and c.category=any(${sql.array(categories,'TEXT')}::text[])
@@ -96,8 +95,7 @@ async function readFriendInsights(viewerId:string,friendId:string,options:v.Infe
  case when u.progress then coalesce(gp.status,case when rp.state='reading' then 'in-progress' else rp.state end,case when t.dropped then 'dropped' when t.paused then 'paused' end) end as status,
  case when u.ratings then r.value end as rating,
  case when u.reactions then reaction.emoji end as reaction,
- (u.collection and (coalesce(t.collected,false) or coalesce(t.watchlist,false))) or (u.favourites and coalesce(t.favourite,false)) as interest,
- u.favourites and coalesce(t.favourite,false) as endorsed,
+ u.collection and (coalesce(t.collected,false) or coalesce(t.watchlist,false)) as interest,
  u.activity and (returns.media_id is not null or coalesce(history.repeated,false) or coalesce(mp.play_count,0)>1) as repeated,
  (u.progress and coalesce(rp.state='completed',false)) or (u.activity and (coalesce(t.watched,false) or coalesce(t.play_count,0)>0 or coalesce(t.completed_episodes,0)>0 or coalesce(mp.play_count,0)>0 or history.id is not null)) as consumed
  from candidates c join works w on w.id=c.work_id join access u on u.id=c.user_id and u.category=w.category
@@ -130,7 +128,7 @@ async function readFriendInsights(viewerId:string,friendId:string,options:v.Infe
      case when count(rating) filter(where id=root)>0 then 1
        else sqrt(least(1,count(rating)::float8/4)) end as "ratingSupport",
      coalesce(max(reaction) filter(where id=root),mode() within group(order by reaction)) as reaction,
-     bool_or(interest) as interest,bool_or(endorsed) as endorsed,bool_or(consumed) as consumed,
+     bool_or(interest) as interest,bool_or(consumed) as consumed,
      bool_or(status='dropped' and id=root) as dropped,bool_or(repeated and id=root) or count(*) filter(where repeated and id<>root)>=2 as repeated
    from labelled group by "userId",medium,root
  ), aligned as (
@@ -152,7 +150,7 @@ async function readFriendInsights(viewerId:string,friendId:string,options:v.Infe
  ), rating_histogram as (
    select medium,mine,theirs,count(*)::int as n from matched where mine is not null group by medium,mine,theirs
  ), evidence_roots as materialized (
-   select c.*,coalesce(rating is not null or endorsed or consumed or repeated or dropped or reaction in ('❤️','🔥'),false) as usable
+   select c.*,coalesce(rating is not null or consumed or repeated or dropped or reaction in ('❤️','🔥'),false) as usable
    from canonical c
  ), roots as materialized (
    select medium,id,count(*) filter(where usable) as opinions,
@@ -161,7 +159,7 @@ async function readFriendInsights(viewerId:string,friendId:string,options:v.Infe
    from evidence_roots group by medium,id
  ), sample as (
    select c.*,row_number() over(partition by "userId",c.medium order by
-     (rating is not null) desc,endorsed desc,repeated desc,coalesce(dropped,false) desc,id) as rank
+     (rating is not null) desc,repeated desc,coalesce(dropped,false) desc,id) as rank
    from evidence_roots c join roots using(medium,id) where c.usable and roots.opinions=1
  ), progress as (
    select medium,id,"userId",case when consumed then 100 when "progressVisible" then coalesce("gameProgress",

@@ -37,7 +37,11 @@ function over(said: string | undefined, which: MediaView, now: Date, plays: bool
   return !plays || !takes ? said : said ? `${said}, over ${ends(takes, now)}` : `Over ${ends(takes, now)}`;
 }
 /** The same line with why it suits someone in front, where it says nothing but when it is over. Whatever else it says comes first. */
-export const because = (why: string | undefined, note?: string) => (!note ? why : why && note.startsWith('Over ') ? `${why}, o${note.slice(1)}` : note);
+export function because(why: string | undefined, note?: string) {
+  if (!note) return why;
+  if (why?.endsWith('…')) return `${why} ${note}`;
+  return why && note.startsWith('Over ') ? `${why}, o${note.slice(1)}` : note;
+}
 /** One line beside the buttons: where you are, or else what there is to know before you press. `plays`: someone may play it, so it says when it is over. */
 export function noteOf({ item, next, seasons }: Pick<Detail, 'item' | 'next' | 'seasons'>, now = new Date(), plays = false): string | undefined {
   const facts = factsOf(item, now), left = (minutes?: number) => (minutes ? `${long(minutes)} left` : undefined);

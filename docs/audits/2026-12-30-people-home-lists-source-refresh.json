@@ -1,0 +1,31 @@
+{
+  "epoch": "people-home-lists-2026-12-30",
+  "baseline": "663db5d4745af349859632ee8c571f484b4eed89",
+  "blanketAcceptance": false,
+  "review": [
+    "Search for people, recommendation candidates and the taste shortlist now read the managed library once per list of movies and shows.",
+    "The old and batched SQL predicates returned exactly the same 2,003 of 2,011 synthetic titles. The managed long-list test fell from 5.77 seconds to 0.45 seconds on the same local server."
+  ],
+  "files": {
+    "src/lib/catalogue/screen-credits.server.ts": {
+      "previous": "1f97f7c2927eab488bbaf255c82c0cdb32a4e100c4cd21e6f3770cd68e5f58f3",
+      "current": "ea6c5bc060627dcc233a371d5bb8fb52499237d375fc35f2dd35cf7e26b7858a"
+    },
+    "src/lib/recommendations/query.server.ts": {
+      "previous": "52083566fc39fb784e5237bcc88336ceb4b708c08da710c96540da71a14aac73",
+      "current": "e5357ed6cbc4d5f14c7bb3fc2e90db653402353ed7b0d0b73aa54be462f88b05"
+    },
+    "src/lib/server/auth/home-limits.server.ts": {
+      "previous": "e6060a512f39def3bbd4be14699fbc315fb06c3fa27d2947eed57e731366a506",
+      "current": "d6caa903788252b5678df72981f1e4e9c8e2e32651fc000c12bcaa7e6d0a0b40"
+    },
+    "src/lib/social/taste-shortlist.server.ts": {
+      "previous": "da302c24548f4110a3d20802fd8b6a9f24fbacb963c76baab6fb76e5d0a68f2c",
+      "current": "e48f926d4e670817c1a1303a37c9dbdad4b35eda8f7740d2d40e192c3b5e1bc6"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "a70626d1612f659f777c07423c6d78290cb33a69001959f53e0bebf6d675d26a",
+      "current": "c01eda1c139d7b53c9120558e964576efa167c928b42a5a5de85eb1349e3c410"
+    }
+  }
+}

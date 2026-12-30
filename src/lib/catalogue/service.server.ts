@@ -2,6 +2,7 @@ import { getFeatureConfig, requireFeature } from '#lib/server/features.js';
 import { visibleTitles } from '#lib/server/auth/home-limits.server.js';
 import { classifyFailure, diagnosticErrorCode, logDiagnostic } from '#lib/server/diagnostics/index.js';
 import { mapConcurrent } from '#lib/server/utils/async.js';
+import type { SearchPerson } from '#lib/search-answer.js';
 import { searchFallback, searchScore } from '#lib/search.js';
 import { providerSingleFlight } from '#lib/server/utils/provider-single-flight.js';
 import { providerCache } from '#lib/server/utils/provider-cache.js';
@@ -925,6 +926,9 @@ async function seerrDiscovery(userId: string, signal?: AbortSignal) {
 }
 /** Where movies and shows are looked for outside: TMDB, or else what Seerr knows of it. */
 const screenSearch = async (userId: string) => (await getTmdb()) || (await seerrDiscovery(userId));
+async function screenMatches(adapter:NonNullable<Awaited<ReturnType<typeof screenSearch>>>, query:string, page = 1) {
+  return 'multi' in adapter ? adapter.multi(query,page) : {titles:await adapter.search(query,page), people:[]};
+}
 /** What a listing brings has no certificate, and a managed profile only gets to see what is known to be fine. So those titles are looked up before they are shown. */
 export async function judged(userId: string, ids: string[], signal?: AbortSignal) {
   if (!(await getFeatureConfig(userId)).homeOwnerId) return;
@@ -938,21 +942,25 @@ export async function judged(userId: string, ids: string[], signal?: AbortSignal
 /** The next page of what is known outside by that name. The first one is `searchMedia`, which also looks through what Coast has. */
 export async function searchMediaFurther(userId: string, query: string, page: number, signal?: AbortSignal) {
   const adapter = await screenSearch(userId);
-  const found = adapter ? await adapter.search(query, page) : [];
+  const {titles:found,people} = adapter ? await screenMatches(adapter,query,page) : {titles:[], people:[]};
   signal?.throwIfAborted();
   const ids = await persistScreenListings(found, signal);
   await judged(userId, ids, signal);
-  return { items: await mediaViewsForIds(userId, ids), more: found.length > 0 };
+  return { items: await mediaViewsForIds(userId, ids), people:(await getFeatureConfig(userId)).homeOwnerId ? [] : people, more: found.length > 0 };
 }
 export async function searchMedia(userId: string, query: string, initial?: Awaited<ReturnType<typeof mediaViews>>) {
   const needle = query.trim().slice(0, 200);
-  if (!needle || !(await getFeatureConfig(userId)).features.screen) return { items: [], providerUnavailable: false, truncated: false, more: false };
+  const config = await getFeatureConfig(userId);
+  const people:SearchPerson[] = [];
+  if (!needle || !config.features.screen) return { items: [], providerUnavailable: false, truncated: false, more: false };
   let providerUnavailable = false;
   let attemptedImport = false, more = false;
   try {
     const adapter = await screenSearch(userId);
     if (adapter) {
-      let found = await adapter.search(needle);
+      const result = await screenMatches(adapter,needle);
+      if (!config.homeOwnerId) people.push(...result.people);
+      let found = result.titles;
       more = found.length > 0;
       const fallback = searchFallback(needle);
       if (!found.length && fallback)
@@ -970,7 +978,7 @@ export async function searchMedia(userId: string, query: string, initial?: Await
   // Availability is ranked in PostgreSQL before the limit, including a show's permitted episodes.
   // An interrupted batch can still have committed titles, so refresh after any attempted import.
   const items = !attemptedImport && initial ? initial : await mediaViews(userId, { query: needle, availableFirst: true, limit: 101 });
-  return { items: items.slice(0, 100), providerUnavailable, truncated: items.length > 100, more };
+  return { items: items.slice(0, 100), people, providerUnavailable, truncated: items.length > 100, more };
 }
 const importListing = providerSingleFlight<string>('screen-discovery-import');
 /** Resolve the whole provider page by verified aliases before importing. Normal

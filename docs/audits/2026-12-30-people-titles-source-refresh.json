@@ -1,0 +1,76 @@
+{
+  "epoch": "people-titles-2026-12-30",
+  "baseline": "da23697acf1c474aa07027d0546f9af03f4a141c",
+  "blanketAcceptance": false,
+  "review": [
+    "The new viewer-only answer store and existing refusal table serialize changes per viewer and work. Migration 0159 adds the table and its invalidation triggers without changing the saved pins, refusals or provider sync.",
+    "The fit gives stars precedence over a private label and ignores the pin whenever either is present. Private labels never enter provider input. Verified title conflicts, hidden titles, retained pin order and the shortlist against isolated PostgreSQL fixtures.",
+    "The ordinal levels and reliability are model inputs only. Ratings, calibration and public profile data keep their existing sources."
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "7e4a81990daac502c40f1951d059f6a332ca1228a0a4bde54a82588d31503f4a",
+      "current": "2a364dd47a1d1f909982c95271671457e3f3b8c4015e0b894e75cd6e38e12f82"
+    },
+    "scripts/source-style.ts": {
+      "previous": "ae6db61f7c7417c077ae05dd8c2d75075955caac4024df0e2b846854561aaba3",
+      "current": "2c0b7ef60c48ba93a12c51fa730db5c1f68460af99625dd9fd57a7996dc52669"
+    },
+    "src/lib/recommendations/interests.server.ts": {
+      "previous": "b327240d470d8b8518f51bf00ec558b34317d56b153b79e25cece38e968e2757",
+      "current": "ebcce9d07ee2ffcb9a7c8747b4cb792041e5ecf2fe438f5b1e5ef4ec52b0d0cc"
+    },
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "a379a14c8d00eb6fa46221841ec277e8a608a07cb438f6d1dc41b94e5b9a86ea",
+      "current": "71805e3fd351df4930b59237da278d52608b465a60170be4e1cb8469647de72e"
+    },
+    "src/lib/server/auth/managed-library.server.ts": {
+      "previous": "722998866197eb91d86014952519649e8ebefed45fa8e9e800c8b39bd653f8c9",
+      "current": "a94be65adfbe85fa2eab1624895acde9c92bd1a5edc5ca9abb1a0649a736d57b"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "d59725683c395af4334b6e4b33732acc9b33cd7f201009747010c272fb0398ed",
+      "current": "d82ed90ad477115625ea0a4148f2c8d3449a6168ecc9d84e74c7243072ca79e1"
+    },
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "bc4c5886e9adf3f5ac5884a78651e8c4148d7a2b60f1585907bf5a8b16be69a1",
+      "current": "f762bfdb04fcc376718847b03b84e2c597d551d1fca029d8bcddf704f774f7d5"
+    },
+    "src/lib/social/taste-page.ts": {
+      "previous": "171a0db6e826fd2660fcc5a4c5caec6541401f5f5609d2bc7e220d80e999cfac",
+      "current": "103cc887d9e9d02a2634b94edee8d16107046cf2c8c9078189efc3b9bb1c49dc"
+    },
+    "src/lib/social/taste-personal-publish.server.ts": {
+      "previous": "c966238c6e9ccb09fdc2866f96a29ec199f0691d0bab3897597b557fb0bfe3e9",
+      "current": "2e829cb7644bbc34290207096ba57ca810e88c7b6dbd22518051a9d2f0128f04"
+    },
+    "src/lib/social/taste-root.server.ts": {
+      "previous": "7ef22f8c5a1d3331e249e8bd96211a43c52b2990e0c7b41ed128ede04ba1cb38",
+      "current": "7fc391af384b3d09f8f32edc62e2c8aa5ebe9778d5a982f8365356cb41ccb8a3"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "e95b3dd77f894e8aadfc2a7998442254a7734d6b451f4fe593737e4d6554a98c",
+      "current": "0e0e42d2f4e19a6cf79eeeed413a24a8130f7a98a8a9cd7fdbff60e050367641"
+    },
+    "src/lib/social/taste-shortlist.server.ts": {
+      "previous": "bc3ae8102804833761a4172f9f6c7c6f9dadfe08447611075596a5abb517c726",
+      "current": "da302c24548f4110a3d20802fd8b6a9f24fbacb963c76baab6fb76e5d0a68f2c"
+    },
+    "src/lib/social/taste-v2.ts": {
+      "previous": "c63a8647299499c593f1be28e1d999f109424a71eddb737429efdbfa3bf60268",
+      "current": "b1e3c0165fbc5b5956839f6178b5d940d3f65bc3ee747c63989f34e4fcf1149a"
+    },
+    "tests/home-new-coast-db.test.ts": {
+      "previous": "a40bf02fc5f9128499f50e508762d80b9c56e76bbdca07db0aa9530f12e7c0af",
+      "current": "99b3c725f3beb2778d902df73974022b021f8fd818f0924c3c8bc92e905598bb"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "fea25ab99b75a79025032fafa5e7cd1e9b0ba02f093835968e8fb44e1d775763",
+      "current": "f6cbf12e003ef13499340b2d28bcff01d7d8a05307de1de150f1b48e14194b8d"
+    },
+    "tests/taste-feedback.test.ts": {
+      "previous": "8d59c1310a9c879b507aa52d0ec9a075e1514279c383a3d1a7be87e2fc0bca79",
+      "current": "c5186c9f091dfaf56a2833767fda5f9fb6c303c2b887354b4f0f8e0ce2503d39"
+    }
+  }
+}

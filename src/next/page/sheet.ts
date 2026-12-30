@@ -18,6 +18,7 @@ import type { Clips, Picture, Sort, Uses } from '../title/gallery';
 import type { Said as Review } from '../title/about';
 import type { Piece } from '../together/model';
 import type { One as Episode } from '../title/seasons';
+import type { What } from '../taste/taste.svelte';
 import type { Shown } from '../titles';
 
 /** One button at the top. */
@@ -35,6 +36,7 @@ export type Acts = {
   more?: Act[];
   /** What it is, so that it can be kept, liked and all its card can. `facts`: how things are with it now. */
   title?: Shown; facts?: Facts;
+  person?: What;
   /** Just finished, so its stars are asked for right here. */
   stars?: boolean;
   /** A part of something, like an episode. It is ticked, not kept. */

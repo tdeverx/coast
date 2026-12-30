@@ -1,5 +1,7 @@
 import {afterAll,beforeAll,beforeEach,expect,test} from 'bun:test';
-import {getSql} from '../src/lib/server/db';
+import {sql as query} from 'drizzle-orm';
+import {getDb,getSql} from '../src/lib/server/db';
+import {tasteRevisionSql} from '../src/lib/social/taste-cache.server';
 import {recommendationRows} from '../src/lib/recommendations/query.server';
 import {dynamicFeed} from '../src/lib/recommendations/feed.server';
 import {yourRows} from '../src/lib/recommendations/your-rows.server';
@@ -24,7 +26,7 @@ beforeAll(async()=>{
   const id=ids[name as Name];
   await sql`insert into media(id,kind,title,genres,poster_path) values(${id},'movie',${title},${sql.array([...genres],'TEXT')}::text[],'/poster.jpg')`;
   await sql`insert into work_features(work_id,provider,features) values(${id},'tmdb',${JSON.stringify({tags:[{id:tag,name:tag}]})}::text::jsonb)`;
-  await sql`insert into metadata_snapshots(media_id,provider,raw) values(${id},'tmdb',${JSON.stringify({facts:{studios:[{name:studio}],credits:[{id:'1',name:'Head of '+studio,role:'Director'}]}})}::text::jsonb)`;
+  await sql`insert into metadata_snapshots(media_id,provider,raw) values(${id},'tmdb',${JSON.stringify({facts:{studios:[{name:studio}],credits:[{id:String(Object.values(titles).findIndex(v => v[1] === studio)+1),name:'Head of '+studio,role:'Director'}]}})}::text::jsonb)`;
  }
 });
 afterAll(async()=>{
@@ -43,7 +45,7 @@ const at=(query:Record<string,string>)=>new URL(`coast:/?${new URLSearchParams(q
 const shown=async(query:Record<string,string>={},feature='recommendations')=>(await recommendationRows(user,feature,at({category:'screen',...query}))).items.map(item=>item.title);
 
 run('a title is about its genres, themes, studio and director, by one word each',async()=>{
- expect((await workTraits([ids.saw])).get(ids.saw)).toEqual(['genre:horror','tag:gore','studio:lionsgate','by:head of lionsgate']);
+ expect((await workTraits([ids.saw])).get(ids.saw)?.traits).toEqual(['genre:horror','tag:gore','studio:lionsgate','person:6']);
 });
 run('confirming a newer spelling keeps its direction and leaves each original answer editable', async () => {
  const sql=getSql(), films=Array.from({length:3},()=>crypto.randomUUID());
@@ -88,7 +90,7 @@ run('disliking anime takes it out of For You, but not what someone rates high in
  const matches=await selectedItemMatches(user,[ids.ponyo,ids.name]);
  expect(matches.get(ids.ponyo)!.score!).toBeGreaterThan(50);
  expect(matches.get(ids.ponyo)!.score!).toBeLessThanOrEqual(prior.score!);
- expect(matches.get(ids.ponyo)!.reasons![0]!.short).toBe('You rate Studio Ghibli high');
+ expect(matches.get(ids.ponyo)!.reasons![0]).toMatchObject({short:'Animation + Studio Ghibli',source:'learned',good:true});
  expect(matches.get(ids.name)!).toMatchObject({learned:null});
  expect(matches.get(ids.name)!.score!).toBeLessThan(50);
  expect((await selectedItemMatches(other,[ids.name])).get(ids.name)!.score).toBeNull();
@@ -138,11 +140,14 @@ run('turning one title down only takes that one out, and it can come back',async
 });
 run('it says how many others would go before anything is said',async()=>{
  const sql=getSql();
- for(const name of ['name','suzume','saw','arrival'] as const)await sql`insert into user_taste_scores(user_id,work_id,score,confidence,revision,breakdown) values(${user},${ids[name]},70,80,'x','{}')`;
+ const [{revision}]=await getDb().execute<{revision:string}>(query`select ${tasteRevisionSql} as revision from users u where u.id=${user}::uuid`);
+ for(const name of ['name','suzume','saw','arrival'] as const)await sql`insert into user_taste_scores(user_id,work_id,score,confidence,revision,breakdown) values(${user},${ids[name]},70,80,${revision},'{}')`;
  const offers=await tasteOffers(user,ids.ponyo);
  expect(offers.find(({trait})=>trait==='tag:anime')).toEqual({trait:'tag:anime',name:'Anime',word:'anime',gone:2});
  expect(offers.find(({trait})=>trait==='studio:studio ghibli')).toMatchObject({word:'Studio Ghibli',gone:0});
  expect((await personTaste(user)).statements).toEqual([]);
+ await sql`update user_taste_scores set revision='retired' where user_id=${user}`;
+ expect((await tasteOffers(user,ids.ponyo)).every(offer=>offer.gone===0)).toBe(true);
  await sql`delete from user_taste_scores where user_id=${user}`;
 });
 run('the page has what was said, its exceptions, what to ask about and a title for each',async()=>{

@@ -1,0 +1,19 @@
+{
+  "epoch": "people-lease-2026-12-30",
+  "baseline": "a631ac201c8c02173c35363ed97962d4366ff5bf",
+  "blanketAcceptance": false,
+  "review": [
+    "The worker lease test executes the reconciliation function with injected imports. It omitted the newly used accountFeatures helper. The two lease cases reproduced the ReferenceError locally.",
+    "Pass the production helper and an admin fixture to the test. Eleven feature and lease checks now pass, including the exact lock, policy, lease and mutation order before each batch. No production lease rules changed."
+  ],
+  "files": {
+    "tests/job-lease.test.ts": {
+      "previous": "46fbb07ce322789f88ab8e0b36c4be54751213cccafd6adbb0aae6c0cb2e66fc",
+      "current": "3f8b1fafba902074e43e68337fabfa231ce24c3851674bb4dab2702f43948584"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "ac99fcc273aecb35e8883a1ce8cbd52976b066fce229b4c70e3475e7132f5ad7",
+      "current": "f31b7ed87d31841d59b3fb51d11bc078d5a2ee68e93a7890de584abdc64acbd4"
+    }
+  }
+}

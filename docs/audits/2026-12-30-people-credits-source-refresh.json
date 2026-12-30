@@ -1,0 +1,44 @@
+{
+  "epoch": "people-credits-2026-12-30",
+  "baseline": "1cd7a3abb97b9ee72015553387383c5ff39f3bd0",
+  "blanketAcceptance": false,
+  "review": [
+    "An ordinary TMDB refresh of the fictional 126-actor film returned 20 people on the previous code. It now retains 126 distinct IDs and billing through metadata persistence and the shared feature read.",
+    "Keep every cast term in the single-credit fit. Keep the interaction vocabulary and visible cast preview bounded. Series evidence uses distinct episode totals or the largest individual role count when the provider omits the total.",
+    "The provider contract, database metadata and maintenance suites passed with local fixtures and the existing scheduled refresh path."
+  ],
+  "files": {
+    "src/lib/providers/tmdb/adapter.server.ts": {
+      "previous": "642b20db85b359ff0c0bf5bbe1af959cad125681c12abcfa48fe67c24b8d885b",
+      "current": "4d1878061ac3bb60afa85cbec8f012db7794b39f1c7d4f16d6fbb3a9591ba616"
+    },
+    "src/lib/providers/tmdb/taste-credits.ts": {
+      "previous": "f06b1b12b65e57bbfb6df6aa960bb7d6d3016cedf016da75046f627b72c5826f",
+      "current": "c50acbeef22859a7ff2ec0e461cb63e65cf93b730e150f8ed3667fbb1ef150f1"
+    },
+    "src/lib/social/taste-profile.ts": {
+      "previous": "1cb893aee4d039d8873b8684fe4926445971ba4118fbb3804c283ece6ae67380",
+      "current": "b8534ced9345b5e052024eaf13a0fa02c62e94885c5c3f1af7dde77428855481"
+    },
+    "src/lib/social/taste-rating-model.ts": {
+      "previous": "195180b199a64da3d182040605d25f0bc980ec3969d13e12f96054e5489ad8ef",
+      "current": "bcb1b5d571b9f32752cfd845e18fa2d6cb8fd9f4b3f0a26b1b7a2b7d6010ceee"
+    },
+    "src/lib/social/work-features.server.ts": {
+      "previous": "68d0c5cff7e55d84f1f390b6dfe14437d9607606b32600276d13c54f3a2e809f",
+      "current": "08f8e642965f5b5e5996d1b9275b6d2469e5dceacfa8d7e8dddb43932d789f23"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "a68698a86ac64e4a7d206b1188965c1ca4f9b09ca6d4012831fc144948ea8847",
+      "current": "ee311621f11394ce8c482c1eecf858fc4cd3916458e5a51f12ef8f3ca3798b62"
+    },
+    "tests/provider-contracts.test.ts": {
+      "previous": "03102b5ec185b3e3db2ec4172ad47cf2069288e7519c4391c82b3da19e392310",
+      "current": "5b5b391145dbfceae8dd65cb10cc2a2153ba5588b2f90b1d50f1e74c2f85f7f3"
+    },
+    "tests/taste-metadata-db.test.ts": {
+      "previous": "2066d0697818b7d8480a6d98b40993749e519d281d673901b6bc2094141ad41b",
+      "current": "5222d18da8d882f47292f4c935e5d6df17c1c79d417e2580cc1a5105c22f9001"
+    }
+  }
+}

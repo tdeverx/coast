@@ -152,7 +152,7 @@ run('a party stays a night with friends once its room is gone, without whoever w
   expect((await ask<NightsAnswer>('nights', {}, friend)).nights).toHaveLength(1);
   expect((await ask<NightsAnswer>('nights', {}, invited)).nights).toHaveLength(0);
 });
-run('friends love these has what they show you, liked best first, and nothing you have seen', async () => {
+run('friends love these uses visible ratings, never pins or titles you have seen', async () => {
   const db = getDb(), [userA, userB] = [me, friend].sort(), film = await add('movie', 'Loved', {}, false), hearted = await add('movie', 'Hearted', {}, false), fine = await add('movie', 'Only fine', {}, false), seen = await add('movie', 'Loved and seen', {}, false);
   const [otherA, otherB] = [me, invited].sort();
   const rate = (userId: string, mediaId: string, value: number) => db.insert(s.ratings).values({ userId, mediaId, value } as typeof s.ratings.$inferInsert);
@@ -161,9 +161,9 @@ run('friends love these has what they show you, liked best first, and nothing yo
   const loved = async () => (await ask<LovedAnswer>('loved')).loved.map(({ item, by }) => [item.id, by.length]);
   expect(await loved()).toEqual([]);
   await db.insert(s.friendships).values([{ userA: userA!, userB: userB!, requestedBy: me, state: 'accepted' }, { userA: otherA!, userB: otherB!, requestedBy: me, state: 'accepted' }]);
-  expect(await loved()).toEqual([[film, 2], [hearted, 1]]);
+  expect(await loved()).toEqual([[film, 2]]);
   await getSql()`update users set settings=jsonb_set(coalesce(settings,'{}'::jsonb),'{social}','{"sections":{"ratings":"private"}}'::jsonb) where id=${friend}`;
-  expect(await loved()).toEqual(expect.arrayContaining([[film, 1], [hearted, 1]]));
+  expect(await loved()).toEqual([[film, 1]]);
 });
 run('worlds have what someone can play of them, each show once, and are only planned once there are enough', async () => {
   const sql = getSql(), db = getDb(), setting = async (worlds: boolean) => { const value = { ...await getConfig(), worlds }; await db.insert(s.systemSettings).values({ key: 'coast', value }).onConflictDoUpdate({ target: s.systemSettings.key, set: { value } }); };

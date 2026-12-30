@@ -1,3 +1,4 @@
+import { measuredReasons } from '../src/lib/social/taste-reasons';
 import { expect, test } from 'bun:test';
 import { scorePersonalTaste, trainPersonalTaste, type PersonalTasteFeatures, type PersonalTasteObservation } from '../src/lib/social/taste-personal';
 import type { Statement } from '../src/lib/social/taste-said';
@@ -22,6 +23,10 @@ test('unprompted combinations can distinguish an exception from both of its part
     const profile = trainPersonalTaste('movie', training);
     const hit = scorePersonalTaste(profile, pair(true, true));
     expect(hit.score!).toBeGreaterThanOrEqual(80);
+    const reasons = measuredReasons({...hit, native:hit.score, rule:'personal'},[],new Map());
+    expect(reasons[0].name).toContain(genre);
+    expect(reasons[0].name).toContain(theme);
+    expect(reasons[0].points).toBeGreaterThan(0);
     expect(scorePersonalTaste(profile, pair(true, false)).score!).toBeLessThan(50);
     expect(scorePersonalTaste(profile, pair(false, true)).score!).toBeLessThan(50);
     // Five entries from the same series are one observation for this purpose.
@@ -34,7 +39,17 @@ test('unprompted combinations can distinguish an exception from both of its part
 test('a trained preference distinguishes a favourite studio from other anime without a statement overlay', () => {
   const model = trainPersonalTaste('movie', [...history, ...favourites], {statements:[hate]});
   const saved = JSON.parse(JSON.stringify(model));
-  expect(scorePersonalTaste(saved, anime('Paper Moon')).score!).toBeGreaterThanOrEqual(80);
+  const trace = new Map();
+  const fit = scorePersonalTaste(saved, anime('Paper Moon'), {trace});
+  expect(fit.score!).toBeGreaterThanOrEqual(80);
+  const reasons = measuredReasons({...fit, native:fit.baseline ?? fit.score, learned:fit.baseline, rule:'personal'},[
+    {...hate, good:false, short:'You hate anime', line:'You said so yourself'},
+  ],trace);
+  expect(reasons.find(reason => reason.short === 'You hate anime')?.points ?? 0).toBe(0);
+  // Here the history signal for Anime is larger than the pair's extra
+  // lift, and the declaration itself was cancelled by the exception.
+  expect(reasons[0]).toMatchObject({name:'Anime',good:true,source:'learned'});
+  expect(reasons.find(reason => reason.name === 'Anime + Paper Moon')?.points).toBeGreaterThan(0);
   const independent = trainPersonalTaste('movie', [...history, ...favourites]);
   expect(scorePersonalTaste(saved, anime('Paper Moon')).score!).toBeLessThanOrEqual(
     scorePersonalTaste(independent, anime('Paper Moon')).score!);
@@ -119,6 +134,22 @@ test('learning a like or love cannot lower a calibrated match, including at a co
       expect(Math.round(after.base! + after.signals.reduce((sum, s) => sum + s.contribution, 0))).toBe(after.score!);
     }
   }
+});
+
+test('private title answers are ordered, leave no stars and cannot double count a pin or change a rated vote', () => {
+  const scores = ([-2, -1, 1, 2] as const).map(answer => {
+    const row = {...movie('answer', null, drama), answer};
+    const model = trainPersonalTaste('movie', [row]);
+    expect(model.ratings).toBe(0);
+    expect(trainPersonalTaste('movie', [{...row,work:{...row.work,explicit:5}}])).toEqual(model);
+    expect(trainPersonalTaste('movie', history.map(r => ({...r,answer,work:{...r.work,explicit:5}}))))
+      .toEqual(trainPersonalTaste('movie', history));
+    return scorePersonalTaste(model,drama).score!;
+  });
+  expect(scores[0]).toBeLessThan(scores[1]);
+  expect(scores[1]).toBeLessThan(50);
+  expect(scores[2]).toBeGreaterThan(50);
+  expect(scores[3]).toBeGreaterThan(scores[2]);
 });
 
 test('a refusal is a weak training label, never another rating or an explanation for its own fold', () => {

@@ -1,0 +1,48 @@
+{
+  "epoch": "people-answer-holdout-2026-12-30",
+  "baseline": "2459408a622e384afaf498e7372dbe2ad8b0017c",
+  "blanketAcceptance": false,
+  "review": [
+    "Standalone answers contribute separate half votes. The title itself loses just its own vote. Unrelated history and answers keep contributing. A pin retains its holdout while a stronger answer supersedes its weight.",
+    "The original database case lost a 96% match. Both the pin case and the unobserved case now keep their score. The managed profile test also covers a previously allowed answer that becomes hidden.",
+    "The long-cast run kept identical outputs and reduced peak memory. On both browser sizes, the menu, undo and two-tab checks passed. The 92% example stayed at 92% through the worker refresh."
+  ],
+  "files": {
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "74785e1cd7f1fa56a36e7362037a6d0e0a45cee0f1bec1e6bd0e012e464dfc0a",
+      "current": "610025927033ba320b90a85ea0f113ceab486d96289a956f31936c357e98a1d8"
+    },
+    "src/lib/social/taste-history.server.ts": {
+      "previous": "fa2863837acd9f0c1b2b5de1c9316106a886bc279eb8d92cb75b068f0d91ca9f",
+      "current": "67167d7bbee59f718d42c3e9e40ec1a3cc957860dd0c642b8c74fb9bfe18f1d5"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "dca6718ab2ae9ac786fd3b4bab6ca7c076831dd515d5d09a8ab99d6a41a4ad4f",
+      "current": "2cb4c7a1cff2a72131854a9e94acb3ba9892a08ec0d1fe4f04950396afd108ab"
+    },
+    "src/lib/social/taste-personal-publish.server.ts": {
+      "previous": "01d2c5bf01898a61bb76941a9a0d46b93cb68d3aa825cd1aaa027e7db5b9df4d",
+      "current": "cd16aa87165f7a6685cadacd8e141e631e5274d51fdbf6b2de43e5933d3af006"
+    },
+    "src/lib/social/taste-v2.ts": {
+      "previous": "6cf2dcc0ce0343da524a1dfd57797e4fa4a827d35c27f380f695c7de4cad8c34",
+      "current": "f28ac0d7fbb98f08a680faeabaf0b6a340125d3c5de135624015ec1d763d09df"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "2cf17dfd520065954d03b946c1b52efb8b68cbf389b4bec975351995f496863d",
+      "current": "0321badf833161b6f3e25ee2afed7d81774959e56f2b17e34ec34455c842de46"
+    },
+    "tests/taste-actors-db.test.ts": {
+      "previous": "8f302e317351fa871ebd615368f4e4982923e769c2087b6997deb723dc251e03",
+      "current": "5283c41fecf7fe9045c4c237cbc849e0c2b24699e03730eaec0e9efa5b0da760"
+    },
+    "tests/taste-actors.test.ts": {
+      "previous": "14d31e1ff26ed79278864dc418efde1e3bd534ef1f3738c69880b13b035c030c",
+      "current": "eaa7736814ad3c0159ba7677e9b1f09902a14175cf34f4cbb0a47dd4dd281c1b"
+    },
+    "tests/taste-title-db.test.ts": {
+      "previous": "f230426f89a3f6b2ccec2ab868eb1ee6d7e9e5043e9eff8d5a5a557d70b2a61e",
+      "current": "6eab13be1cd4eb4e4fce1a9cd8c3eae07465ab7b3f00001da0c69c009923ce51"
+    }
+  }
+}

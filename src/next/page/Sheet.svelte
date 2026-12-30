@@ -60,7 +60,7 @@
     untrack(() => { for (const key of now) if (!asked.has(key)) { asked.add(key); ask(rows.find((one) => one.key === key)); } });
   });
   const rows = $derived(all.filter((one) => there(one) && (!loads(one) || asked.has(one.key))));
-  /** The same as "Why this one" behind the More button. */
+  /** The same as "Match" inside Manage. */
   const whyOf = ({ name }: Featured) => { const about = fitted(name); if (about) said.open?.('why', about); };
   /** What the card said that someone came by, until Coast has answered. */
   const card = untrack(() => cardAt(page.url.pathname)), early = $derived(sheet.waits?.stage === 'loading' ? card : undefined), top = $derived(early ? [earlyHero(early, { can })] : sheet.waits ? undefined : score === undefined || score === '' ? sheet.top : sheet.top?.map((one) => topFits(one, score, reason, can.suggest ? () => whyOf(one) : undefined)));

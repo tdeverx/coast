@@ -156,6 +156,7 @@
   {/if}
   <Cell icon="eye" label="Tracking" menu={tracking} />
   <Cell icon="history" label="History" menu={history} />
+  {#if about && suggest}<InMenu {about} {match} />{/if}
   {#if can.lists}<Divider /><Cell icon="list" label="Lists" menu={lists} />{/if}
 {/snippet}
 
@@ -197,19 +198,18 @@
     {#if can.again || can.endAgain}<Cell icon="replay" label={can.endAgain ? say.again : say.start} value={now.again ? `Since ${day(now.again)}` : undefined} menu={agains} />{/if}
     {#if can.react}<Cell icon="smile" label="Reaction" value={now.reaction} menu={reactions} />{/if}
     <Cell icon="sliders" label="Manage" menu={manage} />
-    {#if about && suggest}<InMenu {about} {match} />{/if}
+    {#if reports}<Cell icon="flag" label="Report a problem" opens onclick={() => telling.open(thing.workId!)} />{/if}
     {#if can.keep}
       <Divider />
       <Cell only label="Keep">
         <Button bare material="none" icon="bookmark" label="Keep for later" pressed={now.saved} whenOn={{ label: 'Kept for later' }} disabled={it.busy} onclick={() => run(it.save())} />
         <Button bare material="none" icon="collection" label="Add to collection" pressed={now.collected} whenOn={{ icon: 'check', label: 'In your collection' }} disabled={it.busy} onclick={() => run(it.collect())} />
-        <Button bare material="none" icon="heart" label="Like" pressed={now.liked} whenOn={{ label: 'Liked' }} disabled={it.busy} onclick={() => run(it.like())} />
+        <Button bare material="none" icon="pin" label="Pin" pressed={now.liked} whenOn={{ label: 'Pinned' }} disabled={it.busy} onclick={() => run(it.like())} />
         {#if can.background}<Button bare material="none" icon="image" label="Set as profile background" pressed={it.behind} whenOn={{ icon: 'check', label: 'Your profile background' }} disabled={it.busy} onclick={() => run(it.background())} />{/if}
       </Cell>
     {/if}
-    {#if can.link || can.recommend || can.plan || reports || can.admin}<Divider />{/if}
+    {#if can.link || can.recommend || can.plan || can.admin}<Divider />{/if}
     {#if can.link || can.recommend || can.plan}<Cell icon="share" label="Share" menu={share} />{/if}
-    {#if reports}<Cell icon="flag" label="Report a problem" opens onclick={() => telling.open(thing.workId!)} />{/if}
     {#if can.admin && (it.refreshes || can.metadata || can.taste)}<Cell icon="shield" label="Admin" menu={admin} />{/if}
   {/if}
 {/snippet}

@@ -1,3 +1,4 @@
+import { homeScreenLimit } from '#lib/server/auth/home-limits.server.js';
 import {getSql} from '#lib/server/db/index.js';
 import {assertJobLease} from '#lib/server/queue/execution.js';
 import type {FeatureConfig} from '#lib/server/features.js';
@@ -7,7 +8,8 @@ import {tasteReturnTieBreak} from './taste-rating-model';
 import {rowMatcher} from './taste-personal-match.server';
 import type {Publication} from './taste-personal-publish.server';
 import {savedStatements} from './taste-said.server';
-import {statedGenres, statementRatingMinimum} from './taste-said';
+import {screenCredits} from '#lib/catalogue/screen-credits.server.js';
+import {statedGenres, statedPeople, statementRatingMinimum} from './taste-said';
 import type {SharedTopics} from './taste-transfer';
 import {wordsFor} from './taste-topics';
 
@@ -31,10 +33,13 @@ export async function warmTasteScores(userId:string,region:string,config:Feature
   profiles:Map<TasteMedium,{profile:LifetimeTasteProfile;reference:TasteReference}>, publication: Publication | null){
   const sql=getSql();
   const mature = [...profiles].filter(([,row]) => row.profile.ratings >= statementRatingMinimum).map(([medium]) => medium);
-  const loved = mature.length ? statedGenres(await savedStatements(userId)) : [];
+  const statements = mature.length ? await savedStatements(userId) : [];
+  const loved = statedGenres(statements);
+  const people = statedPeople(statements);
   const borrowed = await borrowedTopics(userId, publication);
-  const scoreable=[...profiles].filter(([medium,row])=>borrowed.media.includes(medium)||Object.keys(row.reference.dimensions).length>0||!!row.reference.selection
-    || (loved.length > 0 && mature.includes(medium)));
+  const seeded = new Set(evidence.filter(work=>work.declared && work.weight>0).map(work=>work.category==='music'?'music':work.kind));
+  const scoreable=[...profiles].filter(([medium,row])=>borrowed.media.includes(medium)||Object.keys(row.reference.dimensions).length>0||!!row.reference.selection||seeded.has(medium)
+    || mature.includes(medium) && (loved.length > 0 || people.length > 0 && (medium === 'movie' || medium === 'show')));
   const candidateKinds=scoreable.map(([medium])=>medium==='music'?'album':medium);
   const probes=scoreable.flatMap(([medium,{profile}])=>tasteDimensions.flatMap(dimension=>{
    if(dimension==='ageRatings')return [];
@@ -72,11 +77,12 @@ export async function warmTasteScores(userId:string,region:string,config:Feature
       or w.kind='game' and exists(select 1 from game_variants v where v.game_id=w.id)
       or w.category='screen' and (exists(select 1 from metadata_overrides o where o.media_id=w.id and o.genres is not null)
         or exists(select 1 from metadata_snapshots s where s.media_id=w.id and cardinality(s.genres)>0))))` : sql``}
+    ${people.length ? sql`or w.id in (select work_id from (${screenCredits({ids:people})}) people)` : sql``}
     ${loved.length ? sql`or exists(select 1 from unnest(coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[])) word
       where lower(word)=any(${sql.array(loved,'TEXT')}::text[]))` : sql``})
    and not w.id=any(${sql.array(evidence.map(work=>work.id),'UUID')}::uuid[])
-   and not exists(select 1 from tracking_state t where t.user_id=${userId} and t.media_id=w.id and (t.watched or t.dropped or t.collected or t.watchlist or t.favourite))
-   ${config.homeOwnerId ? sql`and coast_home_shows(${userId}, (select coast_home_limits(${userId})), w.id)` : sql``}
+   and not exists(select 1 from tracking_state t where t.user_id=${userId} and t.media_id=w.id and (t.watched or t.dropped or t.collected or t.watchlist))
+   ${config.homeOwnerId ? sql`and ${homeScreenLimit(userId, sql`w.id`)}` : sql``}
    order by medium,w.id`:[];
   const match = rowMatcher(userId, config, region, publication);
   const scores: WarmScore[] = [];

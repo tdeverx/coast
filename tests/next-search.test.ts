@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
-import { about, arrange, linesOf, lookOf, matches, noteOf, personOf, ranked, titleOf, trailed, wayOf, type Item, type Step } from '../src/next/search/found';
+import { about, arrange, castOf, linesOf, lookOf, matches, noteOf, personOf, ranked, titleOf, trailed, wayOf, type Item, type Step } from '../src/next/search/found';
 
 const film = (id: string, title: string, more: Partial<MediaView> = {}): MediaView => ({
   id, kind: 'movie', title, year: 2020, available: true, progress: 0, duration: 6000, watched: false, playCount: 0, watchlist: false, favourite: false, collected: false, dropped: false, rating: null, poster: `/${id}.jpg`, backdrop: `/${id}-wide.jpg`, tmdbId: '7', ...more,
@@ -11,6 +11,32 @@ const page = (name: string): Item => ({ id: `page-${name}`, name, icon: 'home', 
 const person = (name: string): Item => ({ id: `person-${name}`, name, icon: 'user', kind: 'person', fit: 'row' });
 const onward: Item = { id: 'elsewhere', name: 'Search', icon: 'external', kind: 'outside', fit: 'line' };
 const ids = (list: Item[]) => list.map(({ id }) => id);
+
+test('one round People entry per identity, library first, even if friends and titles share a name', () => {
+  const cast = castOf('Lark', [
+    { id: 51, name: 'Lark', here: false, knownFor: 'Near' },
+    { id: 52, name: 'Lark Vale', here: true, knownFor: 'Far' },
+    { id: 52, name: 'Lark Vale', here: false, portrait: '/portrait', knownFor: 'Elsewhere' },
+  ]);
+  expect(ids(cast)).toEqual(['credit-52', 'credit-51']);
+  expect(cast[0]).toMatchObject({ person: { name: 'Lark Vale', art: '/portrait' }, note: 'Far', to: '/people/52' });
+  const known = [person('Lark')], title = row(film('exact', 'Lark'));
+  for (const here of [true, false]) {
+    const list = arrange('Lark', { known, here: here ? [title] : [], away: here ? [] : [[title]], cast });
+    expect(ids(list).indexOf('exact')).toBeLessThan(ids(list).indexOf('credit-52'));
+    expect(list.filter(item => item.above === 'People')).toHaveLength(1);
+    expect(ids(list).indexOf('exact')).toBeLessThan(ids(list).indexOf('person-Lark'));
+    const people = list.filter(item => item.kind === 'credit' || item.kind === 'person');
+    expect(ids(people)).toEqual(['person-Lark','credit-52','credit-51']);
+    expect(people[0]?.above).toBe('People');
+    expect(people[1]?.above).toBeUndefined();
+  }
+  const combined = arrange('Lark', { known: [...known,person('Lark East'),person('Lark West')], here:[], away:[], cast,
+    more:(part,n) => page('more '+part+' '+n) });
+  expect(combined.map(one=>one.name)).toContain('more People 5');
+  expect(combined).toHaveLength(5);
+  expect(arrange('Lark', { known: [], here: [row(film('partial','A Lark',{backdrop:null,poster:null}))], away: [], cast })[0]?.id).toBe('credit-52');
+});
 
 describe('what an answer of the server becomes', () => {
   test('a film in the library, half way through', () => {

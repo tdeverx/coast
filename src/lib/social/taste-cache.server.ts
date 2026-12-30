@@ -5,20 +5,22 @@ import {getDb,getSql,type Database} from '#lib/server/db/index.js';
 import {getConfig} from '#lib/server/config.js';
 import {interestWorks} from '#lib/recommendations/interests.server.js';
 import {type TasteReference,tasteDimensions,tasteMedia,type LifetimeTasteProfile,type TasteAffinity,type TasteDimension,type TasteFeatures,type TasteMedium} from './taste-profile';
-import {visitTasteObservations} from './taste-history.server';
+import {visibleTasteEvidence,visitTasteObservations} from './taste-history.server';
+import {titleVotes} from './taste-root.server';
 import {trainTasteMedium} from './taste-training';
 import {createTasteSelectionTrainer,summarizeTasteSelection,type TasteSelection} from './taste-selection';
 import {addTasteOpportunities} from './taste-selection.server';
 import * as v from 'valibot';
 import {assertJobLease,jobCheckpoint,readJobCheckpoint,saveJobCheckpoint} from '#lib/server/queue/execution.js';
 type Tx=Parameters<Parameters<Database['transaction']>[0]>[0];
-// A saved profile can outlive a new watch. A withdrawn evidence source takes effect on the next read.
-const tastePolicySql=query`'taste-v14-'||md5(concat_ws(':',coast_feature_enabled(u.id,'social')::text,
+// A private edit invalidates the next fit, but does not revoke permission
+// to see the previous one. A withdrawn source still takes effect on read.
+export const feedbackRevisionSql=query`coalesce((select revision::text from content_revisions where scope=u.id::text and domain='taste'),'0')`;
+const tastePolicySql=query`'taste-v15-'||md5(concat_ws(':',coast_feature_enabled(u.id,'social')::text,
  (select string_agg(category,',' order by category) from unnest(array['screen','music','game','book','comic']) category
   where coast_category_enabled(u.id,category)),
  (select concat_ws('/',p.owner_id,p.maximum_rating,p.hide_unrated,p.policy,coast_home_limits(u.id))
   from home_profiles p where p.member_id=u.id and u.password_hash is null),
- coalesce((select revision::text from content_revisions where scope=u.id::text and domain='taste'),'0'),
  coalesce((select string_agg(concat_ws('/',c.id,c.status,c.account_generation,c.sync_account_id,i.enabled),',' order by c.id)
   from provider_connections c join provider_instances i on i.id=c.instance_id where c.user_id=u.id),''),
  case when u.access_defaults->>'libraryOnly'='true' then 'library-only' end))`;
@@ -27,26 +29,32 @@ export const readableTasteProfileSql=query`coast_feature_enabled(u.id,'personali
  and split_part(p.revision,':',1)=${tastePolicySql}`;
 // Keep old personal evidence readable while the worker republishes. Only serve a warm
 // numeric result if it was calculated with the same scorer used for cache misses.
-const shortlistScoreFormat = 'personal-3';
+const shortlistScoreFormat = 'personal-5';
 /** Presence and ordinary shelf refreshes do not change a published taste profile. */
 export async function cardTastePublication(userId:string) {
  const [row]=await getDb().execute<{scope:string|null;revision:string|null}>(query`
   select md5(string_agg(p.medium||':'||split_part(p.revision,':',1),',' order by p.medium)) as scope,
-   md5(string_agg(p.medium||':'||p.revision||':'||p.published_at::text,',' order by p.medium)) as revision
+   md5(string_agg(p.medium||':'||p.revision||':'||p.published_at::text||':'||${feedbackRevisionSql},',' order by p.medium)) as revision
   from user_taste_match_models p join users u on u.id=p.user_id
   where u.id=${userId}::uuid and not u.disabled and p.fold=-1 and ${readableTasteProfileSql}
   and right(p.revision,length(${personalMatchVersion}::text)+1)=':'||${personalMatchVersion}::text`);
  if(row?.scope && row.revision) return {scope:row.scope,revision:row.revision};
  // What someone said counts before Coast has learned anything about them.
  const [said]=await getDb().execute<{revision:string}>(query`select coalesce(r.revision,0)::text as revision
-  from taste_statements s left join content_revisions r on r.scope=s.user_id::text and r.domain='taste'
+  from (select user_id from taste_statements union all select user_id from title_taste) s left join content_revisions r on r.scope=s.user_id::text and r.domain='taste'
   where s.user_id=${userId}::uuid limit 1`);
  return said ? {scope:'said',revision:'said:'+said.revision} : null;
 }
-export const tasteRevisionSql=query`${tastePolicySql}||':'||md5(concat_ws(':',coalesce(u.settings->>'region','GB'),
+export const tasteRevisionSql=query`${tastePolicySql}||':'||${feedbackRevisionSql}||':'||md5(concat_ws(':',coalesce(u.settings->>'region','GB'),
  coalesce((select revision::text from content_revisions where scope=u.id::text and domain='tracking'),'0'),
  coalesce((select revision::text from content_revisions where scope=u.id::text and domain='social'),'0'),
  coalesce((select (value-'experimentalCardTasteScores')::text from system_settings where key='coast'),'{}'),coalesce(u.settings->'features','{}'::jsonb)::text,coalesce(u.settings->'featurePermissions','{}'::jsonb)::text))||':'||${shortlistScoreFormat}::text`;
+// Shelf edits change the tracking revision. Rows keep the last published rank,
+// just like cards, while the worker checks the new history. Permissions,
+// direct feedback and the scorer format must still agree.
+export const publishedScoreRevisionSql=query`coalesce((select p.revision from user_taste_profiles p
+ where p.user_id=u.id and ${readableTasteProfileSql} and split_part(p.revision,':',2)=${feedbackRevisionSql}
+ and split_part(p.revision,':',-1)=${shortlistScoreFormat}::text order by p.medium limit 1),${tasteRevisionSql})`;
 // A provider list changes which titles need a warm score, independently of the viewer's evidence.
 const shortlistRevisionSql=query`coalesce((select max(s.updated_at)::text from recommendation_sets s
  left join provider_connections c on c.id=s.connection_id where s.connection_id is null or c.user_id=u.id),'')`;
@@ -54,7 +62,7 @@ const hasFreshTasteProfile=query`coalesce((select min(p.updated_at)>now()-interv
  and bool_and(p.scoring is not null) and min(p.revision)=max(p.revision) and min(p.revision)=${tasteRevisionSql}
  from user_taste_profiles p where p.user_id=u.id),false)`;
 const hasFreshShortlist=query`exists(select 1 from user_taste_profiles p where p.user_id=u.id and p.shortlist_revision=${shortlistRevisionSql})`;
-export const personalMatchVersion='personal-v4';
+export const personalMatchVersion='personal-v7';
 export const personalMatchRevision=query`${tasteRevisionSql}||':'||${personalMatchVersion}::text`;
 // A publication updates all admitted media atomically. Empty histories publish an empty model.
 const hasFreshMatches=query`exists(select 1 from user_taste_match_models m where m.user_id=u.id and m.fold=-1
@@ -98,7 +106,8 @@ type PersonalTasteEntry = {
 
 /** The personal view shows the latest saved snapshot without rebuilding profiles or scores. */
 export async function personalTaste(userId: string): Promise<PersonalTasteEntry[]> {
- await requireFeature(userId, 'personalisation');
+ const config = await requireFeature(userId, 'personalisation');
+ if (config.homeOwnerId && !(await visibleTasteEvidence(userId))) return [];
  const rows = await getDb().execute<PersonalTasteEntry>(query`
   select p.medium, p.updated_at as "updatedAt", summary.*
   from users u join user_taste_profiles p on p.user_id=u.id
@@ -128,7 +137,7 @@ export function targetFeatures(target:{root:string;id:string;kind:string;precise
    const credits=child[dimension]?.filter(person=>person.id.startsWith('tmdb:'));
    if(!credits?.length)continue;
    merged[dimension]=dimension==='cast'
-    ? [...new Map([...(parent.cast??[]),...credits].map(person=>[person.id,person])).values()]
+    ? [...new Map([...credits,...(parent.cast??[])].map(person=>[person.id,person])).values()]
     : credits;
   }
  }
@@ -252,11 +261,12 @@ export async function refreshTasteCaches(){
   }
   const config=await getFeatureConfig(user.id);
   const needsShortlist = !snapshot.reuse || !snapshot.freshShortlist || !snapshot.freshMatches;
+  const votes = snapshot.reuse && snapshot.freshMatches ? [] : await titleVotes(user.id);
   const [profiles,evidence]=needsShortlist?await Promise.all([
     snapshot.reuse?loadPublishedProfiles(user.id,snapshot.revision):buildLifetimeProfiles(user.id,config,snapshot.region),
     interestWorks(user.id)]):[new Map(),[]];
   const personal=await import('./taste-personal-publish.server');
-  const matches=snapshot.freshMatches?null:await personal.buildPersonalMatches(user.id,config,snapshot.region);
+  const matches=snapshot.freshMatches?null:await personal.buildPersonalMatches(user.id,config,snapshot.region,votes);
   const { warmTasteScores } = await import('./taste-shortlist.server');
   const scores = needsShortlist ? await warmTasteScores(user.id, snapshot.region, config, evidence, profiles, matches) : [];
   // Recheck revisions after calculation; concurrent imports invalidate the result, not history.

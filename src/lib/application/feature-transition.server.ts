@@ -1,5 +1,5 @@
 import { getSql } from '#lib/server/db/index.js';
-import { featureValues, type FeatureConfiguration, type FeatureValues } from '#lib/features.js';
+import { accountPermissions, featureValues, type FeatureConfiguration, type FeatureValues } from '#lib/features.js';
 import { assertJobLease, jobCheckpoint, readJobCheckpoint, saveJobCheckpoint } from '#lib/server/queue/execution.js';
 import type { OutboxAction } from '#lib/server/queue/index.js';
 
@@ -14,7 +14,7 @@ export async function queueFeatureTransition(db: ReturnType<typeof getSql>, acto
     or exists(select 1 from social_checkins where state='active' and (${subjectId??null}::uuid is null or user_id=${subjectId??null}::uuid))
     or exists(select 1 from outbox_actions where state in ('pending','running','failed') and kind in ('webhook.deliver','planning.reminder','jellyfin.sync','catalogue.user-scan','tmdb.refresh','trakt.import','trakt.lists-import','trakt.export','trakt.list-export','trakt.progress','trakt.collection-project','trakt.collection-review','jellyfin.live','steam.live','trakt.live','trakt.scrobble','trakt.checkin','social.checkin-complete','seerr.request','seerr.sync','steam.sync','steam.achievements','steam.appinfo','igdb.steam-metadata','trakt.recommendations','tmdb.recommendations','igdb.recommendations','taste.refresh') and (${subjectId??null}::uuid is null or user_id=${subjectId??null}::uuid)) as needed`;
   if(!work.needed)return;
-  config={features:config.features,experimentalMusic:config.experimentalMusic,experimentalGaming:config.experimentalGaming,experimentalBooks:config.experimentalBooks,experimentalComics:config.experimentalComics,experimentalParties:config.experimentalParties,experimentalPlanning:config.experimentalPlanning,allowPlaybackSharing:config.allowPlaybackSharing,enableRequests:config.enableRequests};
+  config={adminFeatures:config.adminFeatures,features:config.features,experimentalRichToasts:config.experimentalRichToasts,experimentalCardTasteScores:config.experimentalCardTasteScores,experimentalMusic:config.experimentalMusic,experimentalGaming:config.experimentalGaming,experimentalBooks:config.experimentalBooks,experimentalComics:config.experimentalComics,experimentalParties:config.experimentalParties,experimentalPlanning:config.experimentalPlanning,allowPlaybackSharing:config.allowPlaybackSharing,enableRequests:config.enableRequests};
   await db`insert into outbox_actions(user_id,kind,payload) values(${actorId},'feature.reconcile',${{config,subjectId,choices,effective,_jobPurpose:'interactive'}}::jsonb||jsonb_build_object('cutoff',clock_timestamp()))`;
 }
 export async function reconcileFeatures(action: OutboxAction) {
@@ -24,12 +24,13 @@ export async function reconcileFeatures(action: OutboxAction) {
   let after=typeof checkpoint?.after==='string'?checkpoint.after:null, checked=Number(checkpoint?.checked??0);
   while(true){
     const db=getSql();
-    const users=await db<{id:string;role:string;settings:import('#lib/server/db/schema.js').UserSettings}[]>`select id,settings,role from users where (${subjectId}::uuid is null or id=${subjectId}::uuid) and (${after}::uuid is null or id>${after}::uuid) order by id limit 40`;
+    const users=await db<{id:string;role:string;owner:boolean;access:import('#lib/auth/invites.js').CoastAccess;settings:import('#lib/server/db/schema.js').UserSettings}[]>`select id,settings,role,owner,access_defaults as access from users where (${subjectId}::uuid is null or id=${subjectId}::uuid) and (${after}::uuid is null or id>${after}::uuid) order by id limit 40`;
     if(!users.length)return {checked};
     for(const user of users){
-      const features = (action.payload.effective as FeatureValues | undefined) ?? featureValues(config,
-        subjectId ? action.payload.choices as import('#lib/features.js').FeatureChoices : user.settings.features,
-        user.settings.featurePermissions ?? {}, user.role === 'admin' || user.settings.allowPlaybackSharing === true);
+      const choices = subjectId ? action.payload.choices as import('#lib/features.js').FeatureChoices : user.settings.features;
+      const permissions = accountPermissions(config, user, user.settings.featurePermissions);
+      const features = (action.payload.effective as FeatureValues | undefined)
+        ?? featureValues(config, choices, permissions, user.role === 'admin' || user.settings.allowPlaybackSharing === true);
       let more:boolean;do{
       more=await db.begin(async tx=>{
         await tx`select pg_advisory_xact_lock(hashtextextended(${user.id},0))`;

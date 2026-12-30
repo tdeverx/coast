@@ -5,7 +5,7 @@ import { largeOf, picturedAs, type Standing } from '../../pictures';
 
 const did = {
   saved: { icon: 'bookmark', title: 'Saved for later' },
-  liked: { icon: 'heart', title: 'Liked' },
+  liked: { icon: 'pin', title: 'Pinned' },
   collected: { icon: 'collection', title: 'In your collection' },
   off: { icon: 'bookmark', title: 'Taken off your list' },
   watched: { icon: 'check', title: 'Marked as watched' },

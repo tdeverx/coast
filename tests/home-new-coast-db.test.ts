@@ -13,6 +13,7 @@ import { askAhead } from '../src/lib/providers/seerr/follows.server';
 import { visibleTitles } from '../src/lib/server/auth/home-limits.server';
 import { managedNextRoute, managedRoute } from '../src/lib/server/auth/managed-library.server';
 import { createFirstAdmin, createUser, updateMemberFeatures, type SessionUser } from '../src/lib/server/auth';
+import { saveAdminAreas } from '../src/lib/server/auth/people.server';
 import { getFeatureConfig } from '../src/lib/server/features';
 import { refreshTasteCaches } from '../src/lib/social/taste-cache.server';
 import { personTaste, suggested } from '../src/lib/social/taste-said.server';
@@ -147,6 +148,27 @@ run('a home profile follows the interface of its owner, and keeps to movies and 
   await updateMemberFeatures(boss, parent.id, { preferences: { newInterface: false } } as never);
   expect((await getFeatureConfig(child.id)).features.newInterface).toBe(false);
   await updateMemberFeatures(boss, parent.id, { preferences: { newInterface: true } } as never);
+});
+
+run('an admin with a home follows the shared interface permission and their own choice', async () => {
+  const db = getSql();
+  const [saved] = await db`select settings from users where id=${parent.id}`;
+  try {
+    await db`update users set role='admin', settings=settings #- '{featurePermissions,newInterface}' where id=${parent.id}`;
+    for (const [grant, preference] of [[true, true], [false, true], [true, false]] as const) {
+      await saveAdminAreas(boss, { features: { newInterface: grant } });
+      await db`update users set settings=jsonb_set(settings, '{features,newInterface}', to_jsonb(${preference}::boolean)) where id=${parent.id}`;
+      const on = grant && preference;
+      const { features } = await getFeatureConfig(child.id);
+      expect(features).toMatchObject({ newInterface: on, personalisation: on, social: false });
+      const [sql] = await db`select coast_feature_enabled(${child.id}, 'newInterface') as ui,
+        coast_feature_enabled(${child.id}, 'personalisation') as taste`;
+      expect(sql).toEqual({ ui: on, taste: on });
+    }
+  } finally {
+    await saveAdminAreas(boss, { features: { newInterface: true } });
+    await db`update users set role='user', settings=${saved.settings}::jsonb where id=${parent.id}`;
+  }
 });
 
 run('the limit counts for what is in the library and for what is not', async () => {
@@ -370,7 +392,7 @@ run('a taste knows nothing of what is out of sight, also when it was rated befor
   expect((await family()).gone).toBeLessThanOrEqual(1);
   const scores = await quiet(`profile/card-taste?ids=${[...hidden, ...shown].map((key) => titles[key]).join(',')}`);
   for (const key of hidden) expect([key, JSON.stringify(scores).includes(titles[key]!)]).toEqual([key, false]);
-  for (const key of hidden) for (const [method, address, body] of [['GET', `profile/taste-match?workId=${titles[key]}`], ['GET', `profile/taste/less?workId=${titles[key]}`], ['POST', 'profile/taste/not', { workId: titles[key], on: true }]] as const) expect([key, address, (await call(child, method, address, body)).status]).toEqual([key, address, 404]);
+  for (const key of hidden) for (const [method, address, body] of [['GET', `profile/taste-match?workId=${titles[key]}`], ['GET', `profile/taste/less?workId=${titles[key]}`], ['POST', 'profile/taste/not', { workId: titles[key], on: true }], ['POST', 'profile/taste/title', { workId: titles[key], how: 2 }]] as const) expect([key, address, (await call(child, method, address, body)).status]).toEqual([key, address, 404]);
   // What a match was learned from is told in its parts, until any of it is out of sight.
   await sql`update tracking_state set watched = true, last_watched_at = now() where user_id = ${child.id}`;
   await refreshTasteCaches();
@@ -415,7 +437,7 @@ run('each part a home gives is open with its switch, closed without, and all are
     lists: [['GET', 'lists/rows'], ['GET', `lists/cards?ids=${id}`], ['GET', `collection/${kept}/lists`], ['POST', 'lists', { name: 'Mine' }]],
     trailers: [['GET', `media/${kept}/trailer`], ['GET', `media/${kept}/trailers`]],
     friends: [['GET', 'social/friends?state=accepted&home=true'], ['GET', 'social/friends?state=home'], ['GET', 'social/checkins']],
-    taste: [['GET', 'profile/taste'], ['GET', 'profile/taste/find?query=drama'], ['GET', 'profile/taste/not'], ['GET', `profile/taste/less?workId=${kept}`], ['GET', `profile/taste-match?workId=${kept}`], ['GET', `profile/card-taste?ids=${kept}`], ['POST', 'profile/taste', { trait: 'genre:drama', how: null }], ['POST', 'profile/taste/not', { workId: kept, on: false }]],
+    taste: [['GET', 'profile/taste'], ['GET', 'profile/taste/answers'], ['GET', 'profile/taste/find?query=drama'], ['GET', 'profile/taste/not'], ['GET', `profile/taste/less?workId=${kept}`], ['GET', `profile/taste-match?workId=${kept}`], ['GET', `profile/card-taste?ids=${kept}`], ['POST', 'profile/taste', { trait: 'genre:drama', how: null }], ['POST', 'profile/taste/not', { workId: kept, on: false }], ['POST', 'profile/taste/title', { workId: kept, how: 1 }]],
     discover: [['GET', 'discover?surface=watch'], ['GET', 'discover/feed?category=screen'], ['GET', 'discover/recommendations?category=screen&kind=movie'], ['GET', 'discover/row?category=screen&genre=Drama&reason=liked&kind=movie'], ['GET', 'discover/browse?category=screen&variant=library&kind=movie']],
   };
   for (const part of Object.keys(every) as (keyof typeof every)[]) for (const on of [true, false]) {

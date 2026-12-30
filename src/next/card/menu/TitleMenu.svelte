@@ -214,11 +214,13 @@
     {:else if it.lists.page && it.lists.page < it.lists.pages}<Divider /><Cell icon="down" label="More lists" keeps onclick={() => it.moreLists()} />{/if}
   {/snippet}
   {#snippet manage()}
-    {#if onpick}<Cell icon="checklist" label="Select multiple" onclick={onpick} />{/if}
-    <Cell icon="eye" label="Tracking" menu={tracking} />
-    <Cell icon="history" label="History" menu={history} />
-    <Divider />
-    <Cell icon="list" label="Lists" menu={lists} />
+    {#if can.all}
+      {#if onpick}<Cell icon="checklist" label="Select multiple" onclick={onpick} />{/if}
+      <Cell icon="eye" label="Tracking" menu={tracking} />
+      <Cell icon="history" label="History" menu={history} />
+    {/if}
+    {#if can.suggest}<InMenu {about} match={now.match} />{/if}
+    {#if can.all}<Divider /><Cell icon="list" label="Lists" menu={lists} />{/if}
   {/snippet}
 
   <!-- Passing it on. -->
@@ -264,7 +266,7 @@
   {#snippet marks()}
     <Button bare material="none" icon="bookmark" label="Keep for later" pressed={active.watchlist} whenOn={{ label: 'Kept for later' }} disabled={it.busy} onclick={() => it.keep('watchlist')} />
     {#if can.all}<Button bare material="none" icon="collection" label="Add to collection" pressed={active.collected} whenOn={{ icon: 'check', label: 'In your collection' }} disabled={it.busy} onclick={() => it.keep('collected')} />{/if}
-    <Button bare material="none" icon="heart" label="Like" pressed={active.favourite} whenOn={{ label: 'Liked' }} disabled={it.busy} onclick={() => it.keep('favourite')} />
+    <Button bare material="none" icon="pin" label="Pin" pressed={active.favourite} whenOn={{ label: 'Pinned' }} disabled={it.busy} onclick={() => it.keep('favourite')} />
   {/snippet}
   {#snippet asks()}
     {#if active.kind !== 'collection' && can.request && active.seasonNumber !== 0}
@@ -281,7 +283,7 @@
       {#if can.rate}{@render stars()}<Divider />{/if}
       {@render asks()}
       {#if can.lists}<Cell icon="list" label="Lists" disabled={it.loading} menu={lists} />{/if}
-      {#if can.suggest}<InMenu {about} match={now.match} />{/if}
+      {#if can.suggest}<Cell icon="sliders" label="Manage" menu={manage} />{/if}
       {#if can.keep}<Divider /><Cell only label="Keep">{@render marks()}</Cell>{/if}
     {:else}
     {@render stars()}
@@ -291,15 +293,14 @@
     {#if can.social}<Cell icon="smile" label="Reaction" value={it.reaction ?? undefined} menu={reactions} />{/if}
     {@render asks()}
     <Cell icon="sliders" label="Manage" disabled={it.loading} menu={manage} />
-    {#if can.suggest}<InMenu {about} match={now.match} />{/if}
+    {#if can.report && active.kind !== 'collection'}<Cell icon="flag" label="Report a problem" opens onclick={() => telling.open(active.id)} />{/if}
     <Divider />
     <Cell only label="Keep">
       {@render marks()}
       <Button bare material="none" icon="image" label="Set as profile background" pressed={it.behind} whenOn={{ icon: 'check', label: 'Your profile background' }} disabled={it.busy} onclick={() => it.background()} />
     </Cell>
-    {#if linked || can.social || can.plan || can.report || can.admin}<Divider />{/if}
+    {#if linked || can.social || can.plan || can.admin}<Divider />{/if}
     {#if linked || can.social || can.plan}<Cell icon="share" label="Share" menu={share} />{/if}
-    {#if can.report && active.kind !== 'collection'}<Cell icon="flag" label="Report a problem" opens onclick={() => telling.open(active.id)} />{/if}
     {#if can.admin}<Cell icon="shield" label="Admin" menu={admin} />{/if}
     {/if}
   {/snippet}

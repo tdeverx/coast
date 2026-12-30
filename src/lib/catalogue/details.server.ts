@@ -19,6 +19,7 @@ import { error } from '@sveltejs/kit';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { tmdbArtworkUrl } from '#lib/providers/tmdb/artwork.server.js';
 import { getConfig } from '#lib/server/config.js';
+import {localPerson} from './screen-credits.server';
 import { anthologySource } from './anthology.server.js';
 const insightsCache = providerCache<MediaInsights|null>(100, 15 * 60_000, (value) => !!value&&!value.incomplete);
 const missingInsights=providerCache<null>(100,5*60_000);
@@ -39,7 +40,7 @@ const peopleCache = providerCache<PersonDetails>(), creditsCache = providerCache
 export async function personDetailData(userId:string,id:number){
  if(!Number.isSafeInteger(id)||id<1)throw new AppError(404,'This person was not found.');
  const features=await getFeatureConfig(userId);if(!features.features.screen&&!features.features.game)throw new AppError(403,'People are unavailable.','feature_disabled');
- const {credits,...person}=await personDetails(id);
+ const {credits,...person}=await viewerPerson(userId,id,features);
  const statistics=personCreditStatistics(features.features.screen?credits:[],features.features.game?await gamePersonCreditSummary(id):{total:0,genres:[]});
  return {person,statistics};
 }
@@ -112,7 +113,27 @@ export async function titleInsights(userId: string, id: string, source: string, 
   if (!adapter) return null;
   return optionalInsights(`tmdb:${adapter.cacheScope}:${region}:${path}:${page}`, () => adapter.insights(path, page));
 }
-export async function personDetails(id: number) {
+async function viewerPerson(userId:string, id:number, config:Awaited<ReturnType<typeof getFeatureConfig>>) {
+  const local = async () => {
+    if (!config.features.screen) return;
+    const person = await localPerson(userId,id);
+    if (person?.portrait) person.portrait = tmdbArtworkUrl(person.portrait, config.cacheTmdbArtwork) ?? undefined;
+    return person;
+  };
+  if (config.homeOwnerId) {
+    const person = await local();
+    if (!person) throw new AppError(404,'This person was not found.');
+    return person;
+  }
+  try { return await personDetails(id); }
+  catch (cause) {
+    const saved = await local();
+    if (saved) return saved;
+    throw cause;
+  }
+}
+
+async function personDetails(id: number) {
   const stored=await storedGamePerson(id);if(stored)return stored;
   const adapter = await getTmdb();
   if (!adapter) error(503, 'Configure TMDB to view people and their credits.');
@@ -150,6 +171,13 @@ function creditsOf(person: Pick<PersonDetails, 'credits'>, options: { type?: str
 }
 /** Which of these someone can play. */
 async function permittedCredits(userId: string, credits: PersonDetails['credits']) {
+  if (credits[0]?.metadata.provider === 'coast') {
+    return getDb().select({mediaId:s.media.id, mediaKind:s.media.kind, externalId:s.media.id})
+      .from(s.media).where(and(
+        inArray(s.media.id, credits.map(c => c.metadata.externalId)),
+        sql`${s.media.id} in (select permitted.media_id from (${permittedMediaSources(userId)}) permitted)`
+      ));
+  }
   return credits.length
       ? await getDb()
           .select()
@@ -170,9 +198,9 @@ async function permittedCredits(userId: string, credits: PersonDetails['credits'
 const captionOf = (roles: ReturnType<typeof creditRoles>) => [roles.preview, roles.remaining ? `+${roles.remaining} ${roles.remaining === 1 ? 'role' : 'roles'}` : '', roles.voice ? 'Voice' : ''].filter(Boolean).join(' · ');
 /** Everything of someone's that can be played, with who they are in it. The library's own list has the rest of each title. */
 export async function personShelf(userId: string, id: number): Promise<PersonShelf> {
-  const { features } = await getFeatureConfig(userId);
+  const config = await getFeatureConfig(userId), { features } = config;
   if (!features.screen && !features.game) throw new AppError(403, 'Credits are unavailable.', 'feature_disabled');
-  const credits = features.screen ? creditsOf(await personDetails(id), { roles: true }) : [];
+  const credits = features.screen ? creditsOf(await viewerPerson(userId,id,config), { roles: true }) : [];
   const [here, games] = await Promise.all([permittedCredits(userId, credits), features.game ? gamePersonCredits(userId, id, true) : []]);
   const roles = new Map(credits.map((one) => [`${one.metadata.kind}:${one.metadata.externalId}`, captionOf(creditRoles(one.role))]));
   return { titles: [
@@ -194,7 +222,7 @@ export async function personCredits(
   } = {}
 ) {
   const features=await getFeatureConfig(userId);if(!features.features.screen&&!features.features.game)throw new AppError(403,'Credits are unavailable.','feature_disabled');
-  const person = features.features.screen&&options.type!=='game'?await personDetails(id):{credits:[] as PersonDetails['credits']};
+  const person = features.features.screen&&options.type!=='game'?await viewerPerson(userId,id,features):{credits:[] as PersonDetails['credits']};
   let credits = creditsOf(person, options);
   if (options.scope === 'library' || options.available) {
     const identities = await permittedCredits(userId, credits);
@@ -213,7 +241,8 @@ export async function personCredits(
   const total=ordered.length,pages=Math.max(1,Math.ceil(total/24)),page=Math.min(Math.max(1,options.page??1),pages),visible=ordered.slice((page-1)*24,page*24);
   const selected=visible.flatMap(entry=>entry.kind==='screen'?[entry.value]:[]);
   // Only materialize the visible page, never import an entire filmography.
-  const saved = await mapConcurrent(selected, 4, (c) => ingestMetadata(c.metadata));
+  const saved = await mapConcurrent(selected, 4, async (c) => c.metadata.provider === 'coast'
+    ? {id:c.metadata.externalId} : ingestMetadata(c.metadata));
   const views = new Map(
     (
       await mediaViewsForIds(

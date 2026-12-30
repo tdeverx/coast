@@ -62,7 +62,7 @@ export const discover = (type: LibraryType, data: () => { heroes: MediaView[]; f
   /** Between the rows: what is worth finding out about and does not already stand on top. */
   const worth = $derived([...news, ...shared].filter((item): item is MediaView => !('href' in item) && !!item.backdrop && !item.watched && !picked().some(({ id }) => id === item.id))
     .filter((item, at, all) => all.findIndex(({ id }) => id === item.id) === at).slice(0, 5)); // by hand: one across the page and four beside each other
-  const cards = (items: ShelfItem[]) => items.map((item) => ({ title: shownOf(item) })).filter(({ title }) => !taste.isNot(title.thing?.workId ?? title.id));
+  const cards = (items: ShelfItem[]) => items.map((item) => ({ title: shownOf(item) })).filter(({ title }) => !taste.hidden(title.thing?.workId ?? title.id));
   /** The rows only this page has. */
   const fixed = ({ row }: Fixed): Spec | undefined => (row === 'new' ? { key: 'new', name: 'New to you', as: 'cards', why: true, cards: cards(news), waits: hands.personal && fresh.busy }
     : row === 'across' ? worth[0] && { key: 'across', as: 'across', item: worth[0] }

@@ -2266,7 +2266,14 @@ export const tasteStatements=pgTable('taste_statements',{
  userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),trait:text('trait').notNull(),name:text('name').notNull(),
  how:smallint('how').notNull(),/** Their ratings say otherwise, they were asked, and it is still true. */sure:boolean('sure').notNull().default(false),updatedAt:updatedAt(),
 },t=>[primaryKey({columns:[t.userId,t.trait]}),check('taste_statements_how',sql`${t.how} in (-2,-1,1,2)`)]);
-/** Titles someone does not want suggested. It says nothing about their taste. */
+/** A private answer on a title. Pinning continues to use tracking_state.favourite. */
+export const titleTaste=pgTable('title_taste',{
+ userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+ workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),
+ how:smallint('how').notNull(),updatedAt:updatedAt(),
+},t=>[primaryKey({columns:[t.userId,t.workId]}),index('title_taste_work_idx').on(t.workId),
+ check('title_taste_how',sql`${t.how} in (-2,-1,1,2)`)]);
+/** Titles someone does not want suggested. */
 export const notInterested=pgTable('not_interested',{
  userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),createdAt:createdAt(),
 },t=>[primaryKey({columns:[t.userId,t.workId]}),index('not_interested_work_idx').on(t.workId)]);

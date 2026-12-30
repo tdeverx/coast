@@ -18,6 +18,7 @@ class Picks {
   #all = $state.raw<Target[]>([]);
   #sending: AbortController | undefined;
   get count() { return this.#all.length; }
+  get ids() { return this.#all.map(({ id }) => id); }
   get full() { return this.count >= MOST; }
   /** Watching and places are only kept for what is watched. */
   get tracked() { return this.count > 0 && this.#all.every(({ tracking }) => !!tracking); }

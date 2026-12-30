@@ -59,6 +59,13 @@ run('same visible watches, opposing shared opinions and matching independent tit
   expect((await compare('tv')).agreement).toMatchObject({works:0,score:null});
   const unused=await snapshotFriendOutcomesV2(me,them);
   expect(unused.filter(item=>item.medium==='movie').map(item=>item.id).sort()).toEqual([...onlyThem].sort());
+  await db`insert into tracking_state(user_id,media_id,favourite) values(${me},${onlyThem[0]},true)`;
+  try {
+    expect(await compare('movies')).toEqual(result);
+    expect(await snapshotFriendOutcomesV2(me,them)).toEqual(unused);
+  } finally {
+    await db`delete from tracking_state where user_id=${me} and media_id=${onlyThem[0]}`;
+  }
   const peer=await friendItemSignalsV2(me,shared[0],'movie',65);
   expect(peer).toMatchObject({personalScore:65,assistedScore:null,visibleRatings:1,reason:'insufficient-evidence'});
 });

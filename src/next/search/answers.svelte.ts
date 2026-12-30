@@ -1,9 +1,9 @@
 // What Coast's server finds for what was typed. What Coast knows itself comes right away. What is known outside is only asked for once someone gets that far, one medium at a time, so a slow service holds up nothing else.
 import { api } from '#lib/ui/client.js';
-import type { SearchAnswer } from '#lib/search-answer.js';
+import type { SearchAnswer, SearchPerson } from '#lib/search-answer.js';
 import type { SearchSurface } from '#lib/search-selection.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
-import { titleOf, type Title } from './found';
+import { castOf, titleOf, type Title } from './found';
 
 /** by hand: long enough to be one word further, and to have stopped typing */
 const FIRST = 150, REST = 350;
@@ -11,10 +11,10 @@ const wait = (ms: number, signal: AbortSignal) => new Promise<void>((done, stop)
 const workOf = (item: ShelfItem) => ('workId' in item && item.workId) || item.id;
 const titlesOf = ({ items, yours }: SearchAnswer) => items.map((item) => titleOf(item, yours.includes(workOf(item))));
 /** What is known outside of one medium: how far it was asked for, and whether it goes on. */
-type Beyond = { titles: Title[]; page: number; more: boolean; busy: boolean };
+type Beyond = { titles: Title[]; people?: SearchPerson[]; page: number; more: boolean; busy: boolean };
 
 export class Answers {
-  #known = $state.raw<{ text: string; titles: Title[] }>();
+  #known = $state.raw<{ text: string; titles: Title[]; people?: SearchPerson[] }>();
   /** In the order they came in, so what comes next stands under what is there. */
   #beyond = $state.raw<{ of: SearchSurface; found: Beyond }[]>([]);
   /** What Coast knows is on its way. */
@@ -31,6 +31,7 @@ export class Answers {
   #of = (medium: SearchSurface) => this.#beyond.find(({ of }) => of === medium)?.found;
   /** They are the answer to this, and not to what was typed before. */
   fits = (text: string) => this.#known?.text === text.slice(0, 200);
+  readonly cast = $derived(castOf(this.#known?.text ?? '', [...(this.#known?.people ?? []), ...(this.#of('watch')?.people ?? [])]));
   /** Theirs, and what is in the library. */
   readonly here = $derived.by(() => { const all = new Map([...(this.#known?.titles ?? []), ...this.#beyond.flatMap(({ found }) => found.titles)].filter(({ here, mine }) => here || mine).map((title) => [title.id, title])); return [...all.values()]; });
   /** What is neither, by medium, once all of its first page is in. What Coast knows of it counts too, also when the service is away. */
@@ -50,8 +51,9 @@ export class Answers {
     const going = this.#going = new AbortController(), { signal } = going;
     void (async () => {
       await wait(again ? 0 : FIRST, signal);
-      const titles = titlesOf(await this.#ask({ scope: 'library' }, signal));
-      this.keep(() => { this.#known = { text, titles }; this.busy = this.failed = false; this.tries = 0; });
+      const answer = await this.#ask({ scope: 'library' }, signal);
+      signal.throwIfAborted();
+      this.keep(() => { this.#known = { text, titles: titlesOf(answer), people: answer.people }; this.busy = this.failed = false; this.tries = 0; });
     })().catch(() => { if (!signal.aborted) { this.failed = true; this.busy = false; } });
   }
   again = () => { this.tries++; this.find(this.#text, true); };
@@ -63,13 +65,13 @@ export class Answers {
   };
   #set = (of: SearchSurface, found: Beyond, last = false) => { const others = this.#beyond.filter((one) => one.of !== of); this.#beyond = last ? [...others, { of, found }] : this.#beyond.some((one) => one.of === of) ? this.#beyond.map((one) => (one.of === of ? { of, found } : one)) : [...others, { of, found }]; };
   async #look(of: SearchSurface, page: number, signal: AbortSignal) {
-    const had = this.#of(of) ?? { titles: [], page: 0, more: false };
+    const had = this.#of(of) ?? { titles: [], people: [], page: 0, more: false };
     this.#set(of, { ...had, busy: true });
     let found: Beyond = { ...had, page, more: false, busy: false };
     try {
       await wait(Math.max(0, this.#typed + REST - Date.now()), signal);
       const answer = await this.#ask({ scope: 'all', surface: of, page: `${page}` }, signal);
-      found = { ...found, titles: [...had.titles, ...titlesOf(answer)], more: answer.more };
+      found = { ...found, titles: [...had.titles, ...titlesOf(answer)], people: [...(had.people ?? []), ...(answer.people ?? [])], more: answer.more };
     } catch { /* There is still what Coast knows, and the way to go on looking there. */ }
     if (!signal.aborted) this.keep(() => this.#set(of, found, page === 1));
   }

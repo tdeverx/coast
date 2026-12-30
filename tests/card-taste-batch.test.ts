@@ -73,6 +73,21 @@ test('a published score survives remounts and stays visible until a newer profil
   batch.dispose();
 });
 
+test('a provisional score is visible but never cached as a completed match', async () => {
+  let requests = 0;
+  const batch = createCardTasteBatch(async () => ++requests === 1
+    ? {scores:{work:60}, pending:['work']} : {scores:{work:71}});
+  const seen:(number|undefined)[] = [];
+  const stop = batch.watch('work',score => seen.push(score));
+  await settle();
+  expect(batch.peek('work')).toBeUndefined();
+  stop();
+  batch.watch('work',score => seen.push(score));
+  await settle();
+  expect(seen).toEqual([60,71]);
+  batch.dispose();
+});
+
 test('a pending independent prediction is retried and published when the card returns', async()=>{
   let calls=0;
   const batch=createCardTasteBatch(async():Promise<CardTasteResponse>=>++calls===1?{scores:{},pending:['known']}:{scores:{known:84}});

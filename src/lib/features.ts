@@ -1,3 +1,5 @@
+import { defaultAdminFeatures, type AdminFeatures } from './auth/rights';
+
 /** Finite product choices. Permissions, privacy, provider readiness and schedules remain separate. */
 export const featureDefinitions = [
   ['screen', 'Films & TV', 'Browse and track films and shows.'],
@@ -44,6 +46,7 @@ export function featurePolicyEnabled(policy: FeaturePolicy | undefined, key: Adm
 }
 export type FeatureValues = Record<Feature, boolean>;
 export type FeatureConfiguration = {
+  adminFeatures?: AdminFeatures;
   features?: FeaturePolicy;
   experimentalMusic: boolean; experimentalGaming: boolean;
   experimentalBooks: boolean; experimentalComics: boolean;
@@ -58,6 +61,16 @@ const experimentFields = {
 } as const;
 const optInExperiments = new Set<Feature>(['homeProfiles', 'browseSidebar', 'rowReflections', 'analyticsDashboard', 'newInterface']);
 export const experimentalFeatures = [...Object.keys(experimentFields), ...optInExperiments] as readonly Feature[];
+
+/** The owner's choice for admins overlays the account's grants. Leaving
+ * a right to the server keeps both personal grants and personal refusals. */
+export function accountPermissions(config: FeatureConfiguration,
+  user: { role?: string; owner?: boolean; access?: { libraryOnly?: boolean } },
+  personal: FeaturePermissions | null = {}): FeaturePermissions {
+  if (user.role !== 'admin' || user.access?.libraryOnly) return personal ?? {};
+  const shared = user.owner ? { newInterface: true } : config.adminFeatures ?? defaultAdminFeatures;
+  return { ...personal, ...shared };
+}
 
 export function featurePreferenceEnabled(key: Feature, choices?: FeatureChoices) {
   return choices?.[key] ?? !optInExperiments.has(key);

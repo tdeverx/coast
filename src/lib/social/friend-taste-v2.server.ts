@@ -10,7 +10,7 @@ import {workTasteFeatures} from './work-features.server';
 import {compareFriendItemV2, validatedFriendContextV2} from './friend-taste-v2';
 
 type Medium='movie'|'show';
-type Access={id:string;ratings:boolean;activity:boolean;progress:boolean;favourites:boolean;collection:boolean;reactions:boolean;region:string};
+type Access={id:string;ratings:boolean;activity:boolean;progress:boolean;collection:boolean;reactions:boolean;region:string};
 
 function permittedFriends(viewer:string, friend?:string) {
   const sql=getSql();
@@ -18,7 +18,6 @@ function permittedFriends(viewer:string, friend?:string) {
     social_visible(friend.id,viewer.id,'ratings','screen') as ratings,
     social_visible(friend.id,viewer.id,'activity','screen') as activity,
     social_visible(friend.id,viewer.id,'progress','screen') as progress,
-    social_visible(friend.id,viewer.id,'favourites','screen') as favourites,
     social_visible(friend.id,viewer.id,'collection','screen') as collection,
     social_visible(friend.id,viewer.id,'reactions','screen') as reactions,
     coalesce(nullif(viewer.settings->>'region',''),'GB') as region
@@ -150,7 +149,7 @@ export async function snapshotFriendOutcomesV2(viewer:string,friend:string) {
     ), own_inputs as (
       select media_id as id from ratings where user_id=${viewer}
       union select media_id from tracking_state where user_id=${viewer}
-        and (favourite or dropped or paused or collected or watchlist or watched or play_count>0 or completed_episodes>0 or position_seconds>0)
+        and (dropped or paused or collected or watchlist or watched or play_count>0 or completed_episodes>0 or position_seconds>0)
     ), known as (
       select distinct root.id from own_inputs o join works w on w.id=o.id ${tasteRootJoin(sql)}
     ) select w.id,w.kind as medium,max(p.stars) as stars,bool_or(p.watched) as watched from eligible p

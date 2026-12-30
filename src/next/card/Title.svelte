@@ -4,6 +4,7 @@
   import { page } from '$app/state';
   import { Button, Card, factSays, type CardBadge } from 'coastal';
   import { iconOf, isWide, picturesOf } from '../pictures';
+  import TasteButton from '../taste/TasteButton.svelte';
   import { plays } from '../plays.svelte';
   import type { Shown } from '../titles';
   import { facesOf, heroOf } from '../titles';
@@ -121,8 +122,8 @@
       {#if action}<Button bare material="none" icon={action.icon} label={action.label} onclick={action.onclick} />{/if}
       {#if it && can.keep}
         <Button bare material="none" icon="bookmark" label="Keep for later" pressed={it.active.watchlist} whenOn={{ label: 'Kept for later' }} disabled={it.working} onclick={() => it.keep('watchlist')} />
-        <Button bare material="none" icon="heart" label="Like" pressed={it.active.favourite} whenOn={{ label: 'Liked' }} disabled={it.working} onclick={() => it.keep('favourite')} />
       {/if}
+      {#if title.item && menu && can.suggest}<TasteButton what={title} />{/if}
     {/snippet}
     {#snippet aloud()}<Button bare material="none" icon="muted" label="Sound" pressed={growing.sound} whenOn={{ icon: 'volume', label: 'Mute' }} onclick={() => (growing.wants = !growing.sound)} />{/snippet}
     <Card name={title.name} size={large ? 'large' : small ? 'small' : 'card'} {aside} logo={hero?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} {picture} {slim} caption={as && !lies ? places.caption(as, !!under) : under} {line} {leads}

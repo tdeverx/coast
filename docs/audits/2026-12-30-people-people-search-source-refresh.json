@@ -1,0 +1,34 @@
+{
+  "epoch": "people-people-search-2026-12-30",
+  "baseline": "d0ca017cf6bbd635b76e4e2995b66962762ad83a",
+  "blanketAcceptance": false,
+  "review": [
+    "Search groups account and credit results under People while preserving their distinct actions. A person-only provider answer no longer suppresses the exact title lookup. The new fallback case failed before the fix and passed with the search and actor tests."
+  ],
+  "files": {
+    "src/lib/catalogue/service.server.ts": {
+      "previous": "89c0e04b211a25a56617a8d59b7381b3b414ee8ef762ba6f2e84ec69b89027ac",
+      "current": "8ebdffd414daae45a450b700510d6316142bf2a902b1dcd8fccea2b0090a1da1"
+    },
+    "src/next/search/bar.svelte.ts": {
+      "previous": "b8637e75adf7fb8afe971a93c27f62ecbc4ad58a8ed23831b7ef430b71486913",
+      "current": "139ab6ea930a9cfd0c5af1c2b24f37772b7078840e6160d03c1ef26ea2c07536"
+    },
+    "src/next/search/found.ts": {
+      "previous": "3c8590d6e728a075f3e1e2e00e98d030e84abccf49b6243bdb1069e56df6ee20",
+      "current": "cd63462835cadc9ed4ecadc4901bd2661d1dd36931f03168dd187b948bb792c2"
+    },
+    "tests/next-search.test.ts": {
+      "previous": "67fa586828e5df9542afb40124dd6410ab5edcab32587b28045c00b830cf8d60",
+      "current": "39ec523152b71c1b38b2a1e95d95e779d9197ce56ed5192ade4a32918ea7ed44"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "bfc300127bf4fd6fca1f6212a7041d61670f1a8164d7a80b899c8a0310823720",
+      "current": "a70b20a5088b22660004300c64940071d597afc1eca185100390f58beb7a853f"
+    },
+    "tests/taste-actors-db.test.ts": {
+      "previous": "3648d548b0bf2b6e8df60f1e003c1a7d95b1ab10165b66719f795da16ab40379",
+      "current": "8407d944f94540814d887b252f01e89e463519a55b5ec3ea9f5e585e5e10917d"
+    }
+  }
+}

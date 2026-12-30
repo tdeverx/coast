@@ -52,7 +52,7 @@ export function createCardTasteBatch(read: Read) {
       for (const id of ids) {
         if (unresolved.has(id)) {
           cache.delete(id);
-          for (const listener of listeners.get(id) ?? []) listener(undefined);
+          for (const listener of listeners.get(id) ?? []) listener(scores[id]);
           if (listeners.has(id)) waiting.add(id);
           continue;
         }
