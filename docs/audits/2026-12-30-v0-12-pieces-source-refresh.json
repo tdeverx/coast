@@ -18,7 +18,8 @@
     "Automations can slow Coast's own tasks down, or stop them while people watch.",
     "Coast can be installed as an app, and says so when it can't be reached.",
     "Automations can start from, check and wait for what Coast already knows.",
-    "A device can say what is new while Coast is closed, once someone switches it on there."
+    "A device can say what is new while Coast is closed, once someone switches it on there.",
+    "Backstage gets Jobs, Titles without a match, What members miss and a Speed test, subtitles that never load and who watches a shared link can be ended there, members can ask for a higher quality, and a job held back by an automation says so."
   ],
   "files": {
     "docs/README.md": {
@@ -27,7 +28,7 @@
     },
     "docs/behaviour.md": {
       "previous": "5d5be17497bc285072ed67877d4661b702a988e061eccd59d6d886e50735690c",
-      "current": "704d9e669cc81f2ec1a95cdeaa601e6c818341f8c95b9dbaf3bb66d9fbffe645"
+      "current": "75e53f33ae34a209a71b4a06bdfdfcd52d02b7fcf19fb1773d049f10dfb55243"
     },
     "docs/deployment.md": {
       "previous": "af95cbdcd64f825800dccad089a18701d4095fbfa0ac39f3f8d534d744fdf75c",
@@ -39,7 +40,7 @@
     },
     "docs/job-scheduling.md": {
       "previous": "6b8df5189952540487960e9f8ea7daa4edd929633d85a905deb0bda275c4a1fc",
-      "current": "2eb5b1f11638c8cbcd748656073c17276e50141c4aef1f600d14a8061fe0229d"
+      "current": "21a6f72dab30f476752301e7109c419028a7f192e3baf6ae168762d8462f85f1"
     },
     "docs/providers.md": {
       "previous": "f677729dec401a1dfd6b598158a5ac398fb0cbf464331feeaaf3706dbbf6e872",
@@ -111,7 +112,7 @@
     },
     "src/lib/server/api/admin.server.ts": {
       "previous": "b30c9438bd2b55e7a34a6fdc4b9914ef7556158088ec3c76d08b5c07fbc563a8",
-      "current": "093011e72c64d1fc858fea5ed8cc6f9683fa68b6e78465d06b8354134b24c75a"
+      "current": "f7a1da5b4b8718cd6da2f3f3589ad1a27d3813dd627972dbfc51dba1785e45ef"
     },
     "src/lib/server/api/index.server.ts": {
       "previous": "2a4aacfec0f5f394fadf18271a86e685e6bd1fb1879834c49b2e906cc457ee90",
@@ -143,7 +144,7 @@
     },
     "src/lib/server/auth/people.server.ts": {
       "previous": "6b0bdf0ee39135c68713c60042ae564d9b140b4e9ce7cf2c0da3d864972774a2",
-      "current": "74375d613a048316033663a906c680dac30e0b300f5e5373a004de57e2e32652"
+      "current": "dc6c89cc14ef1a40dbfca654921e6ca534290daab5a324ad8d3fe0015c81409d"
     },
     "src/lib/server/automations/engine.server.ts": {
       "previous": "40effb3c313d75d241c86344cb9c40d68d35f844a468777925c4b2a0af33dde6",
@@ -179,15 +180,19 @@
     },
     "src/lib/server/queue/index.ts": {
       "previous": "06886065ad7c9bd2151c1869700c5ac61503450241dc7bf48f1d553b6fa3a7b0",
-      "current": "ede8856cedb8266ec0362e662416fc0edb7b004cc4a32a8019246df75646028f"
+      "current": "09c322a036c6d9acc34fa34618c2849e170d3617153fcbf9712e91a5200524fe"
     },
     "src/lib/server/startup.ts": {
       "previous": "edbcc494762122f35377e5bdcbc97f776244789bec3a4bed442f6ba48d64ee00",
       "current": "7cd225c9d7bb1ee47a0ddc9b8f470b9c127e38fe6da4d7ff857e2b7d1bc56474"
     },
+    "src/lib/ui/queue.ts": {
+      "previous": "20e05def1642aa7b7468ec9cba01815d9dae201d498e243ed8257afeb6383567",
+      "current": "a380f3adb1449220339f51460a5d5b2a9d7679a18e478be92b2fb28ddd42a17c"
+    },
     "src/next/Shell.svelte": {
       "previous": "862fb1a53512dfe5ad2afb128133994b8fdd0fd44a6eef82ff0b4ddf8f25075d",
-      "current": "3cd616cbb7c17526794ba76df5e089b454b5938120169dda0e8b314c8a521468"
+      "current": "118b7acdefd140d105776525b3dbe7ef2f2a35fcc9514e57e6e6ef9864b2183c"
     },
     "src/next/automations/Settings.svelte": {
       "previous": "80843aeb07d6bab874d1ffa5e170e10a8a0c289c4393bc661e5ccad8feaee196",
@@ -231,7 +236,7 @@
     },
     "src/next/notes/kinds.ts": {
       "previous": "3bf4c3015a2f53ac128897aec6f105c31cb1eae22aa8a90ac4a17a7eddf1b558",
-      "current": "2bdeb9d45377ef7ed8a1464e6c72b9531c4c3b91e9c701a2d353fa210edb8a6e"
+      "current": "74fc12a98de710c9100f353688a44b8f1b2661f5e9db347e374c9893b84b8ab9"
     },
     "src/next/page/Sheet.svelte": {
       "previous": "c4eb30360917bfd3de8cb9ce8df0d922299a0a1de283920d6ade178492af7f01",
@@ -267,15 +272,15 @@
     },
     "src/next/settings/backstage/Now.svelte": {
       "previous": "8d7d00b42ff711b24e4486e155f1f51e1719a15af2703b1e82a781a35dbce204",
-      "current": "3421a1948f865ec7909b05d153fc1900285c2406749ba46e4944a735891daa7a"
+      "current": "719476dccb784e46f88d3dfd17bfdf8276e40ae892cc30dfe59cc5d9ecd3b439"
     },
     "src/next/settings/backstage/Quick.svelte": {
       "previous": "e3d832daac8f77c05a3559c7f300eb37c0a8c2516938e78f61ed5192b2612cf0",
-      "current": "7b9b3e0e979946cdcf9acbfc67d2844aab52575a0ce8a70c6a253fa76dc0c953"
+      "current": "1072da40fd67e3f03b8497a2e7ab64886d22f74a5808a4cde22d31d09223ace2"
     },
     "src/next/settings/backstage/Watches.svelte": {
       "previous": "d8f239326eee0c5feca8a9130fca02ffd2522fd4931a90e63cb8b2302fa1f948",
-      "current": "c4a498f694718329bcbd866e32629eefc0d20dca01dde66856868692ef83ab35"
+      "current": "6f7e169f6f573baf87ecafad2afc555d2865b88e52071359958073d9ad3875b0"
     },
     "src/next/settings/yours.ts": {
       "previous": "85fdfbdb58a7edbead4d76416da0cf4c8c858d6c0b783b503988a1e185f64a62",
@@ -299,7 +304,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "1ee26189d62ef69fd224ea71e88923673fbf5916f957ea3fabf5a1ba84a2418d",
-      "current": "f7cd4ad4f9bf4467f712ee1a4b2614807bc4bcc9f9c23e95c67081dd4354c7b6"
+      "current": "69a6daa68300062c82fb8b2d00fa8711a170f8dc65a4036cd36d2fc7f358e8cd"
     },
     "src/routes/+layout.server.ts": {
       "previous": "66fde1035eebfce8f7d2ed9168eb1c96af93de0412edd0fe11fcc7ec00f1f439",

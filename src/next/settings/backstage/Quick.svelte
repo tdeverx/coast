@@ -39,7 +39,7 @@
     <Rows label="What needs an answer" notes={waits} />
     {#if !waits.length}<Cells label="What needs an answer"><Cell icon="check" label="Nothing waits" /></Cells>{/if}
   </Stack>
-  {#if sees('server/watched', may)}<Watches {running} may={(address) => sees(address, may)} onopen={(address) => { hub.at = [address]; }} />{/if}
+  {#if sees('server/watched', may)}<Watches {running} may={(address) => sees(address, may)} still={may('server') !== 'change'} onopen={(address) => { hub.at = [address]; }} />{/if}
   {#if may('automations') !== 'hidden' || may('server') !== 'hidden'}<Stack across>
     {#if may('automations') !== 'hidden'}<Surface material="glass" size="row" pressed={!!view.paused} disabled={kept.stage !== 'ready' || theirs || !view.may.change} onclick={() => void kept.pause(!view.paused)}><Named name="Pause automations" line={view.developer ? 'Developer mode' : theirs ? 'Paused by the owner' : view.paused ? 'Paused' : view.you.owner ? 'All running' : 'All but the locked'} /></Surface>{/if}
     {#if may('server') !== 'hidden' && backups?.available !== false}{#if backups && !backups.policy.recipient}<Surface material="glass" size="row" onclick={() => (hub.at = ['server/backup'])}><Named name="Set up backups" line="There are none yet" /></Surface>{:else}<Surface material="glass" size="row" busy={server.backingUp} disabled={!backups || may('server') !== 'change'} onclick={server.backUp}><Named name="Back up now" line={backups && shortly(backups)} /></Surface>{/if}{/if}

@@ -14,6 +14,9 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
       const people = await import('#lib/server/auth/people.server.js');
       result = method === 'POST' ? await people.askAccess(user, body) : method === 'GET' ? await people.ownAsks(user) : undefined;
       if (result === undefined) throw new AppError(404, 'Action not found.');
+ } else if (path[0] === 'access' && path[1] === 'bitrate' && path.length === 2 && method === 'GET') {
+      // Nothing to say is an answer too.
+      return Response.json(await (await import('#lib/server/auth/people.server.js')).ownBitrate(user));
  } else if (path[0] === 'automations' && path.length <= 3) {
       const view = await import('#lib/server/automations/view.server.js'), [, at, id] = path;
       if (at === 'standing' && path.length === 2 && method === 'GET') result = await view.ownStanding(user);
@@ -103,6 +106,7 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
       else if (path[1] === 'party-messages' && path.length === 3 && method === 'DELETE')
         result = await (await import('#lib/playback/synced/messages.server.js')).deleteMessage(user, path[2]);
       else if (path[1] === 'health' && method === 'GET') result = await systemHealth(user);
+      else if (path[1] === 'unmatched' && path.length === 2 && method === 'GET') result = await (await import('#lib/server/unmatched.server.js')).unmatched(user, url);
       else if (path[1] === 'benchmarks' && path.length === 2 && method === 'GET') result = await listBenchmarks(user,Number(url.searchParams.get('page'))||1);
       else if (path[1] === 'benchmarks' && path.length === 2 && method === 'POST') result = await startBenchmark(user);
       else throw new AppError(404, 'Action not found.');
