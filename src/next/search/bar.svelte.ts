@@ -141,7 +141,7 @@ export class Bar {
     planning: page.data.experiments?.planning, limited: page.data.user?.access?.libraryOnly, parts: page.data.homeParts,
   }));
   /** A profile only has Discover when its home says so. */
-  readonly #discovers = $derived(!page.data.user?.access?.libraryOnly || !!page.data.homeParts?.discover);
+  readonly #discovers = $derived(!page.data.user?.access?.libraryOnly || !!page.data.homeParts?.discover && 'screen');
   /** The one this page is, if it is one. */
   readonly here = $derived(placeAt(page.url, this.places));
   /** The ways to see Home or the part of the library this page is about. */

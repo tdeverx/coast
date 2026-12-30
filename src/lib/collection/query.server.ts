@@ -1,3 +1,4 @@
+import { visibleTitles } from '#lib/server/auth/home-limits.server.js';
 import { inheritedScreenAccess } from '#lib/providers/jellyfin/access-query.js';
 import { getConfig, type CoastConfig } from '#lib/server/config.js';
 import { episodeHasAiredForProgress } from '#lib/catalogue/metadata/release-date.server.js';
@@ -408,9 +409,12 @@ async function workCardPage(ownerId: string, viewerId: string | null, ids: strin
   ]);
   // Canonical category admits projection work; it does not replace each owner's
   // feature, privacy or source checks. Missing identities still produce no card.
-  const categoryIds=(category:string)=>identities.filter(work=>work.category===category).map(work=>work.id);
+  // A managed profile only gets a card of the songs, books and comics its home lets it have. Movies and shows see to that themselves.
+  const shown=viewerId&&config.homeOwnerId?new Set(await visibleTitles(viewerId,identities.filter(work=>work.category!=='screen').map(work=>work.id))):undefined;
+  const allowed=shown?identities.filter(work=>work.category==='screen'||shown.has(work.id)):identities;
+  const categoryIds=(category:string)=>allowed.filter(work=>work.category===category).map(work=>work.id);
   const screenIds=categoryIds('screen'),gameIds=categoryIds('game'),musicIds=categoryIds('music');
-  const readingIds=identities.filter(work=>work.category==='book'||work.category==='comic').map(work=>work.id);
+  const readingIds=allowed.filter(work=>work.category==='book'||work.category==='comic').map(work=>work.id);
   const [screen,gameRows,musicRows,readingRows] = await Promise.all([
     screenIds.length?mediaViews(ownerId,{ids:screenIds,limit:PAGE_SIZE,airedProgress,progressPresentation},viewerId):[],
     gameIds.length?(await import('#lib/core/games/service.server.js')).gamePresentationMetadata(gameIds,undefined,viewerId).then(rows=>[...rows.values()]):[],

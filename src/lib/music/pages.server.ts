@@ -3,6 +3,7 @@ import { eq, sql, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
 import { workCards } from '#lib/collection/query.server.js';
 import { DomainError } from '#lib/core/errors.js';
+import { homeLimit, visibleTitles } from '#lib/server/auth/home-limits.server.js';
 import { getDb } from '#lib/server/db/index.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
 import { musicWorks } from '#lib/server/db/schema.js';
@@ -58,7 +59,9 @@ export async function musicPage(userId: string, workId: string, signal?: AbortSi
 type Work = typeof musicWorks.$inferSelect;
 async function albumPage(userId: string, work: Work): Promise<AlbumAnswer> {
   const db = getDb(), { id } = work;
-  const members = work.kind === 'track' ? [{ id, title: work.title, entryId: id, position: 1, discNumber: 1, trackNumber: 1 }] : await musicAlbumMembers(id), tracks = [...new Set(members.map((one) => one.id))];
+  const whole = work.kind === 'track' ? [{ id, title: work.title, entryId: id, position: 1, discNumber: 1, trackNumber: 1 }] : await musicAlbumMembers(id);
+  // A managed profile sees only the songs it may have.
+  const seen = new Set(await visibleTitles(userId, [...new Set(whole.map((one) => one.id))])), members = whole.filter((one) => seen.has(one.id)), tracks = [...seen];
   const [topics, known, listens, credits] = await Promise.all([
     topicsFor([id]),
     db.execute<{ id: string; seconds: number | null; names: string[]; plays: number; here: boolean }>(sql`select m.id,m.duration_seconds as seconds,m.artist_names as names,${played(userId, sql`m.id`)}::int as plays,m.id in (${playable(userId)}) as here
@@ -92,7 +95,7 @@ async function albumPage(userId: string, work: Work): Promise<AlbumAnswer> {
 }
 
 async function artistPage(userId: string, work: Work): Promise<ArtistAnswer> {
-  const db = getDb(), { id } = work, theirs = canonicalArtistTrackSql(id, sql`m.id`);
+  const db = getDb(), { id } = work, limit = await homeLimit(userId, sql`m.id`), theirs = sql`(${canonicalArtistTrackSql(id, sql`m.id`)}${limit ? sql` and ${limit}` : sql``})`;
   const [songs, records, totals, alike] = await Promise.all([
     db.execute<{ id: string; name: string; plays: number; here: boolean; album: string | null }>(sql`select m.id,m.title as name,${played(userId, sql`m.id`)}::int as plays,m.id in (${playable(userId)}) as here,
         (select r.parent_id from media_relationships r join music_works w on w.id=r.parent_id and w.kind='album' where r.child_id=m.id and r.kind='contains' order by r.position,r.parent_id limit 1) as album

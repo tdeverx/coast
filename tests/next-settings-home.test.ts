@@ -14,7 +14,7 @@ writeAs('en-GB');
 
 const profile = (more: Partial<Profile> = {}): Profile => ({ id: 'one', name: 'Robin', locked: false, libraries: [], maximumRating: 'none', hideUnrated: false, access: initialManagedAccess(), ...more });
 const paused = (one: Profile, more: object): Profile => ({ ...one, access: { ...one.access!, ...more } });
-const scope = (off: string[] = []) => ({ features: Object.fromEntries(['screen', 'playback', 'cardLayouts', 'requests', 'newInterface', 'social', 'personalisation'].map((key) => [key, !off.includes(key)])), expiresAt: null, maxBitrateMbps: 100, allowTranscoding: true }) as HomeAccessScope;
+const scope = (off: string[] = []) => ({ features: Object.fromEntries(['screen', 'playback', 'cardLayouts', 'requests', 'newInterface', 'social', 'personalisation', 'music', 'book', 'comic'].map((key) => [key, !off.includes(key)])), expiresAt: null, maxBitrateMbps: 100, allowTranscoding: true }) as HomeAccessScope;
 const settings = inside.flatMap(({ settings }) => settings), one = (id: string) => settings.find((setting) => setting.id === id)!;
 
 test('each profile says what it is, and what is wrong first', () => {
@@ -48,6 +48,11 @@ test('what they may use is allowed and turned on together, and never more than y
   expect(usesOf(next, scope())).toEqual(['screen', 'requests']);
   expect(next.parts).toEqual({ later: false, ratings: false, lists: false, trailers: false, taste: false, friends: false });
   expect(using(['screen', 'playback', ...rest.slice(1), 'discover'], scope())(profile()).access!.parts).toEqual({ later: false, discover: true });
+  // Music and reading are off at first, say what the age limit doesn't do, and aren't there to give without having them.
+  expect(using(['screen', 'playback', ...rest, 'music'], scope())(profile()).access!.parts).toEqual({ music: true });
+  const line = (value: string, off: string[] = []) => { const one = useOptions(scope(off)).find((option) => option.value === value)!; return [one.disabled, one.line]; };
+  expect([line('music'), line('reading'), line('reading', ['book'])]).toEqual([[false, 'The age limit doesn’t hold songs back'], [false, 'The age limit doesn’t hold books or comics back'], [false, 'The age limit doesn’t hold books or comics back']]);
+  expect([line('music', ['music']), line('reading', ['book', 'comic'])]).toEqual([[true, 'You can’t use this yourself'], [true, 'You can’t use this yourself']]);
   expect(usesOf(access, scope(['social']))).not.toContain('friends');
   expect(usesOf(access, scope(['personalisation']))).not.toContain('taste');
   expect(useOptions(scope(['newInterface'])).map(({ value }) => value)).toEqual(['screen', 'playback', 'cardLayouts', 'requests']);

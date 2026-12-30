@@ -9,7 +9,8 @@ import { logDiagnostic, classifyFailure, diagnosticErrorCode } from '#lib/server
 import { pageNumberSchema, requestedPageInterval } from './pagination';
 import { pageInterval, type PageWindow } from '#lib/page-window.js';
 import { AppError } from '#lib/server/security/errors.js';
-import { requireFeature } from '#lib/server/features.js';
+import { visibleTitles } from '#lib/server/auth/home-limits.server.js';
+import { getFeatureConfig, requireFeature } from '#lib/server/features.js';
 
 /** Page each connected library independently; identities and artwork stay connection-scoped. */
 export async function musicBrowseData(userId: string, url: URL,signal?:AbortSignal) {
@@ -26,7 +27,7 @@ export async function musicBrowseData(userId: string, url: URL,signal?:AbortSign
   });
   if (!options.success) error(400, 'Choose valid music filters.');
   const browseOptions = options.output;
-  const providers = await listProviders(userId);
+  const providers = await listProviders(userId), { homeOwnerId } = await getFeatureConfig(userId);
   const sources = providers
     .filter(
       (provider) =>
@@ -46,8 +47,10 @@ export async function musicBrowseData(userId: string, url: URL,signal?:AbortSign
           ...browseOptions,
           offset: (page - 1) * 50,
         },signal);
+        // A managed profile gets what Coast knows its home lets it have, whatever its account in Jellyfin says.
+        const seen = homeOwnerId ? new Set(await visibleTitles(userId, result.items.flatMap(({ workId }) => workId ?? []))) : undefined;
         return {
-          items: result.items.map((item) => musicCard(item, source.id)),
+          items: result.items.filter(({ workId }) => !seen || workId && seen.has(workId)).map((item) => musicCard(item, source.id)),
           total: result.total,
           failure: '',
         };

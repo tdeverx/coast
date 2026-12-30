@@ -296,7 +296,7 @@ export class JellyfinAdapter {
     await this.call(`/Users/${encodeURIComponent(id)}/Configuration`,{method:'POST',body:JSON.stringify(configuration)});
   }
   async setProvisionPassword(id:string,password:string){await this.call(`/Users/Password?userId=${encodeURIComponent(id)}`,{method:'POST',body:JSON.stringify({NewPw:password,ResetPassword:false})});}
-  async virtualFolders(){return v.parse(v.array(v.object({ItemId:v.string(),Name:v.optional(v.string())})),await this.call('/Library/VirtualFolders'));}
+  async virtualFolders(){return v.parse(v.array(v.object({ItemId:v.string(),Name:v.optional(v.string()),CollectionType:v.nullish(v.string())})),await this.call('/Library/VirtualFolders'));}
   async verifyManagementKey() {
     await this.virtualFolders();
     try { await this.call('/Users/Me'); }

@@ -133,7 +133,7 @@ test.skipIf(!enabled)('household access windows and administrator suspension can
 
 test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seerr and playback limits', async () => {
   const db = getSql();
-  const folder = 'a'.repeat(32), scanId = crypto.randomUUID(), ownerExternalId='b'.repeat(32),childExternalId='d'.repeat(32);
+  const folder = 'a'.repeat(32), songs = '6'.repeat(32), books = '7'.repeat(32), scanId = crypto.randomUUID(), ownerExternalId='b'.repeat(32),childExternalId='d'.repeat(32);
   let childName='',childPolicy:Record<string,unknown>={IsAdministrator:false},childConfiguration:Record<string,unknown>={};
   let verificationFailure=0;
   let ownerIdentityRead:(()=>Promise<void>)|undefined;
@@ -189,14 +189,15 @@ test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seer
       return {Id:ownerExternalId,ServerId:'fixture-server',Policy:{EnableMediaPlayback:true,EnableContentDownloading:true,EnableLiveTvAccess:false,EnableAllDevices:false,
         EnabledDevices:['approved-device'],IsDisabled:false}};
     }
-    if (path==='/Library/VirtualFolders') return [{ItemId:folder,Name:'Movies'}];
+    if (path==='/Library/VirtualFolders') return [{ItemId:folder,Name:'Movies',CollectionType:'movies'},{ItemId:songs,Name:'Songs',CollectionType:'music'},{ItemId:books,Name:'Books',CollectionType:'books'},
+      {ItemId:'8'.repeat(32),Name:'Mixed'},{ItemId:'9'.repeat(32),Name:'Not theirs',CollectionType:'books'}];
     if (path==='/Users/New') { childName=data.Name; return {Id:childExternalId}; }
     if (path==='/Users/'+childExternalId) return {Id:childExternalId,Name:childName,Policy:childPolicy,Configuration:childConfiguration};
     if (path==='/Users/'+childExternalId+'/Configuration') { childConfiguration=data; return {}; }
     if (path==='/Users/'+childExternalId+'/Policy') { childPolicy=data; return {}; }
     if (path==='/Users/AuthenticateByName') return {AccessToken:'fixture-child-playback-token',ServerId:'fixture-server',
       User:{Id:childExternalId,Name:childName}};
-    if (path.startsWith('/UserViews/GroupingOptions?')) return [{Id:folder,Name:'Movies'}];
+    if (path.startsWith('/UserViews/GroupingOptions?')) return [{Id:folder,Name:'Movies'},{Id:songs,Name:'Songs'},{Id:books,Name:'Books'},{Id:'8'.repeat(32),Name:'Mixed'}];
     if (path.startsWith('/Users/') && path.includes('/Items/')) return {Id:'0'.repeat(32),Name:'In library',Type:'Movie'};
     if (path.endsWith('/PlaybackInfo')) return {PlaySessionId:crypto.randomUUID(),MediaSources:[{
       Id:'fixture-source',Container:'mp4',SupportsDirectPlay:true,SupportsDirectStream:true,SupportsTranscoding:true,
@@ -239,6 +240,11 @@ test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seer
   draft.jellyfin.EnableAllDevices=false;
   draft.jellyfin.EnabledDevices=['approved-device','out-of-scope-device'];
   draft.jellyfinConfiguration={AudioLanguagePreference:'eng',RememberAudioSelections:true};
+  // Music and Reading can't be given by an owner who doesn't have them, and bring only libraries of their own kind that the owner has.
+  const given={newInterface:true,music:true,book:true};
+  draft.parts={music:true,reading:true};
+  await expect(saveHomeProfile(owner,{name:'Too much',libraries:[],access:draft})).rejects.toMatchObject({status:403});
+  await updateMemberFeatures(owner,owner.id,{permissions:given,preferences:given} as never);
   const profile = await saveHomeProfile(owner,{name:'Restricted library',maximumRating:'7',hideUnrated:true,
     libraries:[connection.id+':'+folder],access:draft});
   await db`UPDATE home_profiles SET libraries=libraries || to_jsonb(${connection.id+':'+('c'.repeat(32))}::text) WHERE id=${profile.id}`;
@@ -282,10 +288,16 @@ test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seer
   }
   const concurrent=await Promise.allSettled([setup,census!]);
   expect(concurrent.map(result=>result.status)).toEqual(['fulfilled','fulfilled']);
-  expect(childPolicy).toMatchObject({IsAdministrator:false,EnableAllFolders:false,EnabledFolders:[folder],
+  expect(childPolicy).toMatchObject({IsAdministrator:false,EnableAllFolders:false,EnabledFolders:[folder,songs,books],
     RemoteClientBitrateLimit:7_000_000,BlockedTags:['Violence'],EnableContentDownloading:true,EnableLiveTvAccess:false});
   expect(childConfiguration).toMatchObject({AudioLanguagePreference:'eng',RememberAudioSelections:true});
   const [subject] = await db`SELECT member_id FROM home_profiles WHERE id=${profile.id}`;
+  const held=async()=>(await db`SELECT settings->'featurePermissions' AS may FROM users WHERE id=${subject.member_id}`)[0].may;
+  expect(await held()).toMatchObject({music:true,book:true,comic:true});
+  draft.parts={};
+  await saveHomeProfile(owner,{id:profile.id,name:'Restricted library',access:draft});
+  expect(await held()).toMatchObject({music:false,book:false,comic:false});
+  await updateMemberFeatures(owner,owner.id,{permissions:{newInterface:false,music:false,book:false},preferences:{newInterface:false,music:false,book:false}} as never);
   const [child]=await db`SELECT id,account_generation FROM provider_connections WHERE user_id=${subject.member_id} AND instance_id=${instance.id}`;
   expect(child.id).not.toBe(connection.id);
   expect(childPolicy.EnabledDevices).toEqual(['approved-device',subject.member_id]);

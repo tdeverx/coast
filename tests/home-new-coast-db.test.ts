@@ -362,7 +362,7 @@ run('a show that asks for itself waits for the owner too', async () => {
 });
 
 /** Everything the owner of a home can give, each by a switch of its own. */
-const every = { later: true, ratings: true, lists: true, trailers: true, taste: true, friends: true, discover: true };
+const every = { later: true, ratings: true, lists: true, trailers: true, taste: true, friends: true, discover: true, music: false, reading: false };
 const giving = (parts: Partial<typeof every>) => limits({ policy: { jellyfin: {}, parts } });
 
 run('a taste knows nothing of what is out of sight, also when it was rated before', async () => {
@@ -441,11 +441,11 @@ run('a taste knows nothing of what is out of sight, also when it was rated befor
   await sql`delete from ratings where user_id = ${child.id}`;
 });
 
-run('each part a home gives is open with its switch, closed without, and all are on but Discover', async () => {
+run('each part a home gives is open with its switch, closed without, and all are on but Discover, Music and Reading', async () => {
   const id = crypto.randomUUID(), kept = titles.kept!;
   expect((await getFeatureConfig(child.id)).homeParts).toEqual({ ...every, discover: false });
   expect((await getFeatureConfig(parent.id)).homeParts).toBeUndefined();
-  const asks: Record<keyof typeof every, [string, string, object?][]> = {
+  const asks: Record<Exclude<keyof typeof every, 'music' | 'reading'>, [string, string, object?][]> = {
     later: [['GET', 'lists/later'], ['GET', 'progress/experiment?view=watchlist'], ['GET', 'progress/experiment?view=favourites'], ['POST', 'tracking', { mediaId: kept, action: 'favourite', value: true }]],
     ratings: [['POST', 'ratings', { mediaId: kept, value: 4 }]],
     lists: [['GET', 'lists/rows'], ['GET', `lists/cards?ids=${id}`], ['GET', `collection/${kept}/lists`], ['POST', 'lists', { name: 'Mine' }]],
@@ -454,7 +454,7 @@ run('each part a home gives is open with its switch, closed without, and all are
     taste: [['GET', 'profile/taste'], ['GET', 'profile/taste/answers'], ['GET', 'profile/taste/find?query=drama'], ['GET', 'profile/taste/not'], ['GET', `profile/taste/less?workId=${kept}`], ['GET', `profile/taste-match?workId=${kept}`], ['GET', `profile/card-taste?ids=${kept}`], ['POST', 'profile/taste', { trait: 'genre:drama', how: null }], ['POST', 'profile/taste/not', { workId: kept, on: false }], ['POST', 'profile/taste/title', { workId: kept, how: 1 }]],
     discover: [['GET', 'discover?surface=watch'], ['GET', 'discover/feed?category=screen'], ['GET', 'discover/recommendations?category=screen&kind=movie'], ['GET', 'discover/row?category=screen&genre=Drama&reason=liked&kind=movie'], ['GET', 'discover/browse?category=screen&variant=library&kind=movie']],
   };
-  for (const part of Object.keys(every) as (keyof typeof every)[]) for (const on of [true, false]) {
+  for (const part of Object.keys(asks) as (keyof typeof asks)[]) for (const on of [true, false]) {
     const parts = { ...every, [part]: on };
     await giving(parts);
     for (const [method, address, body] of asks[part]) {
@@ -595,6 +595,106 @@ run('a profile is friends with the people of its home and nobody else', async ()
   await updateMemberFeatures(boss, parent.id, { preferences: { social: true } } as never);
   expect((await call(child, 'POST', `social/friends/${id}`, { action: 'remove' })).status).toBe(200);
   expect(await of(parent, 'accepted')).toEqual([]);
+});
+
+run('songs, books and comics only come with their switch, and only as far as the owner has them', async () => {
+  const sql = getSql(), own = connections[`${child.id}:jellyfin`]!, theirs = connections[`${parent.id}:jellyfin`]!, on = { music: true, book: true, comic: true, reader: true };
+  const kinds = { artist: 'music', album: 'music', track: 'music', book: 'book', comic: 'comic' } as const, ids: Record<string, string> = {}, items: Record<string, string> = {};
+  /** `who`: whose library it is in. */
+  const make = async (key: string, kind: keyof typeof kinds, title: string, who: SessionUser[]) => {
+    const [work] = await sql<{ id: string }[]>`insert into works(category, kind) values (${kinds[kind]}, ${kind}) returning id`, id = ids[key] = work!.id;
+    if (kinds[kind] === 'music') await sql`insert into music_works(id, kind, title, artist_names) values (${id}, ${kind}, ${title}, '{Robin Sings}')`;
+    else await sql`insert into reading_works(id, provider, external_id, kind, title, source_url) values (${id}, 'openlibrary', ${`OL${Object.keys(ids).length}W`}, ${kind}, ${title}, 'https://fixture.invalid')`;
+    if (!who.length) return;
+    const [item] = await sql<{ id: string }[]>`insert into provider_items(instance_id, external_id, kind, media_id) values (${jellyfin}, ${crypto.randomUUID().replaceAll('-', '')}, ${kind}, ${id}) returning id`;
+    items[key] = item!.id;
+    for (const one of who) await sql`insert into availability(user_id, connection_id, provider_item_id, media_id, state) values (${one.id}, ${(one === child ? own : theirs).id}, ${item!.id}, ${id}, 'available')`;
+  };
+  await make('singer', 'artist', 'Robin Sings', []);
+  await make('stranger', 'artist', `${marker} singer`, []);
+  await make('record', 'album', 'Lantern Songs', [parent, child]);
+  await make('song', 'track', 'Lantern Song', [parent, child]);
+  // In the profile's own account in Jellyfin, but not in its owner's.
+  await make('strangeSong', 'track', `${marker} song of lanterns`, [child]);
+  await make('novel', 'book', 'Lantern Novel', [parent, child]);
+  await make('strangeNovel', 'book', `${marker} lantern novel`, [child]);
+  await make('ownersNovel', 'book', `${marker} lantern diary`, [parent]);
+  await make('strip', 'comic', 'Lantern Strip', [parent, child]);
+  await make('told', 'book', 'Lantern Told', []);
+  for (const [index, key] of ['song', 'strangeSong'].entries()) await sql`insert into media_relationships(parent_id, child_id, kind, position) values (${ids.record!}, ${ids[key]!}, 'contains', ${10001 + index})`;
+  for (const [work, artist, role] of [['record', 'singer', 'album-artist'], ['song', 'singer', 'artist'], ['strangeSong', 'stranger', 'artist']] as const) await sql`insert into music_credits(work_id, artist_id, role) values (${ids[work]!}, ${ids[artist]!}, ${role})`;
+  const heard: Record<string, string> = {};
+  for (const [key, title, work, who] of [['told', 'Lantern Told', ids.told, [parent, child]], ['alone', 'Lantern Tale', null, [parent, child]], ['strange', `${marker} lantern tale`, null, [child]]] as const) {
+    const [book] = await sql<{ id: string }[]>`insert into audiobooks(instance_id, key, title, seconds, work_id) values (${jellyfin}, ${key}, ${title}, 60, ${work ?? null}) returning id`;
+    heard[key] = book!.id;
+    for (const one of who) await sql`insert into audiobook_access(connection_id, audiobook_id, user_id) values (${(one === child ? own : theirs).id}, ${book!.id}, ${one.id})`;
+  }
+  const may = ['singer', 'record', 'song'], reads = ['novel', 'strip', 'told'], asked = Object.values(ids), named = (found: string[]) => Object.keys(ids).filter((key) => found.includes(ids[key]!));
+  const seen = async () => named(await visibleTitles(child.id, asked));
+  const asSet = async () => named(Array.from(await sql<{ id: string }[]>`select coast_home_library(${child.id}) as id`, ({ id }) => id));
+  const addresses = { music: ['music/rows', 'music/queue', `music/${ids.record}/page`, `music/${ids.singer}/page`, `music/${ids.record}/queue`, `music/artists/${ids.singer}/queue`, `music/${ids.song}/lyrics`],
+    reading: [`reading/${ids.novel}`, `reading/${ids.novel}/run`, `audiobooks/of/${ids.told}`, `audiobooks/${heard.told}`, `audiobooks/${heard.alone}`] };
+  const closed = async (part: keyof typeof addresses) => { for (const address of addresses[part]) expect([address, managedNextRoute(`/api/v1/${address}`, 'GET', (await getFeatureConfig(child.id)).homeParts), (await call(child, 'GET', address)).status]).toEqual([address, undefined, 403]); };
+
+  // The owner has it, and no switch was touched: nothing is there.
+  await updateMemberFeatures(boss, parent.id, { permissions: on, preferences: on } as never);
+  await giving({}); await sql`update users set settings = jsonb_set(settings, '{featurePermissions}', '{"requests":true,"music":true,"book":true,"comic":true}') where id = ${child.id}`;
+  const before = await getFeatureConfig(child.id);
+  expect([before.homeParts!.music, before.homeParts!.reading, before.features.music, before.features.book, before.features.comic, before.features.reader]).toEqual([false, false, false, false, false, false]);
+  expect([await seen(), await asSet()]).toEqual([[], []]);
+  await closed('music'); await closed('reading');
+  expect((await call(child, 'POST', `reading/${ids.novel}/session`, { source: 'linked' })).status).toBeGreaterThanOrEqual(403);
+
+  // One switch opens only its own.
+  await giving({ music: true });
+  expect([await seen(), await asSet()]).toEqual([may, may]);
+  await closed('reading');
+  await giving({ reading: true });
+  expect([await seen(), await asSet()]).toEqual([reads, reads]);
+  await closed('music');
+
+  // With both on, no address tells of what the owner doesn't have. The age limit has no say.
+  await giving({ music: true, reading: true }); await limits({ maximumRating: 0 });
+  expect([await seen(), await asSet()]).toEqual([[...may, ...reads].sort((a, b) => Object.keys(ids).indexOf(a) - Object.keys(ids).indexOf(b)), await seen()]);
+  const lists = [...addresses.music.filter((address) => !address.endsWith('/lyrics')), ...addresses.reading, 'library/works?type=music&part=album', 'library/works?type=music&part=track', 'library/works?type=music&part=artist', 'library/works?type=book', 'library/works?type=comic',
+    `library/work-cards?ids=${[...asked, ...Object.values(heard)].join(',')}`, 'library?surface=read&selection=all&kind=book&scope=available&sort=added&page=1', 'library?surface=read&kind=all&scope=all', 'search?q=lantern&scope=library', 'search?q=lantern&scope=all', 'search?q=forbidden&scope=all', 'library/recent', 'library/types'];
+  const filled: string[] = [];
+  for (const address of lists) {
+    const { status, text } = await call(child, 'GET', address);
+    expect([address, status, text.includes(marker), Object.keys(ids).filter((key) => ids[key] && /^(strange|owners)/.test(key) && !address.includes(ids[key]!) && text.includes(ids[key]!)), text.includes(heard.strange!)], text).toEqual([address, 200, false, [], false]);
+    if (/Lantern (?:Song|Novel|Strip|T)/.test(text)) filled.push(address);
+  }
+  expect(filled).toContain('search?q=lantern&scope=library');
+  expect((await call(child, 'GET', `music/${ids.record}/page`)).json().songs.map(({ id }: { id: string }) => id)).toEqual([ids.song]);
+  expect((await call(child, 'GET', `music/${ids.record}/queue`)).json().items.map(({ id }: { id: string }) => id)).toEqual([ids.song]);
+  const cards = (await call(child, 'GET', `library/work-cards?ids=${[...asked, ...Object.values(heard)].join(',')}`)).json().items as { id: string; workId?: string }[];
+  expect(cards.map(({ id, workId }) => workId ?? id).sort()).toEqual([...[...may, ...reads].map((key) => ids[key]!), heard.told!, heard.alone!].sort());
+  for (const address of [`music/${ids.strangeSong}/page`, `music/${ids.strangeSong}/queue`, `music/${ids.strangeSong}/lyrics`, `music/artists/${ids.stranger}/queue`, `reading/${ids.strangeNovel}`, `reading/${ids.strangeNovel}/run`, `reading/${ids.ownersNovel}`, `reading/${ids.ownersNovel}/credits`, `audiobooks/${heard.strange}`, `audiobooks/${heard.strange}/cover`, `audiobooks/${heard.strange}/files/0`])
+    expect([address, (await call(child, 'GET', address)).status]).toEqual([address, 404]);
+  for (const key of ['strangeNovel', 'ownersNovel']) expect([key, (await call(child, 'POST', `reading/${ids[key]}/session`, { source: 'linked' })).status]).toEqual([key, 404]);
+  expect((await call(child, 'POST', `audiobooks/${heard.strange}/place`, { seconds: 5 })).status).toBe(404);
+  const plays = async (key: string) => (await sql<{ yes: boolean }[]>`select coast_home_item_allowed(${child.id}, ${own.id}, ${items[key]!}, null) as yes`)[0]!.yes;
+  expect(await Promise.all(['song', 'strangeSong', 'novel', 'strangeNovel', 'strip'].map(plays))).toEqual([true, false, true, false, true]);
+  // The rest of it stays closed: marking, history, logging, and making a change on the server.
+  const parts = (await getFeatureConfig(child.id)).homeParts;
+  for (const [method, path] of [['POST', `music/${ids.song}/log`], ['GET', `music/${ids.song}/history`], ['GET', 'music/queue/picker'], ['POST', `reading/${ids.novel}/progress`], ['GET', `reading/${ids.novel}/history`], ['POST', `providers/${own.id}/music/${'a'.repeat(32)}/favourite`], ['GET', `providers/${own.id}/music`], ['POST', `audiobooks/${heard.told}/book`], ['GET', 'audiobooks/like']] as const)
+    expect([path, managedNextRoute(`/api/v1/${path}`, method, parts) ?? managedRoute(`/api/v1/${path}`, method)]).toEqual([path, false]);
+
+  // Discover stays with movies and shows, and so do the genres it offers.
+  await giving({ music: true, reading: true, discover: true });
+  for (const address of ['discover?surface=read', 'discover?surface=listen', 'discover/feed?category=music', 'discover/browse?category=reading&variant=library&kind=book', 'discover/recommendations?category=music&kind=album']) expect([address, (await call(child, 'GET', address)).status]).toEqual([address, 404]);
+  expect((await call(child, 'GET', 'discover/feed?category=screen')).status).toBe(200);
+
+  // What the owner loses the profile loses, at once.
+  await sql`update availability set state = 'unavailable' where user_id = ${parent.id} and provider_item_id = ${items.song!}`;
+  expect(await seen()).toEqual(['singer', 'record', ...reads].sort((a, b) => Object.keys(ids).indexOf(a) - Object.keys(ids).indexOf(b)));
+  await sql`delete from audiobook_access where user_id = ${parent.id}`;
+  expect(await seen()).not.toContain('told');
+  await updateMemberFeatures(boss, parent.id, { preferences: { book: false } } as never);
+  expect(await seen()).toEqual(['singer', 'record', 'strip']);
+  await updateMemberFeatures(boss, parent.id, { preferences: { music: false, comic: false } } as never);
+  expect([await seen(), (await getFeatureConfig(child.id)).homeParts!.music, (await getFeatureConfig(child.id)).homeParts!.reading]).toEqual([[], false, false]);
+  await sql`delete from works where id = any(${sql.array(asked, 'UUID')})`; await sql`delete from audiobooks`; await limits({ maximumRating: 12 });
 });
 
 run('a home on classic Coast keeps to its library', async () => {
