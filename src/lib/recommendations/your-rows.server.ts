@@ -93,7 +93,7 @@ async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
     .sort((a, b) => strength(b) - strength(a) || a.id.localeCompare(b.id));
   const others = OTHERS.filter(medium => categoryEnabled(config, medium)).map(medium => ({ medium, works: all.filter(work => work.category === medium && work.weight > 0 && work.kind !== 'track' && (medium !== 'reading' || categoryEnabled(config, work.kind))).sort((a, b) => strength(b) - strength(a) || a.id.localeCompare(b.id)) }));
   const genres = new Map<string, number>();
-  for (const work of interests) for (const genre of new Set(work.genres)) if (genre.trim()) genres.set(genre, (genres.get(genre) ?? 0) + strength(work));
+  for (const work of interests) for (const genre of new Set(work.topics)) if (genre.trim()) genres.set(genre, (genres.get(genre) ?? 0) + strength(work));
   const { unwanted, wanted } = personal ? await saidGenres(userId) : { unwanted: () => false, wanted: [] };
   for (const { category, genre, how } of wanted) if (category === 'screen') genres.set(genre, Math.max(0, genres.get(genre) ?? 0) + 5 * how);
   const chosen = new Map(liked.slice(0, SEEDS).map(work => [work.id, work]));

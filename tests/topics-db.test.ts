@@ -1,7 +1,7 @@
 import {afterAll, beforeAll, expect, test} from 'bun:test';
 import {closeDb, getSql} from '../src/lib/server/db';
-import {genericRecommendationRows} from '../src/lib/recommendations/generic.server';
-import {topicsFor} from '../src/lib/catalogue/topics.server';
+import {genericRecommendationRows, searchableTopics, catalogueTopics} from '../src/lib/recommendations/generic.server';
+import {topicsFor, topicEvidence} from '../src/lib/catalogue/topics.server';
 import {genresOf} from '../src/lib/server/queries/shelf.server';
 import {refreshTasteCaches} from '../src/lib/social/taste-cache.server';
 import {workTasteFeatures} from '../src/lib/social/work-features.server';
@@ -100,6 +100,9 @@ run('Time travel is the same theme in a movie, show, book, comic and game', asyn
     ['reading','comic',comic],['game','game',game]] as const) {
     expect((await page(category,kind,'time travel')).items.map(item => item.id)).toEqual([id]);
   }
+  const names = await searchableTopics(viewer);
+  expect(names.filter(name => name === 'Time travel')).toHaveLength(1);
+  expect(names).not.toContain('Private card notes');
   const shelf = await genresOf([movie,show,book,comic,game]);
   expect(shelf.genres[0]).toBe('Time travel');
   expect(shelf.genres).not.toContain('Private card notes');
@@ -110,4 +113,23 @@ run('Time travel is the same theme in a movie, show, book, comic and game', asyn
   expect((await page('screen','movie','Crime')).total).toBe(0);
   expect((await page('screen','movie','Harbour noir')).items.map(item => item.id)).toEqual([movie]);
   expect(editing.genres).toEqual(['Harbour noir','Sci-Fi','Science Fiction']);
+});
+
+run('search, scores and suggestions use the same words without a second bonus for a theme', async () => {
+  const viewerId = crypto.randomUUID(), db = getSql();
+  await db`insert into users(id,username) values (${viewerId},'Browser')`;
+  const genres = await searchableTopics(viewerId);
+  expect(genres.filter(name => name === 'Science fiction')).toHaveLength(1);
+  expect(genres).not.toContain('Sci-Fi & Fantasy');
+  expect(genres).not.toContain('Unlisted subject');
+  const groups = await topicEvidence('screen', ['science fiction','fantasy','time travel'], 'show');
+  const weights = new Map(groups.flatMap(group => group.ids.map(id => [id,group.genres] as const)));
+  expect(shows.map(id => weights.get(id) ?? [])).toEqual([
+    ['science fiction'], ['fantasy'], ['science fiction','fantasy'], [],
+  ]);
+  const all = await catalogueTopics(viewerId, {category:'screen'});
+  expect(all.find(entry => entry.genre === 'Fantasy')?.total).toBe(2);
+  const voluntary = await topicEvidence('screen', ['fantasy'], 'show', 'Fantasy');
+  expect(voluntary.flatMap(entry => entry.ids)).toContain(shows[3]!);
+  expect(voluntary.find(entry => entry.ids.includes(shows[3]!))?.genres).toEqual([]);
 });

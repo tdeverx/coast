@@ -1,3 +1,4 @@
+import {topicEvidence} from '#lib/catalogue/topics.server.js';
 import { homeScreenLimit } from '#lib/server/auth/home-limits.server.js';
 import {getSql} from '#lib/server/db/index.js';
 import {assertJobLease} from '#lib/server/queue/execution.js';
@@ -53,9 +54,12 @@ export async function warmTasteScores(userId:string,region:string,config:Feature
    return selected;
   }));
   const positive=evidence.filter(work=>work.weight>0),seedIds=positive.map(work=>work.id);
-  const genreSeeds=positive.flatMap(work=>work.genres.map(genre=>({
-   medium:work.category==='music'?'music':work.kind,genre,
-  })));
+  const topicMatches=(await Promise.all(candidateKinds.map(async kind=>{
+   const category=kind==='movie'||kind==='show'?'screen':kind==='book'||kind==='comic'?'reading':kind==='album'?'music':'game';
+   const names=positive.filter(work=>kind==='album'?work.category==='music':work.kind===kind).flatMap(work=>work.genres);
+   const groups=await topicEvidence(category,[...names,...loved],kind);
+   return groups.flatMap(group=>group.ids);
+  }))).flat();
   const candidates=candidateKinds.length?await sql<{id:string;medium:TasteMedium}[]>`with provider_ids as (
    select distinct unnest(s.items) as id from recommendation_sets s join provider_instances i on i.id=s.instance_id and i.enabled left join provider_connections c on c.id=s.connection_id and c.status='connected' and c.account_generation=s.account_generation
    where s.connection_id is null and s.seed_id=any(${sql.array(seedIds,'UUID')}::uuid[]) or c.user_id=${userId} and ${config.enableTrakt}
@@ -63,12 +67,12 @@ export async function warmTasteScores(userId:string,region:string,config:Feature
    select distinct f.work_id as id from work_features f join works w on w.id=f.work_id
    where exists(select 1 from jsonb_to_recordset(${JSON.stringify(probes)}::text::jsonb) p(medium text,features jsonb)
     where f.features @> p.features and case when w.category='music' then 'music' else w.kind end=p.medium)
-  ), genre_seeds as materialized (select distinct medium,genre from jsonb_to_recordset(${JSON.stringify(genreSeeds)}::text::jsonb) seed(medium text,genre text))
+  )
    select w.id,case when w.category='music' then 'music' else w.kind end as medium
    from works w left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id left join provider_ids p on p.id=w.id left join feature_ids fi on fi.id=w.id
    where w.kind=any(${sql.array(candidateKinds,'TEXT')}::text[])
    and coalesce(m.release_date,g.release_date,a.release_date,b.release_date,current_date)<=current_date
-   and (p.id is not null or fi.id is not null or exists(select 1 from genre_seeds seed where seed.medium=case when w.category='music' then 'music' else w.kind end and seed.genre=any(coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[])))
+   and (p.id is not null or fi.id is not null or w.id in (select unnest(${sql.array(topicMatches,'UUID')}::uuid[]))
     ${borrowed.words.length ? sql`or (case when w.category='music' then 'music' else w.kind end=any(${sql.array(borrowed.media,'TEXT')}::text[])
       and (exists(select 1 from unnest(coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[])) word
         where lower(btrim(word))=any(${sql.array(borrowed.words,'TEXT')}::text[]))
@@ -78,8 +82,7 @@ export async function warmTasteScores(userId:string,region:string,config:Feature
       or w.category='screen' and (exists(select 1 from metadata_overrides o where o.media_id=w.id and o.genres is not null)
         or exists(select 1 from metadata_snapshots s where s.media_id=w.id and cardinality(s.genres)>0))))` : sql``}
     ${people.length ? sql`or w.id in (select work_id from (${screenCredits({ids:people})}) people)` : sql``}
-    ${loved.length ? sql`or exists(select 1 from unnest(coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[])) word
-      where lower(word)=any(${sql.array(loved,'TEXT')}::text[]))` : sql``})
+   )
    and not w.id=any(${sql.array(evidence.map(work=>work.id),'UUID')}::uuid[])
    and not exists(select 1 from tracking_state t where t.user_id=${userId} and t.media_id=w.id and (t.watched or t.dropped or t.collected or t.watchlist))
    ${config.homeOwnerId ? sql`and ${homeScreenLimit(userId, sql`w.id`)}` : sql``}

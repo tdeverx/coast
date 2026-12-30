@@ -57,6 +57,50 @@ function catalogue(category: DynamicMedium, userId: string | null, limit: SQL | 
     ${available || category === 'music' ? sql`and item.id in (${source()})` : sql``} ${limit ? sql`and ${limit}` : sql``}`;
 }
 
+/** Count names after checking the viewer's types, releases and home limits.
+ * Deliberate searches may show uncertain labels. Automatic suggestions may not. */
+export async function catalogueTopics(userId: string, options: {
+  search?: boolean; category?: DynamicMedium; alongside?: Set<string>;
+} = {}) {
+  const config = await getFeatureConfig(userId);
+  if (config.libraryOnly && !config.homeParts?.discover) return [];
+  const categories = options.category ? [options.category] : mediumSchema.options;
+  const lists = await Promise.all(categories.filter(category => categoryEnabled(config, category)).map(async category => {
+    const kinds = kindsByMedium[category].filter(kind => kind !== 'comic' && kind !== 'book' || categoryEnabled(config, kind));
+    const limit = category === 'screen' ? await homeLimit(userId, sql`item.id`) : undefined;
+    const rows = await getDb().execute<{id:string}>(sql`
+      select id from (${catalogue(category, userId, limit, false)}) eligible
+      where kind in (${sql.join(kinds.map(kind => sql`${kind}`), sql`,`)})`);
+    const labels = await topicsFor(Array.from(rows, row => row.id), category);
+    const counts = new Map<string, {category:DynamicMedium;genre:string;total:number}>();
+    for (const {pages, certain} of labels.values()) {
+      if (options.alongside && !certain.some(name => options.alongside!.has(name))) continue;
+      for (const genre of options.search ? pages : certain) {
+        if (genre.length > 100) continue;
+        const key = genre.toLowerCase(), found = counts.get(key);
+        if (found) found.total++;
+        else counts.set(key, {category, genre, total:1});
+      }
+    }
+    return [...counts.values()];
+  }));
+  return lists.flat().sort((a,b) => b.total - a.total || a.genre.localeCompare(b.genre));
+}
+
+/** Search needs only the labels. Do not send every title from every library. */
+export function searchableTopics(userId: string, signal?: AbortSignal) {
+  return withReadCancellation(signal, async () => {
+    const topics = await catalogueTopics(userId, {search:true});
+    const seen = new Set<string>();
+    return topics.flatMap(({genre}) => {
+      const key = genre.toLowerCase();
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [genre];
+    });
+  });
+}
+
 export async function genericFeed(userId: string | null, url: URL, signal?: AbortSignal) {
   const { category, seed, kinds, config, limit } = await discoveryScope(userId, url, signal);
   const selection = sql.join(kinds.map(kind => sql`(${kind}::text)`), sql`, `);

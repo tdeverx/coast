@@ -38,8 +38,11 @@ type Labels = {
   pages: string[];
   /** An ambiguous bucket alone cannot be a positive or negative recommendation seed. */
   certain: string[];
+  /** Keep the genre bonus separate from tags that already inform a title's personal match. */
+  genres: string[];
 };
-type Index = { titles: Map<string, Labels>; bytes: number };
+type Group = { kind: string; ids: string[]; labels: Labels };
+type Index = { titles: Map<string, Labels>; groups: Group[]; bytes: number };
 const cache = new BoundedStore<Index>(48 * 1024 * 1024, 5 * 60_000);
 const pending = new Map<string, Promise<Index>>();
 
@@ -48,24 +51,27 @@ async function readTopics(policy: MetadataPolicy, source: DynamicMedium | string
   const where = Array.isArray(source) ? db`w.id=any(${db.array(source, 'UUID')}::uuid[])`
     : source === 'reading' ? db`w.kind in ('book','comic')`
     : db`w.category=${source} and w.kind in ('movie','show','game','album','artist','track')`;
-  const query = () => db<(TopicInput & {ids:string[]})[]>`
-    select array_agg(id) as ids,manual,genres,tags
-    from (select w.id, ${topicFields(policy)} ${topicTables()} where ${where}) inputs
-    group by manual,genres,tags`;
+  const query = () => db<(TopicInput & {ids:string[];kind:string})[]>`
+    select array_agg(id) as ids,kind,manual,genres,tags
+    from (select w.id,w.kind, ${topicFields(policy)} ${topicTables()} where ${where}) inputs
+    group by kind,manual,genres,tags`;
   // A cancelled page must not cancel a shared build another reader is awaiting.
   const rows = await (Array.isArray(source) ? trackReadQuery(query) : query());
-  const titles = new Map<string, Labels>();
+  const titles = new Map<string, Labels>(), groups: Group[] = [];
   let bytes = 0;
   for (const input of rows) {
     const direct = resolveTopics(input), pages = includingParents(direct);
     const labels = {
       names: direct.map(t => t.name), pages: pages.map(t => t.name),
       certain: direct.filter(t => !t.unsure).map(t => t.name),
+      genres: (input.kind === 'book' || input.kind === 'comic' ? direct : resolveTopics(input, false))
+        .filter(t => !t.unsure).map(t => t.name),
     };
+    groups.push({ kind: input.kind, ids: input.ids, labels });
     for (const id of input.ids) titles.set(id, labels);
-    bytes += 160 * input.ids.length + 240 + pages.reduce((amount, t) => amount + 80 + t.name.length * 2, 0);
+    bytes += 176 * input.ids.length + 320 + pages.reduce((amount, t) => amount + 80 + t.name.length * 2, 0);
   }
-  return {titles, bytes};
+  return {titles, groups, bytes};
 }
 
 /** Only catalogue metadata is shared. The caller always selects permitted
@@ -106,8 +112,21 @@ export async function topicsFor(ids: string[], category?: DynamicMedium) {
  * availability, home limits and pagination in that order. */
 export async function topicIds(category: DynamicMedium, name: string) {
   const {metadataSource} = await getConfig();
-  const {titles} = await indexFor(category, metadataSource);
-  const match = topicName(name).toLowerCase(), ids: string[] = [];
-  for (const [id, {pages}] of titles) if (pages.some(label => label.toLowerCase() === match)) ids.push(id);
-  return ids;
+  const {groups} = await indexFor(category, metadataSource);
+  const match = topicName(name).toLowerCase();
+  return groups.flatMap(({ids, labels}) => labels.pages.some(label => label.toLowerCase() === match) ? ids : []);
+}
+
+/** Each set of names is transferred once. A row uses only confirmed
+ * matches, and only names that can actually affect this viewer's score. */
+export async function topicEvidence(category: DynamicMedium, names: string[], kind?: string | null, page?: string | null) {
+  if (!page && !names.length) return [];
+  const {metadataSource} = await getConfig();
+  const {groups} = await indexFor(category, metadataSource);
+  const wanted = new Set(names.map(name => name.toLowerCase())), match = page?.toLowerCase();
+  return groups.flatMap(group => {
+    if (kind && group.kind !== kind || match && !group.labels.pages.some(name => name.toLowerCase() === match)) return [];
+    const genres = group.labels.genres.map(name => name.toLowerCase()).filter(name => wanted.has(name));
+    return match || genres.length ? [{ids:group.ids, genres}] : [];
+  });
 }

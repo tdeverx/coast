@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
+import { topicsFor } from '#lib/catalogue/topics.server.js';
 import { persistScreenListings } from '#lib/catalogue/service.server.js';
 import { discoveryScreenCards } from '#lib/server/queries/discovery.js';
 import { providerGameCards } from '#lib/games/presentation.server.js';
@@ -21,7 +22,15 @@ export async function providerCards(userId: string | null, kind: DynamicKind, va
     const result = await screenListings(kind,order,genre,signal);
     if (!result.items.length && result.failed) throw new AppError(502,'Discovery providers could not load this row. Try again.','discovery_unavailable');
     const ids = await persistScreenListings(result.items,signal);
-    return discoveryScreenCards(userId,ids,signal);
+    const label = getProviderGenre(genre)?.label;
+    if (!label) return discoveryScreenCards(userId,ids,signal);
+    // A shared provider bucket is only a request hint. A title with
+    // evidence for exactly one side belongs to that page alone.
+    const labels = await topicsFor(ids);
+    return discoveryScreenCards(userId,ids.filter(id => {
+      const names = labels.get(id)?.pages;
+      return !names?.length || names.includes(label);
+    }),signal);
   }
   if (!userId) return [];
   const tag = getProviderGenre(genre);

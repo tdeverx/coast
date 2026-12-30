@@ -10,6 +10,7 @@ import { TmdbAdapter } from '../src/lib/providers/tmdb/adapter.server';
 import * as accounts from '../src/lib/providers/seerr/connection.server';
 import { executeSeerrManagement, executeSeerrRequest } from '../src/lib/providers/seerr/requests.server';
 import { askAhead } from '../src/lib/providers/seerr/follows.server';
+import { searchableTopics } from '../src/lib/recommendations/generic.server';
 import { visibleTitles } from '../src/lib/server/auth/home-limits.server';
 import { managedNextRoute, managedRoute } from '../src/lib/server/auth/managed-library.server';
 import { createFirstAdmin, createUser, updateMemberFeatures, type SessionUser } from '../src/lib/server/auth';
@@ -415,8 +416,10 @@ run('a taste knows nothing of what is out of sight, also when it was rated befor
   expect((await call(child, 'GET', 'profile/taste/find?query=forbidden')).text).toContain(`${marker} Pictures`);
   expect((await personTaste(child.id)).rated.map(({ id }) => id)).toContain(titles.mature!);
   expect((await slashers()).total).toBeGreaterThan(0);
+  expect(await searchableTopics(child.id)).toContain('Slashers');
   await limits({ maximumRating: 12 });
   expect(await slashers()).toMatchObject({ total: 0, items: [] });
+  expect(await searchableTopics(child.id)).not.toContain('Slashers');
   await quiet('profile/taste/find?query=forbidden');
   expect((await personTaste(child.id)).rated.map(({ id }) => id)).toEqual([titles.kept!]);
   // Learned from nothing but what they may see, all of it is told.

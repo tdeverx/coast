@@ -1,4 +1,4 @@
-import { topicIds } from '#lib/catalogue/topics.server.js';
+import { topicEvidence } from '#lib/catalogue/topics.server.js';
 import { topicName } from '#lib/topics.js';
 import { homeScreenLimit } from '#lib/server/auth/home-limits.server.js';
 import { getFeatureConfig } from '#lib/server/features.js';
@@ -35,19 +35,24 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
  const available=url.searchParams.get('available')==='true';
  const requested=v.parse(v.pipe(v.number(),v.integer(),v.minValue(1),v.maxValue(10000)),Number(url.searchParams.get('page')??1));
  if(!categoryEnabled(config,category))return {items:[],total:0,page:1,pages:1,title:undefined as string|undefined};
- const [interests, matches] = await Promise.all([interestWorks(userId,category), genre ? topicIds(category,genre) : null]);
+ const interests=await interestWorks(userId,category);
  const positive=interests.filter(work=>work.weight>0&&(!workId||work.id===workId)).slice(0,100);
- const ids=positive.map(work=>work.id),weights=positive.map(work=>work.weight);
- const negative=interests.filter(work=>work.weight<0).flatMap(work=>work.genres);
+ const seeds=positive.map(({id,weight,genres})=>({id,weight,genres:genres.map(name=>name.toLowerCase())}));
+ const negative=interests.filter(work=>work.weight<0).flatMap(work=>work.genres.map(name=>name.toLowerCase()));
  const [revision]=await getDb().execute<{revision:string}>(drizzleSql`select ${publishedScoreRevisionSql} as revision from users u where u.id=${userId}::uuid`);
  const {taste,statements,refused,mature}=await personTaste(userId),said=statements.length>0||refused.size>0;
  // What they love brings in titles that nothing they watched leads to.
  const loved=said&&!workId&&!genre ? statedGenres(statements) : [];
  const people = category === 'screen' && !workId && !genre ? statedPeople(statements) : [];
  const bring = !!(loved.length || people.length);
+ const labels=await topicEvidence(category,[...seeds.flatMap(row=>row.genres),...negative,...loved],kind,genre);
  const sql=getSql();
- const [result]=await sql`with evidence as (
-  select w.id,e.weight,coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]) as genres,coalesce(b.authors,'{}'::text[]) as authors,b.series_title as series from unnest(${sql.array(ids,'UUID')}::uuid[],${sql.array(weights,'FLOAT8')}::float[]) e(id,weight) join works w on w.id=e.id left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
+ const [result]=await sql`with topic_labels as (
+  select unnest(ids) as id, genres from jsonb_to_recordset(${JSON.stringify(labels)}::text::jsonb) g(ids uuid[],genres text[])
+ ), evidence as (
+  select e.id,e.weight,e.genres,coalesce(b.authors,'{}'::text[]) as authors,b.series_title as series
+  from jsonb_to_recordset(${JSON.stringify(seeds)}::text::jsonb) e(id uuid,weight float8,genres text[])
+  left join reading_works b on b.id=e.id
  ), evidence_genres as materialized (
   select unique_genre.genre,sum(e.weight) as weight from evidence e
   cross join lateral(select distinct evidence_genre.genre from unnest(e.genres) as evidence_genre(genre)) unique_genre
@@ -65,14 +70,13 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
     where av.user_id=${userId} and pc.user_id=${userId} and av.state='available' and pc.status='connected' and pi.enabled
       and (pi.provider='jellyfin' or (pi.provider='steam' and av.source_id='steam-owned'))` : sql`select null::uuid as id where false`}
  ), candidates as (
-  select w.id,coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]) as genres,coalesce(b.authors,'{}'::text[]) as authors,b.series_title as series,coalesce(p.score,0) as provider_score,case when ts.revision=${revision?.revision??''} then ts.score end as learned,case when ts.revision=${revision?.revision??''} then coalesce((ts.score-50)*ts.confidence/100*.6,0) else 0 end as taste_score,ts.confidence,
+  select w.id,topics.genres as genres,coalesce(b.authors,'{}'::text[]) as authors,b.series_title as series,coalesce(p.score,0) as provider_score,case when ts.revision=${revision?.revision??''} then ts.score end as learned,case when ts.revision=${revision?.revision??''} then coalesce((ts.score-50)*ts.confidence/100*.6,0) else 0 end as taste_score,ts.confidence,
    case when w.category='music' then 'music' else w.kind end as medium,
    case when ts.revision=${revision?.revision??''} then ts.breakdown->>'trained'='true' end as trained,
    case when ts.revision=${revision?.revision??''} and ts.score is not null then coalesce((ts.breakdown->>'returnTieBreak')::double precision,0) else 0 end as return_tie_break
-  from works w left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id left join provider_matches p on p.id=w.id left join user_taste_scores ts on ts.user_id=${userId} and ts.work_id=w.id
+  from works w left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id ${genre ? sql`join` : sql`left join`} topic_labels topics on topics.id=w.id left join provider_matches p on p.id=w.id left join user_taste_scores ts on ts.user_id=${userId} and ts.work_id=w.id
   where (w.category=${category} or ${category}='reading' and w.kind in ('book','comic')) and (w.kind<>'book' or ${config.experimentalBooks}) and (w.kind<>'comic' or ${config.experimentalComics}) and w.kind in ('movie','show','game','album','book','comic') and (${kind}::text is null or w.kind=${kind})
   ${config.homeOwnerId ? sql`and ${homeScreenLimit(userId, sql`w.id`)}` : sql``}
-  ${matches ? sql`and w.id in (select unnest(${sql.array(matches,'UUID')}::uuid[]))` : sql``}
   and not exists(select 1 from tracking_state t where t.media_id=w.id and t.user_id=${userId} and (t.watched or t.dropped or t.watchlist or t.collected))
   and not exists(select 1 from reading_progress r where r.work_id=w.id and r.user_id=${userId})
   and not exists(select 1 from ratings r where r.media_id=w.id and r.user_id=${userId} and r.value<2.5)
@@ -80,11 +84,11 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
   and not exists(select 1 from evidence e where e.id=w.id)
   and (${genre}::text is not null or coalesce(p.score,0)>0
     or ts.revision=${revision?.revision??''} and ts.score>50 and ts.confidence>0
-    or coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]) && array(select distinct unnest(e.genres) from evidence e)
+    or topics.genres && array(select distinct unnest(e.genres) from evidence e)
     or coalesce(b.authors,'{}'::text[]) && array(select distinct unnest(e.authors) from evidence e)
     or b.series_title in (select e.series from evidence e where e.series is not null)
     ${people.length ? sql`or w.id in (select work_id from (${screenCredits({ids:people})}) people)` : sql``}
-    or ${loved.length>0} and exists(select 1 from unnest(coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[])) word where lower(word)=any(${sql.array(loved,'TEXT')}::text[])))
+    or topics.genres && ${sql.array(loved,'TEXT')}::text[])
   and (not ${available} or w.id in(select id from available_works))
   and (m.release_date is null or m.release_date<=current_date) and (g.release_date is null or g.release_date<=current_date) and (a.release_date is null or a.release_date<=current_date) and (b.release_date is null or b.release_date<=current_date)
   order by coalesce(p.score,0)+case when ts.revision=${revision?.revision??''} then coalesce((ts.score-50)*ts.confidence/100*.6,0) else 0 end desc,w.id limit 2000

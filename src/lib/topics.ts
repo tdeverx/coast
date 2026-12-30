@@ -108,7 +108,7 @@ function put(found: Map<TopicKey, WorkTopic>, topic: WorkTopic) {
 
 /** A genre is a public label in its own right. A tag must be known to
  * become a label. Unrecognised tags are still available to the learner. */
-export function resolveTopics({genres, tags, manual}: TopicInput): WorkTopic[] {
+export function resolveTopics({genres, tags, manual}: TopicInput, includeTags = true): WorkTopic[] {
   const found = new Map<TopicKey, WorkTopic>();
   const collect = (text: string, genre: boolean) => {
     const word = key(text);
@@ -123,7 +123,7 @@ export function resolveTopics({genres, tags, manual}: TopicInput): WorkTopic[] {
     else if (genre) put(found, {trait: `genre:${word}`, name: text.trim(), words: [word]});
   };
   for (const raw of genres ?? []) collect(raw, true);
-  for (const raw of tags ?? []) collect(raw, false);
+  if (includeTags) for (const raw of tags ?? []) collect(raw, false);
   return [...found.values()];
 }
 
