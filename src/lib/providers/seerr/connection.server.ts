@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { classifyFailure } from '#lib/server/diagnostics/index.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { getFeatureConfig, lockFeaturePolicyInTransaction } from '#lib/server/features.js';
@@ -196,4 +196,11 @@ export async function ownSeerrSoon(userId:string,instanceId:string,resolve=getSe
     return down?null:undefined;
   }
   finally{clearTimeout(timer);}
+}
+
+/** Whether there is a Seerr someone could ask at all: it goes by their account on the Jellyfin it belongs to. Nobody is asked, Coast knows this itself. */
+export async function asksAnywhere(userId:string):Promise<boolean> {
+  return !!(await getDb().select({id:providerInstances.id}).from(providerInstances)
+    .innerJoin(providerConnections,and(eq(providerConnections.instanceId,providerInstances.linkedMediaInstanceId),eq(providerConnections.userId,userId),eq(providerConnections.status,'connected')))
+    .where(and(eq(providerInstances.provider,'seerr'),eq(providerInstances.enabled,true),isNotNull(providerInstances.credentials))).limit(1)).length;
 }

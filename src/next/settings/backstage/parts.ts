@@ -25,6 +25,7 @@ export const lines: Line[] = [
   { id: 'automations/waiting', part: 'now', label: 'Requests on hold', icon: 'hourglass' },
   { id: 'people/admins', part: 'people', label: 'What admins get to', icon: 'shield', with: 'Runs the server' },
   { id: 'people/everyone', part: 'people', label: 'Everyone', icon: 'friends', with: 'Members' },
+  { id: 'people/server', part: 'people', label: 'What everyone gets', icon: 'sliders', with: 'Members' },
   { id: 'people/changes', part: 'people', label: 'What changed', icon: 'list', with: 'Members' },
   { id: 'people/joining', part: 'people', label: 'Joining', icon: 'key', with: 'New people', also: 'server', says: 'register' },
   { id: 'people/invites', part: 'people', label: 'Invites', icon: 'mail', with: 'New people' },

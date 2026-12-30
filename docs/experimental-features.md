@@ -14,6 +14,14 @@ The owner is exempt from these shared choices. Library-only accounts are exclude
 
 The owner’s `POST /api/v1/admin/areas` accepts a `features` object. Send `true` for On, `false` for Off or `null` to return a feature to As the server. Omitted keys stay unchanged. Coast records the change in `admins.areas` and stores the shared choices in `adminFeatures` alongside `adminAreas`. General server settings cannot change them.
 
+## Features for everyone
+
+**Backstage → People → What everyone gets** sets what the server gives each account that has no other answer from its group or of its own: Movies and shows, Music, Games, Books, Comics, Parties, Sharing links, Requests and Home profiles. This is what **As the server** means in a group. Admins who can change People can change it, and others can look.
+
+Home profiles are allowed by this, and each person still turns them on. Sharing links reach admins, and everyone else gets them from their group or of their own. New interface is given to groups and people only.
+
+`POST /api/v1/admin/everyone` takes any of the features with `true` or `false`. Coast records the change in `server.features`. General server settings cannot change them.
+
 ## Other experiments
 
 Experiments default off on new installations. The migration retains existing grants and choices. Settings opens in the sidebar for every signed-in account.

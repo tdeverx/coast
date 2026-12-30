@@ -1,4 +1,4 @@
-<!-- What someone noticed about a title: they open a kind and press it, and that is all there is to it. What others told already stands on top, and one caught while it played has its moment with it. -->
+<!-- What someone noticed about a title: they open a kind, press it, say more if they like, and send it. What others told already stands on top, and one caught while it played has its moment with it. -->
 <script lang="ts">
   import { Button, Cell, Cells, Field, Rows, Stack, Waiting, clock, type NoteContent } from 'coastal';
   import Trouble from '../Trouble.svelte';
@@ -12,10 +12,14 @@
   const where = $derived(about?.wheres.find((one) => one.id === picked) ?? about?.wheres[0]);
   /** Only the very episode or movie has one. */
   const moment = $derived(caught && about && (!where || where.id === id) ? Math.max(0, caught.moment + shift) : undefined);
-  const send = async (kind: ReturnType<typeof aboutsOf>[number]['id'], sign: string) => {
-    if (busy) return;
+  /** What it is. It goes once it is sent, so there is time to say more. */
+  let noticed = $state.raw<{ kind: ReturnType<typeof aboutsOf>[number]['id']; sign: string; name: string }>();
+  /** Something else says nothing without words. */
+  const bare = $derived(noticed?.sign === ownWords && !words.trim());
+  const send = async () => {
+    if (busy || !noticed || bare) return;
     busy = true;
-    try { if (await reports.send({ id: where?.id ?? id, about: kind, sign, words: words.trim() || undefined, moment })) onsent(); } finally { busy = false; }
+    try { if (await reports.send({ id: where?.id ?? id, about: noticed.kind, sign: noticed.sign, words: words.trim() || undefined, moment })) onsent(); } finally { busy = false; }
   };
   const known = (one: ReportEntry): NoteContent => ({
     id: one.id, title: [saysOf(one), shortWhere(one)].filter(Boolean).join(', '), line: one.mine ? 'You’ll hear when it’s fixed' : manyOf(one), icon: one.people.length ? undefined : 'flag',
@@ -31,11 +35,12 @@
       <Rows label="The moment" notes={[{ id: 'moment', big: true, title: title.name, line: `At ${clock(moment)}`, art: (shift ? undefined : caught?.still) ?? (title.wide || undefined) }]} />
       <Stack across gap="nest" center><Button icon="rewind" label="10 seconds" disabled={!moment} onclick={() => (shift = Math.max(-caught!.moment, shift - 10))} /><Button icon="forward" label="30 seconds" onclick={() => (shift += 30)} /></Stack>
     {/if}
-    <Cells label="What did you notice?">{#each aboutsOf(about.category) as { id: kind, name, signs } (kind)}<Cell icon={icons[kind]} label={name} opens={false}>{#snippet details()}{#each signs as sign (sign.id)}<Cell label={sign.name} disabled={busy} onclick={() => void send(kind, sign.id)} />{/each}{#if kind === 'other'}<Cell label="What I wrote" disabled={busy || !words.trim()} onclick={() => void send(kind, ownWords)} />{/if}{/snippet}</Cell>{/each}</Cells>
+    <Cells label="What did you notice?">{#each aboutsOf(about.category) as { id: kind, name, signs } (kind)}<Cell icon={icons[kind]} label={name} value={noticed?.kind === kind ? noticed.name : undefined} opens={false}>{#snippet details()}{#each kind === 'other' ? [...signs, { id: ownWords, name: 'Something else' }] : signs as sign (sign.id)}<Cell label={sign.name} pressed={noticed?.kind === kind && noticed.sign === sign.id} disabled={busy} onclick={() => (noticed = { kind, sign: sign.id, name: sign.name })} />{/each}{/snippet}</Cell>{/each}</Cells>
     <Cells label="More about it">
       {#if where && about.wheres.length > 1}<Cell icon="tv" label="Where" value={partOf(where)}>{#snippet menu()}{#each about.wheres as one (one.id)}<Cell label={partOf(one)} pressed={one.id === where.id} onclick={() => (picked = one.id)} />{/each}{/snippet}</Cell>{/if}
-      <Cell icon="chat" label="Own words"><Field bind:value={words} placeholder="Optional" length={wordsLength} /></Cell>
+      <Cell icon="chat" label="Own words"><Field bind:value={words} placeholder={bare ? 'What is it?' : 'Optional'} length={wordsLength} /></Cell>
     </Cells>
+    <Button tinted wide label={noticed ? 'Send' : 'Pick what you noticed'} disabled={!noticed || bare} {busy} onclick={() => void send()} />
   {:else if reports.failed}<Trouble onretry={() => void reports.about(id)} />
   {:else}<Waiting as="tiles" many={3} />{/if}
 </Stack>

@@ -144,3 +144,5 @@ export function roomSaid(each: Record<string, number> | undefined, free: number 
 export const watchedSaid = ({ watched, of, before }: { watched: number; of: number; before: boolean }) => (of ? watched === of && of > 1 ? `Watched all of the last ${of}` : `Watched ${watched} of the last ${of}` : before ? undefined : 'First request');
 /** by hand: what is said most often, so nobody has to type it */
 export const reasons = ['No room right now', 'You can watch it elsewhere', 'Ask again when it’s out', 'Not for this server'];
+/** Whether the page that asks has anything to offer: something to ask for on one of the servers, or what asks by itself already. */
+export const leftToAsk = (about: RequestAbout, servers: RequestDestination[]) => !!about.follows || servers.some((server) => [false, true].some((sharp) => answersOf(about, server, sharp).length > 0 || (about.item.kind === 'show' && openSeasons(server, sharp).length > 0)));
