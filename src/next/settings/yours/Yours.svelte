@@ -24,6 +24,7 @@
   import Invitation from './Invitation.svelte';
   import Links from './Links.svelte';
   import Mails from './Mails.svelte';
+  import Quality from './Quality.svelte';
   import Security from './Security.svelte';
   import Services from './Services.svelte';
   import Grid from '../../taste/Grid.svelte';
@@ -85,5 +86,6 @@
         {:else if id === 'season'}<Cell icon="sliders" label="Your own mix" value={on('mix') ? 'On' : 'Off'} opens disabled={!on('weather')} onclick={() => into('mix')} />{/if}
       </Lines>{/if}
     {/each}
+    {#if path[0] === 'playback' && !managed}<Quality />{/if}
   </Stack>
 {/if}

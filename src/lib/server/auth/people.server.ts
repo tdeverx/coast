@@ -352,9 +352,11 @@ export async function askAccess(actor: SessionUser | null, raw: unknown) {
   const input = v.parse(v.strictObject({ right: v.string(), value: rightValue, why: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(300)), '') }), raw);
   if (!rightOf(input.right)) throw new AppError(400, 'Coast does not know this right.');
   if (user.role !== 'user') throw new AppError(409, 'An admin gets everything already.');
+  if (input.right === 'bitrate' && input.value !== null && !(typeof input.value === 'number' && input.value >= 1 && input.value <= 1000)) throw new AppError(400, 'Choose from 1 to 1000 Mbps, or no limit.');
   const db = getSql();
   const [asked] = await db<{ id: string }[]>`insert into access_asks(user_id, "right", value, why) values(${user.id}, ${input.right}, ${json(input.value)}::jsonb, ${input.why})
     on conflict (user_id, "right") where settled_at is null do update set value = excluded.value, why = excluded.why, created_at = now() returning id`;
+  if (input.right === 'bitrate') await tellOfBitrate(user, input.value as number | null, input.why);
   // An automation may answer it. It never holds up the asking.
   void import('../automations/engine.server').then(({ fire }) => fire('access', { person: user.id, ask: asked.id, right: input.right, what: input.why }, `${asked.id}:${Date.now()}`)).catch(() => {});
   return { ok: true };
@@ -364,6 +366,33 @@ export async function ownAsks(actor: SessionUser | null) {
   const user = requireUser(actor);
   return getSql()<{ id: string; right: string; value: RightValue; why: string; createdAt: Date; settledAt: Date | null; granted: boolean | null }[]>`
     select id, "right", value, why, created_at as "createdAt", settled_at as "settledAt", granted from access_asks where user_id = ${user.id} order by created_at desc, id limit 30`;
+}
+/** What someone plays in at most, when that is a limit they can ask to have lifted: the one Coast keeps in the Jellyfin account it made for them.
+ * One set for their streams in Coast alone holds whatever is said to this, so then there is nothing to ask here. */
+export async function ownBitrate(actor: SessionUser | null): Promise<{ limit: number; until: Date | null; asked: number | null | undefined } | null> {
+  const user = requireUser(actor), db = getSql();
+  if (user.role !== 'user') return null;
+  const [target] = await targets(db, { ids: [user.id] }), limit = target?.managed ? (rightOf('bitrate')!.read(sheetNow(target)) as number | null) : null;
+  if (limit === null) return null;
+  const [mine] = await db<{ stream: number | null }[]>`select (settings->>'personalBitrateMbps')::float8 as stream from users where id = ${user.id}`;
+  if (mine?.stream != null && mine.stream <= limit) return null;
+  const [[own], [ask]] = await Promise.all([
+    db<{ until: Date | null }[]>`select until from access_exceptions where user_id = ${user.id} and "right" = 'bitrate'`,
+    db<{ value: number | null }[]>`select value from access_asks where user_id = ${user.id} and "right" = 'bitrate' and settled_at is null`,
+  ]);
+  return { limit, until: own?.until ?? null, asked: ask ? ask.value : undefined };
+}
+const bitrateNote = (userId: string) => `access-request:${userId}:bitrate`;
+/** `Up to 40 Mbps`. */
+const upTo = (value: RightValue) => (value === null ? 'Without a limit' : `Up to ${value} Mbps`);
+async function lookAfterPeople(db: Sql) {
+  const { adminAreas } = await getConfig(), admins = await db<{ id: string; owner: boolean }[]>`select id, owner from users where role = 'admin' and not disabled and coalesce(membership_expires_at > now(), true)`;
+  return admins.filter((one) => levelOf({ role: 'admin', owner: one.owner }, adminAreas, 'people') === 'change').map(({ id }) => id);
+}
+async function tellOfBitrate(user: SessionUser, value: number | null, why: string) {
+  const name = user.settings.profile?.displayName || user.username;
+  await notifyMany((await lookAfterPeople(getSql())).map((userId) => ({ userId, kind: 'access-request', level: 'persistent' as const, sourceKey: bitrateNote(user.id),
+    title: `${name} asks for a higher quality`, body: [upTo(value), why && `“${why}”`].filter(Boolean).join('. '), data: { destination: '/backstage/people' } })));
 }
 const accessNote = (userId: string) => `access-request:${userId}`;
 const nameIn = (db: Sql, alias: string) => db`coalesce(nullif(${db(alias)}.settings#>>'{profile,displayName}', ''), ${db(alias)}.username)`;
@@ -380,8 +409,7 @@ async function tellAdmins(memberId: string) {
   const db = getSql(), [about] = await db<{ name: string; owner: string }[]>`select ${nameIn(db, 'm')} as name, ${nameIn(db, 'o')} as owner
     from home_profiles h join users m on m.id = h.member_id join users o on o.id = h.owner_id where h.member_id = ${memberId}`;
   if (!about) return;
-  const { adminAreas } = await getConfig(), admins = await db<{ id: string; owner: boolean }[]>`select id, owner from users where role = 'admin' and not disabled and coalesce(membership_expires_at > now(), true)`;
-  await notifyMany(admins.filter((one) => levelOf({ role: 'admin', owner: one.owner }, adminAreas, 'people') === 'change').map(({ id }) => ({ userId: id, kind: 'access-request', level: 'persistent' as const, sourceKey: accessNote(memberId),
+  await notifyMany((await lookAfterPeople(db)).map((userId) => ({ userId, kind: 'access-request', level: 'persistent' as const, sourceKey: accessNote(memberId),
     title: `${about.owner} asks for library access`, body: `For ${about.name}, who gets their own account.`, data: { destination: '/backstage/people' } })));
 }
 /**
@@ -439,6 +467,11 @@ export async function settleAsk(actor: SessionUser | null, id: string, raw: unkn
       if (missed.length) throw new AppError(409, missed[0].message);
     }
     await db`update access_asks set settled_at = now(), settled_by = ${admin.id}, granted = ${input.grant} where id = ${id} and settled_at is null`;
+  }
+  if (ask.right === 'bitrate') {
+    await db`delete from notifications where source_key = ${bitrateNote(ask.userId)}`;
+    await notify({ userId: ask.userId, kind: 'access-answer', sourceKey: `access-answer:${id}`, title: input.grant ? 'You can play in a higher quality' : 'Your quality stays as it is for now',
+      body: !input.grant ? 'You can ask again whenever you like.' : `${upTo(value)}${input.until ? ', for a while. Then it goes back by itself.' : '.'}`, data: { destination: '/settings/playback' } });
   }
   if (ask.right === 'libraries') {
     await db`delete from notifications where source_key = ${accessNote(ask.userId)}`;
