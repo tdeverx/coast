@@ -39,6 +39,8 @@ export class Hub {
   room = $state(0);
   /** The strip beside the closed hub can be used, so what is about the server comes out of its pill there. */
   strip = $state(false);
+  /** The strip is there at all, so a page can stand beside it while the hub is closed. */
+  strips = $state(false);
   /** The pill takes the whole width for a moment. */
   over = $state(false);
   /** What the page has for the top corner, like how to look at it. */
@@ -161,8 +163,8 @@ export class Hub {
   readonly return = $derived(this.#beside && !this.place && this.#was?.open ? () => { const it = this.#beside; this.beside = undefined; it?.gone?.(); } : undefined);
 
   flip = () => { if (this.place === 'party') this.at = this.at.slice(0, 1); this.open = !this.open; if (!this.open) this.#shut(); };
-  /** The pill beside the strip: in a party it brings that first, and pressed again the whole hub. */
-  press = () => { const { inside } = this.going; if (inside && !this.open && this.place !== 'party') this.party(inside.id); else this.flip(); };
+  /** The pill beside the strip: in a party it brings that first, and pressed again the whole hub. Over a film there is no strip, so there it is the hub at once. */
+  press = () => { const { inside } = this.going; if (this.strips && inside && !this.open && this.place !== 'party') this.party(inside.id); else this.flip(); };
   close = () => { this.open = false; this.#shut(); };
   #shut() { this.who = false; this.home(); const it = this.#beside; this.#beside = undefined; it?.gone?.(); }
   go = (to: HubPlace) => { if (to === 'backstage' && this.may().locked) return this.#behind(() => this.go(to)); if (to === 'settings' && this.#near) return this.#settle(); this.#least = 0; this.place = this.place === to ? undefined : to; this.at = []; this.who = false; if (this.place === 'activity' || this.place === 'backstage') void this.told()?.refresh(); };
@@ -189,8 +191,8 @@ export class Hub {
   /** Someone from a cast, for as long as the page is there. What is known of them already stands at the top at once. */
   someone = $state.raw<Someone>();
   person = (someone: Someone) => { this.#through = false; this.someone = someone; this.open = true; this.who = false; this.place = 'person'; this.at = [String(someone.id)]; };
-  /** The page of a party, in the hub, or beside the strip while that is closed. */
-  party = (id: string) => { this.who = false; this.place = 'party'; this.at = [id]; };
+  /** The page of a party, in the hub, or beside the strip while that is closed. Without a strip, like on a phone or over a film, the hub opens for it. */
+  party = (id: string) => { if (!this.strips) this.open = true; this.who = false; this.place = 'party'; this.at = [id]; };
   /** Beside the strip a party you are in starts with who is there. This is for the rest. */
   more = () => { this.at = [this.at[0]!, 'more']; };
   /** A page about requests, with those before it that back leads to. */

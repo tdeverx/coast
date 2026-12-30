@@ -27,7 +27,7 @@ export async function intoParty(id: string) {
   // Pressed by hand, so the film may start with its sound.
   beginPlaybackGesture('video');
   plays.with?.soon?.();
-  try { await joinSynced(await api<RoomState>(`synced/${id}`, undefined, 'GET')); } catch (cause) { told.failed('Joining', cause); return false; }
+  try { await joinSynced(await api<RoomState>(`synced/${id}`, undefined, 'GET')); told.joined(id); } catch (cause) { told.failed('Joining', cause); return false; }
 }
 
 export class Going {

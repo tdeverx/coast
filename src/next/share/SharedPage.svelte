@@ -59,7 +59,7 @@
   let notes = $state.raw<NoteContent[]>([]);
   const leave = ({ id }: Pick<NoteContent, 'id'>) => { notes = notes.filter((one) => one.id !== id); };
   $effect(() => {
-    told.by({ say: (note) => { notes = [note, ...notes.filter(({ id }) => id !== note.id)]; }, change: (note) => { notes = notes.map((one) => (one.id === note.id ? note : one)); }, leave });
+    told.by({ say: (note) => { notes = [note, ...notes.filter(({ id }) => id !== note.id)]; }, change: (note) => { notes = notes.map((one) => (one.id === note.id ? note : one)); }, leave, joined: () => {} });
     return () => told.by();
   });
   let heard = '';

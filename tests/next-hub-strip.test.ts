@@ -44,3 +44,20 @@ test('with a PIN only, Backstage opens after they said who they are, and not bef
     it.locked = true; it.hear('activity'); expect(it.place).toBe('activity');
   }
 });
+
+test('in a party the top pill brings that beside the strip, and without a strip the hub opens', async () => {
+  const source = await Bun.file(new URL('../src/next/hub/hub.svelte.ts', import.meta.url)).text();
+  const part = (name: string) => source.match(new RegExp(`^  ${name} = .*$`, 'm'))![0].replace('(id: string)', '(id)');
+  const made = (rail: boolean) => new Function(`return new class { going = { inside: { id: 'one' } }; strips = ${rail}; open = false; who = false; place; at = []; #shut() { this.place = undefined; }\n${['press', 'flip', 'party'].map(part).join('\n')} }`)() as { press: () => void; party: (id: string) => void; open: boolean; place?: string; at: string[] };
+  const beside = made(true); beside.press();
+  expect(beside).toMatchObject({ open: false, place: 'party', at: ['one'] });
+  beside.press();
+  expect(beside.open).toBe(true);
+  // Over a film there is no strip, so nothing could stand beside it.
+  const film = made(false); film.press();
+  expect(film.open).toBe(true); expect(film.place).toBeUndefined();
+  film.press();
+  expect(film.open).toBe(false);
+  film.party('one');
+  expect(film).toMatchObject({ open: true, place: 'party', at: ['one'] });
+});

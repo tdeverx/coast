@@ -49,6 +49,15 @@ const said = () => history!.notes.map(({ title }) => title);
 const rows = (moments = history!.own) => moments.toSorted((a, b) => a.at - b.at).map(({ note }) => note.title);
 
 describe('while the sidebar is open', () => {
+  test('joining a party from anywhere answers its invite', async () => {
+    const told = await open([]), invite = () => told.invite?.title;
+    await came([entry('synced-invite', 'Join a party', { actor: someone('wren'), media: film('Night Ferry'), subjectId: 's1', ...at(-1) })]);
+    expect(invite()).toBe('wren saved you a seat');
+    told.joined('another');
+    expect(invite()).toBe('wren saved you a seat');
+    told.joined('s1'); flushSync();
+    expect([invite(), said()]).toEqual([undefined, ['You’re in']]);
+  });
   test('Caption says what you just did there, to the end, and news waits for the pill', async () => {
     let away = true;
     const told = await open([], { away: () => away });

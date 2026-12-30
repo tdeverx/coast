@@ -29,7 +29,8 @@
     "An installed Coast on an iPhone keeps Classic's header out from under the clock.",
     "Coast has two themes, Plain and Glass, each dark and light, and starts with Plain.",
     "One speed step that didn't make anything faster is out again.",
-    "What a home profile plays goes on after the page is loaded again."
+    "What a home profile plays goes on after the page is loaded again.",
+    "Joined from anywhere, a party's invite is answered; and over a film the pill opens the hub while in a party."
   ],
   "files": {
     "README.md": {
@@ -434,7 +435,7 @@
     },
     "tests/next-calm.test.ts": {
       "previous": "29fd8b020fda4596ff2d88c271e9835bdaad0563abef4a3445cc4de99380fb82",
-      "current": "349bdbec22cc058fc9a4ea97f3ed131bb13ee5a53264d9b1d54c1e36404bbb1f"
+      "current": "8b4770f838437fc00b707f47e91a20953675359bf22df02ac49655155db04350"
     },
     "tests/next-places.test.ts": {
       "previous": "1488fc68f69b92f04386ab0f4c98eac35a1dbc8622f4058c8277f0fdd09955b9",
