@@ -1,3 +1,4 @@
+import { homeScreenLimit } from '#lib/server/auth/home-limits.server.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import {categoryEnabled} from '#lib/experimental.js';
 import {getSql} from '#lib/server/db/index.js';
@@ -68,7 +69,7 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
    case when ts.revision=${revision?.revision??''} and ts.score is not null then coalesce((ts.breakdown->>'returnTieBreak')::double precision,0) else 0 end as return_tie_break
   from works w left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id left join provider_matches p on p.id=w.id left join user_taste_scores ts on ts.user_id=${userId} and ts.work_id=w.id
   where (w.category=${category} or ${category}='reading' and w.kind in ('book','comic')) and (w.kind<>'book' or ${config.experimentalBooks}) and (w.kind<>'comic' or ${config.experimentalComics}) and w.kind in ('movie','show','game','album','book','comic') and (${kind}::text is null or w.kind=${kind})
-  ${config.homeOwnerId ? sql`and coast_home_shows(${userId},(select coast_home_limits(${userId})),w.id)` : sql``}
+  ${config.homeOwnerId ? sql`and ${homeScreenLimit(userId, sql`w.id`)}` : sql``}
   and (${genre}::text is null or ${genre}::text=any(coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[])))
   and not exists(select 1 from tracking_state t where t.media_id=w.id and t.user_id=${userId} and (t.watched or t.dropped or t.watchlist or t.collected or t.favourite))
   and not exists(select 1 from reading_progress r where r.work_id=w.id and r.user_id=${userId})

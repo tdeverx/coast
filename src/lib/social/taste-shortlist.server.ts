@@ -1,3 +1,4 @@
+import { homeScreenLimit } from '#lib/server/auth/home-limits.server.js';
 import {getSql} from '#lib/server/db/index.js';
 import {assertJobLease} from '#lib/server/queue/execution.js';
 import type {FeatureConfig} from '#lib/server/features.js';
@@ -81,7 +82,7 @@ export async function warmTasteScores(userId:string,region:string,config:Feature
       where lower(word)=any(${sql.array(loved,'TEXT')}::text[]))` : sql``})
    and not w.id=any(${sql.array(evidence.map(work=>work.id),'UUID')}::uuid[])
    and not exists(select 1 from tracking_state t where t.user_id=${userId} and t.media_id=w.id and (t.watched or t.dropped or t.collected or t.watchlist or t.favourite))
-   ${config.homeOwnerId ? sql`and coast_home_shows(${userId}, (select coast_home_limits(${userId})), w.id)` : sql``}
+   ${config.homeOwnerId ? sql`and ${homeScreenLimit(userId, sql`w.id`)}` : sql``}
    order by medium,w.id`:[];
   const match = rowMatcher(userId, config, region, publication);
   const scores: WarmScore[] = [];

@@ -1,3 +1,4 @@
+import { homeScreenLimit } from '#lib/server/auth/home-limits.server.js';
 import {BoundedStore} from '#lib/social/taste-store.js';
 import type {CatalogueFacts, CastMember} from '#lib/providers/contracts.js';
 import type {TasteFeature} from '#lib/social/taste-profile.js';
@@ -142,7 +143,7 @@ export async function localPeople(userId:string, options:{text?:string; sample?:
     left join ratings r on r.user_id=${userId} and r.media_id=m.id
     where m.kind in ('movie','show') and not m.catalogue_excluded
     ${sample ? sql`and m.id=any(${sql.array(sample,'UUID')}::uuid[])` : sql``}
-    ${config.homeOwnerId ? sql`and coast_home_shows(${userId},(select coast_home_limits(${userId})),m.id)` : sql``}
+    ${config.homeOwnerId ? sql`and ${homeScreenLimit(userId, sql`m.id`)}` : sql``}
     order by here desc, m.id`);
   const counts = new Map<number,number>();
   const best = new Map<number,LocalPerson>();
@@ -194,7 +195,7 @@ export async function knownPeople(userId: string, filter: Filter) {
     select id, name, bool_or(role in ('Director','Creator')) as maker, bool_or(allowed) as visible,
       min(title) filter(where allowed) as title
     from (
-      select credits.*, ${config.homeOwnerId ? sql`coast_home_shows(${userId}, (select coast_home_limits(${userId})), work_id)` : sql`true`} as allowed
+      select credits.*, ${config.homeOwnerId ? homeScreenLimit(userId, sql`credits.work_id`) : sql`true`} as allowed
       from (${screenCredits(filter)}) credits
     ) listed group by id, name order by id, name`);
 }
