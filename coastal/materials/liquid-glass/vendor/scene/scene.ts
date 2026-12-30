@@ -55,6 +55,7 @@ import { createDisplayRate } from "./ios/rate";
 import { createRoomWatch, restingRoom, room } from "./ios/room";
 import type { RoomWatch } from "./ios/room";
 import { whenCalm } from "./calm";
+import { RESERVE_AFTER_MS, onlyHeld } from "./reserve";
 import { createPacer } from "./pacer";
 import { cardsHeld, tellStop } from "./cards";
 import { createReturns, glassPossible } from "./returns";
@@ -2026,6 +2027,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     return riding;
   };
   let roomTimer = 0;
+  /** Coast: glass that is only held ready is drawn once the page is still, see `reserve.ts`. */
+  let reserveTimer = 0, keepReady = false;
   /** Scratch for the cull test: the larger of each side's bleed now and as last placed. */
   const cullBleed: [number, number, number, number] = [0, 0, 0, 0];
   const draw = (now: number, dt: number): boolean => {
@@ -2058,6 +2061,15 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     dirty = false;
     // Before the engine has loaded, motion still runs; there is just nothing to draw with yet.
     if (error || destroyed || !client || !capture) return false;
+
+    window.clearTimeout(reserveTimer);
+    if (!keepReady && onlyHeld(surfaces.values())) {
+      // What moved until then is not known one by one any more.
+      measureAll = true;
+      reserveTimer = window.setTimeout(() => { keepReady = true; scene.requestFrame(); }, RESERVE_AFTER_MS);
+      return false;
+    }
+    keepReady = false;
 
     if (restacked.size) {
       if (!ranksDirty) ranksDirty = !ranking || !stillRanked(ranking, ranking.ranks.keys(), restacked);
@@ -3030,6 +3042,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       if (destroyed) return;
       destroyed = true;
       window.clearTimeout(roomTimer);
+      window.clearTimeout(reserveTimer);
       window.clearTimeout(restTimer);
       window.clearTimeout(shownTimer);
       root.removeAttribute("data-lg-back");

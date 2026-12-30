@@ -1,3 +1,4 @@
+import { blurring } from '../blurring';
 import { rootToken, scheme } from '../../tokens/root';
 import { drawnLight } from '../../tokens/materials';
 import type { Light, Plain } from '../materials';
@@ -92,12 +93,12 @@ export function partly(node: HTMLElement) {
       for (const body of bodies) body.style.setProperty('--plain-part', share.toFixed(4));
       for (const one of glass) one.style.opacity = share.toFixed(4);
       const look = share < 1 ? `${blurred === 'none' ? '' : `${blurred} `}opacity(${share.toFixed(4)})` : blurred;
-      for (const one of rest) { if (one.dataset.share !== undefined) one.style.transition = 'none'; one.style.filter = look; }
+      for (const one of rest) { if (one.dataset.share !== undefined) one.style.transition = 'none'; blurring(one, look); }
     },
     clear() {
       for (const body of bodies) body.style.removeProperty('--plain-part');
       for (const one of glass) one.style.removeProperty('opacity');
-      for (const one of rest) for (const name of ['filter', 'transition']) one.style.removeProperty(name);
+      for (const one of rest) for (const name of ['filter', 'will-change', 'transition']) one.style.removeProperty(name);
     },
   };
 }

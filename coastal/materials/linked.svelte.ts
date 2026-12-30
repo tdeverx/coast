@@ -5,6 +5,7 @@ import { useMaterialScene } from './liquid-glass/scene-context';
 import { moves } from '../tokens/hands';
 import { createSpring, cubicBezier, springSet, springTo, stepSpring } from './liquid-glass/vendor';
 import { scrolled } from './pointed';
+import { blurring } from './blurring';
 import { stretched } from './liquid-glass/vendor/motion/physics';
 import { rebound, type Way } from './liquid-glass/press-surface';
 import { handSpeed } from './hand';
@@ -201,10 +202,10 @@ const focus: Write = {
     const blur = outOfFocus(share);
     if (isPartly(parts)) return parts.at(within(share), blur);
     // Text and icons ease their own blur when they are pressed. Here it is told with every picture.
-    for (const part of parts as HTMLElement[]) { if (part.dataset.share !== undefined) part.style.transition = 'none'; part.style.filter = blur; }
+    for (const part of parts as HTMLElement[]) { if (part.dataset.share !== undefined) part.style.transition = 'none'; blurring(part, blur); }
     node.style.opacity = within(share).toFixed(4);
   },
-  rest(parts) { if (isPartly(parts)) parts.clear(); else for (const part of parts as HTMLElement[]) for (const name of ['filter', 'transition']) part.style.removeProperty(name); },
+  rest(parts) { if (isPartly(parts)) parts.clear(); else for (const part of parts as HTMLElement[]) for (const name of ['filter', 'will-change', 'transition']) part.style.removeProperty(name); },
 };
 /** The same for whoever has a clock of their own, like two pages that change places. */
 export const inFocus = focus;
