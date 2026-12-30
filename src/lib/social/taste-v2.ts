@@ -5,7 +5,8 @@ import {applyTasteV2Display, fitTasteV2Display, tasteV2DisplayFolds, tasteV2Disp
 import {asFit, fitOrderedRatings, fromStars, orderedValue, type OrderedModel, type OrderedObservation} from './taste-v2-ordinal';
 import type {TasteObservation} from './taste-training';
 import { statementRatingMinimum, type Statement } from './taste-said';
-import { fitStatements, statementEffect, type StatementFit } from './taste-feedback';
+import { favouritePattern, type TastePatterns } from './taste-patterns';
+import { patternTraits, fitPreferences, fitStatements, statementEffect, type StatementFit } from './taste-feedback';
 
 export const tasteV2Version = 1 as const;
 export type TasteV2Medium = 'movie' | 'show';
@@ -77,6 +78,7 @@ export type TasteV2Profile<M extends TasteMedium = TasteV2Medium> = {
   personalDimensions?:Family[]; retainedViewing?:TasteReference; signed?:TasteReference; display?:TasteV2Display;
   ordinal?:OrderedModel; contrast?:OrderedModel;
   statements?: StatementFit;
+  patterns?: TastePatterns;
   /** Stands in for `affinities` on a server that keeps many profiles at hand. Never published. */
   traits?:TasteV2Traits;
 };
@@ -298,8 +300,13 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
     const base:TasteV2Options={...options,stage:'balanced',excludeRoot:undefined};
     const model=trainTasteV2(medium,rows,base);
     const rated=rows.filter(r=>r.work.rating!==null && (r.work.ratingReliability??1)>=1);
-    const eligible = options.statements?.length ? rated.filter(row => row.statementEligible !== false) : [];
-    const learn = eligible.length >= statementRatingMinimum;
+    const eligible = rated.filter(row => row.statementEligible !== false);
+    const established = eligible.length >= statementRatingMinimum;
+    const learn = !!options.statements?.length && established;
+    // Use the same evidence requirement for a learned interaction as for a
+    // statement. A short history can supply a missing match, never a floor
+    // overriding a score the sparse model already has.
+    if (established) model.patterns = fitPreferences(medium, eligible);
     const heldOut = new Map<string, number | null>();
     if(rated.length>=50 && rated.filter(r=>r.work.rating===5).length>=8 && rated.filter(r=>r.work.rating!<=3).length>=8) {
       const folds=tasteV2DisplayFolds(rows);
@@ -318,7 +325,7 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
     // Keep the scale anchored to real ratings. A declaration must not move the
     // calibration of unrelated titles or turn a positive coefficient negative.
     if (learn) model.statements = fitStatements(medium, options.statements!, eligible, ({work, features}) =>
-      heldOut.has(work.id) ? heldOut.get(work.id)! : scoreTasteV2(model, features, {details:false}).score);
+      heldOut.has(work.id) ? heldOut.get(work.id)! : scoreTasteV2(model, features, {details:false}).score, model.patterns);
     model.stage=stage;
     return model;
   }
@@ -438,8 +445,31 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
       {score:null,confidence:0,signals:[],reason:profile.works?'Insufficient shared evidence':'No personal evidence'};
     if(profile.stage==='personal' || profile.stage==='contrast') return fit;
     const raw = supported ? balance(profile,features,fit,details) : fit;
+    const context = profile.patterns && patternTraits(profile.medium, features);
+    if (context) {
+      const favourite = favouritePattern(profile.patterns, context);
+      if (favourite && favourite.score > (raw.score ?? 50)) {
+        const {topic, other, families, score} = favourite;
+        const confidence = Math.round(100 * families / (families + 3));
+        if (raw.score === null) {
+          raw.reason = 'Signed personal preferences';
+          if (details) raw.base = 50;
+        }
+        if (details) {
+          const label = (key:string) => key.startsWith('cast:')
+            ? features.cast?.find(actor => key === 'cast:' + actor.id)?.name ?? key
+            : key.slice(key.indexOf(':') + 1);
+          raw.signals.unshift({dimension:'combination', id:pairKey(topic, other), name:label(topic) + ' + ' + label(other),
+            affinity:score, works:families, independent:families, rated:families, confidence,
+            watched:0, completed:0, returns:0, favourites:0, drops:0, supporting:[], contradicting:[],
+            contribution:score - (raw.score ?? 50)});
+        }
+        raw.confidence = confidence;
+        raw.score = score;
+      }
+    }
     const effect = !options.baseline && profile.statements ?
-      statementEffect(profile.statements, profile.medium, features, raw.score) : undefined;
+      statementEffect(profile.statements, profile.medium, features, raw.score, context) : undefined;
     if (effect !== undefined) {
       raw.baseline = raw.score === null ? null : Math.round(applyTasteV2Display(profile.display, raw.score));
       const from = raw.score ?? 50;

@@ -1,12 +1,14 @@
 import type { TasteFeature, TasteMedium } from './taste-profile';
 import { narrower, traitsOf, type Statement, type Trait } from './taste-said';
+import { fitPatterns, type TastePatterns } from './taste-patterns';
+import { topicsFor } from './taste-topics';
 import { ratingUtility } from './taste-selected-audience';
 import type { TasteV2Features, TasteV2Observation } from './taste-v2';
 
 const names = (items?: TasteFeature[]) => items?.map(item => item.name) ?? [];
 
 /** Resolve aliases identically in fitting and prediction, even when provider ids differ. */
-function keys(medium: TasteMedium, features: TasteV2Features) {
+export function feedbackTraits(medium: TasteMedium, features: TasteV2Features) {
   const screen = medium === 'movie' || medium === 'show';
   const studios = screen ? [...names(features.studios), ...names(features.networks)]
     : medium === 'game' ? names(features.developers) : [];
@@ -19,8 +21,24 @@ function keys(medium: TasteMedium, features: TasteV2Features) {
 
 type Sample = {family:string; base:number; target:number; traits:Trait[]};
 type Estimate = {coefficient:number; standalone:number};
-type Term = Estimate & {interactions:Partial<Record<Trait, Estimate>>};
+type Term = Estimate & {exceptions:string[]};
 export type StatementFit = Partial<Record<Trait,Term>>;
+
+const familyOf = (row: TasteV2Observation) => row.family ?? row.features.franchises?.[0]?.id ?? row.work.id;
+
+export function patternTraits(medium: TasteMedium, features: TasteV2Features) {
+  const terms = new Set<string>(feedbackTraits(medium, features));
+  for (const label of [...names(features.tags), ...names(features.themes)]) {
+    const word = label.trim().toLowerCase();
+    if (word && !topicsFor(word).length && !terms.has('genre:' + word)) terms.add('tag:' + word);
+  }
+  for (const actor of features.cast ?? []) if (actor.id.startsWith('tmdb:')) terms.add('cast:' + actor.id);
+  return [...terms];
+}
+
+export function fitPreferences(medium: TasteMedium, rated: readonly TasteV2Observation[]) {
+  return fitPatterns(rated.map(row => ({id:familyOf(row), stars:row.work.rating!, traits:patternTraits(medium, row.features)})));
+}
 
 /** Fit a residual as a share of the whole scale. The declaration contributes
  * one observation (two when confirmed). At prediction time the coefficient
@@ -43,15 +61,15 @@ function fit(rows: readonly Sample[], positive: boolean, prior: number, weight =
 }
 
 export function fitStatements(medium: TasteMedium, statements: readonly Statement[],
-  rows: readonly TasteV2Observation[], predict: (row: TasteV2Observation) => number | null): StatementFit {
+  rows: readonly TasteV2Observation[], predict: (row: TasteV2Observation) => number | null, patterns?: TastePatterns): StatementFit {
   const samples = new Map(statements.map(({trait}) => [trait, [] as Sample[]]));
   for (const row of rows) {
     const {work, features} = row;
-    const traits = keys(medium, features);
+    const traits = feedbackTraits(medium, features);
     const matching = traits.filter(trait => samples.has(trait));
     if (!matching.length) continue;
     const base = predict(row) ?? 50;
-    const family = row.family ?? features.franchises?.[0]?.id ?? work.id;
+    const family = familyOf(row);
     const target = ratingUtility(work.rating!);
     for (const trait of matching) samples.get(trait)!.push({family, base, target, traits});
   }
@@ -60,11 +78,11 @@ export function fitStatements(medium: TasteMedium, statements: readonly Statemen
     const rows = samples.get(trait)!;
     const groups = new Map<Trait, Sample[]>();
     for (const row of rows) for (const child of row.traits) {
-      if (!narrower(child, trait)) continue;
+      if (!narrower(child, trait) && !patterns?.[trait]?.[child]) continue;
       if (!groups.has(child)) groups.set(child, []);
       groups.get(child)!.push(row);
     }
-    const interactions: Term['interactions'] = {};
+    const exceptions = new Set<string>(how < 0 ? Object.keys(patterns?.[trait] ?? {}) : []);
     // Repeatedly watching a single maker does not identify the wider preference.
     // Otherwise all the ratings inform the main effect, even inside a subgroup.
     let broad = new Set(rows.map(row => row.family)).size >= 2;
@@ -73,25 +91,24 @@ export function fitStatements(medium: TasteMedium, statements: readonly Statemen
       const direction = group.reduce((sum, row) => sum + row.target - 50, 0);
       if (direction * how >= 0) continue;
       if (group.length === rows.length) broad = false;
-      // Contrary evidence can cancel a like. Only the group's own ratings
-      // can supply a positive estimate inside a disliked category.
-      interactions[child] = how > 0 ? {coefficient:0, standalone:0} : fit(group, true, 0);
+      // A narrower exception can cancel a statement, never reverse it.
+      exceptions.add(child);
     }
     const prior = how * (ratingUtility(4) - ratingUtility(3)) / 100;
-    model[trait] = {...fit(broad ? rows : [], how > 0, prior, sure ? 2 : 1), interactions};
+    model[trait] = {...fit(broad ? rows : [], how > 0, prior, sure ? 2 : 1), exceptions:[...exceptions]};
   }
   return model;
 }
 
-export function statementEffect(model: StatementFit, medium: TasteMedium, features: TasteV2Features, score: number | null) {
-  const traits = keys(medium, features);
+export function statementEffect(model: StatementFit, medium: TasteMedium, features: TasteV2Features, score: number | null,
+  context?: readonly string[]) {
+  const traits = feedbackTraits(medium, features);
   const estimate = score === null ? 'standalone' : 'coefficient';
   const matches: {trait:Trait; effect:number}[] = [];
   for (const trait of traits) {
     const term = model[trait];
     if (!term) continue;
-    const cells = traits.flatMap(key => term.interactions[key] ?? []);
-    const effect = cells.length ? cells.reduce((sum, value) => sum + value[estimate], 0) / cells.length : term[estimate];
+    const effect = term.exceptions.some(key => (context ?? traits).includes(key)) ? 0 : term[estimate];
     matches.push({trait, effect});
   }
   if (!matches.length) return;

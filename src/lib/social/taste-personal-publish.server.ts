@@ -47,7 +47,7 @@ async function prepareMedium(medium:TasteMedium,history:PersonalTasteObservation
   catalogue:TasteV2Catalogue,asOf:number, statements: readonly Statement[]):Promise<Publication>{
   const aliases=buildFamilyAliases(history.map(({work,features})=>({id:work.id,
     keys:familyKeys(work.id,metadata.get(work.id)?.collections??[],features)})));
-  if (statements.length) for (const row of history) row.family = aliases[row.work.id];
+  for (const row of history) row.family = aliases[row.work.id];
   const members=history.map(({work})=>({id:work.id,medium,fold:familyFold(aliases[work.id]??work.id)}));
   const foldById=new Map(members.map(m=>[m.id,m.fold]));
   const folds=[...new Set(members.map(m=>m.fold))].sort();
@@ -139,7 +139,7 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
   await visitTasteObservations(userId,[...new Set(media.map(m=>m.category))],config.metadataSource,region,
     ({work,features,credits})=>{history.get(work.medium)?.push({work,features,credits});},true,true);
   const statements = await savedStatements(userId);
-  if (config.homeOwnerId && statements.length) {
+  if (config.homeOwnerId) {
     // The existing numeric profile retains earlier history. Only ratings still
     // in sight can teach a new statement or identify one of its exceptions.
     const rated = [...history.values()].flat().filter(row => row.work.rating !== null);

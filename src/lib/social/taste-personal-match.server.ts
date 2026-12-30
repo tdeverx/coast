@@ -58,10 +58,10 @@ function keep({model,evidence,stamp,fold,medium}:StoredRow,whole:boolean,localNa
   const {affinities}=model!,compact=whole?undefined:compactTraits(affinities,localNames ?? namesFor(medium));
   // Measured per entry. The names are counted in as well, because they are only given back with the last model.
   const signed=Object.values(model!.signed?.dimensions??{}).reduce((sum,entries)=>sum+Object.keys(entries).length,0);
-  const statementBytes = model!.statements ? 2 * JSON.stringify(model!.statements).length : 0;
+  const statementBytes = 2 * JSON.stringify([model!.statements, model!.patterns]).length;
   const bytes=statementBytes+(compact?.bytes??0)+signed*BYTES.signed+Object.keys(model!.ordinal?.coefficients??{}).length*BYTES.fitted
     +evidence!.donors.length*BYTES.donor+(fold===-1?affinities.length*BYTES.name:0);
-  return {stamp,known:affinities.length>0 || !!model!.statements,bytes,
+  return {stamp,known:affinities.length>0 || !!model!.statements || !!model!.patterns,bytes,
     model:compact?{...model!,affinities:[],traits:compact}:model!,families:evidence!.families,
     // Shares the full peer index across folds. Per-fold entries hold only independent predictions.
     reference:fold===-1?buildSelectedReference(evidence!.donors.map(readDonor)):null,

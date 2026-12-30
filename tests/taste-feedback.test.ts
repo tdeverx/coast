@@ -12,15 +12,52 @@ function movie(id: string, rating: number | null, features: PersonalTasteFeature
 const history = Array.from({length:16}, (_, i) => movie('m'+i, i%3 === 0 ? 3.5 : 5, drama));
 const favourites = [5, 4.5, 5].map((stars,i) => movie('a'+i, stars, anime('Paper Moon')));
 
+test('unprompted combinations can distinguish an exception from both of its parts', () => {
+  for (const [genre, theme] of [['Romance', 'Queer'], ['Mystery', 'Tidal clock']]) {
+    const pair = (inside: boolean, modifier: boolean) => ({
+      genres:named(inside ? genre : 'Comedies'), tags:named(modifier ? theme : 'Other'),
+    });
+    const training = Array.from({length:40}, (_,i) =>
+      movie('pair-' + i, i < 5 ? 5 : i < 25 ? 1.5 : 4, pair(i < 15, i < 5 || i >= 15 && i < 25)));
+    const profile = trainPersonalTaste('movie', training);
+    const hit = scorePersonalTaste(profile, pair(true, true));
+    expect(hit.score!).toBeGreaterThanOrEqual(80);
+    expect(scorePersonalTaste(profile, pair(true, false)).score!).toBeLessThan(50);
+    expect(scorePersonalTaste(profile, pair(false, true)).score!).toBeLessThan(50);
+    // Five entries from the same series are one observation for this purpose.
+    for (const row of training.slice(0, 5)) row.family = 'same-story';
+    const repeated = trainPersonalTaste('movie', training);
+    expect(scorePersonalTaste(repeated, pair(true, true)).score!).toBeLessThan(hit.score!);
+  }
+});
+
 test('a trained preference distinguishes a favourite studio from other anime without a statement overlay', () => {
   const model = trainPersonalTaste('movie', [...history, ...favourites], {statements:[hate]});
   const saved = JSON.parse(JSON.stringify(model));
   expect(scorePersonalTaste(saved, anime('Paper Moon')).score!).toBeGreaterThanOrEqual(80);
+  const independent = trainPersonalTaste('movie', [...history, ...favourites]);
+  expect(scorePersonalTaste(saved, anime('Paper Moon')).score!).toBeLessThanOrEqual(
+    scorePersonalTaste(independent, anime('Paper Moon')).score!);
   expect(scorePersonalTaste(saved, anime('Other')).score!).toBeLessThan(50);
   expect(scorePersonalTaste(saved, {themes:named('Shounen')}).score!).toBeLessThan(50);
   expect(scorePersonalTaste(saved, {studios:named('Unseen')}).score).toBeNull();
   const alone = trainPersonalTaste('movie', [...history, ...favourites.slice(0,2)], {statements:[hate], excludeRoot:'a0'});
   expect(scorePersonalTaste(alone, anime('Paper Moon')).score!).toBeLessThan(50);
+});
+
+test('a trained hate or dislike cannot increase any score, even inside a favourite studio', () => {
+  const rows = [...history, ...favourites];
+  const studio: Statement = {trait:'studio:paper moon', name:'Paper Moon', how:1, sure:false};
+  for (const statements of [[], [studio]]) {
+    const prior = trainPersonalTaste('movie', rows, {statements});
+    for (const how of [-1, -2] as const) {
+      const model = trainPersonalTaste('movie', rows, {statements:[...statements, {...hate, how}]});
+      for (const features of [anime('Paper Moon'), anime('Elsewhere'), {themes:named('Shounen')}]) {
+        const before = scorePersonalTaste(prior, features).score ?? 50;
+        expect(scorePersonalTaste(model, features).score!).toBeLessThanOrEqual(before);
+      }
+    }
+  }
 });
 
 test('statements train per medium at twelve real ratings, including previously unseen traits', () => {
