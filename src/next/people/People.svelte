@@ -9,6 +9,7 @@
   import { changesLine, nameOf, people as many, type Someone } from './access';
   import Admins from './Admins.svelte';
   import Changes from './Changes.svelte';
+  import Given from './Given.svelte';
   import Everyone from './Everyone.svelte';
   import Group from './Group.svelte';
   import Overview from './Overview.svelte';
@@ -68,6 +69,7 @@
   {:else if kind === 'person' || kind === 'group'}<Trouble stage="gone" what={kind}><Button material="clear" icon="friends" label="Everyone" onclick={() => onmade(['everyone'])} /></Trouble>
   {:else if kind === 'everyone'}<Everyone {people} busy={looking} onmove={look} {onpath} />
   {:else if kind === 'admins'}<Admins {people} {onpath} />
+  {:else if kind === 'server'}<Given {people} />
   {:else if kind === 'changes'}<Changes {people} />
   {:else}<Overview {people} {children} {onpath} />{/if}
 </Until>

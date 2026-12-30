@@ -17,6 +17,7 @@ import { getDb, getSql } from '../db';
 import { outboxActions, providerConnections, providerInstances, users } from '../db/schema';
 import { requireAdmin, type SessionUser } from '../auth';
 import { AppError } from '../security/errors';
+import { heldSql, paced } from '../automations/pace.server';
 import { ProviderHttpError } from '../security/provider-fetch';
 import { notify, notifyAdministrators, resolveNotification, resurfaceNotification } from '../notifications';
 import { displayLabel } from '#lib/ui/labels.js';
@@ -121,13 +122,13 @@ function pendingEligibleSql(action:string,connection:string,instance:string,cach
 
 /** The worker and actual-data verification use the same complete candidate
  * selection. Read-only probes omit only row locks and the outer claim update. */
-export function queueSelectionSql(urgentOnly=false,lock=false) {
+export function queueSelectionSql(urgentOnly=false,lock=false,held?:string) {
   return `${queueOrderCteSql(independentQueueKinds,automaticQueueKinds)}
     select candidate.id from outbox_actions candidate
     left join provider_connections connection on connection.id=candidate.connection_id
     left join provider_instances instance on instance.id=connection.instance_id or
       (candidate.kind in ('tmdb.refresh','tmdb.recommendations','igdb.recommendations','igdb.steam-metadata','igdb.game-credits','trakt.air-schedule') and candidate.kind like instance.provider||'.%' and instance.id::text=candidate.payload->>'instanceId')
-    where candidate.state='pending' and (${!urgentOnly} or ${jobPrioritySql('candidate','connection')}<3)
+    where candidate.state='pending' and (${!urgentOnly} or ${jobPrioritySql('candidate','connection')}<3)${held?` and not ${held}`:''}
       and ${pendingEligibleSql('candidate','connection','instance')}
     order by ${agedPrioritySql('candidate','connection')},
       -- A yielded tracking import should finish history and resume positions
@@ -444,6 +445,8 @@ export async function claimNextAction(urgentOnly=false): Promise<OutboxAction | 
   // transaction only when even its maintenance statements have nothing to do.
   // Never cache a negative probe or use a positive one to claim an action.
   if(!await queueMayNeedWork(database))return null;
+  // Tasks that are to go slowly rest between two pieces.
+  const held=await heldSql('candidate',database);
   return database.begin(async (sql) => {
     await sql`SELECT pg_advisory_xact_lock(hashtextextended('queue-claim', 0))`;
     await sql`UPDATE outbox_actions SET state = 'pending', locked_at = NULL, next_attempt_at = NOW(), updated_at = NOW(), payload = payload - '_startedAt'
@@ -460,7 +463,7 @@ export async function claimNextAction(urgentOnly=false): Promise<OutboxAction | 
     // fragments are interpolated and the complete transaction query is awaited.
     const [row] = await sql.unsafe(`UPDATE outbox_actions SET state = 'running', attempts = attempts + 1,
         locked_at = NOW(), updated_at = NOW(),
-        payload = payload || jsonb_build_object('_startedAt', coalesce(payload->'_startedAt', to_jsonb(now()))) WHERE id = (${queueSelectionSql(urgentOnly,true)})
+        payload = payload || jsonb_build_object('_startedAt', coalesce(payload->'_startedAt', to_jsonb(now()))) WHERE id = (${queueSelectionSql(urgentOnly,true,held)})
         RETURNING *, (${initialImportSql('outbox_actions')}) AS initial_import,
           coalesce((SELECT instance_id FROM provider_connections WHERE id = connection_id),
             (SELECT id FROM provider_instances WHERE kind in ('tmdb.refresh','tmdb.recommendations','igdb.recommendations','igdb.steam-metadata','igdb.game-credits','trakt.air-schedule')
@@ -491,7 +494,7 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
   const reserved = await runtimeEvidence.track('reserve', () => getSql().reserve());
   const releaseEvidence = runtimeEvidence.begin('reservation');
   const lockKeys = [...(action.instanceId && serviceTraversalKinds.includes(action.kind) && !action.kind.endsWith('.live') && !['jellyfin.streams','jellyfin.updates'].includes(action.kind) ? [`queue-traversal:${action.instanceId}`] : []), independentQueueKinds.includes(action.kind)?`queue-action:${action.id}`:`queue-lane:${action.userId}:${action.connectionId ?? 'local'}${action.kind.endsWith('.live') ? ':live' : ''}`];
-  const held: string[] = [];
+  const held: string[] = [], rest = await paced(action).catch(() => undefined);
   try {
     for (const key of lockKeys) {
       const [lock] =
@@ -689,7 +692,7 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
       for (const key of held.reverse())
         await reserved`SELECT pg_advisory_unlock(hashtextextended(${key}, 0))`;
     } finally {
-      try { reserved.release(); } finally { releaseEvidence(); }
+      try { reserved.release(); } finally { releaseEvidence(); rest?.(); }
     }
   }
 }

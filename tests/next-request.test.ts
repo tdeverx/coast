@@ -64,6 +64,8 @@ test('what is switched off is not offered, and the rest follows the classic menu
   expect(canOf(home)).toMatchObject({ all: false, keep: true, rate: false, lists: true, trailers: true, suggest: false, report: false });
   expect([canOf({ ...home, capabilities: { personalisation: true } }).suggest, canOf({ ...home, capabilities: { personalisation: true }, homeParts: { ...home.homeParts, taste: false } }).suggest]).toEqual([true, false]);
   expect(Object.values(canOf(home, true)).some(Boolean)).toBe(false);
+  const signed = { user: { role: 'user' }, capabilities: { requests: true } };
+  expect([canOf(signed).request, canOf({ ...signed, asks: true }).request, canOf({ ...signed, asks: false }).request]).toEqual([true, true, false]);
 });
 
 test('what was done is said about the title, unless it has a line of its own', () => {

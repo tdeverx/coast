@@ -7,6 +7,7 @@ import type { LayoutServerLoad } from './$types';
 import { notificationToasts, notificationUnread } from '#lib/server/notifications/inbox.js';
 import {incomingFriendRequests} from '#lib/social/service.server.js';
 import { contentRevision } from '#lib/server/content-revision.server.js';
+import { asksAnywhere } from '#lib/providers/seerr/connection.server.js';
 import { activeShareExpiry } from '#lib/sharing/links.server.js';
 export const load = (async ({ locals, depends,params,url }) => {
   depends('coast:session', 'coast:notifications', 'coast:social', 'coast:tracking', 'coast:planning', 'coast:sharing', 'coast:home-profiles');
@@ -28,6 +29,8 @@ export const load = (async ({ locals, depends,params,url }) => {
   const membershipToasts=user?.access?.libraryOnly ? await notificationToasts(user) : [];
   const userId=user?.id;
   const home = locals.home;
+  // Whoever has no server to ask is not offered to. Only new Coast looks at it.
+  const asks=userId&&config.features.newInterface&&config.features.requests ? asksAnywhere(userId) : undefined;
   const publication=userId&&config.experimentalCardTasteScores&&config.features.personalisation&&(!config.libraryOnly||config.homeParts?.taste)
     ? import('#lib/social/taste-cache.server.js').then(({cardTastePublication})=>cardTastePublication(userId)) : null;
   const [notifications,unreadNotifications,friendRequestCount,revision,activeShareUntil,tastePublication] = user && !user.access?.libraryOnly
@@ -38,6 +41,7 @@ export const load = (async ({ locals, depends,params,url }) => {
     analyticsPeriod,
     action:resolveAction(url.searchParams,user?.settings.action,config),
     capabilities:config.features,
+    asks:await asks,
     /** What the home of a managed profile gives it. Nobody else has these. */
     homeParts:config.homeParts,
     settingsPolicy,

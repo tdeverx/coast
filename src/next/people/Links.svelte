@@ -10,5 +10,5 @@
 
 <Dialog bind:open={() => !!links.length && !away, (open) => { away = !open; }} title={many ? `${links.length} links` : 'The link'} message={many ? 'You only see them now.' : 'You only see it now.'} onclose={gone}>
   <Cells material="fill">{#each links as link, i (link)}<Cell icon="link" label={many ? `Link ${i + 1}` : 'Link'}><Field readonly value={link} /></Cell>{/each}</Cells>
-  {#snippet actions()}{#if many}<Button icon="copy" label="Copy all" whenOn={{ icon: 'check', label: 'Copied' }} pressed={copied} onclick={copy} />{/if}<Button tinted label="Done" onclick={() => (away = true)} />{/snippet}
+  {#snippet actions()}<Button label="Done" onclick={() => (away = true)} /><Button tinted icon="copy" label={many ? 'Copy all' : 'Copy link'} whenOn={{ icon: 'check', label: 'Copied' }} pressed={copied} onclick={copy} />{/snippet}
 </Dialog>

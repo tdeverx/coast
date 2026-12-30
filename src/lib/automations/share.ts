@@ -1,4 +1,6 @@
 // How bandwidth is shared: everyone gets the least first, and what is left goes round until nobody can use more.
+import { blockOf } from './blocks';
+import type { Step } from './steps';
 export type Watching = { id: string; /** What the file itself needs, in Mbps. */ wants: number; standing?: string };
 export type Sharing = { cap: number; most: number; least: number; split: string; full: string };
 const weights: Record<string, number> = { good: 1, reduced: 0.5, low: 0.25 };
@@ -24,4 +26,28 @@ export function share(watching: Watching[], { cap, most, least, split, full }: S
     }
   }
   return gets;
+}
+
+/** The checks that only look, so that what comes after one can be said right away. */
+export const looks: ReadonlySet<string> = new Set(['hours', 'streams', 'title', 'standing']);
+/** The steps that share the bandwidth: right after someone starts or stops, or after nothing but checks that only look. */
+export function sharers(steps: Step[]): Step[] {
+  const after = (list: Step[]): Step[] => {
+    for (const step of list) {
+      if (step.block === 'share') return [step];
+      if (looks.has(step.block)) return (step.ways ?? []).flatMap((way) => after(way.steps));
+      if (blockOf(step.block).as !== 'Then') return [];
+    }
+    return [];
+  };
+  return steps[0]?.block === 'audience' ? after(steps.slice(1)) : [];
+}
+
+/** What a stream can play at (`wants`), its part (`gets`) and the most it plays at now (`has`), all in bits a second. */
+export type Stream = { wants: number | null; gets: number | null; has: number | null };
+/** Whether it is worth changing a stream for its part: less soon, more only when it shows. */
+export function fits({ wants, gets, has }: Stream): boolean {
+  if (!wants) return true;
+  const now = Math.min(wants, has ?? wants), then = Math.min(wants, gets ?? wants);
+  return then >= now * 0.95 && then < now * 1.25;
 }

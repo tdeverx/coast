@@ -1,4 +1,4 @@
-import { defaultAdminFeatures, type AdminFeatures } from './auth/rights';
+import { defaultAdminFeatures, serverRights, type AdminFeatures, type ServerFeature, type ServerFeatures } from './auth/rights';
 
 /** Finite product choices. Permissions, privacy, provider readiness and schedules remain separate. */
 export const featureDefinitions = [
@@ -53,6 +53,8 @@ export type FeatureConfiguration = {
   experimentalParties: boolean; experimentalPlanning: boolean;
   experimentalRichToasts?: boolean; experimentalCardTasteScores?: boolean;
   allowPlaybackSharing: boolean; enableRequests: boolean;
+  /** Everyone may have profiles in their home. Each still turns them on. */
+  homeProfiles?: boolean;
 };
 const experimentFields = {
   music: 'experimentalMusic', game: 'experimentalGaming', book: 'experimentalBooks', comic: 'experimentalComics',
@@ -78,12 +80,28 @@ export function featurePreferenceEnabled(key: Feature, choices?: FeatureChoices)
 
 export function featureGranted(config: FeatureConfiguration, key: Feature, permissions?: FeaturePermissions, legacySharing = true) {
   if (permissions?.[key] !== undefined) return permissions[key];
+  if (key === 'homeProfiles') return config.homeProfiles === true;
   if (optInExperiments.has(key)) return false;
   const experiment = experimentFields[key as keyof typeof experimentFields];
   if (experiment) return config[experiment] === true;
   if (key === 'sharing') return config.allowPlaybackSharing && legacySharing;
   if (key === 'requests') return config.enableRequests;
   return featurePolicyEnabled(config.features, key as AdministratorFeature);
+}
+
+/** What the server gives whoever has no other answer of their own or from their group. */
+export const everyoneGets = (config: FeatureConfiguration) => Object.fromEntries(serverRights.map(({ id }) => [id, featureGranted(config, id)])) as ServerFeatures;
+/** The settings that make it so. */
+export function everyoneSettings(changes: Partial<ServerFeatures>) {
+  const patch: Partial<Record<typeof experimentFields[keyof typeof experimentFields] | 'allowPlaybackSharing' | 'enableRequests' | 'homeProfiles', boolean>> & { features?: FeaturePolicy } = {};
+  for (const [key, on] of Object.entries(changes) as [ServerFeature, boolean][]) {
+    if (key === 'screen') patch.features = { screen: on };
+    else if (key === 'sharing') patch.allowPlaybackSharing = on;
+    else if (key === 'requests') patch.enableRequests = on;
+    else if (key === 'homeProfiles') patch.homeProfiles = on;
+    else patch[experimentFields[key]] = on;
+  }
+  return patch;
 }
 
 export type FeatureDecision = { enabled: boolean; reason: 'administrator' | 'experiment' | 'personal' | 'social' | 'playback' | 'personalisation' | null };

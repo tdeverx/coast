@@ -213,7 +213,7 @@
     "src/next/card/menu/CatalogueAsk.svelte": 1,
     "src/next/card/menu/CatalogueMenu.svelte": 2,
     "src/next/card/menu/ListCells.svelte": 2,
-    "src/next/card/menu/Opens.svelte": 23,
+    "src/next/card/menu/Opens.svelte": 24,
     "src/next/card/menu/Reactions.svelte": 3,
     "src/next/card/menu/SeenBy.svelte": 2,
     "src/next/card/menu/TitleAsk.svelte": 1,
@@ -262,6 +262,7 @@
     "src/next/makers/PersonSide.svelte": 1,
     "src/next/makers/Rest.svelte": 1,
     "src/next/NotYet.svelte": 6,
+    "src/next/Offline.svelte": 1,
     "src/next/page/About.svelte": 1,
     "src/next/page/Row.svelte": 2,
     "src/next/page/Sheet.svelte": 17,
@@ -272,6 +273,7 @@
     "src/next/people/Allowance.svelte": 1,
     "src/next/people/Changes.svelte": 1,
     "src/next/people/Everyone.svelte": 1,
+    "src/next/people/Given.svelte": 1,
     "src/next/people/Group.svelte": 1,
     "src/next/people/Hours.svelte": 2,
     "src/next/people/Household.svelte": 1,
@@ -284,7 +286,7 @@
     "src/next/people/Password.svelte": 1,
     "src/next/people/People.svelte": 1,
     "src/next/people/Person.svelte": 1,
-    "src/next/people/RightLine.svelte": 4,
+    "src/next/people/RightLine.svelte": 5,
     "src/next/people/Speed.svelte": 1,
     "src/next/planning/Finds.svelte": 1,
     "src/next/planning/Foot.svelte": 1,
@@ -358,6 +360,7 @@
     "src/next/settings/yours/Devices.svelte": 1,
     "src/next/settings/yours/Elsewhere.svelte": 1,
     "src/next/settings/yours/Home.svelte": 1,
+    "src/next/settings/yours/Install.svelte": 1,
     "src/next/settings/yours/Invitation.svelte": 1,
     "src/next/settings/yours/Invited.svelte": 1,
     "src/next/settings/yours/Links.svelte": 1,
@@ -409,6 +412,7 @@
     "src/next/world/Titled.svelte": 4,
     "src/next/world/WorldPage.svelte": 1,
     "src/next/Zone.svelte": 2,
+    "src/routes/(away)/offline/+page.svelte": 1,
     "src/routes/(classic)/[...missing=page]/+page.svelte": 1,
     "src/routes/(classic)/+error.svelte": 1,
     "src/routes/(classic)/+layout.svelte": 1,
@@ -862,7 +866,7 @@
     "--white": 58
   },
   "materials": {
-    "clear": 49,
+    "clear": 54,
     "glassDark": 4
   },
   "charts": {

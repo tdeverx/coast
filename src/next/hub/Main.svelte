@@ -75,7 +75,7 @@
   /** Two pages people come back to. */
   const ways = $derived([
     ...(tastes ? [{ name: 'Taste', line: liked.length ? `${liked.length} you like` : 'What you like', art: loved && shownOf(loved).wide || undefined, onclick: () => hub.way('library', 'taste') }] : []),
-    ...(may.requests ? [{ name: 'Requests', line: wished.length ? many(wished.length, 'title') : 'Nothing asked for', art: wished[0] && shownOf(wished[0].item).wide || undefined, onclick: () => hub.ask('list') }] : []),
+    ...(may.requests && (page.data.asks !== false || wished.length) ? [{ name: 'Requests', line: wished.length ? many(wished.length, 'title') : 'Nothing asked for', art: wished[0] && shownOf(wished[0].item).wide || undefined, onclick: () => hub.ask('list') }] : []),
   ]);
 </script>
 

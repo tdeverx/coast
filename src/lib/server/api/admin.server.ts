@@ -37,7 +37,7 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
       else if (path.length === 4 && more === 'reset' && method === 'POST') result = await store.resetAutomation(user, id);
       else if (path.length === 4 && more === 'run' && method === 'POST') result = await view.runNow(user, id);
       else throw new AppError(404, 'Action not found.');
- } else if (path[0] === 'admin' && ['people', 'groups', 'areas', 'owner', 'asks'].includes(path[1])) {
+ } else if (path[0] === 'admin' && ['people', 'groups', 'areas', 'everyone', 'owner', 'asks'].includes(path[1])) {
       requireAdmin(user);
       const people = await import('#lib/server/auth/people.server.js'), [, at, id, more, last] = path;
       if (at === 'people' && path.length === 2 && method === 'GET') result = await people.people(user);
@@ -48,6 +48,7 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
       else if (at === 'groups' && path.length === 2 && method === 'POST') result = await people.saveGroup(user, body);
       else if (at === 'groups' && path.length === 3 && method === 'DELETE') result = await people.deleteGroup(user, id);
       else if (at === 'areas' && path.length === 2 && method === 'POST') result = await people.saveAdminAreas(user, body);
+      else if (at === 'everyone' && path.length === 2 && method === 'POST') result = await people.saveEveryone(user, body);
       else if (at === 'owner' && path.length === 2 && method === 'POST') result = await people.handOver(user, body, context.locals.home?.sessionId);
       else if (at === 'asks' && path.length === 3 && method === 'POST') result = await people.settleAsk(user, id, body);
       else throw new AppError(404, 'Action not found.');
