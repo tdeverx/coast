@@ -234,11 +234,13 @@ export async function mediaViews(
       const criterion = searchSql(options.query!, [searchDocument(title, original)], [title, original]);
       return fallback ? criterion.fallback : criterion.matches;
     };
-    // Each branch uses its own GIN index. Private title choices remain viewer-scoped.
-    return or(fallback ? search.fallback : search.matches,
-      sql`${s.media.id} in (select ms.media_id from metadata_snapshots ms where ${match(sql`ms.title`, sql`ms.original_title`)})`,
-      sql`${s.media.id} in (select mo.media_id from metadata_overrides mo where ${match(sql`mo.title`, sql`mo.original_title`)})`,
-      sql`${s.media.id} in (select mp.media_id from user_metadata_preferences mp where mp.user_id=${viewerId} and ${match(sql`mp.title`)})`);
+    // Each branch uses its own GIN index, which an `or` over the title itself and the three lookups never did:
+    // that read every title. Private title choices remain viewer-scoped.
+    return sql`${s.media.id} in (
+      select found.id from media found where ${match(sql`found.title`, sql`found.original_title`)}
+      union all select ms.media_id from metadata_snapshots ms where ${match(sql`ms.title`, sql`ms.original_title`)}
+      union all select mo.media_id from metadata_overrides mo where ${match(sql`mo.title`, sql`mo.original_title`)}
+      union all select mp.media_id from user_metadata_preferences mp where mp.user_id=${viewerId} and ${match(sql`mp.title`)})`;
   }
   const limit = await homeLimit(viewerId, sql`${s.media.id}`);
   const readRows = (fallback = false) => db
