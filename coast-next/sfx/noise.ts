@@ -5,5 +5,4 @@ export function noise(x: number, y: number) {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 export const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
-export const smooth = (low: number, high: number, value: number) => { const t = clamp((value - low) / (high - low)); return t * t * (3 - 2 * t); };
-export const between = (low: number, high: number) => low + Math.random() * (high - low);
+export const between = (low: number, high: number, chance: () => number = Math.random) => low + chance() * (high - low);
