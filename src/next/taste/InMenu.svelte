@@ -6,5 +6,5 @@
   let { about, match, only = false }: { about: About; match?: number; only?: boolean } = $props();
 </script>
 
-{#if match !== undefined}<Cell icon="sparkle" label="Why this one" value={`${match}%`} opens onclick={() => taste.open?.('why', about)} />{/if}
+{#if match !== undefined}<Cell icon="sparkle" label="Match" value={`${match}%`} opens onclick={() => taste.open?.('why', about)} />{/if}
 {#if !only}<TasteButton what={about} line />{/if}

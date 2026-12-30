@@ -1,0 +1,34 @@
+{
+  "epoch": "people-manage-2026-12-30",
+  "baseline": "2b0b0e9afcd2b5cf713e247d0439367cff869839",
+  "blanketAcceptance": false,
+  "review": [
+    "Both title menus now offer Match and Taste inside Manage and place Report a problem directly under Manage. The limited menu exposes only permitted actions. The direct hero and badge controls keep their original locations. Checked in a local production build with synthetic titles."
+  ],
+  "files": {
+    "src/next/card/menu/CatalogueMenu.svelte": {
+      "previous": "dfef09fff9f7ef6af93f58bf4a1fb592a4d52ee02c2872f1000b0cb1e48bfcb0",
+      "current": "d35cda0be7f052829664be298fc365f3de556594e5a29939fb8f1bbf52a654e4"
+    },
+    "src/next/card/menu/TitleMenu.svelte": {
+      "previous": "e6fc501048f408fc2aaae8fb4bfd501cc91708c8209f2bc607b93a072cf0ab80",
+      "current": "e29ec904bb6472120bfb0c9e0323b451056cf0e184525f17541d12b4c19d4a2c"
+    },
+    "src/next/page/Sheet.svelte": {
+      "previous": "642a3c59cb5100a37e7428dd6b9b3d61cf0d362bc6ae027fcedef3631f04f474",
+      "current": "c4eb30360917bfd3de8cb9ce8df0d922299a0a1de283920d6ade178492af7f01"
+    },
+    "src/next/taste/InMenu.svelte": {
+      "previous": "2be50e12cf1c524135d6f902fa776bbcf7dc1ca043d467ebb1de87c4d29abd1d",
+      "current": "5087ad30054814592f9fd0729254395443d4b9c4bc48e4d80abfad70a3b34ab0"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "5a882064470ef99165d7b7d18eea3e8818a1782487f221717939d42525807c9c",
+      "current": "6dd0ba034432176952e0f5c685d6c2a16de8f2287b25868679a1b7ce24baa707"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "f0ca1e0ae4b004dedbe750bbfc34b9c8fb5bb232a37e68fa3d28e87bd3343c28",
+      "current": "bfc300127bf4fd6fca1f6212a7041d61670f1a8164d7a80b899c8a0310823720"
+    }
+  }
+}
