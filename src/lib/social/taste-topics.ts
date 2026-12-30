@@ -5,6 +5,14 @@ export type Topic={trait:Trait;name:string;words:readonly string[];/** A name th
 const id=(name:string)=>name.toLowerCase();
 const genre=(name:string,...words:string[]):Topic=>({trait:`genre:${id(name)}`,name,words:[id(name),...words]});
 const theme=(name:string,...words:string[]):Topic=>({trait:`tag:${id(name)}`,name,words:[id(name),...words]});
+/** Only equivalent spellings. A compound or subgenre must never broaden a saved opinion. */
+const spellings=new Map<Trait,Trait>();
+function sameGenre(name:string,equivalent:string[],...related:string[]){
+ const topic=genre(name,...equivalent,...related);
+ for(const word of equivalent)spellings.set(`genre:${word}`,topic.trait);
+ return topic;
+}
+export const canonicalTrait=(trait:Trait)=>spellings.get(trait)??trait;
 
 /** by hand: the wording of each catalogue, from the most used tags. A word that says something else in another catalogue is left out. */
 export const topics:readonly Topic[]=[
@@ -13,7 +21,8 @@ export const topics:readonly Topic[]=[
  genre('Drama','melodrama'),genre('Family','family friendly','children','kids'),genre('Fantasy','sci-fi & fantasy','dark fantasy','high fantasy','urban fantasy','fantasy fiction'),
  genre('History','historical','historical fiction','historical drama','period drama'),genre('Horror','survival horror','psychological horror','supernatural horror','folk horror','horror fiction'),
  genre('Mystery','detective','whodunit','mystery fiction'),genre('Romance','romantic','romcom','romantic comedy','romance fiction','love story'),
- genre('Science fiction','sci-fi','science-fiction','sci-fi & fantasy'),genre('Thriller','psychological thriller','suspense'),genre('War','war & politics','military'),genre('Western','westerns','wild west'),
+ sameGenre('Science fiction',['sci-fi','scifi','sci fi','sci‐fi','sci‑fi','science-fiction','science‐fiction','science‑fiction'],'sci-fi & fantasy'),
+ genre('Thriller','psychological thriller','suspense'),genre('War','war & politics','military'),genre('Western','westerns','wild west'),
  genre('Reality','reality tv','reality show','game show','talk show'),genre('Role-playing','role-playing (rpg)','rpg','jrpg','action rpg','crpg'),genre('Strategy','real time strategy (rts)','turn-based strategy (tbs)','rts','grand strategy','turn-based strategy'),
  genre('Shooter','fps','first-person shooter','third-person shooter'),genre('Platformer','platform','2d platformer','3d platformer','precision platformer'),genre('Puzzle','puzzle platformer','logic'),genre('Simulation','simulator','sim','life sim'),
  genre('Rock','alternative rock','indie rock','hard rock','classic rock','progressive rock','punk rock'),genre('Pop','synth-pop','synthpop','indie pop','dance-pop','electropop','dream pop'),
@@ -41,3 +50,13 @@ const byWord=new Map<string,Topic[]>();
 for(const topic of topics)for(const word of topic.words)byWord.set(word,[...(byWord.get(word)??[]),topic]);
 /** What a word of a catalogue stands for, or nothing when it is not one people pick. */
 export const topicsFor=(word:string)=>byWord.get(word.trim().toLowerCase())??[];
+
+/** A subject can carry two known concepts. Keep the narrower label when a
+ * catalogue instead offers it as a genre people can rate in its own right. */
+const compounds=new Map(['queer romance','gay romance','lesbian romance'].map(label=>
+ [label,[topicOf.get('genre:romance')!,topicOf.get('tag:queer stories')!]]));
+export const subjectsFor=(word:string)=>compounds.get(word.trim().toLowerCase())??topicsFor(word);
+/** The shortlist should find every subject name the scorer recognises. */
+const labels=new Map(topics.map(topic=>[topic.trait,new Set(topic.words)]));
+for(const [label,parts] of compounds)for(const part of parts)labels.get(part.trait)!.add(label);
+export const wordsFor=(key:string)=>[...(labels.get(key as Trait)??[key.slice(key.indexOf(':')+1)])];

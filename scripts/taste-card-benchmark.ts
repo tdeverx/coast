@@ -7,7 +7,7 @@ import { workCards } from '../src/lib/collection/query.server';
 import { getDb, getSql, closeDb } from '../src/lib/server/db';
 import { withRequestConfig } from '../src/lib/server/config';
 import {tasteRevisionSql} from '../src/lib/social/taste-cache.server';
-import {titleTastes} from './benchmarks/incumbent-taste';
+import {incumbentScoreFormat, titleTastes} from './benchmarks/incumbent-taste';
 import { sql as query } from 'drizzle-orm';
 
 const username = process.argv[2], trials = Number(process.argv[3] ?? 21);
@@ -33,29 +33,44 @@ async function benchmark() {
   select u.id,${tasteRevisionSql} as revision from users u where u.username=${username} and not u.disabled`);
   assert(account, 'Account not found.');
   const { id, revision } = account;
-  const refs = await sql`select medium,revision,pg_column_size(scoring) as scoring_bytes
+  const refs = await sql<{medium:string; revision:string; scoring_bytes:number}[]>`select medium,revision,pg_column_size(scoring) as scoring_bytes
   from user_taste_profiles where user_id=${id} and medium in ('movie','show') order by medium`;
   assert.equal(refs.length, 2, 'Both movie and show profiles must have been refreshed in the copy.');
   assert(refs.every(r => r.revision === revision), 'Refresh this account in the current copy before measuring.');
   // Deterministically interleave warm movie and show candidates across both sizes.
-  const cohort = await sql`with sampled as (select s.work_id, m.kind,
+  const cohort = await sql<{work_id:string; kind:string}[]>`with sampled as (select s.work_id, m.kind,
   row_number() over(partition by m.kind order by hashtextextended(s.work_id::text,601),s.work_id) as n
   from user_taste_scores s join media m on m.id=s.work_id
   where s.user_id=${id} and s.revision=${revision} and m.kind in ('movie','show'))
   select work_id,kind from sampled where n<=36 order by n,kind`;
   assert.equal(cohort.length, 72, 'Need 36 published scores in each medium.');
-  const ids = cohort.map(r => r.work_id as string);
-  const summaries = [];
-  const updateCache = async (batch: string[], keep: string[]) => {
-    const updated = await sql`update user_taste_scores set revision=case when work_id=any(${sql.array(keep, 'UUID')}::uuid[]) then ${revision} else ${marker} end
-   where user_id=${id} and work_id=any(${sql.array(batch, 'UUID')}::uuid[]) and revision in (${revision},${marker}) returning work_id`;
-    assert.equal(updated.length, batch.length, 'Cache rows changed during measurement.');
-  };
-  try {
+  const ids = cohort.map(r => r.work_id);
+  // Use the historical reader to generate its own cache. The current shortlist
+  // stores only ranking metadata and cannot supply an incumbent breakdown.
+  const expected = await titleTastes(id, ids);
+  assert.equal(expected.size, ids.length, 'A cohort member could not be projected.');
+  const fixtures = ids.map(work => ({work, result:expected.get(work)}));
+  const historical = revision.slice(0, revision.lastIndexOf(':') + 1) + incumbentScoreFormat;
+  const summaries = await getDb().transaction(async tx => {
+    // Only the benchmark reader sees these uncommitted rows. On interruption
+    // PostgreSQL also rolls them back when the connection closes.
+    await tx.execute(query`savepoint card_benchmark`);
+    const profiles = await tx.execute(query`update user_taste_profiles set revision=${historical}
+      where user_id=${id} and medium in ('movie','show') and revision=${revision} returning medium`);
+    assert.equal(profiles.length, 2, 'Profiles changed during setup.');
+    const cached = await tx.execute(query`update user_taste_scores s set revision=${historical},breakdown=f.result
+      from jsonb_to_recordset(${JSON.stringify(fixtures)}::text::jsonb) f(work uuid,result jsonb)
+      where s.user_id=${id} and s.work_id=f.work and s.revision=${revision} returning s.work_id`);
+    assert.equal(cached.length, ids.length, 'Cache rows changed during setup.');
+    const updateCache = async (batch: string[], keep: string[]) => {
+      const updated = await tx.execute(query`update user_taste_scores set revision=case
+        when work_id=any(${'{' + keep.join(',') + '}'}::uuid[]) then ${historical} else ${marker} end
+        where user_id=${id} and work_id=any(${'{' + batch.join(',') + '}'}::uuid[]) returning work_id`);
+      assert.equal(updated.length, batch.length, 'Cache rows changed during measurement.');
+    };
+    const measured = [];
     for (const size of [24, 72]) {
       const batch = ids.slice(0, size);
-      const expected = await titleTastes(id, batch);
-      assert.equal(expected.size, size, 'A cohort member could not be projected.');
       const scores = batch.map(work => expected.get(work)?.score ?? null);
       const observations = new Map<Arm, Reading[]>(arms.map(arm => [arm, []]));
       let state = 'warm';
@@ -78,7 +93,7 @@ async function benchmark() {
             let scoresMs = 0;
             async function taste() {
               const start = performance.now();
-              const result = await titleTastes(id, batch);
+              const result = await titleTastes(id, batch, undefined, 'published', false, tx);
               scoresMs = performance.now() - start;
               return result;
             }
@@ -94,7 +109,10 @@ async function benchmark() {
             return { ms, tasteMs: scoresMs, bytes: Buffer.byteLength(json), matches, projected };
           });
           assert.deepEqual(result.projected.map(card => card.id), batch);
-          if (result.matches) assert.deepEqual(batch.map(work => result.matches!.get(work)?.score ?? null), scores, 'Cold and warm percentages differ.');
+          if (result.matches) {
+            assert.equal(result.matches.size, size, 'A measured card lost its projection.');
+            assert.deepEqual(batch.map(work => result.matches!.get(work)?.score ?? null), scores, 'Cold and warm percentages differ.');
+          }
           if (cycle >= 0) observations.get(arm)!.push({ ms: result.ms, tasteMs: result.tasteMs, bytes: result.bytes });
         }
         if (cycle >= 0 && (cycle + 1) % 7 === 0) console.error(`Completed ${cycle + 1}/${trials} samples for ${size} cards.`);
@@ -108,10 +126,12 @@ async function benchmark() {
           tasteMedianMs: round(percentile(runs.map(r => r.tasteMs), .5)), bytes: percentile(runs.map(r => r.bytes), .5)
         };
       });
-      summaries.push({ size, cohortHash: createHash('sha256').update(batch.join(',')).digest('hex'), scored: scores.filter(n => n !== null).length, results });
+      measured.push({ size, cohortHash: createHash('sha256').update(batch.join(',')).digest('hex'), scored: scores.filter(n => n !== null).length, results });
       await updateCache(batch, batch);
     }
-  } finally { await updateCache(ids, ids); }
+    await tx.execute(query`rollback to savepoint card_benchmark`);
+    return measured;
+  });
   console.log(JSON.stringify({ trials, warmups: 3, serverVersion: await sql`show server_version`.then(r => r[0].server_version), referenceBytes: refs.map(r => [r.medium, r.scoring_bytes]), summaries }, null, 2));
 }
 

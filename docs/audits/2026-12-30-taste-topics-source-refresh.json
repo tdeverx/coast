@@ -1,0 +1,35 @@
+{
+  "epoch": "taste-topics-2026-12-30",
+  "baseline": "8e4796c6f899216aea03ec08f5dde0db2e92a9ae",
+  "blanketAcceptance": false,
+  "review": [
+    "Make exact spelling equivalence work for sparse and trained ratings, stored declarations and shortlist terms without fuzzy matching.",
+    "Two failing fixtures first reproduced the lost compound subject and the split spelling. The latest equivalent declaration counts once. Compound declarations keep their narrower meaning."
+  ],
+  "files": {
+    "docs/taste-match.md": {
+      "previous": "a93361d0e17253ce735b408a6feeb44411c3c09f169a3388656fc468d2febe8a",
+      "current": "a26ddf109be7615f86418af5abe5f19f5a0e662827f0881c35aae8f7a7e2b446"
+    },
+    "src/lib/social/taste-feedback.ts": {
+      "previous": "38bc4d2a7e33f041627d79dd9099b3abc55a54b416e282a512886223131b4fe9",
+      "current": "6e9cdaec0440446972976ee5f1d97f10525f3fb0f25e3d262d2bf5f867f56968"
+    },
+    "src/lib/social/taste-said.ts": {
+      "previous": "c5b8a286b92d74cdeb70a6f9d78b0f6cbee2aaea790e08236477703e06b89506",
+      "current": "e6297787d8cb884cbf187ea56d4fd720ceef0d20471f0a7e464ddd59173fd457"
+    },
+    "src/lib/social/taste-topics.ts": {
+      "previous": "f4b4637b8ed8bc1093036af9bdc312b0519b33acc294853740b1d22f7c3c4010",
+      "current": "0a209527298a26e0845b5e4931b6e0c5d6d32e18c830b99b258e7948886f4b1e"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "a5a164c0d0abd30dbe928845479d8228ddae5cd4a9b228ba3d7a964553fbc638",
+      "current": "00850989f5195b36915a99d9736e7ca5ee88b89ef94b6b12d7dc0400916f6279"
+    },
+    "tests/taste-said.test.ts": {
+      "previous": "7e99946ca70f9e6dba251d8e961d5c59a341a7a400b0d6a4112679e7456a046a",
+      "current": "1ceb02911558fbd3168bf67ef7adacec381762eb335cc2cbd94cfdc3f5564028"
+    }
+  }
+}

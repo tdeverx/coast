@@ -36,15 +36,20 @@ run('task computes private bounded scores and excludes stale cached rankings',as
  await getSql()`update media set genres=array['Comedy'] where id=${ids[2]}`;
  await refreshTasteCaches();
  const profiles=await sql`select * from user_taste_profiles where user_id=${user}`;expect(profiles.map((profile:any)=>profile.medium).sort()).toEqual(['game','movie','music','show']);
- const [score]=await sql`select * from user_taste_scores where user_id=${user} and work_id=${ids[2]}`;expect(score.score).toBeGreaterThan(50);expect(score.breakdown.reasons.some((r:any)=>r.dimension==='cast')).toBe(true);
- expect(await titleTaste(user,ids[2])).toMatchObject({score:score.score,confidence:score.confidence});
+ const [score] = await sql`select * from user_taste_scores where user_id=${user} and work_id=${ids[2]}`;
+ const card = (await selectedItemMatches(user, [ids[2]], true)).get(ids[2]);
+ expect(score.score).toBeGreaterThan(50);
+ expect(card).toMatchObject({score:score.score,confidence:score.confidence});
+ expect(card?.signals).toContainEqual(expect.objectContaining({dimension:'cast'}));
+ const historical = await titleTaste(user, ids[2]);
  // During an upgrade, the last published profile remains available. Its old precomputed
  // percentage must never win over a cold calculation using the new scoring formula.
  const previousFormat=String(score.revision).split(':').slice(0,2).join(':');
  await sql`update user_taste_profiles set revision=${previousFormat} where user_id=${user} and medium='movie'`;
  await sql`update user_taste_scores set revision=${previousFormat},breakdown=jsonb_set(breakdown,'{score}','1'::jsonb)
   where user_id=${user} and work_id=${ids[2]}`;
- expect(await titleTaste(user,ids[2])).toMatchObject({score:score.score,confidence:score.confidence});
+ expect(await titleTaste(user,ids[2])).toEqual(historical);
+ expect((await selectedItemMatches(user,[ids[2]])).get(ids[2])?.score).toBe(score.score);
  await sql`update user_taste_profiles set revision=${score.revision} where user_id=${user} and medium='movie'`;
  await sql`update user_taste_scores set revision=${score.revision},breakdown=${score.breakdown}::jsonb
   where user_id=${user} and work_id=${ids[2]}`;
@@ -106,6 +111,10 @@ run('provider updates replace the warm shortlist without training lifetime profi
   expect(await profiles()).toEqual(initial);
   const second=await cached();
   expect(second.has(released)).toBe(true);
+  const [stored] = await db`select score,confidence from user_taste_scores where user_id=${viewer} and work_id=${released}`;
+  const refreshed = (await selectedItemMatches(viewer, [released])).get(released)!;
+  expect(refreshed.pending).toBe(false);
+  expect(stored).toMatchObject({score:refreshed.score,confidence:refreshed.confidence});
   expect(second.has(upcoming)).toBe(false);
   expect(second.has(crossMedium)).toBe(false);
 
@@ -378,6 +387,10 @@ run('recommendations use fresh return patterns only to break equal ranks',async(
   const ordered=async()=>(await recommendationRows(owner,'recommendations',new URL('http://test/?category=screen')))
    .items.map(item=>item.id).filter(id=>works.includes(id));
   expect(await ordered()).toEqual([higher,preferred,lower]);
+  // In this narrow set 81 at 70% confidence used to lose to 80 at 80%
+  // (13.02 versus 14.4 points). The best match earns 21 by relative rank.
+  await sql`update user_taste_scores set confidence=70 where user_id=${owner} and work_id=${higher}`;
+  expect(await ordered()).toEqual([higher,preferred,lower]);
   await sql`update user_taste_scores set revision='stale' where user_id=${owner} and work_id=${preferred}`;
   expect(await ordered()).toEqual([higher,lower]);
  }finally{
@@ -547,6 +560,11 @@ run('private profile and match reads withdraw old source permissions immediately
   const current=(await selectedItemMatches(owner,[ids[2]],true)).get(ids[2]);
   expect(current?.score).toBeGreaterThan(50);
   expect(current).toMatchObject({root:ids[2],rule:'personal',withheld:false,pending:false});
+  // Exercise the historical benchmark's warm/cold comparison using its own cache format.
+  const [legacy] = await db`update user_taste_profiles set revision=split_part(revision,':',1)||':'||split_part(revision,':',2)||':fit-3'
+    where user_id=${owner} and medium='movie' returning revision`;
+  await db`update user_taste_scores set revision=${legacy.revision},breakdown=${saved}::jsonb
+    where user_id=${owner} and work_id=${ids[2]}`;
   const spy=spyOn(featureReads,'workTasteFeatures');
   try{
    expect(await titleTaste(owner,ids[2])).toEqual(saved);
@@ -705,10 +723,12 @@ run('a supported rating comparison survives publication and agrees with on-deman
   const [profile]=await db`select profile,scoring from user_taste_profiles where user_id=${owner} and medium='movie'`;
   expect(profile.profile.ratingWeights).toBeUndefined();
   expect(Object.keys(profile.scoring.ratingWeights).length).toBeGreaterThan(0);
-  const [cached]=await db`select breakdown from user_taste_scores where user_id=${owner} and work_id=${works[60]}`;
+  const [cached]=await db`select score,confidence from user_taste_scores where user_id=${owner} and work_id=${works[60]}`;
   const warm=await titleTaste(owner,works[60]);
   expect(warm?.ratingAdjustment).toBeGreaterThan(0);
-  expect(warm).toEqual(cached.breakdown);
+  expect(cached).toBeDefined();
+  const card = (await selectedItemMatches(owner, [works[60]])).get(works[60]);
+  expect(card).toMatchObject({score:cached.score,confidence:cached.confidence});
   const inspected=await titleTaste(owner,works[60],'recalculate');
   expect(inspected).toMatchObject(warm!);
   expect(inspected?.breakdown?.calculation?.ratingTerms.length).toBeGreaterThan(0);
@@ -798,4 +818,41 @@ run('verified episode credits score the individual item while uncredited episode
   await db`delete from users where id=${owner}`;
   await db`delete from media where id=any(${db.array([...shows,...episodes,season],'UUID')}::uuid[])`;
  }
+});
+
+run('every matching title receives the card prediction, including older releases past the first 500', async () => {
+  const db = getSql();
+  const owner = crypto.randomUUID();
+  const works = Array.from({length: 517}, () => crypto.randomUUID());
+  const keys = db.array(works, 'UUID');
+  await db`insert into users(id,username) values(${owner},${'row-matches-'+owner})`;
+  try {
+    await db`insert into media(id,kind,title,release_date,genres)
+      select id,'show','Signal '||n,current_date-n::int,array['Fixture drama']
+      from unnest(${keys}::uuid[]) with ordinality as t(id,n)`;
+    await db`insert into metadata_snapshots(media_id,provider,raw)
+      select id,'tmdb',jsonb_build_object('facts',jsonb_build_object('credits',jsonb_build_array(
+        jsonb_build_object('id',(n%2+1)::text,'role','Creator','name','Creator '||(n%2)))))
+      from unnest(${keys}::uuid[]) with ordinality as t(id,n)`;
+    await db`insert into ratings(user_id,media_id,value)
+      select ${owner},id,case when n%2=1 then 5 else 1 end
+      from unnest(${keys}::uuid[]) with ordinality as t(id,n) where n<=16`;
+    await refreshTasteCaches();
+    const cached = await db<{id:string;score:number;confidence:number}[]>`
+      select work_id as id,score,confidence from user_taste_scores
+      where user_id=${owner} and work_id=any(${keys}::uuid[])`;
+    expect(cached).toHaveLength(501);
+    const last = works.slice(-2);
+    const cards = await selectedItemMatches(owner, last);
+    for (const id of last) {
+      const match = cards.get(id)!;
+      expect(match.pending).toBe(false);
+      expect(match.score).not.toBeNull();
+      expect(cached.find(row => row.id===id)).toMatchObject({score:match.score,confidence:match.confidence});
+    }
+    expect(cards.get(last[1])!.score!).toBeGreaterThan(cards.get(last[0])!.score!);
+  } finally {
+    await db`delete from users where id=${owner}`;
+    await db`delete from media where id=any(${keys}::uuid[])`;
+  }
 });

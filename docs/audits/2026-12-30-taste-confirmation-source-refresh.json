@@ -1,0 +1,32 @@
+{
+  "epoch": "taste-confirmation-2026-12-30",
+  "baseline": "fbcb4bf7fdce0579d15eb0fde30ab3a9f391128e",
+  "blanketAcceptance": false,
+  "review": [
+    "A fictional viewer confirmed their newer dislike under a second spelling. The previous implementation instead confirmed an older like and raised a 70 match to 75.",
+    "Keep the original saved key alongside the common subject for confirmation, exceptions and the offer to suggest less. The scoring vocabulary, coefficients and evidence order stay the same.",
+    "The PostgreSQL regression covers confirmation, edit and undo with another viewer present. All three feedback, saved-answer and subject transfer suites passed."
+  ],
+  "files": {
+    "docs/taste-match.md": {
+      "previous": "1758d127bc0523bb85ee3c034677aac61c8512af9bdcc4713ab0b58af45043fb",
+      "current": "dd5c2e36b22457d5534408055fc13d60b2c9fcefd3585a70b514439073fb39da"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "45a67dde89c88cdd4da6b383e5d62c3829e11c825edd1a3e29a32c616028fcb3",
+      "current": "52dc38cc9bd95623e1fd6f639bdafdb7bcb04cddfe2900136fcb8257e14139b7"
+    },
+    "src/lib/social/taste-said.ts": {
+      "previous": "12fca69d1153e597182b7bd13b2dd19f788f907d959261e372104d45d9e84895",
+      "current": "7294b26fd159667c684837ecffc9462732f973ff69a6b85f023ceefa09e99dd0"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "441cba3eec317c1aec06ac2e17708627bf3a782480577337a1f8f1e03a04afab",
+      "current": "a68698a86ac64e4a7d206b1188965c1ca4f9b09ca6d4012831fc144948ea8847"
+    },
+    "tests/taste-said-db.test.ts": {
+      "previous": "da4cdd26c5b7514067c104e81af482611fe1a129b3254cc8e078629bc0d58ced",
+      "current": "e566cd03d020c834a934678a153eeb198ada2239cd8518ca010e38b131be8d0d"
+    }
+  }
+}

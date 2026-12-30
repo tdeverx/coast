@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {tasteOf,traitsOf,wordOf,type Rated,type Said,type Statement,type Trait} from '../src/lib/social/taste-said';
+import {statedGenres,tasteOf,traitsOf,wordOf,type Rated,type Said,type Statement,type Trait} from '../src/lib/social/taste-said';
 import {topics} from '../src/lib/social/taste-topics';
 
 const names=new Map<Trait,string>();
@@ -8,6 +8,90 @@ const anime=(id:string,studio:string,by?:string)=>about(id,studio,['Animation','
 const said=(...all:[Trait,Said,boolean?][]):Statement[]=>all.map(([trait,how,sure=false])=>({trait,name:trait,how,sure}));
 const taste=(statements:Statement[],rated:Rated[])=>tasteOf(statements,rated,trait=>names.get(trait)??trait);
 const ghibli=[['Spirited Away',5],['My Neighbor Totoro',5],['Princess Mononoke',4.5]].map(([id,stars])=>({...anime(id as string,'Studio Ghibli','Hayao Miyazaki'),stars:stars as number}));
+
+test('equivalent science fiction labels work across subjects and genres without fuzzy matching', () => {
+  const spellings = ['SciFi', 'sci fi', 'sci-fi', 'SCI‑FI', 'Science Fiction', 'science-fiction'];
+  const seeds = statedGenres(said(['genre:science fiction', 2]));
+  for (const word of spellings) {
+    expect(traitsOf({genres:[word], tags:[word]})).toEqual(['genre:science fiction']);
+    expect(seeds).toContain(word.toLowerCase());
+  }
+  expect(traitsOf({tags:['science', 'scientific', 'fiction', 'sci-fit']})).toEqual([]);
+  const work = about('Moon', 'Cloud', ['Science Fiction']);
+  const stated = taste(said(['genre:scifi', 1], ['genre:science fiction', -1]), []);
+  expect(stated.matchOf(work, null).score).toBe(taste(said(['genre:science fiction', 1]), []).matchOf(work, null).score);
+  expect(taste(said(['genre:sci-fi & fantasy', -2]), []).matchOf(work, null).hidden).toBe(false);
+});
+
+test('a compound subject has the same evidence as its two separate topics', () => {
+  const apart = traitsOf({genres:['Romance'], tags:['Queer']});
+  expect(traitsOf({tags:['Queer romance']})).toEqual(apart);
+  expect(statedGenres(said(['genre:romance',1]))).toContain('queer romance');
+  expect(traitsOf({genres:['Romance'], tags:['Gay romance','Queer']})).toEqual(apart);
+  expect(traitsOf({tags:['Queer']})).not.toContain('genre:romance');
+});
+
+test('likes and loves never lower a match, dislikes and hates never raise one', () => {
+  const work = about('Sky', 'Cloud', ['Drama', 'History']);
+  const likes = taste(said(['genre:drama', 1], ['genre:history', 1]), []);
+  expect(likes.matchOf(work, 95).score).toBe(95);
+  for (const how of [1, 2, -1, -2] as const) {
+    const one = taste(said(['genre:drama', how]), []);
+    for (let base = 0; base <= 100; base++) {
+      const { score } = one.matchOf(work, base);
+      expect(score).not.toBeNull();
+      if (how > 0) expect(score!).toBeGreaterThanOrEqual(base);
+      else expect(score!).toBeLessThanOrEqual(base);
+    }
+  }
+  expect(likes.matchOf(work, 50).score).toBeGreaterThan(50);
+});
+
+test('a narrow exception can temper a statement without reversing its direction', () => {
+  const work = about('Sky', 'Cloud', ['Drama']);
+  const rated = ['Rain', 'Sun'].map(id => ({ ...about(id, 'Cloud', ['Drama']), stars: 1 }));
+  expect(taste(said(['genre:drama', 1]), rated).matchOf(work, 95).score).toBe(95);
+  const exception = taste(said(['genre:drama', -1]), rated.map(r => ({ ...r, stars: 5 })));
+  expect(exception.matchOf(work, 5).score).toBe(5);
+  const unprompted = taste([], rated.map(r => ({...r, stars:5}))).matchOf(work, null).score!;
+  expect(unprompted).toBeGreaterThan(50);
+  expect(exception.matchOf(work, null).score!).toBeLessThanOrEqual(unprompted);
+  expect(taste(said(['genre:drama', 1]), rated).matchOf(work, null).score!).toBeGreaterThanOrEqual(50);
+});
+
+test('sequels count once and a title cannot supply its own pending prediction', () => {
+  const rated = ['Rain', 'Sun'].map(id => ({...about(id, 'Cloud', ['Drama']), stars: 5}));
+  const work = about('Sky', 'Cloud', ['Drama']);
+  const same = rated.map(row => ({...row, family:'Seasons'}));
+  expect(taste([], same).matchOf(work, null).score).toBeNull();
+  expect(taste(said(['genre:drama', -1]), same).matchOf(work, null).exception).toBeUndefined();
+  expect(taste([], rated).matchOf(rated[0], null).score).toBeNull();
+  expect(taste([], rated).matchOf(work, null).score).toBeGreaterThan(50);
+});
+
+test('adding another preference moves only in its own direction, even with mixed exceptions', () => {
+  const work = about('Sky', 'Cloud', ['Drama', 'History'], ['Anime'], 'Sky Writer');
+  const options = [-2, -1, 0, 1, 2] as const;
+  for (const stars of [1, 5]) {
+    const rated = ['Rain', 'Sun', 'Wind'].map(id => ({...about(id, 'Cloud', ['Drama']), stars}));
+    for (const broad of options) for (const narrow of options) {
+      const initial = said(['genre:history', 1], ['tag:anime', -1]);
+      if (broad) initial.push(...said(['genre:drama', broad]));
+      if (narrow) initial.push(...said(['studio:cloud', narrow]));
+      const before = taste(initial, rated);
+      for (const how of [-2, -1, 1, 2] as const) {
+        for (const trait of ['genre:drama', 'studio:cloud', 'by:sky writer'] as const) {
+          if (initial.some(s => s.trait === trait)) continue;
+          const after = taste([...initial, ...said([trait, how])], rated);
+          for (const base of [null, 0, 5, 20, 50, 79, 95, 100]) {
+            const change = after.matchOf(work, base).score! - before.matchOf(work, base).score!;
+            expect(change * how).toBeGreaterThanOrEqual(0);
+          }
+        }
+      }
+    }
+  }
+});
 
 test('disliking anime while rating Studio Ghibli high makes Ghibli an exception',()=>{
  const one=taste(said(['tag:anime',-1]),ghibli);

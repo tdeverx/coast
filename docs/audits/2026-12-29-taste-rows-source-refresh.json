@@ -1,0 +1,68 @@
+{
+  "epoch": "taste-rows-2026-12-29",
+  "baseline": "e9ba7d9a8e9a2d00efb3f00bb627f8b0a22c45b2",
+  "blanketAcceptance": false,
+  "review": [
+    "Use the card scorer and held-out evidence for the stored taste component of recommendation rows. Keep existing provider, genre and return ranking signals separate.",
+    "Check first publication, reuse, stale revisions, managed profiles and the 501st candidate with fictional data on PostgreSQL 19.",
+    "Replayed 768 fictional predictions per medium. Ranking was 79.64% to 80.14% for films and 79.40% to 80.77% for shows. All card predictions were unchanged. No real history, provider or live validation."
+  ],
+  "files": {
+    "docs/taste-match.md": {
+      "previous": "11fd8aa718da7cfa76fdadc1604f7d7021a6c2ffd2cc332692d46cd2baf6fa25",
+      "current": "6f84c97ac103eb6010b342ac7936383e2a3302986b4449e0514a42521f0efbd2"
+    },
+    "scripts/benchmarks/incumbent-taste.ts": {
+      "previous": "b72180037feb35eddf9595f53e89e7bcf4bbe90a08595b0f58321408d72f2ad8",
+      "current": "4a3eb991415113423da16b8d6ea918f8100e3b7fce13626855e772deaf131c51"
+    },
+    "scripts/source-style.ts": {
+      "previous": "51173e13389da95c8ae1a699ce373621f48ee75f95e5e07f292d3698d07032d6",
+      "current": "b8ba70e761cd165800e290ce1b1460422f606bc6cfddd5dbe72a74bfc3d76507"
+    },
+    "scripts/taste-card-benchmark.ts": {
+      "previous": "6db71c362c4102f65ddb4cb15b1b7ad29dbfad7026e7e5e357d4d3b091ded321",
+      "current": "15fa93f01cf7fb4359bb2b8db18bb65288abf6aeb62331dbcd8bf24666f96b5c"
+    },
+    "src/lib/recommendations/query.server.ts": {
+      "previous": "4cb910255c6278770eb98ac0e3769fb52037c8b4039418c05640efd0f410efa4",
+      "current": "e965174bb30655f7fd7d90c11fcd6f4930f82b00c6d27c9e6d6613840e51cf9d"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "a35a8c7f3a481227d206956e9449a0f4981d08f46414dbe88460147cbb22c3d1",
+      "current": "f4a2b8557d8517115a6fd3489c2d80366e7ffc71b34ea55e35e9242f3f5f4b5f"
+    },
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "0018fafbb2f1f6106da5a2b6fb71b8e8ec76fdad3a6a3cc32b61204abce650e1",
+      "current": "8eae3d914041b4d5b0154048dfec064f2b7981907032914f2322d54e310558be"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "3bdd59fac781ed1137a7ed0e405b68c65d1c661e7458113769369658c2dfff22",
+      "current": "dbe84d4a986704a78830e27fd8d2e514a7b9ad754faeb987c447ef8419e7c730"
+    },
+    "src/lib/social/taste-personal-publish.server.ts": {
+      "previous": "d20419c525b82158132c2bdc9559f99ccbf0424f68a840db4ba89775d594a2bc",
+      "current": "3643e901243bb1044c5f57ccb586ed180b79c9a8086e4f844483b1780a2dfe46"
+    },
+    "src/lib/social/taste-shortlist.server.ts": {
+      "previous": "7ca4954542572500cc33fe21edf5aa836c93c423721bbd0f61cb5e77b89d4b68",
+      "current": "4f2ac91e02cc83bbca035032e3be2e6e19d396d23fccb3584d1abd23d78f7d47"
+    },
+    "tests/audit-auth-discovery-db.test.ts": {
+      "previous": "68b7b4e33a21fb73c6fc50621dd54ecb19e767935c4d1bd814c4a6da375a72ef",
+      "current": "0baf5190c54b442c0aaf7cd4b742c63c2c95268dc8eb7c6ce91ba572840c2267"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "affe26dde5b3ebf851cf273cccc72e8de4ee1350bc4ad21ae5f65c0cae4099c6",
+      "current": "641677f2cb20281e7ef2c209656e431a7cfd4b9803373f96e62ee3f348ea3ad9"
+    },
+    "tests/taste-cache-db.test.ts": {
+      "previous": "f8356ec7965e2147f6fb1ae13aab8dc530c893d86fb7630de1453a281031d1b1",
+      "current": "651200a548d25e06f06d53054d315817e64ba816f3cbf7fd5c0a14bd5bf491cb"
+    },
+    "tests/taste-personal-publication-db.test.ts": {
+      "previous": "b91c01f13f625dedcb7e77a64b806dd59446069ab2056b6f280d4db77d5e9946",
+      "current": "d627ff7c4870636ea283823e6f610d40d78653b459b3b3f88c91b2143ffc2900"
+    }
+  }
+}

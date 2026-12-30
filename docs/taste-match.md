@@ -4,7 +4,7 @@ A viewer opens the card for a film they have never seen. Coast should answer **�
 
 This is the product target for comparing methods. The [research record](audits/2026-11-23-taste-measurement/README.md) tracks what currently meets it, where it falls short, and which trade-offs we would accept.
 
-Coast fits a personal model for each enabled medium in the Taste profiles job. Cards, the item dialog and the admin inspector share the same dynamic score. The profile Taste tab shows the preferences behind it. Friend comparisons fit the same kinds of affinities using only the history and ratings each person shares. The row generator still selects and orders titles separately, apart from what the viewer said: that decides which genres have a row and which titles are left out. [Held-out evaluation](audits/2026-11-23-taste-v2/README.md) · [Friend comparisons](audits/2026-11-23-taste-v2/social.md) · [For You score distribution](audits/2026-11-23-taste-raw-start/browse-dispersion.md)
+Coast fits a personal model for each enabled medium in the Taste profiles job. Cards, the item dialog and the admin inspector share the same dynamic score. The profile Taste tab shows the preferences behind it. Friend comparisons fit the same kinds of affinities using only the history and ratings each person shares. Recommendation rows use the card’s learned match and confidence from the same publication. Provider suggestions, genre, author and series overlap, and tie-breaks still affect row order. What the viewer says also decides which genres have a row and which titles are left out. [Held-out evaluation](audits/2026-11-23-taste-v2/README.md) · [Friend comparisons](audits/2026-11-23-taste-v2/social.md) · [For You score distribution](audits/2026-11-23-taste-raw-start/browse-dispersion.md)
 
 The new interface says why in About, at the foot of a title's page: `whySays` in `src/next/taste/words.ts` writes at most two reasons of each sort as sentences, from the same `reasons` as the page behind the match. A match of 50% or more begins with what speaks for it, a lower one with what speaks against it.
 
@@ -33,16 +33,29 @@ Count a canonical movie or show once as an opinion. Keep independently meaningfu
 
 The core profile must work with nobody else’s ratings and with provider audience scores absent. A provider average is a separate optional input to test for incremental value. Any social comparison is a separately identifiable feature with its own permissions. A small private server needs the same personal scoring contract as a larger one.
 
+## A first match in another medium
+
+Before someone has any history in a medium, `taste-transfer.ts` can supply a cautious positive estimate from their other enabled media. Count one rating per family and look for unusually frequent four-star or better ratings on the same topic in at least two media. A medium with negative net evidence vetoes that topic. Use exact labels and the existing subject vocabulary. No fuzzy matches, friend evidence or borrowed negative ratings.
+
+The estimate cannot exceed 75, and confidence cannot exceed 50. Statements can still adjust it. It never replaces an established profile or fills a deliberately withheld fold. A new publication with local history retires the estimate. Changes to category access or home restrictions invalidate it before the next refresh. See the [comparison of three ways to share topics](audits/2026-12-30-taste-results/transfer.md).
+
 ## What the viewer says
 
-Someone can say outright that they love, like, dislike or hate a genre, a theme, a studio or a person. It is kept per person in `taste_statements`, only they see it, and it is never on their profile. The rules are in `src/lib/social/taste-said.ts`; the weights in it are a first choice and were tried on made-up people only.
+Someone can say outright that they love, like, dislike or hate a genre, a theme, a studio or a person. Coast keeps these statements private in `taste_statements`. Changing, confirming or removing one invalidates that person's saved matches. When scheduled refreshes are enabled, the edit requests a new publication. [Training and replay results](audits/2026-12-30-taste-training/README.md) use made-up viewers only.
 
-- What they said is laid over the learned match when it is shown. The learned profile stays as it is, and with nothing said the number is the learned one.
-- Something narrow counts for more than something wide: a genre, then a theme, then a studio, then a person.
-- **Exceptions.** Someone who dislikes anime and rates three Studio Ghibli films high keeps Studio Ghibli. An exception takes two rated titles or more, or their own word. One high rating is none.
+Equivalent spellings such as SciFi, Sci-Fi and Science Fiction count once. When the viewer has saved different answers under those names, the latest one determines the score. Confirmation, exceptions and offers to suggest less refer to that same saved answer. Each original stays editable. Removing the newest one leaves an earlier answer in effect if there is one.
+
+A compound subject such as “Queer romance” can supply two traits on a work. This never turns a narrower declaration into a preference for either broad subject by itself.
+
+- With fewer than 12 direct ratings for the medium in a fit, `taste-said.ts` uses what the viewer said to adjust the match at read time. A like or love can only raise a learned match. A dislike or hate can only lower it.
+- With no prediction yet, a repeated favourite combination can supply the starting score. It is learned from independent rated families, even when there are no statements. Otherwise a statement starts at 50. A positive statement alone can never be the reason for a match below 50.
+- Several preferences can overlap. A partial exception gives up the corresponding share of its influence, including its place in the strongest-first order. When ratings and another statement both contradict a broad preference, the stricter limit applies. This keeps a new like from making the result worse through a change in the ordering of the other preferences.
+- From 12 ratings, `taste-feedback.ts` learns a coefficient for each statement from that medium's ratings. The statement supplies an initial estimate. The model learns how much evidence is already in the prediction and uses the remaining difference before calibration. Cards and rows apply this once. The viewer's words still supply reasons and control exclusions.
+- **Exceptions.** An exception can cancel the effect of a broader statement. The ratings themselves can establish a favourite combination, even before the person says anything about it. Someone who hates a genre but rates three separate films from one studio highly can still get a strong match for a fourth.
+- **Repeated combinations.** Within a subject, each family has one vote, its mean rating. A narrower group needs at least two families, all at four stars or above, with at least two outside it averaging under three. The chance of drawing only liked families without replacement, multiplied by the number of candidate groups tried within the subject, must be at most 5%. Confidence depends on the number of independent families. If all examples share the same maker or performer, require 4½ or higher in every family and learn only the combination. Two inseparable subject labels do not qualify. The strongest matching combination contributes once, with one neutral vote for uncertainty.
 - **Hate** keeps titles out of what Coast suggests, unless an exception holds. They stay in the library and in search.
-- High ratings from three makers or more against something they said make Coast ask “Still true?”. It counts for less until they answer, and Coast never changes it by itself.
-- **Not interested** takes one title out of every suggestion, for that person only. It says nothing about its genre until they say why. Undoing it brings the title back.
+- Contradictory ratings across three makers or more can make Coast ask “Still true?”. Confirmation gives the statement more weight. Coast never changes their answer by itself.
+- **Not interested** removes a title from suggestions immediately. Its canonical work contributes one weak two-star observation at one fifth weight in the next fit. An actual rating or explicit favourite takes priority. Refusals never increase the rating count or appear as example ratings. Undo removes that evidence on refresh.
 - With statements alone and no ratings there is a match for every title they touch. Without either there is none.
 - **Managed profiles** have all of this when the owner of their home gives it to them, and only titles they may see count for what is offered, matched and said. See `docs/homes.md`.
 
@@ -68,8 +81,12 @@ Cards that Coast picked for someone say one short reason once the match is 60% o
 4. **Record the trade-off.** For each candidate record the hypothesis, matched baseline, winners, losers, denominators, uncertainty and concrete examples. A broader spread is useful when it separates tastes more faithfully. A gain confined to one medium can justify a medium-specific experiment. Consistently removing real favourites to eliminate a few false highs needs an explicit product decision.
 5. **Keep an untouched check.** Repeated comparisons on the same history help diagnose errors. Preserve a prediction made before the viewer supplies new feedback to test whether an improvement generalises. Where evidence is sparse, record the result as inconclusive.
 
-The background job can spend time understanding the full history. Item scoring compares that saved personal profile with the item’s current features. Choosing when to run the comparison is an engineering decision. First establish that the comparison predicts personal enjoyment. Row retrieval and For You ranking can then reuse the same evidence.
+The background job can spend time understanding the full history. Item scoring compares that saved personal profile with the item’s current features. Choosing when to run the comparison is an engineering decision. First establish that the comparison predicts personal enjoyment. The refresh job scores all eligible shortlist candidates in batches of 300, including older releases. It stores the match, confidence, return tie-break and whether the fit already includes statements. The card reads current metadata, so a metadata edit can change a card before the next refresh.
 
+
+## From a match to a recommendation
+
+Within a row, each medium ranks its positive, current matches against one another. A title earns the larger of its ordinary bonus and its percentile times 30 points, scaled by confidence in both cases. Ties share one percentile. A lone candidate keeps the ordinary bonus. Neutral, missing, stale and below-neutral scores get no percentile bonus. The number on the card stays the same. Provider positions, the subject of a row and what the viewer has asked to hide still matter.
 
 ## Optional synopsis matching
 

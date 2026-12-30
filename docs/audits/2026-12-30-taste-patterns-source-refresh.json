@@ -1,0 +1,48 @@
+{
+  "epoch": "taste-patterns-2026-12-30",
+  "baseline": "de12f974482429a5b838d159b0a97b3cbf786dec",
+  "blanketAcceptance": false,
+  "review": [
+    "Learn a repeated favourite from independent visible ratings before applying signed statement coefficients. Shared subjects, verified performers and makers can supply evidence. One story has one vote.",
+    "The frozen panel's exception examples at 80 rose from 6 of 104 to 101 on development and 8 of 106 to 102 on validation. The aggregate top twenties gained 30 and 16 five-star titles. No viewer had a clear ranking loss.",
+    "Only the trained combination passed in isolation. The pending result is excluded here. See docs/audits/2026-12-30-taste-results/combinations.md."
+  ],
+  "files": {
+    "docs/taste-match.md": {
+      "previous": "ec63c94a7542ae60c79a197adc0249376e03b6318d14661630c9a677556ccfa7",
+      "current": "5e5a18e813e1735474aab7c1da4e0469938d4706f7b20dc2a61ba049d6246739"
+    },
+    "scripts/source-style.ts": {
+      "previous": "998ce654871afda30894d3cba010599844b9b41f44ad6f8026d47558321204a0",
+      "current": "58ac4a702df43c4e8fcf121f364cb972dd859279d1d6d96f45e45e8477732519"
+    },
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "5810678e8b658b86f6096e4bb8cb24986ba95f52aa058668913ab5af33ad4191",
+      "current": "1d8f048ecdfac0bc1e84735e4bc1ad2e29c27df4269b0aa48d5d81e36f4770c1"
+    },
+    "src/lib/social/taste-feedback.ts": {
+      "previous": "d49a498956ccf6db91a3183ddcce25037f8b4290ac318d3f10f4867333a3a327",
+      "current": "38bc4d2a7e33f041627d79dd9099b3abc55a54b416e282a512886223131b4fe9"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "c3b73a3eecada95c0efa6a27f4a40221e8f85e94bbb02d12af57aa8c60be2d99",
+      "current": "8a26fe4abb423d9025b30071436d3af5c78db03602ff0d93f44bdbb75cf7dba4"
+    },
+    "src/lib/social/taste-personal-publish.server.ts": {
+      "previous": "3c2f035f1ab50184aa972e16daf03106d74e82a3793c7a7a26cd3bb5b61702c4",
+      "current": "45f6a5d70edce96ef1c6c5e1c07e0031f5e9f8f683a9d92f64af238400bacbfb"
+    },
+    "src/lib/social/taste-v2.ts": {
+      "previous": "679ff2e31396d8323cd41c7ef51e8fd9b7d96692f7f56c293e209bec7e23312e",
+      "current": "5d331d77c539fd0fc35918746f028951fbadbaf29d1e74952a1b1bd799f1bc8d"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "ca51669071a212cd515162bea1eea41696fd329a1380ddbfff575f34313c1101",
+      "current": "e13596b12b4036e5ff7720558d3996c8ad744bc227f3f09c1a7db17c4dc7d641"
+    },
+    "tests/taste-feedback.test.ts": {
+      "previous": "2d71ea2a9b11d04b68167362d7609958e9c92fdf518f745d4681368824b0691c",
+      "current": "0e69ea1183b2d2a4c75d2278997a00a331c062dbb7850f1b0d9dd34332b5f3a5"
+    }
+  }
+}

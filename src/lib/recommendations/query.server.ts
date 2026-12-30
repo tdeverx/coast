@@ -13,14 +13,15 @@ import {browseRowTitle,genreRowTitle,relatedRowTitle,recommendationRowTitle} fro
 import {genreReason} from './row-ranking';
 import {dynamicKinds,type GenreReason} from './model';
 import {about,personTaste,workTraits} from '#lib/social/taste-said.server.js';
-import {topicOf} from '#lib/social/taste-topics.js';
-import {ofOf} from '#lib/social/taste-said.js';
+import {statedGenres} from '#lib/social/taste-said.js';
+import type {TasteMedium} from '#lib/social/taste-profile.js';
 /** by hand: how much of what someone says about a title moves it among the others, the same as for what Coast learned. */
 const SAID=.6;
 /** Provider suggestions are read from cache; page reads never perform remote requests. */
 export async function recommendationRows(userId:string,feature:string,url:URL){
  const config=await getFeatureConfig(userId);
- if(!config.features.personalisation)throw new AppError(403,'Personalisation is turned off.','feature_disabled');if(feature!=='row'&&feature!=='recommendations')throw new AppError(404,'Unknown recommendation source.');
+ if(!config.features.personalisation)throw new AppError(403,'Personalisation is turned off.','feature_disabled');
+ if(feature!=='row'&&feature!=='recommendations')throw new AppError(404,'Unknown recommendation source.');
  const category=v.parse(v.picklist(['screen','game','music','reading']),url.searchParams.get('category')??'screen');
  const workId=feature==='row'&&url.searchParams.has('work')?v.parse(v.pipe(v.string(),v.uuid()),url.searchParams.get('work')):null;
  const kind=url.searchParams.has('kind')?v.parse(v.picklist(dynamicKinds),url.searchParams.get('kind')):null;
@@ -35,9 +36,9 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
  const ids=positive.map(work=>work.id),weights=positive.map(work=>work.weight);
  const negative=interests.filter(work=>work.weight<0).flatMap(work=>work.genres);
  const [revision]=await getDb().execute<{revision:string}>(drizzleSql`select ${tasteRevisionSql} as revision from users u where u.id=${userId}::uuid`);
- const {taste,statements,refused}=await personTaste(userId),said=statements.length>0||refused.size>0;
+ const {taste,statements,refused,mature}=await personTaste(userId),said=statements.length>0||refused.size>0;
  // What they love brings in titles that nothing they watched leads to.
- const loved=said&&!workId&&!genre?statements.filter(({trait,how})=>how>0&&ofOf(trait)==='genre').flatMap(({trait})=>topicOf.get(trait)?.words??[trait.slice(trait.indexOf(':')+1)]):[];
+ const loved=said&&!workId&&!genre ? statedGenres(statements) : [];
  const sql=getSql();
  const [result]=await sql`with evidence as (
   select w.id,e.weight,coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]) as genres,coalesce(b.authors,'{}'::text[]) as authors,b.series_title as series from unnest(${sql.array(ids,'UUID')}::uuid[],${sql.array(weights,'FLOAT8')}::float[]) e(id,weight) join works w on w.id=e.id left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
@@ -58,7 +59,9 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
     where av.user_id=${userId} and pc.user_id=${userId} and av.state='available' and pc.status='connected' and pi.enabled
       and (pi.provider='jellyfin' or (pi.provider='steam' and av.source_id='steam-owned'))` : sql`select null::uuid as id where false`}
  ), candidates as (
-  select w.id,coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]) as genres,coalesce(b.authors,'{}'::text[]) as authors,b.series_title as series,coalesce(p.score,0) as provider_score,case when ts.revision=${revision?.revision??''} then ts.score end as learned,case when ts.revision=${revision?.revision??''} then coalesce((ts.score-50)*ts.confidence/100*.6,0) else 0 end as taste_score,
+  select w.id,coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]) as genres,coalesce(b.authors,'{}'::text[]) as authors,b.series_title as series,coalesce(p.score,0) as provider_score,case when ts.revision=${revision?.revision??''} then ts.score end as learned,case when ts.revision=${revision?.revision??''} then coalesce((ts.score-50)*ts.confidence/100*.6,0) else 0 end as taste_score,ts.confidence,
+   case when w.category='music' then 'music' else w.kind end as medium,
+   case when ts.revision=${revision?.revision??''} then ts.breakdown->>'trained'='true' end as trained,
    case when ts.revision=${revision?.revision??''} and ts.score is not null then coalesce((ts.breakdown->>'returnTieBreak')::double precision,0) else 0 end as return_tie_break
   from works w left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id left join provider_matches p on p.id=w.id left join user_taste_scores ts on ts.user_id=${userId} and ts.work_id=w.id
   where (w.category=${category} or ${category}='reading' and w.kind in ('book','comic')) and (w.kind<>'book' or ${config.experimentalBooks}) and (w.kind<>'comic' or ${config.experimentalComics}) and w.kind in ('movie','show','game','album','book','comic') and (${kind}::text is null or w.kind=${kind})
@@ -77,17 +80,25 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
   and (not ${available} or w.id in(select id from available_works))
   and (m.release_date is null or m.release_date<=current_date) and (g.release_date is null or g.release_date<=current_date) and (a.release_date is null or a.release_date<=current_date) and (b.release_date is null or b.release_date<=current_date)
   order by coalesce(p.score,0)+case when ts.revision=${revision?.revision??''} then coalesce((ts.score-50)*ts.confidence/100*.6,0) else 0 end desc,w.id limit 2000
+ ), ranked as (
+  -- The card scale varies by viewer. Give equal matches equal rank, within
+  -- the candidates for this medium, without promoting missing or low scores.
+  select *,case when taste_score>0 then greatest(taste_score,
+    30*percent_rank() over(partition by medium,taste_score>0 order by learned)*confidence/100)
+    else taste_score end as taste_rank from candidates
  ), scored as (
-  select c.id,c.learned,c.return_tie_break,c.provider_score+c.taste_score+least(20,coalesce((select sum(e.weight*2) from evidence e where c.authors&&e.authors or c.series is not null and c.series=e.series),0))+least(30,coalesce((select sum(e.weight) from unnest(c.genres) as candidate_genre(genre) join evidence_genres e on e.genre=candidate_genre.genre),0))-3*(select count(*) from unnest(c.genres) genre where genre=any(${sql.array(negative,'TEXT')}::text[])) as score from candidates c
+  select c.id,c.learned,c.trained,c.medium,c.return_tie_break,c.provider_score+c.taste_rank+least(20,coalesce((select sum(e.weight*2) from evidence e where c.authors&&e.authors or c.series is not null and c.series=e.series),0))+least(30,coalesce((select sum(e.weight) from unnest(c.genres) as candidate_genre(genre) join evidence_genres e on e.genre=candidate_genre.genre),0))-3*(select count(*) from unnest(c.genres) genre where genre=any(${sql.array(negative,'TEXT')}::text[])) as score from ranked c
  ), selected as(select * from scored where score>0 or ${loved.length>0}), totals as(select count(*)::int as total from selected)
- select total,coalesce((select jsonb_agg(row_to_json(p)) from(select id,score,learned from selected order by score desc,return_tie_break desc,case when ${feature}='row' then md5(${orderSeed}||coalesce(${genre}::text,${workId}::text,'')||id::text) else id::text end,id limit ${said?2000:PAGE_SIZE} offset ${said?sql`0`:sql`(least(${requested},greatest(1,ceil(total::numeric/${PAGE_SIZE})::int))-1)*${PAGE_SIZE}`})p),'[]'::jsonb) as candidates from totals`;
- let candidates=result.candidates as {id:string;score:number;learned:number|null}[],total=result.total as number;
+ select total,coalesce((select jsonb_agg(row_to_json(p)) from(select id,score,learned,trained,medium from selected order by score desc,return_tie_break desc,case when ${feature}='row' then md5(${orderSeed}||coalesce(${genre}::text,${workId}::text,'')||id::text) else id::text end,id limit ${said?2000:PAGE_SIZE} offset ${said?sql`0`:sql`(least(${requested},greatest(1,ceil(total::numeric/${PAGE_SIZE})::int))-1)*${PAGE_SIZE}`})p),'[]'::jsonb) as candidates from totals`;
+ let candidates=result.candidates as {id:string;score:number;learned:number|null;trained:boolean|null;medium:TasteMedium}[],total=result.total as number;
  if(said){
   // A row that is about something says nothing about that: only what else a title is about counts there.
   const traits=statements.length?await workTraits(candidates.map(({id})=>id)):new Map<string,readonly import('#lib/social/taste-said.js').Trait[]>(),leave=about(genre);
   const open=candidates.flatMap((one,at)=>{
    if(refused.has(one.id))return [];
-   const base=one.learned??50,match=taste.matchOf({id:one.id,traits:traits.get(one.id)??[]},base,leave),score=one.score+((match.score??50)-base)*SAID;
+   const base = one.learned ?? 50;
+   const match = taste.matchOf({id:one.id, traits:traits.get(one.id) ?? []}, one.learned, leave, one.trained ?? mature.has(one.medium));
+   const score = one.score + ((match.score ?? 50) - base) * SAID;
    // Whoever asks for what is like one title gets it, but never what they hate.
    return match.hidden||(!workId&&(!taste.suggests(match)||score<=0))?[]:[{...one,score,at}];
   }).sort((a,b)=>b.score-a.score||a.at-b.at);
@@ -101,6 +112,11 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
 /** What is like each of a few titles, in one answer: a page asks for the rows that come near together. Each is what `row` says for that title alone. */
 export async function likeRows(userId:string,url:URL){
  const works=v.parse(v.pipe(v.array(v.pipe(v.string(),v.uuid())),v.minLength(1),v.maxLength(8)),[...new Set((url.searchParams.get('works')??'').split(',').filter(Boolean))]);
- const answers=await Promise.all(works.map(work=>{const one=new URL(url);one.searchParams.delete('works');one.searchParams.set('work',work);return recommendationRows(userId,'row',one);}));
+ const answers=await Promise.all(works.map(work=>{
+   const one=new URL(url);
+   one.searchParams.delete('works');
+   one.searchParams.set('work',work);
+   return recommendationRows(userId,'row',one);
+ }));
  return {rows:Object.fromEntries(works.map((work,at)=>[work,answers[at]!.items]))};
 }

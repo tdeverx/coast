@@ -1,0 +1,24 @@
+{
+  "epoch": "taste-benchmark-2026-12-30",
+  "baseline": "7733b7a8c254164e86369ad9bc1d4cdece7177ed",
+  "blanketAcceptance": false,
+  "review": [
+    "A fresh fictional publication with 83 film and 83 show scores failed the historical reader's format assertion. The new shortlist stores ranking metadata instead of a historical match breakdown.",
+    "Prepare the incumbent breakdowns from the current lifetime references only inside the isolated benchmark transaction. Preserve the current policy and revision checks. The application and its ranking weights are unchanged.",
+    "On PostgreSQL 19, all seven variants completed 20 measured trials at both 24 and 72 cards with unchanged percentages. The complete profiles and score rows matched before and after both completion and a separate SIGINT after seven trials."
+  ],
+  "files": {
+    "scripts/benchmarks/incumbent-taste.ts": {
+      "previous": "4a3eb991415113423da16b8d6ea918f8100e3b7fce13626855e772deaf131c51",
+      "current": "377ebec0097433e31250a1a5c898ce7b4519b99559bd07c3cb3bc3b748220e71"
+    },
+    "scripts/taste-card-benchmark.ts": {
+      "previous": "15fa93f01cf7fb4359bb2b8db18bb65288abf6aeb62331dbcd8bf24666f96b5c",
+      "current": "83d0338568095b974fc6447c272351d0e930467a3a7622cf5d1fe1b29977efde"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "736cb78e3204514cc97029b0e3245e78910c5fa0048353af64768388b9dd4d52",
+      "current": "441cba3eec317c1aec06ac2e17708627bf3a782480577337a1f8f1e03a04afab"
+    }
+  }
+}

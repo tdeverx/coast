@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {sql as query} from 'drizzle-orm';
+import {sql as query, type SQL} from 'drizzle-orm';
 import {getDb,getSql} from '#lib/server/db/index.js';
 import {trackReadQuery} from '#lib/server/db/read-cancellation.js';
 import {AppError} from '#lib/server/security/errors.js';
@@ -9,8 +9,11 @@ import {homeLimit,visibleTitles} from '#lib/server/auth/home-limits.server.js';
 import {workCardsById} from '#lib/collection/query.server.js';
 import type {ShelfItem} from '#lib/ui/shelves/types.js';
 import {BoundedStore} from './taste-store';
-import {isTrait,ofOf,tasteOf,traitsOf,wordOf,type Rated,type Reason,type Said,type Statement,type Taste,type Trait} from './taste-said';
+import {scheduleTasteRefresh} from './taste-cache.server';
+import {isTrait,ofOf,statementRatingMinimum,statementSources,tasteOf,traitsOf,wordOf,type Rated,type Reason,type Said,type Statement,type Taste,type Trait} from './taste-said';
+import type {TasteMedium} from './taste-profile';
 import {topicOf} from './taste-topics';
+import {buildFamilyAliases} from './taste-personal-evidence.server';
 import type {TasteAnswer,TasteChoice,TasteGroup,TasteOffer,TasteRefused} from './taste-page';
 
 /** by hand: how long what a title is about is held before it is read again, and how many titles stand for what there is to pick from. */
@@ -62,42 +65,62 @@ export async function workTraits(ids:readonly string[]){
  return result;
 }
 
-type Person={stamp:string;at:number;bytes:number;statements:Statement[];refused:ReadonlySet<string>;rated:Rated[];taste:Taste};
+type Person={stamp:string;at:number;bytes:number;statements:Statement[];refused:ReadonlySet<string>;rated:Rated[];taste:Taste;
+  mature:ReadonlySet<TasteMedium>};
 const people=new BoundedStore<Person>(32*1024*1024,10*60_000);
+export async function savedStatements(userId: string) {
+  return trackReadQuery(() => getSql()<Statement[]>`select trait,name,how,sure from taste_statements where user_id=${userId} order by updated_at desc,trait`);
+}
 /** What someone said, turned down and rated, ready to weigh. It is read again as soon as any of that changes. */
 export async function personTaste(userId:string):Promise<Person>{
  const sql=getSql();
  const [mark]=await trackReadQuery(()=>sql<{stamp:string}[]>`select concat_ws(':',
   coalesce((select revision::text from content_revisions where scope=${userId}::text and domain='tracking'),'0'),
-  (select concat(count(*),max(updated_at),count(*) filter(where sure)) from taste_statements where user_id=${userId}),
-  (select concat(count(*),max(created_at)) from not_interested where user_id=${userId}),
+  coalesce((select revision::text from content_revisions where scope=${userId}::text and domain='taste'),'0'),
   (select concat(count(*),max(updated_at)) from ratings where user_id=${userId})) as stamp`);
  // What a managed profile rated before its limits changed counts for nothing while it is out of its sight, and no reason names it.
- const {homeOwnerId}=await getFeatureConfig(userId),seen=homeOwnerId?await visibleTitles(userId,Array.from(await trackReadQuery(()=>sql<{id:string}[]>`select media_id as id from ratings where user_id=${userId} order by media_id`),({id})=>id)):undefined;
- const stamp=seen?mark!.stamp+':'+createHash('sha256').update(seen.join()).digest('hex'):mark!.stamp;
+ const config=await getFeatureConfig(userId),seen=config.homeOwnerId?await visibleTitles(userId,Array.from(await trackReadQuery(()=>sql<{id:string}[]>`select media_id as id from ratings where user_id=${userId} order by media_id`),({id})=>id)):undefined;
+ const allowed=['screen','music','game','book','comic'].filter(category=>categoryEnabled(config,category));
+ const stamp=mark!.stamp+':'+allowed.join()+(seen?':'+createHash('sha256').update(seen.join()).digest('hex'):'');
  const had=people.get(userId);
  if(had?.stamp===stamp&&Date.now()-had.at<FRESH)return had;
  const [statements,refused,rated]=await Promise.all([
-  trackReadQuery(()=>sql<Statement[]>`select trait,name,how,sure from taste_statements where user_id=${userId} order by updated_at desc,trait`),
+  savedStatements(userId),
   trackReadQuery(()=>sql<{id:string}[]>`select work_id as id from not_interested where user_id=${userId}`),
-  trackReadQuery(()=>sql<{id:string;title:string;stars:number}[]>`select w.id,coalesce(m.title,g.title,a.title,b.title) as title,r.value as stars from ratings r join works w on w.id=r.media_id
+  trackReadQuery(()=>sql<{id:string;title:string;stars:number;medium:TasteMedium;keys:string[]}[]>`select w.id,coalesce(m.title,g.title,a.title,b.title) as title,r.value as stars,
+   array[w.id::text] || array(select 'collection:'||parent_id from media_relationships where child_id=w.id and kind in ('collection','franchise'))
+    || array(select 'feature:'||(item->>'id') from work_features f cross join lateral jsonb_array_elements(nullif(f.features->'franchises','null'::jsonb)) item
+      where f.work_id=w.id and item->>'id' is not null) as keys,
+   case when w.category='music' then 'music' else w.kind end as medium from ratings r join works w on w.id=r.media_id
    left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
-   where r.user_id=${userId} and w.kind in ('movie','show','album','artist','game','book','comic') and coalesce(m.title,g.title,a.title,b.title) is not null and (${!seen} or r.media_id=any(${list(seen??[])}::uuid[])) order by r.updated_at desc limit ${RATED}`),
+   where r.user_id=${userId} and w.category=any(${sql.array(allowed,'TEXT')}::text[]) and w.kind in ('movie','show','album','artist','game','book','comic') and coalesce(m.title,g.title,a.title,b.title) is not null and (${!seen} or r.media_id=any(${list(seen??[])}::uuid[])) order by r.updated_at desc limit ${RATED}`),
  ]);
- const traits=await workTraits(rated.map(({id})=>id)),all=Array.from(rated,({id,title,stars}):Rated=>({id,title,stars:Number(stars),traits:traits.get(id)??[]}));
+ const families=buildFamilyAliases(rated);
+ const traits=await workTraits(rated.map(({id})=>id)),all=Array.from(rated,({id,title,stars}):Rated=>({id,title,stars:Number(stars),traits:traits.get(id)??[],family:families[id]}));
  const said=Array.from(statements,one=>({trait:one.trait,name:one.name,how:Number(one.how) as Said,sure:one.sure})),called=new Map(said.map(({trait,name})=>[trait,name]));
- const person:Person={stamp,at:Date.now(),bytes:2000+all.reduce((sum,{traits})=>sum+250+traits.length*20,0),statements:said,refused:new Set(Array.from(refused,({id})=>id)),rated:all,
+ // Only used while the job is pending. A published fold knows its own eligible count.
+ const mature = new Set<TasteMedium>();
+ for (const [medium, rows] of Map.groupBy(rated, row => row.medium)) {
+   if (rows.length >= statementRatingMinimum) mature.add(medium);
+ }
+ const person:Person={stamp,at:Date.now(),bytes:2000+all.reduce((sum,{traits})=>sum+250+traits.length*20,0),statements:said,refused:new Set(Array.from(refused,({id})=>id)),rated:all,mature,
   taste:tasteOf(said,all,trait=>topicOf.get(trait)?.name??called.get(trait)??nameOf(trait))};
  people.set(userId,person);
  return person;
 }
 
-/** What someone said on top of what Coast learned, for titles with a score or without one. */
-export async function withSaid(userId:string,targets:readonly {id:string;root:string;score:number|null}[]){
- const {taste,statements,rated}=await personTaste(userId);
- if(!targets.length||(!statements.length&&!rated.length))return new Map<string,{score:number|null;reasons:Reason[]}>();
+/** Explanations always use the viewer's words. Only cold models need a numeric adjustment. */
+export async function withSaid(userId:string,targets:readonly {id:string;root:string;score:number|null;trained?:boolean;medium?:TasteMedium}[]){
+ const {taste,statements,rated,mature}=await personTaste(userId);
+ if(!targets.length||(!statements.length&&!rated.length))return new Map<string,{score:number|null;reasons:Reason[];prior?:number}>();
  const traits=await workTraits(targets.map(({root})=>root));
- return new Map(targets.map(({id,root,score})=>{const work={id:root,traits:traits.get(root)??[]},match=taste.matchOf(work,score);return [id,{score:match.score,reasons:match.score===null?[]:taste.reasonsOf(work,match)}] as const;}));
+ return new Map(targets.map(({id,root,score,trained,medium})=>{
+   const work = {id:root, traits:traits.get(root) ?? []};
+   const fitted = trained ?? (!!medium && mature.has(medium));
+   const prior = !fitted && score === null ? taste.pendingRating(work) : undefined;
+   const match = taste.matchOf(work, prior ?? score, undefined, fitted);
+   return [id, {score:match.score, prior, reasons:match.score === null ? [] : taste.reasonsOf(work,match)}] as const;
+ }));
 }
 /** The one reason that fits under a card or beside a score: what speaks for it, or for a low score what speaks against it. */
 export const shortReason=(score:number,reasons:readonly Reason[])=>reasons.find(({good})=>good===(score>=50))?.short;
@@ -157,10 +180,14 @@ export async function tastePage(userId:string):Promise<TasteAnswer>{
  const some=(of:keyof typeof MOST)=>{const own=statements.filter(({trait})=>ofOf(trait)===of),rest=all.filter(one=>one.of===of&&!own.some(({trait})=>trait===one.trait)).slice(0,Math.max(0,MOST[of]-own.length));const kept=new Set([...own,...rest].map(({trait})=>trait));return [...all.filter(({trait})=>kept.has(trait)),...own.filter(({trait})=>!all.some(one=>one.trait===trait))];};
  const parts=[{name:'Genres',all:some('genre')},{name:'Themes',all:some('tag')},{name:'Studios',all:some('studio')},{name:'People',all:some('by')}];
  const choices=new Map((await withFaces(userId,parts.flatMap(({all})=>all),found)).map(one=>[one.trait,one]));
- const word=(trait:Trait)=>wordOf(trait,nameOf(trait)),but=new Map(taste.exceptions().map(one=>[one.from,one]));
+ // The scorer uses the common subject. A confirmation or edit must refer
+ // to the exact saved answer that supplied it, even if another spelling exists.
+ const sources=statementSources(statements);
+ const original=(trait:Trait)=>sources.get(trait)?.trait??trait;
+ const word=(trait:Trait)=>wordOf(trait,nameOf(trait)),but=new Map(taste.exceptions().map(one=>[original(one.from),one]));
  return {
   said:statements.map(({trait,name,how})=>{const one=but.get(trait);return {...(choices.get(trait)??{trait,name,word:wordOf(trait,name)}),how,except:one&&{word:word(one.because),many:one.many,stars:one.stars}};}),
-  doubts:taste.doubts.map(one=>({...one,word:word(one.trait)})),
+  doubts:taste.doubts.map(one=>({...one,trait:original(one.trait),word:word(one.trait)})),
   groups:parts.map(({name,all}):TasteGroup=>({name,all:all.map(({trait})=>choices.get(trait)!)})).filter(({all})=>all.length),
  };
 }
@@ -176,30 +203,50 @@ export async function findTaste(userId:string,query:string):Promise<TasteChoice[
  return withFaces(userId,all,found);
 }
 
+/** The new evidence and the request for publication commit together. The regular
+ * maintenance lock coalesces clicks with an already scheduled publication. */
+async function changeFeedback(userId: string, mutation: SQL) {
+  return getDb().transaction(async tx => {
+    const [change] = await tx.execute(query`${mutation} returning user_id`);
+    if (!change) return false;
+    await tx.execute(query`select pg_advisory_xact_lock(hashtextextended('provider-maintenance',0))`);
+    await scheduleTasteRefresh(tx, false, userId);
+    return true;
+  });
+}
+
 /** Love, like, dislike or hate something, or say nothing about it again. */
 export async function sayTaste(userId:string,trait:string,how:Said|null,name?:string){
  await requireFeature(userId,'personalisation');
  if(!isTrait(trait))throw new AppError(400,'Choose something from the list.');
  const sql=getSql();
- if(how===null){await sql`delete from taste_statements where user_id=${userId} and trait=${trait}`;return;}
+ if(how===null){
+   await changeFeedback(userId, query`delete from taste_statements where user_id=${userId} and trait=${trait}`);
+   return;
+ }
  const [{many}]=await sql<{many:number}[]>`select count(*)::int as many from taste_statements where user_id=${userId} and trait<>${trait}`;
  // by hand: more than anybody says, and few enough to weigh for every title
  if(many>=500)throw new AppError(400,'That is as much as Coast can keep. Take something back first.');
  const called=topicOf.get(trait)?.name??names.get(trait)??(name?.trim().toLowerCase()===trait.slice(trait.indexOf(':')+1)?name.trim():trait.slice(trait.indexOf(':')+1));
- await sql`insert into taste_statements(user_id,trait,name,how) values(${userId},${trait},${called},${how}) on conflict(user_id,trait) do update set how=excluded.how,name=excluded.name,sure=false,updated_at=now()`;
+ await changeFeedback(userId, query`insert into taste_statements(user_id,trait,name,how) values(${userId},${trait},${called},${how})
+  on conflict(user_id,trait) do update set how=excluded.how,name=excluded.name,sure=false,updated_at=now()
+  where (taste_statements.how,taste_statements.name,taste_statements.sure) is distinct from (excluded.how,excluded.name,false)`);
 }
 /** Their ratings say otherwise, and what they said is still true. */
 export async function keepTaste(userId:string,trait:string){
  await requireFeature(userId,'personalisation');
- await getSql()`update taste_statements set sure=true,updated_at=now() where user_id=${userId} and trait=${trait}`;
+ await changeFeedback(userId, query`update taste_statements set sure=true,updated_at=now() where user_id=${userId} and trait=${trait} and not sure`);
 }
 /** One title is never suggested again, or may be again. */
 export async function refuse(userId:string,workId:string,on:boolean){
  await requireFeature(userId,'personalisation');
- const sql=getSql();
- if(!on){await sql`delete from not_interested where user_id=${userId} and work_id=${workId}`;return;}
- const [work]=await sql`insert into not_interested(user_id,work_id) select ${userId},id from works where id=${workId} on conflict(user_id,work_id) do update set created_at=not_interested.created_at returning work_id`;
- if(!work)throw new AppError(404,'This title was not found.');
+ if (!on) {
+   await changeFeedback(userId, query`delete from not_interested where user_id=${userId} and work_id=${workId}`);
+   return;
+ }
+ const inserted = await changeFeedback(userId, query`insert into not_interested(user_id,work_id)
+  select ${userId},id from works where id=${workId} on conflict(user_id,work_id) do nothing`);
+ if (!inserted && !(await getSql()`select id from works where id=${workId}`).length) throw new AppError(404,'This title was not found.');
 }
 
 /** Everything someone turned down, the latest first. */
@@ -214,15 +261,19 @@ export async function refusals(userId:string):Promise<TasteRefused>{
 /** What someone could want less of after turning one title down, and how many other suggestions would go with it. Nothing is said for them. */
 export async function tasteOffers(userId:string,workId:string):Promise<TasteOffer[]>{
  await requireFeature(userId,'personalisation');
- const {statements,rated,refused}=await personTaste(userId),said=new Map(statements.map(one=>[one.trait,one.how]));
- const own=((await workTraits([workId])).get(workId)??[]).filter(trait=>!((said.get(trait)??0)<0));
+ const {statements,rated,refused,taste:now}=await personTaste(userId),sources=statementSources(statements);
+ const own=((await workTraits([workId])).get(workId)??[]).filter(trait=>(sources.get(trait)?.how??0)>=0);
  if(!own.length)return [];
- const scored=await getSql()<{id:string;score:number}[]>`select s.work_id as id,s.score from user_taste_scores s where s.user_id=${userId} and s.score>50 and s.work_id<>${workId}
+ const scored=await getSql()<{id:string;score:number;trained:boolean}[]>`select s.work_id as id,s.score,coalesce(s.breakdown->>'trained'='true',false) as trained
+  from user_taste_scores s where s.user_id=${userId} and s.score>50 and s.work_id<>${workId}
   and not exists(select 1 from tracking_state t where t.media_id=s.work_id and t.user_id=${userId} and (t.watched or t.dropped)) order by s.score desc,s.work_id limit 2000`;
- const seen=new Set(await visibleTitles(userId,Array.from(scored,({id})=>id))),traits=await workTraits([...seen]),now=tasteOf(statements,rated,nameOf);
- const open=Array.from(scored.filter(({id})=>seen.has(id)),({id,score})=>({id,score:Number(score),traits:traits.get(id)??[]})).filter(one=>!refused.has(one.id)&&now.suggests(now.matchOf(one,one.score)));
+ const seen=new Set(await visibleTitles(userId,Array.from(scored,({id})=>id))),traits=await workTraits([...seen]);
+ const open = Array.from(scored.filter(({id}) => seen.has(id)), ({id,score,trained}) => ({id, score:Number(score), trained, traits:traits.get(id) ?? []}))
+   .filter(one => !refused.has(one.id) && now.suggests(now.matchOf(one, one.score, undefined, one.trained)));
  return own.map(trait=>{
-  const then=tasteOf([...statements.filter(one=>one.trait!==trait),{trait,name:nameOf(trait),how:-1,sure:false}],rated,nameOf);
-  return {trait,name:nameOf(trait),word:wordOf(trait,nameOf(trait)),gone:open.filter(one=>one.traits.includes(trait)&&!then.suggests(then.matchOf(one,one.score))).length};
+  const then=tasteOf([{trait,name:nameOf(trait),how:-1,sure:false},...statements],rated,nameOf);
+  const existing = new Set(sources.keys());
+  existing.delete(trait);
+  return {trait:sources.get(trait)?.trait??trait,name:nameOf(trait),word:wordOf(trait,nameOf(trait)),gone:open.filter(one=>one.traits.includes(trait)&&!then.suggests(then.matchOf(one,one.score,one.trained ? existing : undefined))).length};
  }).sort((a,b)=>Number(!a.gone)-Number(!b.gone)||a.gone-b.gone||a.word.localeCompare(b.word)).slice(0,6);
 }
