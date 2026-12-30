@@ -113,7 +113,8 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
     const dx = amount(point.x, origin.x, width);
     const dy = amount(point.y, origin.y, height);
     give.pull({ growth: active ? (options.scale ?? spec.scale) : rest(), x: dx * width, y: dy * height, strain: Math.abs(dx) - Math.abs(dy) }, spring);
-    springTo(light, Number(active), { response: active ? 0.1 : 0.5, dampingRatio: 1 });
+    // Coast: the last of it is less than a step of a colour.
+    springTo(light, Number(active), { response: active ? 0.1 : 0.5, dampingRatio: 1, rest: { displacement: 0.002, speed: 0.05 } });
   }
   /** A force from outside, never more than takes it as far as a press would, also when several arrive together. */
   function force(vx: number, vy: number, { width: w, height: h }: Size) {

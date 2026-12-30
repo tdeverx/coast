@@ -60,7 +60,7 @@
   const box = $derived(as === 'number' ? { foot: 0.74, high: 0.755 } : { foot: 0.92, high: 1.32 });
 </script>
 
-{#snippet drawn(part: string, i: number)}{@const across = { x: -(begins[i] ?? 0), width: whole, height: '100%', preserveAspectRatio: 'xMidYMid slice' }}<svg class="cutout" preserveAspectRatio="xMinYMax meet" data-as={as} data-grey={(shown && isMarked(shown)) || undefined} class:large role={i ? undefined : 'img'} aria-label={i ? undefined : text} aria-hidden={i ? true : undefined} viewBox="0 0 {longs[i] || 1} {size * box.high || 1}" {@attach share('--aside', () => aside, 'refocus')} {@attach share('--near', () => answer.steps > 0, 'carry')} {@attach share('--held', () => answer.steps > 2, 'carry')}>
+{#snippet drawn(part: string, i: number)}{@const across = { x: -(begins[i] ?? 0), width: whole, height: '100%', preserveAspectRatio: 'xMidYMid slice' }}<svg class="cutout" preserveAspectRatio="xMinYMax meet" data-as={as} data-grey={(shown && isMarked(shown)) || undefined} class:large role={i ? undefined : 'img'} aria-label={i ? undefined : text} aria-hidden={i ? true : undefined} viewBox="0 0 {longs[i] || 1} {size * box.high || 1}" {@attach share('--aside', () => aside, 'refocus', { little: true })} {@attach share('--near', () => answer.steps > 0, 'carry', { little: true })} {@attach share('--held', () => answer.steps > 2, 'carry')}>
   <clipPath id="{id}-{i}"><text x="0" y={size * box.foot} {@attach measure(i, part)}>{part}</text></clipPath>
   <g clip-path="url(#{id}-{i})">
     {@render through(under)}

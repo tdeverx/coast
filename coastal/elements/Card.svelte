@@ -125,7 +125,9 @@
   useColours(() => place !== 'page' && (over || at || kept));
   const used = $derived(as !== undefined || live && (over || at || kept || out));
   const down = $derived(as === 'held' || answer.steps > 2);
-  const own = $props.id(), id = $derived(same ?? own), row = useRow(), aside = $derived(told || (row?.at !== undefined && row.at !== id));
+  /** On the screen or about to be. A long section has many more cards than that, and one nobody can see has no reason to step back. */
+  let near = $state(false);
+  const own = $props.id(), id = $derived(same ?? own), row = useRow(), aside = $derived((near || place !== 'page') && (told || (row?.at !== undefined && row.at !== id)));
   $effect(() => { const is = over || at || kept || out; untrack(() => { onpoint?.(is); row?.point(id, is); }); });
   $effect(() => () => row?.point(untrack(() => id), false));
   const round = $derived(shape === 'circle');
@@ -150,7 +152,6 @@
   // Room for two panels, with their edges, or one above the other.
   let above = $state(false);
   const measureNest: Attachment<HTMLElement> = (node) => resized(() => { above = node.clientWidth < 2 * SIDE; }, node);
-  let near = $state(false);
   /** A hand that trembles still rests. One that goes on starts over, and one that presses or has a menu open wants something else. */
   const waitsFor: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
@@ -237,8 +238,8 @@
     {:else if presses}<button class="open" data-hit type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint bind:this={body} {@attach answer.watch} aria-label={says} aria-haspopup="menu" aria-expanded={opener.open} onclick={() => opener.toggle()}></button>{/if}
     {#if near || at}
       <div class="top" class:quiets class:both={!!shown['top-left'] && !!shown['top-right']} {@attach quietly} {@attach fits('top', [shown['top-left'], shown['top-right']])}>
-        <div class="corner" class:aside={round} bind:this={spots['top-left']} {@attach round && share('--aside', () => here && !!menu && !slim, 'carry')} {@attach round && !!shown['top-left'] && reach}>{@render corner('top-left')}</div>
-        {#if !round}<div class="corner aside" bind:this={spots['top-right']} {@attach share('--aside', () => here && !!menu && !slim, 'carry')}>{@render corner('top-right')}</div>{/if}
+        <div class="corner" class:aside={round} bind:this={spots['top-left']} {@attach round && share('--aside', () => here && !!menu && !slim, 'carry', { little: true })} {@attach round && !!shown['top-left'] && reach}>{@render corner('top-left')}</div>
+        {#if !round}<div class="corner aside" bind:this={spots['top-right']} {@attach share('--aside', () => here && !!menu && !slim, 'carry', { little: true })}>{@render corner('top-right')}</div>{/if}
       </div>
       <div class="bottom" class:quiets class:both={!!shown['bottom-left'] && !!shown['bottom-right']} {@attach quietly} {@attach fits('bottom', [shown['bottom-left'], shown['bottom-right']])}>
         <div class="corner" bind:this={spots['bottom-left']}>{@render corner('bottom-left')}</div>

@@ -360,7 +360,7 @@ export class Bar {
     const control: Control | undefined = !mine || mine.off(setting) || setting.ask ? undefined : setting.kind === 'switch' ? { type: 'switch', on: now as boolean, set }
       : setting.kind === 'slider' && !setting.max ? { type: 'slider', value: now as number, set }
       : setting.kind === 'choice' && setting.options.length <= 3 ? { type: 'choice', value: now as string, options: setting.options, set } : undefined;
-    return [{ id: `set-${path[0]}-${id}`, name, icon, also: `${also} ${setting.in}`, note: setting.near && control ? undefined : setting.in, control, kind: 'setting', fit: 'line', stay: !!control, run: control ? undefined : () => sets.leads(path) }];
+    return [{ id: `set-${path[0]}-${id}`, name, icon, also: `${also} ${setting.in}`, note: setting.near && control ? undefined : path[0] === 'server' ? `Backstage, ${setting.in}` : setting.in, control, kind: 'setting', fit: 'line', stay: !!control, run: control ? undefined : () => sets.leads(path) }];
   };
   /** The tabs the settings stand in, your status, and every setting whoever looks gets to. */
   settings = (): Item[] => {

@@ -10,7 +10,7 @@
   import Trouble from '../Trouble.svelte';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { ProgressExperimentContent } from '#lib/progress-experiment.js';
-  import { Known, fits } from '../card/known.svelte';
+  import { knowing } from '../card/knowing.svelte';
   import { canOf } from '../card/menu/can';
   import Title from '../card/Title.svelte';
   import NoneLike from '../library/NoneLike.svelte';
@@ -22,9 +22,8 @@
   import { filterOf, partsFor, settingsOf, watching } from './parts.svelte';
   import { alone, atEpisode, hrefOf, keyOf, lies, named, ordersOf, partOf, partsOf, pathOf, viewOf, viewsOf, type Order, type Type, type View } from './views';
   let { type = 'all' }: { /** All that is watched, or one of the types with a page of their own. */ type?: Type } = $props();
-  const me = untrack(() => page.data.user?.id ?? ''), may = $derived(page.data.capabilities);
-  const known = new Known(() => ({ friends: !!may.social, taste: fits(page.data), scope: contentRevisionKey(page.data, ['social']) }));
-  $effect(() => known.stop);
+  const me = untrack(() => page.data.user?.id ?? '');
+  const known = knowing();
   const revision = $derived(contentRevisionKey(page.data, ['tracking', 'social']));
 
   const own = untrack(() => alone(type)), views = untrack(() => viewsOf(false, type, canOf(page.data).keep)), parts = untrack(() => partsFor(me, type)), set = watching(me), sorted = keptOn<{ order: Order }>(untrack(() => hrefOf(type)), me, { order: 'last' });

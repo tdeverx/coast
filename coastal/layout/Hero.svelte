@@ -250,7 +250,8 @@
       {#if aside}<div class="aside">
       <div class="note"><Swap id={title.note && title.id} what={title.note}>{#snippet children(note)}<Text lines={2}>{note}</Text>{/snippet}</Swap></div>
       {#if titles.length > 1 || any}
-        <div class="turns">
+        <!-- A side comes in over them, and its words would stand on top of theirs. -->
+        <div class="turns" inert={side.near} {@attach motion.focus(() => !side.near)}>
           {#if titles.length > 1}<Arrow way="back" label="Previous" onclick={() => void step(-1)} />{/if}
           <Button bare material="none" icon="pause" label="Pause" pressed={paused} whenOn={{ icon: 'play', label: 'Play' }} onclick={flip} />
           {#if any}<Button bare material="none" icon="muted" label="Sound" pressed={sound} whenOn={{ icon: 'volume', label: 'Mute' }} disabled={!trailer} onclick={() => (sound = !sound)} />{/if}
@@ -302,6 +303,7 @@
   .does, .can, .aside, .turns { display: flex; align-items: center; gap: var(--space-gap); min-height: var(--size-control); }
   .does { pointer-events: auto; }
   .can, .turns { flex: none; }
+  .turns[inert] { opacity: 0; visibility: hidden; }
   .aside, .note { flex: 1; min-width: 0; }
   .narrow .does { flex-direction: column; align-items: stretch; }
   /* Closer together on a phone, so the first one keeps room for its word. */
