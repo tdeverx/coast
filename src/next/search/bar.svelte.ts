@@ -30,7 +30,7 @@ import { Answers } from './answers.svelte';
 import type { Door } from './doors';
 import type { House } from './house.svelte';
 import { pageOf, turnOf } from './turns';
-import { about, arrange, iconOf, inside, partOf, linesOf, lookOf, matches, noteOf, pathOf, personOf, ranked, sourceOf, titleOf, trailed, wayOf, type Control, type Item, type Person, type Step, type Title, type Way } from './found';
+import { about, arrange, iconOf, inside, partOf, peopleOf, linesOf, lookOf, matches, noteOf, pathOf, personOf, ranked, sourceOf, titleOf, trailed, wayOf, type Control, type Item, type Person, type Step, type Title, type Way } from './found';
 
 /** What `worlds` on Coast's server answers for each, with one title of it for a picture. */
 export type WorldTile = { id: string; name: string; titles: number; have: number; seen: number; item: MediaView | null };
@@ -466,10 +466,10 @@ export class Bar {
   /** The way to all of one part, when there is more than it shows. What was typed goes along. */
   more = (part: string, many: number, out: boolean): Item => {
     const place = this.places.find((one): one is Place & { type: LibraryType } => !!one.type && one.name === part), medium = this.#mediumOf[part], base = { id: `more-${out ? 'out-' : ''}${part}`, name: part === 'In Coast' ? 'More in Coast' : `More ${part.toLowerCase()}`, note: out ? undefined : String(many), keeps: part, kind: 'page', fit: 'line' } as const;
-    if (part === 'Cast and crew') return { ...base, icon: 'user', bare: true, medium: 'watch', find: text => this.#answers.fits(text) ? this.#answers.cast : [] };
+    if (part === 'People') return { ...base, icon: 'user', bare: true, medium: 'watch', find: text => peopleOf(text, this.#all(text, part), this.#answers.fits(text) ? this.#answers.cast : []) };
     if (out && medium) return { ...base, name: `More ${part.toLowerCase()} not in your library`, icon: iconOf[medium], bare: true, medium, find: (text) => this.#beyond(text, part, medium) };
     if (place) return { ...this.inType(place), ...base, art: undefined };
-    return { ...base, icon: part === 'People' ? 'friends' : medium ? iconOf[medium] : 'list', bare: true, medium, find: (text) => [...this.#all(text, part), ...(medium ? this.#beyond(text, part, medium) : [])] };
+    return { ...base, icon: medium ? iconOf[medium] : 'list', bare: true, medium, find: (text) => [...this.#all(text, part), ...(medium ? this.#beyond(text, part, medium) : [])] };
   };
   #mediumOf: Partial<Record<string, SearchSurface>> = { Movies: 'watch', Shows: 'watch', Seasons: 'watch', Episodes: 'watch', Collections: 'watch', Music: 'listen', Books: 'read', Comics: 'read', Games: 'play' };
   /** What someone did, as a place to look in. */

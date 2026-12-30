@@ -144,6 +144,22 @@ run('the first local answer survives a failed provider and the multi response br
   } finally { remote.mockRestore(); }
 });
 
+run('a person in the multi response never prevents the existing fallback title lookup', async () => {
+  const paths:string[] = [];
+  const remote = spyOn(tmdb,'getTmdb').mockResolvedValue(new TmdbAdapter(async path => {
+    paths.push(path);
+    return {results:paths.length === 1
+      ? [{media_type:'person',id:60001,name:'Golden Sound',known_for:[{title:'Glass Storm'}]}]
+      : [{media_type:'movie',id:60002,title:'Golden Sound'}]};
+  }));
+  try {
+    const answer = await search(owner,'Golden Sound','all');
+    expect(answer.people?.[0]).toMatchObject({id:60001,name:'Golden Sound'});
+    expect(answer.items.map(item => item.title)).toContain('Golden Sound');
+    expect(paths).toHaveLength(2);
+  } finally { remote.mockRestore(); }
+});
+
 run('a managed viewer loses hidden credits in answers, discovery, training, explanations and direct lookups', async () => {
   const db = getSql();
   const viewer = crypto.randomUUID();

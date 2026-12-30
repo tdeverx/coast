@@ -963,7 +963,7 @@ export async function searchMedia(userId: string, query: string, initial?: Await
       let found = result.titles;
       more = found.length > 0;
       const fallback = searchFallback(needle);
-      if (!found.length && !people.length && fallback)
+      if (!found.length && fallback)
         found = (await adapter.search(fallback)).filter(item => searchScore(needle, item) >= 550);
       if (found.length) {
         attemptedImport = true;

@@ -118,9 +118,9 @@ export const lookOf = ({ medium, kind, tmdb, name }: Title) => (medium === 'watc
 
 /** What it stands under. Every type has its own part, so the pictures in one have one shape and their names line up. */
 const types: Record<string, string> = { movie: 'Movies', show: 'Shows', season: 'Seasons', episode: 'Episodes', album: 'Music', artist: 'Music', track: 'Music', book: 'Books', comic: 'Comics', game: 'Games', collection: 'Collections' };
-export const partOf = ({ kind, title }: Item) => (title ? types[title.kind] ?? 'More' : kind === 'person' ? 'People' : kind === 'credit' ? 'Cast and crew' : 'In Coast');
+export const partOf = ({ kind, title }: Item) => (title ? types[title.kind] ?? 'More' : kind === 'person' || kind === 'credit' ? 'People' : 'In Coast');
 /** How many of one part before the next has its turn. */
-const most = (part: string) => (part === 'People' || part === 'Cast and crew' || part === 'In Coast' ? 4 : 3);
+const most = (part: string) => (part === 'People' || part === 'In Coast' ? 4 : 3);
 /** A type with more than there is room for ends on a line that leads to all of it. `out`: what is not in the library. */
 export type More = (part: string, many: number, out: boolean) => Item;
 /** By type, the one with the best answer first. */
@@ -162,6 +162,15 @@ export function castOf(text: string, people: SearchPerson[]): Item[] {
   }));
 }
 
+/** Profiles and credits share a heading and the same expanded list. Rank
+ * their names together while retaining the library-first order of credits. */
+export function peopleOf(text:string, profiles:Item[], cast:Item[]) {
+  if (!cast.length) return profiles;
+  if (!profiles.length) return cast;
+  let credit = 0;
+  return ranked([...profiles, ...cast], text).map(one => one.kind === 'credit' ? cast[credit++]! : one);
+}
+
 type Knows = { known: Item[]; here: Item[]; /** The titles are the answer to what was typed before, so they are looked through here. */ before?: boolean };
 /** What is theirs and what is here, the best answer first. The server says which titles fit, also by a name they have elsewhere, so those stay. */
 export function inside(text: string, { known, here, before = false }: Knows): Item[] {
@@ -173,16 +182,20 @@ export function inside(text: string, { known, here, before = false }: Knows): It
  * What is not in the library comes one medium after the other (`away`), each at the end once all of it is in, so nothing above it jumps.
  */
 export function arrange(text: string, { away, onward, more, cast = [], ...knows }: Knows & { away: Item[][]; onward?: Item; more?: More; cast?: Item[] }): Item[] {
-  const local = split(inside(text, knows), text, more);
+  const insideResults = inside(text, knows);
+  const first = insideResults.findIndex(item => item.kind === 'person');
+  const people = peopleOf(text, insideResults.filter(item => item.kind === 'person'), cast);
+  const local = split(insideResults.filter(item => item.kind !== 'person'), text, more);
   const results = [...local, ...away.flatMap(list => byPart(ranked(list, text), more, true))];
-  if (cast.length) {
+  if (people.length) {
     // Keep every exact title in place, including a match outside the library.
-    // Never split an existing group in two to insert the crew.
+    // Never split an existing group in two to insert People.
     const exact = results.findLastIndex(item => item.title && searchScore(text, labelsOf(item)) >= EXACT);
-    let start = cast.some(item => searchScore(text, labelsOf(item)) >= EXACT) ? Number(local[0]?.fit === 'banner') : local.length;
+    let start = people.some(item => searchScore(text, labelsOf(item)) >= EXACT)
+      ? Number(local[0]?.fit === 'banner') : first >= 0 ? Math.min(first, local.length) : local.length;
     start = Math.max(start, exact + 1);
     while (start < results.length && !results[start]?.above && start > 0) start++;
-    results.splice(start, 0, ...byPart(cast, more));
+    results.splice(start, 0, ...byPart(people, more));
   }
   return [...results, ...(onward ? [onward] : [])];
 }

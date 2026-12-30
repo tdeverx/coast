@@ -12,7 +12,7 @@ const person = (name: string): Item => ({ id: `person-${name}`, name, icon: 'use
 const onward: Item = { id: 'elsewhere', name: 'Search', icon: 'external', kind: 'outside', fit: 'line' };
 const ids = (list: Item[]) => list.map(({ id }) => id);
 
-test('one round Cast and crew entry per identity, library first, even if friends and titles share a name', () => {
+test('one round People entry per identity, library first, even if friends and titles share a name', () => {
   const cast = castOf('Lark', [
     { id: 51, name: 'Lark', here: false, knownFor: 'Near' },
     { id: 52, name: 'Lark Vale', here: true, knownFor: 'Far' },
@@ -24,9 +24,17 @@ test('one round Cast and crew entry per identity, library first, even if friends
   for (const here of [true, false]) {
     const list = arrange('Lark', { known, here: here ? [title] : [], away: here ? [] : [[title]], cast });
     expect(ids(list).indexOf('exact')).toBeLessThan(ids(list).indexOf('credit-52'));
-    expect(list.find(item => item.id === 'credit-52')?.above).toBe('Cast and crew');
-    expect(list.find(item => item.id === 'person-Lark')?.above).toBe('People');
+    expect(list.filter(item => item.above === 'People')).toHaveLength(1);
+    expect(ids(list).indexOf('exact')).toBeLessThan(ids(list).indexOf('person-Lark'));
+    const people = list.filter(item => item.kind === 'credit' || item.kind === 'person');
+    expect(ids(people)).toEqual(['person-Lark','credit-52','credit-51']);
+    expect(people[0]?.above).toBe('People');
+    expect(people[1]?.above).toBeUndefined();
   }
+  const combined = arrange('Lark', { known: [...known,person('Lark East'),person('Lark West')], here:[], away:[], cast,
+    more:(part,n) => page('more '+part+' '+n) });
+  expect(combined.map(one=>one.name)).toContain('more People 5');
+  expect(combined).toHaveLength(5);
   expect(arrange('Lark', { known: [], here: [row(film('partial','A Lark',{backdrop:null,poster:null}))], away: [], cast })[0]?.id).toBe('credit-52');
 });
 
