@@ -32,6 +32,7 @@
   import { onMount, onDestroy, untrack } from 'svelte';
   import { version } from '$app/env';
   import { navigating, page, updated } from '$app/state';
+  import { nextPath } from '#lib/interface.js';
   import { beforeNavigate, onNavigate, goto, invalidate } from '$app/navigation';
   import { inviteProfileTarget, mediaDetailLinks } from '#lib/ui/media-navigation.js';
   import { detailPanelHref, detailPanelUrl, panelAddress } from '#lib/media/detail-target.js';
@@ -453,7 +454,8 @@
     };
   });
   // Someone who switched the new interface on gets it with a fresh page, so nothing of this one is left running.
-  $effect(() => { if (data.user && data.capabilities.newInterface) location.reload(); });
+  // Only where the new interface has a page for the address: a page both share would come back as this one, and load afresh forever.
+  $effect(() => { if (data.user && data.capabilities.newInterface && nextPath(page.url.pathname)) location.reload(); });
   // Signing in here leads straight to a page of the new interface, which the styles of this one would follow.
   beforeNavigate(({ to, willUnload, cancel }) => { if (!willUnload && to?.route.id?.startsWith('/(next)')) { cancel(); location.assign(to.url); } });
   reportFailure(()=>syncedPlayer.notice, undefined, 'current-viewer');

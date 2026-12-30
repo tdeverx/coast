@@ -295,7 +295,19 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
   order by p.updated desc,p.id`}`;
 }
 
+const reading=new Map<string,Promise<(InterestWork&{topics:string[]})[]>>();
+/** The rows of one page ask for the same person at the same moment: they share the one read that is under way. Nothing is kept once it has answered. */
 export async function interestWorks(userId:string|null,category?:DynamicMedium){
+ const key=`${userId??''}:${category??''}`;
+ let read=reading.get(key);
+ if(!read){
+  read=readInterestWorks(userId,category).finally(()=>reading.delete(key));
+  reading.set(key,read);
+ }
+ // Each asker gets its own, so that what one does with them never reaches another.
+ return (await read).map(row=>({...row,genres:[...row.genres],topics:[...row.topics]}));
+}
+async function readInterestWorks(userId:string|null,category?:DynamicMedium){
  const rows=await interestQuery(userId,category);
  const topics=await topicsFor(rows.map(row=>row.id),category);
  return rows.map(row=>{
