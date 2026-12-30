@@ -44,3 +44,7 @@ All of them open on the automations canvas like any other task. Letters, webhook
 A queued job carries `_startedAt` from its first claim until it succeeds, fails or is recovered. It survives yields, so the time shown is that of the whole job and not of its last part. `running.server.ts` puts jobs, rounds and backups together for `GET /api/v1/admin/automations/running`, which Backstage shows under Now: what goes on, what failed, what comes next, and how many runs wait.
 
 - `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-tasks-db.test.ts` checks these timings, the locked and event-started tasks, waiting until it's quiet, the time a job keeps across yields, and the running view.
+
+## Jobs in Backstage
+
+**Backstage → Now → Jobs** lists the background jobs of the server, one row for each kind and state, with the last error of whatever failed or is tried again and the moment it goes on. Whoever may change services can retry, move up or cancel all of a row at once, or one job alone. It uses the commands of the classic Jobs page (`/api/v1/queue/tasks`), so their rules are the same. **Library → Titles without a match** (`GET /api/v1/admin/unmatched`) lists what Jellyfin and Trakt have that Coast could not place, and why.
