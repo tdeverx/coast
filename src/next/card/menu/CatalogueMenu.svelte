@@ -203,7 +203,7 @@
       <Cell only label="Keep">
         <Button bare material="none" icon="bookmark" label="Keep for later" pressed={now.saved} whenOn={{ label: 'Kept for later' }} disabled={it.busy} onclick={() => run(it.save())} />
         <Button bare material="none" icon="collection" label="Add to collection" pressed={now.collected} whenOn={{ icon: 'check', label: 'In your collection' }} disabled={it.busy} onclick={() => run(it.collect())} />
-        <Button bare material="none" icon="heart" label="Like" pressed={now.liked} whenOn={{ label: 'Liked' }} disabled={it.busy} onclick={() => run(it.like())} />
+        <Button bare material="none" icon="pin" label="Pin" pressed={now.liked} whenOn={{ label: 'Pinned' }} disabled={it.busy} onclick={() => run(it.like())} />
         {#if can.background}<Button bare material="none" icon="image" label="Set as profile background" pressed={it.behind} whenOn={{ icon: 'check', label: 'Your profile background' }} disabled={it.busy} onclick={() => run(it.background())} />{/if}
       </Cell>
     {/if}

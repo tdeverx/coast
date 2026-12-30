@@ -1,0 +1,123 @@
+{
+  "epoch": "people-controls-2026-12-30",
+  "baseline": "5ca4d40e8e6b772a6efde11582527d7ed935dab3",
+  "blanketAcceptance": false,
+  "review": [
+    "Title heroes and cards use the same Taste choices as people. A pending edit is local to that viewer, and each server acknowledgement is checked before clearing the latest choice. Existing refusal and profile tests exercise cancellation and stale undo.",
+    "Pin continues to write the original favourite. The selection bar reads the signed-in viewer\u2019s pins for the selected ids. Mixed selections pin all. The \u201cfavourites\u201d search alias leads directly to Pinned. Regenerated the kit usage counts without changing classic pages."
+  ],
+  "files": {
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "71805e3fd351df4930b59237da278d52608b465a60170be4e1cb8469647de72e",
+      "current": "19eed78b5b72e5beff4498ef7d64765153a978c3d687f4ae271a3facd8e6b1a0"
+    },
+    "src/lib/server/queries/lists.ts": {
+      "previous": "7491d5ca065fcbff744b03eb34a80f4acfcb54eaa52bb2d7b208a527c3c86d66",
+      "current": "6ddb11ccd2909bc14092d16501e9c110102dd478f7c533815b769d29e0eab8b5"
+    },
+    "src/next/Shell.svelte": {
+      "previous": "d9da48a6b6fc964fd75e6a254bb237d40d5b4a82b6074dafcf4e50cbed4d9e81",
+      "current": "f34d799b54f7acf300d765e1a09c78adf22708cab309019a23d18f56fdb6b2c7"
+    },
+    "src/next/card/Picking.svelte": {
+      "previous": "999b6f8adf257dfc90c6712b05b3293c1350c8150fbd73fe35509971ef5f6554",
+      "current": "118686ef53a85799dfffe473400b85ed43a383a8aefcec09aaf58b6207d6bc8b"
+    },
+    "src/next/card/Title.svelte": {
+      "previous": "366e088b968ccc910366e5e4d4d99e977c7278ef365a706efcb077a441bd2dda",
+      "current": "2b3a75e3597d5fd8b25ea80b56a2dbe3071417214c81c285e69ffbc531beea79"
+    },
+    "src/next/card/menu/CatalogueMenu.svelte": {
+      "previous": "f0243c6c0bdcf41faf0baae94f124c2edca2e380865133e23d7b179c0c02d452",
+      "current": "dfef09fff9f7ef6af93f58bf4a1fb592a4d52ee02c2872f1000b0cb1e48bfcb0"
+    },
+    "src/next/card/menu/TitleMenu.svelte": {
+      "previous": "d439b9c7473e435410951ed0ddb261be5821022bcdfc8aaf276602e5cc17d2ce",
+      "current": "e6fc501048f408fc2aaae8fb4bfd501cc91708c8209f2bc607b93a072cf0ab80"
+    },
+    "src/next/card/menu/can.ts": {
+      "previous": "63747edf763eb00214598a767d2624a47cfe4e44c9d978070ee545906a2dc7cd",
+      "current": "f072f3dae624c57e7762d5b075ca7cc9aa97f24ba5212044b96627d77e39136e"
+    },
+    "src/next/card/menu/said.ts": {
+      "previous": "5e7b98d16beb0c0a7d10782ff5fb8f614d7c0f4e8e4bd78aff8f8c6dbb27d2eb",
+      "current": "89025144ec52f4ec60019c8939b2373a70d8011688d1b39ff0512451bb90403a"
+    },
+    "src/next/card/picks.svelte.ts": {
+      "previous": "a8c1bf22dfa2dbb114bb404aee4a770ab36214cf51790719e059b98745f19975",
+      "current": "0e1d41fbbbb6ca5c5c3a44d138b08acd7b733adfe3ef44772c130bff8fbfc556"
+    },
+    "src/next/discover/sheet.svelte.ts": {
+      "previous": "1ae549e074e9f2a2cb5c4ddbe42779bf981d3b89947f5a94966eb3f1660472da",
+      "current": "39b328b820bbf36b2243817f4109e79f4129afdb31998c6c19210dce5ee3bd9e"
+    },
+    "src/next/for-you/Own.svelte": {
+      "previous": "bceb428b392e64bfaab587803f9bd8e9eeee4f18a7f5e8cd0bc5de4f36ea7c51",
+      "current": "eab6e6ef30cc1857241d8197eab66eb00c2c6ed8b87af4c1ef8a606e5eb1b398"
+    },
+    "src/next/library/sentence.ts": {
+      "previous": "8ef70cf0ffa04d192b9a20babb2957c04ec18c8d8a9876b5d6a9aa7bc977039f",
+      "current": "2c83fffe4c88b15e3a526d0cc77143379be90635ce698348debd27b4c03a6558"
+    },
+    "src/next/notes/kinds.ts": {
+      "previous": "1a9d241b03f904309f1dc39d7b04f569f3e0145880c7ed13b57f47468eff22a3",
+      "current": "3bf4c3015a2f53ac128897aec6f105c31cb1eae22aa8a90ac4a17a7eddf1b558"
+    },
+    "src/next/page/Top.svelte": {
+      "previous": "829f17a2a5b88c7182eb8be4acbed997d6e5080541d282e6d8f01254e0ff2852",
+      "current": "a94520ed1010b9e06605a457a7de439e3f50116a1d6d9f947fecbae4652a6e33"
+    },
+    "src/next/progress/views.ts": {
+      "previous": "3b392963dd17fcec18e5e16b605c1e6b67f79fd3209088f891ac60eac52b7943",
+      "current": "f6edd444ebf54ba19304676d4ba12846093c71914da73cde51d28a8dabd33fcf"
+    },
+    "src/next/search/doors.ts": {
+      "previous": "f35f9bf0a55fe1319d9ec66b453a36f815c6689efa5f7ad365ba53b3ed9eec5d",
+      "current": "e37c70d4e25fc5dabb9203ed441ea52f0e03d2caa17af178db3a764b8fe0c69c"
+    },
+    "src/next/settings/yours.ts": {
+      "previous": "e676e9334edc42675eae7cd1d542686c9f2d77f7e5b6dc747f15a490c66fb0d9",
+      "current": "85fdfbdb58a7edbead4d76416da0cf4c8c858d6c0b783b503988a1e185f64a62"
+    },
+    "src/next/taste/Answers.svelte": {
+      "previous": "d2652808ffc8022fb39ea747d58d743c45c8e5778b00230212b3863fc7e0cfd7",
+      "current": "62b375a395ba2753ff4adab245c6357484d97ee05bde07061f4205f00779215b"
+    },
+    "src/next/taste/InMenu.svelte": {
+      "previous": "fa092b97c90f0515d87c756b8f1e70c20f02660ca5cae5b87b803c736d670b7c",
+      "current": "2be50e12cf1c524135d6f902fa776bbcf7dc1ca043d467ebb1de87c4d29abd1d"
+    },
+    "src/next/taste/TasteButton.svelte": {
+      "previous": "de0eb9109fbb38554dcc1df124c935804c138fdaac06b3e3e19529ec6903d23f",
+      "current": "0558bd3b80594175ed7d516586dd4052709e5b60f5a08a174f8807c8c8c483b2"
+    },
+    "src/next/taste/Why.svelte": {
+      "previous": "d8d4987670eb26396cabdd0cb898e8240af3ed36d8bae83b1b26b4050e9a15f1",
+      "current": "ce2fd52066721c867a4c58c6b3df0ef2033f7898a5eafd0233973b03e829496a"
+    },
+    "src/next/taste/taste.svelte.ts": {
+      "previous": "955ef3264cad390a51b24a954ae00e63bd23dd4db344522b694b1ae8ac0b13da",
+      "current": "17ad4b32f82eff0e945d6a634c2fe9df9928f0252a371107e18207fbbd631a97"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "e9165dbebb381d47f53cfdd4f130b3f67a246309e215a2b1bd342195de510c37",
+      "current": "5a882064470ef99165d7b7d18eea3e8818a1782487f221717939d42525807c9c"
+    },
+    "tests/next-search-doors.test.ts": {
+      "previous": "4b42c4858858a8ce557ec559eff6f84b110f8c833fda60c9d57aa3fff9a6af42",
+      "current": "863414c6d9e68fc0370db275a3cd4fe7bc1b25730022737e1db4ddda983a6de9"
+    },
+    "tests/next-taste.test.ts": {
+      "previous": "d7ad3540e9df53082010d0ffd0411cea7c1f1dca2a963366c9311a83c10bf17c",
+      "current": "d5085d98f63efda3c5f348746210991566d481ea29a04c87ca33d9dcfd858ed2"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "f6cbf12e003ef13499340b2d28bcff01d7d8a05307de1de150f1b48e14194b8d",
+      "current": "6dfa15d7ae01ac2c6a621288513edb77531ce671fc274f564667a8f6ac59cc58"
+    },
+    "tests/taste-title-db.test.ts": {
+      "previous": "120ba72b6f5c649b5eeee84f3dccb98a8aed7480d6b83f41e95699b543da7697",
+      "current": "995ac1b4e13bb63895c26f4685ce77782e292cd5128c6b82ed03f23bc7230673"
+    }
+  }
+}

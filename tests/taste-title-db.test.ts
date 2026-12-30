@@ -1,5 +1,6 @@
 import {beforeAll,beforeEach,expect,test} from 'bun:test';
 import {getSql} from '../src/lib/server/db';
+import {selectionPinned} from '../src/lib/server/queries/lists';
 import {profileTop} from '../src/lib/profile/top.server';
 import {interestWorks} from '../src/lib/recommendations/interests.server';
 import {refuse,refusals,suggested,tasteAnswers} from '../src/lib/social/taste-said.server';
@@ -54,6 +55,9 @@ run('existing pins keep their order and profile visibility while negative feedba
   expect(await mine()).toEqual({[first]:-1,[last]:2});
   expect((await tasteAnswers(friend)).titles).toEqual({});
   expect(await pins(owner)).toEqual(old);
+  expect(await selectionPinned(owner,[first,second])).toBe(true);
+  expect(await selectionPinned(owner,[first,last])).toBe(false);
+  expect(await selectionPinned(friend,[first,second])).toBe(false);
   expect(await pins(friend)).toEqual(shared);
   expect(await interestWorks(null)).toEqual(providerSeeds);
   const seeds = await interestWorks(owner);

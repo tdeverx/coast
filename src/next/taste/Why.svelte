@@ -12,7 +12,7 @@
   let { about, onless }: { about: About; /** On to what they want less of, once they said no. */ onless: () => void } = $props();
   const kind = $derived(about.kind as Made), answer = createResource<{ match: Match | null }>({ match: null });
   const work = () => answer.load((signal) => api(tastePath(about.id, kind, false), undefined, 'GET', { signal }));
-  $effect(() => { void taste.revision; void taste.publication; void taste.settled; void about.id; untrack(() => { void work(); void taste.look(); void taste.read(); }); });
+  $effect(() => { void taste.revision; void taste.publication; void taste.settled; void about.id; untrack(() => { void work(); void taste.read(); }); });
   $effect(() => answer.dispose);
   const match = $derived(answer.data.match), sides = $derived(sidesOf(match && 'reasons' in match ? match.reasons ?? [] : [])), parts = $derived(match ? partsOf(match, kind) : []);
   const no = async () => { await taste.refuse(about, false); if (taste.isNot(about.id)) onless(); };

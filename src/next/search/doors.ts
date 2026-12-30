@@ -16,6 +16,7 @@ export type Has = {
   managed: boolean;
   /** Someone in a home may be without lists. */
   lists: boolean;
+  pins: boolean;
   /** The kinds of card, by what is switched on. */
   media: Parameters<typeof kindsOf>[0];
 };
@@ -26,7 +27,8 @@ export type Does = Record<'activity' | 'settings' | 'friends' | 'asked' | 'askin
 export const sides = (has: Has, does: Does): Door[] => [
   { id: 'activity', name: 'Activity', icon: 'bell', also: 'notifications notes news what happened', run: does.activity },
   { id: 'settings', name: 'Settings', icon: 'settings', also: 'preferences options', run: does.settings },
-  ...(has.screen ? [{ id: 'progress', name: 'Progress', icon: 'play', also: 'continue watching next up paused favourites', to: '/progress' } satisfies Door] : []),
+  ...(has.screen ? [{ id: 'progress', name: 'Progress', icon: 'play', also: 'continue watching next up paused', to: '/progress' } satisfies Door] : []),
+  ...(has.screen && has.pins ? [{ id: 'pinned', name: 'Pinned', icon: 'pin', also: 'favourites favorites liked', to: '/progress?view=favourites' } satisfies Door] : []),
   ...(!has.lists ? [] : [{ id: 'list', name: 'New list', icon: 'plus', also: 'make create playlist collection', run: does.list } satisfies Door]),
   ...(has.friends ? [{ id: 'friends', name: 'Add a friend', icon: 'friends', also: 'find people everyone friends list', run: does.friends } satisfies Door] : []),
   ...(has.planning ? [{ id: 'plan', name: 'Plan a party', icon: 'party', also: 'watch together invite schedule event', run: does.plan } satisfies Door] : []),

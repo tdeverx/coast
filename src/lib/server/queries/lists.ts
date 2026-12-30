@@ -175,6 +175,19 @@ async function listPlan(userId: string, rawOptions: unknown = {}, viewerId = use
   return {lists,selected,selectedIds,total,page,pages,pageSize,input};
 }
 
+/** A mixed selection may include cards from another person's shelf. Read
+ * only the signed-in viewer's own pins, without fetching any of the cards. */
+export async function selectionPinned(userId:string, raw:unknown) {
+  const ids = [...new Set(v.parse(v.pipe(v.array(uuidSchema), v.minLength(1), v.maxLength(60)), raw))];
+  const config = await getFeatureConfig(userId);
+  const visible = await homeLimit(userId, sql`${s.works.id}`);
+  const rows = await getDb().select({ id: s.works.id }).from(s.trackingState)
+    .innerJoin(s.works, eq(s.works.id,s.trackingState.mediaId))
+    .where(and(eq(s.trackingState.userId,userId), eq(s.trackingState.favourite,true),
+      inArray(s.works.id, ids), enabledCategories(sql`${s.works.category}`,config), visible));
+  return rows.length === ids.length;
+}
+
 /** Saved candidate identities for mixed pagination; no cards are hydrated here. */
 export async function listCandidateIds(userId:string, options:unknown,viewerId=userId) {
   v.parse(uuidSchema,userId);

@@ -10,7 +10,7 @@ const own = true, near = true;
 const icons = { screen: 'film', game: 'gamepad', music: 'headphones', book: 'book', comic: 'layers' } as const;
 const media = choices({ screen: 'Movies & shows', music: 'Music', game: 'Games', book: 'Books', comic: 'Comics' });
 const who = choices({ public: 'Everyone', friends: 'Friends', private: 'Only you' });
-const sections = { details: ['About you', 'user'], collection: ['Collection', 'collection'], activity: ['Activity', 'history'], progress: ['Progress', 'play'], favourites: ['Favourites', 'heart'], ratings: ['Ratings', 'star'], presence: ['What you’re doing', 'broadcast'], reactions: ['Reactions', 'smile'], insights: ['Stats', 'sparkle'] } as const;
+const sections = { details: ['About you', 'user'], collection: ['Collection', 'collection'], activity: ['Activity', 'history'], progress: ['Progress', 'play'], favourites: ['Pinned', 'pin'], ratings: ['Ratings', 'star'], presence: ['What you’re doing', 'broadcast'], reactions: ['Reactions', 'smile'], insights: ['Stats', 'sparkle'] } as const;
 
 /** The old interface shares these names, so the one that says it otherwise there is told here. */
 const names: Record<string, string> = { premiere: 'Movie premiere' };
@@ -65,8 +65,8 @@ export const yours: Tab[] = [
       onOff('requests', 'Requests', 'ticket', true, { keeps: 'features.requests', also: 'ask for new media seerr' }),
       onOff('planning', 'Upcoming and reminders', 'calendar', true, { keeps: 'features.planning', own, also: 'planning calendar' }),
     ] },
-    { id: 'joins', name: 'What joins your collection', settings: collectionCategories.map(({ value, label }) => several(`joins-${value}`, label, icons[value], collectionRules.map((rule) => ({ value: rule.value, label: rule.value === 'dropped' ? 'Dropped' : rule.label })), {
-      keeps: `collection.${value}`, start: collectionRules.map((rule) => rule.value).filter((rule) => rule !== 'dropped' && !(rule === 'queue' && (value === 'book' || value === 'comic'))), own, also: 'collection saved favourites rated lists queue history' })) },
+    { id: 'joins', name: 'What joins your collection', settings: collectionCategories.map(({ value, label }) => several(`joins-${value}`, label, icons[value], collectionRules.map((rule) => ({ value: rule.value, label: rule.value === 'dropped' ? 'Dropped' : rule.value === 'favourite' ? 'Pinned' : rule.label })), {
+      keeps: `collection.${value}`, start: collectionRules.map((rule) => rule.value).filter((rule) => rule !== 'dropped' && !(rule === 'queue' && (value === 'book' || value === 'comic'))), own, also: 'collection saved pinned favourites rated lists queue history' })) },
     { id: 'taste', name: 'Your taste', settings: [
       onOff('personal', 'Recommendations', 'sparkle', true, { keeps: 'features.personalisation', line: 'From what you watch, play and rate', own, also: 'personalisation taste profile' }),
       onOff('match', 'Matches on cards', 'star', true, { keeps: 'features.cardTasteScores', own, needs: 'personal', also: 'taste score percent badge' }),

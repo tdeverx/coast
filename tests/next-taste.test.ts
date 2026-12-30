@@ -9,7 +9,7 @@ import { apartOf, factOf } from '../src/next/page/facts';
 import { doubtSays, exceptSays, goneSays, openOf, sidesOf, whySays } from '../src/next/taste/words';
 import { compileRunes, moduleUrl } from './fixtures/ui-script';
 
-type Asked = { path: string; body?: { trait?: string; name?: string; how?: number | string | null; workId?: string; on?: boolean }; done: (answer?: unknown) => void; fail: () => void };
+type Asked = { path: string; body?: { trait?: string; name?: string; how?: number | string | null; workId?: string; expected?: number | string | null }; done: (answer?: unknown) => void; fail: () => void };
 type Said = { words: { title: string; line?: string }; undo?: () => Promise<unknown>; also?: { text: string; run: () => void } };
 const asked: Asked[] = [], said: Said[] = [], failed: string[] = [];
 Object.assign(globalThis, { tasteTest: { asked, said, failed } });
@@ -45,14 +45,17 @@ test('a person page and its menu share one private read and discard late answers
   const first = taste.read();
   expect(taste.read()).toBe(first);
   expect(asked.map(ask => ask.path)).toEqual(['profile/taste/answers']);
-  asked[0]!.done({ traits: { 'person:37': 1 } });
+  asked[0]!.done({ traits: { 'person:37': 1 }, titles: { dawn: -2 } });
   await first;
   expect(taste.how('person:37')).toBe(1);
+  expect(taste.hidden('dawn')).toBe(true);
+  expect(taste.isNot('dawn')).toBe(false);
   const change = taste.read(true);
   stop();
-  asked[1]!.done({ traits: { 'person:37': 2 } });
+  asked[1]!.done({ traits: { 'person:37': 2 }, titles: { dawn: 2 } });
   await change;
   expect(taste.how('person:37')).toBeUndefined();
+  expect(taste.title('dawn')).toBeUndefined();
 });
 test('an answer Coast did not take is not shown as if it did', async () => {
   const taste = new Taste();
@@ -67,18 +70,39 @@ test('what is turned down is gone at once, can come back, and says why only when
   const turned = taste.refuse(about);
   expect(taste.isNot('ponyo')).toBe(true);
   expect(said).toEqual([]);
-  asked[0]!.done(); await turned;
-  expect(asked[0]!.body).toEqual({ workId: 'ponyo', on: true });
+  await soon();
+  expect(asked[0]!.path).toBe('profile/taste/title');
+  expect(asked[0]!.body).toMatchObject({ workId: 'ponyo', how: 'not' });
+  asked[0]!.done({ before: 2, how: 'not' }); await turned;
   expect(said[0]!.words).toMatchObject({ line: 'Ponyo' });
   said[0]!.also!.run();
   expect(opened).toEqual(['less Ponyo']);
   const back = said[0]!.undo!();
-  asked[1]!.done(); await back;
+  await soon();
+  expect(asked[1]!.body).toEqual({ workId: 'ponyo', how: 2, expected: 'not' });
+  asked[1]!.done({ before: 'not', how: 2 }); await back;
+  expect(taste.title('ponyo')).toBe(2);
   expect(taste.isNot('ponyo')).toBe(false);
   const again = taste.refuse(about);
-  asked[2]!.fail(); await again;
+  await soon(); asked[2]!.fail(); await again;
+  expect(taste.title('ponyo')).toBe(2);
   expect(taste.isNot('ponyo')).toBe(false);
   expect(failed).toEqual(['That']);
+});
+
+test('a late acknowledgement cannot replace a newer answer and a failed edit reverts to the last saved answer', async () => {
+  const taste = new Taste();
+  const first = taste.answer('dawn', 2), next = taste.answer('dawn', -2);
+  expect(taste.hidden('dawn')).toBe(true);
+  await soon();
+  expect(asked).toHaveLength(1);
+  asked[0]!.done({ before: null, how: 2 });
+  await first; await soon();
+  expect(taste.hidden('dawn')).toBe(true);
+  asked[1]!.fail(); await next;
+  expect(taste.title('dawn')).toBe(2);
+  expect(taste.hidden('dawn')).toBe(false);
+  expect(taste.revision).toBe(1);
 });
 
 test('the words for an exception, a doubt and what goes along', () => {

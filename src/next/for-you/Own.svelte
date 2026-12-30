@@ -31,7 +31,7 @@
     onretry: () => void;
   } = $props();
   const own = $derived(line.own), ends = $derived(line.ends), chooses = $derived(line.chooses), choice = $derived(line.choice), filled = $derived(line.filled);
-  const all = $derived(line.all), cards = $derived((all?.cards ?? []).filter(({ title }) => (!keeps || keeps(title)) && !(suggests.has(own.row) && taste.isNot(title.thing?.workId ?? title.id)))), at = $derived(keeps ? 0 : all?.at ?? 0);
+  const all = $derived(line.all), cards = $derived((all?.cards ?? []).filter(({ title }) => (!keeps || keeps(title)) && !(suggests.has(own.row) && taste.hidden(title.thing?.workId ?? title.id)))), at = $derived(keeps ? 0 : all?.at ?? 0);
   $effect(() => known?.show(cards.map(({ title }) => title.id)));
 
   /** The one pointed at. It stays after the pointer has left, so it can get to the name in the title and press that. Where there is nothing to press, the title goes back. */

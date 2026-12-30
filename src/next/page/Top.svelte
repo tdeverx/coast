@@ -1,5 +1,5 @@
 <!--
-  The buttons at the top of a page, the same everywhere: what someone came for on glass, then what goes with it, keeping it for later, liking it, sending it to a friend and all the rest its card can.
+  The buttons at the top of a page, the same everywhere: what someone came for on glass, then what goes with it, keeping it for later, saying how it fits, sending it to a friend and all the rest its card can.
   A movie, a book, a record or a game: each has its own menu behind it, and nobody sees a difference.
 -->
 <script lang="ts">
@@ -39,8 +39,8 @@
         {#if it && keeps}
           {#if part && can.all}<Button bare material="none" icon="check" label="Mark as watched" pressed={it.active.watched} whenOn={{ icon: 'checkCircle', label: 'Watched' }} disabled={it.working || !!facts.comes} onclick={() => (it.active.watched ? it.unwatched() : it.watched('now'))} />
           {:else if can.keep}<Button bare material="none" icon="bookmark" label="Keep for later" pressed={it.active.watchlist} whenOn={{ label: 'Kept for later' }} disabled={it.working} onclick={() => it.keep('watchlist')} />{/if}
-          {#if can.keep}<Button bare material="none" icon="heart" label="Like" pressed={it.active.favourite} whenOn={{ label: 'Liked' }} disabled={it.working} onclick={() => it.keep('favourite')} />{/if}
         {/if}
+        {#if keeps && can.suggest}<Taste what={title} />{/if}
         {#if send && keeps}<Button bare material="none" icon="send" label="Send to a friend" onclick={send} />{/if}
         {#if menu}<Button bare material="none" icon="more" label="More" {menu} />{/if}
         {@render returns()}
@@ -58,8 +58,8 @@
         {@render beside()}
         {#if it.can.keep}
           <Button bare material="none" icon="bookmark" label="Keep for later" pressed={it.now.saved} whenOn={{ label: 'Kept for later' }} disabled={it.busy} onclick={() => run(it.save())} />
-          <Button bare material="none" icon="heart" label="Like" pressed={it.now.liked} whenOn={{ label: 'Liked' }} disabled={it.busy} onclick={() => run(it.like())} />
         {/if}
+        {#if can.suggest && title.thing?.workId && title.kind !== 'volume'}<Taste what={{ id: title.thing.workId, name: title.name, kind: title.kind }} />{/if}
         {#if send && keeps}<Button bare material="none" icon="send" label="Send to a friend" onclick={send} />{/if}
         {#if menu}<Button bare material="none" icon="more" label="More" {menu} />{/if}
         {@render returns()}

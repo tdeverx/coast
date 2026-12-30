@@ -73,6 +73,11 @@ export async function handleProfile(context: ApiContext): Promise<Response | und
    const data = await read(uid, url.searchParams.get('username') ?? '', context.request.signal, url.searchParams.get('as') === 'friend');
    return Response.json(data, { headers: { 'Cache-Control': 'private, no-store' } });
  }
+ if (path[0] === 'profile' && path[1] === 'pins' && path.length === 2 && method === 'GET') {
+   const { selectionPinned } = await import('#lib/server/queries/lists.js');
+   const pinned = await withReadCancellation(context.request.signal, () => selectionPinned(uid, url.searchParams.get('ids')?.split(',')));
+   return Response.json({ pinned }, { headers: { 'Cache-Control': 'private, no-store' } });
+ }
  // Everything someone did, for the library's grid.
  if (path[0] === 'profile' && path[1] === 'history' && path.length === 2 && method === 'GET') {
    const { historyShelf } = await import('#lib/profile/history.server.js');

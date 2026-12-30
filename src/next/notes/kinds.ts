@@ -78,7 +78,7 @@ function knownOf({ media, actor, body }: NotificationEntry): Known {
 /** The server's words as they are, for what has no note of its own. */
 const plain = ({ title, body }: NotificationEntry, icon: IconName = 'bell'): Words => ({ icon, title: title || 'Something happened', line: body || undefined });
 
-const did: Record<string, string> = { rating: 'your rating', favourite: 'your favourite', watch: 'what you watched', listen: 'what you played', watchlist: 'what you saved' };
+const did: Record<string, string> = { rating: 'your rating', favourite: 'your pin', watch: 'what you watched', listen: 'what you played', watchlist: 'what you saved' };
 function reaction(entry: NotificationEntry): Told {
   const { title, art, faces, who } = knownOf(entry), it = entry.activity?.captionActivity;
   const what = did[it?.kind ?? ''] ?? 'your activity', rated = it?.kind === 'rating' && first(/([\d.]+)\/5/, it.detail);

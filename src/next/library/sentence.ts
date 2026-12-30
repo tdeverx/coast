@@ -28,7 +28,7 @@ const seen = behind('Seen', 'eye'), read = behind('Read', 'book'), heard = behin
 /** Whether it is behind you, in the words of what it is. Music never is, so nobody is in the middle of it either. */
 const seens: Record<Held, Behind> = { movie: seen, show: seen, book: read, comic: read, game: behind('Finished', 'gamepad'), music: { ...heard, choices: heard.choices.filter(({ value }) => !['going', 'paused', 'dropped'].includes(value)) } };
 const whiches: Choice<Said['which']>[] = [{ value: 'here', label: 'In your library' }, { value: 'kept', label: 'In your Collection', short: 'in your Collection' }, { value: 'away', label: 'Not here yet' }];
-const yours: Choice<Said['yours']>[] = [{ value: 'any', label: 'Anything' }, { value: 'liked', label: 'Liked' }, { value: 'later', label: 'Kept for later' }, { value: 'rated', label: 'With your stars' }, { value: 'listed', label: 'In your lists' }];
+const yours: Choice<Said['yours']>[] = [{ value: 'any', label: 'Anything' }, { value: 'liked', label: 'Pinned' }, { value: 'later', label: 'Kept for later' }, { value: 'rated', label: 'With your stars' }, { value: 'listed', label: 'In your lists' }];
 const orders: Choice<Order>[] = [{ value: 'title', label: 'A to Z' }, { value: 'back', label: 'Z to A' }, { value: 'added', label: 'Newest first' }, { value: 'old', label: 'Oldest first' }, { value: 'year', label: 'By year' }, { value: 'long', label: 'By length' }, { value: 'stars', label: 'Your stars' }];
 /** Of what was seen. */
 const pasts: Choice<Order>[] = [{ value: 'added', label: 'Latest first' }, { value: 'old', label: 'Oldest first' }, { value: 'title', label: 'A to Z' }, { value: 'back', label: 'Z to A' }];
@@ -70,7 +70,7 @@ export function settingsOf(set: Set & { kind: Held }, { genres = [], servers = [
     ...(parts.length > 1 ? [one('part', 'Kind', 'film', partChoices(parts))] : []),
     ...(genres.length || said.genre ? [one('genre', 'Genre', 'layers', genreChoices(genres, said.genre))] : []),
     // Everything in a list is in one of your lists.
-    one('seen', label, icon, choices), one('yours', 'Yours', 'heart', own ? yours.filter(({ value }) => value !== 'listed') : yours),
+    one('seen', label, icon, choices), one('yours', 'Yours', 'pin', own ? yours.filter(({ value }) => value !== 'listed') : yours),
     ...(timed(kind) ? [one('long', 'Length', 'clock', lengths(kind))] : []),
     ...(servers.length > 1 ? [one('on', 'Server', 'server', [{ value: '', label: 'Every server' }, ...servers.map(({ id, name }) => ({ value: id, label: name, short: name }))])] : []),
     one('order', 'Order', 'sliders', own ? [placed, ...sorts] : sorts, { order: true }),

@@ -5,8 +5,8 @@ import { lines, parts } from '../src/next/settings/backstage/parts';
 import { all, yours } from '../src/next/settings/list';
 import { titleOf } from '../src/next/settings/yours/tabs';
 
-const everything: Has = { friends: true, lists: true, requests: true, reports: true, looks: true, planning: true, screen: true, admin: true, managed: false, media: { experimentalBooks: true, experimentalComics: true, experimentalGaming: true } };
-const little: Has = { friends: false, lists: false, requests: false, reports: false, looks: false, planning: false, screen: false, admin: false, managed: true, media: {} };
+const everything: Has = { friends: true, lists: true, pins: true, requests: true, reports: true, looks: true, planning: true, screen: true, admin: true, managed: false, media: { experimentalBooks: true, experimentalComics: true, experimentalGaming: true } };
+const little: Has = { friends: false, lists: false, pins: false, requests: false, reports: false, looks: false, planning: false, screen: false, admin: false, managed: true, media: {} };
 const does = new Proxy({} as Does, { get: () => () => {} });
 const ids = (list: { id: string }[]) => list.map(({ id }) => id);
 const doors = [...sides(everything, does), ...pages(everything, does), ...served(does)];
@@ -19,6 +19,11 @@ describe('what else the search opens', () => {
     expect(ids(sides({ ...everything, looks: false }, does)).filter((id) => ['told', 'reports'].includes(id))).toEqual(['told']);
     expect(ids(pages(little, does)).filter((id) => ['password', 'email', 'passkeys', 'devices', 'keys', 'home', 'links'].includes(id))).toEqual([]);
     expect(ids(pages(little, does))).not.toContain('card-game');
+  });
+  test('old and new names reach Pinned directly when this viewer can keep titles', () => {
+    for (const text of ['pinned', 'favourites', 'favorites']) expect(finds(text)).toContain('pinned');
+    expect(doors.find(one => one.id === 'pinned')?.to).toBe('/progress?view=favourites');
+    expect(ids(sides({ ...everything, pins: false }, does))).not.toContain('pinned');
   });
   test('each leads somewhere, and none is there twice', () => {
     expect(new Set(ids(doors)).size).toBe(doors.length);

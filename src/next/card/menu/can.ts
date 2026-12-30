@@ -7,7 +7,7 @@ export type Can = {
   use: boolean;
   /** Everything an account of its own has, such as saying it was seen. A profile that only gets what its home allows has playing, asking, the four after this and `suggest`, each as its home says. */
   all: boolean;
-  /** Keep it for later, and like it. */
+  /** Keep it for later, and pin it. */
   keep: boolean;
   rate: boolean;
   /** Put it on a list. */

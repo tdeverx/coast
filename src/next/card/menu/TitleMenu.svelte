@@ -264,7 +264,7 @@
   {#snippet marks()}
     <Button bare material="none" icon="bookmark" label="Keep for later" pressed={active.watchlist} whenOn={{ label: 'Kept for later' }} disabled={it.busy} onclick={() => it.keep('watchlist')} />
     {#if can.all}<Button bare material="none" icon="collection" label="Add to collection" pressed={active.collected} whenOn={{ icon: 'check', label: 'In your collection' }} disabled={it.busy} onclick={() => it.keep('collected')} />{/if}
-    <Button bare material="none" icon="heart" label="Like" pressed={active.favourite} whenOn={{ label: 'Liked' }} disabled={it.busy} onclick={() => it.keep('favourite')} />
+    <Button bare material="none" icon="pin" label="Pin" pressed={active.favourite} whenOn={{ label: 'Pinned' }} disabled={it.busy} onclick={() => it.keep('favourite')} />
   {/snippet}
   {#snippet asks()}
     {#if active.kind !== 'collection' && can.request && active.seasonNumber !== 0}
