@@ -5,6 +5,7 @@ import { blockOf, blocks, type Value } from '#lib/automations/blocks.js';
 import { cannot, runs } from '#lib/automations/hooked.js';
 import { named, ready, taskOf, tasks, type Automation, type How, type TaskId } from '#lib/automations/ready.js';
 import { flat, lacks, type Step } from '#lib/automations/steps.js';
+import { isZone } from '#lib/zones.js';
 import { changeConfig } from '#lib/application/configuration.server.js';
 import { getConfig } from '../config';
 import { getSql } from '../db';
@@ -69,6 +70,7 @@ function fits(option: NonNullable<ReturnType<typeof blockOf>['options']>[number]
   if (typeof now !== 'string') return false;
   if (option.kind === 'number') return /^\d{1,5}$/.test(now) && +now >= (option.min ?? 0) && +now <= (option.max ?? 99999);
   if (option.kind === 'time') return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(now);
+  if (option.kind === 'zone') return now.length <= 80 && isZone(now);
   if (option.kind !== 'choice') return now.length <= 200;
   // A timing from before automations may be minutes that are none of the choices.
   return option.options.some(({ value }) => value === now) || (option.id === 'often' && /^[1-9]\d{0,4}-minutes$/.test(now));
@@ -132,7 +134,8 @@ export async function resetAutomation(actor: SessionUser | null, id: string) {
   const admin = mayChange(actor, { locked: now?.locked ?? tasks.find((one) => one.id === id)?.locked ?? false });
   if (task) {
     // A task goes back to the timing its service starts with and no longer waits for quiet. Whether it runs, and its lock, stay.
-    const usual = taskOf(id as TaskId, usualTiming(id as TaskId)), on = (await timings(db))[id as TaskId].on;
+    // The zone is where the server stands, so it isn't a setting to put back.
+    const { on, zone } = (await timings(db))[id as TaskId], usual = taskOf(id as TaskId, { ...usualTiming(id as TaskId), zone });
     await saveTiming(admin, id as TaskId, on, usual.steps);
     await db`update automations set steps = ${JSON.stringify(usual.steps)}::jsonb, updated_at = now() where id = ${id}`;
   } else await db`update automations set steps = ${JSON.stringify(usual!.steps)}::jsonb, how = ${usual!.how}, skips = ${JSON.stringify(usual!.skips)}::jsonb, updated_at = now() where id = ${id}`;

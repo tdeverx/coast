@@ -3,6 +3,7 @@
   import { Cell, Field, Picker, Switch } from 'coastal';
   import { all, says, type Option, type Value } from '#lib/automations/blocks.js';
   import type { Step } from '#lib/automations/steps.js';
+  import Zone from '../Zone.svelte';
   import { choicesOf, iconOf, takes } from './words';
   let { step, option, label = option.label, still = false, onset }: {
     step: Step; option: Option;
@@ -24,6 +25,8 @@
   <Picker {icon} {label} options={choicesOf(option, now, all)} bind:value={() => now as string, (to) => onset(to as string)} />
 {:else if option.kind === 'several'}
   <Picker {icon} {label} options={option.options} empty={option.empty} all={option.all} bind:value={() => now as string[], (to) => onset(to as string[])} />
+{:else if option.kind === 'zone'}
+  <Zone {label} value={now as string} onchange={onset} />
 {:else if option.kind === 'number'}
   <Cell {icon} {label}><Field kind="number" required note={option.note} min={option.min} max={option.max} value={now as string} ondone={typed} /></Cell>
 {:else}

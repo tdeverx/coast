@@ -76,13 +76,17 @@ export const taskGroups: { id: string; name: string; icon: string; has: string[]
 ];
 export type TaskId = (typeof tasks)[number]['id'];
 /** When a task runs today, read from the service it belongs to. */
-export type Timing = { on: boolean; minutes?: number; at?: string };
+export type Timing = { on: boolean; minutes?: number; at?: string; /** Whose clock `at` goes by. */ zone?: string; /** How often it looks at everything again, in hours, where the rest of the time it only takes what is new. */ full?: number };
 /** A task as an automation: how often, at what time or what there has to be for it, then the task itself, at once and at full speed, as it has always run. */
-export function taskOf(id: TaskId, { on, minutes, at }: Timing): Automation {
+export function taskOf(id: TaskId, { on, minutes, at, zone, full }: Timing): Automation {
   const task = tasks.find((one) => one.id === id)!;
-  const start = 'starts' in task ? made(task.starts) : at ? made('time', { set: { often: 'day', at }, plain: { often: 'Every', at: 'At' } }) : made('every', { set: { often: oftenOf(minutes ?? 60) }, plain: { often: 'Every' } });
+  const start = 'starts' in task ? made(task.starts) : at ? made('nightly', { set: { at, zone: zone ?? 'UTC' }, plain: { at: 'Every day at', zone: 'Time zone' } })
+    : full ? made('scan', { set: { often: oftenOf(minutes ?? 60), full: `${full}` }, plain: { often: 'Every', full: 'All of it again every' } }) : made('every', { set: { often: oftenOf(minutes ?? 60) }, plain: { often: 'Every' } });
   return one(id, task.name, task.icon, [start, made('job', { set: { which: task.which, speed: 'full' } })], { about: 'tasks', on, locked: task.locked, ...('needed' in task ? { needed: true } : {}) });
 }
+
+/** The steps of a task for one of your own. What only starts a task becomes the same timing as anyone can set it. */
+export const ownSteps = (steps: Step[]): Step[] => steps.map(({ id, block, set, ...rest }) => (block === 'scan' ? { ...made('every', { id, set: { often: set.often } }) } : block === 'nightly' ? made('time', { id, set: { often: 'day', at: set.at } }) : { id, block, set, ...rest }));
 
 /** Everything but the tasks. Whatever sends people something new, or changes what they may do, starts off or in "Try out". */
 export const ready = (): Automation[] => [

@@ -1,7 +1,7 @@
 // Every automation, what waits because of one, and how everyone stands, as Coast keeps them. What is changed shows at once, is sent one after the other, and is then read again.
 import { startGround, type Ground } from 'coastal/studio';
 import { api, ApiError, message } from '#lib/ui/client.js';
-import type { starters } from '#lib/automations/ready.js';
+import { ownSteps, type starters } from '#lib/automations/ready.js';
 import { again as copied, type Step } from '#lib/automations/steps.js';
 import { told } from '../notes/told';
 import { changed, halfway, isTask, laid, type Asked, type Edit, type Held, type Level, type One, type Quota, type Run, type Stands, type View } from './words';
@@ -95,7 +95,7 @@ export class Kept {
 
   /** From nothing, or from something to start with. Hands back which one it is. */
   make = async (from?: (typeof starters)[number]) => (await this.#does('Your automation', () => api<{ id: string }>(base, from ? { name: from.name, icon: from.icon, steps: from.steps() } : {})))?.id;
-  copy = async (one: One) => (await this.#does('Your copy', () => api<{ id: string }>(base, { name: `${one.name.slice(0, 55)} copy`, icon: one.icon, steps: one.steps.map(copied) })))?.id;
+  copy = async (one: One) => (await this.#does('Your copy', () => api<{ id: string }>(base, { name: `${one.name.slice(0, 55)} copy`, icon: one.icon, steps: ownSteps(one.steps).map(copied) })))?.id;
   drop = (one: One) => this.#does(`Deleting ${one.name}`, async () => { await api(`${base}/${one.id}`, {}, 'DELETE'); this.#forget(one.id); });
   /** As it came with Coast. Turning a task Coast can't do without off brings its usual timing back, and it stays on. */
   reset = (one: One) => this.#does(one.name, async () => {
