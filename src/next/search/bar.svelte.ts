@@ -3,7 +3,7 @@ import { getContext, setContext, tick } from 'svelte';
 import { goto } from '$app/navigation';
 import { worldSays } from '#lib/worlds/model.js';
 import { page } from '$app/state';
-import type { Turned } from 'coastal';
+import { lasts, type Turned } from 'coastal';
 import { api, change } from '#lib/ui/client.js';
 import { setRelationship } from '#lib/ui/relationships.js';
 import type { RequestDestination } from '#lib/media/requests.js';
@@ -206,7 +206,7 @@ export class Bar {
   say(text: string) {
     this.said = text;
     clearTimeout(this.#quiet);
-    this.#quiet = setTimeout(() => (this.said = ''), 2400);
+    this.#quiet = setTimeout(() => (this.said = ''), lasts.brief * 1000);
   }
 
   /** Where you came from, the last one at the end. */
