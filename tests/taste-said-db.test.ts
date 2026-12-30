@@ -48,16 +48,27 @@ run('a title is about its genres, themes, studio and director, by one word each'
 run('disliking anime takes it out of For You, but not what someone rates high in it',async()=>{
  await rate('spirited',5);await rate('totoro',5);
  expect(await shown()).toEqual(expect.arrayContaining(['Ponyo','Your Name','Suzume']));
+ const prior=(await selectedItemMatches(user,[ids.ponyo])).get(ids.ponyo)!;
+ expect(prior.score!).toBeGreaterThan(50);
+ expect(prior.reason).not.toBe('From what you said');
  await sayTaste(user,'tag:anime',-1);
  expect(await shown()).toEqual(['Ponyo']);
  // Whoever asks for what is like one title gets it.
  expect(await shown({work:ids.spirited},'row')).toEqual(expect.arrayContaining(['Ponyo','Your Name']));
  const matches=await selectedItemMatches(user,[ids.ponyo,ids.name]);
  expect(matches.get(ids.ponyo)!.score!).toBeGreaterThan(50);
+ expect(matches.get(ids.ponyo)!.score!).toBeLessThanOrEqual(prior.score!);
  expect(matches.get(ids.ponyo)!.reasons![0]!.short).toBe('You rate Studio Ghibli high');
  expect(matches.get(ids.name)!).toMatchObject({learned:null});
  expect(matches.get(ids.name)!.score!).toBeLessThan(50);
  expect((await selectedItemMatches(other,[ids.name])).get(ids.name)!.score).toBeNull();
+});
+run('a like cannot supply a low number while the learned profile is pending',async()=>{
+ await rate('spirited',1);await rate('totoro',1);
+ await sayTaste(user,'tag:anime',1);
+ const pending=(await selectedItemMatches(user,[ids.ponyo])).get(ids.ponyo)!;
+ expect(pending.reason).toBe('From what you said');
+ expect(pending.score!).toBeGreaterThanOrEqual(50);
 });
 run('what someone hates is never suggested, also not in a row for everyone, and a row about it still has it',async()=>{
  await sayTaste(user,'genre:horror',-2);

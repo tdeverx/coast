@@ -119,9 +119,10 @@ export async function selectedItemMatches(userId:string,workIds:readonly string[
     const {score, pending} = matches.get(id)!;
     return {id, root, medium, score, trained:pending ? undefined : trained.has(id)};
   }));
-  for(const [id,{score,reasons}] of told){
+  for(const [id,{score,reasons,prior}] of told){
     const match=matches.get(id)!;
-    if(score!==match.score)Object.assign(match,{learned:match.score,score,...(match.score===null&&{reason:'From what you said'})});
+    if(score!==match.score)Object.assign(match,{learned:prior ?? match.score,score,
+      ...(match.score===null&&{reason:prior === undefined ? 'From what you said' : 'Signed personal preferences'})});
     match.reasons=reasons;
   }
   // The parts of the number name and count what a model learned from. Once any of that is out of a managed profile's sight, it gets the number alone.

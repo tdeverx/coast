@@ -13,6 +13,7 @@ import {scheduleTasteRefresh} from './taste-cache.server';
 import {isTrait,ofOf,statementRatingMinimum,tasteOf,traitsOf,wordOf,type Rated,type Reason,type Said,type Statement,type Taste,type Trait} from './taste-said';
 import type {TasteMedium} from './taste-profile';
 import {topicOf} from './taste-topics';
+import {buildFamilyAliases} from './taste-personal-evidence.server';
 import type {TasteAnswer,TasteChoice,TasteGroup,TasteOffer,TasteRefused} from './taste-page';
 
 /** by hand: how long what a title is about is held before it is read again, and how many titles stand for what there is to pick from. */
@@ -85,12 +86,16 @@ export async function personTaste(userId:string):Promise<Person>{
  const [statements,refused,rated]=await Promise.all([
   savedStatements(userId),
   trackReadQuery(()=>sql<{id:string}[]>`select work_id as id from not_interested where user_id=${userId}`),
-  trackReadQuery(()=>sql<{id:string;title:string;stars:number;medium:TasteMedium}[]>`select w.id,coalesce(m.title,g.title,a.title,b.title) as title,r.value as stars,
+  trackReadQuery(()=>sql<{id:string;title:string;stars:number;medium:TasteMedium;keys:string[]}[]>`select w.id,coalesce(m.title,g.title,a.title,b.title) as title,r.value as stars,
+   array[w.id::text] || array(select 'collection:'||parent_id from media_relationships where child_id=w.id and kind in ('collection','franchise'))
+    || array(select 'feature:'||(item->>'id') from work_features f cross join lateral jsonb_array_elements(nullif(f.features->'franchises','null'::jsonb)) item
+      where f.work_id=w.id and item->>'id' is not null) as keys,
    case when w.category='music' then 'music' else w.kind end as medium from ratings r join works w on w.id=r.media_id
    left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
    where r.user_id=${userId} and w.kind in ('movie','show','album','artist','game','book','comic') and coalesce(m.title,g.title,a.title,b.title) is not null and (${!seen} or r.media_id=any(${list(seen??[])}::uuid[])) order by r.updated_at desc limit ${RATED}`),
  ]);
- const traits=await workTraits(rated.map(({id})=>id)),all=Array.from(rated,({id,title,stars}):Rated=>({id,title,stars:Number(stars),traits:traits.get(id)??[]}));
+ const families=buildFamilyAliases(rated);
+ const traits=await workTraits(rated.map(({id})=>id)),all=Array.from(rated,({id,title,stars}):Rated=>({id,title,stars:Number(stars),traits:traits.get(id)??[],family:families[id]}));
  const said=Array.from(statements,one=>({trait:one.trait,name:one.name,how:Number(one.how) as Said,sure:one.sure})),called=new Map(said.map(({trait,name})=>[trait,name]));
  // Only used while the job is pending. A published fold knows its own eligible count.
  const mature = new Set<TasteMedium>();
@@ -106,12 +111,14 @@ export async function personTaste(userId:string):Promise<Person>{
 /** Explanations always use the viewer's words. Only cold models need a numeric adjustment. */
 export async function withSaid(userId:string,targets:readonly {id:string;root:string;score:number|null;trained?:boolean;medium?:TasteMedium}[]){
  const {taste,statements,rated,mature}=await personTaste(userId);
- if(!targets.length||(!statements.length&&!rated.length))return new Map<string,{score:number|null;reasons:Reason[]}>();
+ if(!targets.length||(!statements.length&&!rated.length))return new Map<string,{score:number|null;reasons:Reason[];prior?:number}>();
  const traits=await workTraits(targets.map(({root})=>root));
  return new Map(targets.map(({id,root,score,trained,medium})=>{
    const work = {id:root, traits:traits.get(root) ?? []};
-   const match = taste.matchOf(work, score, undefined, trained ?? (!!medium && mature.has(medium)));
-   return [id, {score:match.score, reasons:match.score === null ? [] : taste.reasonsOf(work,match)}] as const;
+   const fitted = trained ?? (!!medium && mature.has(medium));
+   const prior = !fitted && score === null ? taste.pendingRating(work) : undefined;
+   const match = taste.matchOf(work, prior ?? score, undefined, fitted);
+   return [id, {score:match.score, prior, reasons:match.score === null ? [] : taste.reasonsOf(work,match)}] as const;
  }));
 }
 /** The one reason that fits under a card or beside a score: what speaks for it, or for a low score what speaks against it. */

@@ -1,5 +1,6 @@
 // Shared statement vocabulary, explanations, suggestion controls and cold-start scoring.
 import {topicOf,topicsFor} from './taste-topics';
+import {favouritePattern,fitPatterns} from './taste-patterns';
 
 /** Hate, dislike, like, love. Nothing said is not there at all. */
 export type Said=-2|-1|1|2;
@@ -10,7 +11,7 @@ export const statementRatingMinimum = 12;
 export const statedGenres = (statements: readonly Statement[]) => statements
   .filter(({trait, how}) => how > 0 && ofOf(trait) === 'genre')
   .flatMap(({trait}) => topicOf.get(trait)?.words ?? [trait.slice('genre:'.length)]);
-export type Rated={id:string;title:string;stars:number;traits:readonly Trait[]};
+export type Rated={id:string;title:string;stars:number;traits:readonly Trait[];family?:string};
 export type Exception={from:Trait;because:Trait;/** 0 to 1. */strength:number;stars?:number;many:number;said?:Said};
 export type Doubt={trait:Trait;how:Said;many:number;stars:number};
 export type SaidMatch={score:number|null;/** Never suggested by itself. */hidden:boolean;/** Something they do not like counts in it. */against:boolean;said:{trait:Trait;how:Said;left:number}[];exception?:Exception};
@@ -30,6 +31,7 @@ const SPREAD=3;
 const WEAK=.3;
 
 export const ofOf=(trait:Trait)=>trait.slice(0,trait.indexOf(':')) as TraitOf;
+
 export const isTrait=(value:string):value is Trait=>/^(genre|tag|studio|by):\S.*$/.test(value)&&value.length<=200&&value===value.toLowerCase();
 const upper=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 /** In the middle of a sentence: who made something keeps its capitals. */
@@ -56,6 +58,19 @@ const against=(how:Said,stars:number)=>Math.sign(leans(stars))===-Math.sign(how)
 const starsOf=(many:number)=>many.toFixed(1).replace('.0','');
 const given=(stars:number)=>`${starsOf(stars)} ${stars===1?'star':'stars'}`;
 
+// Preserve the old single-statement pull, including the evidence from
+// contrary ratings. Express it as a share of a full pull in that direction.
+// An exception can release a preference, never turn it into the opposite one.
+function remaining(start:number,how:Said,share:number,exception:Exception){
+ if(exception.said)return share*(1-exception.strength);
+ const {to,hard}=PULL[how],full=(to-start)*hard;
+ if(full*how<=0)return 0;
+ const next=start+full*share*(1-exception.strength);
+ const target=50+50*leans(exception.stars!);
+ const change=next-start+(target-next)*exception.strength/2;
+ return Math.max(0,Math.min(share,change/full));
+}
+
 export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],nameOf:(trait:Trait)=>string){
  const said=new Map(statements.map(one=>[one.trait,one])),byTrait=new Map<Trait,Rated[]>();
  for(const one of rated)for(const trait of one.traits)byTrait.set(trait,[...(byTrait.get(trait)??[]),one]);
@@ -71,64 +86,88 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
  const doubted=new Map(doubts.map(one=>[one.trait,1/(1+one.many/4)]));
 
  // What they rated of both a wide thing and each narrower thing in it, added up once for all titles.
- const both=new Map<Trait,Map<Trait,{many:number;sum:number}>>();
+ const patterns=fitPatterns(rated);
+ type Totals={sum:number;many:number};
+ const both=new Map<Trait,Map<Trait,{sum:number;votes:Map<string,Totals>}>>();
  const inside=(from:Trait)=>{
   let sums=both.get(from);
   if(!sums){
    both.set(from,sums=new Map());
-   for(const {stars,traits} of byTrait.get(from)??[])for(const trait of traits)if(narrower(trait,from)){
-    const one=sums.get(trait)??{many:0,sum:0};
-    one.many+=1;one.sum+=stars;sums.set(trait,one);
+   for(const {id,family=id,stars,traits} of byTrait.get(from)??[])for(const trait of traits)if(narrower(trait,from)||patterns?.[from]?.[trait]){
+    const one=sums.get(trait)??{sum:0,votes:new Map<string,Totals>()};
+    const vote=one.votes.get(family)??{many:0,sum:0};
+    vote.many++;vote.sum+=stars;one.votes.set(family,vote);sums.set(trait,one);
    }
+   for(const one of sums.values())for(const vote of one.votes.values())one.sum+=vote.sum/vote.many;
   }
   return sums;
  };
  const own=new Map(rated.map(one=>[one.id,one]));
+ const pendingRating=(work:{id:string;traits:readonly Trait[]})=>own.has(work.id)?undefined:favouritePattern(patterns,work.traits)?.score;
  /** The strongest narrower thing that goes against what they said about something wide. `self`: a title is no reason for itself. */
- function exceptionTo({trait:from,how}:Statement,traits:readonly Trait[],self?:Rated):Exception|undefined{
+ function exceptionTo({trait:from,how}:Statement,traits:readonly Trait[],self?:Rated,visit?:(one:Exception)=>void):Exception|undefined{
   const mine=self?.traits.includes(from)?self:undefined;
   let best:Exception|undefined;
-  const better=(one:Exception)=>{if(!best||one.strength>best.strength||(one.strength===best.strength&&(one.many>best.many||(one.many===best.many&&WIDTH[ofOf(one.because)]<WIDTH[ofOf(best.because)]))))best=one;};
+  const better=(one:Exception)=>{
+   visit?.(one);
+   if(!best||one.strength>best.strength||(one.strength===best.strength&&(one.many>best.many||(one.many===best.many&&WIDTH[ofOf(one.because)]<WIDTH[ofOf(best.because)]))))best=one;
+  };
   for(const because of traits){
-   if(!narrower(because,from))continue;
+   if(!narrower(because,from)&&!patterns?.[from]?.[because])continue;
    const told=said.get(because);
-   if(told){if(Math.sign(told.how)!==Math.sign(how))better({from,because,strength:Math.abs(told.how)===2?1:.8,many:0,said:told.how});continue;}
+   if(told&&Math.sign(told.how)===Math.sign(how))continue;
    // Only what they rated of both counts: a director's other work says nothing about this kind.
-   const found=inside(from).get(because),out=mine?.traits.includes(because)?mine.stars:undefined;
-   const many=(found?.many??0)-(out===undefined?0:1);
-   if(many<ENOUGH)continue;
-   const stars=(found!.sum-(out??0))/many,strength=Math.max(0,-Math.sign(how)*leans(stars))*many/(many+.5);
-   if(strength>WEAK)better({from,because,strength,stars,many});
+   const found=inside(from).get(because),out=mine&&found?.votes.get(mine.family??mine.id);
+   const many=(found?.votes.size??0)-(out?1:0);
+   const stars=many>=ENOUGH?(found!.sum-(out?out.sum/out.many:0))/many:3;
+   const strength=Math.max(0,-Math.sign(how)*leans(stars))*many/(many+.5);
+   // Keep both limits. Saying what the ratings already show cannot
+   // replace the stronger of them with a weaker exception.
+   if(strength>WEAK) {
+    const rated={from,because,strength,stars,many};
+    if(told)visit?.(rated);
+    else better(rated);
+   }
+   if(told)better({from,because,strength:Math.max(strength,Math.abs(told.how)===2?1:.8),many:0,said:told.how});
   }
   return best;
  }
 
  /** `base`: what Coast learned by itself. `leave`: what the page is about already, so it says nothing about the title. */
  function matchOf(work:{id:string;traits:readonly Trait[]},base:number|null,leave?:ReadonlySet<Trait>, trained=false):SaidMatch{
+  if (!trained && base === null) base = pendingRating(work) ?? null;
   let exception:Exception|undefined;
+  const start = base ?? 50;
+  const pulls:{how:Said;left:number}[]=[];
   const counts=statements.filter(({trait})=>work.traits.includes(trait)&&!leave?.has(trait)).map(one=>{
-   const but=exceptionTo(one,work.traits,own.get(work.id));
+   const share = doubted.get(one.trait) ?? 1;
+   let left = share;
+   const but=exceptionTo(one,work.traits,own.get(work.id),ex=>{
+    left=Math.min(left,remaining(start,one.how,share,ex));
+   });
+   if(left>0)pulls.push({how:one.how,left});
    if(but&&(!exception||but.strength>exception.strength))exception=but;
-   return {trait:one.trait,how:one.how,left:(1-(but?.strength??0))*(doubted.get(one.trait)??1)};
+   return {trait:one.trait,how:one.how,left:(1-(but?.strength??0))*share};
   }).sort((a,b)=>PULL[b.how].hard*b.left-PULL[a.how].hard*a.left);
   if(!counts.length)return {score:base,hidden:false,against:false,said:[]};
   const controls = {hidden:counts.some(({how,left})=>how===-2&&left>.5),against:counts.some(({how,left})=>how<0&&left>WEAK),said:counts,exception};
   if (trained) return {score:base, ...controls};
-  let score = base ?? 50;
-  // The strongest counts whole and every next one half of the one before, so ten small likes are not one love.
-  for (let i = counts.length - 1; i >= 0; i--) {
-    const { trait, how, left } = counts[i]!;
-    const { to, hard } = PULL[how];
-    let next = score + (to - score) * hard * left / 2 ** i;
-    // With no learned match yet, a rated exception can supply the first prediction.
-    if (exception?.from === trait && exception.stars !== undefined) {
-      next += (50 + 50 * leans(exception.stars) - next) * exception.strength / 2;
-      if (base === null) {
-        score = next;
-        continue;
-      }
+  // A partial statement only takes up a place for its remaining share.
+  // Without exceptions or doubt this is the ordinary strongest-first pass.
+  pulls.sort((a,b)=>PULL[b.how].hard-PULL[a.how].hard);
+  let score = start, previous = 0;
+  const levels = [...new Set(pulls.map(one => one.left))].sort((a, b) => a - b);
+  for (const level of levels) {
+    if (!level) continue;
+    const active = pulls.filter(one => one.left >= level);
+    let value = start;
+    for (let i = active.length - 1; i >= 0; i--) {
+      const {how} = active[i]!;
+      const {to, hard} = PULL[how];
+      if ((to - value) * how > 0) value += (to - value) * hard / 2 ** i;
     }
-    score = how > 0 ? Math.max(score, next) : Math.min(score, next);
+    score += (value - start) * (level - previous);
+    previous = level;
   }
   return {score:Math.round(score), ...controls};
  }
@@ -170,6 +209,6 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
   for(const {trait,lean,as} of learned)all.push({trait,name:nameOf(trait),good:lean>0,short:`${nameOf(trait)}, like ${as.title}`,line:`You gave it ${given(as.stars)}`,like:as.title});
   return all;
  }
- return {matchOf,suggests,reasonsOf,exceptions,doubts};
+ return {matchOf,pendingRating,suggests,reasonsOf,exceptions,doubts};
 }
 export type Taste=ReturnType<typeof tasteOf>;

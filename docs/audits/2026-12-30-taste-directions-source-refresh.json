@@ -1,0 +1,40 @@
+{
+  "epoch": "taste-directions-2026-12-30",
+  "baseline": "33412eef2a87888acf75e0b30af9e1ac708dce23",
+  "blanketAcceptance": false,
+  "review": [
+    "Separate a ratings-only starting prediction from signed preferences when a trained prediction is unavailable.",
+    "Partial exceptions release their own share of the strongest-first order. A family has one vote and cannot supply its own pending prediction.",
+    "Exercise absent scores, mixed preferences, repeated sequels and the card reader. The fixed viewer and row comparisons are recorded in directions.md."
+  ],
+  "files": {
+    "docs/taste-match.md": {
+      "previous": "5e5a18e813e1735474aab7c1da4e0469938d4706f7b20dc2a61ba049d6246739",
+      "current": "a93361d0e17253ce735b408a6feeb44411c3c09f169a3388656fc468d2febe8a"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "8a26fe4abb423d9025b30071436d3af5c78db03602ff0d93f44bdbb75cf7dba4",
+      "current": "78fd08a97c46359256a95845f81af64f24ae1414b72f99dee779700eff6cfea3"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "d8b388f4ad67ddfab3864fc876b0e163e10a891ded43e0868de4267814de4030",
+      "current": "2f3bbbf55f475d017698838cf43d66b6d50bbf82c3de83814821520e769fb623"
+    },
+    "src/lib/social/taste-said.ts": {
+      "previous": "e9233410691df34bae4970689393dc6935a5468917d7352b97302956f1dafc9e",
+      "current": "c5b8a286b92d74cdeb70a6f9d78b0f6cbee2aaea790e08236477703e06b89506"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "e13596b12b4036e5ff7720558d3996c8ad744bc227f3f09c1a7db17c4dc7d641",
+      "current": "a5a164c0d0abd30dbe928845479d8228ddae5cd4a9b228ba3d7a964553fbc638"
+    },
+    "tests/taste-said-db.test.ts": {
+      "previous": "3551bb1a62e8bedc5be07a068c8e628c0f66b1cec3dada51a2e63617eca04432",
+      "current": "da4cdd26c5b7514067c104e81af482611fe1a129b3254cc8e078629bc0d58ced"
+    },
+    "tests/taste-said.test.ts": {
+      "previous": "c76023856df0d20f9eeb1bc568024ba3712eedccd60ab967aaa0eee416fb1999",
+      "current": "7e99946ca70f9e6dba251d8e961d5c59a341a7a400b0d6a4112679e7456a046a"
+    }
+  }
+}
