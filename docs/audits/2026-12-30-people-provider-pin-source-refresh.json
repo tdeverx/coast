@@ -1,0 +1,19 @@
+{
+  "epoch": "people-provider-pin-2026-12-30",
+  "baseline": "cf891cb1a4ce83fa81d3fd87211693fecb7b1113",
+  "blanketAcceptance": false,
+  "review": [
+    "The full suite identified an older provider test using a pin as the only endorsement. Verify a pin alone does not activate the provider row, then give the title five stars to exercise the original provider scope and negative rating checks.",
+    "All 15 tests in the file now pass on the disposable database. The production seed logic stays unchanged."
+  ],
+  "files": {
+    "tests/invites-experiments-db.test.ts": {
+      "previous": "18f305aa81406ff100a5d8389f6713d06e4f6209b020e9043a0e1e1f1c35c5c9",
+      "current": "a7a2936a4aa7658f2234d84017ad57bdc3ebed3c63caf03652fbfd0015fd2f99"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "d107622da9c42e47be4997e647aaa64c8f0e8e261347aca57f39764ffbebaca0",
+      "current": "bafb0783a860ac29dd99e7136e77ea68219a0c5aadecad3dee4150d11b9f82c4"
+    }
+  }
+}

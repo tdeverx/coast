@@ -215,14 +215,17 @@ run('provider suggestions work without genre overlap and remain account-generati
  await db`insert into tracking_state(user_id,media_id,favourite) values(${ownerId},${personal},true)`;
  await db`insert into recommendation_sets(instance_id,key,seed_id,items) values(${service},'shared',${personal},${db.array([suggestion],'UUID')})`;
  await db`insert into recommendation_sets(instance_id,key,connection_id,account_generation,items) values(${service},'account:movie',${account},${accountGeneration},${db.array([privateSuggestion],'UUID')})`;
- const linked=await recommendationRows(ownerId,'row',new URL(`http://fixture.test?category=screen&work=${personal}`));
+ const related=()=>recommendationRows(ownerId,'row',new URL(`http://fixture.test?category=screen&work=${personal}`));
+ expect((await related()).items.map(item=>item.id)).not.toContain(suggestion);
+ await db`insert into ratings(user_id,media_id,value) values(${ownerId},${personal},5)`;
+ const linked=await related();
  expect(linked.items.map(item=>item.id)).toContain(suggestion);expect(linked.items.map(item=>item.id)).not.toContain(privateSuggestion);
  expect((await recommendationRows(ownerId,'recommendations',new URL('http://fixture.test'))).items.map(item=>item.id)).not.toContain(privateSuggestion);
  expect((await recommendationRows(otherId,'recommendations',new URL('http://fixture.test'))).items.map(item=>item.id)).toContain(privateSuggestion);
  await db`update provider_connections set account_generation=${crypto.randomUUID()} where id=${account}`;
  expect((await recommendationRows(otherId,'recommendations',new URL('http://fixture.test'))).items.map(item=>item.id)).not.toContain(privateSuggestion);
  await db`insert into ratings(user_id,media_id,value) values(${ownerId},${suggestion},1)`;
- expect((await recommendationRows(ownerId,'row',new URL(`http://fixture.test?category=screen&work=${personal}`))).items.map(item=>item.id)).not.toContain(suggestion);
+ expect((await related()).items.map(item=>item.id)).not.toContain(suggestion);
 });
 run('Trakt refreshes retain separate recommendation sets for every connected account',async()=>{
  await updateConfig(admin,{enableTrakt:true});
