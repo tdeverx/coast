@@ -1,6 +1,6 @@
 import { isDescriptiveTasteDimension, ratingInfluence, ratingVote, tasteCombinations, tasteRatingAdjustment, tasteReturnTieBreak, type FriendTasteAdjustment, type TasteRatingTerm } from './taste-rating-model';
 import { tasteSelectionAdjustment, type TasteSelection, type TasteSelectionBreakdown, type TasteSelectionSummary } from './taste-selection';
-import {castPull} from './taste-people';
+import {castPull, roleShares} from './taste-people';
 import {applicableCreatorPattern,type CreatorPreferences} from './taste-creators';
 
 export const tasteMedia = [
@@ -604,6 +604,8 @@ export function scorerFromReference(reference:TasteReference,inspect:boolean|'te
    const evidence: (SignalEvidence&{strength:number})[]|undefined=inspect?[]:undefined;
    let support=0,numerator=0,strongestSupport=0,strongestContribution=0,creatorWeight=0,known=0,compared=0;
    let best:TasteReason|undefined,bestStrength=-1;
+   const role = dimension === 'cast' ? roleShares(candidates, feature =>
+    Object.hasOwn(lookup,feature.id) ? castPull(feature) : undefined) : undefined;
    for(const feature of candidates){
     if(seen.has(feature.id))continue;
     seen.add(feature.id);
@@ -624,7 +626,7 @@ export function scorerFromReference(reference:TasteReference,inspect:boolean|'te
     const rolesForPerson=personDimensions.has(dimension)?roles.get(feature.id)??1:1;
     let reliability=featureSupport/rolesForPerson;
     if(dimension==='artists'&&feature.id.startsWith('artist-name:'))reliability*=0.35;
-    if (dimension === 'cast') reliability *= castPull(feature);
+    if (role) reliability *= role(castPull(feature));
     const baseReliability=reliability;
     strongestSupport=Math.max(strongestSupport,reliability);
     const pattern=value>0&&(dimension==='directors'||dimension==='writers')?

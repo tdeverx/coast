@@ -1,3 +1,4 @@
+import { castPull } from './taste-people';
 import type { TasteDimension, TasteFeature, TasteFeatures } from './taste-profile';
 import type { CatalogueFacts } from '#lib/providers/contracts.js';
 
@@ -106,7 +107,10 @@ function terms(features: TasteFeatures, names?: Map<string, string>, availableDi
       return true;
     }) : dimension === 'cast' ? available
       : (dimension === 'artists' ? available.filter(feature => !feature.id.startsWith('artist-name:')) : available).slice(0, 8);
-    const singleWeight = weight / Math.sqrt(Math.max(1, entries.length));
+    // Everyone credited on a rated title can teach equally. Normalise the
+    // ensemble by its total role size instead of its number of names.
+    const size = dimension === 'cast' ? entries.reduce((sum, credit) => sum + castPull(credit), 0) : entries.length;
+    const singleWeight = weight / Math.sqrt(Math.max(1, size));
     for (const { id, name } of entries) {
       const key = `${dimension}:${id}`;
       terms.set(key, { key, weight: singleWeight });

@@ -4,7 +4,7 @@ import {createTasteAccumulator, prepareTasteReference, scorerFromReference, tast
 import {applyTasteV2Display, fitTasteV2Display, tasteV2DisplayFolds, tasteV2DisplayFoldCount, type TasteV2Display, type DisplayPoint} from './taste-v2-display';
 import {asFit, fitOrderedRatings, fromStars, orderedValue, type OrderedModel, type OrderedObservation} from './taste-v2-ordinal';
 import type {TasteObservation} from './taste-training';
-import { castPull, isPerson } from './taste-people';
+import { castPull, isPerson, roleShares } from './taste-people';
 import { statementRatingMinimum, type Said, type Statement, type Trait as StatementKey } from './taste-said';
 import { topicOf } from './taste-topics';
 import { favouritePattern, type TastePatterns } from './taste-patterns';
@@ -520,24 +520,25 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
   if(!evidence) return {score:null,confidence:0,signals:[],reason:profile.works?'Insufficient shared evidence':'No personal evidence'};
 
   const details=options.details!==false;
-  const familyCounts=new Map<Family,number>(), ordinalCounts=new Map<Family,number>();
+  const familyMass=new Map<Family,number>(), ordinalMass=new Map<Family,number>();
   const present=new Map<Family,number>();
-  for(const t of entries) present.set(t.dimension,1+(present.get(t.dimension)??0));
+  const role = roleShares(matches, ({t}) => t.pull);
+  for(const t of entries) present.set(t.dimension,role(t.pull)+(present.get(t.dimension)??0));
   const model=profile.ordinal;
   for(const {t} of matches) {
-    familyCounts.set(t.dimension,1+(familyCounts.get(t.dimension)??0));
-    if(model && Object.hasOwn(model.coefficients,t.key)) ordinalCounts.set(t.dimension,1+(ordinalCounts.get(t.dimension)??0));
+    familyMass.set(t.dimension,role(t.pull)+(familyMass.get(t.dimension)??0));
+    if(model && Object.hasOwn(model.coefficients,t.key)) ordinalMass.set(t.dimension,role(t.pull)+(ordinalMass.get(t.dimension)??0));
   }
-  // No part size enters training. In a prediction discount the target role,
-  // and shrink a preference inferred from just one ensemble towards neutral.
+  // Keep at least one whole role in the denominator so a lone guest never
+  // gets promoted to lead. Shrink one-ensemble evidence towards neutral.
   // Retain the strongest share after normalisation, even for a cast-only match.
   let mass=0, confidenceSum=0, latent=0, strongestShare=0;
   const terms=matches.map(({t,known})=>{
-    const share = t.pull === undefined ? 1 : t.pull * known.independent / (known.independent + 2);
+    const share = t.pull === undefined ? 1 : role(t.pull) * known.independent / (known.independent + 2);
     strongestShare = Math.max(strongestShare, share);
-    const weight=weights[t.dimension]/familyCounts.get(t.dimension)! * Math.sqrt(known.confidence/100) * share;
+    const weight=weights[t.dimension]/Math.max(1,familyMass.get(t.dimension)!) * Math.sqrt(known.confidence/100) * share;
     const coefficient=model?.coefficients[t.key]??0;
-    const value=coefficient ? coefficient*Math.sqrt(weights[t.dimension]/ordinalCounts.get(t.dimension)!) * share : 0;
+    const value=coefficient ? coefficient*Math.sqrt(weights[t.dimension]/Math.max(1,ordinalMass.get(t.dimension)!)) * share : 0;
     mass+=weight;
     confidenceSum+=weight*known.confidence;
     latent+=value;
@@ -546,7 +547,7 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
   if(!mass) return {score:null,confidence:0,signals:[],reason:'Insufficient shared evidence'};
   // The preference model only participates when the target has a fitted term.
   // Separate its typical rating from the feature-specific evidence in the explanation.
-  const learned=model && ordinalCounts.size ? Math.min(.85,profile.ratings/(profile.ratings+20)) : 0;
+  const learned=model && ordinalMass.size ? Math.min(.85,profile.ratings/(profile.ratings+20)) : 0;
   let base=50, ordinalSlope=0;
   if(model && learned) {
     const typical=orderedValue(model,0);
@@ -562,7 +563,7 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
   for(const {known,t,weight,value,share} of terms) {
     let contribution=(1-learned)*(known.affinity-50)*weight/mass*strongestShare + learned*value*ordinalSlope;
     if(actionScale && choiceFamilies.includes(t.dimension) && known.familiarity) {
-      contribution+=actionScale*32*known.familiarity*share/(choiceFamilies.length*present.get(t.dimension)!);
+      contribution+=actionScale*32*known.familiarity*share/(choiceFamilies.length*Math.max(1,present.get(t.dimension)!));
     }
     score+=contribution;
     if(details) signals.push({...known,contribution});
@@ -683,10 +684,11 @@ function scorePersonal(profile:TasteV2Profile<TasteMedium>,features:TasteV2Featu
     const contrast=profile.contrast;
     const matched=tokens(features,models.rated.dimensions).filter(t=>contrast.coefficients[t.key]);
     const counts=new Map<Family,number>();
-    for(const t of matched) counts.set(t.dimension,1+(counts.get(t.dimension)??0));
+    const role = roleShares(matched, t => t.pull);
+    for(const t of matched) counts.set(t.dimension,role(t.pull)+(counts.get(t.dimension)??0));
     let latent=0;
     for(const t of matched) {
-      const value=contrast.coefficients[t.key]*Math.sqrt(weights[t.dimension]/counts.get(t.dimension)!)*(t.pull??1);
+      const value=contrast.coefficients[t.key]*Math.sqrt(weights[t.dimension]/Math.max(1,counts.get(t.dimension)!))*role(t.pull);
       latent+=value;
       if(details) contrastTerms.push({t,value});
     }

@@ -10,8 +10,8 @@ const person = personKey(126);
 const genre: Trait = 'genre:drama';
 const drama = {genres:[{id:'drama', name:'Drama'}]};
 const tell = (trait: Trait, how: Said): Statement => ({trait, name:trait === person ? actor.name : 'Drama', how, sure:false});
-function seen(n: number, features: PersonalTasteFeatures, rating: number): PersonalTasteObservation {
-  return {features, work:{id:'story-' + n, kind:'movie', medium:'movie', rating,
+function seen(n: number, features: PersonalTasteFeatures, rating: number, medium: 'movie'|'show' = 'movie'): PersonalTasteObservation {
+  return {features, work:{id:'story-' + n, kind:medium, medium, rating,
     implicit:0, explicit:0, consumed:false, chosen:false, repeated:false}};
 }
 
@@ -78,6 +78,29 @@ test('an answer respects direction, strength and role size throughout cold and t
       expect(hate(cameo)).toBeLessThan(50);
       expect(hate(missing)).toBe(hate(cameo));
     }
+  }
+});
+
+test('a loved lead keeps their influence in a cast of 10 or 120 known people', () => {
+  const players = Array.from({length:119}, (_, i) => ({id:'tmdb:' + (500 + i), name:'Guest ' + i, episodes:1, totalEpisodes:40}));
+  const love = [tell(person, 2)];
+  const taste = tasteOf(love, [], String);
+  for (const size of [8, 24]) {
+    const history = Array.from({length:size}, (_, i) =>
+      i % 2 ? seen(i, recurring, 5, 'show') : seen(i, {...drama, cast:players}, 3, 'show'));
+    const profile = trainPersonalTaste('show', history, {statements:love});
+    const score = (n:number) => {
+      const features = {...drama, cast:[...recurring.cast,...players.slice(0,n-1)]};
+      const base = scorePersonalTaste(profile, features);
+      const final = taste.matchOf(work(features), base.score, undefined, !!profile.statements);
+      const impact = base.signals.find(s => s.id === actor.id)?.contribution;
+      return {score:final.score!, impact:impact!};
+    };
+    const solo = score(1), small = score(10), large = score(120);
+    expect(large.impact).toBeGreaterThan(0);
+    expect(Math.abs(small.score-large.score)).toBeLessThanOrEqual(2);
+    expect(Math.abs(small.impact-large.impact)).toBeLessThanOrEqual(2);
+    expect(large.impact).toBeGreaterThan(solo.impact * .7);
   }
 });
 

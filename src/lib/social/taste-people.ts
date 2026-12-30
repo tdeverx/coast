@@ -7,7 +7,7 @@ export const isPerson = (trait: string): trait is PersonTrait =>
   /^person:[1-9]\d*$/.test(trait) && Number.isSafeInteger(Number(trait.slice(7)));
 export const personKey = (id: number): PersonTrait => `person:${id}`;
 
-/** Only used for a prediction. Billing is zero-based. The first three
+/** Billing is zero-based. The first three
  * have a full part, then the pull falls with rank. For a series use the
  * fraction of episodes instead. An unmeasured role still has some pull. */
 export function castPull({order, episodes, totalEpisodes}: TasteFeature) {
@@ -18,6 +18,24 @@ export function castPull({order, episodes, totalEpisodes}: TasteFeature) {
     return Math.max(.1, Math.min(1, 3 / (order + 1)));
   }
   return .1;
+}
+
+/** Share the supporting roles' influence in proportion to their size. Beside
+ * a lead, their combined weight cannot exceed the largest supporting part.
+ * Without a lead, the strongest part still limits the whole prediction. */
+export function roleShares<T>(credits: readonly T[], read: (credit: T) => number | undefined) {
+  let major = false, minor = 0, largest = 0;
+  for (const credit of credits) {
+    const part = read(credit);
+    if (!part) continue;
+    if (part > .5) major = true;
+    else {
+      minor += part;
+      largest = Math.max(largest, part);
+    }
+  }
+  const scale = major && minor ? largest / minor : 1;
+  return (part: number | undefined) => part === undefined ? 1 : part > .5 ? part : part * scale;
 }
 
 /** A person who also directed or created this title has a single, full part. */
