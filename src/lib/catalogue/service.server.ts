@@ -602,10 +602,13 @@ export async function importTmdbTitle(adapter: Tmdb, kind: DiscoverKind, id: str
       kind: 'collection',
       title: snapshot.collection.name,
     });
-    await getDb()
-      .insert(mediaRelationships)
-      .values({ parentId: collection.id, childId: saved.id, kind: 'collection' })
-      .onConflictDoNothing();
+    await getDb().transaction(async tx => {
+      await leaveOtherCollections(tx, collection.id, [saved.id]);
+      await tx
+        .insert(mediaRelationships)
+        .values({ parentId: collection.id, childId: saved.id, kind: 'collection' })
+        .onConflictDoNothing();
+    });
   }
   if (kind === 'show' && anthology === null) {
     const guide = preparedSeasons ?? await loadSeries(adapter, snapshot);
@@ -693,6 +696,16 @@ async function saveTmdbParts(tx: CatalogueTransaction, parts: Metadata[], season
   return saved.map(row => row.id);
 }
 
+/** TMDB keeps a movie in one collection at a time. Once it names another, or gives
+ * the same one a new ID, the link to the earlier TMDB collection is out of date. */
+async function leaveOtherCollections(tx: Pick<CatalogueTransaction, 'execute'>, collectionId: string, movieIds: string[]) {
+  if (!movieIds.length) return;
+  await tx.execute(sql`delete from media_relationships r
+    where r.kind='collection' and r.parent_id<>${collectionId} and ${inArray(sql`r.child_id`, movieIds)}
+      and exists (select 1 from external_ids x where x.media_id=r.parent_id
+        and x.provider='tmdb' and x.media_kind='collection')`);
+}
+
 async function importTmdbCollection(id: string, adapter: Tmdb) {
   const snapshot = await adapter.collection(id);
   if (snapshot.externalId !== id || snapshot.kind !== 'collection' || snapshot.provider !== 'tmdb')
@@ -701,6 +714,7 @@ async function importTmdbCollection(id: string, adapter: Tmdb) {
     const ids = await saveTmdbParts(tx, [snapshot,...(snapshot.children ?? [])]);
     if (!ids) return;
     const [parentId,...children] = ids;
+    await leaveOtherCollections(tx, parentId, children);
     if (children.length) await tx.insert(mediaRelationships).values(children.map((childId,position) =>
       ({parentId,childId,kind:'collection' as const,position}))).onConflictDoUpdate({
         target: [mediaRelationships.parentId, mediaRelationships.childId, mediaRelationships.kind],
@@ -722,6 +736,7 @@ async function importTmdbCollection(id: string, adapter: Tmdb) {
         set: { position },
         setWhere: sql`${mediaRelationships.position} is distinct from excluded.position`,
       });
+    await leaveOtherCollections(getDb(), saved.id, [child.id]);
   }
   await ingestMetadata(snapshot, { mediaId: saved.id, complete: true });
   return saved;

@@ -1,0 +1,23 @@
+{
+  "epoch": "collection-rows-2026-12-30",
+  "baseline": "d6bb95e17bed6cfd8fd98427c08f14e69b45f7f2",
+  "blanketAcceptance": false,
+  "review": [
+    "TMDB keeps a movie in one collection at a time, so a movie whose details or whose collection name another one loses its links to earlier TMDB collections. Groupings that are not TMDB's and other kinds of links stay. The database suite moves one movie by its own details and another by the new collection.",
+    "A movie page lays its smallest collection open in the same order and with the same cards as the page of that collection, and shows any others as the existing stacks."
+  ],
+  "files": {
+    "src/lib/catalogue/service.server.ts": {
+      "previous": "8ebdffd414daae45a450b700510d6316142bf2a902b1dcd8fccea2b0090a1da1",
+      "current": "46fc97ef3062a8efa01b6d099df71fbb203e10c48a0253ef16a03f71a7bef852"
+    },
+    "src/next/title/sheet.svelte.ts": {
+      "previous": "ce64130f4971af498fe83b53e95e1351f7a70098e3e49857a62eb999bf596c81",
+      "current": "195cb18b7d45921f163408dc3b4770e06b9cd4fde1631736177c4f3d6d5b00ac"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "7e311d395b38c0fe888ff76b044f859acea358db2535b722c90f9388afaf7c77",
+      "current": "2e26fd3456114a1921af44472929765cfe932089f532eb1ac13e0a519ae7e51a"
+    }
+  }
+}

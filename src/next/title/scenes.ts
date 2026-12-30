@@ -11,12 +11,12 @@ export type { Scene };
 export type Moment = 'new' | 'halfway' | 'seen';
 export const momentOf = ({ watched, left }: Pick<Facts, 'watched' | 'left'>): Moment => (watched ? 'seen' : left ? 'halfway' : 'new');
 
-export type Row = 'friends' | 'cast' | 'media' | 'set' | 'about';
+export type Row = 'friends' | 'cast' | 'media' | 'set' | 'sets' | 'about';
 /** What stands under each other. First what helps you choose, then who that was again, and at last what others made of it. */
 export const rowsOf: Record<Moment, Row[]> = {
-  new: ['media', 'cast', 'friends', 'set', 'about'],
-  halfway: ['cast', 'friends', 'set', 'media', 'about'],
-  seen: ['friends', 'cast', 'media', 'set', 'about'],
+  new: ['media', 'cast', 'friends', 'set', 'sets', 'about'],
+  halfway: ['cast', 'friends', 'set', 'sets', 'media', 'about'],
+  seen: ['friends', 'cast', 'media', 'set', 'sets', 'about'],
 };
 
 /** Which scene a second is in. */
@@ -40,3 +40,5 @@ export const setsOf = (id: string, collections: { id: string; title: string; ite
   collections.filter(({ items }) => items.length > 1 && items.some((one) => one.id === id)).sort((a, b) => a.items.length - b.items.length);
 /** What comes after it there. */
 export const afterOf = (id: string, items: MediaView[] = []) => items.slice(items.findIndex((one) => one.id === id) + 1);
+/** Which one follows it there, counted from 0. The last one is followed by nothing, so that is itself. */
+export const followingIn = (id: string, items: MediaView[]) => Math.min(items.length - 1, items.findIndex((one) => one.id === id) + 1);
