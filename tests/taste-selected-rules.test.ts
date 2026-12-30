@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {buildSelectedReference,scoreSelected,selectedWork,type SelectedWork,type SelectedDonor} from '../src/lib/social/taste-selected-rules';
+import {buildSelectedReference,comparisonDonors,scoreSelected,selectedWork,type SelectedWork,type SelectedDonor} from '../src/lib/social/taste-selected-rules';
 
 const drama={id:'drama',name:'Drama'};
 function show(id:string,family=id):SelectedWork {
@@ -39,10 +39,20 @@ test('an independent disliked story needs a unique closest synopsis and its lead
     donor({...show(id),leads:[id],tags:[],credits:[],synopsis:[cos,Math.sqrt(1-cos*cos)]},stars);
   const tag={...row('tag',2.5,.15),tags:t.tags}, person={...row('actor',2,.1),credits:t.credits};
   const near=row('plot',2,.5), fav=row('favourite',5,.45);
-  const ref=buildSelectedReference([tag,person,near,fav]);
+  const ref=buildSelectedReference(comparisonDonors([tag,person,near,fav]));
   expect(scoreSelected(ref,t,80,abstain)).toEqual({score:76,rule:'story-credit'});
   expect(scoreSelected(ref,{...t,synopsis:undefined},80,abstain).score).toBe(80);
   expect(scoreSelected(buildSelectedReference([tag,person,near,{...fav,synopsis:near.synopsis}]),t,80,abstain).score).toBe(80);
+});
+
+test('comparison indexes drop unsupported credits, retain counterexamples, and leave actor evidence intact',()=>{
+  const film = (id:string, family:string, stars:number) =>
+    donor({...show(id,family),people:['tmdb:1','tmdb:'+id],credits:['cast:tmdb:1']},stars);
+  const examples = [film('2','pair',1),film('3','pair',2),film('4','other',5)];
+  expect(comparisonDonors(examples).every(d => !d.people.length && !d.credits.length)).toBe(true);
+  const repeated = comparisonDonors([...examples,film('5','independent',2)]);
+  expect(repeated.map(d => d.people)).toEqual(Array(4).fill(['tmdb:1']));
+  expect(examples[0].people).toHaveLength(2);
 });
 
 test('separate people and company evidence uses the weaker genre margin and a matching favourite cancels the penalty',()=>{
@@ -55,7 +65,7 @@ test('separate people and company evidence uses the weaker genre margin and a ma
     work('person-high','people',5,['comedy']),work('studio-low-a','companies',2,['drama']),
     work('studio-low-b','companies',2,['drama']),
   ];
-  const predict=(genres:string[])=>scoreSelected(buildSelectedReference([...voters,work('studio-high','companies',5,genres)]),target,80,abstain);
+  const predict=(genres:string[])=>scoreSelected(buildSelectedReference(comparisonDonors([...voters,work('studio-high','companies',5,genres)])),target,80,abstain);
   expect(predict(['drama','comedy'])).toEqual({score:55,rule:'person-company'});
   expect(predict(['drama'])).toEqual({score:80,rule:'personal'});
 });

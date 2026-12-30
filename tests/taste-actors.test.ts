@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { measuredReasons } from '../src/lib/social/taste-reasons';
 import { feedbackTraits } from '../src/lib/social/taste-feedback';
 import { personKey, screenRoles } from '../src/lib/social/taste-people';
-import { scorePersonalTaste, trainPersonalTaste, type PersonalTasteFeatures, type PersonalTasteObservation } from '../src/lib/social/taste-personal';
+import { preparePersonalCatalogue, scorePersonalTaste, trainPersonalTaste, type PersonalTasteFeatures, type PersonalTasteObservation } from '../src/lib/social/taste-personal';
 import { tasteOf, type Said, type Statement, type Trait } from '../src/lib/social/taste-said';
 
 const actor = {id:'tmdb:126', name:'Blue Fern'};
@@ -102,6 +102,15 @@ test('a loved lead keeps their influence in a cast of 10 or 120 known people', (
     expect(Math.abs(small.impact-large.impact)).toBeLessThanOrEqual(2);
     expect(large.impact).toBeGreaterThan(solo.impact * .7);
   }
+});
+
+test('a catalogue still counts cast coverage while retaining only relevant frequencies', () => {
+  const titles = [lead, {cast:[...lead.cast,{...actor,id:'tmdb:888'}]}, {cast:[{...actor,id:'tmdb:777'}]}, drama];
+  const full = preparePersonalCatalogue('movie',titles);
+  const partial = preparePersonalCatalogue('movie',titles,new Set([actor.id]));
+  expect(partial.known).toEqual(full.known);
+  expect(partial.known.cast).toBe(3);
+  expect(partial.counts).toEqual({[JSON.stringify(['cast',actor.id])]:2,[JSON.stringify(['genres','drama'])]:1});
 });
 
 test('late credits can teach a preference for leads without making a cameo decisive', () => {

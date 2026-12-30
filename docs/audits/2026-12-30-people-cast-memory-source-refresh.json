@@ -1,0 +1,42 @@
+{
+  "epoch": "people-cast-memory-2026-12-30",
+  "baseline": "f1b9f7551d3cee9fbffed13b04c1e02a010292cb",
+  "blanketAcceptance": false,
+  "review": [
+    "Keep catalogue coverage but allocate counts only for identities present in the viewer's history. Store comparison credits only for keys eligible for the existing rules, retaining their counterexamples. The 120-person stress case retained 741 traits, with about 2.6 MiB of decoded model data. Verified the real rating, title and cache paths in PostgreSQL."
+  ],
+  "files": {
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "2208547411a4902785b3efadf778d7e5cffb3ea830bfd70e9d182785752e9af7",
+      "current": "ed1296df1fdda9e4f72d010ef99e37f157ab467fdc58433fbf8b211f180b89c3"
+    },
+    "src/lib/social/taste-personal-publish.server.ts": {
+      "previous": "4dd0b721fcae5f488cdc2d46e96199b0d6d8623f35a2a4963a6a015f3b606254",
+      "current": "01d2c5bf01898a61bb76941a9a0d46b93cb68d3aa825cd1aaa027e7db5b9df4d"
+    },
+    "src/lib/social/taste-personal.ts": {
+      "previous": "640f2cb55d6db14b1a2553b1c2e51839464fbce261f608be03c4aa2b6834f845",
+      "current": "49f3784b45a00f7f8f4b35f16fd50e6374295964bf3390261dcc6cff389b53b3"
+    },
+    "src/lib/social/taste-selected-rules.ts": {
+      "previous": "3ccba33e68c046476eae89ccba461207223279370d2d890a23c2f64cedb2b969",
+      "current": "6c30bc4b6bb6a16df074e1555e249a621be93c23d22ff53fb0ed845eb8476753"
+    },
+    "src/lib/social/taste-v2.ts": {
+      "previous": "dbe961fc865ede62f95b7de4706c52ff43d155e549086fb045a15e253466aa35",
+      "current": "f93b0f5d913a3feeba1a365085cb6e398e4802fd51351e76e29bbeed8e3bfba0"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "8a41b1d24f73f7a9f42a45d2ac63065ea627593e48ecd292021d7d39e15f99ec",
+      "current": "6fa590518d51f157fed41a0c761dbc4594f2bd99a3c326e301810bab2ca6127a"
+    },
+    "tests/taste-actors.test.ts": {
+      "previous": "922693de21dff65c2ceca3f2d02b6735ddb1f64a1025080815d64370047cf12c",
+      "current": "1f59bd8ccbd36d9de7a720c15d24a76fb7aac9764420c2e794a787502d9db82f"
+    },
+    "tests/taste-selected-rules.test.ts": {
+      "previous": "5958fdbf61b18a36066781ea8b13a4029115595103ece41418d22bfd88f43952",
+      "current": "3cd21860a3f164bf16fa47b8f82e72557b903baa291692e19c0be9fdcfbebece"
+    }
+  }
+}

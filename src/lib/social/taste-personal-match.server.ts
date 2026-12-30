@@ -55,14 +55,17 @@ function inTurn<T>(work:()=>Promise<T>):Promise<T>{
 }
 const cacheKey=(owner:string,k:Key)=>[owner,k.medium,k.fold].join('/');
 const referenceKey=(k:Key)=>k.medium+'/'+k.fold;
-const BYTES={signed:110,fitted:24,donor:1000,name:130};
+const BYTES={signed:110,fitted:24,donor:1000,credit:128,name:130};
 function keep({model,evidence,stamp,fold,medium}:StoredRow,whole:boolean,localNames?:TraitNames):Stored{
   const {affinities}=model!,compact=whole?undefined:compactTraits(affinities,localNames ?? namesFor(medium));
   // Measured per entry. The names are counted in as well, because they are only given back with the last model.
   const signed=Object.values(model!.signed?.dimensions??{}).reduce((sum,entries)=>sum+Object.keys(entries).length,0);
   const statementBytes = 2 * JSON.stringify([model!.statements, model!.patterns, model!.shared]).length;
+  // Each retained identity also has a lookup key and an index entry.
+  const peers=evidence!.donors.reduce((n,d)=>n+BYTES.donor+(d.people.length+d.credits.length)*BYTES.credit
+    +(d.synopsis ? 384*8 : 0),0);
   const bytes=statementBytes+(compact?.bytes??0)+signed*BYTES.signed+Object.keys(model!.ordinal?.coefficients??{}).length*BYTES.fitted
-    +evidence!.donors.length*BYTES.donor+(fold===-1?affinities.length*BYTES.name:0);
+    +peers+(fold===-1?affinities.length*BYTES.name:0);
   return {stamp,known:affinities.length>0 || !!model!.statements || !!model!.patterns,bytes,
     model:compact?{...model!,affinities:[],traits:compact}:model!,families:evidence!.families,
     // Shares the full peer index across folds. Per-fold entries hold only independent predictions.

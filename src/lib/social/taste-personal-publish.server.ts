@@ -14,8 +14,8 @@ import {savedStatements} from './taste-said.server';
 import {sharedTopics} from './taste-transfer';
 import type {Said, Statement} from './taste-said';
 import {trainPersonalTaste,scorePersonalTaste,preparePersonalCatalogue,type PersonalTasteObservation} from './taste-personal';
-import {fingerprint, type TasteV2Catalogue} from './taste-v2';
-import {selectedWork,type SelectedDonor,type SelectedWork} from './taste-selected-rules';
+import type {TasteV2Catalogue} from './taste-v2';
+import {comparisonDonors,selectedWork,type SelectedDonor,type SelectedWork} from './taste-selected-rules';
 import {buildFamilyAliases,familyFold,familyKeys,matchMetadata,packDonor,type MatchEvidence,type MatchMetadata} from './taste-personal-evidence.server';
 
 type Tx=Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -30,9 +30,9 @@ async function catalogueCounts(userId:string, media:TasteMedium[],config:Feature
   // keep a catalogue-wide dictionary of millions of unrelated performers.
   const actors = new Set<string>();
   for (const rows of history.values()) for (const row of rows) {
-    for (const actor of row.features.cast ?? []) actors.add(fingerprint('cast', actor.id));
+    for (const actor of row.features.cast ?? []) actors.add(actor.id);
     for (const credit of row.credits ?? []) {
-      for (const actor of credit.features.cast ?? []) actors.add(fingerprint('cast', actor.id));
+      for (const actor of credit.features.cast ?? []) actors.add(actor.id);
     }
   }
   const counts=new Map(media.map(m=>[m,preparePersonalCatalogue(m,[])]));
@@ -44,10 +44,9 @@ async function catalogueCounts(userId:string, media:TasteMedium[],config:Feature
     const features=await workTasteFeatures(batch.map(r=>r.id),config.metadataSource,undefined,region,undefined,true);
     for(const [medium,rows] of Map.groupBy(batch,r=>r.medium)){
       const total=counts.get(medium)!;
-      const part=preparePersonalCatalogue(medium,rows.map(r=>features.get(r.id)??{}));
+      const part=preparePersonalCatalogue(medium,rows.map(r=>features.get(r.id)??{}),actors);
       total.size+=part.size;
       for (const [k,v] of Object.entries(part.counts)) {
-        if (k.startsWith('["cast",') && !actors.has(k)) continue;
         total.counts[k] = (total.counts[k] ?? 0) + v;
       }
       for(const k of Object.keys(part.known) as (keyof typeof part.known)[])total.known[k]=(total.known[k]??0)+(part.known[k]??0);
@@ -110,7 +109,7 @@ async function prepareMedium(medium:TasteMedium,history:PersonalTasteObservation
   });
   const models=saved.map(({fold,model})=>{
     const scores=independent.get(fold)!;
-    const evidence:MatchEvidence=fold===-1?{families:aliases,donors:donors.map(packDonor)}:
+    const evidence:MatchEvidence=fold===-1?{families:aliases,donors:comparisonDonors(donors).map(packDonor)}:
       {families:{},donors:[],residuals:Object.fromEntries([...scores].filter((entry):entry is [string,number]=>entry[1]!==null))};
     return {medium,fold,model,evidence};
   });

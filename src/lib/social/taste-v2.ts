@@ -50,14 +50,18 @@ const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(h
 export type TasteV2Catalogue = {size:number; counts:Record<string,number>; known:Partial<Record<Family,number>>};
 
 /** Counts describe the eligible catalogue, not what the viewer saw or disliked. */
-export function prepareTasteV2Catalogue(rows:Iterable<TasteV2Features>, dimensions:readonly Family[]=screenFamilies):TasteV2Catalogue {
+export function prepareTasteV2Catalogue(rows:Iterable<TasteV2Features>, dimensions:readonly Family[]=screenFamilies, actors?:ReadonlySet<string>):TasteV2Catalogue {
   const counts:Record<string,number>=Object.create(null);
   const known:Partial<Record<Family,number>>={};
   let size=0;
   for(const features of rows) {
     size++;
-    const terms=tokens(features,dimensions);
     const seen=new Set<Family>();
+    // Retain coverage even when every credit is new to this viewer. Avoid
+    // allocating a key and counter per unrelated actor just to discard it.
+    const filter = actors && features.cast?.length && dimensions.includes('cast');
+    if (filter) seen.add('cast');
+    const terms=tokens(filter ? {...features,cast:features.cast!.filter(c => actors!.has(c.id))} : features,dimensions);
     for(const t of terms) {
       counts[t.key]=(counts[t.key]??0)+1;
       seen.add(t.dimension);

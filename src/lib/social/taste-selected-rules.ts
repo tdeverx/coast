@@ -37,6 +37,29 @@ export function selectedWork(id:string,family:string,medium:TasteV2Medium,featur
     leads,people:unique([...leads,...groups.map(c=>c.id)]),credits,companies,audience,synopsis:metadata.synopsis};
 }
 
+/** Only the comparison rules read these two indexes. A person requires
+ * dislikes in two families. A story credit requires at least one dislike
+ * and both a favourite and a low plot to compare. Retain every supporting
+ * AND contrary example for a key that could qualify, even across roles.
+ * Individual actor learning and declarations have their own full inputs. */
+export function comparisonDonors(rows:readonly SelectedDonor[]) {
+  const plots = rows.some(d => d.synopsis?.length && d.stars > 3)
+    && rows.some(d => d.synopsis?.length && d.stars <= 2.5);
+  const first = new Map<string,string>();
+  const people = new Set<string>(), credits = new Set<string>();
+  for (const row of rows) {
+    if (row.stars > 2.5) continue;
+    if (plots) for (const key of row.credits) credits.add(key);
+    for (const key of row.people) {
+      const previous = first.get(key);
+      if (previous && previous !== row.family) people.add(key);
+      else first.set(key,row.family);
+    }
+  }
+  return rows.map(row => ({...row,people:row.people.filter(key => people.has(key)),
+    credits:row.credits.filter(key => credits.has(key))}));
+}
+
 type Index = Map<string,SelectedDonor[]>;
 type Indexed = 'tags'|'genres'|'people'|'companies'|'credits';
 function indexDonor(index:Index,key:string,d:SelectedDonor) {
