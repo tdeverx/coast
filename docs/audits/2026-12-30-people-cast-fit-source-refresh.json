@@ -1,0 +1,26 @@
+{
+  "epoch": "people-cast-fit-2026-12-30",
+  "baseline": "a748d2af8237225338f92464fd4a85a46b0cedd7",
+  "blanketAcceptance": false,
+  "review": [
+    "Skip building mature-fit accumulators for credits seen only once, where both learned summaries already require two samples. Episode and fresh-profile cases stay covered. A 1,000-rating fit returned identical JSON and cut median peak RSS from 431 to 204 MiB in three paired runs."
+  ],
+  "files": {
+    "src/lib/social/taste-profile.ts": {
+      "previous": "b657f8b29b363c6168bf8184d8d315bf68cbed3f38a8296d39200880ac71169a",
+      "current": "8c8e3fb25a496be99bead6851cb9f8dec794025aa44bc22215c8f4f2687187f0"
+    },
+    "src/lib/social/taste-v2.ts": {
+      "previous": "f93b0f5d913a3feeba1a365085cb6e398e4802fd51351e76e29bbeed8e3bfba0",
+      "current": "1ee175e04a333139e4013b654c75b57ac02df981a59285935b625188decb5159"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "6fa590518d51f157fed41a0c761dbc4594f2bd99a3c326e301810bab2ca6127a",
+      "current": "9531578b205d6e9f6284a607b19f734d8a0bde0d5dddeea5015aa50e056702e1"
+    },
+    "tests/taste-actors.test.ts": {
+      "previous": "1f59bd8ccbd36d9de7a720c15d24a76fb7aac9764420c2e794a787502d9db82f",
+      "current": "14d31e1ff26ed79278864dc418efde1e3bd534ef1f3738c69880b13b035c030c"
+    }
+  }
+}

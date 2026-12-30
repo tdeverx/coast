@@ -113,6 +113,15 @@ test('a catalogue still counts cast coverage while retaining only relevant frequ
   expect(partial.counts).toEqual({[JSON.stringify(['cast',actor.id])]:2,[JSON.stringify(['genres','drama'])]:1});
 });
 
+test('the mature fit still joins an episode credit with a different show', () => {
+  const history = Array.from({length:12}, (_, i) => seen(i, i ? drama : guest, 5, 'show'));
+  history[1].credits = [{features:recurring,rating:5}];
+  const trained = trainPersonalTaste('show',history);
+  expect(trained.affinities.find(t => t.dimension === 'cast')).toMatchObject({id:actor.id,works:2});
+  expect(scorePersonalTaste(trained,recurring).score!).toBeGreaterThan(50);
+  expect(trainPersonalTaste('show',history.slice(0,1)).affinities.some(t => t.id === actor.id)).toBe(true);
+});
+
 test('late credits can teach a preference for leads without making a cameo decisive', () => {
   for (const stars of [1, 5]) {
     const history = Array.from({length:12}, (_, i) => seen(i, {cast:[

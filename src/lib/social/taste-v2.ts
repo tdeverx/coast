@@ -296,6 +296,31 @@ function jointFit(rows:RatingRow[], totals:Map<string,Total>):Pair[] {
   return result;
 }
 
+/** In a mature profile both scorers already discard one-off credits.
+ * Skip their per-person accumulators, keeping the title, actor order,
+ * episode credits and coverage available to every other calculation. */
+function recurringCast(rows:readonly TasteV2Observation[],medium:TasteMedium,exclude?:string) {
+  if (medium !== 'movie' && medium !== 'show') return;
+  const rated = new Set<string>();
+  for (const {work} of rows) if (work.medium===medium && work.id!==exclude && ratingVote(work.rating,work.ratingReliability)) {
+    rated.add(work.id);
+    if (rated.size===12) break;
+  }
+  if (rated.size<12) return;
+  const seen = new Set<string>(), recurring = new Set<string>();
+  function add(features:TasteV2Features) {
+    for (const {id} of features.cast ?? []) {
+      if (seen.has(id)) recurring.add(id);
+      else seen.add(id);
+    }
+  }
+  for (const row of rows) {
+    add(row.features);
+    for (const child of row.credits ?? []) add(child.features);
+  }
+  return recurring;
+}
+
 export function trainTasteV2<M extends TasteMedium>(medium:M, observations:readonly TasteV2Observation[], options:TasteV2Options={}):TasteV2Profile<M> {
   const stage=options.stage??'personal';
   if(stage==='calibrated') {
@@ -350,8 +375,9 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
     const at=work.lastExperiencedAt ? new Date(work.lastExperiencedAt).getTime() : 0;
     return Number.isFinite(at)?Math.max(last,at):last;
   },0);
-  const viewing=personal && medium==='show' ? createTasteAccumulator({count:0,median:null},lastExperience) : undefined;
-  const signed=stage==='balanced' ? createTasteAccumulator({count:0,median:null},lastExperience) : undefined;
+  const actors = stage==='balanced' ? recurringCast(observations,medium,options.excludeRoot) : undefined;
+  const viewing=personal && medium==='show' ? createTasteAccumulator({count:0,median:null},lastExperience,actors) : undefined;
+  const signed=stage==='balanced' ? createTasteAccumulator({count:0,median:null},lastExperience,actors) : undefined;
   const dimensions=personalDimensionsFor(medium).filter(f=>(options.dimensions ? options.dimensions.includes(f) :
     (stage==='baseline' || stage==='ordinal') ? f==='genres' || f==='tags' : true) && (f!=='networks' || medium==='show'));
   const totals=new Map<string,Total>(), seen=new Set<string>();
@@ -387,7 +413,7 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
     }
     const admitted=new Set<string>();
     function addTrait(t:Trait, rating:Vote|undefined, actionVote:Vote|undefined) {
-      if(admitted.has(t.key)) return;
+      if(admitted.has(t.key) || (t.dimension==='cast' && actors && !actors.has(t.id))) return;
       admitted.add(t.key);
       let total=totals.get(t.key);
       if(!total) {

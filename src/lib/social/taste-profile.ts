@@ -117,11 +117,12 @@ function recordOutcome(target:{outcomes?:Outcomes},{opinion,completion}:Observat
  }
 }
 
-function recordVote(totals:Map<TasteDimension,Map<string,AffinityTotals>>,known:Map<TasteDimension,DimensionTotals>,features:TasteFeatures,vote:number,observations:Observations){
+function recordVote(totals:Map<TasteDimension,Map<string,AffinityTotals>>,known:Map<TasteDimension,DimensionTotals>,features:TasteFeatures,vote:number,observations:Observations,actors?:ReadonlySet<string>){
  const weightedVote=vote*observations.weight;
  const ratedReturnEvidence=observations.explicit&&observations.consumed&&vote>=0&&
  (vote>0||observations.returned);
  return visitFeatures(features,(dimension,{id,name})=>{
+  if(dimension==='cast' && actors && !actors.has(id))return;
   const values=totals.get(dimension)!;
   let entry=values.get(id);
   if(!entry){
@@ -389,7 +390,7 @@ function affinityEvidence(samples:number,explicit:number,observed:number,positiv
 }
 
 /** The job streams distinct roots. Only feature totals and constant-size counters survive each page. */
-export function createTasteAccumulator(ratings:RatingSummary={count:0,median:null},asOfMs=Date.now()){
+export function createTasteAccumulator(ratings:RatingSummary={count:0,median:null},asOfMs=Date.now(),actors?:ReadonlySet<string>){
  const totals=featureTotals<AffinityTotals>();
  const known=new Map<TasteDimension,DimensionTotals>(tasteDimensions.map(dimension=>[dimension,{inferredConsumed:0,inferredRepeated:0,explicitConsumed:0,explicitRepeated:0}]));
  const combinations=new Map<string,CombinationTotals>();
@@ -414,7 +415,7 @@ export function createTasteAccumulator(ratings:RatingSummary={count:0,median:nul
     opinion:evidence.dropped&&vote.value<0?false:strongReturn||evidence.rating!==null&&evidence.rating>=4||evidence.explicit>0&&evidence.rating===null?true
      :evidence.rating!==null&&evidence.rating<=2.5?false:null,
     completion:evidence.completion??null};
-   if(!recordVote(totals,known,features,vote.value,observations))return;
+   if(!recordVote(totals,known,features,vote.value,observations,actors))return;
    if(vote.explicit)explicitWorks++;
    else inferredWorks++;
    if(observations.consumed&&(!vote.explicit||vote.value>0||vote.value===0&&observations.returned)){
@@ -436,7 +437,7 @@ export function createTasteAccumulator(ratings:RatingSummary={count:0,median:nul
    for(const {rating,features} of groups){
     const vote=ratingVote(rating);
     recordVote(totals,known,features,vote,{explicit:true,weight:ratingInfluence(rating),rating,
-     consumed:false,repeated:false,returned:false,positiveFeedback:rating>=3.5,opinion:null,completion:null});
+     consumed:false,repeated:false,returned:false,positiveFeedback:rating>=3.5,opinion:null,completion:null},actors);
    }
   },
   returnWeights(){return combinationReturnWeights(combinations);},
