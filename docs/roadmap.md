@@ -23,44 +23,48 @@ Planned for 1.0 beta 2:
 
 ### Versions
 
-Alpha means features are still going in. Beta starts once they are all in and the new interface is the default. This is a plan and can move.
+Alpha means features are still going in. Beta starts once they are all in and the new interface is the default. This is a plan and can move. Work on the same part of Coast lands together; none of the smaller entries is approved to build yet.
 
-| Version | What it brings |
-|---|---|
-| 0.11, alpha | A screen after finishing something, a personal channel, better taste matching that counts every actor |
-| 0.12, alpha | Statistics and calendar, with seeing and cancelling your own plans |
-| 0.13, alpha | Widgets and a dashboard |
-| 0.14, alpha | Challenges and achievements; may move to after 1.0 without holding it up |
-| 0.15, alpha | Automations |
-| 0.16, alpha | Seasons and holidays |
-| 0.17, alpha ends | Themes, the remaining gaps to the classic interface, version numbers, a stable image and an export of your own data; then the new interface becomes the default |
-| 1.0 beta 1 | No new features from here. Accessibility, and tests on real browsers, devices and services |
-| 1.0 beta 2 | The smoothness pass, then glass returns as the default |
-| Further betas | Only if needed, for what people run into |
-| 1.0 release candidate | The classic interface is removed |
-| 1.0 | The same build, once nothing serious turns up |
+| Version | Main work | Comes along |
+|---|---|---|
+| 0.11, alpha | A screen after finishing something, a personal channel, better taste matching that counts every actor | Relevance and repetition on For You; keyboard shortcuts and picture-in-picture for the player; scrubber pictures from what is loaded; saying who a party waits for, and faster jumps |
+| 0.12, alpha | Statistics and calendar | Seeing and cancelling your own plans; reactions along the timeline; watching without tracking; episodes as cards; missing episodes and specials; content warnings |
+| 0.13, alpha | Widgets and a dashboard | The sidebar, profiles, favourites in your own order, privacy for each profile row, profile pictures |
+| 0.14, alpha | Challenges, achievements and recaps; may move to after 1.0 without holding it up | |
+| 0.15, alpha | Automations | Jobs in bulk and why one waits; requesting single episodes; access and request identity for managed profiles; public API access per connection; passwords of accounts Coast made in Jellyfin; unmatched titles, missing demand, downloaded subtitles |
+| 0.16, alpha | Seasons and holidays | Recent searches and saved filters; Library and Collection together, and why a title is in your Collection; undo and unsaved edits; list descriptions; book clean-up; games in full; a personal title and artwork |
+| 0.17, alpha ends | Themes, version numbers, a stable image, exports; then the new interface becomes the default | A clearer first visit; Caps Lock feedback; old settings links |
+| 1.0 beta 1 | No new features from here. Accessibility, and tests on real browsers, devices and services | Hardware encoding, larger parties, load with many people |
+| 1.0 beta 2 | The smoothness pass, then glass returns as the default | |
+| Further betas | Only if needed, for what people run into | Updating on a copy, a fresh installation by someone else, the guide |
+| 1.0 release candidate | The classic interface is removed | |
+| 1.0 | The same build, once nothing serious turns up | |
 
 ## After 1.0
 
 7. **A full phone pass**, with an installable app and browser notifications.
 8. **Coastal as a separate UI kit.**
 
-Without a version:
+Beside that, without an order:
 
-- A Discord connection, other Jellyfin and Seerr apps connecting through Coast, and what changed since your last visit.
+- A Discord connection, and other Jellyfin and Seerr apps connecting through Coast.
+- What changed since your last visit, once versions are steady.
+- Parties: voice, sharing transcodes between people, playing together with VRChat.
+- Reading: exact editions, author pages and release dates, MOBI and AZW, music while reading, audiobooks beside their words, comics panel by panel.
+- At home: a local route, and Coast without internet. Both go with the phone pass.
 
 High priority, planned for 0.11 and not started: a screen after finishing a movie or a show, and a personal channel that replays finished titles like television.
 
 ## Suggested for 1.0, not decided
 
-The gaps are planned for 0.17 at the latest, the tests for the betas and the release setup for 0.17. Whether each gap is built is still open.
+The table above says where each part goes. Whether each gap is built is still open.
 
 - **Close the last gaps to the classic interface.** Each of these is built or deliberately dropped: a statistics page for people and administrators; seeing and cancelling your own plans; ordering favourites; a personal title and artwork; playtime, full cast and other versions of a game; list descriptions, copying a profile link, adding a season by hand, removing many history entries, and filters on friends' activity and notifications. For administrators: cancelling, prioritising and retrying jobs in bulk, stopping viewers of a shared link, unmatched titles, missing demand, downloaded subtitles and benchmarks.
 - **Tried for real.** Safari, Firefox and physical phones; Trakt, Steam and Seerr with intentional accounts; signing up by invitation; music from a real server; VRChat players; an iPhone joining a running party. Jumps in a party still take 15 to 20 seconds. Nothing may be cut off on a narrow phone.
 - **A proper release.** Versions tagged on GitHub, a stable image beside `preview`, release notes, updates that keep people's data and are tried on a copy, a fresh installation by someone else, an export of a person's own history, ratings and lists, and a guide that describes the new interface.
 - Movies and shows, friends, parties and requests carry 1.0. Music, games, books and comics stay marked as experiments and do not hold it up.
 
-## Ready when there is room
+## Details for the smaller entries
 
 - Content warnings from Does the Dog Die, with credit, an installation's own key and copies kept for at most 30 days.
 - Episodes as cards to swipe between.
@@ -77,7 +81,7 @@ The gaps are planned for 0.17 at the latest, the tests for the betas and the rel
 
 ## Parked
 
-Clubs, comic levels from collection to issue ([investigation](audits/2026-10-17-comic-collection-providers.md)), comparing profiles, synchronising a browser with VRChat, and following, user discovery and cross-instance friendships. Direct messages, mentions, mute and block were never decided. Nobody picks these up without being asked.
+Clubs, group feeds and polls, comic levels from collection to issue ([investigation](audits/2026-10-17-comic-collection-providers.md)), comparing profiles, synchronising a browser with VRChat, and following, user discovery and cross-instance friendships. Direct messages, mentions, mute and block were never decided. Watching what plays in other Jellyfin apps was only kept as a discussion. Lists made together and more providers wait for a decision. Nobody picks these up without being asked.
 
 <a id="performance-follow-up--remaining-acceptance-23-october-2026"></a>
 
