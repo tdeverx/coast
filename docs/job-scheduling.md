@@ -81,19 +81,6 @@ Someone watching through a shared link doesn't set it off: the link belongs to w
 
 - `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-moments-db.test.ts` checks all of these.
 
-## Removing what nobody watched
-
-"Remove it" deletes files, and files that are gone stay gone. So it is the one step that never goes by how its automation is set. The ready-made "Unwatched titles" comes in "Try out", which only writes down what it would do.
-
-1. The question before it comes first: whoever asked for the title is asked whether they still want it.
-2. Without a yes to keeping it, every admin who may change automations is asked about this one title, with "Keep it" first. After two weeks without an answer it stays. That holds with "By itself" too, and in "Asks first" the yes to the automation is no yes to this.
-3. After a yes it waits as many days as "Waits after a yes" says, seven at first. Admins get a note that still has "Keep it", and whoever asked hears the day. Every day until then it is looked at again.
-4. On the day `clear.server.ts` (in `providers/seerr`) looks once more, here and in Seerr, and deletes it through Seerr with the server's own key. The old request goes with it, so it can be asked for again.
-
-It stays, and the run says why, when somebody watched or is watching it, somebody else asked for it or keeps it for later, the request is no longer there, or Seerr has no files of it. Seerr can only delete a movie or a whole show, so a show also stays when anything of it is there that this request didn't ask for, extras included. Without a request nothing is ever removed. A Seerr that doesn't answer is tried again every hour for a day, and then the run failed and nothing was removed.
-
-- `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-remove-db.test.ts` checks all of this against a made-up Seerr.
-
 ## Sharing the bandwidth, and stopping a stream
 
 "Share the bandwidth" (`bandwidth.server.ts`) counts while its automation is on and does things by itself. In "Try out" it writes down who would have got how much, and in "Asks first" it only looks too, because a yes to one stream is no yes to every stream after it. It has to come after "Someone starts or stops watching", with nothing between but notes and the checks of hours, streams, title and standing. When several automations share, the first one counts.

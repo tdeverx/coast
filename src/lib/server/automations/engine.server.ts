@@ -49,10 +49,6 @@ export type About = {
   /** An automation let the request through. It goes once no other still looks at it. */
   passed?: boolean;
   reminded?: boolean;
-  /** When a removal goes ahead, or when its question ends. The run itself is looked at more often than that. */
-  until?: string;
-  /** Who said yes to it. */
-  by?: string;
   /** Requests of theirs this looks at for the first time, and how much of them they watched. They are counted once it is through. */
   lately?: { ids: string[]; watched: number };
 };
@@ -174,8 +170,6 @@ const subjectOf = async (c: Walk) => c.run.about.person ?? (await ownerOf(c)).id
 const lookups = Object.fromEntries(Object.entries(checks).map(([id, check]) => [id, async (c: Walk, step: Step): Promise<Out> =>
   ({ way: await check({ db: c.db, now: c.now, about: c.run.about, person: await subjectOf(c), owner: (await ownerOf(c)).id }, step.set) ? 'yes' : 'no' })]));
 
-/** How Seerr is reached to remove something. Only a test changes it. */
-export const removing: { resolve?: NonNullable<Parameters<typeof import('#lib/providers/seerr/clear.server.js')['takeAway']>[1]>['resolve'] } = {};
 /** What each block does when a run reaches it. `again` says the run was put down here before. What isn't here Coast can't do yet. */
 const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>> = {
   // Checks
@@ -355,52 +349,6 @@ const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>
     for (const { id } of failed) going += await retryAction(owner, id).then(() => 1, () => 0);
     c.said.push(going ? `Tries ${many(going, 'task', 'tasks')} again` : 'Nothing to try again');
   },
-  // Files that are gone stay gone. So whatever the automation is set to, an admin says yes to each title, it takes some days after
-  // that in which they can still keep it, and every day until then it is looked at again whether something speaks for keeping it.
-  remove: async (c, step) => {
-    const { request, person } = c.run.about, { takeAway, whyStays } = await import('#lib/providers/seerr/clear.server.js'), name = await what(c), begun = (c.run.about.since ??= {});
-    const asked = !begun[step.id], from = since(c, step), yes = c.run.about.answered?.[step.id], tomorrow = new Date(c.now.getTime() + day);
-    // The notes stop asking with it.
-    const ends = async (line: string): Promise<Out> => {
-      delete c.run.about.until;
-      if (c.run.id) await c.db`update notifications set kind = 'automation' where source_key like ${`automation:${c.run.id}:${step.id}%`} and kind in ('automation-remove', 'automation-goes')`;
-      return { end: line };
-    };
-    const until = (then: Date): Out => { c.run.about.until = then.toISOString(); return { ask: then < tomorrow ? then : tomorrow }; };
-    if (!request) return ends('Coast removes only what was asked for');
-    if (yes === 'decline') return ends(`${c.run.about.by ?? 'An admin'} kept it`);
-    const gone = `${step.id}.gone`, stays = begun[gone] ? undefined : await whyStays(request, c.db);
-    if (stays) return ends(`It stays. ${stays}`);
-    if (!yes) {
-      const last = new Date(from.getTime() + 14 * day);
-      if (c.now >= last) return ends('It stays. No admin answered');
-      if (asked) await tell(c, step, await admins(c.db, 'change'), 'automation-remove', `Remove ${name}?`, `Nobody watched it. ${await who(c)} asked for it.`, true);
-      return until(last);
-    }
-    const said = begun[`${step.id}.yes`] ??= c.now.toISOString(), goes = new Date(new Date(said).getTime() + +step.set.after * day), date = goes.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
-    if (c.now < goes) {
-      if (said === c.now.toISOString()) {
-        await tell(c, { ...step, id: `${step.id}.goes` }, (await admins(c.db, 'change')).filter((id) => id !== person), 'automation-goes', `${name} goes ${date}`, 'You can still keep it.', true);
-        if (person) await tell(c, { ...step, id: `${step.id}.last` }, [person], 'automation', `${name} goes ${date}`, 'Start it before then and it stays.');
-      }
-      return until(goes);
-    }
-    begun[`${step.id}.try`] ??= c.now.toISOString();
-    const began = !!begun[gone];
-    begun[gone] = begun[`${step.id}.try`];
-    await save(c.db, c.run);
-    let out: { stays?: string };
-    try { out = await takeAway(request, { db: c.db, began, ...(removing.resolve && { resolve: removing.resolve }) }); }
-    catch (cause) {
-      if (!isAway(cause)) { await ends(''); throw cause; }
-      if (c.now.getTime() - new Date(begun[`${step.id}.try`]).getTime() >= day) { await ends(''); throw new AppError(502, 'Seerr did not answer for a day. Nothing was removed.'); }
-      return { ask: new Date(c.now.getTime() + hour) };
-    }
-    if (out.stays) return ends(`It stays. ${out.stays}`);
-    if (person) await tell(c, { ...step, id: `${step.id}.done` }, [person], 'automation', `${name} was removed`, 'Nobody watched it. You can ask for it again.');
-    await ends('');
-    c.said.push(`Removed ${name}. ${c.run.about.by ?? 'An admin'} said yes`);
-  },
   // It stays for so many days, and then goes back to the question it came from.
   save: async (c, step) => {
     const { request, title } = c.run.about, kept = since(c, step), until = new Date(kept.getTime() + +step.set.days * day), back = askedBefore(c.auto.steps, step);
@@ -527,7 +475,7 @@ async function walk(c: Walk, list: Step[], from = 0, again = false): Promise<boo
     }
     if (!hooked.has(step.block)) { c.said.push(`Left out: Coast can’t do “${block.label}” yet`); continue; }
     // One that asks first puts the run down before the first thing it would do, until an admin says yes.
-    if (c.auto.how === 'ask' && acts && !c.run.about.cleared && step.block !== 'remove') {
+    if (c.auto.how === 'ask' && acts && !c.run.about.cleared) {
       const asked = `${step.id}?`, answer = c.run.about.answered?.[asked], ends = new Date(new Date((c.run.about.since ??= {})[asked] ??= c.now.toISOString()).getTime() + 3 * day);
       if (answer === 'accept') c.run.about.cleared = true;
       else if (answer || c.now >= ends) { c.said.push(answer ? 'An admin said no' : 'No admin answered'); return false; }
@@ -664,14 +612,13 @@ export async function answer(actor: SessionUser, id: string, way: string, now = 
   const [run] = await db<Required<Run>[]>`select id, automation_id as "automationId", key, state, about, at_step as "atStep", wake_at as "wakeAt", title, line, ways from automation_runs where id = ${id} and state = 'asking'`;
   const auto = run && (await automations(db)).find((one) => one.id === run.automationId), at = auto && run.atStep ? find(auto.steps, run.atStep) : undefined;
   if (!run || !auto || !at) throw new AppError(404, 'This was answered already.');
-  const step = at.list[at.at], block = blockOf(step.block), removes = step.block === 'remove', clearing = auto.how === 'ask' && !run.about.cleared && !removes;
-  const admin = clearing || removes || step.block === 'admin';
+  const step = at.list[at.at], block = blockOf(step.block), clearing = auto.how === 'ask' && !run.about.cleared;
+  const admin = clearing || step.block === 'admin';
   if (admin ? levelOf(actor, (await getConfig()).adminAreas, 'automations') !== 'change' : actor.id !== run.about.person) throw new AppError(403, 'This question is for someone else.');
-  const ways = (block.ways ?? []).map(({ value }) => value), chosen = clearing || removes ? way : ways.includes(way) ? way : way === 'accept' ? ways[0] : way === 'decline' ? ways[1] : undefined;
-  if (!chosen || chosen === 'no-answer' || ((clearing || removes) && way !== 'accept' && way !== 'decline')) throw new AppError(400, 'Choose one of the answers.');
+  const ways = (block.ways ?? []).map(({ value }) => value), chosen = clearing ? way : ways.includes(way) ? way : way === 'accept' ? ways[0] : way === 'decline' ? ways[1] : undefined;
+  if (!chosen || chosen === 'no-answer' || (clearing && way !== 'accept' && way !== 'decline')) throw new AppError(400, 'Choose one of the answers.');
   if (!await claim(db, run.id)) throw new AppError(404, 'This was answered already.');
   run.state = 'going';
-  if (removes) run.about.by = actor.username;
   (run.about.answered ??= {})[clearing ? `${step.id}?` : step.id] = chosen;
   // The question stays in their history. It only stops asking.
   await db`update notifications set kind = 'automation' where source_key like ${`automation:${run.id}:${step.id}%`}`;

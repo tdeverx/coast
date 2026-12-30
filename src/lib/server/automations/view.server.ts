@@ -27,8 +27,8 @@ export async function automationsView(actor: SessionUser | null) {
         coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as name, u.settings#>>'{profile,avatar}' as avatar
       from request_holds h join media_requests r on r.id = h.request_id join media m on m.id = r.media_id join users u on u.id = r.user_id
       where h.released_at is null and r.state = 'pending' order by h.turn, h.request_id limit 100`,
-    db<{ id: string; automationId: string; title: string; line: string; ends: Date | null; step: string | null; person: string | null; cleared: boolean; yes: boolean }[]>`
-      select id, automation_id as "automationId", title, line, coalesce((about->>'until')::timestamptz, wake_at) as ends, at_step as step, coalesce(about->'answered'->>at_step, '') = 'accept' as yes, about->>'person' as person, coalesce(about->>'cleared', 'false') = 'true' as cleared
+    db<{ id: string; automationId: string; title: string; line: string; ends: Date | null; step: string | null; person: string | null; cleared: boolean }[]>`
+      select id, automation_id as "automationId", title, line, wake_at as ends, at_step as step, about->>'person' as person, coalesce(about->>'cleared', 'false') = 'true' as cleared
       from automation_runs where state = 'asking' order by created_at limit 100`,
     db<{ id: string; name: string; avatar: string | null; level: Level | null; worked: Level | null; byHand: Level | null; watched: number | null; of: number | null }[]>`
       select u.id, coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as name, u.settings#>>'{profile,avatar}' as avatar,
@@ -49,7 +49,7 @@ export async function automationsView(actor: SessionUser | null) {
     // Only what an admin answers. What a member is asked is theirs to answer.
     asked: asked.filter((one) => {
       const auto = all.find(({ id }) => id === one.automationId), step = auto && flat(auto.steps).find(({ id }) => id === one.step);
-      return !!auto && !!step && (step.block === 'admin' || step.block === 'remove' || (auto.how === 'ask' && !one.cleared));
+      return !!auto && !!step && (step.block === 'admin' || (auto.how === 'ask' && !one.cleared));
     }),
     standing: people,
   };
