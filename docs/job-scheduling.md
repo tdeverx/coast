@@ -32,3 +32,15 @@ Focused verification:
 These tests establish scheduling and presentation behavior. They do not measure live Jellyfin performance or prove deployed-server coverage.
 
 Companion-aware Jellyfin scheduling and recovery are documented in [Jellyfin companion updates](jellyfin-companion.md). A caught-up feed replaces separate native live polls and queues targeted item jobs; initial imports and periodic full reconciliation remain. Both Jobs and the timer use the same health, source-generation and due rules.
+
+## Work without a queue, and what goes on right now
+
+Six kinds of upkeep run in the application itself, not in the queue: artwork copies, worlds, letters and newsletters, webhooks, accesses that run out, and the statistics that wait to be counted. `src/lib/server/automations/rounds.server.ts` is the one place that starts them. The maintenance timer asks it once a minute which of them are due. Their switches and intervals are in the `automation-rounds` setting, and when each last ended is in `automation-rounds-ended`, so a restart keeps a long interval. A failed round with an interval waits ten minutes before it tries again. A round leaves a line under its automation only when it did something, failed, or was started by hand; the newest 50 are kept for each. Choosing pictures and marking arrivals belong to nobody's switch and always run.
+
+Matches between a person and a title (`taste.refresh`) and game details (`igdb.*`) stay in the queue. Each keeps its timing where the scheduler already reads it: `taste-refresh`, and `libraryEnabled` in the schedule of the IGDB service, which leaves its recommendations alone.
+
+All of them open on the automations canvas like any other task. Letters, webhooks and accesses start when something happens, so they have a starting block of their own instead of an interval, and these three blocks can't start an automation someone makes. Accesses that run out can't be turned off.
+
+A queued job carries `_startedAt` from its first claim until it succeeds, fails or is recovered. It survives yields, so the time shown is that of the whole job and not of its last part. `running.server.ts` puts jobs, rounds and backups together for `GET /api/v1/admin/automations/running`: what goes on, what failed, what comes next, and how many runs wait.
+
+- `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-tasks-db.test.ts` checks these timings, the locked and event-started tasks, waiting until it's quiet, the time a job keeps across yields, and the running view.

@@ -46,6 +46,8 @@ export type Block = {
   final?: true;
   /** Something else does this now. It stays where it is already used, and is not offered. */
   old?: true;
+  /** Only starts one of Coast’s own tasks. It isn’t offered for anything else. */
+  task?: true;
 };
 
 const list = (...labels: string[]): Choice[] => labels.map((label) => ({ value: label.toLowerCase().replaceAll(' ', '-'), label }));
@@ -53,7 +55,8 @@ const yes: Choice[] = [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'Ot
 const days = (id: string, label: string, start: string, icon: IconName = 'clock'): Option => ({ id, label, icon, kind: 'number', note: 'days', min: 1, max: 365, start });
 const streams = (label: string, start: string): Option => ({ id: 'streams', label, icon: 'play', kind: 'number', min: 0, max: 100, start });
 /** The things Coast does by itself, by the name people know them by. */
-export const jobs = list('Library', 'Watch history', 'Requests', 'Trakt', 'Recommendations', 'Details and artwork', 'Steam', 'Game achievements', 'Live activity', 'Server streams', 'Changes from Jellyfin', 'New titles and airtimes', 'Backup');
+export const jobs: Choice[] = [...list('Library', 'Watch history', 'Requests', 'Trakt'), { value: 'recommendations', label: 'Find suggestions' }, { value: 'taste', label: 'Work out matches' },
+  ...list('Details and artwork', 'Artwork copies', 'Worlds', 'Steam', 'Game achievements', 'Game details', 'Live activity', 'Server streams', 'Changes from Jellyfin', 'New titles and airtimes', 'Emails and newsletters', 'Webhooks', 'Memberships and access', 'Statistics', 'Backup')];
 const kinds: Option = { id: 'kinds', label: 'Kind', icon: 'film', alone: true, kind: 'several', options: [{ value: 'films', label: 'Movies' }, { value: 'series', label: 'Shows' }, ...list('Music', 'Books', 'Comics', 'Games')], start: [], empty: 'Everything' };
 const which: Option = { id: 'which', label: 'List', icon: 'list', alone: true, kind: 'choice', options: [...list('Up next'), { value: 'film-night', label: 'Movie night' }, ...list('Watched')], start: 'up-next' };
 const whose: Option & { kind: 'choice' } = { id: 'whose', label: 'Whose', icon: 'friends', alone: true, kind: 'choice', options: list('Everyone', 'Members', 'Managed profiles'), start: 'everyone' };
@@ -79,6 +82,9 @@ export const blocks: Block[] = [
   { id: 'access', as: 'When', of: 'people', scope: 'people', label: 'Someone asks for more', icon: 'key', gives: ['person'], options: [{ id: 'what', label: 'What', icon: 'sliders', alone: true, kind: 'choice', options: list('Higher bitrate', 'Managed profiles', 'An invitation', 'A library', 'Playing', 'Requests', 'Parties', 'Sharing', 'Converting', 'Other hours'), start: 'higher-bitrate' }] },
   { id: 'member', as: 'When', of: 'people', scope: 'people', label: 'A membership runs out', icon: 'userCheck', gives: ['person'], options: [days('days', 'Before', '7')] },
   { id: 'fails', as: 'When', of: 'server', scope: 'server', label: 'Something fails', icon: 'warning', options: [{ id: 'what', label: 'What', icon: 'server', alone: true, kind: 'several', options: list('Backups', 'Syncs', 'Connections', 'Emails', 'Webhooks'), start: [], empty: 'Anything' }] },
+  { id: 'mail-due', as: 'When', of: 'messages', scope: 'server', label: 'An email is due', icon: 'mail', task: true },
+  { id: 'news-due', as: 'When', of: 'messages', scope: 'server', label: 'There is news for a webhook', icon: 'link', task: true },
+  { id: 'access-ends', as: 'When', of: 'people', scope: 'server', label: 'Access runs out', icon: 'key', task: true },
   { id: 'arrived', as: 'When', of: 'titles', label: 'Something new arrives', icon: 'sparkle', gives: ['title'], options: [kinds] },
   { id: 'airs', as: 'When', of: 'titles', label: 'A new episode airs', icon: 'calendar', gives: ['title'], options: [{ id: 'mine', label: 'Only what I follow', icon: 'bookmark', kind: 'switch', start: true }] },
   { id: 'finished', as: 'When', of: 'titles', label: 'Someone finishes a show', icon: 'check', gives: ['title', 'person'] },

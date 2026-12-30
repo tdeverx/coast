@@ -47,20 +47,24 @@ export const tasks = [
   { id: 'history', name: 'Watch history', icon: 'history', which: 'watch-history', needed: true, locked: true },
   { id: 'requests', name: 'Requests', icon: 'ticket', which: 'requests', needed: true, locked: false },
   { id: 'trakt', name: 'Trakt', icon: 'refresh', which: 'trakt', locked: false },
-  { id: 'picks', name: 'Recommendations', icon: 'sparkle', which: 'recommendations', locked: false },
+  { id: 'picks', name: 'Find suggestions', icon: 'sparkle', which: 'recommendations', locked: false },
+  { id: 'taste', name: 'Work out matches', icon: 'sparkle', which: 'taste', locked: false },
   { id: 'details', name: 'Details and artwork', icon: 'image', which: 'details-and-artwork', locked: false },
+  { id: 'copies', name: 'Artwork copies', icon: 'image', which: 'artwork-copies', locked: false },
+  { id: 'worlds', name: 'Worlds', icon: 'globe', which: 'worlds', locked: false },
   { id: 'steam', name: 'Steam', icon: 'gamepad', which: 'steam', locked: false },
   { id: 'achievements', name: 'Game achievements', icon: 'star', which: 'game-achievements', locked: false },
+  { id: 'games', name: 'Game details', icon: 'gamepad', which: 'game-details', locked: false },
   { id: 'live', name: 'Live activity', icon: 'broadcast', which: 'live-activity', locked: false },
   { id: 'streams', name: 'Server streams', icon: 'server', which: 'server-streams', locked: false },
   { id: 'updates', name: 'Changes from Jellyfin', icon: 'refresh', which: 'changes-from-jellyfin', locked: false },
   { id: 'catalogue', name: 'New titles and airtimes', icon: 'calendar', which: 'new-titles-and-airtimes', locked: false },
+  // These three have nothing to time: they go as soon as there is something for them.
+  { id: 'letters', name: 'Emails and newsletters', icon: 'mail', which: 'emails-and-newsletters', starts: 'mail-due', locked: false },
+  { id: 'hooks', name: 'Webhooks', icon: 'link', which: 'webhooks', starts: 'news-due', locked: false },
+  { id: 'access', name: 'Memberships and access', icon: 'key', which: 'memberships-and-access', starts: 'access-ends', needed: true, locked: true },
+  { id: 'stats', name: 'Statistics', icon: 'history', which: 'statistics', needed: true, locked: true },
   { id: 'backup', name: 'Backup', icon: 'save', which: 'backup', locked: true },
-] as const;
-/** What else Coast does by itself, on a timing nobody can set yet. */
-export const alone = [
-  { id: 'taste', name: 'Your taste', icon: 'sparkle' }, { id: 'copies', name: 'Artwork copies', icon: 'image' }, { id: 'worlds', name: 'Worlds', icon: 'globe' }, { id: 'games', name: 'Game details', icon: 'gamepad' },
-  { id: 'letters', name: 'Emails and newsletters', icon: 'mail' }, { id: 'hooks', name: 'Webhooks', icon: 'link' }, { id: 'access', name: 'Memberships and access', icon: 'key' }, { id: 'stats', name: 'Old statistics', icon: 'history' },
 ] as const;
 /** The tasks by what they look after. */
 export const taskGroups: { id: string; name: string; icon: string; has: string[] }[] = [
@@ -73,10 +77,10 @@ export const taskGroups: { id: string; name: string; icon: string; has: string[]
 export type TaskId = (typeof tasks)[number]['id'];
 /** When a task runs today, read from the service it belongs to. */
 export type Timing = { on: boolean; minutes?: number; at?: string };
-/** A task as an automation: how often or at what time, then the task itself, at once and at full speed, as it has always run. */
+/** A task as an automation: how often, at what time or what there has to be for it, then the task itself, at once and at full speed, as it has always run. */
 export function taskOf(id: TaskId, { on, minutes, at }: Timing): Automation {
   const task = tasks.find((one) => one.id === id)!;
-  const start = at ? made('time', { set: { often: 'day', at }, plain: { often: 'Every', at: 'At' } }) : made('every', { set: { often: oftenOf(minutes ?? 60) }, plain: { often: 'Every' } });
+  const start = 'starts' in task ? made(task.starts) : at ? made('time', { set: { often: 'day', at }, plain: { often: 'Every', at: 'At' } }) : made('every', { set: { often: oftenOf(minutes ?? 60) }, plain: { often: 'Every' } });
   return one(id, task.name, task.icon, [start, made('job', { set: { which: task.which, speed: 'full' } })], { about: 'tasks', on, locked: task.locked, ...('needed' in task ? { needed: true } : {}) });
 }
 

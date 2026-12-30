@@ -50,46 +50,43 @@ export async function knowTitles(signal?: AbortSignal) {
 /** What is wrong with one answer keeps none of the others waiting. Being told to wait, or no answer at all, ends the round. */
 const only = (cause: unknown) => (cause instanceof Error && cause.name === 'ValiError') || (cause instanceof ProviderHttpError && [400, 404, 410].includes(cause.status));
 
-let again = 0, running: AbortController | undefined;
-/** Asked every minute, unless the last one is still at it. Of a world that is turned off nothing is asked but its name and what is in it, once. Each part is kept as soon as it is there, so one that was cut short goes on where it was. */
-export async function worldRound(service = watchOrder()): Promise<number> {
-  if (!(await getConfig()).worlds || Date.now() < again) return 0;
+let running: AbortController | undefined;
+/** Asked every so often, unless the last one is still at it, and it says on its way how far it is. Of a world that is turned off nothing is asked but its name and what is in it, once. Each part is kept as soon as it is there, so one that was cut short goes on where it was. */
+export async function worldRound(service = watchOrder(), far?: (done: number, of: number) => void): Promise<number> {
+  if (!(await getConfig()).worlds) return 0;
   const { signal } = running = new AbortController(), db = getDb();
   let done = 0;
   // Turned off halfway, it stops there.
   const goes = async () => { signal.throwIfAborted(); return (await getConfig()).worlds; };
-  try {
-    const [listed] = await db.select().from(s.systemSettings).where(eq(s.systemSettings.key, listedKey));
-    const stale = sql`${s.worlds.fetchedAt} < now() - ${worldEvery}::interval`;
-    if (!listed || Date.now() - listed.updatedAt.getTime() > listEvery) {
-      const all = await service.list(signal);
-      const kept = new Map((await db.select({ id: s.worlds.id, stale: sql<boolean>`${stale} and ${chosen(sql`${s.worlds.id}`)} is not false` }).from(s.worlds)).map((one) => [one.id, one.stale]));
-      for (const [position, about] of all.entries()) {
-        if (kept.get(about.id) === false) continue;
-        if (!await goes()) return done;
-        try { await saveWorld(await service.world(about, signal), position); done++; } catch (cause) { if (!only(cause)) throw cause; }
-      }
-      // An empty answer is a fault over there, not the end of every world.
-      if (all.length) await db.delete(s.worlds).where(notInArray(s.worlds.id, all.map(({ id }) => id)));
-      await db.insert(s.systemSettings).values({ key: listedKey, value: true, updatedAt: new Date() }).onConflictDoUpdate({ target: s.systemSettings.key, set: { updatedAt: new Date() } });
-    }
-    const open = await db.execute<{ id: string; name: string }>(sql`select e.title_id as id, min(e.name) as name from universe_entries e left join universe_titles t on t.id=e.title_id
-      where ${chosen(sql`e.universe_id`)} is not false and (t.id is null or t.fetched_at < now() - ${titleEvery}::interval) group by e.title_id order by min(e.position), e.title_id`);
-    for (const { id, name } of open) {
+  const [listed] = await db.select().from(s.systemSettings).where(eq(s.systemSettings.key, listedKey));
+  const stale = sql`${s.worlds.fetchedAt} < now() - ${worldEvery}::interval`;
+  if (!listed || Date.now() - listed.updatedAt.getTime() > listEvery) {
+    const all = await service.list(signal);
+    const kept = new Map((await db.select({ id: s.worlds.id, stale: sql<boolean>`${stale} and ${chosen(sql`${s.worlds.id}`)} is not false` }).from(s.worlds)).map((one) => [one.id, one.stale]));
+    for (const [position, about] of all.entries()) {
+      far?.(position, all.length);
+      if (kept.get(about.id) === false) continue;
       if (!await goes()) return done;
-      try { await saveTitle(await service.title(id, signal)); done++; }
-      catch (cause) {
-        if (!only(cause)) throw cause;
-        // Kept as one nobody knows, so it is not asked for again every minute.
-        await saveTitle({ id, title: name, originalTitle: null, releaseDate: null, overview: null, posterUrl: null, tmdbId: null, tmdbType: null, imdbId: null, runtimeMin: null, seasons: [] });
-      }
+      try { await saveWorld(await service.world(about, signal), position); done++; } catch (cause) { if (!only(cause)) throw cause; }
     }
-    await knowTitles(signal);
-    // Everything is there. What is added to the library meanwhile is matched when a page is read.
-    again = Date.now() + hour;
-    return done;
-  } catch (cause) { again = Date.now() + (cause instanceof ProviderHttpError && cause.retryAfterSeconds ? cause.retryAfterSeconds * 1000 : 10 * 60_000); throw cause; }
+    // An empty answer is a fault over there, not the end of every world.
+    if (all.length) await db.delete(s.worlds).where(notInArray(s.worlds.id, all.map(({ id }) => id)));
+    await db.insert(s.systemSettings).values({ key: listedKey, value: true, updatedAt: new Date() }).onConflictDoUpdate({ target: s.systemSettings.key, set: { updatedAt: new Date() } });
+  }
+  const open = await db.execute<{ id: string; name: string }>(sql`select e.title_id as id, min(e.name) as name from universe_entries e left join universe_titles t on t.id=e.title_id
+    where ${chosen(sql`e.universe_id`)} is not false and (t.id is null or t.fetched_at < now() - ${titleEvery}::interval) group by e.title_id order by min(e.position), e.title_id`);
+  for (const [at, { id, name }] of open.entries()) {
+    far?.(at, open.length);
+    if (!await goes()) return done;
+    try { await saveTitle(await service.title(id, signal)); done++; }
+    catch (cause) {
+      if (!only(cause)) throw cause;
+      // Kept as one nobody knows, so it is not asked for again every minute.
+      await saveTitle({ id, title: name, originalTitle: null, releaseDate: null, overview: null, posterUrl: null, tmdbId: null, tmdbType: null, imdbId: null, runtimeMin: null, seasons: [] });
+    }
+  }
+  await knowTitles(signal);
+  // Everything is there. What is added to the library meanwhile is matched when a page is read.
+  return done;
 }
-/** After the switch was turned on nobody waits for the next hour. */
-export const worldsSoon = () => { again = 0; };
 export function stopWorldRound() { running?.abort(new DOMException('Coast is stopping.', 'AbortError')); }

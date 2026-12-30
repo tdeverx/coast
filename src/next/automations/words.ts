@@ -25,6 +25,8 @@ export const levels: { value: Level; label: string }[] = [{ value: 'good', label
 export const levelWord = (level: Level) => levels.find(({ value }) => value === level)!.label;
 export const iconOf = ({ icon }: { icon: string }) => icon as IconName;
 export const isTask = ({ about }: Pick<Automation, 'about'>) => about === 'tasks';
+/** Something that happens starts it, and only this task. It has nothing to set, so nothing to put back, and a copy of it would have no start. */
+export const byEvent = (one: Pick<Automation, 'steps'>) => !!one.steps[0] && !!blockOf(one.steps[0].block).task;
 
 /** One with what was changed about it. What Coast can't do of it follows from the steps it has now. */
 export function laid(one: One, edit?: Edit): One {
@@ -116,19 +118,19 @@ export const acts: { value: How; label: string; line?: string }[] = [{ value: 't
 export const bySubject = (from: readonly Block[]) => subjects.map((subject) => ({ ...subject, blocks: from.filter(({ of }) => of === subject.id).sort((a, b) => +can(b.id) - +can(a.id)) })).filter(({ blocks }) => blocks.length);
 
 /** What can start it. A task keeps its own. */
-export const starts = (may: ReadonlySet<Scope>): Block[] => open(blocks, may).filter(({ as }) => as === 'When');
-/** What can come in at a place. A task only learns to wait until it's quiet, right after what times it. */
+export const starts = (may: ReadonlySet<Scope>): Block[] => open(blocks, may).filter(({ as, task }) => as === 'When' && !task);
+/** What can come in at a place. A task that goes every so often learns to wait until it's quiet, and no other learns anything. */
 export function fits(one: Pick<Automation, 'steps' | 'about'>, place: FlowPlace, may: ReadonlySet<Scope>): Block[] {
   if (!find(one.steps, place.after)) return [];
   const all = open(blocks, may).filter((block) => block.as !== 'When' && !block.old && !againstAt(block, one.steps, place));
   if (!isTask(one)) return all;
-  return place.after === one.steps[0]?.id && !one.steps.some(({ block }) => block === 'until-quiet') ? all.filter(({ id }) => id === 'until-quiet') : [];
+  return place.after === one.steps[0]?.id && one.steps[0]!.block === 'every' && !one.steps.some(({ block }) => block === 'until-quiet') ? all.filter(({ id }) => id === 'until-quiet') : [];
 }
 /** What else can stand where a step stands: of the same sort, with the same ways on. */
 export function others(one: Pick<Automation, 'steps' | 'about'>, step: Step, may: ReadonlySet<Scope>): Block[] {
   const at = find(one.steps, step.id), block = blockOf(step.block);
   if (!at || isTask(one)) return [];
-  return open(blocks, may).filter((other) => other.as === block.as && (!other.old || other.id === block.id) && !against(other, at.before) && JSON.stringify(other.ways) === JSON.stringify(block.ways));
+  return open(blocks, may).filter((other) => other.as === block.as && !other.task && (!other.old || other.id === block.id) && !against(other, at.before) && JSON.stringify(other.ways) === JSON.stringify(block.ways));
 }
 /** What starts it can only be another one, and a task stays what it is. */
 export const goes = (one: Pick<Automation, 'steps' | 'about'>, step: Step) => (isTask(one) ? step.block === 'until-quiet' : step.id !== one.steps[0]?.id);

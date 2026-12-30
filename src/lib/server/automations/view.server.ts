@@ -39,7 +39,7 @@ export async function automationsView(actor: SessionUser | null) {
   const own = [...all.map((one) => ({ ...one, ...standing(one), waits: false, missing: false, next: undefined as string | undefined })),
     ...tasks.map(({ id }) => {
       const timing = when[id], one = shown(id, timing, rows.find((row) => row.id === id));
-      const extra = timing.missing ? [id === 'backup' ? 'Backups need the database that comes with Coast.' : 'No service is connected that this runs for.'] : [];
+      const extra = timing.why ? [timing.why] : [];
       return { ...one, ...standing(one, extra), waits: waits(id), missing: timing.missing, next: due.filter(({ kind }) => kindsOf(id).includes(kind)).map(({ next }) => next?.toISOString()).sort()[0] };
     })];
   return {

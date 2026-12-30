@@ -87,14 +87,16 @@ const seen = new Set<string>();
  * Copies the poster, the wide picture and the logo of everything in the library, in the sizes pages ask for, so they
  * are there before anyone looks and when their source is not. One at a time, with a rest as long as the work took.
  */
-export async function keepLibrary(signal: AbortSignal, rest = 1): Promise<number> {
+export async function keepLibrary(signal: AbortSignal, rest = 1, far?: (done: number, of: number) => void): Promise<number> {
   const done = new Set<string>();
   let kept = 0;
   for (const account of await accounts()) {
     const rows = await getDb().execute<{ id: string }>(sql`select distinct m.id from (${permittedMediaSources(account.id)}) p join media m on m.id=p.media_id
       where m.kind in ('movie','show','season') and not m.catalogue_excluded order by m.id`);
     const ids = rows.map(({ id }) => id).filter(id => !done.has(id));
+    const before = done.size;
     for (let at = 0; at < ids.length; at += batch) {
+      far?.(before + at, before + ids.length);
       signal.throwIfAborted();
       const part = ids.slice(at, at + batch);
       // A large library takes hours, and what someone picks meanwhile does not wait for that.
@@ -119,14 +121,12 @@ export async function keepLibrary(signal: AbortSignal, rest = 1): Promise<number
   return kept;
 }
 
-const every = 6 * 60 * 60_000, soon = 2 * 60_000;
-let due = Date.now() + soon, running: AbortController | undefined;
-/** Asked every minute, unless the last one is still at it: the picks, and when it is due the library. Says how many it copied. */
-export async function artworkRound(): Promise<number> {
+let running: AbortController | undefined;
+/** Asked every minute, unless the last one is still at it: the picks, and when it is due the library. Says how many it copied, and on its way how far it is. */
+export async function artworkRound(library = false, far?: (done: number, of: number) => void): Promise<number> {
   const mine = running = new AbortController();
   await keepPicked(mine.signal);
-  if (Date.now() < due) return 0;
-  return keepLibrary(mine.signal).finally(() => { due = Date.now() + every; });
+  return library ? keepLibrary(mine.signal, 1, far) : 0;
 }
 export function stopArtworkRound() {
   running?.abort(new DOMException('Coast is stopping.', 'AbortError'));
