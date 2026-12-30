@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {sql as query, type SQL} from 'drizzle-orm';
 import {getConfig} from '#lib/server/config.js';
-import {topicFields,topicTables} from '#lib/catalogue/topics.server.js';
+import {topicInputs} from '#lib/catalogue/topics.server.js';
 import {getDb,getSql} from '#lib/server/db/index.js';
 import {trackReadQuery} from '#lib/server/db/read-cancellation.js';
 import {AppError} from '#lib/server/security/errors.js';
@@ -63,13 +63,14 @@ export async function workTraits(ids:readonly string[], includePeople = true){
    if (held && held.revision === revision && now - held.at < FRESH) result.set(id, held);
    else missing.push(id);
  }
+ const {fields,tables}=topicInputs(metadataSource);
  for(let from=0;from<missing.length;from+=BATCH){
   const rows=await trackReadQuery(()=>sql<WorkRow[]>`
-   select w.id,${topicFields(metadataSource)},
+   select w.id,${fields},
     case when m.id is not null then facts.studios when g.id is not null then coalesce(nullif(g.developers,'{}'::text[]),pg.developers) end as studios,
     case when a.id is not null then case when a.kind='artist' then array[a.title] else a.artist_names end else b.authors end as by,
     ${includePeople ? sql`facts.credits, facts.cast, tmdb.features->'cast' as actors, tmdb.features->'directors' as directors` : sql`null as credits, null as cast, null as actors, null as directors`}
-   ${topicTables()}
+   ${tables}
    left join work_features tmdb on tmdb.work_id=m.id and tmdb.provider='tmdb'
    left join lateral (
     select array(select one->>'name' from jsonb_array_elements(coalesce(nullif(s.raw->'facts'->'studios','null'::jsonb),'[]'::jsonb)||coalesce(nullif(s.raw->'facts'->'networks','null'::jsonb),'[]'::jsonb)) one where one->>'name' is not null) as studios,

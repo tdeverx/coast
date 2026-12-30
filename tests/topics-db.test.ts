@@ -59,7 +59,7 @@ run('the worker uses the same confirmed sides, retains hidden tags and leaves ra
   await personTaste(viewer);
   await workTraits(shows);
   expect((await refreshTasteCaches()).refreshed).toBe(0);
-  expect(await sql`select trait, how from taste_statements where user_id=${viewer} order by trait`)
+  expect(await sql`select trait, how from taste_statements where user_id=${viewer} order by trait collate "C"`)
     .toEqual([{trait:'genre:fantasy',how:-2}, {trait:'genre:sci-fi',how:2}, {trait:'genre:science fiction',how:-2}]);
   const [show] = await sql`select m.genres,f.features->'tags'->0->>'id' as tag
     from media m join work_features f on f.work_id=m.id where m.id=${shows[0]}`;
@@ -159,4 +159,23 @@ run('search, scores and suggestions use the same words without a second bonus fo
   const voluntary = await topicEvidence('screen', ['fantasy'], 'show', 'Fantasy');
   expect(voluntary.flatMap(entry => entry.ids)).toContain(shows[3]!);
   expect(voluntary.find(entry => entry.ids.includes(shows[3]!))?.genres).toEqual([]);
+});
+
+run('shelf and single title resolve the same preferred snapshot and respect an empty override', async () => {
+  const db = getSql(), id = crypto.randomUUID();
+  await db`insert into media(id,kind,title,genres) values (${id},'movie','Field notes',array['Comedy'])`;
+  const has = async (name:string) => (await topicEvidence('screen', [], 'movie', name))
+    .some(group => group.ids.includes(id));
+  expect(await has('Comedy')).toBe(true);
+  await db`insert into metadata_snapshots(media_id,provider,genres,raw) values
+    (${id},'tmdb',array['Historical Fiction'],'{}'), (${id},'jellyfin',array['Romcom'],'{}')`;
+  const [preferred] = (await topicsFor([id])).get(id)!.names;
+  expect(['Historical fiction','Romantic comedy']).toContain(preferred);
+  expect(await has(preferred!)).toBe(true);
+  expect(await has('Comedy')).toBe(preferred === 'Romantic comedy');
+  expect(await has(preferred === 'Historical fiction' ? 'Romantic comedy' : 'Historical fiction')).toBe(false);
+  await db`insert into metadata_overrides(media_id,genres) values (${id},'{}')`;
+  expect((await topicsFor([id])).get(id)?.names).toEqual([]);
+  expect(await has(preferred!)).toBe(false);
+  expect(await has('Comedy')).toBe(false);
 });

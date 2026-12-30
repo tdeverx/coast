@@ -7,30 +7,38 @@ import { BoundedStore } from '#lib/social/taste-store.js';
 import { includingParents, isBucket, resolveTopics, topicName, type TopicInput } from '#lib/topics.js';
 import { sourceOrder, type MetadataPolicy } from './metadata/resolve';
 
-/** The same evidence for one title and for a whole shelf. Overrides, even an
- * empty list, precede the preferred snapshot and the original catalogue. */
-export function topicFields(policy: MetadataPolicy) {
+/** Batch reads can span media. A shelf needs just its own tables and
+ * can choose all preferred snapshots together, once per catalogue revision.
+ * Even an empty override precedes the preferred source and the raw genres. */
+export function topicInputs(policy: MetadataPolicy, shelf?: DynamicMedium) {
   const db = getSql(), sources = db.array([...sourceOrder(policy, 'details')], 'TEXT');
-  return db`o.genres is not null as manual,
-    coalesce(o.genres, (select s.genres from metadata_snapshots s
-      where s.media_id=m.id and cardinality(s.genres)>0 and s.provider=any(${sources}::text[])
-      order by array_position(${sources}::text[],s.provider),s.updated_at desc,s.id limit 1),
-      m.genres,nullif(g.genres,'{}'::text[]),pg.genres,a.genres) as genres,
-    coalesce(b.subjects,'{}'::text[]) ||
-    case when b.catalogue_facts ? 'comicVine' then array(select jsonb_array_elements_text(
-       coalesce(b.catalogue_facts#>'{comicVine,subjects}','[]')||coalesce(b.catalogue_facts#>'{comicVine,concepts}','[]')))
-      else '{}'::text[] end ||
+  const screen = !shelf || shelf === 'screen', game = !shelf || shelf === 'game';
+  const music = !shelf || shelf === 'music', reading = !shelf || shelf === 'reading';
+  const empty = db``;
+  const eligible = db`cardinality(s.genres)>0 and s.provider=any(${sources}::text[])`;
+  const priority = db`array_position(${sources}::text[],s.provider),s.updated_at desc,s.id`;
+  const preferred = shelf ? db`best.genres` : db`(select s.genres from metadata_snapshots s
+    where s.media_id=m.id and ${eligible} order by ${priority} limit 1)`;
+  const tables = db`from works w
+    ${screen ? db`left join media m on m.id=w.id left join metadata_overrides o on o.media_id=m.id` : empty}
+    ${shelf === 'screen' ? db`left join (select distinct on (s.media_id) s.media_id,s.genres
+      from metadata_snapshots s where ${eligible} order by s.media_id,${priority}) best on best.media_id=m.id` : empty}
+    ${game ? db`left join games g on g.id=w.id left join game_variants v on v.game_id=w.id and v.kind is not null
+      left join games pg on pg.id=v.parent_id` : empty}
+    ${music ? db`left join music_works a on a.id=w.id` : empty}
+    ${reading ? db`left join reading_works b on b.id=w.id` : empty}`;
+  const fields = db`${screen ? db`o.genres is not null` : db`false`} as manual,
+    coalesce(${screen ? db`o.genres, ${preferred}, m.genres,` : empty}
+      ${game ? db`nullif(g.genres,'{}'::text[]),pg.genres,` : empty}
+      ${music ? db`a.genres,` : empty} null::text[]) as genres,
+    ${reading ? db`coalesce(b.subjects,'{}'::text[]) ||
+      case when b.catalogue_facts ? 'comicVine' then array(select jsonb_array_elements_text(
+        coalesce(b.catalogue_facts#>'{comicVine,subjects}','[]')||coalesce(b.catalogue_facts#>'{comicVine,concepts}','[]')))
+        else '{}'::text[] end ||` : empty}
     array(select t->>'name' from work_features f cross join lateral
       jsonb_array_elements(coalesce(f.features->'tags','[]')||coalesce(f.features->'themes','[]')) t
-      where f.work_id in (w.id,v.parent_id) and t->>'name' is not null) as tags`;
-}
-
-export function topicTables() {
-  const db = getSql();
-  return db`from works w left join media m on m.id=w.id left join metadata_overrides o on o.media_id=m.id
-    left join games g on g.id=w.id left join game_variants v on v.game_id=w.id and v.kind is not null
-    left join games pg on pg.id=v.parent_id left join music_works a on a.id=w.id
-    left join reading_works b on b.id=w.id`;
+      where ${game ? db`f.work_id in (w.id,v.parent_id)` : db`f.work_id=w.id`} and t->>'name' is not null) as tags`;
+  return {fields, tables};
 }
 
 type Labels = {
@@ -52,9 +60,10 @@ async function readTopics(policy: MetadataPolicy, source: DynamicMedium | string
   const where = Array.isArray(source) ? db`w.id=any(${db.array(source, 'UUID')}::uuid[])`
     : source === 'reading' ? db`w.kind in ('book','comic')`
     : db`w.category=${source} and w.kind in ('movie','show','game','album','artist','track')`;
+  const {fields, tables} = topicInputs(policy, Array.isArray(source) ? undefined : source);
   const query = () => db<(TopicInput & {ids:string[];kind:string})[]>`
     select array_agg(id) as ids,kind,manual,genres,tags
-    from (select w.id,w.kind, ${topicFields(policy)} ${topicTables()} where ${where}) inputs
+    from (select w.id,w.kind, ${fields} ${tables} where ${where}) inputs
     group by kind,manual,genres,tags`;
   // A cancelled page must not cancel a shared build another reader is awaiting.
   const rows = await (Array.isArray(source) ? trackReadQuery(query) : query());

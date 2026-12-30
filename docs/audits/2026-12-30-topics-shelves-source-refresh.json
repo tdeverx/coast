@@ -1,0 +1,28 @@
+{
+  "epoch": "topics-shelves-2026-12-30",
+  "baseline": "52a95bbac16fb500ed6dedeea1c2789cef6279af",
+  "blanketAcceptance": false,
+  "review": [
+    "Each index now reads just its own tables. Resolve the whole shelf's preferred snapshots in one pass, leaving mixed and small lookups bounded to the ID list.",
+    "The three query plans returned identical memberships on the 12,000-title timing sample. The new database exercise also checks preferred sources, broader page membership and an empty manual override.",
+    "Use C collation only in the preservation test to compare saved trait keys in a stable order across PostgreSQL installations."
+  ],
+  "files": {
+    "src/lib/catalogue/topics.server.ts": {
+      "previous": "0a403daf54835044f77a8103bf5e860133ec63ec89f0a218637a1399c4b95aeb",
+      "current": "7a199ae29a86c90cdb29b1dcabc9281858385f616179b2f4e57d66b338a4076a"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "4e037d1546cd73ea57fb6833de2d719b5c8e9bff0f6785018b4e6c18dc4f5860",
+      "current": "1a23f190a188f5dd769d342e6350b9dd1c0f27eca1776438a96fc9f5030ef4d5"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "ecaaf1610686bc1d58a51b079f5b477e7045e7a4e823ce9d0e5488cdfd27c89a",
+      "current": "8f094d5b22e9056691cd0785460aed1d21a9cc29ea743609823be7908193f6b6"
+    },
+    "tests/topics-db.test.ts": {
+      "previous": "0cd07298fb6da782ff4449d7814e229e499c1f01f1a230600a9fe8256c81f0ad",
+      "current": "e3355feff763aaee86859888530c86a2c7fffb24491bbb5f901f46d80241c4e2"
+    }
+  }
+}
