@@ -9,12 +9,15 @@
   import Lines from '../Lines.svelte';
   import type { Asks, Service } from '../services';
   import { ServiceSets, type Connections } from './connections.svelte';
+  import Subtitles from './Subtitles.svelte';
   import { blank, checks, warns, type Changes, type Draft, type Instance, type Written } from './instance';
-  let { service, one, connections, onopen, onback }: {
+  let { service, one, connections, still, onopen, onback }: {
     service: Service;
     /** The one that is connected. Without it, this connects one. */
     one?: Instance;
     connections: Connections;
+    /** Only to look at. */
+    still: boolean;
     /** To one that was just connected. */
     onopen: (id: string) => void;
     onback: () => void;
@@ -70,6 +73,7 @@
       <Cell icon={one.enabled ? 'pause' : 'play'} label={one.enabled ? 'Pause' : 'Go on'} busy={busy === 'pause'} disabled={!!busy} onclick={() => pause(one)} />
       <Cell icon="close" label="Disconnect" danger busy={busy === 'leave'} disabled={!!busy} onclick={() => disconnect(one)} />
     </Cells>
+    {#if one.provider === 'jellyfin'}<Subtitles id={one.id} {still} />{/if}
   </Stack>
   <Stack>
     {#each service.groups as { id } (id)}<Lines of={id} settings={sets} />{/each}

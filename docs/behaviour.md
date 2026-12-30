@@ -92,6 +92,10 @@ For movies and shows Coast also keeps an issue in Seerr in step, if Seerr knows 
 
 A managed home profile can't report yet. The classic interface shows the notes, but has no page for reports.
 
+### Asking for a higher quality
+
+A member whose Jellyfin account Coast made may have a limit on what they play in. Under **Playback** in their settings that limit stands with a way to ask for more: a higher one or none, and why. Whoever may change people gets a notification and answers in Backstage, under People, for good or for a while. The member hears the answer, and a higher limit with an end goes back by itself. Asking again replaces the open question. Nothing stands there for an admin, a managed profile, an account without a limit, or one whose limit for streaming in Coast is as low, because that one holds anyway. `GET /api/v1/access/bitrate` is what the page reads.
+
 ### A quota people earn
 
 The automation "Quota they earn" moves what someone may ask for in Seerr by one, once a week. It is off until an admin turns it on, and starts by only writing what it would do. Watched most of what they asked for gives one more, most of it left unwatched takes one away, anything in between changes nothing. The movie limit and the season limit both move by one, each stays between the floor and the ceiling of its step, and the number of days Seerr counts over never changes.

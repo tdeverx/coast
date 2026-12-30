@@ -31,7 +31,7 @@
 </script>
 
 <Dialog bind:open={() => !!safe.lets, (open) => { if (!open) close(); }} busy={!!busy} title={found ? 'Sign this device in?' : 'Let another device in'}
-  message={found ? 'Only if it’s yours and in front of you, showing this code. It gets into your whole account.' : 'On the other device, press Use another device where you sign in. Then type the code it shows here.'} onsend={send} onclose={clean}>
+  message={found ? 'Only if it’s yours and in front of you, showing this code. It gets into your whole account.' : 'Where the other device asks you to sign in, press Use another device. Then type its code here.'} onsend={send} onclose={clean}>
   {#if found}<Cells material="fill" label="The device">
     <Cell icon={pictured[found.kind]} label={found.name} line={found.address ? `From ${found.address}` : undefined} />
     <Cell icon="key" label="Code" value={spaced(found.code)} />

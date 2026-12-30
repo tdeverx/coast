@@ -304,7 +304,7 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     case 'home-invitation': return told(plain(entry, 'home'), subjectId ? { waits: true, answers: entry.destination ? [{ text: 'Look', icon: 'home', does: { go: entry.destination } }] : undefined } : {});
     // The owner of a home asks for someone in it who gets an account of their own. What they get is chosen among what people ask for.
     case 'access-request': return told(plain(entry, 'key'), { side: 'backstage', waits: true, answers: [{ text: 'Look', icon: 'key', does: { go: '/backstage/people' } }] });
-    case 'access-answer': return told(plain(entry, 'library'));
+    case 'access-answer': return told(plain(entry, entry.destination === '/settings/playback' ? 'hd' : 'library'));
     // Something that failed once, kept by the classic interface. It was said when it happened.
     case 'action-feedback': return told(plain(entry, 'warning'), { out: true });
     // What an automation says. About the server it is for whoever runs it. A question of one keeps its answers until it is answered.

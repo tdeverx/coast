@@ -751,6 +751,7 @@ export async function listActions(actor: SessionUser | null) {
 
 async function actionDetails(ids: string[]) {
   if (!ids.length) return [];
+  const held = await heldSql('outbox_actions');
   return getDb()
     .select({
       progress: sql<{
@@ -775,6 +776,7 @@ async function actionDetails(ids: string[]) {
         when ${providerConnections.id} is not null and (${providerConnections.status}<>'connected' or (${outboxActions.accountGeneration} is not null and ${providerConnections.accountGeneration} is distinct from ${outboxActions.accountGeneration})) then 'connection-attention'
         when ${outboxActions.kind} not in (${sql.join(independentQueueKinds.map(kind=>sql`${kind}`),sql`,`)}) and ${outboxActions.kind} not like '%.live' and ${sql.raw(accountOrderBlockedSql('outbox_actions','provider_connections',false))} then 'account-order'
         when ${outboxActions.kind} in (${sql.join(traversalKinds.map(kind=>sql`${kind}`),sql`,`)}) and exists(select 1 from outbox_actions a left join provider_connections c on c.id=a.connection_id where a.state='running' and a.kind in (${sql.join(traversalKinds.map(kind=>sql`${kind}`),sql`,`)}) and coalesce(c.instance_id::text,a.payload->>'instanceId')=${providerInstances.id}::text and a.id<>${outboxActions.id}) then 'provider-capacity'
+        when ${sql.raw(held ?? 'false')} then 'slowed'
         when ${outboxActions.payload}->>'_yielded'='true' then 'yielded' else 'worker-capacity' end`,
       blockingAction:sql<{id:string;kind:string;state:string}|null>`case when ${outboxActions.state}='pending' and ${outboxActions.kind} not in (${sql.join(independentQueueKinds.map(kind=>sql`${kind}`),sql`,`)}) and ${outboxActions.kind} not like '%.live' then (select jsonb_build_object('id',b.id,'kind',b.kind,'state',b.state) from outbox_actions b where b.id=(${sql.raw(accountOrderBlockerSql('outbox_actions'))})) else null end`,
       failure: sql<JobFailure | null>`${outboxActions.payload}->'_jobFailure'`,
