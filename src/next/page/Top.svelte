@@ -12,7 +12,7 @@
   import TitleMenu from '../card/menu/TitleMenu.svelte';
   import Taste from '../taste/TasteButton.svelte';
   import { told } from '../notes/told';
-  import { asking } from '../requests/asking';
+  import { asking, isAsked } from '../requests/asking';
   import type { Act, Acts } from './sheet';
   let { acts, match }: { acts: Acts; /** How well it fits whoever looks. The menu has the whole reason. */ match?: number } = $props();
   const can = $derived(canOf(page.data)), { main = [], more = [], title, person, stars, part, back, links = [] } = $derived(acts), facts = $derived({ ...(acts.facts ?? title?.facts), match });
@@ -33,7 +33,7 @@
       {#snippet children(menu, behind, request, it, send)}
         {#if main.length}{@render first(main)}
         {:else if facts.comes && it && can.keep}<Button material="clear" icon="bell" label="Tell me" pressed={it.active.watchlist} whenOn={{ icon: 'check', label: 'You will hear' }} disabled={it.working} onclick={() => it.keep('watchlist')} />
-        {:else if behind.request && title.away}<Button material="clear" icon="download" label={facts.request === 'asked' ? 'Requested' : facts.request === 'coming' ? 'On its way' : 'Request'} onclick={request ?? (() => asking.open(title.id))} />{/if}
+        {:else if behind.request && title.away}<Button material="clear" icon="download" label={facts.request === 'asked' ? 'Requested' : facts.request === 'coming' ? 'On its way' : 'Request'} onclick={isAsked(facts.request) ? () => asking.see(title.item!) : request ?? (() => asking.open(title.id))} />{/if}
         {#if it && stars && can.rate}<Rating label="Your stars" value={facts.rating ?? 0} disabled={it.working} onchange={(rating) => it.rate(rating || null)} />{/if}
         {@render beside()}
         {#if it && keeps}

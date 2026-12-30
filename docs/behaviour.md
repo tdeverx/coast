@@ -56,6 +56,12 @@ One that was declined is asked for anew: Ask again opens the page with the same 
 
 Your own request can be bumped until it is being downloaded, for the first time 24 hours after asking and then once every 24 hours. It goes to the front of your own queue in Coast and on top of what waits for an answer, and admins who answer requests get a note. Where several people want the same, a bump by any of them counts for the one request they share, and the note says how many want it. A newer bump replaces the note of the one before. Seerr itself isn't told.
 
+What isn't out yet can't be bumped: the button is grey and says from which day it can. A show counts as out with the first season asked for that is. A season without a day isn't out while other seasons of its show have one, and a movie without a day can be bumped, since Coast can't tell.
+
+### Where a request stands
+
+Once you asked for a title, its button says Requested or On its way. In new Coast that button, and the same line in its menu, open your request in the sidebar, with Bump, Change and Cancel. With several requests for one show it is the one furthest from done, and a season opens the request it is in. A show with seasons left to ask for has Ask for more there. Without a request of your own the page that asks opens, so you can join what someone else asked for. Whoever manages requests in Seerr can cancel their own after the yes too.
+
 ### Shows that ask by themselves
 
 - **Only new seasons** asks for nothing that is out already. Every season after the last one that is out asks for itself once Seerr has it. **All of it** also asks for everything there is.

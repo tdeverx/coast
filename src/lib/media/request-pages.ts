@@ -24,6 +24,10 @@ export type RequestEntry = {
   /** When it was last bumped, and from when on it can be again. Only while it is not there yet. */
   bumped?: string;
   bumps?: string;
+  /** Nothing of it is out yet: the day the first of it is, or null while nobody knows. */
+  comes?: string | null;
+  /** Approved already, and still theirs to cancel, since they manage requests in Seerr. */
+  cancels?: boolean;
   /** Seerr has it, so it can be followed there. */
   sent: boolean;
   /** Whoever asked. Only for whoever answers. */

@@ -1,0 +1,30 @@
+{
+  "epoch": "request-standing-2026-12-30",
+  "baseline": "d6bb95e17bed6cfd8fd98427c08f14e69b45f7f2",
+  "blanketAcceptance": false,
+  "review": [
+    "A request for something that isn't out yet can't be bumped, checked in the database and said on the grey button. Requested and On its way, on a page and in the menu of a title, open the viewer's own request that is furthest from done, or the page that asks when there is none. Checked in a browser with synthetic titles and a stand-in for Seerr."
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "e3587010fdc5d8561e2dfd8930a57b526c83a03dd30c823bcb591c985a7eb54d",
+      "current": "04d789a49f4940939823bc32b48db7e4db0dc2f22329745f58fa20c85883f328"
+    },
+    "src/next/Shell.svelte": {
+      "previous": "2c9c630b56b75d06f31b98d42d17a36c88d0bcdf8e4641a5e9fbdf198b187544",
+      "current": "862fb1a53512dfe5ad2afb128133994b8fdd0fd44a6eef82ff0b4ddf8f25075d"
+    },
+    "src/next/card/menu/TitleMenu.svelte": {
+      "previous": "e29ec904bb6472120bfb0c9e0323b451056cf0e184525f17541d12b4c19d4a2c",
+      "current": "55379411d2925cd2d05cabf9a6d51a40dd84162ce0ad6463b09217171cf73ac6"
+    },
+    "src/next/page/Top.svelte": {
+      "previous": "a94520ed1010b9e06605a457a7de439e3f50116a1d6d9f947fecbae4652a6e33",
+      "current": "452143200ba06accc8bec4ac9a6ae3ee49e128a02da75c93035b9de6d5a6b9d1"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "8f094d5b22e9056691cd0785460aed1d21a9cc29ea743609823be7908193f6b6",
+      "current": "7caff8efbb3e2d7f624872f7d1f592cfe31a73d75037865e040591b6052dd050"
+    }
+  }
+}

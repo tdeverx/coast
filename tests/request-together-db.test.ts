@@ -190,6 +190,43 @@ run('a bump works a day after asking and then once a day, and puts it on top for
   await expect(bumpRequest(ann.user.id, request!.id)).rejects.toMatchObject({ status: 409 });
 });
 
+run('nothing is bumped before it is out, and a show is out with the first season asked for', async () => {
+  const sql = getSql(), days = (at: string | null) => sql`update media set release_date = ${at} where id = ${movie}`, comes = async () => Object.fromEntries((await ownRequests(ann.user.id)).map(({ seasons, comes }) => [seasons.join() || 'movie', comes]));
+  const id = async (seasons: string) => (await ownRequests(ann.user.id)).find((one) => one.seasons.join() === seasons)!.id;
+  try {
+    await days('2999-05-04');
+    await want(ann, [], movie); await want(ann, [3]); await deliver();
+    await sql`update media_requests set created_at = now() - interval '2 days'`;
+    expect(await comes()).toEqual({ movie: '2999-05-04', 3: '2999-01-01' });
+    for (const one of ['', '3']) await expect(bumpRequest(ann.user.id, await id(one))).rejects.toMatchObject({ status: 409, message: 'It isn’t out yet. You can bump it once it is.' });
+    expect(await notes(boss, 'request-bump')).toEqual([]);
+    // Out today is out, and a movie nobody has a day for isn't held back.
+    await days(new Date().toISOString().slice(0, 10)); expect((await comes()).movie).toBeUndefined();
+    await days(null); expect((await comes()).movie).toBeUndefined();
+    await bumpRequest(ann.user.id, await id(''));
+    // With a season that is out in it, it can be bumped.
+    await sql`update media_requests set seasons = '{2,3}' where media_id = ${show}`;
+    expect((await comes())['2,3']).toBeUndefined();
+    await bumpRequest(ann.user.id, await id('2,3'));
+    // A season without a day isn't out while others of its show have one, and with none at all the show's own day counts.
+    await sql`update media_requests set seasons = '{3}', bumped_at = null where media_id = ${show}`;
+    await sql`update media set release_date = null where id in ${sql([1, 2, 3, 4, 5, 6].map((episode) => episodes[`3.${episode}`]!))}`;
+    expect((await comes())[3]).toBeNull();
+    await expect(bumpRequest(ann.user.id, await id('3'))).rejects.toMatchObject({ status: 409 });
+  } finally {
+    await days(null);
+    await sql`update media set release_date = '2999-01-01' where id in ${sql([1, 2, 3, 4, 5, 6].map((episode) => episodes[`3.${episode}`]!))}`;
+  }
+});
+
+run('whoever manages requests can still cancel their own after the yes', async () => {
+  await want(ann, [1]); await want(boss, [2]); await deliver();
+  expect((await ownRequests(boss.user.id))[0]!.cancels).toBeUndefined();
+  await getSql()`update media_requests set state = 'approved'`;
+  expect((await ownRequests(boss.user.id))[0]!.cancels).toBe(true);
+  expect((await ownRequests(ann.user.id))[0]!.cancels).toBeUndefined();
+});
+
 run('a bump by whoever joined counts for the one request they share', async () => {
   await want(ann, [1]); await deliver(); await want(ben, [1]); await want(boss, [], movie); await deliver();
   await getSql()`update media_requests set created_at = created_at - interval '2 days'`;
