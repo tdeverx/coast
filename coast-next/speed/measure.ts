@@ -180,6 +180,15 @@ export async function measure() {
     await settle();
     phases.push(await phase('page scrolls', 1500, (at) => scrollTo(0, at * 900)));
     await settle();
+    // A card someone rests on until it opens, and leaves again.
+    const card = () => [...document.querySelectorAll<HTMLElement>('.picture[data-shape]')].find((one) => { const { left, top, right, bottom } = one.getBoundingClientRect(); return left > 40 && top > 60 && right < innerWidth - 80 && bottom < innerHeight; });
+    scrollTo(0, 900); await rest(900);
+    if (card()) {
+      const one = card()!, hand = mouse(() => one);
+      phases.push(await phase('card pointed at', 3500, (at) => { if (at < 0.1) hand.move(0.4 + at); }, true));
+      phases.push(await phase('card left', 1500, once(() => hand.away()), true));
+    }
+    await settle();
     phases.push(await phase('hub opens', 400, once(pill)));
     await rest(900);
     phases.push(await phase('hub open, still', 800, () => {}));
