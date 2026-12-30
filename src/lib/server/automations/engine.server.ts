@@ -7,7 +7,7 @@
 import { blockOf } from '#lib/automations/blocks.js';
 import { hooked, runs as canRun } from '#lib/automations/hooked.js';
 import type { Automation } from '#lib/automations/ready.js';
-import { share, type Watching } from '#lib/automations/share.js';
+import { looks, sharers } from '#lib/automations/share.js';
 import { askedBefore, find, flat, type Step } from '#lib/automations/steps.js';
 import { serviceTasks } from '#lib/providers/tasks.js';
 import { displayLabel } from '#lib/ui/labels.js';
@@ -294,6 +294,15 @@ const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>
     if ((await c.db`select 1 from tracking_state where media_id = ${title!} and last_watched_at > ${kept} limit 1`).length) return { end: 'Somebody watched it' };
     return { back };
   },
+  // One that asks first only looks: a yes to one stream is no yes to all that come after it.
+  share: async (c, step) => { c.said.push(await divided(c, step, c.auto.how !== 'does')); },
+  stop: async (c, step) => {
+    const { endPlayback } = await import('#lib/playback/service.server.js'), { person, session } = c.run.about;
+    const ended = await endPlayback(person!, { viewing: session, by: c.auto.id });
+    if (!ended) { c.said.push(`${await who(c)} wasn’t watching any more`); return; }
+    await tell(c, step, [person!], 'automation', 'Your stream was stopped', 'It goes on from where you were when you play it again.');
+    c.said.push(`Stopped ${await who(c)}’s stream`);
+  },
   'round-up': async (c, step) => {
     const of = step.set.of as string[];
     const [news] = await c.db<{ titles: number; requests: number }[]>`select (select count(*)::int from media where kind in ('movie', 'show') and created_at > now() - interval '7 days') as titles,
@@ -327,23 +336,39 @@ async function would(c: Walk, step: Step): Promise<string> {
   if (block === 'bitrate') return `Would have given ${person} ${set.to} Mbps for ${set.days} days`;
   if (block === 'save') return `Would have kept ${await what(c)} for ${person}`;
   if (block === 'remove') return `Would have removed ${await what(c)}`;
-  if (block === 'share') return (await shared(c, step)) ?? 'Nobody was watching';
+  if (block === 'share') return divided(c, step, true);
+  if (block === 'stop') return `Would have stopped ${person}’s stream`;
   if (blockOf(block).as === 'Ask') return `Would have asked ${block === 'admin' ? 'an admin' : person}`;
   return `Would have: ${lower(blockOf(block).label)}`;
 }
-/** What sharing the bandwidth would give whoever just started, among everyone watching now. */
-async function shared(c: Walk, step: Step): Promise<string | undefined> {
-  const rows = await c.db<{ id: string; person: string; wants: number; standing: Level | null }[]>`
-    select p.id, p.user_id as person, coalesce(a.bitrate, p.max_bitrate, 20000000)::float8 / 1000000 as wants, coalesce(s.by_hand, s.level) as standing
-    from playback_sessions p left join availability a on a.provider_item_id = p.provider_item_id and a.source_id = p.source_id and a.user_id = p.user_id
-    left join account_standing s on s.user_id = p.user_id
-    where p.state = 'active' and p.updated_at > now() - interval '2 minutes' and p.media_type = 'video' order by p.created_at limit 50`;
-  const all: Watching[] = rows.map(({ id, wants, standing }) => ({ id, wants, standing: standing ?? 'good' }));
-  const gets = share(all, { cap: +step.set.cap, most: +step.set.most, least: +step.set.least, split: `${step.set.split}`, full: `${step.set.full}` });
-  const mine = rows.find(({ person }) => person === c.run.about.person) ?? rows.at(-1);
-  if (!mine) return undefined;
-  const mbps = gets.get(mine.id)!, name = await nameOf(c, mine.person, 'users');
-  return `${rows.length} watching: would have ${mbps ? `given ${name} ${mbps < 10 ? Math.round(mbps * 10) / 10 : Math.round(mbps)} Mbps` : `made ${name} wait`}`;
+/** Who gets how much, in words, for "Try out" and for what it did. */
+async function divided(c: Walk, step: Step, tries: boolean): Promise<string> {
+  if (!sharers(c.auto.steps).some(({ id }) => id === step.id)) return 'Left out: nobody just started or stopped';
+  const { divide, spread } = await import('./bandwidth.server'), all = (tries ? await divide(c.auto, c.db, c.now) : await spread(c.db, c.now)) ?? [];
+  const parts = all.filter(({ gets }) => gets !== null), words = (bits: number) => `${Math.round(bits / 100_000) / 10} Mbps`;
+  if (!all.length) return tries ? 'Nobody was watching' : 'Nobody is watching';
+  if (!parts.length) return `${all.length} watching, nobody to share with`;
+  const said = await Promise.all(parts.slice(0, 3).map(async ({ person, gets }) => `${await nameOf(c, person, 'users')} ${words(gets!)}`));
+  return `${all.length} watching: ${tries ? 'would have given ' : ''}${said.join(', ')}${parts.length > 3 ? ` and ${parts.length - 3} more` : ''}`;
+}
+
+/** The automation that shares the bandwidth, when one is on and does it by itself. The first one counts. */
+export const sharing = async (db: Sql = getSql()) => (await setOff(db, 'audience')).find((one) => one.how === 'does' && sharers(one.steps).length);
+/** The step that shares the bandwidth with this person, when what they watch leads to it. */
+export async function sharesWith(auto: Automation, about: About, db: Sql, now: Date): Promise<Step | undefined> {
+  if (!await meant(db, auto, { ...about, stopped: auto.steps[0].set.when === 'they-stop' })) return undefined;
+  const c: Walk = { db, now, auto, run: { automationId: auto.id, key: '', state: 'going', about, atStep: null, wakeAt: null, title: '', line: '', ways: [] }, tries: true, said: [], names: new Map() };
+  const reach = async (list: Step[]): Promise<Step | undefined> => {
+    for (const step of list) {
+      if (step.block === 'share') return step;
+      if (looks.has(step.block)) {
+        const out = await does[step.block](c, step, false);
+        return reach(step.ways?.find(({ id }) => out && 'way' in out && id === out.way)?.steps ?? []);
+      }
+      if (blockOf(step.block).as !== 'Then') return undefined;
+    }
+  };
+  return reach(auto.steps.slice(1));
 }
 
 /** Lets a held request go to Seerr, once and for all that hold it. The job that sends it is the one Coast has always used. */
@@ -605,15 +630,17 @@ let watched = new Set<string>(), left = new Set<string>();
 /** What starts by itself: by the clock, once a day for each person, for requests nobody watched, for memberships that end, and for what failed. */
 async function timed(db: Sql, now: Date) {
   const all = (await automations(db)).filter((one) => one.on && canRun(one.steps));
+  // Everyone's part follows who watches, and goes away with the automation that gave it.
+  await import('./bandwidth.server').then(({ spread }) => spread(db, now)).catch((cause) => { void logDiagnostic('warn', 'job.failed', { stage: 'automation', failure: classifyFailure(cause) }); });
   // Who began to watch since the last round. Read here and not when playback starts, so that starting a film costs nothing more.
   if (all.some((one) => one.steps[0]?.block === 'audience')) {
-    const live = await db<Began[]>`select coalesce(viewing_id, id) as session, user_id as person, media_id as title from playback_sessions where state = 'active' and updated_at > ${new Date(now.getTime() - 2 * minute)} limit 200`;
+    const live = await db<Began[]>`select coalesce(viewing_id, id) as session, user_id as person, media_id as title from playback_sessions where state = 'active' and share_id is null and updated_at > ${new Date(now.getTime() - 2 * minute)} limit 200`;
     for (const one of live) if (!watched.has(one.session)) await fire('audience', one, one.session, { db, now, quiet: true }).catch(() => {});
     watched = new Set(live.map(({ session }) => session));
     // Who stopped: it ended, or nothing was heard from it for five minutes. A pause isn't a stop, and neither is going on with something else, like the next episode.
     const ended = await db<(Began & { at: Date })[]>`select coalesce(p.viewing_id, p.id) as session, p.user_id as person, p.media_id as title, p.updated_at as at from playback_sessions p
-      where p.updated_at > ${new Date(now.getTime() - 15 * minute)} and p.played_seconds > 0 and (p.state = 'stopped' and p.updated_at <= ${new Date(now.getTime() - minute / 2)} or p.state = 'active' and p.updated_at <= ${new Date(now.getTime() - 5 * minute)})
-      and not exists (select 1 from playback_sessions o where o.user_id = p.user_id and o.share_viewer_id is not distinct from p.share_viewer_id and o.id <> p.id
+      where p.updated_at > ${new Date(now.getTime() - 15 * minute)} and p.share_id is null and p.played_seconds > 0 and (p.state = 'stopped' and p.updated_at <= ${new Date(now.getTime() - minute / 2)} or p.state = 'active' and p.updated_at <= ${new Date(now.getTime() - 5 * minute)})
+      and not exists (select 1 from playback_sessions o where o.user_id = p.user_id and o.share_id is null and o.id <> p.id
         and (o.created_at > p.created_at and (o.updated_at > p.updated_at or o.viewing_id = coalesce(p.viewing_id, p.id)) or o.state <> 'stopped' and o.updated_at > ${new Date(now.getTime() - 2 * minute)})) order by p.updated_at limit 200`;
     for (const { at, ...one } of ended) if (!left.has(`${one.session}:${at.getTime()}`)) await fire('audience', { ...one, stopped: true }, `${one.session}:stop:${at.getTime()}`, { db, now, quiet: true }).catch(() => {});
     left = new Set(ended.map(({ session, at }) => `${session}:${at.getTime()}`));

@@ -129,6 +129,10 @@ The supervisor retains bounded child-exit evidence in `/data/runtime/child-exits
 
 The preview workflow verifies inventory, types, tests, isolated database suites and the production build. Images then build on native AMD64 and ARM64 runners with separate caches and health smoke checks; the combined manifest is published after both succeed. A green verification job alone does not mean image publishing has finished. Publishing an image does not update a running installation.
 
+### People at home behind a proxy
+
+Sharing the bandwidth leaves out people at home, which Coast tells by a private client address without a public one in `X-Forwarded-For`, `X-Real-IP`, `CF-Connecting-IP` or `Forwarded`. Let the proxy send one of these. Without them everyone seems to be at home, and nobody is limited; switch "Leave out people at home" off then. These headers can only make someone count as outside, so a forged one gains nothing.
+
 ### Shared playback links behind a proxy
 
 Reusable playback links need the same correct public `ORIGIN` as the browser app. Use HTTPS for Android/Quest clients. The resolver supports browser document requests, native media requests and HEAD probes; do not cache share pages, playlists, redirects or segments. Redact `/share/*` bearer paths and `/api/share/*` query capabilities from proxy access logs. Revocation blocks subsequent requests, not media already downloaded by a player.
