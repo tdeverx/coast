@@ -14,7 +14,7 @@
 - [Music](music.md): persisted identities, browsing, listening, audio playback and verification limits.
 - [Games](games.md): metadata, shared relationships and private playthrough details.
 - [Books and comics](reading.md): shared browsing/tracking, lazy readers, Jellyfin file access, reading parties and acceptance limits.
-- [Social target and roadmap](social.md): first-pass implementation, privacy decisions and deferred social work.
+- [Social target](social.md): first-pass implementation, privacy decisions and limits.
 - [Personal taste matches](taste-match.md) defines the intended card score and how to judge changes against a viewer’s own history.
 - [Activity analytics](analytics.md) covers administrator access, collection, retention, metric definitions and the widget design references.
 - [Future connector contract](connectors.md): proposed HTTP/webhook boundary; not implemented.
@@ -53,7 +53,7 @@
 - [Readiness](readiness.md): evidence, known gaps and post-1.0 work.
 - [Audit implementation](audits/2026-10-02-implementation.md): immediate repairs, consolidation, measured query improvements and verification limits.
 - [Whole-codebase audit — 2 October 2026](audits/2026-10-02.md): findings, coverage, ownership recommendations and ordered follow-up passes.
-- [App follow-up roadmap](roadmap.md): agreed priorities and deferred UX exploration.
+- [Roadmap](roadmap.md): the one list of what 1.0 needs and what comes after.
 - [Audit follow-up verification](audits/2026-10-02-follow-up.md): retention/recovery, accessibility, playback lifecycle, provider parity and failure remedies.
 - [Selected audit follow-ups — 3 October](audits/2026-10-03-selected-follow-ups.md): read-only API, consolidation, accessibility, empty shelves and playback evidence.
 

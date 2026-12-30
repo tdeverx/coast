@@ -23,12 +23,17 @@
     "A new device can be signed in with one that is signed in already, by a code to scan or type that lasts three minutes and works once, and signing in never leads to another site.",
     "Unwatched titles tells admins which titles can go, and Coast removes nothing itself.",
     "The owner of a home can give a managed profile Music and Reading, off at first and only of what both have, migration 0166.",
-    "New Coast fits a phone: clear of its camera and foot bar, the top of a page fits one on its side, long words wrap, and a finger that opened a menu presses nothing in it."
+    "New Coast fits a phone: clear of its camera and foot bar, the top of a page fits one on its side, long words wrap, and a finger that opened a menu presses nothing in it.",
+    "One roadmap: the order and versions up to 1.0 as they stand, in the README and the documentation."
   ],
   "files": {
+    "README.md": {
+      "previous": "621b19a099cf27fcc05a9c74143266ac6e6817c652ff59c6cdebfbc351ca7912",
+      "current": "a7fc4e7c2203c08d87b0b6be41348dbfbe3517d5ea09367517092054c323c900"
+    },
     "docs/README.md": {
       "previous": "6b47b2941c6e594e64c8e872be777bcbf6bc7b029b29152649ba63db3785a6ad",
-      "current": "0347cb40944d7469948480d38db69d2e764d5d0944a00701de6410f67da0e7e0"
+      "current": "bee69ab2d61a826455068ca4cf392bd789fcba1dda512b5d37835433d6529abb"
     },
     "docs/behaviour.md": {
       "previous": "5d5be17497bc285072ed67877d4661b702a988e061eccd59d6d886e50735690c",
@@ -49,6 +54,14 @@
     "docs/providers.md": {
       "previous": "f677729dec401a1dfd6b598158a5ac398fb0cbf464331feeaaf3706dbbf6e872",
       "current": "a613e1fd6efc77bb3c70757ec7151918eda373a76487be0ee9256ca4b443dd12"
+    },
+    "docs/roadmap.md": {
+      "previous": "a757b5d99428fa2c8ace4b79eea0ef04afcc550e616ca022b61b6314a2f5b199",
+      "current": "79f1f5c35525c143b0bcb6cb51b8bb3468b58f13bbd84c759fb85cc8e2ae895e"
+    },
+    "docs/social.md": {
+      "previous": "eeb71a998dc86ce56c6a47fcd9cd9a445afbc59c5ec09050b9a34af1207eedaf",
+      "current": "fbac43ca2019e81c1b5a4207733b6bbb92d45e9dfae832bd45a7b6b83727195c"
     },
     "drizzle/meta/_journal.json": {
       "previous": "f8c6148a0fa52533916b4c9d0e4827150bfaaf9bcc27f600b7a561cb460ff2f4",

@@ -118,44 +118,14 @@ The audience, reaction cardinality, check-in behavior, bidirectional Trakt scope
 
 ## Roadmap
 
-Reviewed 14 October 2026. Remaining social proposals are listed here; the [app roadmap](roadmap.md) owns cross-app acceptance and priorities. Dated implementation notes below are historical evidence, not pending work.
+What is still to come stands in the one [roadmap](roadmap.md): recaps, clubs, group suggestions, lists made together, controls on each profile row and what the marks on a friend's picture mean. Movie nights with answers, chat and reactions in parties, guests in parties, comments and reviews are built.
 
-### Second social pass: profile controls and avatar meanings
+These limits still hold:
 
-Add the owner-only eye control to profile row headers, editing the same privacy settings as the first pass. Define richer avatar/status meanings for leaf and parent works and obtain manual approval of their visual design before implementation.
-
-### High priority: social recaps — separate pass
-
-Daily, monthly and end-of-year summaries across media, with different detail levels and optional sharing. Preserve privacy and real event dates. This is a dedicated follow-up, not part of the initial feed implementation.
-
-### Gamification — separate dedicated task
-
-Challenges, achievements, streaks and other gamification are explicitly wanted, with their own product/design pass. Define meaningful achievements across media, repeat activity, unknown dates and imports deliberately rather than adding incidental badges to social work.
-
-### Invitation and onboarding acceptance
-
-Review the wider invitation/onboarding experience and verify Jellyfin provisioning and disposable playback links on the intended server. These checks extend the existing implementation; account invitations, provisioning and reusable item links are implemented. Public website browsing and playback permission remain separate policies.
-
-### Lists, planning and groups
-
-- Browse friends' lists and collaborative lists.
-- Shared queue planning, polls, groups, group feeds and group lists.
-- Clubs and organised discussions.
-- Movie-night recommendations with accept/decline responses; refine the existing experimental planning/calendar experience for shared events.
-- Group recommendations and personally explained recommendations, building on permitted taste/overlap data.
-
-### Shared playback
-
-Validate existing video/audio/reading parties across real devices and authorized sources, including edition compatibility, leadership, joining/leaving, drift, seeking and reconnects. Guest/public sessions and an in-session chat/reaction overlay remain future work; an overlay does not establish approval for ordinary direct messaging.
-
-### Optional or undecided
-
-- Friends shelf: possible later, excluded now.
-- Mentions remain out of scope.
-- Mute/block: may be revisited; excluded now.
-- Ordinary direct messages: undecided.
-- Following, user discovery/search and reporting: excluded from the selected target.
-- Cross-instance friendships and friend-informed demand: not selected in this discussion; do not silently add them to the roadmap or first pass.
+- Recaps keep privacy and real event dates.
+- Achievements need deliberate rules for repeats, unknown dates and imports.
+- Public website browsing and playback permission stay separate policies.
+- Following, user discovery and search, cross-instance friendships and friend-informed demand are not selected. Mentions, mute, block and ordinary direct messages are undecided.
 
 ## Implementation and review notes
 
