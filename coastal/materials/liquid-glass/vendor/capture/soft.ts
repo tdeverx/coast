@@ -72,6 +72,52 @@ export function spread(pixels: Uint8ClampedArray, width: number, height: number)
   }
 }
 
+/** The last few things that were made, by what they were made of. */
+export class Kept<Key, One> {
+  private readonly all = new Map<Key, One>();
+  constructor(private readonly most: number) {}
+
+  /** What is there and will do, or else a new one in its place. */
+  get(key: Key, make: () => One, does: (one: One) => boolean = () => true): One {
+    const last = this.all.get(key), one = last !== undefined && does(last) ? last : make();
+    this.all.delete(key);
+    this.all.set(key, one);
+    if (this.all.size > this.most) this.all.delete(this.all.keys().next().value!);
+    return one;
+  }
+}
+
+/** How long the longer side of a small copy is at least, in px. */
+const SMALL = 256;
+const copies = new Kept<string, { canvas: OffscreenCanvas; side: number }>(48);
+
+/** How long the longer side of a small copy is, for a picture of which a cell may not be wider than `cell`. Two for each cell, and as large as the picture at most. */
+export function sideOf(longer: number, cell: number): number {
+  return Math.min(longer, Math.max(SMALL, 2 ** Math.ceil(Math.log2((2 * longer) / cell))));
+}
+
+/**
+ * A picture as small as its blur allows, and the same part of that. A blur on its way takes a picture several times, and
+ * each time all of it was read and made smaller again: from here that is done once.
+ */
+export function smaller(picture: CanvasImageSource, name: string, natural: { width: number; height: number }, source: Rect, columns: number, rows: number): { picture: CanvasImageSource; source: Rect } {
+  const longer = Math.max(natural.width, natural.height), side = sideOf(longer, Math.min(source.width / columns, source.height / rows));
+  if (!(side < longer)) return { picture, source };
+  let canvas: OffscreenCanvas;
+  try {
+    ({ canvas } = copies.get(name, () => {
+      const made = new OffscreenCanvas(Math.max(1, Math.round((natural.width * side) / longer)), Math.max(1, Math.round((natural.height * side) / longer))), context = made.getContext("2d", READ)!;
+      context.imageSmoothingQuality = "high";
+      context.drawImage(picture, 0, 0, made.width, made.height);
+      return { canvas: made, side };
+    }, (one) => one.side >= side));
+  } catch {
+    return { picture, source };
+  }
+  const across = canvas.width / natural.width, down = canvas.height / natural.height;
+  return { picture: canvas, source: { x: source.x * across, y: source.y * down, width: source.width * across, height: source.height * down } };
+}
+
 /** The part `source` of a picture on its grid, blurred. Null where its pixels may not be read. */
 export function soften(picture: CanvasImageSource, source: Rect, grid: { columns: number; rows: number; width: number; height: number }): ImageBitmap | null {
   try {
