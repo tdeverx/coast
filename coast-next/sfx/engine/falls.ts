@@ -2,11 +2,11 @@ import type { Landing } from '../../../coastal/effects/ledges';
 import type { Box, Ledge } from '../../../coastal/effects/weather';
 import { Air } from './air';
 import { FAR, NEAR, type Chance, type Dust, type Matter, type Piece, type Settings } from './matter';
-import { between, clamp } from './noise';
+import { between, clamp, noise } from './noise';
 import { Piles } from './piles';
 
 /** The most in the air at once, with what came loose, and the most dust. */
-const MOST = 1600, SMOKE = 600;
+const MOST = 1600, SMOKE = 900;
 
 /** Anything that falls: it comes in from outside the screen, goes with the air, and lies down on what it meets. It is told what stands where by `watchLedges`, and knows nothing of how it looks. */
 export class Falls implements Landing {
@@ -27,7 +27,7 @@ export class Falls implements Landing {
   }
   get now() { return this.air.now; }
   get set() { return this.#set; }
-  set set(set: Settings) { this.#set = set; this.air.speed = set.speed; this.air.strength = set.strength; if (this.piles) { this.piles.builds = set.builds / 100; this.piles.falls = set.falls / 100; } }
+  set set(set: Settings) { this.#set = set; this.air.speed = set.speed; this.air.strength = set.strength; if (this.piles) { this.piles.builds = set.builds / 100; this.piles.falls = set.falls / 100; this.piles.wraps = !!set.wraps; } }
 
   /** Where one thing is, and its size before anything lifts or presses it. */
   place(ledge: Ledge, box: Box, own: { width: number; height: number } = box) { ledge.own = own; ledge.by = own.width ? box.width / own.width : 1; ledge.box = box; }
@@ -85,7 +85,7 @@ export class Falls implements Landing {
       one.age += dt;
       if (one.age > one.lasts) continue;
       const wind = air.at(one.x, one.y);
-      one.vx += (wind.x * 0.95 - one.vx) * Math.min(1, dt * 3); one.vy += (wind.y * 0.8 + 16 - one.vy) * Math.min(1, dt * 2.2);
+      one.vx += (wind.x * 0.95 - one.vx) * Math.min(1, dt * 3); one.vy += (wind.y * 0.8 + 14 + (noise(one.x / 70 - air.now * 0.8, one.y / 45) - 0.5) * (30 + 0.3 * Math.abs(wind.x)) - one.vy) * Math.min(1, dt * 2.2);
       one.x += one.vx * dt; one.y += one.vy * dt;
       this.dust[kept++] = one;
     }

@@ -22,4 +22,6 @@ export class Air {
   }
   /** How much of what lies it moves, from 0. Under a breeze nothing. From there on it goes up fast, as real drifting snow does. */
   force(wind: number) { const hard = this.strength / 100; return clamp((Math.abs(wind) * (0.25 + 1.1 * hard) - 60) / 420, 0, 1.1) * hard ** 0.7; }
+  /** How much fine dust it lifts, 0 to 1. That is light, so a breeze has some of it up in its gusts, long before anything drifts. */
+  lifts(wind: number) { const hard = this.strength / 100; return clamp((Math.abs(wind) * (0.5 + hard) - 25) / 330) ** 0.6 * hard ** 0.5; }
 }

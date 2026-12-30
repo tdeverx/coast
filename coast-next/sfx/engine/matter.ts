@@ -6,11 +6,11 @@ export type Chance = () => number;
 /** One piece in the air. `holds` is how much is in it, as an area. `loose`: it lay somewhere, and was blown or brushed off. */
 export type Piece = { x: number; y: number; vx: number; vy: number; depth: number; r: number; turn: number; sway: number; age: number; here: number; holds: number; loose: boolean; past?: Pile };
 /** What the wind lifts off a pile, as fine as smoke. It is gone in the air, and spreads as it goes. */
-export type Dust = { x: number; y: number; vx: number; vy: number; r: number; age: number; lasts: number; much: number };
-/** What lies on one thing, in px of its own: lifted or pressed, it is the same thing with the same on it. `room` is the most that can lie in each place right now. */
-export type Pile = { ledge: import('../../../coastal/effects/weather').Ledge; wide: number; corner: number; high: Float32Array; room: Float32Array; asked: number; seen: number; off: number };
+export type Dust = { x: number; y: number; vx: number; vy: number; r: number; age: number; lasts: number; much: number; seed: number };
+/** What lies on one thing, in px of its own: lifted or pressed, it is the same thing with the same on it. `room` is the most that can lie in each place right now. With `wraps` the height is how thick it lies round a corner, straight out from it. */
+export type Pile = { ledge: import('../../../coastal/effects/weather').Ledge; wide: number; corner: number; high: Float32Array; room: Float32Array; asked: number; seen: number; off: number; wraps: boolean };
 
-/** What can be set on any effect. All 0 to 100, but for the speed. */
+/** What can be set on any effect. The amounts are 0 to 100, but for the speed. */
 export type Settings = {
   /** How much of it falls. */
   falls: number;
@@ -22,6 +22,8 @@ export type Settings = {
   stirs: number;
   /** How much of what lies it brushes off. */
   brushes: number;
+  /** Whether it gathers round corners too, as far down as it holds: all the way on the side the wind blows it to, and less where the wind comes from. */
+  wraps?: boolean;
 };
 
 /** How it lies. */

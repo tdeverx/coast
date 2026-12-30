@@ -17,6 +17,8 @@ export class Piles {
   free = new WeakMap<Ledge, number>();
   /** How much of it stays lying, 0 to 1, and how much of it comes down right now. */
   builds = 0; falls = 0;
+  /** See `Settings`. */
+  wraps = false;
   constructor(private lies: Lies, private air: Air, private chance: Chance, private gives: (off: Off) => void, private smokes: (dust: Dust) => void) {}
 
   /** How high the highest of it can lie on this. Where little is free it is still up to the setting, only less so. */
@@ -26,7 +28,10 @@ export class Piles {
   }
   /** Where the thing itself ends, this far along, in px under its top. */
   #base({ ledge, corner }: Pile, u: number) { return outline({ box: { x: 0, y: 0, ...ledge.own! }, corner }, u); }
-  #top(pile: Pile, i: number) { const { box, by } = pile.ledge; return box.y + (this.#base(pile, i * STEP) - pile.high[i]!) * by; }
+  #top(pile: Pile, i: number) {
+    const { ledge: { box, by }, corner, wide, wraps } = pile, thick = pile.high[i]!, u = Math.min(i * STEP, wide), off = wraps ? Math.max(0, corner - Math.min(u, wide - u)) : 0;
+    return box.y + (off ? corner - Math.sqrt((corner + thick) ** 2 - off * off) : this.#base(pile, u) - thick) * by;
+  }
 
   /** Everything that can have something on it has a pile, as long as it is there. */
   look(ledges: Iterable<Ledge>) {
@@ -37,12 +42,13 @@ export class Piles {
       if (wide < 16) continue;
       const count = Math.ceil(wide / STEP) + 1;
       let pile = this.all.get(ledge);
-      if (!pile) this.all.set(ledge, (pile = { ledge, wide, corner: 0, high: new Float32Array(count), room: new Float32Array(count), asked: -1, seen: this.air.now, off: 0 }));
+      if (!pile) this.all.set(ledge, (pile = { ledge, wide, corner: 0, high: new Float32Array(count), room: new Float32Array(count), asked: -1, seen: this.air.now, off: 0, wraps: false }));
       pile.corner = Math.min(ledge.corner / (ledge.by || 1), wide / 2, (ledge.own?.height ?? 0) / 2);
       if (pile.high.length !== count) { const old = pile.high; pile.high = Float32Array.from({ length: count }, (_, i) => old[Math.round((i / (count - 1)) * (old.length - 1))] ?? 0); pile.room = new Float32Array(count); pile.asked = -1; }
       // Glass that changes its own size shakes some off. Lifted, pressed or scrolled it keeps all of it.
       const grown = Math.abs(wide - pile.wide);
       pile.wide = wide;
+      if (pile.wraps !== this.wraps) { pile.wraps = this.wraps; pile.asked = -1; }
       if (grown > 0.5) for (let i = 0; i < count; i++) this.#takes(pile, i, pile.high[i]! * clamp(grown / 48, 0.03, 0.6), between(-14, 14, this.chance), -10);
       if (pile.asked < 0 || this.air.now - pile.asked > HOLDS) { pile.asked = this.air.now; this.#ask(pile); }
     }
@@ -58,7 +64,11 @@ export class Piles {
       const long = noise(u / 58 + seed * 7 + t * 0.012, t * 0.016 + seed), short = noise(u / 19 - seed * 3 - t * 0.02, t * 0.03);
       const still = 0.14 + 0.64 * clamp((long - 0.15) / 0.7) ** 1.2 + 0.22 * short, blown = 0.14 + 0.78 * along ** 1.6 + 0.16 * (noise(u / 90 + seed * 7 - t * 0.05, seed) - 0.3);
       const here = most * clamp(still + (blown - still) * blows), starts = corner * (0.13 - 0.08 * lee), end = clamp((Math.min(u, wide - u) - starts) / ((5 + 0.45 * corner + 0.5 * here) * (1 - 0.55 * Math.max(0, lee))));
-      room[i] = here * (end * (2 - end)) ** 0.85;
+      if (!pile.wraps) { room[i] = here * (end * (2 - end)) ** 0.85; continue; }
+      const near = Math.min(u, wide - u), turned = near < corner ? Math.asin((corner - near) / corner) : 0, to = clamp((u < wide / 2 ? -1 : 1) * lean * 1.6, -1, 1);
+      // On a corner it holds a good way down, and past the side where the wind leaves it. There it is no thicker than is seen of it.
+      const holds = clamp((1.5 + 0.45 * to - turned) / 0.95);
+      room[i] = Math.min(here * holds * holds * (3 - 2 * holds) * (1 + 0.4 * to * Math.sin(turned)), 9 + 3 * near);
     }
   }
 
@@ -79,14 +89,15 @@ export class Piles {
     return false;
   }
   /** As much as is in it is added there, spread over a few px. */
-  #lie({ high, room }: Pile, at: number, holds: number) {
+  #lie({ high, room, corner, wraps, wide: across }: Pile, at: number, holds: number) {
     const wide = (this.lies.spreads / STEP) ** 2, far = Math.ceil(2 * Math.sqrt(wide)), last = high.length - 1;
     let all = 0;
     for (let i = -far; i <= far; i++) all += Math.exp(-(i * i) / wide);
     for (let i = Math.max(-far, -at); i <= Math.min(far, last - at); i++) {
-      const to = at + i;
+      // Round a corner it catches what drifts past its side as well.
+      const to = at + i, off = wraps && corner ? clamp((corner - Math.min(to * STEP, Math.max(0, across - to * STEP))) / corner) : 0;
       // The higher it lies the less of it holds, and never the same everywhere.
-      high[to]! += 1.5 * (this.builds / 0.6) ** 0.5 * (holds / STEP) * (Math.exp(-(i * i) / wide) / all) * clamp(1.25 * (1 - high[to]! / Math.max(0.01, room[to]!)));
+      high[to]! += 1.5 * (1 + off * off) * (this.builds / 0.6) ** 0.5 * (holds / STEP) * (Math.exp(-(i * i) / wide) / all) * clamp(1.25 * (1 - high[to]! / Math.max(0.01, room[to]!)));
     }
   }
 
@@ -112,6 +123,24 @@ export class Piles {
   }
 
   step(dt: number, width: number, height: number) { for (const pile of this.all.values()) this.#rest(pile, dt, width, height); }
+  /** Dust comes up in puffs, a patch at a time as a gust passes over it, and most of all where the pile ends and the wind goes on. */
+  #smoke(pile: Pile, dt: number) {
+    const { high, ledge: { box, by }, wide } = pile, { air, chance } = this, last = high.length - 1;
+    for (let tries = dt * 20 * Math.max(0.4, wide / 200); tries > 0 && chance() < tries; tries--) {
+      const edge = chance() < 0.4, some = chance() * last, wind = air.at(box.x + some * STEP * by, box.y).x, lifts = air.lifts(wind);
+      const at = edge ? (wind > 0 ? last - 1 - chance() * 9 : 1 + chance() * 9) : some, lies = high[Math.round(clamp(at, 0, last))]!;
+      if (chance() > lifts * clamp((lies - 0.6) / 3)) continue;
+      const up = between(2, 8 + 34 * lifts, chance), goes = between(0.45, 0.85, chance), many = 6 + Math.floor(chance() * (5 + 7 * lifts));
+      for (let k = 0; k < many; k++) {
+        // One or two wisps, and the grains that glitter in them.
+        const wisp = k < 1 + 1.6 * lifts * chance(), i = Math.round(clamp(at + between(-6, 6, chance), 0, last));
+        this.smokes({
+          x: box.x + i * STEP * by, y: this.#top(pile, i) - between(-0.5, wisp ? 2 : 4, chance), vx: wind * goes * (wisp ? 1 : between(0.6, 1.4, chance)), vy: -up * between(0.5, 1.2, chance),
+          r: wisp ? between(3, 5 + 4 * lifts, chance) : between(0.35, 0.8, chance), age: 0, lasts: between(0.8, 2.3, chance) * (1 - 0.25 * lifts), much: between(0.5, 1, chance), seed: chance(),
+        });
+      }
+    }
+  }
   /** What becomes of it: it melts, the wind takes it along, and it slides where it is too steep. */
   #rest(pile: Pile, dt: number, width: number, height: number) {
     const { high, room, ledge, wide } = pile, { box } = ledge, { air, chance, lies: { steep: angle, melts, rounds, dust } } = this, last = high.length - 1;
@@ -144,12 +173,11 @@ export class Piles {
       const goes = Math.min(lies * 0.5, dt * force * 12 * gives * clamp(0.35 + (lies - before) * 0.5, 0.04, 1.6) * clamp((lies - 2.5) / 5) * (0.8 + 0.4 * noise(i * 0.06 - way * air.now * 1.4, ledge.seed))), flies = goes * (0.02 + 0.03 * force);
       high[i]! -= goes;
       if (to >= 0 && to <= last) high[to]! += goes - flies;
-      // What flies is dust: low along the pile, and thickest where it leaves it.
-      if (chance() < dt * force * ((way > 0 ? i > last - 8 : i < 8) ? 12 : 2.4) * clamp(lies / 3)) this.smokes({
-        x: box.x + (i * STEP + between(-2, 2, chance)) * ledge.by, y: this.#top(pile, i) - between(0, 2.5, chance), vx: wind * between(0.4, 0.9, chance), vy: -between(2, 14 + 26 * force, chance),
-        r: chance() < 0.65 ? between(0.45, 0.95, chance) : between(5, 11, chance), age: 0, lasts: between(0.5, 1.7, chance), much: between(0.4, 1, chance),
-      });
     }
+    if (dust) this.#smoke(pile, dt * dust);
+    // The air turns round behind a corner, and leaves there what it carried past.
+    const { lean } = air, caught = pile.wraps ? dt * 0.35 * Math.abs(lean) * Math.min(1, this.falls * 2) : 0;
+    if (caught) for (let k = 0, count = Math.min(last / 2, Math.max(4, (pile.corner * 1.3) / STEP)); k < count; k++) { const i = lean > 0 ? last - k : k; high[i]! += Math.max(0, room[i]! - high[i]!) * caught; }
 
     // Too steep, and it slides down that way. It goes by how thick it lies, so it follows a corner round, and holds on to itself at its very end.
     for (let round = 0; round < 2; round++) for (let i = 0; i < last; i++) {

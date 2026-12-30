@@ -38,11 +38,11 @@ vec4 piece() {
 }`,
   lies: `vec4 lies() {
   float x = clamp(p.x, 0., box.z), h = high(x), base = down(x); if (h < .12) discard;
-  float slope = (high(x + 3.) - high(x - 3.)) / 6. - (down(x + 1.) - down(x - 1.)) * .5, top = base - h - (soft(vec2(p.x * .9, seed)) - .5) * .9 * min(1., h / 3.);
+  float rise = (high(x + 3.) - high(x - 3.)) / 6., slope = rise - clamp((down(x + 1.) - down(x - 1.)) * .5, -3., 3.), steep = mix(slope, rise, wraps), top = base - h - (soft(vec2(p.x * .9, seed)) - .5) * .9 * min(1., h / 3.);
   // It hangs over in lobes, further on the side the wind blows it to.
   float lip = min(min(9., box.w * .1), h * .5) * (.2 + 1.15 * soft(vec2(p.x / 11., seed * 3.))) * (1. + .8 * lean * (x / box.z * 2. - 1.));
-  float out_ = max(0., abs(p.x - box.z * .5) - box.z * .5); lip -= out_ * 2.; top += out_ * out_ * .8;
-  float under = base + lip, there = smoothstep(-.6, .6, (p.y - top) / sqrt(1. + slope * slope)) * smoothstep(.6, -.6, p.y - under) * smoothstep(.1, 1.2, h);
+  float out_ = max(0., abs(p.x - box.z * .5) - box.z * .5); lip -= out_ * 2.; lip *= 1. - wraps * .75 * min(1., base / max(1., corner_ * .5)); top += out_ * out_ * .8;
+  float under = base + lip, there = smoothstep(-.6, .6, (p.y - top) / sqrt(1. + steep * steep)) * smoothstep(.6, -.6, p.y - under) * smoothstep(.1, 1.2, h);
   float deep = clamp((p.y - top) / (h + lip), 0., 1.), body = smoothstep(under - 4.5, under, p.y);
   vec3 n = normalize(vec3(-slope * (1. - deep), -(1. - deep) * 1.1 + body * .7, .55 + deep * .5)), l = normalize(vec3(-.45, -.8, .42));
   vec3 c = mix(vec3(.5, .61, .82), vec3(1., 1., .99), clamp(.18 + .95 * max(0., dot(n, l)) + (soft(p * 1.4 + seed) - .5) * .12, 0., 1.));
