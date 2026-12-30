@@ -11,6 +11,7 @@
   import { linkTo } from '../materials/linked.svelte';
   import { working } from '../materials/working';
   import MaterialScene from '../materials/liquid-glass/MaterialScene.svelte';
+  import { scheme } from '../tokens/root';
   import { layers, reading, type LayerName } from '../tokens/layers';
   import { provideDialogs } from './dialogs.svelte';
   import Menu from './Menu.svelte';
@@ -49,7 +50,7 @@
   $effect(() => (element && held ? holdPage(element) : undefined));
 </script>
 
-<MaterialScene bind:element bind:scene class="coastal-frame" appearance="dark" options={{ presentation: 'direct', hoverStyles: false }}>
+<MaterialScene bind:element bind:scene class="coastal-frame" appearance={scheme.now} options={{ presentation: 'direct', hoverStyles: false }}>
   {#each reading as { layer, z } (layer.name)}
     {@const content = filled[layer.name]}
     <div class="layer" class:flows={'flows' in layer} class:clear={'clear' in layer} data-layer={layer.name} data-lg-still={'still' in layer ? '' : undefined} style:z-index={z} data-hidden={z < under ? '' : undefined} inert={z < cover}>

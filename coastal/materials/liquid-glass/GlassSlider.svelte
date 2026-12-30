@@ -12,13 +12,13 @@
   import { resized } from '../resized';
 
   type Props = Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'onchange' | 'defaultValue' | 'role'> &
-    Pick<Made, 'material'|'optics'|'appearance'|'specular'> & Pick<Lifted, 'plain'|'lens'> & {
+    Pick<Made, 'material'|'optics'|'appearance'|'specular'|'adaptive'> & Pick<Lifted, 'plain'|'lens'> & {
       value?: number; defaultValue?: number; onValueChange?: (value: number) => void; onValueCommit?: (value: number) => void;
       min?: number; max?: number; step?: number; weight?: number; ticks?: boolean; disabled?: boolean; name?: string;
       getValueText?: (value: number) => string; tint?: string | null;
     };
   let { value: controlled, defaultValue, onValueChange, onValueCommit, min = 0, max = 100, step = 1,
-    weight, ticks = false, disabled = false, name, getValueText, material = 'clear', optics, plain, lens, tint, appearance, specular,
+    weight, ticks = false, disabled = false, name, getValueText, material = 'clear', optics, plain, lens, tint, appearance, specular, adaptive,
     'aria-label': label = 'Value', 'aria-labelledby': labelledBy, 'aria-describedby': describedBy, style, onpointerdown, onpointermove, onpointerup, onpointercancel, onlostpointercapture, ...attributes }: Props = $props();
   function initial() { return controlled ?? defaultValue ?? min; }
   let local = $state(initial());
@@ -53,7 +53,7 @@
   let grab: { x: number; fraction: number; width: number; lastX: number; time: number; velocity: number; speed: number | null } | undefined;
 
   const renderer: ReturnType<typeof controlSurface> = controlSurface(() => stage.fixed ? fixedNode : thumb, () => ({
-    body: false, plain, material, optics, appearance, specular, radius: 'capsule', lensHeight: Math.ceil(stage.size.height * 1.7),
+    body: false, plain, material, optics, appearance, specular, adaptive, radius: 'capsule', lensHeight: Math.ceil(stage.size.height * 1.7),
     ...thumbRoom(stage.size, stage.fixed ? 14 : 0), }), (now, dt, handle) => {
       if (!root || !thumb || !rail || !handle) return false;
       const size = stage.size;

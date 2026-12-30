@@ -18,6 +18,6 @@ export function titleOf(path: string[]): string {
   if (tab === 'security') return ({ passkeys: 'Passkeys', devices: 'Devices', apps: 'Apps' } as Record<string, string>)[id] ?? 'Security';
   if (id === 'taste') return ({ genres: 'Genres', themes: 'Themes', studios: 'Studios', people: 'People' } as Record<string, string>)[path[2] ?? ''] ?? 'Your taste';
   if (deeper[id]) return deeper[id];
-  if (id === 'theme') return path[2] === 'materials' ? 'Materials' : 'Theme';
+  if (id === 'theme') return 'Theme';
   return logins.find((one) => one.id === id)?.name ?? kinds.find((one) => one.id === id)?.label ?? 'Settings';
 }

@@ -68,7 +68,7 @@
 {:else if path[0] === 'about' && in1 === 'credits'}<Credits />
 {:else if path[0] === 'about'}<About who={user.id} onopen={into} />
 {:else if path[0] === 'services'}<Services {settings} path={path.slice(1)} onopen={into} />
-{:else if tab && in1 === 'theme'}<Theme {themes} art={seen()} path={path.slice(2)} onopen={into} />
+{:else if tab && in1 === 'theme'}<Theme {themes} art={seen()} />
 {:else if path[0] === 'library' && in1 === 'taste' && (!managed || suggest)}{#if path[2]}<Grid of={path[2]} />{:else}<List onopen={into} />{/if}
 {:else if tab && in1 && deeper[in1]}<Stack>{#each tab.groups.filter(({ id }) => deeperOf(id) === in1) as { id } (id)}<Lines of={id} {settings} />{/each}</Stack>
 {:else if in1 && kinds.some(({ id }) => id === in1)}<Where kind={in1 as Kind} />
@@ -77,7 +77,7 @@
     {#each tab.groups.filter(({ id }) => !deeperOf(id)) as { id } (id)}
       {#if id === 'emails'}{#if !managed}<Mails {settings} onconfirm={() => onopen(['security'])} />{/if}{:else if id === 'closed'}<Closed who={user.id} />{:else if id === 'hear'}<Segmented label={one('hear').label} options={(one('hear') as Extract<Setting, { kind: 'choice' }>).options} bind:value={() => settings.value(one('hear')) as string, (to) => settings.set(one('hear'), to)} />{:else}
       <Lines of={id} {settings} always={id === 'cards' || id === 'theme' || id === 'saved' || (id === 'taste' && suggest)}>
-        {#if id === 'theme'}<Cell icon="layers" label="Theme" value={themes.now?.name ?? 'Your own'} opens onclick={() => into('theme')} />
+        {#if id === 'theme'}<Cell icon="layers" label="Theme" value={themes.now.name} opens onclick={() => into('theme')} />
         {:else if id === 'titles'}<Cell icon="image" label={deeper.grey} value={!on('missing') ? 'Off' : settings.account.settings.monochromeExcept?.length ? 'In places' : 'On'} opens onclick={() => into('grey')} />
         {:else if id === 'saved'}<Cell icon="trash" label="Clear saved pictures" onclick={letGoOfPictures} />
         {:else if id === 'links'}<Links disabled={!on('sharing')} />

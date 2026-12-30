@@ -1,13 +1,13 @@
 <!-- What Coast opens with when it can't be reached. The service worker keeps it, see src/lib/offline/kept-page.ts. It goes on by itself. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Button, Frame, Hero, Page, lasts, theme } from 'coastal';
+  import { Button, Frame, Hero, Page, lasts } from 'coastal';
   import { landing } from '#lib/interface.js';
   import { noteWords } from './notes/local';
   import Viewport from './Viewport.svelte';
-  import { onDevice } from './settings/themes.svelte';
+  import { onDevice, wearThemes } from './settings/themes.svelte';
 
-  Object.assign(theme, onDevice().theme);
+  wearThemes(onDevice());
   let busy = $state(false);
   async function look() {
     if (busy) return;

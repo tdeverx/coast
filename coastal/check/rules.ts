@@ -85,6 +85,8 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (/^blur\(var\(--soft\)\) var\(--grey,\s*\)$/.test(value) && prop === 'filter' && file.endsWith('materials/Blurred.svelte')) return;
     // A picture that comes into focus is that same blur of the browser's, as strong as it is far.
     if (prop === 'filter' && file.endsWith('materials/Clearing.svelte')) return;
+    // A mask has no colour: white stays and black goes, whichever of the two the ink is.
+    if (prop === 'fill' && (value === 'white' || value === 'black') && file.endsWith('elements/Badge.svelte')) return;
     // How large subtitles are, their font and what they stand on is up to who reads them.
     if (file.endsWith('elements/Words.svelte') && /^(font-family|font-size|text-shadow)$/.test(prop)) return;
     // In a row the one that opens lies over its neighbours. That stays inside the row, and is worked out in this one place.

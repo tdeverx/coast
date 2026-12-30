@@ -22,7 +22,7 @@
     if (built('services', settings.account.managed)) void accounts.read().then(() => { if (accounts.ready) last = { who, on: accounts.all.filter(({ login }) => isOn(login)).length }; });
     return accounts.stop;
   });
-  const said = $derived(says({ now: (id) => settings.of(all.filter((one) => one.id === id)).length ? settings.now(id) : undefined, theme: themes.now?.name, twice: safe.view?.twice, connected: last?.who === who ? last.on : undefined }));
+  const said = $derived(says({ now: (id) => settings.of(all.filter((one) => one.id === id)).length ? settings.now(id) : undefined, theme: themes.now.name, twice: safe.view?.twice, connected: last?.who === who ? last.on : undefined }));
   /** Only those with something in them for whoever is in use. */
   const there = (id: string) => { const tab = yours.find((one) => one.id === id)!; return built(id, settings.account.managed) ?? tab.groups.some((group) => settings.of(group.settings).length) ? [tab] : []; };
   const shown = $derived(parts.map(({ name, tabs }) => ({ name, tabs: tabs.flatMap(there) })).filter(({ tabs }) => tabs.length));

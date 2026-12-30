@@ -2990,7 +2990,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     configure(next) {
       if (next.material !== undefined) material = next.material;
       if ("tintAmount" in next) tintAmount = next.tintAmount;
+      const before = appearance();
       if (next.appearance !== undefined) appearanceOption = next.appearance;
+      const turned = appearance() !== before;
       if (next.telemetry !== undefined) telemetry.setEnabled(next.telemetry);
       if (next.adaptive !== undefined) adaptiveOption = next.adaptive;
       if ("adaptiveTint" in next) adaptiveTint = next.adaptiveTint ?? true;
@@ -3002,6 +3004,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       for (const record of surfaces.values()) {
         record.material = null;
         record.element.setAttribute("data-lg-appearance", lookOf(record));
+        // What it read was the page as it was. Until it reads the new one, labels are the new look's.
+        if (turned && record.options.appearance === null) record.adapt = initialAdapt(appearance());
       }
       groupsDirty = true;
       if (next.backdrop !== backdropOption && "backdrop" in next) {

@@ -3,6 +3,7 @@
   Everything you can do stands in the pill of a `Chat`, which gets the same `hands`. Over a film that leaves after a while.
   Near its end `next` can take the screen, as a `Hero`: what plays goes on in the small player.
   A song has nothing to hide, so there it stays, with the cover, or the `record` it is on, over a blur and a dark that come up out of the edge, as the side has.
+  Everything on the screen is dark for as long as it is `open`, on a light page too.
 -->
 <script lang="ts">
   import { unbroken } from '../materials/unbroken';
@@ -21,6 +22,7 @@
   import type { Line } from '../elements/verse';
   import Swap from '../materials/Swap.svelte';
   import Blurred from '../materials/Blurred.svelte';
+  import { scheme } from '../tokens/root';
   import { screen as screenOf } from '../tokens/screen';
   import { lasts } from '../tokens/hands';
   import Edge from './Edge.svelte';
@@ -89,6 +91,8 @@
   } = $props();
   const { fade, focus, follow, share, slide, swipe } = useMotion(), flight = useFlight(), menu = useAnyMenu();
   const song = $derived(playing.kind === 'song');
+  // What has the whole screen is dark round it, by day too.
+  $effect.pre(() => { if (open) return scheme.film(); });
 
   /** The words that stand beside a record. They stay while they leave. */
   let sung = $state.raw<{ id: string; title: string; lines: Line[] }>();

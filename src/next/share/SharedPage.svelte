@@ -7,7 +7,7 @@
   import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
   import Viewport from '../Viewport.svelte';
-  import { Avatar, Button, Caption, Edge, Frame, Hero, Page, Pill, Reel, Side, Stage, lasts, screen, softer, theme, watchDevice, type Featured, type NoteContent } from 'coastal';
+  import { Avatar, Button, Caption, Edge, Frame, Hero, Page, Pill, Reel, Side, Stage, lasts, screen, softer, watchDevice, type Featured, type NoteContent } from 'coastal';
   import type { Beside } from 'coastal/studio';
   import type { VideoCrop } from '#lib/playback/crop.js';
   import type { MediaInsights } from '#lib/media/details.js';
@@ -24,7 +24,7 @@
   import Whole from '../player/Whole.svelte';
   import Book from '../reading/Book.svelte';
   import { Reading } from '../reading/reading.svelte';
-  import { onDevice } from '../settings/themes.svelte';
+  import { onDevice, wearThemes } from '../settings/themes.svelte';
   import type { Source } from '../title/source';
   import type { Act } from '../page/sheet';
   import Sheet from '../page/Sheet.svelte';
@@ -37,7 +37,7 @@
   import { callOf, coverOf, detailOf, named, shownOf, skyOf, untilOf } from './shown';
 
   softer.of = softerOf;
-  Object.assign(theme, onDevice().theme);
+  wearThemes(onDevice());
   $effect(() => watchDevice());
 
   // What opens it stands in the address only until it was read. Loaded again before it was opened, it must not fall back to another link this browser once had.

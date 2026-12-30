@@ -4,13 +4,17 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { provideTheme, type Theme } from './theme';
-  let { theme, children }: {
-    /** What the three materials are made of in here. */
-    theme: Theme;
+  import { scheme } from '../tokens/root';
+  import { asAtNight, provideTheme, useTheme, type Theme } from './theme';
+  let { theme, pictured = false, children }: {
+    /** What the three materials are made of in here. Left out, the same as round it. */
+    theme?: Theme;
+    /** It stands on a picture with no `Shade` under it. By day what is plain is then as it is at night, or its dark words would be lost on a dark picture. */
+    pictured?: boolean;
     children: Snippet;
   } = $props();
-  provideTheme(() => theme);
+  const round = useTheme(), night = $derived(pictured && scheme.now === 'light');
+  provideTheme(() => { const own = theme ?? round(); return night ? asAtNight(own) : own; });
 </script>
 
 {@render children()}

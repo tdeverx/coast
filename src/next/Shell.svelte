@@ -4,7 +4,7 @@
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Pages, Weather, blurs, device, grey, onGlassStop, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
+  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Pages, Weather, blurs, device, grey, onGlassStop, screen, softer, watchDevice, type NoteContent } from 'coastal';
   import { greyAreaAt, isGreyIn, type GreyArea } from '#lib/media/grey-areas.js';
   import Picking from './card/Picking.svelte';
   import Viewport from './Viewport.svelte';
@@ -34,7 +34,7 @@
   import { leftToAsk } from './requests/words';
   import { Hub, provideHub } from './hub/hub.svelte';
   import { Yours } from './settings/yours.svelte';
-  import { onDevice } from './settings/themes.svelte';
+  import { onDevice, wearThemes } from './settings/themes.svelte';
   import { safe } from './settings/yours/safety.svelte';
   import { built } from './settings/yours/tabs';
   import { addressOf, isCanvas, sees } from './settings/backstage/parts';
@@ -123,9 +123,7 @@
   // The hub knows what is going on, for the side, the strip and the pill alike.
   const admin = $derived(user?.role === 'admin'), locked = $derived(user?.adminLocked === true), restricted = $derived(user?.access?.libraryOnly === true);
   // What everything is made of is known before the first piece is drawn, so nothing is glass for a moment that someone made plain.
-  const themes = onDevice();
-  Object.assign(theme, themes.theme);
-  $effect(() => { Object.assign(theme, themes.theme); });
+  const themes = wearThemes(onDevice());
   const yours = new Yours(() => data.settingsPolicy, () => restricted, (patch) => hub.saved(patch), () => admin);
   $effect(() => yours.take(user?.settings));
   const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, friends: data.capabilities.social && !restricted || !!data.homeParts?.friends, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen, reports: !!user && !restricted, looks: admin && !restricted && levelOf(user, user?.areas ?? openAreas, 'requests') !== 'hidden', admin, locked }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);

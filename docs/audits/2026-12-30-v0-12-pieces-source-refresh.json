@@ -26,7 +26,8 @@
     "New Coast fits a phone: clear of its camera and foot bar, the top of a page fits one on its side, long words wrap, and a finger that opened a menu presses nothing in it.",
     "One roadmap: the order and versions up to 1.0 as they stand, in the README and the documentation.",
     "Glass is drawn once a page has settled, and blurred pictures for it are made without waiting for the graphics card.",
-    "An installed Coast on an iPhone keeps Classic's header out from under the clock."
+    "An installed Coast on an iPhone keeps Classic's header out from under the clock.",
+    "Coast has two themes, Plain and Glass, each dark and light, and starts with Plain."
   ],
   "files": {
     "README.md": {
@@ -267,7 +268,7 @@
     },
     "src/next/Shell.svelte": {
       "previous": "862fb1a53512dfe5ad2afb128133994b8fdd0fd44a6eef82ff0b4ddf8f25075d",
-      "current": "d8da93f795908f184236cf90d092f7d4f52696a8fc6e2209d56fb7ee11d9aa27"
+      "current": "fec7cec3a44ded3aa566a925a953bd18211c2211093c984b11eda4775fd4d021"
     },
     "src/next/automations/Kind.svelte": {
       "previous": "84754d2cca4f59e6ab1f97b126f259353bbc111fd480a2dfc64d3dfb0d4db468",
