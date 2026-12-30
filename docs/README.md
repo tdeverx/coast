@@ -26,6 +26,7 @@
 - [Invitations and experiments](invitations.md): signup links, provisioning, disposable playback and four first passes.
 - [Public API](public-api.md): scoped tokens, reads, writes, signed webhooks, pagination and errors.
 - [Emails people choose](emails.md): what Coast tells by email, when, the newsletter, and what it never sends.
+- [Coast as an app on a device](app.md): installing it, and what is there without a connection.
 - [News of the server in another app](server-webhooks.md): the administrators' webhooks for Discord, ntfy, Gotify, Home Assistant and others.
 
 ## Operations and development
