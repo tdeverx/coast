@@ -3,12 +3,21 @@
   "baseline": "578afd82ca2e2a1d89750b730f78a7267c40734a",
   "blanketAcceptance": false,
   "review": [
-    "The kit's part of 0.12: waits come from the kit's tokens and kit:check refuses loose ones in the app, one look for what didn't load or isn't here, one icon per action, and the first button on a phone keeps room for its word. No change to access, data or what is sent."
+    "The kit's part of 0.12: waits come from the kit's tokens and kit:check refuses loose ones in the app, one look for what didn't load or isn't here, one icon per action, and the first button on a phone keeps room for its word. No change to access, data or what is sent.",
+    "Speed: movements stop once nobody can see the rest, cards off the screen don't dim along, bars of choices rest while the page scrolls, recommendation rows work out each match once, and short searches look at less. The answers stay the same."
   ],
   "files": {
     "package.json": {
       "previous": "eca8a4e4bd12ab430ad668d130a9c31319d34f550d5236f09c9c8ec261dfb88b",
       "current": "ee4e44aec30ce4ff071f34bc6b2440f5ce2227a4d4f7060f5d179c45c1a3897b"
+    },
+    "src/lib/recommendations/query.server.ts": {
+      "previous": "5edaf950b7872190e078042b57e777774fd1fe9a54dd4715ab71acd61db52439",
+      "current": "bc71b92e39190c29eb44b00c4896199a72039acdbdbd138dafd375baba62961f"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "0ecc26b60db456e7342ab9b3f01d3a9068920493b548b2bfb616ef47b9a28f53",
+      "current": "d2d9841c2f763530eb04dae7d1dfe3f549b8566df4fa3fee3f1c07a9d6358cad"
     },
     "src/next/card/menu/CatalogueMenu.svelte": {
       "previous": "d35cda0be7f052829664be298fc365f3de556594e5a29939fb8f1bbf52a654e4",
