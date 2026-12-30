@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { RequestDestination } from '../src/lib/media/requests';
 import type { RequestAbout, RequestEntry } from '../src/lib/media/request-pages';
-import { answersOf, bumpOf, clearOf, everyone, furthestOf, groupsOf, lineOf, moviesOf, openSeasons, placeOf, roomSaid, said, seasonLine, stageOf, stateOf, stepsOf, untilOf, watchedSaid, when } from '../src/next/requests/words';
+import { answersOf, bumpOf, clearOf, everyone, furthestOf, groupsOf, leftToAsk, lineOf, moviesOf, openSeasons, placeOf, roomSaid, said, seasonLine, stageOf, stateOf, stepsOf, untilOf, watchedSaid, when } from '../src/next/requests/words';
 import { writeAs } from 'coastal/plain';
 
 writeAs('en-GB');
@@ -129,4 +129,13 @@ test('whoever answers sees the room it takes and how earlier ones turned out', (
   expect(roomSaid({ 1: 20e9 }, 1.2e12, [1, 2])).toBe('1.2 TB free');
   expect(roomSaid(undefined, undefined, [1])).toBeUndefined();
   expect([{ watched: 12, of: 14, before: true }, { watched: 3, of: 3, before: true }, { watched: 0, of: 0, before: true }, { watched: 0, of: 0, before: false }].map(watchedSaid)).toEqual(['Watched 12 of the last 14', 'Watched all of the last 3', undefined, 'First request']);
+});
+
+test('a title that is here is only asked for again while something is left', () => {
+  const full = home([season(1, { available: true })], { available: true, requestable: false });
+  expect(leftToAsk(about({ item: { id: 'm', kind: 'movie' } }), [home([], { available: true, requestable: false })])).toBe(false);
+  expect(leftToAsk(about({ item: { id: 'm', kind: 'movie' } }), [home([])])).toBe(true);
+  expect(leftToAsk(about({ seasons: [], follows: 'auto' }), [full])).toBe(true);
+  expect(leftToAsk(about({}), [home([season(1, { available: true }), season(2)])])).toBe(true);
+  expect(leftToAsk(about({}), [])).toBe(false);
 });

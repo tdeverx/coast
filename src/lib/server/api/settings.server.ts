@@ -10,7 +10,7 @@ import { uuid,text, type ApiContext } from './context.server';
 const installationPatch = v.omit(v.partial(configSchema), [
   'features', 'experimentalMusic', 'experimentalGaming', 'experimentalBooks', 'experimentalComics',
   'experimentalParties', 'experimentalPlanning', 'experimentalRichToasts', 'experimentalCardTasteScores',
-  'allowPlaybackSharing', 'enableRequests',
+  'allowPlaybackSharing', 'enableRequests', 'homeProfiles',
   // The owner's alone, through People.
   'adminAreas', 'adminFeatures', 'adminsMakeAdmins', 'automationsPaused',
 ]);

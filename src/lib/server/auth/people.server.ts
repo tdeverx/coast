@@ -5,9 +5,9 @@
 import * as v from 'valibot';
 import { adminAreas, adminLevels, levelOf, mayChange, mayMakeAdmin, type AdminArea, type AdminAreas } from '#lib/auth/admin-areas.js';
 import { emptyInviteDefaults, inviteDefaultsSchema, inviteDraftSchema, uuid, type CoastAccess, type InviteDefaults } from '#lib/auth/invites.js';
-import { coastOnly, differences, featureRights, laid, rightOf, sameValue, type GroupFeature, type RightValue, type Sheet } from '#lib/auth/rights.js';
+import { coastOnly, differences, featureRights, laid, serverRights, rightOf, sameValue, type GroupFeature, type RightValue, type ServerFeature, type Sheet } from '#lib/auth/rights.js';
 import { changeConfig } from '#lib/application/configuration.server.js';
-import type { FeaturePermissions } from '#lib/features.js';
+import { everyoneGets, everyoneSettings, type FeaturePermissions } from '#lib/features.js';
 import { classifyFailure, logDiagnostic } from '../diagnostics';
 import { getConfig, invalidateFeatureSubject } from '../config';
 import { getSql } from '../db';
@@ -140,7 +140,7 @@ export async function people(actor: SessionUser | null) {
   }
   return {
     you: { id: admin.id, owner: !!admin.owner || everyone.some(({ id, owner }) => owner && id === admin.id) },
-    areas: config.adminAreas, adminFeatures: config.adminFeatures, makes: config.adminsMakeAdmins,
+    areas: config.adminAreas, adminFeatures: config.adminFeatures, makes: config.adminsMakeAdmins, gets: everyoneGets(config),
     may: { change: levelOf(admin, config.adminAreas, 'people') === 'change', makeAdmins: mayMakeAdmin(admin, config.adminAreas, config.adminsMakeAdmins) },
     everyone: everyone.map((one) => ({ ...one, mayChange: one.id !== admin.id && mayChange(admin, config.adminAreas, one) })),
     groups, asks,
@@ -447,6 +447,20 @@ export async function settleAsk(actor: SessionUser | null, id: string, raw: unkn
       body: !input.grant ? 'Everything else in Coast is theirs to use.' : home.waits ? 'It starts with their own account.' : 'It shows up as soon as Jellyfin has opened it.', data: { destination: '/settings/account?view=profile' } });
   }
   return { ok: true };
+}
+
+const everyonePatch = v.partial(v.strictObject(Object.fromEntries(serverRights.map(({ id }) => [id, v.boolean()])) as Record<ServerFeature, v.BooleanSchema<undefined>>));
+/** What everyone on the server gets, unless their group or they themselves have another answer. */
+export async function saveEveryone(actor: SessionUser | null, raw: unknown) {
+  const admin = await requireArea(actor, 'people', 'change'), features = v.parse(everyonePatch, raw);
+  const next = await changeConfig(admin, async (previous, db) => {
+    // The owner may have closed People, or the account, since the request was let in.
+    const [still] = await db<{ role: 'admin' | 'user'; owner: boolean }[]>`select role, owner from users where id = ${admin.id} and not disabled for update`;
+    if (still?.role !== 'admin' || levelOf(still, previous.adminAreas, 'people') !== 'change') throw new AppError(403, 'Only the owner changes this part of Coast.', 'coast_owner_required');
+    await audit(db, 'server.features', admin.id, null, { features });
+    return everyoneSettings(features);
+  });
+  return { gets: everyoneGets(next) };
 }
 
 const areasPatch = v.strictObject({

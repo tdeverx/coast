@@ -1,10 +1,11 @@
 import { cancelPlan, completePlan, createPlan, planningData } from '#lib/planning/service.server.js';
-import { partyChoices, partyCommand, planParty, plannedParties, plannedParty } from '#lib/planning/parties.server.js';
+import { partyChoices, partyLacks, partyCommand, planParty, plannedParties, plannedParty } from '#lib/planning/parties.server.js';
 import { readJsonBody } from '#lib/server/security/request-body.js';
 
 /** What someone planned, and the parties they plan with friends. Nothing for an address there is none of. */
 export async function handlePlanning(userId: string, path: string[], method: string, url: URL, request: Request): Promise<unknown> {
   const [, first, second] = path;
+  if (first === 'lacks' && path.length === 2 && method === 'GET') return partyLacks(userId, url);
   if (first === 'parties' || first === 'choices') {
     if (first === 'choices') return path.length === 2 && method === 'GET' ? partyChoices(userId, url) : undefined;
     if (method === 'GET') return path.length === 2 ? plannedParties(userId) : path.length === 3 ? plannedParty(userId, second!) : undefined;

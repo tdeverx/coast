@@ -41,6 +41,8 @@ export class Going {
   #gone = $state.raw<Room>();
   /** Opens the page of a party. */
   see?: (id: string) => void;
+  /** You are in a party now. */
+  oncame?: () => void;
   /** A party is over, or no longer yours to join. */
   ongone?: (id: string) => void;
 
@@ -133,6 +135,7 @@ export class Going {
   join = async (id: string) => {
     const came = await intoParty(id);
     void this.read();
+    if (came !== false) this.oncame?.();
     return came;
   };
   /** Out of it. The one that plays here goes through the player, which then knows. */
@@ -165,6 +168,7 @@ export class Going {
     try {
       const { id } = await api<{ id: string }>('synced/open', { friendId });
       await joinSynced(await api<RoomState>(`synced/${id}`, undefined, 'GET'));
+      this.oncame?.();
     } catch (cause) { told.failed('Joining', cause); }
     void this.read();
   };

@@ -20,6 +20,7 @@ import { notifyMany, type NotificationInput } from '../notifications';
 import { AppError } from '../security/errors';
 import type { SessionUser } from '../auth';
 import { automations, paused } from './store.server';
+import { lookAtPace, slowAll, type Speed } from './pace.server';
 import { runTask, watching } from './tasks.server';
 
 type Sql = ReturnType<typeof getSql>;
@@ -284,7 +285,11 @@ const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>
     else await setException(owner, person!, { right: 'bitrate', value, until });
     c.said.push(`${value} Mbps for ${await who(c)}, for ${step.set.days} days`);
   },
-  job: async (c, step) => { const { queued } = await runTask(await ownerOf(c), `${step.set.which}`); c.said.push(queued ? 'Started the task' : 'The task was running already'); },
+  job: async (c, step) => { const { queued } = await runTask(await ownerOf(c), `${step.set.which}`, step.set.speed as Speed); c.said.push(queued ? 'Started the task' : 'The task was running already'); },
+  slow: async (c, step) => {
+    await slowAll(step.set.to as 'slow' | 'a-stop', +step.set.for, c.auto.id, c.db, c.now);
+    c.said.push(`${step.set.to === 'a-stop' ? 'Stopped' : 'Slowed'} all tasks until nobody watches, at most for ${many(+step.set.for, 'hour', 'hours')}`);
+  },
   // It stays for so many days, and then goes back to the question it came from.
   save: async (c, step) => {
     const { request, title } = c.run.about, kept = since(c, step), until = new Date(kept.getTime() + +step.set.days * day), back = askedBefore(c.auto.steps, step);
@@ -337,6 +342,7 @@ async function would(c: Walk, step: Step): Promise<string> {
   if (block === 'save') return `Would have kept ${await what(c)} for ${person}`;
   if (block === 'remove') return `Would have removed ${await what(c)}`;
   if (block === 'share') return divided(c, step, true);
+  if (block === 'slow') return `Would have ${set.to === 'a-stop' ? 'stopped' : 'slowed'} all tasks`;
   if (block === 'stop') return `Would have stopped ${person}’s stream`;
   if (blockOf(block).as === 'Ask') return `Would have asked ${block === 'admin' ? 'an admin' : person}`;
   return `Would have: ${lower(blockOf(block).label)}`;
@@ -630,6 +636,9 @@ let watched = new Set<string>(), left = new Set<string>();
 /** What starts by itself: by the clock, once a day for each person, for requests nobody watched, for memberships that end, and for what failed. */
 async function timed(db: Sql, now: Date) {
   const all = (await automations(db)).filter((one) => one.on && canRun(one.steps));
+  const still = new Set<string>();
+  for (const one of all) if (!await paused(one, db)) still.add(one.id);
+  await lookAtPace((id) => still.has(id), db, now).catch(() => {});
   // Everyone's part follows who watches, and goes away with the automation that gave it.
   await import('./bandwidth.server').then(({ spread }) => spread(db, now)).catch((cause) => { void logDiagnostic('warn', 'job.failed', { stage: 'automation', failure: classifyFailure(cause) }); });
   // Who began to watch since the last round. Read here and not when playback starts, so that starting a film costs nothing more.

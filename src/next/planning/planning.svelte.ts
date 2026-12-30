@@ -13,6 +13,8 @@ import type { Begins } from './opening';
 type Friend = PartyChoices['friends'][number];
 export const faceOf = ({ name, avatar }: Pick<Friend, 'name' | 'avatar'>): Face => ({ name, art: avatar ?? undefined });
 export const and = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names[0]} and ${names.length - 1} others`);
+/** What stands under a friend who can't play all of it. */
+export const lacksOf = (lacks: string[] | undefined, titles: string[]) => { const some = titles.filter((id) => lacks?.includes(id)).length; return !some ? undefined : some === titles.length ? 'Can’t play' : `Can’t play ${some} of ${titles.length}`; };
 /** Whose picture the ticket has. */
 export const coverOf = ({ titles, look }: Pick<PlannedParty, 'titles' | 'look'>) => titles.find(({ id }) => id === look) ?? titles[0];
 export const breakSays = (minutes: number) => (minutes ? `${minutes} min break` : 'No break');
@@ -91,6 +93,12 @@ export class Planning {
       this.friends = all.friends; this.failed = false;
       if (query) this.found = all; else this.shared = all;
     } catch { if (!signal.aborted) this.failed = true; }
+  };
+  /** By friend, which of the titles that were asked about they have no copy of. */
+  lacks = $state.raw<Record<string, string[]>>({});
+  misses = async (titles: string[], signal: AbortSignal) => {
+    if (!titles.length) { this.lacks = {}; return; }
+    try { const lacks = await api<Record<string, string[]>>(`planning/lacks?${new URLSearchParams(titles.map((id) => ['title', id]))}`, undefined, 'GET', { signal }); if (!signal.aborted) this.lacks = lacks; } catch { /* Then nothing is said about it. */ }
   };
   /** Your own list, for while friends are picked. */
   mines = async (signal: AbortSignal) => {

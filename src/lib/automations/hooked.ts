@@ -9,14 +9,16 @@ export const hooked: ReadonlySet<string> = new Set([
   'quota', 'started', 'habit', 'lately', 'standing', 'title', 'hours', 'streams',
   'wait', 'until-watched', 'until-quota', 'until-quiet', 'until',
   'keep', 'admin', 'still',
-  'approve', 'decline', 'note', 'set', 'more-quota', 'less-quota', 'bitrate', 'job', 'round-up', 'save', 'share', 'stop',
+  'approve', 'decline', 'note', 'set', 'more-quota', 'less-quota', 'bitrate', 'job', 'round-up', 'save', 'share', 'stop', 'slow',
 ]);
 const has = (now: unknown, ...some: string[]) => (Array.isArray(now) ? now.some((one) => some.includes(one)) : some.includes(`${now}`));
 /** Only things Coast doesn't notice. */
 const deaf = (now: unknown) => Array.isArray(now) && !!now.length && now.every((one) => has(one, 'emails', 'webhooks'));
+/** Tasks that don't go in pieces, so there is nothing to rest between. */
+const whole = new Set(['artwork-copies', 'worlds', 'emails-and-newsletters', 'webhooks', 'memberships-and-access', 'statistics', 'backup']);
 /** Settings Coast keeps but can't follow yet, by block and option, with what happens instead. */
-const unheard: Record<string, Record<string, (now: unknown) => string | undefined>> = {
-  job: { speed: (now) => (now === 'full' ? undefined : 'Coast can’t slow a task down yet, so it runs at full speed.') },
+const unheard: Record<string, Record<string, (now: unknown, set: Step['set']) => string | undefined>> = {
+  job: { speed: (now, { which }) => (now === 'full' || !whole.has(`${which}`) ? undefined : 'This task goes in one piece, so it always runs at full speed.') },
   access: { what: (now) => (now === 'playing' ? 'Nobody can ask for playing by itself yet, so this doesn’t run.' : undefined) },
   fails: { what: (now) => (deaf(now) ? 'Coast doesn’t notice failed emails or webhooks yet, so this doesn’t run.' : has(now, 'emails', 'webhooks') ? 'Coast doesn’t notice failed emails or webhooks yet.' : undefined) },
 };
@@ -32,7 +34,7 @@ export function cannot(steps: Step[]): string[] {
     if (!hooked.has(step.block)) said.add(blockOf(step.block).as === 'Then' ? `Coast can’t do ${words(step)} yet. It leaves that step out.` : `Coast can’t do ${words(step)} yet, so this doesn’t run.`);
     if (step.block === 'save' && !askedBefore(steps, step)) said.add('Nothing was asked before “Keep it for later”, so nothing is asked again.');
     if (step.block === 'share' && !sharing.includes(step)) said.add('Coast shares the bandwidth only right after “Someone starts or stops watching”, or after a check of the hours, the streams, the title or the standing. It leaves that step out.');
-    for (const [option, why] of Object.entries(unheard[step.block] ?? {})) { const line = why(step.set[option]); if (line) said.add(line); }
+    for (const [option, why] of Object.entries(unheard[step.block] ?? {})) { const line = why(step.set[option], step.set); if (line) said.add(line); }
   }
   return [...said];
 }

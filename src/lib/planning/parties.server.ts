@@ -6,7 +6,7 @@ import { enabledCategories } from '#lib/server/experimental.js';
 import { getDb, getSql } from '#lib/server/db/index.js';
 import { requireFeature } from '#lib/server/features.js';
 import { notify, notifyMany, resolveNotification, type NotificationInput } from '#lib/server/notifications/index.js';
-import { hasPermittedCopy } from '#lib/server/queries/media.js';
+import { hasPermittedCopy, permittedWorkSources } from '#lib/server/queries/media.js';
 import * as s from '#lib/server/db/schema.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { requireFriends } from '#lib/social/service.server.js';
@@ -14,7 +14,7 @@ import { inArray, sql } from 'drizzle-orm';
 import { kinds, lets, most, reminders, type PartyAnswer, type PartyChoices, type PlannedParty } from './parties';
 
 type Tx = ReturnType<typeof getSql>;
-const YEAR = 365 * 86400000, LISTED = 24;
+const YEAR = 365 * 86400000, LISTED = 24, ASKABLE = 100;
 /** A party stays in the sidebar this long after it began, in hours: long enough for a whole night. */
 const SHOWN = 12;
 const uuid = v.pipe(v.string(), v.uuid());
@@ -96,6 +96,20 @@ export async function partyChoices(userId: string, url: URL): Promise<PartyChoic
   ]);
   const cards = await workCardsById(userId, userId, Array.from(rows, ({ id }) => id)), titles = Array.from(rows).flatMap(({ id }) => cardOf(cards, id));
   return { friends: Array.from(friends as Iterable<PartyChoices['friends'][number]>), titles, wants: Object.fromEntries(Array.from(rows, ({ id, wants }) => [id, wants])) };
+}
+/** Which of these titles each friend who can be asked has no copy of. Whoever has all of them is left out. They can be asked all the same, for the chat. */
+export async function partyLacks(userId: string, url: URL): Promise<Record<string, string[]>> {
+  await requireFeature(userId, 'parties');
+  const titles = once(v.parse(v.pipe(v.array(uuid), v.minLength(1), v.maxLength(most.titles)), url.searchParams.getAll('title')));
+  const friends = await getSql()<{ id: string }[]>`select u.id from friendships f join users u on u.id=case when f.user_a=${userId}::uuid then f.user_b else f.user_a end
+    where (f.user_a=${userId}::uuid or f.user_b=${userId}::uuid) and f.state='accepted' and not u.disabled and coast_feature_enabled(u.id,'parties') order by u.id limit ${ASKABLE}`;
+  const all: [string, string[]][] = [];
+  // A few at a time, so that many friends don't take every connection.
+  for (let at = 0; at < friends.length; at += 4) all.push(...await Promise.all(friends.slice(at, at + 4).map(async ({ id }): Promise<[string, string[]]> => {
+    const has = await permittedWorkSources(id, titles, 'copy');
+    return [id, titles.filter((one) => !has.has(one))];
+  })));
+  return Object.fromEntries(all.filter(([, lacks]) => lacks.length));
 }
 /** Music goes by the name its server gave it. Here everything goes by the one Coast knows it by. */
 const cardOf = (cards: Awaited<ReturnType<typeof workCardsById>>, id: string): PlannedParty['titles'] => { const card = cards.get(id); return card ? ['href' in card ? { ...card, id, workId: id } : card] : []; };
