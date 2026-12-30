@@ -10,13 +10,21 @@
   import { useLink } from '../materials/linked.svelte';
   import { Marks } from './marks';
   import { resized } from '../materials/resized';
+  import { air } from './air.svelte';
+  import { blown, effectSettings, fit } from './settings';
   import { settled } from './settled';
   import { Weather, type WeatherKind } from './weather';
   import { weatherCard } from './weather-card';
-  let { kind, strength = 65, shown = true }: {
+  let { kind, strength = 65, size = 100, settles = 100, pours = false, shown = true }: {
     kind: WeatherKind;
     /** How much of it there is, from 0 to 100. */
     strength?: number;
+    /** How large a flake or a drop is, from 50 to 150. */
+    size?: number;
+    /** How much of it stays on what it lands on, from 0 to 100. */
+    settles?: number;
+    /** A downpour: twice as much rain, and faster. */
+    pours?: boolean;
     /** Lets it come and go. Gone, it costs nothing. */
     shown?: boolean;
   } = $props();
@@ -30,12 +38,12 @@
     const canvas = node.querySelector('canvas')!, probe = node.querySelector<HTMLElement>('.probe')!;
     const card = weatherCard(canvas), frame = node.closest('.coastal-frame');
     if (!card || !frame) return;
-    const style = getComputedStyle(node), size = (name: string) => parseFloat(style.getPropertyValue(`--${name}`));
+    const style = getComputedStyle(node), token = (name: string) => parseFloat(style.getPropertyValue(`--${name}`));
     const paint = (colour: string) => colour.match(/[\d.]+/g)!.slice(0, 3).map((part) => Number(part) / 255) as [number, number, number];
     const ink = paint(style.color), ground = paint(getComputedStyle(probe).backgroundColor);
-    const weather = new Weather({ line: size('size-line'), tight: size('space-tight'), nest: size('space-nest'), gap: size('space-gap') });
+    const weather = new Weather({ line: token('size-line'), tight: token('space-tight'), nest: token('space-nest'), gap: token('space-gap') });
     const ledges = watchLedges(frame, node, weather), marks = new Marks(), lying = settled(weather, style.color, getComputedStyle(probe).backgroundColor);
-    $effect(() => { weather.kind = kind; weather.strength = strength / 100; });
+    $effect(() => { weather.kind = kind; weather.pours = pours; const set = effectSettings[kind]; weather.strength = fit(set.strength, strength) / 100; weather.size = fit(set.size, size) / 100; weather.settles = fit(set.settles, settles) / 100; });
     $effect(() => weather.come(falls));
 
     // Everything else that moves takes its step first, whenever it asked for one. Only then is it known where things are.
@@ -47,6 +55,7 @@
       if (!passed || !width) return;
       weather.width = width; weather.height = height;
       const covers = ledges.read();
+      Object.assign(weather, blown(air, performance.now() / 1000));
       weather.step(passed);
       passed = 0;
       marks.draw(weather, covers, PAGE);

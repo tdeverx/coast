@@ -52,13 +52,13 @@ export class Marks {
       const { depth, r } = flake, alpha = here * flake.here;
       if (flake.kind === 'rain') {
         const speed = Math.hypot(flake.vx, flake.vy), long = speed * (0.009 + 0.012 * depth);
-        this.#sprite(shapes.streak, flake.x, flake.y - long / 2, Math.max(0.5, r), long / 2, flake.vy / speed, -flake.vx / speed, alpha * (0.16 + 0.36 * depth));
+        this.#sprite(shapes.streak, flake.x, flake.y - long / 2, Math.max(0.5, r), long / 2, flake.vy / speed, flake.vx / speed, alpha * (0.16 + 0.36 * depth));
       } else this.#sprite(shapes.flake, flake.x, flake.y, r, r, 1, 0, alpha * (0.4 + 0.5 * Math.min(1, depth * 1.6)), depth > 0.8 && !flake.loose ? 1 : 0.35);
     }
     if (!which(1)) return;
     for (const { x, y, vx, vy, r, left } of weather.drops) {
       const speed = Math.hypot(vx, vy) || 1;
-      this.#sprite(shapes.streak, x, y, r, r + speed * 0.006, vy / speed, -vx / speed, here * 0.7 * Math.min(1, left * 8));
+      this.#sprite(shapes.streak, x, y, r, r + speed * 0.006, vy / speed, vx / speed, here * 0.7 * Math.min(1, left * 8));
     }
   }
 

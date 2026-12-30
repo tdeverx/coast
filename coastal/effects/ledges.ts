@@ -9,6 +9,9 @@ const names = layers.map(({ name }) => name as string);
 export const PAGE = names.indexOf('content');
 const BLURS = names.indexOf('blur'), SHELTERED = names.indexOf('hub');
 
+/** What an effect has to know of itself to be told where things stand. */
+export type Landing = Pick<Weather, 'now' | 'width' | 'height' | 'ledges' | 'place'>;
+
 type Found = { node: HTMLElement; layer: number; corner: number; over: HTMLElement[]; reach?: HTMLElement; ledge?: Ledge; to?: Cover['to']; shows: boolean };
 const boxOf = (node: Element) => { const { x, y, width, height } = node.getBoundingClientRect(); return { x, y, width, height }; };
 
@@ -23,7 +26,7 @@ function cornerOf(node: HTMLElement) {
  * Finds what the weather lands on and what it goes behind, and keeps up with where that is. Everything with a body of its own
  * on the page, and all glass in the layers over it up to its own, but for what lies in another one: a badge on a card is part of the card.
  */
-export function watchLedges(frame: Element, own: Element, weather: Weather) {
+export function watchLedges(frame: Element, own: Element, weather: Landing) {
   let found: Found[] = [], stale = true, asked = -Infinity;
   const front = names.indexOf(own.closest<HTMLElement>('[data-layer]')?.dataset.layer ?? 'player');
   const news = new MutationObserver((records) => { if (records.some(({ target, addedNodes, removedNodes }) => !own.contains(target) && [...addedNodes, ...removedNodes].some((node) => !(node instanceof Element && node.matches('[data-settled]'))))) stale = true; });
