@@ -42,7 +42,11 @@
 {#snippet hero()}<Hero full titles={[{ id: 'gone', name: 'This page isn’t here', story: 'The link may have been used already, or it’s not right.', sky: 'dusk' }]}>
   {#snippet actions()}<Button material="clear" icon="arrow" label="Sign in" onclick={() => location.assign('/login')} />{/snippet}
 </Hero>{/snippet}
-{#snippet content()}{#if arrival.missing}<Page {hero} />{/if}{/snippet}
+{#snippet content()}{#if arrival.missing}<Page {hero} />{/if}
+  <Dialog bind:open={helps} title="Can’t get in?" message={arrival.mails ? 'Sign in with a code from your email, then set a new password in Security.' : 'This server can’t send email. Whoever runs it can set a new password for you.'}>
+    {#snippet actions()}<Button label="Close" onclick={() => (helps = false)} />{/snippet}
+  </Dialog>
+{/snippet}
 {#snippet stage()}<Stage art={arrival.art} who={arrival.whole ? picking.person?.name : undefined}>
   <Swap by="fade" id="sky" what={arrival.art ? undefined : { weather: arrival.weather }}>{#snippet children({ weather })}<Sky {weather} moves={weather === 'search'} />{/snippet}</Swap>
   {#if arrival.whole}<Face {picking} />{/if}
@@ -54,6 +58,3 @@
 </Pill>{/snippet}
 
 {#if arrival.missing}<Frame {content} />{:else}<Frame {content} {stage} {blur} hub={side} {pill} />{/if}
-<Dialog bind:open={helps} title="Can’t get in?" message={arrival.mails ? 'Sign in with a code from your email, then set a new password in Security.' : 'This server can’t send email. Whoever runs it can set a new password for you.'}>
-  {#snippet actions()}<Button label="Close" onclick={() => (helps = false)} />{/snippet}
-</Dialog>

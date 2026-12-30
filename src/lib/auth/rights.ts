@@ -40,7 +40,7 @@ const jellyfin = (sheet: Sheet, change: (settings: InviteDefaults['jellyfin'], d
 const megabit = 1_000_000;
 
 export const featureRights = [
-  feature('screen', 'Movies & shows'), feature('music', 'Music'), feature('game', 'Games'), feature('book', 'Books'), feature('comic', 'Comics'),
+  feature('screen', 'Movies and shows'), feature('music', 'Music'), feature('game', 'Games'), feature('book', 'Books'), feature('comic', 'Comics'),
   feature('parties', 'Parties'), feature('sharing', 'Sharing links'), feature('requests', 'Requests'), feature('homeProfiles', 'Home profiles'),
   feature('newInterface', 'New interface'),
 ] as const;

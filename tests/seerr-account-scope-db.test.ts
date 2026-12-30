@@ -3,7 +3,7 @@ import {eq} from 'drizzle-orm';
 import {getDb} from '../src/lib/server/db';
 import {jobExecution,JobYield} from '../src/lib/server/queue/execution';
 import * as s from '../src/lib/server/db/schema';
-import {assertSeerrAccount,type SeerrAccountScope} from '../src/lib/providers/seerr/connection.server';
+import {assertSeerrAccount,ownSeerr,ownSeerrSoon,type SeerrAccountScope,type getSeerr} from '../src/lib/providers/seerr/connection.server';
 
 const enabled=process.env.COAST_DB_TEST==='1',run=enabled?test:test.skip;
 let scope:SeerrAccountScope;
@@ -60,6 +60,47 @@ run('a cancelled worker cannot publish an observation even when both accounts st
  }))).rejects.toBeInstanceOf(JobYield);
  const [account]=await db.select().from(s.providerConnections).where(eq(s.providerConnections.id,scope.connectionId));
  expect(account.settings.stale).toBeUndefined();
+});
+
+run('whoever never asked for anything gets their Seerr account when they first need it, and only through their own Jellyfin',async()=>{
+  const db=getDb(),tag=crypto.randomUUID(),asked:string[]=[];
+  const [admin]=await db.insert(s.users).values({username:`seerr-first-${tag}`}).returning();
+  const resolve=(async(userId:string,instanceId:string)=>{
+    asked.push(userId);
+    const [connection]=await db.insert(s.providerConnections).values({userId,instanceId,externalUserId:'7',settings:{seerrPermissions:2}}).returning();
+    return {connection:{...connection,settings:{}}};
+  }) as unknown as typeof getSeerr;
+  try{
+    expect(await ownSeerr(admin.id,scope.instanceId,resolve)).toBeUndefined();
+    expect(asked).toEqual([]);
+    await db.insert(s.providerConnections).values({userId:admin.id,instanceId:scope.linkedInstanceId,externalUserId:tag});
+    expect((await ownSeerr(admin.id,scope.instanceId,resolve))?.settings.seerrPermissions).toBe(2);
+    expect((await ownSeerr(admin.id,scope.instanceId,resolve))?.externalUserId).toBe('7');
+    expect(asked).toEqual([admin.id]);
+  }finally{await db.delete(s.users).where(eq(s.users.id,admin.id));}
+});
+
+run('a list does not wait for a Seerr that keeps quiet, and has the account the next time',async()=>{
+  const db=getDb(),tag=crypto.randomUUID(),answer=Promise.withResolvers<void>();
+  let asked=0;
+  const [admin]=await db.insert(s.users).values({username:`seerr-slow-${tag}`}).returning();
+  const slow=(async(userId:string,instanceId:string)=>{
+    asked++;await answer.promise;
+    const [connection]=await db.insert(s.providerConnections).values({userId,instanceId,externalUserId:'8',settings:{seerrPermissions:2}}).returning();
+    return {connection};
+  }) as unknown as typeof getSeerr;
+  const down=(async()=>{throw new TypeError('fetch failed');}) as unknown as typeof getSeerr;
+  try{
+    await db.insert(s.providerConnections).values({userId:admin.id,instanceId:scope.linkedInstanceId,externalUserId:tag});
+    expect(await ownSeerrSoon(admin.id,scope.instanceId,slow,20)).toBeNull();
+    // Whoever looks again meanwhile does not ask a second time.
+    expect(await ownSeerrSoon(admin.id,scope.instanceId,slow,20)).toBeNull();
+    expect(asked).toBe(1);
+    answer.resolve();
+    expect((await ownSeerrSoon(admin.id,scope.instanceId,slow))?.externalUserId).toBe('8');
+    await db.delete(s.providerConnections).where(eq(s.providerConnections.externalUserId,'8'));
+    expect(await ownSeerrSoon(admin.id,scope.instanceId,down)).toBeNull();
+  }finally{await db.delete(s.users).where(eq(s.users.id,admin.id));}
 });
 
 run('a linked-account disconnect during an upstream wait blocks the eventual write',async()=>{
