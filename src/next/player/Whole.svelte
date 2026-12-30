@@ -124,7 +124,7 @@
       onback={now.kind === 'song' ? playback.back : undefined} onskip={now.kind === 'song' || playback.next ? playback.skip : undefined} bind:controls={playback.controls} bind:stands={playback.stands} />
   {/if}
 {:else}
-  <!-- Over a film it comes with the controls. Beside the open hub only the chat is left of it. -->
+  <!-- Over a film it comes with the controls. Beside the open hub only the chat is left of it, and not even that while the next one has the screen: its button stands there. -->
   <Chat lines={talk.lines} player={held} alone={!talk.party} {you} felt={talk.felt} bind:open={playback.writes} {at} {aside} {above} keys={(playback.whole || !!listening?.whole || !!reading?.open) && !covered}
-    shown={shown && (reading?.there ? reading.open || (covered && !!talk.party) : playback.whole || listening?.whole ? (playback.whole ? playback.controls : !!listening?.controls) || (covered && (!!talk.party || !!held)) : !!talk.party || !!along)} onsend={talk.send} onreact={talk.react} onremove={talk.remove} ongone={talk.gone} />
+    shown={shown && (reading?.there ? reading.open || (covered && !!talk.party) : playback.whole || listening?.whole ? (playback.whole ? playback.controls : !!listening?.controls) || (covered && !playback.upNext && (!!talk.party || !!held)) : !!talk.party || !!along)} onsend={talk.send} onreact={talk.react} onremove={talk.remove} ongone={talk.gone} />
 {/if}
