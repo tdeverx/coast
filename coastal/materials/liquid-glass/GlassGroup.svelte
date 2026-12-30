@@ -99,6 +99,8 @@
       overhang: Math.max(overhang + 2, across),
       overhangY: Math.max(overhangY + 2, along),
       lensHeight,
+      // Room for its shadow on the way to another look comes on top of that for what stands outside it, and goes once it is there. Always said, or the glass keeps the last one and cuts off what grows later.
+      bleed: own.bleed === undefined ? undefined : own.bleed + Math.max(overhang + 2, across, overhangY + 2, along),
       body: false,
     };
   };
