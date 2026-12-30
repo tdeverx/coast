@@ -69,6 +69,8 @@ A queued job works in pieces of ten seconds at most and then yields (`jobCheckpo
 
 Someone watching through a shared link doesn't set it off: the link belongs to whoever shared it, and they aren't watching.
 
+Coast removes no files itself. The ready-made "Unwatched titles" asks whoever requested a title, and when they let it go or don't answer, admins get a note with the title and take care of it themselves. It comes in "Try out", which only writes down what it would do. "Remove it" is a step Coast can't do yet, and leaves out.
+
 ## What else starts, checks and waits
 
 `moments.server.ts` reads back what happened, once a minute, from what the database keeps anyway: a title that can be played, arrived or comes out today; something watched, finished, dropped or rated; a request that was answered, is ready or got stuck; the server getting busy or quiet; someone new, a new device, a friend request or a recommendation; and a service that needs signing in. Nothing people do waits for it. It looks a quarter of an hour back, so an automation that was just turned on also starts for that, and each thing starts an automation once.
