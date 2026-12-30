@@ -324,15 +324,16 @@ function sessionIdentity(session: SessionSnapshot | undefined): AuthenticatedSes
   } };
 }
 
+/** `renews`: whether this counts as using Coast, which keeps someone signed in for longer. */
 export async function authenticateSession(
-  token: string | undefined
+  token: string | undefined, renews = true
 ): Promise<AuthenticatedSession | null> {
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const tokenHash = await hashToken(token);
   // Ordinary requests read a fresh authentication snapshot without locking the session.
   const current = await readSessionSnapshot(getSql(), tokenHash);
   const identity = sessionIdentity(current);
-  if (!identity || current.home_picker || current.token_hash !== tokenHash ||
+  if (!identity || !renews || current.home_picker || current.token_hash !== tokenHash ||
     Date.now() - new Date(current.last_seen_at).getTime() <= 60 * 60_000) return identity;
   const { sessionLifetimeDays } = await getConfig();
   const nextToken = randomToken(), nextHash = await hashToken(nextToken);

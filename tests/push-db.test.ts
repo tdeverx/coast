@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { eq, sql } from 'drizzle-orm';
 import { closeDb, getDb } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
-import type { SessionUser } from '../src/lib/server/auth';
+import { authenticateSession, hashToken, type SessionUser } from '../src/lib/server/auth';
 import { newSigner, textOf } from '../src/lib/server/push/crypto.server';
 import { looking, pushState, subscribe, toldOf, unsubscribe } from '../src/lib/server/push/index.server';
 import { pushRound, tidy } from '../src/lib/server/push/round.server';
@@ -105,6 +105,27 @@ run('tries again later, and lets go of a browser that no longer listens', async 
   await comes(); answer = () => new Response(null, { status: 410 });
   await pushRound(load);
   expect(await db().select().from(s.pushSubscriptions)).toEqual([]);
+});
+
+run('forgets nobody while Coast itself has no internet', async () => {
+  await subscribe(someone(rowan!), session, await target()); await gone(); await comes();
+  await db().update(s.pushSubscriptions).set({ failures: 30 });
+  answer = () => { throw new Error('no internet'); };
+  expect(await pushRound(load)).toBe(0);
+  expect((await db().select().from(s.pushSubscriptions))[0]!.failures).toBe(31);
+  answer = () => new Response(null, { status: 500 });
+  await db().update(s.pushSubscriptions).set({ waitsUntil: new Date(0) }); await pushRound(load);
+  expect(await db().select().from(s.pushSubscriptions)).toEqual([]);
+});
+
+run('hearing what is new doesn’t keep a device signed in', async () => {
+  const token = 'a'.repeat(43), id = crypto.randomUUID(), seen = new Date(Date.now() - 7_200_000), expiresAt = new Date(Date.now() + 86_400_000);
+  await db().insert(s.sessions).values({ id, userId: rowan!, tokenHash: await hashToken(token), expiresAt, lastSeenAt: seen });
+  const read = async () => (await db().select().from(s.sessions).where(eq(s.sessions.id, id)))[0]!;
+  expect((await authenticateSession(token, false))?.user.id).toBe(rowan!);
+  expect(await read()).toMatchObject({ lastSeenAt: seen, expiresAt });
+  expect((await authenticateSession(token))?.token).toBeString();
+  expect((await read()).lastSeenAt.getTime()).toBeGreaterThan(seen.getTime());
 });
 
 run('says who asks to be friends, and only answers for what is someone’s own', async () => {

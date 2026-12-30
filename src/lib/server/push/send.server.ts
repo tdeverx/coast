@@ -61,14 +61,17 @@ async function authorization(to: string) {
 
 /** `gone`: that browser no longer listens. `wait`: seconds the service asked for. */
 export class NotPushed extends Error { constructor(readonly gone = false, readonly wait?: number, readonly status?: number) { super('A browser could not be told.'); } }
+/** Every message is as long as the longest, so its length doesn't say how much is new. by hand: 20 ids and what is around them */
+const even = 820;
 type Fetch = typeof secureProviderFetch;
 export async function push({ endpoint, keys }: Target, message: object, { now, seconds }: { now: boolean; seconds: number }, load: Fetch = secureProviderFetch): Promise<void> {
-  const url = serviceOf(endpoint), body = await sealed(JSON.stringify(message), keys);
+  const url = serviceOf(endpoint), body = await sealed(JSON.stringify(message).padEnd(even), keys);
   let response: Response;
   try {
-    response = await load({ baseUrl: url.origin, approved: true, allowedPorts: [443], timeoutMs: 10_000, queueTimeoutMs: 10_000, maxResponseBytes: 64 * 1024 }, `${url.pathname}${url.search}`, {
+    response = await load({ baseUrl: url.origin, approved: true, allowedPorts: [443], timeoutMs: 10_000 }, `${url.pathname}${url.search}`, {
       method: 'POST', body, headers: { Authorization: await authorization(url.origin), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(seconds), Urgency: now ? 'high' : 'normal' },
-    });
+    // Past the line others wait in: every browser is asked for itself, so one that is told to wait, or a service that is slow, holds up nobody else.
+    }, { stream: true, maxBytes: 64 * 1024 });
   } catch (cause) { throw new NotPushed(false, cause instanceof ProviderHttpError ? cause.retryAfterSeconds ?? undefined : undefined); }
   await response.body?.cancel();
   if (!response.ok) throw new NotPushed(response.status === 404 || response.status === 410, retryAfterSeconds(response.headers.get('retry-after')) ?? undefined, response.status);

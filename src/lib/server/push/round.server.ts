@@ -17,7 +17,7 @@ import { NotPushed, push, pushes, type Target } from './send.server';
 const away = 75;
 /** Nobody needs to be woken for what is older than this many hours. by hand */
 const fresh = 12;
-/** Minutes until a browser that could not be told is tried again. After the last one it is let go. by hand */
+/** Minutes until a browser that could not be told is tried again. After the last one it is let go, if its service answered. by hand */
 const again = [1, 5, 15, 60, 180, 360, 720, 1440];
 /** Browsers at once. by hand */
 const together = 8;
@@ -77,8 +77,9 @@ async function tell(sub: Sub, load?: Parameters<typeof push>[3]): Promise<number
   try {
     await push(JSON.parse(await decryptCredential(sub.target)) as Target, { ids } satisfies Pushed, { now, seconds: now ? soon : fresh * 3600 }, load);
   } catch (cause) {
-    const { gone, wait = 0 } = cause instanceof NotPushed ? cause : new NotPushed(), next = again[sub.failures];
-    if (gone || !next) { await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, sub.id)); held.delete(key); return 0; }
+    const { gone, wait = 0, status } = cause instanceof NotPushed ? cause : new NotPushed(), next = again[Math.min(sub.failures, again.length - 1)]!;
+    // Only a service that answers can say that a browser is lost. When Coast itself has no internet, nobody is forgotten.
+    if (gone || status && sub.failures >= again.length) { await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, sub.id)); held.delete(key); return 0; }
     await db.transaction(async (tx) => {
       await tx.delete(pushSends).where(and(eq(pushSends.subscriptionId, sub.id), inArray(pushSends.about, ids)));
       await tx.update(pushSubscriptions).set({ failures: sub.failures + 1, waitsUntil: sql`now()+make_interval(secs=>${Math.min(86_400, Math.max(wait, next * 60))})` }).where(eq(pushSubscriptions.id, sub.id));
