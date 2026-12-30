@@ -26,7 +26,7 @@ export function useAfloat(of: {
   /** The glass it comes off and flows back into. Nothing while it isn't with that. */
   from: () => Element | null | undefined;
 }) {
-  const link = useLink(), x = createSpring(), y = createSpring(), behind = createSpring(), push = springOf('push');
+  const link = useLink(), x = createSpring(), y = createSpring(), behind = createSpring(), push = springOf('push', 'px');
   let spot = $state.raw<Spot>(), held = $state(false);
   const apart = $derived(of.there() && (held || !!spot));
 

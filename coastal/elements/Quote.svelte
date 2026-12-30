@@ -44,7 +44,7 @@
   const measure: Attachment<HTMLElement> = (node) => resized(() => { const text = node.firstElementChild!; cut = text.scrollHeight > text.clientHeight + 1; }, node);
 </script>
 
-<div class="quote" data-corner data-answer={answer.steps || undefined} {@attach here.watch} {@attach share('--aside', () => here.aside, 'refocus')}>
+<div class="quote" data-corner data-answer={answer.steps || undefined} {@attach here.watch} {@attach share('--aside', () => here.aside, 'refocus', { little: true })}>
   {#if href}<a class="open" data-hit data-tint data-corner aria-label={says} {href} target="_blank" rel="noreferrer" {@attach answer.watch}></a>
   {:else if onclick}<button class="open" data-hit data-tint data-corner type="button" aria-label={says} {onclick} {@attach answer.watch}></button>{/if}
   <div class="inside">

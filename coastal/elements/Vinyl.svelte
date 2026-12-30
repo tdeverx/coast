@@ -47,7 +47,7 @@
   <div class="disc" data-record>
     <span data-grooves></span>
     <svg viewBox="0 0 200 200" aria-hidden="true">
-      {#each rings as ring, i (i)}<circle class="ring" cx="100" cy="100" r={(ring.in + ring.out) / 2} stroke-width={ring.out - ring.in} {@attach share('--on', () => on === i, 'refocus')} {@attach share('--near', () => pointed === i, 'carry')} />{/each}
+      {#each rings as ring, i (i)}<circle class="ring" cx="100" cy="100" r={(ring.in + ring.out) / 2} stroke-width={ring.out - ring.in} {@attach share('--on', () => on === i, 'refocus', { little: true })} {@attach share('--near', () => pointed === i, 'carry', { little: true })} />{/each}
     </svg>
     <span class="label" data-label bind:this={label} {@attach share('--turning', () => turns, 'push', { hear: (now) => { pace = Math.max(0, now); } })}><img data-cover src={art} alt="" draggable="false" onerror={gone} /></span>
     <span class="hole"></span>
