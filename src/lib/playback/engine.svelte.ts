@@ -31,6 +31,9 @@ import type { MediaView } from '#lib/ui/types.js';
 import type { AddedSubtitle } from '#lib/playback/subtitles.js';
 
 export type PlaybackEngine = ReturnType<typeof createPlaybackEngine>;
+/** Milliseconds before a server that did not say where the credits are is asked again. */
+const markerPauses=[5_000,15_000,30_000,60_000,120_000,240_000];
+
 export function createPlaybackEngine(options: {
   /** Drawn, but not to be seen or heard about, like behind a lock. */
   concealed?: () => boolean;
@@ -135,15 +138,25 @@ export function createPlaybackEngine(options: {
     }catch(cause){if(current()){next=null;nextError=message(cause);}}
     finally{if(current())nextBusy=false;}
   }
+  /** Where its intro and credits are. A server that is busy as it starts is asked again, or what comes next would never have the screen. */
+  async function readMarkers(session:NonNullable<typeof player.session>,signal:AbortSignal){
+    const current=()=>!signal.aborted&&player.session?.id===session.id;
+    for(const pause of markerPauses){
+      const result=await api<{segments:PlaybackSegment[];chapters?:PlaybackChapter[];complete:boolean}>(`playback/${session.id}/segments`,undefined,'GET',{signal}).catch(()=>undefined); // Optional segment metadata never prevents playback.
+      if(!current())return;
+      if(result&&(result.complete||result.segments.length)){session.segments=result.segments;session.chapters=result.chapters;}
+      if(result?.complete)return;
+      await new Promise(resolve=>setTimeout(resolve,pause));
+      if(!current())return;
+    }
+  }
   $effect(()=>{
     const session=player.session;
     if(preview||!session||session.mediaType==='audio'||session.shareId)return;
     const abort=new AbortController();
     untrack(()=>{
       void refreshContinuation(abort.signal);
-      if(session.segments===undefined)void api<{segments:PlaybackSegment[];chapters?:PlaybackChapter[]}>(`playback/${session.id}/segments`,undefined,'GET',{signal:abort.signal})
-        .then(result=>{if(!abort.signal.aborted&&player.session?.id===session.id){session.segments=result.segments;session.chapters=result.chapters;}})
-        .catch(()=>{/* Optional segment metadata never prevents playback. */});
+      if(session.segments===undefined||session.chapters===undefined)void readMarkers(session,abort.signal);
     });
     return()=>abort.abort();
   });
