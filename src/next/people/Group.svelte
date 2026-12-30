@@ -67,7 +67,7 @@
 <Stack>
   <Cells label={group?.name ?? 'New group'} state={wrong ? 'wrong' : undefined} message={wrong || (off ? 'You can look, but not change this.' : undefined)}>
     <Cell icon="uppercase" label="Name"><Field length={80} required readonly={off} placeholder="Friends" bind:value={name} /></Cell>
-    <Picker icon="user" label="Jellyfin account" disabled={off} options={kinds} bind:value={() => account, (to) => as(to as InviteDefaults['account'])} />
+    <Picker icon="server" label="Jellyfin account" disabled={off} options={kinds} bind:value={() => account, (to) => as(to as InviteDefaults['account'])} />
     {#if jellyfin && (ready.length > 1 || server)}<Picker icon="server" label="Jellyfin server" disabled={off || ready.length < 2} options={(ready.length ? ready : people.servers).map(({ id, name }) => ({ value: id, label: name }))} bind:value={() => serverId ?? group?.serverId ?? undefined, (to) => { next = withAccount(next, account, to as string); }} />{/if}
   </Cells>
   {#if group}

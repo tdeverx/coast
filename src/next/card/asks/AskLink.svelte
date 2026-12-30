@@ -3,6 +3,7 @@
   import { onMount, untrack } from 'svelte';
   import { page } from '$app/state';
   import { Button, Cell, Cells, Dialog, Field, Picker, Switch } from 'coastal';
+  import Again from '../../Again.svelte';
   import { publicSharePath } from '#lib/sharing/policy.js';
   import type { ShareTarget, VrchatVideoCodec } from '#lib/sharing/vrchat-profile.js';
   import { api, change, refreshAfterChange } from '#lib/ui/client.js';
@@ -35,7 +36,7 @@
     {#if link}<Cell icon="link" label="Link"><Field readonly value={link} /></Cell>
     {:else}
       <Picker icon="server" label="From" bind:value={source} busy={sources.busy} disabled={!sources.data.length} empty={sources.busy ? 'Looking' : 'Nowhere'} options={sources.data.map(({ id, name }) => ({ value: id, label: name }))} />
-      {#if sources.error}<Cell icon="retry" label="Try again" onclick={() => void load()} />{/if}
+      {#if sources.error}<Again onretry={() => void load()} />{/if}
       {#if parties}<Cell icon="party" label="Watch together" line="You have the controls"><Switch bind:on={party} /></Cell>{/if}
       {#if party}<Cell icon="calendar" label="Starts at"><Field kind="time" bind:value={at} required /></Cell>
       {:else}<Cell icon="clock" label="Expires in"><Field kind="number" bind:value={hours} min={1} max={24} required note="hours" /></Cell>{/if}

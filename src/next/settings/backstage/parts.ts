@@ -34,7 +34,7 @@ export const lines: Line[] = [
   { id: 'server/pictures', part: 'library', label: 'Artwork kept here', icon: 'image', with: 'Facts and artwork', says: 'keep-size' },
   { id: 'server/awards', part: 'library', label: 'Award studio', icon: 'trophy', with: 'Facts and artwork', line: 'Eight awards in 3D, on a canvas' },
   { id: 'automations/waiting', part: 'library', label: 'Requests on hold', icon: 'hourglass', with: 'Requests' },
-  { id: 'server/plays', part: 'playing', label: 'Playback', icon: 'hd', says: 'bitrate' },
+  { id: 'server/plays', part: 'playing', label: 'Playback', icon: 'play', says: 'bitrate' },
   { id: 'server/vr', part: 'playing', label: 'VRChat', icon: 'gamepad' },
   { id: 'server/write', part: 'messages', label: 'Write to everyone', icon: 'chat', line: 'In Coast, and by email' },
   { id: 'server/mail', part: 'messages', label: 'Mail server', icon: 'mail', line: 'For codes, invites and new devices' },

@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Button, Cell, Cells, Dialog, Empty, Swap } from 'coastal';
+  import Trouble from '../../Trouble.svelte';
   import { api } from '#lib/ui/client.js';
   import { createResource } from '#lib/ui/resource.svelte.js';
   import type { Made } from '../badges';
@@ -28,7 +29,7 @@
   <Swap id={shows} what={shows}>
     {#snippet children(shows)}
       {#if shows === 'busy'}<Cells material="fill" label="Match"><Cell icon="sparkle" label="Checking your taste" busy /></Cells>
-      {:else if shows === 'failed'}<Empty icon="sparkle" title="The taste score didn’t load" line={answer.error}><Button icon="retry" label="Try again" onclick={() => void work()} /></Empty>
+      {:else if shows === 'failed'}<Trouble dialog what="The taste score" line={answer.error} onretry={() => void work()} />
       {:else}
         {#if shows === 'none'}<Empty icon="sparkle" title="No score yet" line={unscored(match, kind)} />{/if}
         {#if shows === 'score' || (rating && !groupOf(kind)) || wrong}

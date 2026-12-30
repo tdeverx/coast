@@ -3,22 +3,22 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { Button, Cell, Cells, Empty, Field, Stack, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { TasteChoice } from '#lib/social/taste-page.js';
   import { api } from '#lib/ui/client.js';
   import { nameOf, shownOf } from '../titles';
   import Line from './Line.svelte';
   import { answers, signOf, taste } from './taste.svelte';
+  import { typed } from '../typed';
   import { doubtSays, openOf } from './words';
   let { onopen }: { /** All of one group, on a page of its own. */ onopen: (group: string) => void } = $props();
   onMount(() => void taste.again());
   let query = $state(''), found = $state.raw<TasteChoice[]>();
-  /** by hand: how long someone stops typing before it is looked up, in milliseconds */
-  const PAUSE = 200;
   const wanted = $derived(query.trim());
   $effect(() => {
     const word = wanted;
     if (!word) { found = undefined; return; }
-    const going = new AbortController(), wait = setTimeout(() => void api<{ found: TasteChoice[] }>(`profile/taste/find?${new URLSearchParams({ query: word })}`, undefined, 'GET', { signal: going.signal }).then((answer) => { found = answer.found; }, () => { if (!going.signal.aborted) found = []; }), PAUSE);
+    const going = new AbortController(), wait = setTimeout(() => void api<{ found: TasteChoice[] }>(`profile/taste/find?${new URLSearchParams({ query: word })}`, undefined, 'GET', { signal: going.signal }).then((answer) => { found = answer.found; }, () => { if (!going.signal.aborted) found = []; }), typed);
     return () => { clearTimeout(wait); going.abort(); };
   });
   const all = $derived(taste.all), every = $derived(all ? [...new Map([...all.groups.flatMap(({ all }) => all), ...all.said].map((one) => [one.trait, one])).values()] : []);
@@ -33,7 +33,7 @@
     {:else if found.length}<Cells label="Found">{#each found as one (one.trait)}<Line {one} />{/each}</Cells>
     {:else}<Empty icon="search" title="Nothing called that" line="Try a genre, a theme, a studio, an actor or a director." />{/if}
   {:else if !all}
-    {#if taste.failed}<Empty sky="fog" title="This didn’t load" line="Coast did not answer."><Button material="clear" icon="retry" label="Try again" onclick={() => void taste.again()} /></Empty>{:else}<Waiting as="tiles" />{/if}
+    {#if taste.failed}<Trouble what="Your taste" onretry={() => void taste.again()} />{:else}<Waiting as="tiles" />{/if}
   {:else}
     {#each all.doubts as doubt (doubt.trait)}{@const { trait, how } = doubt}{@const name = every.find((one) => one.trait === trait)?.name ?? doubt.word}
       <Cells title="Still true?" message="Until you say so, it counts for less.">

@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { Button, Cell, Cells, Empty, Field, Picker, Stack, Swap, Switch } from 'coastal';
+  import Trouble from '../../Trouble.svelte';
   import type { Subtitles } from './subtitles.svelte';
   import { narrowed, subtitleLine } from './words';
   let { subtitles, tongue, material }: { subtitles: Subtitles; /** The language to start in. Without one, the one from your settings. */ tongue?: string; /** What its lines stand on, where that is no glass. */ material?: 'fill' } = $props();
@@ -34,7 +35,7 @@
             <Cell icon="file" label={one.name} line={subtitleLine(one)}><Button bare size="small" icon={has ? 'check' : 'download'} label={has ? 'Selected' : 'Download'} disabled={has || (!!subtitles.downloading && !getting)} busy={getting} whenBusy={{ label: 'Downloading' }} onclick={() => void subtitles.download(one)} /></Cell>
           {/each}
         </Cells>
-      {:else if shows === 'failed'}<Empty icon="subtitles" title="The search didn’t work" line={failed}><Button icon="retry" label="Try again" onclick={() => void look()} /></Empty>
+      {:else if shows === 'failed'}<Trouble dialog={material === 'fill'} what="Subtitles" line={failed} onretry={() => void look()} />
       {:else if shows === 'cannot'}<Empty icon="subtitles" title="Can’t look for subtitles" line={subtitles.unavailable} />
       {:else}<Empty icon="subtitles" title="No subtitles found" line="Try another language, or leave the release open." />{/if}
     {/snippet}

@@ -1,6 +1,7 @@
 <!-- Movies someone kept for later and that are here to play, for the end of the queue, as the lines of a menu. -->
 <script lang="ts">
   import { Cell, Divider } from 'coastal';
+  import Again from '../Again.svelte';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import { Pages } from '../library/pages.svelte';
   import { shownOf } from '../titles';
@@ -11,7 +12,7 @@
 </script>
 
 {#each some as { item, shown } (item.id)}<Cell art={shown.talls[0]} label={shown.name} line={shown.line} keeps onclick={() => onadd(item)} />{/each}
-{#if pages.failed}<Cell icon="retry" label="Try again" line="What you kept didn’t load" keeps onclick={() => void (pages.known ? pages.again() : pages.first())} />
+{#if pages.failed}<Again what="What you kept" keeps onretry={() => void (pages.known ? pages.again() : pages.first())} />
 {:else if pages.busy || !pages.known}<Cell label="Looking at what you kept" busy disabled onclick={() => {}} />
 {:else}
   {#if !some.length && !pages.left}<Cell label="Nothing more to add" line="Movies you keep for later stand here" disabled onclick={() => {}} />{/if}

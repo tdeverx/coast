@@ -2,6 +2,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Bars, Cell, Cells, Stack, Widget } from 'coastal';
+  import Again from '../../Again.svelte';
   import { artOf } from './art';
   import type { Running } from './running.svelte';
   import { sharesOf } from './shares';
@@ -27,7 +28,7 @@
       <Cell icon="broadcast" label="How" value={[one.method, one.bitrate && `${one.bitrate} Mb/s`].filter(Boolean).join(', ') || undefined} />
       {#if one.sharing}<Cell icon="link" label={`Shared by ${one.sharing.creator}`} value={`${one.sharing.estimated ? 'About ' : ''}${one.sharing.viewers} watching`} />{/if}
     {/snippet}</Cell>
-    {:else}{#if now.stage === 'failed'}<Cell icon="retry" label="Try again" line="Coast did not answer" onclick={() => void now.load()} />{:else}<Cell icon="moon" label={now.stage === 'loading' ? 'Looking' : 'Nobody'} busy={now.stage === 'loading'} />{/if}{/each}
+    {:else}{#if now.stage === 'failed'}<Again onretry={() => void now.load()} />{:else}<Cell icon="moon" label={now.stage === 'loading' ? 'Looking' : 'Nobody'} busy={now.stage === 'loading'} />{/if}{/each}
     {#each now.issues as one, i (i)}<Cell icon="warning" tone="warning" label={one.server} line={plain(one.message)} long opens={may('automations')} onclick={may('automations') ? () => onopen('automations/streams') : undefined} />{/each}
   </Cells>
 </Stack>

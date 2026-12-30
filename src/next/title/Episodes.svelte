@@ -2,6 +2,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Rank, Section, Strip, Text, Waiting, waits } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import Title from '../card/Title.svelte';
   import { shownOf } from '../titles';
   import type { Before, One } from './seasons';
@@ -32,7 +33,7 @@
   const press = (one: One) => { widen(one.item.id); clearTimeout(later); later = setTimeout(() => { const at = list.findIndex(({ item }) => item.id === one.item.id); if (opened === one.item.id && at >= 0) row?.show(at); }, waits.settles); };
 </script>
 
-{#snippet waiting()}{#if all === 'failed'}<Text>These episodes can’t be reached.</Text>{:else if all}<Text>No episodes yet.</Text>{:else}<Waiting shape="wide" caption />{/if}{/snippet}
+{#snippet waiting()}{#if all === 'failed'}<Trouble what="The episodes" caption />{:else if all}<Text>No episodes yet.</Text>{:else}<Waiting shape="wide" caption />{/if}{/snippet}
 {#snippet slice(one: One)}
   {@const shown = shownOf(one.item)}{@const id = one.item.id}{@const wide = opened === id}
   <Strip name={shown.name} line={one.line} short={one.short} art={shown.wides} open={wide} sealed={one.sealed}>

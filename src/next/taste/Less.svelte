@@ -1,7 +1,8 @@
 <!-- After turning one title down: what they could want less of, and how many other suggestions go with it. Nothing is said for them. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Button, Cell, Cells, Empty, Stack, Waiting } from 'coastal';
+  import { Cell, Cells, Empty, Stack, Waiting } from 'coastal';
+  import Trouble from '../Trouble.svelte';
   import type { TasteOffer } from '#lib/social/taste-page.js';
   import { api } from '#lib/ui/client.js';
   import { createResource } from '#lib/ui/resource.svelte.js';
@@ -16,7 +17,7 @@
 </script>
 
 {#if !answer.ready}
-  {#if answer.error}<Empty sky="fog" title="This didn’t load" line={answer.error}><Button material="clear" icon="retry" label="Try again" onclick={() => void load()} /></Empty>{:else}<Waiting as="tiles" />{/if}
+  {#if answer.error}<Trouble line={answer.error} onretry={() => void load()} />{:else}<Waiting as="tiles" />{/if}
 {:else if answer.data.offers.length}<Stack>
   <Cells message="Only if you want. The title itself is gone already.">
     {#each answer.data.offers as one (one.trait)}<Cell icon={signOf(one.trait)} label={`Less ${one.word}`} line={goneSays(one.gone)} pressed={(taste.how(one.trait) ?? 0) < 0} onclick={() => flip(one)} />{/each}
