@@ -4,7 +4,8 @@
   import { Button, Hero, Page } from 'coastal';
   import Lost from './Lost.svelte';
   import { inClassic } from './places';
-  const there = $derived(inClassic(page.url));
+  // A profile in someone's home follows the interface of that home, so it can't go to the classic one.
+  const there = $derived(!page.data.user?.access?.libraryOnly && inClassic(page.url));
   // The server answers this address, not the app, so the browser has to ask for it.
   const classic = () => location.assign(`/classic?to=${encodeURIComponent(location.pathname + location.search)}`);
 </script>
