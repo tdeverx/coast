@@ -28,7 +28,7 @@
       {:else}
         <Cells material="fill" title="Words" disabled={waits}>
           <Cell icon="uppercase" label="Title" busy={now.busy}><Field bind:value={written.name} placeholder={name} /></Cell>
-          <Cell icon="shield" label="Lock title" line="Nobody changes it for themselves"><Switch bind:on={title.on} /></Cell>
+          <Cell icon="shield" label="Lock title" line="Nobody changes it for themselves" long><Switch bind:on={title.on} /></Cell>
           <Cell icon="info" label="Overview" busy={now.busy}><Field kind="lines" bind:value={written.story} placeholder="Optional" /></Cell>
         </Cells>
         <Cells material="fill" title="Pictures" disabled={waits} state={saving.error ? 'wrong' : undefined} message={saving.error || undefined}>
