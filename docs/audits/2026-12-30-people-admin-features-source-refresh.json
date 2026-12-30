@@ -1,0 +1,55 @@
+{
+  "epoch": "people-admin-features-2026-12-30",
+  "baseline": "df7aa4751527bad6e580c4caf8bd0b890f898e01",
+  "blanketAcceptance": false,
+  "review": [
+    "Owner and non-owner admins can choose opt-ins without a separate member grant. Optional features retain the installation's starting state and the user's preferences. Membership limits apply on demotion.",
+    "Migration 0160 updates feature checks for ordinary accounts and homes. Database coverage compares 23 settings against cached reads, fresh commands and SQL, including opt-outs, disabled accounts and a non-owner admin's managed home."
+  ],
+  "files": {
+    "docs/experimental-features.md": {
+      "previous": "394e6ee38f96235a860a977a981e7a12c54931c6cb65520fd5e61946b81b99ee",
+      "current": "7ad45e29f4d2af39bd4792e1336d2daf501538255bdf998b15ef24a4adb643ad"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "2a364dd47a1d1f909982c95271671457e3f3b8c4015e0b894e75cd6e38e12f82",
+      "current": "3d761e2b4fa0c95bb3e1c0415144cb25f056cc5ce1e38d06a1aacbbc5b91aff9"
+    },
+    "src/lib/application/feature-transition.server.ts": {
+      "previous": "35bf984480698bf505aa02dae0fb982795e0e1f6bfe121b8eca5b969ab0d99b4",
+      "current": "914db4d0edf3487fb80abaa1fe56f58ff43498338c59529dd4435d8d29848e46"
+    },
+    "src/lib/features.ts": {
+      "previous": "4cbff99f006ee23469c2a33aceccf820afa663d8083336b240124a23a90e76cf",
+      "current": "24afb88f9f385659ebcc2ca298ecde4ff58cc25e3e50419cd4a4019d5004de2f"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "a495113bf0dbae1e884bac47aac60c591f469a48dca3a9f57c23e3ad72a5bb5a",
+      "current": "481e8fa6df566c1474e812c2482139fbe00b0ac4b84ef5527ca3fc15262302a6"
+    },
+    "src/lib/server/config.ts": {
+      "previous": "a9f35134f6347bd57988c69a3ad1d0883deded05996afcb55ad2fa383124aa0c",
+      "current": "74e065826cc5419c5ef47d9a924b4814d74ec230f956f3559f565b965e9b3c0b"
+    },
+    "src/lib/server/features.ts": {
+      "previous": "3378a256e9d07b8a2f25bb5ae6d0052a3ec16a39451f22d59ef65c5dd7f14d68",
+      "current": "ffb6ac0b41924ccde8cc39dfddf8414bee9009e6364825a2cd7626d8473a95ad"
+    },
+    "src/routes/+layout.server.ts": {
+      "previous": "66fde1035eebfce8f7d2ed9168eb1c96af93de0412edd0fe11fcc7ec00f1f439",
+      "current": "6f17d1610c7f57d46110ea1ee018eb05e363c2cc283501a699064a2cbfc24d03"
+    },
+    "tests/features-db.test.ts": {
+      "previous": "c148772f9091a97d41bc42cda74dbf6787f8e46b60e1b6a76234ebf72e01213b",
+      "current": "ac634b4378dc607e4fc1467ad2741f644c4b7bb98d725a219c3651be7be28263"
+    },
+    "tests/home-new-coast-db.test.ts": {
+      "previous": "99b3c725f3beb2778d902df73974022b021f8fd818f0924c3c8bc92e905598bb",
+      "current": "71750272c01cd7637dd1ad53a98e0f5a838a2a26110f45da99fdd41b90c4f9af"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "c01eda1c139d7b53c9120558e964576efa167c928b42a5a5de85eb1349e3c410",
+      "current": "2cf17dfd520065954d03b946c1b52efb8b68cbf389b4bec975351995f496863d"
+    }
+  }
+}

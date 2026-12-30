@@ -1,5 +1,5 @@
 import { getSql } from '#lib/server/db/index.js';
-import { featureValues, type FeatureConfiguration, type FeatureValues } from '#lib/features.js';
+import { accountFeatures, featureValues, type FeatureConfiguration, type FeatureValues } from '#lib/features.js';
 import { assertJobLease, jobCheckpoint, readJobCheckpoint, saveJobCheckpoint } from '#lib/server/queue/execution.js';
 import type { OutboxAction } from '#lib/server/queue/index.js';
 
@@ -24,12 +24,13 @@ export async function reconcileFeatures(action: OutboxAction) {
   let after=typeof checkpoint?.after==='string'?checkpoint.after:null, checked=Number(checkpoint?.checked??0);
   while(true){
     const db=getSql();
-    const users=await db<{id:string;role:string;settings:import('#lib/server/db/schema.js').UserSettings}[]>`select id,settings,role from users where (${subjectId}::uuid is null or id=${subjectId}::uuid) and (${after}::uuid is null or id>${after}::uuid) order by id limit 40`;
+    const users=await db<{id:string;role:string;access:import('#lib/auth/invites.js').CoastAccess;settings:import('#lib/server/db/schema.js').UserSettings}[]>`select id,settings,role,access_defaults as access from users where (${subjectId}::uuid is null or id=${subjectId}::uuid) and (${after}::uuid is null or id>${after}::uuid) order by id limit 40`;
     if(!users.length)return {checked};
     for(const user of users){
-      const features = (action.payload.effective as FeatureValues | undefined) ?? featureValues(config,
-        subjectId ? action.payload.choices as import('#lib/features.js').FeatureChoices : user.settings.features,
-        user.settings.featurePermissions ?? {}, user.role === 'admin' || user.settings.allowPlaybackSharing === true);
+      const { choices, permissions } = accountFeatures(config, user.role, user.access, user.settings.featurePermissions,
+        subjectId ? action.payload.choices as import('#lib/features.js').FeatureChoices : user.settings.features);
+      const features = (action.payload.effective as FeatureValues | undefined)
+        ?? featureValues(config, choices, permissions, user.role === 'admin' || user.settings.allowPlaybackSharing === true);
       let more:boolean;do{
       more=await db.begin(async tx=>{
         await tx`select pg_advisory_xact_lock(hashtextextended(${user.id},0))`;

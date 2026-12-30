@@ -672,6 +672,8 @@ export async function updateMemberFeatures(actor: SessionUser | null, userId: st
     const featurePermissions = Object.fromEntries(Object.entries({ ...current.settings.featurePermissions, ...permissions }).filter(([, granted]) => granted !== null)) as FeaturePermissions;
     const features = { ...current.settings.features, ...preferences };
     for (const key of Object.keys(permissions) as Feature[]) {
+      // An admin keeps the switch. An explicit withdrawal still turns it off and closes affected sessions.
+      if (permissions[key] === false && current.role === 'admin') features[key] = false;
       if (permissions[key] === true && features[key] === undefined && !userFeatureGrant(config, current, key)) features[key] = false;
     }
     await tx`update users set settings=settings||${{ featurePermissions, features }}::jsonb where id=${userId}`;

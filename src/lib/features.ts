@@ -59,6 +59,22 @@ const experimentFields = {
 const optInExperiments = new Set<Feature>(['homeProfiles', 'browseSidebar', 'rowReflections', 'analyticsDashboard', 'newInterface']);
 export const experimentalFeatures = [...Object.keys(experimentFields), ...optInExperiments] as readonly Feature[];
 
+/** An admin can opt in personally. A former group's refusals must not follow them,
+ * and their member permissions stay intact in case they return to being a member. */
+const adminSwitches: readonly Feature[] = [...experimentalFeatures, 'cardLayouts', 'sharing'];
+export function accountFeatures(config: FeatureConfiguration, role?: string, access?: { libraryOnly?: boolean },
+  permissions?: FeaturePermissions | null, choices?: FeatureChoices | null) {
+  if (role !== 'admin' || access?.libraryOnly) return { admin: false, permissions: permissions ?? {}, choices: choices ?? {} };
+  const granted: FeaturePermissions = {}, selected = { ...choices };
+  for (const [key, value] of Object.entries(permissions ?? {})) if (value === true) granted[key as Feature] = true;
+  for (const key of adminSwitches) {
+    // An experiment that was off stays off until chosen. These defaults are never written to the account.
+    if (selected[key] === undefined && !featureGranted(config, key, granted)) selected[key] = false;
+    granted[key] = true;
+  }
+  return { admin: true, permissions: granted, choices: selected };
+}
+
 export function featurePreferenceEnabled(key: Feature, choices?: FeatureChoices) {
   return choices?.[key] ?? !optInExperiments.has(key);
 }

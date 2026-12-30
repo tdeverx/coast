@@ -149,6 +149,24 @@ run('a home profile follows the interface of its owner, and keeps to movies and 
   await updateMemberFeatures(boss, parent.id, { preferences: { newInterface: true } } as never);
 });
 
+run('a non-owner admin can choose the new interface for their home without a member grant', async () => {
+  const db = getSql();
+  const [saved] = await db`select settings from users where id=${parent.id}`;
+  try {
+    await db`update users set role='admin', settings=settings-'featurePermissions' where id=${parent.id}`;
+    for (const on of [true, false]) {
+      await db`update users set settings=jsonb_set(settings, '{features,newInterface}', to_jsonb(${on}::boolean)) where id=${parent.id}`;
+      const { features } = await getFeatureConfig(child.id);
+      expect(features).toMatchObject({ newInterface: on, personalisation: on, social: false });
+      const [sql] = await db`select coast_feature_enabled(${child.id}, 'newInterface') as ui,
+        coast_feature_enabled(${child.id}, 'personalisation') as taste`;
+      expect(sql).toEqual({ ui: on, taste: on });
+    }
+  } finally {
+    await db`update users set role='user', settings=${saved.settings}::jsonb where id=${parent.id}`;
+  }
+});
+
 run('the limit counts for what is in the library and for what is not', async () => {
   const seen = async () => { const ids = await visibleTitles(child.id, Object.values(titles)); return Object.keys(titles).filter((key) => ids.includes(titles[key]!)); };
   expect(await seen()).toEqual(['kept', 'fine', 'series']);
