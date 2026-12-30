@@ -6,7 +6,7 @@ export const asking: {
   /** To your own request for it. Without one, like when only someone else asked, to the page that asks. */
   see: (item: Part) => void;
 } = { open: () => {}, see: () => {} };
-/** Asks for a title, or for the season it is, with that one picked. */
-export const askFor = ({ id, kind, seasonNumber }: Part) => asking.open(id, kind === 'season' && seasonNumber ? { seasons: [seasonNumber] } : undefined);
+/** Asks for a title. Of a show with the season picked that it is, or that the episode is in: Seerr takes seasons, not episodes. */
+export const askFor = ({ id, kind, seasonNumber }: Part) => asking.open(id, (kind === 'season' || kind === 'episode') && seasonNumber ? { seasons: [seasonNumber] } : undefined);
 /** It was asked for and isn't there yet, so there is something to see. */
 export const isAsked = (request?: string) => request === 'asked' || request === 'coming';
