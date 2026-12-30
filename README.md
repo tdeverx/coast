@@ -108,7 +108,7 @@ Coast is a preview that changes quickly. 1.0 is the release in which the classic
 5. Accessibility
 6. Removing the classic interface
 
-Light and dark themes come before the new interface is the default. After 1.0: an installable phone app, and the UI kit as its own package. Fixture tests do not establish compatibility with every live provider or device.
+Versions 0.11 to 0.17 are the alpha, while features still go in. The betas of 1.0 follow once they are all in and the new interface is the default, with light and dark themes. The classic interface goes with the release candidate. After 1.0: an installable phone app, and the UI kit as its own package. Fixture tests do not establish compatibility with every live provider or device.
 
 These are plans, not available features or promises of a date. The [roadmap](docs/roadmap.md) has the whole list, and [release readiness](docs/readiness.md) and the [performance guide](docs/performance.md) have the evidence so far.
 

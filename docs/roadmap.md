@@ -17,19 +17,43 @@ Before the new interface becomes the default:
 
 - **Themes, then the new interface for everyone.** Two themes, one with glass and one without, each light and dark. The plain one is the default until everything is stable. Then the new interface becomes the default. Today a stored `false` for `newInterface` can mean either "went back on purpose" or "was only granted it"; that has to be told apart first.
 
+Planned for 1.0 beta 2:
+
+- **Smooth everywhere.** Measure every page, transition and sidebar, so glass is only drawn again when it has to be. Known: Safari pauses as a scroll starts, Discover is rough in Firefox, and Zen is unmeasured since its last fix. Glass returns as the default once it holds up. Keep the measurement as a check for every version. See [performance](performance.md).
+
+### Versions
+
+Alpha means features are still going in. Beta starts once they are all in and the new interface is the default. This is a plan and can move.
+
+| Version | What it brings |
+|---|---|
+| 0.11, alpha | A screen after finishing something, a personal channel, better taste matching that counts every actor |
+| 0.12, alpha | Statistics and calendar, with seeing and cancelling your own plans |
+| 0.13, alpha | Widgets and a dashboard |
+| 0.14, alpha | Challenges and achievements; may move to after 1.0 without holding it up |
+| 0.15, alpha | Automations |
+| 0.16, alpha | Seasons and holidays |
+| 0.17, alpha ends | Themes, the remaining gaps to the classic interface, version numbers, a stable image and an export of your own data; then the new interface becomes the default |
+| 1.0 beta 1 | No new features from here. Accessibility, and tests on real browsers, devices and services |
+| 1.0 beta 2 | The smoothness pass, then glass returns as the default |
+| Further betas | Only if needed, for what people run into |
+| 1.0 release candidate | The classic interface is removed |
+| 1.0 | The same build, once nothing serious turns up |
+
 ## After 1.0
 
 7. **A full phone pass**, with an installable app and browser notifications.
 8. **Coastal as a separate UI kit.**
 
-Without a place in the order:
+Without a version:
 
-- **Smooth everywhere.** Measure every page, transition and sidebar, so glass is only drawn again when it has to be. Known: Safari pauses as a scroll starts, Discover is rough in Firefox, and Zen is unmeasured since its last fix. Glass returns as the default once it holds up. Keep the measurement as a check for every version. See [performance](performance.md).
 - A Discord connection, other Jellyfin and Seerr apps connecting through Coast, and what changed since your last visit.
 
-High priority, not started: a screen after finishing a movie or a show, and a personal channel that replays finished titles like television.
+High priority, planned for 0.11 and not started: a screen after finishing a movie or a show, and a personal channel that replays finished titles like television.
 
 ## Suggested for 1.0, not decided
+
+The gaps are planned for 0.17 at the latest, the tests for the betas and the release setup for 0.17. Whether each gap is built is still open.
 
 - **Close the last gaps to the classic interface.** Each of these is built or deliberately dropped: a statistics page for people and administrators; seeing and cancelling your own plans; ordering favourites; a personal title and artwork; playtime, full cast and other versions of a game; list descriptions, copying a profile link, adding a season by hand, removing many history entries, and filters on friends' activity and notifications. For administrators: cancelling, prioritising and retrying jobs in bulk, stopping viewers of a shared link, unmatched titles, missing demand, downloaded subtitles and benchmarks.
 - **Tried for real.** Safari, Firefox and physical phones; Trakt, Steam and Seerr with intentional accounts; signing up by invitation; music from a real server; VRChat players; an iPhone joining a running party. Jumps in a party still take 15 to 20 seconds. Nothing may be cut off on a narrow phone.
