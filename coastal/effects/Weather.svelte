@@ -15,7 +15,7 @@
   import { settled } from './settled';
   import { Weather, type WeatherKind } from './weather';
   import { weatherCard } from './weather-card';
-  let { kind, strength = 65, size = 100, settles = 100, pours = false, shown = true }: {
+  let { kind, strength = 65, size = 100, settles = 100, pours = false, wind, reacts = true, shown = true }: {
     kind: WeatherKind;
     /** How much of it there is, from 0 to 100. */
     strength?: number;
@@ -25,6 +25,10 @@
     settles?: number;
     /** A downpour: twice as much rain, and faster. */
     pours?: boolean;
+    /** The wind it alone is in, from -100 to 100. Left out, it is in the air all effects share. */
+    wind?: number;
+    /** A pointer stirs it. */
+    reacts?: boolean;
     /** Lets it come and go. Gone, it costs nothing. */
     shown?: boolean;
   } = $props();
@@ -55,7 +59,7 @@
       if (!passed || !width) return;
       weather.width = width; weather.height = height;
       const covers = ledges.read();
-      Object.assign(weather, blown(air, performance.now() / 1000));
+      Object.assign(weather, blown(wind === undefined ? air : { ...air, wind }, performance.now() / 1000));
       weather.step(passed);
       passed = 0;
       marks.draw(weather, covers, PAGE);
@@ -68,7 +72,7 @@
     const move = (event: PointerEvent) => {
       const time = last ? (event.timeStamp - last.timeStamp) / 1000 : 0;
       // While a side is open the page stands still, and so does what lies on it: a pointer brushes nothing off. Beside its `Rail` the page is in use.
-      if (last && time > 0 && time < 0.1 && !aside.near) weather.stir(event.clientX, event.clientY, (event.clientX - last.clientX) / time, (event.clientY - last.clientY) / time);
+      if (last && time > 0 && time < 0.1 && reacts && !aside.near) weather.stir(event.clientX, event.clientY, (event.clientX - last.clientX) / time, (event.clientY - last.clientY) / time);
       last = event;
     };
     addEventListener('pointermove', move, { passive: true });

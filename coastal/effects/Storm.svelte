@@ -18,7 +18,7 @@
   import { lightOf, Storm } from './storm';
   import { stormCard } from './storm-card';
   import Weather from './Weather.svelte';
-  let { rain = 90, clouds = 65, often = 50, bright = 60, gale = 50, colours = ['blue'], shown = true }: {
+  let { rain = 90, clouds = 65, often = 50, bright = 60, gale = 50, colours = ['blue'], wind, shown = true }: {
     /** How much it rains, from 0 to 100. */
     rain?: number;
     /** How low the clouds hang and how dark they are, from 0 to 100. */
@@ -31,6 +31,8 @@
     gale?: number;
     /** What the lightning glows in. With more than one, each strike takes one of them. */
     colours?: readonly EffectInk[];
+    /** The wind it alone is in, from -100 to 100. Left out, it is in the air all effects share. */
+    wind?: number;
     /** Lets it come up and move on. Gone, it costs nothing. */
     shown?: boolean;
   } = $props();
@@ -56,7 +58,7 @@
       if (!passed || !canvas.clientWidth) return;
       storm.width = canvas.clientWidth; storm.height = canvas.clientHeight;
       const covers = ledges.read().filter(({ shows }) => !shows);
-      Object.assign(storm, blown(air, performance.now() / 1000));
+      Object.assign(storm, blown(wind === undefined ? air : { ...air, wind }, performance.now() / 1000));
       storm.step(passed);
       passed = 0;
       for (const strike of storm.strikes) if (!strike.lit) {

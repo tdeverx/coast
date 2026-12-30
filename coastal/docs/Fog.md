@@ -10,6 +10,8 @@ Fog over the page. It lies low and comes apart on its way up, drifts with the wi
 | `size` | `number` | `100` | How large its banks are, from 50 to 150. |
 | `height` | `number` | `60` | How far up it stands, from 0 to 100. |
 | `colours` | `readonly EffectInk[]` | `['silver']` | What it is made of. With more than one, each bank takes another. |
+| `wind` | `number` |  | The wind it alone is in, from -100 to 100. Left out, it is in the air all effects share. |
+| `reacts` | `boolean` | `true` | A pointer stirs it. |
 | `shown` | `boolean` | `true` | Lets it roll in and thin out. Gone, it costs nothing. |
 
 <!-- /options -->

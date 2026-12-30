@@ -18,7 +18,7 @@
   import { air } from './air.svelte';
   import { blown, effectSettings, fit } from './settings';
   const every = Object.keys(kindsOf) as FireworkKind[];
-  let { strength = 65, often = 65, size = 100, sparks = 100, colours = effectInks, kinds = every, shown = true }: {
+  let { strength = 65, often = 65, size = 100, sparks = 100, colours = effectInks, kinds = every, wind, shown = true }: {
     /** How many go up close after each other, from 0 to 100. */
     strength?: number;
     /** How soon the next few come, from 0 to 100. */
@@ -31,6 +31,8 @@
     colours?: readonly EffectInk[];
     /** Which kinds of it go up: `willow`, `peony`, `ring`, `palm`, `crackle`. */
     kinds?: readonly FireworkKind[];
+    /** The wind it alone is in, from -100 to 100. Left out, it is in the air all effects share. */
+    wind?: number;
     /** Lets them come and go. What is in the air burns out first. Gone, it costs nothing. */
     shown?: boolean;
   } = $props();
@@ -49,7 +51,7 @@
     const go = () => {
       wait = undefined;
       show.width = canvas.clientWidth; show.height = canvas.clientHeight;
-      Object.assign(show, blown(air, performance.now() / 1000));
+      Object.assign(show, blown(wind === undefined ? air : { ...air, wind }, performance.now() / 1000));
       show.volley();
       // Everything else that moves takes its step first, see `Weather`.
       stop = link.glide((dt) => { passed += dt; turn = !turn; probe.style.width = turn ? '1px' : '0'; return !show.dark; });
@@ -58,7 +60,7 @@
       if (!passed || !canvas.clientWidth) return;
       show.width = canvas.clientWidth; show.height = canvas.clientHeight;
       const covers = ledges.read().filter(({ shows }) => !shows);
-      Object.assign(show, blown(air, performance.now() / 1000));
+      Object.assign(show, blown(wind === undefined ? air : { ...air, wind }, performance.now() / 1000));
       show.step(passed);
       passed = 0;
       for (const shell of show.shells) if (shell.age >= 0 && !shell.lit) {

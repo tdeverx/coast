@@ -12,6 +12,7 @@ A storm over the page: dark clouds along the top, lightning behind the page, and
 | `bright` | `number` | `60` | How bright a strike is, from 0 to 100. |
 | `gale` | `number` | `50` | How much wind it brings, on top of the wind there is, from 0 to 100. All effects feel it. |
 | `colours` | `readonly EffectInk[]` | `['blue']` | What the lightning glows in. With more than one, each strike takes one of them. |
+| `wind` | `number` |  | The wind it alone is in, from -100 to 100. Left out, it is in the air all effects share. |
 | `shown` | `boolean` | `true` | Lets it come up and move on. Gone, it costs nothing. |
 
 <!-- /options -->

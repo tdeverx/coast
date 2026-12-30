@@ -14,7 +14,7 @@
   import { inksAt, type EffectInk } from './inks';
   import { PAGE, watchLedges } from './ledges';
   import { blown, effectSettings, fit } from './settings';
-  let { strength = 65, size = 100, height = 60, colours = ['silver'], shown = true }: {
+  let { strength = 65, size = 100, height = 60, colours = ['silver'], wind, reacts = true, shown = true }: {
     /** How thick it is, from 0 to 100. */
     strength?: number;
     /** How large its banks are, from 50 to 150. */
@@ -23,6 +23,10 @@
     height?: number;
     /** What it is made of. With more than one, each bank takes another. */
     colours?: readonly EffectInk[];
+    /** The wind it alone is in, from -100 to 100. Left out, it is in the air all effects share. */
+    wind?: number;
+    /** A pointer stirs it. */
+    reacts?: boolean;
     /** Lets it roll in and thin out. Gone, it costs nothing. */
     shown?: boolean;
   } = $props();
@@ -48,7 +52,7 @@
       if (!passed || !canvas.clientWidth) return;
       fog.width = canvas.clientWidth; fog.height = canvas.clientHeight;
       const covers = ledges.read().filter(({ shows }) => !shows);
-      Object.assign(fog, blown(air, performance.now() / 1000));
+      Object.assign(fog, blown(wind === undefined ? air : { ...air, wind }, performance.now() / 1000));
       const time = Math.min(passed, 0.1);
       fog.step(time);
       passed = 0;
@@ -60,7 +64,7 @@
     let last: PointerEvent | undefined;
     const move = (event: PointerEvent) => {
       const time = last ? (event.timeStamp - last.timeStamp) / 1000 : 0;
-      if (last && time > 0 && time < 0.1) fog.stir(last.clientX, last.clientY, event.clientX, event.clientY, (event.clientX - last.clientX) / time, (event.clientY - last.clientY) / time);
+      if (last && reacts && time > 0 && time < 0.1) fog.stir(last.clientX, last.clientY, event.clientX, event.clientY, (event.clientX - last.clientX) / time, (event.clientY - last.clientY) / time);
       last = event;
     };
     // Back in over another edge it would seem to have jumped across.
