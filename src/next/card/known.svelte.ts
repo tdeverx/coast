@@ -39,7 +39,7 @@ export class Known {
     const all = ids.filter((one) => id.test(one));
     for (const one of all) { this.#ids.add(one); this.#left.delete(one); }
     // Whoever shows cards is told when what may be known changes, and that is asked for at once.
-    const may = `${this.#social} ${this.#likes} ${this.#scope} ${taste.revision}`;
+    const may = `${this.#social} ${this.#likes} ${this.#scope} ${taste.revision} ${taste.publication}`;
     if (may === this.#may) this.#soon();
     else { this.#may = may; clearTimeout(this.#wait); this.#wait = undefined; this.#ask(); }
     return () => {
@@ -57,19 +57,30 @@ export class Known {
     const ids = [...this.#ids, ...this.#left];
     this.#friends.update({ ids, scope: this.#scope, active: this.#social });
     if (!this.#likes) { this.#stop(); return; }
-    this.#taste ??= createCardTasteBatch((ids, signal) => api<CardTasteResponse>(`profile/card-taste?ids=${ids.join(',')}`, undefined, 'GET', { signal }).then((answer) => { this.#why(ids, answer); return answer; }));
+    this.#taste ??= createCardTasteBatch((ids, signal) => api<CardTasteResponse>(`profile/card-taste?ids=${ids.join(',')}`, undefined, 'GET', { signal }).then((answer) => { if (!signal.aborted) this.#why(ids, answer); return answer; }));
     // What someone said about their taste since makes other matches of them.
-    this.#taste.refresh(String(taste.revision));
+    this.#taste.refresh(`${taste.revision} ${taste.publication}`);
     const held = new Set(ids);
-    for (const [one, stop] of this.#watched) if (!held.has(one)) { stop(); this.#watched.delete(one); }
+    for (const [one, stop] of this.#watched) if (!held.has(one)) { stop(); this.#watched.delete(one); this.#pending.delete(one); }
     for (const one of ids) if (!this.#watched.has(one)) this.#watched.set(one, this.#taste.watch(one, (score) => { if (score !== undefined && this.matches[one] !== score) this.matches = { ...this.matches, [one]: score }; }));
   }
-  #why(ids: string[], { whys = {} }: CardTasteResponse) {
+  #pending = new Set<string>();
+  #why(ids: string[], { whys = {}, scores, pending = [] }: CardTasteResponse) {
+    if (ids.some(id => this.#pending.has(id) && !pending.includes(id))) taste.settled++;
+    for (const id of ids) this.#pending.delete(id);
+    for (const id of pending) this.#pending.add(id);
+    const settled = ids.filter(id => !(id in scores) && !pending.includes(id) && id in this.matches);
+    if (settled.length) {
+      const rest = { ...this.matches };
+      for (const id of settled) delete rest[id];
+      this.matches = rest;
+    }
+    for (const id of pending) whys[id] = 'Updating your match…';
     if (ids.every((one) => this.whys[one] === whys[one])) return;
     const all = { ...this.whys };
     for (const one of ids) if (whys[one]) all[one] = whys[one]; else delete all[one];
     this.whys = all;
   }
-  #stop() { for (const stop of this.#watched.values()) stop(); this.#watched.clear(); this.#taste?.dispose(); this.#taste = undefined; }
+  #stop() { for (const stop of this.#watched.values()) stop(); this.#watched.clear(); this.#pending.clear(); this.#taste?.dispose(); this.#taste = undefined; }
   stop = () => { clearTimeout(this.#wait); this.#wait = undefined; this.#friends.cancel(); this.#stop(); };
 }

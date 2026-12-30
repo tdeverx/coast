@@ -51,6 +51,10 @@ run('an explicit answer alone can surface both a cameo and a lead without pinnin
   expect(read.get(lead)!.score).toBe(read.get(both)!.score);
   expect(read.get(cameo)!.score!).toBeLessThan(read.get(lead)!.score!);
   expect(read.get(cameo)!.score!).toBeGreaterThan(50);
+  for (const id of [lead,cameo]) {
+    const match = read.get(id)!;
+    expect(match.reasons?.[0]).toMatchObject({trait:'person:346',short:'You love Indigo Peak',points:match.score! - 50});
+  }
   expect(read.get(namesake)!.score).toBeNull();
   expect((await row()).sort()).toEqual([lead, cameo, both].sort());
   expect((await row()).at(-1)).toBe(cameo);
@@ -102,6 +106,13 @@ run('a trained viewer also gets the actor-only match in the real shortlist and r
   expect(scores.get(cameo)!.score!).toBeGreaterThan(50);
   const kept = await db`select score from user_taste_scores where user_id=${owner} and work_id=${cameo}`;
   expect(kept[0]?.score).toBe(scores.get(cameo)!.score);
+  const inspected = await selectedItemMatches(owner,[lead,cameo],true);
+  for (const id of [lead,cameo]) {
+    const reason = inspected.get(id)?.reasons?.[0];
+    expect(reason).toEqual(scores.get(id)?.reasons?.[0]);
+    expect(reason).toMatchObject({trait:'person:346',short:'You love Indigo Peak'});
+    expect(reason?.points).toBeGreaterThan(0);
+  }
   expect(await row()).toEqual(expect.arrayContaining([lead,cameo,both]));
 });
 

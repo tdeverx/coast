@@ -22,6 +22,9 @@ export class Taste {
   refused = $state.raw<TasteRefused>();
   /** Another one each time what they say has changed, so what is made of it is asked for again. */
   revision = $state(0);
+  /** A replacement profile, or the first batch that no longer needs a retry. */
+  publication = $state('');
+  settled = $state(0);
   /** They said something since the page loaded, which counts before Coast has learned anything. */
   begun = $state(false);
   /** What a page in the sidebar is about, and how to open that page. The shell sets that. */

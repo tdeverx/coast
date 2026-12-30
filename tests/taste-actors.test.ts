@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { measuredReasons } from '../src/lib/social/taste-reasons';
 import { feedbackTraits } from '../src/lib/social/taste-feedback';
 import { personKey, screenRoles } from '../src/lib/social/taste-people';
 import { scorePersonalTaste, trainPersonalTaste, type PersonalTasteFeatures, type PersonalTasteObservation } from '../src/lib/social/taste-personal';
@@ -90,6 +91,8 @@ test('late credits can teach a preference for leads without making a cameo decis
     expect(profile.affinities.filter(t => t.dimension === 'cast').map(t => t.id)).toEqual([actor.id]);
     const full = scorePersonalTaste(profile, lead);
     const small = scorePersonalTaste(profile, cameo);
+    const reasons = measuredReasons({...full,native:full.score,rule:'personal'},[],new Map());
+    expect(reasons[0]).toMatchObject({trait:person,short:actor.name,good:stars === 5});
     const sign = Math.sign(stars-3);
     expect(sign * (full.score! - 50)).toBeGreaterThan(sign * (small.score! - 50));
     expect(sign * (small.score! - 50)).toBeGreaterThan(0);

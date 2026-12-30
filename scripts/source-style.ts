@@ -92,6 +92,7 @@ export const styleFiles = [
   'src/lib/social/taste-root.server.ts',
   'src/lib/social/taste-cache.server.ts',
   'src/lib/social/taste-feedback.ts',
+  'src/lib/social/taste-reasons.ts',
   'src/lib/social/taste-people.ts',
   'src/lib/social/taste-people.server.ts',
   'src/lib/catalogue/screen-credits.server.ts',

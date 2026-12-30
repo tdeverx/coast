@@ -19,7 +19,8 @@ import type {SelectedRule} from './taste-selected';
 import type {TasteV2Result} from './taste-v2';
 import {compactTraits,TraitNames} from './taste-compact';
 import {BoundedStore} from './taste-store';
-import type {Reason} from './taste-said';
+import type {Trait} from './taste-said';
+import {measuredReasons,type MatchReason} from './taste-reasons';
 import {withSaid} from './taste-said.server';
 
 type Stored={stamp:string;model:PersonalTasteProfile;families:MatchEvidence['families'];reference:ReturnType<typeof buildSelectedReference>|null;
@@ -30,7 +31,7 @@ type Target={id:string;kind:string;root:string;medium:TasteMedium;fold:number|nu
 export type PersonalItemMatch={root:string;withheld:boolean;pending:boolean;score:number|null;confidence:number;
   native:number|null;rule:SelectedRule|null;reason:string;signals:TasteV2Result['signals'];base?:number;
   /** What Coast learned by itself, before what they said counted. Only there when that changed it. */
-  learned?:number|null;reasons?:Reason[]};
+  learned?:number|null;reasons?:MatchReason[]};
 
 // A person's models are kept as numbers while that person looks at cards, and given back after
 // that. The database keeps the whole publication: names of films behind a trait come from there.
@@ -117,20 +118,24 @@ export async function selectedItemMatches(userId:string,workIds:readonly string[
   const config = verified ?? await requireFeature(userId,'personalisation');
   if (!config.features.personalisation) return new Map<string,PersonalItemMatch>();
   const targets = await publishedTargets(userId, config.homeOwnerId ? await visibleTitles(userId, [...workIds]) : workIds);
-  const { matches, trained } = await matchTargets(userId, targets, config, inspect, keys => references(userId, keys, inspect));
+  const permitted = !config.homeOwnerId || await visibleTasteEvidence(userId);
+  const traces = new Map(targets.map(t => [t.id,new Map<Trait,number>()]));
+  const { matches, trained } = await matchTargets(userId, targets, config, permitted, keys => references(userId, keys, inspect), traces);
   const told = await withSaid(userId, targets.map(({id, root, medium}) => {
     const {score, pending} = matches.get(id)!;
-    return {id, root, medium, score, trained:pending ? undefined : trained.has(id)};
+    return {id, root, medium, score, trace:traces.get(id), trained:pending ? undefined : trained.has(id)};
   }));
-  for(const [id,{score,reasons,prior}] of told){
-    const match=matches.get(id)!;
+  for (const [id,match] of matches) {
+    const {score,reasons,prior,pattern} = told.get(id) ?? {score:match.score,reasons:[]};
     if(score!==match.score)Object.assign(match,{learned:prior ?? match.score,score,
       ...(match.score===null&&{reason:prior === undefined ? 'From what you said' : 'Signed personal preferences'})});
-    match.reasons=reasons;
-  }
-  // The parts of the number name and count what a model learned from. Once any of that is out of a managed profile's sight, it gets the number alone.
-  if (inspect && matches.size && config.homeOwnerId && !(await visibleTasteEvidence(userId))) {
-    for (const match of matches.values()) match.signals = [];
+    if (permitted && match.score !== null) {
+      match.reasons = measuredReasons(match,reasons,traces.get(id)!,pattern);
+    }
+    if (!inspect || !permitted) {
+      match.signals = [];
+      delete match.base;
+    }
   }
   return matches;
 }
@@ -152,7 +157,7 @@ type ReadModels = (keys: Key[]) => Promise<Map<string, Stored>>;
 
 /** Both readers use the same features, independent family predictions and selected rules.
  * During a refresh the new publication is still private to the job until it commits. */
-async function matchTargets(userId: string, targets: Target[], config: FeatureConfig, inspect: boolean, read: ReadModels) {
+async function matchTargets(userId: string, targets: Target[], config: FeatureConfig, inspect: boolean, read: ReadModels, traces?:Map<string,Map<Trait,number>>) {
   const result = new Map<string, PersonalItemMatch>();
   const trained = new Set<string>();
   const primary = await read(targets.map(t => ({ medium: t.medium, fold: t.fold ?? -1 })));
@@ -194,7 +199,7 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
     if(!entry||match.pending)continue;
     const item=targetFeatures({...t,precise:t.id!==t.root},features);
     if (entry.model.statements) trained.add(t.id);
-    const { baseline, ...own } = scorePersonalTaste(entry.model,item,{details:inspect});
+    const { baseline, ...own } = scorePersonalTaste(entry.model,item,{details:inspect,trace:traces?.get(t.id)});
     Object.assign(match,{...own,native:baseline ?? own.score,rule:'personal'});
     if (baseline !== undefined && baseline !== own.score) {
       // Preserve the existing breakdown's separate "What you said" line.

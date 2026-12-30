@@ -19,5 +19,5 @@ const signs: [RegExp, IconName][] = [
 ];
 const signOf = (label: string): IconName => (/^publisher/i.test(label) ? 'collection' : signs.find(([of]) => of.test(label))?.[1] ?? 'info');
 export const factOf = ({ icon, label, value, line, href, away }: Line): FactContent => ({ icon: icon ?? signOf(label), label, value: value ?? line, href, away });
-/** A genre and a studio have a page of their own. */
-export const traitHref = (trait: Trait, name: string) => (trait.startsWith('genre:') ? genreHref(name) : trait.startsWith('studio:') ? makerHref('studios', name) : undefined);
+/** A genre, a studio and a credited person have pages of their own. */
+export const traitHref = (trait: Trait, name: string) => (trait.startsWith('person:') ? `/people/${trait.slice(7)}` : trait.startsWith('genre:') ? genreHref(name) : trait.startsWith('studio:') ? makerHref('studios', name) : undefined);

@@ -1,0 +1,112 @@
+{
+  "epoch": "people-reasons-2026-12-30",
+  "baseline": "76c945afc378e6fe2d6449f97ea6c8b3f1e99df2",
+  "blanketAcceptance": false,
+  "review": [
+    "Carried signed contributions from the prediction into one ordered explanation for cards, About and the sidebar. The displayed amounts include the selected adjustment, declaration movement and rounding.",
+    "Exercised a strong combination, a learned actor, identity-safe correction, cancelled preferences and the provisional-to-completed card transition. The same model produces the numeric match.",
+    "Restricted accounts with evidence no longer visible keep the number without the private details."
+  ],
+  "files": {
+    "docs/taste-match.md": {
+      "previous": "e425d8a972e0ec0d98a3ab7a9bb96919c7a8bf95572cf8f68e98cb1967c49668",
+      "current": "e0b6ea35df1f332c3a84e7cfba2526ff23dfa3fdf143b4d4c1edebe06e1ee1b7"
+    },
+    "scripts/source-style.ts": {
+      "previous": "8f04dcd0a30fa9d937a514abac32ee5955ba6f5f54553b2f8c73e69a431486bc",
+      "current": "ae6db61f7c7417c077ae05dd8c2d75075955caac4024df0e2b846854561aaba3"
+    },
+    "src/lib/social/taste-feedback.ts": {
+      "previous": "8323a7d87ac4553f31eab4d6db3fda26150b1576b2679fc5f0cc2d1324c4960e",
+      "current": "e2337c8313b3de4a7bba0e644d9dfeffcd3e70e119b9a69137ba8b9ad9c809c0"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "008e44604d8d65c5826cdad19cbf9ef04eed15aa4199b3f6ebc52e3aed406582",
+      "current": "2208547411a4902785b3efadf778d7e5cffb3ea830bfd70e9d182785752e9af7"
+    },
+    "src/lib/social/taste-profile.ts": {
+      "previous": "a87cddb5f299ffe5266c72e73be13b6e0de3016ac1b3d0950ebb6ddd7c86ad9d",
+      "current": "a80fa975a24e9fc6d0c23d1f2100b45b0e7bba878f79adf0a638c73b048d7b2c"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "ba26043f02e6090b5050de0672f8ae3828ca62e7ac58e3da56cc57d848279a5a",
+      "current": "e95b3dd77f894e8aadfc2a7998442254a7734d6b451f4fe593737e4d6554a98c"
+    },
+    "src/lib/social/taste-said.ts": {
+      "previous": "0c2a32312cc99398b8ca4b16393944a2fa443d6d98d7670afd0dafb28effb1c6",
+      "current": "2d48fe39c166f90bb2e847e76e244abbe61ce158cc1e5b776d707671845af0aa"
+    },
+    "src/lib/social/taste-v2.ts": {
+      "previous": "5a95d44631dbd06efde6175a89815fcaaa34e7414a8e674930e41dd91b6d0feb",
+      "current": "c63a8647299499c593f1be28e1d999f109424a71eddb737429efdbfa3bf60268"
+    },
+    "src/lib/ui/card-taste-batch.ts": {
+      "previous": "4ac68e2f09af416e1f184dc7c07b7be29608eb117340bce4bee409724f9f625b",
+      "current": "773bc94c5ad6ed93a903c826a9d696da67191b838bc5a47c30965d1581483ba6"
+    },
+    "src/next/Shell.svelte": {
+      "previous": "d554e705b31eeef19cdc6c491e0f5b465f453b500dae041dca3c7da7570bf954",
+      "current": "d9da48a6b6fc964fd75e6a254bb237d40d5b4a82b6074dafcf4e50cbed4d9e81"
+    },
+    "src/next/card/asks/words.ts": {
+      "previous": "714b9a22737d31b01e1c46b299a16aa9552f3fccd6eff8942db2e935659c3a86",
+      "current": "4c9e5b36e2f71d016f1a277e22c917ea06d77133ccd08370a7445bdaeab76c0b"
+    },
+    "src/next/card/known.svelte.ts": {
+      "previous": "67292c7f9d9537f182d55460b4f904e200568f4ef0b700bfebef2b05af33a321",
+      "current": "fe7a88e211b79219483eef4540200d29ce363addf2bdbc392a20c9b4af3793a9"
+    },
+    "src/next/page/About.svelte": {
+      "previous": "e1b3c9cf9c6469858c009819b1f7d900a4c203ba46459ea78759b0facbe197bd",
+      "current": "6933d35524bbf4e1b8f7bb7baaa92b331be78db72da6b69fe66d6cb53e323d8d"
+    },
+    "src/next/page/facts.ts": {
+      "previous": "3cd54721d69b3f0a08f2b831eef3ab540deff6bd68f0dd7fcde1285db1a0475c",
+      "current": "278e2e26f99ce0f8034f1a75732232d4a81eed0f8f905919531449f8f54b8e77"
+    },
+    "src/next/taste/Why.svelte": {
+      "previous": "a8e078089fddd382d9450fa3be97245520b9c40b90458e5d260debbd90b43a21",
+      "current": "d8d4987670eb26396cabdd0cb898e8240af3ed36d8bae83b1b26b4050e9a15f1"
+    },
+    "src/next/taste/taste.svelte.ts": {
+      "previous": "92c3dd290f7c50ad8dcfa9340009e77da6a6b872c461913b9f9b2395cfdc07ab",
+      "current": "955ef3264cad390a51b24a954ae00e63bd23dd4db344522b694b1ae8ac0b13da"
+    },
+    "src/next/taste/words.ts": {
+      "previous": "4d8728729d18528d3436f01d7b35eb861139604c1382b3a267e73e6c3d1e703b",
+      "current": "67831141315ec4a35439b02d5652cdf9a7a8c013da02eece0ef23ac65c043bdb"
+    },
+    "tests/card-taste-batch.test.ts": {
+      "previous": "a3468f0290286a16e8b3e82209eed21d5d202fbb57d9eff456f14f914e943799",
+      "current": "c9f8345537c003592eb3159e99efd49b4286b4c8f4891a527cdf9a25df4b79b5"
+    },
+    "tests/next-taste.test.ts": {
+      "previous": "5f0d883f882b61a0227ab7cfa17fac76a35e6ce7061f0e6621ca957db6957cdf",
+      "current": "d7ad3540e9df53082010d0ffd0411cea7c1f1dca2a963366c9311a83c10bf17c"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "9666737cb62a609bc9209a0e0d54d8dd4f914cd69b00157afd9aba2ffc909f04",
+      "current": "fea25ab99b75a79025032fafa5e7cd1e9b0ba02f093835968e8fb44e1d775763"
+    },
+    "tests/taste-actors-db.test.ts": {
+      "previous": "4d832bcc8f8eed08d1d1087c2a6b0c67de8690ac03eb9a981e9e61423f7987aa",
+      "current": "3648d548b0bf2b6e8df60f1e003c1a7d95b1ab10165b66719f795da16ab40379"
+    },
+    "tests/taste-actors.test.ts": {
+      "previous": "7c0b099d87fcb26ce357198aff628f5dab49895ee6f92b98f9d26e779d5721e4",
+      "current": "8de8f363cfacc7ac27f87089a2375ed40dc45b95e6f25e20ee2d60d94f8cb9e5"
+    },
+    "tests/taste-cache-db.test.ts": {
+      "previous": "303f29080d2d2d30823095e7638b3ab91eec2920779cee787938808c6d929420",
+      "current": "fb9ce78ad0941a9f712b7cbdc0e79715ca2b7eecc36fb5738566dffbb6d1a208"
+    },
+    "tests/taste-feedback.test.ts": {
+      "previous": "0e69ea1183b2d2a4c75d2278997a00a331c062dbb7850f1b0d9dd34332b5f3a5",
+      "current": "8d59c1310a9c879b507aa52d0ec9a075e1514279c383a3d1a7be87e2fc0bca79"
+    },
+    "tests/taste-said-db.test.ts": {
+      "previous": "97a5fb1ddd05308f47b082c2e170409dc2bc9643a1457dc1de3ec03bf36e032c",
+      "current": "1ad5785d018b8a491a330b2a0ef2e1c3a6f629f3c0500f7f381064a298934dff"
+    }
+  }
+}

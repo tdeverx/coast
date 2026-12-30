@@ -1,3 +1,6 @@
+import { measuredReasons } from '../src/lib/social/taste-reasons';
+import { partsOf, type Match } from '../src/next/card/asks/words';
+import type { TasteV2Signal } from '../src/lib/social/taste-v2';
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { Reason, Trait } from '../src/lib/social/taste-said';
 import type { TasteAnswer, TasteChoice } from '../src/lib/social/taste-page';
@@ -90,6 +93,28 @@ test('a few reasons on either side, and a few things of each group to begin with
   expect([good.length, bad.map(({ short }) => short)]).toEqual([4, ['9']]);
   const one = (trait: string): TasteChoice => ({ trait: trait as Trait, name: trait, word: trait }), all: TasteAnswer = { said: [], doubts: [], groups: [{ name: 'Genres', all: ['genre:a', 'genre:b', 'genre:c', 'genre:d'].map(one) }, { name: 'Themes', all: ['tag:a', 'tag:b'].map(one) }] };
   expect(openOf(all, (trait) => trait === 'genre:a').map(({ trait }) => trait)).toEqual(['genre:b', 'genre:c', 'genre:d', 'tag:a', 'tag:b']);
+});
+test('the largest measured lift leads the card, About and the addition, even beside a stated love', () => {
+  const signal = {works:4,rated:3,affinity:75};
+  const signals = [
+    {...signal,dimension:'combination',id:'pair',name:'Harbor Studio + Drama',contribution:15.13},
+    {...signal,dimension:'cast',id:'tmdb:772',name:'Fable Grey',contribution:7.79},
+    {...signal,dimension:'genres',id:'crime',name:'Crime',contribution:-2.92},
+  ] as TasteV2Signal[];
+  const core = {score:71,native:70,learned:70,rule:'personal' as const,signals};
+  const said:Reason = {trait:'genre:drama',name:'Drama',short:'You love drama',how:2,good:true,line:'You said so yourself'};
+  const reasons = measuredReasons(core,[said],new Map([['genre:drama',.02]]));
+  expect(reasons.map(one => one.short)).toEqual(['Harbor Studio + Drama','Fable Grey','Crime','You love drama']);
+  expect(reasons[1]?.trait).toBe('person:772');
+  const about = whySays(71,reasons).map(one => typeof one === 'string' ? one : one.text).join('');
+  expect(about).toContain('Harbor Studio + Drama');
+  expect(about).not.toContain('love drama');
+  const parts = partsOf({...core,base:50,reasons} as Match,'film');
+  expect(parts[1].label).toBe(reasons[0].short);
+  const value = (word:string) => Number(word.replace('%','').replace('−','-'));
+  expect(parts.reduce((sum,part) => sum + value(part.value!),0)).toBeCloseTo(71,6);
+  const zero = measuredReasons({...core,score:70},[said],new Map([['genre:drama',0]]));
+  expect(zero.at(-1)?.points).toBe(0);
 });
 describe('why it fits, in a sentence', () => {
   const own = (trait: Trait, name: string, how: -2 | -1 | 1 | 2): Reason => ({ trait, name, how, good: how > 0, short: '', line: '' }), learned = (trait: Trait, name: string, like: string, good = true): Reason => ({ trait, name, good, short: '', line: '', like });

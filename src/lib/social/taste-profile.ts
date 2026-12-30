@@ -524,7 +524,7 @@ export type TasteReference={
  creators?: CreatorPreferences;
 };
 type TasteReason={dimension:TasteDimension;name:string;direction:Direction;samples:number};
-type SignalEvidence=Omit<TasteReason,'dimension'>&{explicit:number;affinity:number;support:number;creator?:{liked:number;rated:number;independent:number}};
+type SignalEvidence=Omit<TasteReason,'dimension'>&{id?:string;share?:number;explicit:number;affinity:number;support:number;creator?:{liked:number;rated:number;independent:number}};
 export type TasteSignalBreakdown={dimension:TasteDimension;context:boolean;fit:number;matched:number;compared:number;weightShare:number;evidence:SignalEvidence[]};
 export type TasteScoreBreakdown={
  signals:TasteSignalBreakdown[];
@@ -575,7 +575,7 @@ export function prepareTasteReference(profile:SavedTasteProfile,ratingWeights?:T
 }
 
 /** JSONB key order is immaterial. Evaluate genres before their descriptive aliases on every read. */
-export function scorerFromReference(reference:TasteReference,inspect=false){
+export function scorerFromReference(reference:TasteReference,inspect:boolean|'terms'=false){
  return (features:TasteFeatures):TasteFit=>{
   const dimensions:TasteFit['dimensions']={},reasons:(TasteReason&{strength:number})[]=[];
   const signals: (Omit<TasteSignalBreakdown,'weightShare'>&{weight:number})[]|undefined=inspect?[]:undefined;
@@ -638,7 +638,7 @@ export function scorerFromReference(reference:TasteReference,inspect=false){
     numerator+=value*reliability;
     strongestContribution=Math.max(strongestContribution,reliability);
     const strength=Math.abs(value)*reliability;
-    evidence?.push({name,direction,samples,explicit,affinity:Math.round(50+50*value),support:baseReliability,strength,
+    evidence?.push({...(inspect==='terms' && {id:feature.id,share:value*reliability}),name,direction,samples,explicit,affinity:Math.round(50+50*value),support:baseReliability,strength,
      ...(pattern?{creator:{liked:pattern.liked,rated:pattern.rated,independent:pattern.independent}}:{})});
     if(strength>bestStrength||strength===bestStrength&&best&&name<best.name){
      best={dimension,name,direction,samples};bestStrength=strength;
@@ -665,7 +665,8 @@ export function scorerFromReference(reference:TasteReference,inspect=false){
    matches+=known;
    dimensions[dimension]=Math.round(50+50*fit);
    if(evidence)signals?.push({dimension,context:contextual,fit:dimensions[dimension]!,matched:known,compared,weight,
-    evidence:evidence.sort((a,b)=>b.strength-a.strength||a.name.localeCompare(b.name)).slice(0,5).map(({strength,...entry})=>entry)});
+    evidence:inspect==='terms' ? evidence.map(({strength,...entry})=>({...entry,share:entry.share! / support}))
+      : evidence.sort((a,b)=>b.strength-a.strength||a.name.localeCompare(b.name)).slice(0,5).map(({strength,...entry})=>entry)});
    if(best)reasons.push({...best,strength:bestStrength*weight/strongestContribution});
   }
   // Correlated context such as language and country corroborates the primary evidence.

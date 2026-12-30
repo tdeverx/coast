@@ -18,12 +18,14 @@
   // Why it fits is only asked for once someone gets here.
   let near = $state(false);
   const answer = createResource<{ match: Match | null }>({ match: null }), asks = $derived(near && fits ? tastePath(fits.id, fits.kind as Made, false) : undefined);
-  $effect(() => { const path = asks; void taste.revision; if (path) untrack(() => void answer.load((signal) => api(path, undefined, 'GET', { signal }))); });
+  $effect(() => { const path = asks; void taste.revision; void taste.publication; void taste.settled; if (path) untrack(() => void answer.load((signal) => api(path, undefined, 'GET', { signal }))); });
   $effect(() => answer.dispose);
-  const match = $derived(answer.data.match), said = $derived(fits && answer.ready && match && 'reasons' in match ? whySays(fits.score, match.reasons ?? [], ({ trait, name }, text) => ({ text, href: traitHref(trait, name), onclick: fits.onwhy })) : []);
+  const match = $derived(answer.data.match);
+  const said = $derived(!fits || !answer.ready || !match || !('pending' in match) ? [] : match.pending ? ['Updating your match…']
+    : whySays(match.score ?? fits.score, match.reasons ?? [], ({ trait, name }, text) => ({ text, href: trait && traitHref(trait, name), onclick: fits.onwhy })));
   const facts = $derived<FactContent[]>([
     ...(rates && can.rate ? [{ icon: 'star' as const, label: 'You', control: stars }] : []),
-    ...(fits ? [{ icon: 'sparkle' as const, label: 'Match', value: `${fits.score}%`, onclick: fits.onwhy }] : []),
+    ...(fits ? [{ icon: 'sparkle' as const, label: 'Match', value: `${match?.score ?? fits.score}%`, onclick: fits.onwhy }] : []),
     ...scores.map(({ from, value, href }) => ({ icon: 'globe' as const, label: from, value, href, away: !!href })),
     ...short.map(factOf),
   ]);

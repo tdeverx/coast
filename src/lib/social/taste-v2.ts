@@ -5,7 +5,8 @@ import {applyTasteV2Display, fitTasteV2Display, tasteV2DisplayFolds, tasteV2Disp
 import {asFit, fitOrderedRatings, fromStars, orderedValue, type OrderedModel, type OrderedObservation} from './taste-v2-ordinal';
 import type {TasteObservation} from './taste-training';
 import { castPull, isPerson } from './taste-people';
-import { statementRatingMinimum, type Statement } from './taste-said';
+import { statementRatingMinimum, type Statement, type Trait as StatementKey } from './taste-said';
+import { topicOf } from './taste-topics';
 import { favouritePattern, type TastePatterns } from './taste-patterns';
 import { sharedEstimate, type SharedTopics } from './taste-transfer';
 import { patternTraits, fitPreferences, fitStatements, statementEffect, type StatementFit } from './taste-feedback';
@@ -438,7 +439,7 @@ function index(profile:TasteV2Profile<TasteMedium>) {
 }
 
 /** Compact server-side result. Contributions are points on the card's scale. */
-export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:TasteV2Features, options:{details?:boolean; baseline?:boolean}={}):TasteV2Result {
+export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:TasteV2Features, options:{details?:boolean; baseline?:boolean; trace?:Map<StatementKey,number>}={}):TasteV2Result {
   if (!profile.works && profile.shared) {
     const hint = sharedEstimate(profile.shared, features);
     return hint ? {...hint, signals:[], reason:'Shared personal preferences'}
@@ -468,7 +469,10 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
           const label = (key:string) => isPerson(key)
             ? [...features.creators ?? [], ...features.directors ?? [], ...features.cast ?? []]
               .find(person => person.id === 'tmdb:' + key.slice(7))?.name ?? 'Person'
-            : key.slice(key.indexOf(':') + 1);
+            : topicOf.get(key as StatementKey)?.name ??
+              [...features.studios ?? [], ...features.networks ?? [], ...features.developers ?? [], ...features.tags ?? [],
+                ...features.themes ?? [], ...features.genres ?? [], ...features.artists ?? [], ...features.writers ?? []]
+                .find(term => term.name.toLowerCase() === key.slice(key.indexOf(':') + 1))?.name ?? key.slice(key.indexOf(':') + 1);
           raw.signals.unshift({dimension:'combination', id:pairKey(topic, other), name:label(topic) + ' + ' + label(other),
             affinity:score, works:families, independent:families, rated:families, confidence,
             watched:0, completed:0, returns:0, favourites:0, drops:0, supporting:[], contradicting:[],
@@ -478,8 +482,9 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
         raw.score = score;
       }
     }
+    const before = raw.score ?? 50;
     const effect = !options.baseline && profile.statements ?
-      statementEffect(profile.statements, profile.medium, features, raw.score, context) : undefined;
+      statementEffect(profile.statements, profile.medium, features, raw.score, context, options.trace) : undefined;
     if (effect !== undefined) {
       raw.baseline = raw.score === null ? null : Math.round(applyTasteV2Display(profile.display, raw.score));
       const from = raw.score ?? 50;
@@ -492,7 +497,9 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
     }
     if(raw.score===null || !profile.display) return raw;
     const adjusted=applyTasteV2Display(profile.display,raw.score);
-    const factor=raw.score===50 ? 1 : (adjusted-50)/(raw.score-50);
+    // Display the learned terms on their own scale. A later declaration
+    // moves only its own line, never the relative weight of the cast.
+    const factor = before === 50 ? 1 : (applyTasteV2Display(profile.display,before)-50)/(before-50);
     const signals=raw.signals.map(t=>({...t,contribution:t.contribution*factor}));
     return {...raw,score:Math.round(adjusted),signals,
       ...(details?{base:adjusted-signals.reduce((total,s)=>total+s.contribution,0)}:{})};
@@ -607,7 +614,7 @@ function personalModels(profile:TasteV2Profile<TasteMedium>):PersonalScorers {
     }
     models={rated,actions,retained:profile.retainedViewing?scorerFromReference(profile.retainedViewing):undefined,
       signed:profile.signed?scorerFromReference(profile.signed):undefined,
-      signedDetail:profile.signed?scorerFromReference(profile.signed,true):undefined};
+      signedDetail:profile.signed?scorerFromReference(profile.signed,'terms'):undefined};
     personalScorers.set(profile,models);
   }
   return models;
@@ -734,16 +741,22 @@ function balance(profile:TasteV2Profile<TasteMedium>, features:TasteV2Features, 
   if(details) {
     for(const s of personal.signals) signals.push({...s,contribution:s.contribution*(1-fraction)});
     const parts=(signed.breakdown?.signals??[]).filter(s=>s.weightShare>0 && s.evidence.length);
-    const partialSum=parts.reduce((sum,s)=>sum+(s.fit-50)*s.weightShare,0);
-    const scale=Math.abs(partialSum)>1e-5 ? (signed.score-50)/partialSum : 0;
-    for(const part of parts) {
-      const top=part.evidence[0];
-      const trait=features[part.dimension]?.find(t=>t.name===top.name);
-      if(!trait) continue;
-      const known=index(profile).traits.get(fingerprint(part.dimension,trait.id));
-      if(!known) continue;
-      signals.push({...known,name:part.dimension+' · '+top.name,id:'signed:'+known.id,affinity:part.fit,groupExample:top.name,
-        contribution:scale*fraction*(part.fit-50)*part.weightShare});
+    // Attribute the signed score to the actual identities and signed
+    // shares. A name may belong to several people with opposing evidence.
+    const terms = parts.flatMap(part => part.evidence.map(item => ({
+      dimension:part.dimension, id:item.id!, weight:part.weightShare * item.share!,
+    })));
+    const partialSum = terms.reduce((sum,term) => sum + term.weight,0);
+    const scale = Math.abs(partialSum)>1e-5 ? Math.max(0,(signed.score-50)/partialSum) : 0;
+    const existing = new Map(signals.map(s => [fingerprint(s.dimension,s.id),s]));
+    for (const term of terms) {
+      const key = fingerprint(term.dimension,term.id);
+      const known = index(profile).traits.get(key);
+      if (!known || !term.weight || !scale) continue;
+      const delta = scale * fraction * term.weight;
+      const same = existing.get(key);
+      if (same) same.contribution += delta;
+      else signals.push({...known,contribution:delta});
     }
     signals.sort((a,b)=>Math.abs(b.contribution)-Math.abs(a.contribution));
   }

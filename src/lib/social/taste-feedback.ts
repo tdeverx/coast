@@ -105,7 +105,7 @@ export function fitStatements(medium: TasteMedium, statements: readonly Statemen
 }
 
 export function statementEffect(model: StatementFit, medium: TasteMedium, features: TasteV2Features, score: number | null,
-  context?: readonly string[]) {
+  context?: readonly string[], trace?:Map<Trait,number>) {
   const roles = screenRoles(features);
   const traits = feedbackTraits(medium, features, roles);
   const estimate = score === null ? 'standalone' : 'coefficient';
@@ -124,8 +124,10 @@ export function statementEffect(model: StatementFit, medium: TasteMedium, featur
   let negative = 1;
   for (const {trait, effect} of matches) {
     if (matches.some(other => other.effect * effect < 0 && majorRole(roles, other.trait) && narrower(other.trait, trait))) continue;
+    const before = negative - positive;
     if (effect > 0) positive *= 1 - effect;
     else negative *= 1 + effect;
+    trace?.set(trait,negative - positive - before);
   }
   return negative - positive;
 }

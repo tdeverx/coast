@@ -11,6 +11,7 @@ import type {ShelfItem} from '#lib/ui/shelves/types.js';
 import {tmdbCastFeatures} from '#lib/providers/tmdb/taste-credits.js';
 import type {CastMember, CatalogueFacts} from '#lib/providers/contracts.js';
 import {localPeople} from '#lib/catalogue/screen-credits.server.js';
+import type {MatchReason} from './taste-reasons';
 import {personStatements, statementTarget} from './taste-people.server';
 import {isPerson, personKey, screenRoles} from './taste-people';
 import {BoundedStore} from './taste-store';
@@ -151,20 +152,22 @@ export async function personTaste(userId:string):Promise<Person>{
 }
 
 /** Explanations always use the viewer's words. Only cold models need a numeric adjustment. */
-export async function withSaid(userId:string,targets:readonly {id:string;root:string;score:number|null;trained?:boolean;medium?:TasteMedium}[]){
+export async function withSaid(userId:string,targets:readonly {id:string;root:string;score:number|null;trained?:boolean;medium?:TasteMedium;trace?:Map<Trait,number>}[]){
  const {taste,statements,rated,mature}=await personTaste(userId);
- if(!targets.length||(!statements.length&&!rated.length))return new Map<string,{score:number|null;reasons:Reason[];prior?:number}>();
+ if(!targets.length||(!statements.length&&!rated.length))return new Map<string,{score:number|null;reasons:Reason[];prior?:number;pattern?:string}>();
  const traits=await workTraits(targets.map(({root})=>root));
- return new Map(targets.map(({id,root,score,trained,medium})=>{
+ return new Map(targets.map(({id,root,score,trained,medium,trace})=>{
    const work = traits.get(root) ?? {id:root, traits:[]};
    const fitted = trained ?? (!!medium && mature.has(medium));
    const prior = !fitted && score === null ? taste.pendingRating(work) : undefined;
-   const match = taste.matchOf(work, prior ?? score, undefined, fitted);
-   return [id, {score:match.score, prior, reasons:match.score === null ? [] : taste.reasonsOf(work,match)}] as const;
+   const match = taste.matchOf(work, prior ?? score, undefined, fitted, trace);
+   const pattern = prior === undefined ? undefined : taste.patternName(work);
+   const reasons = match.score === null ? [] : taste.reasonsOf(work,match,true);
+   return [id, {score:match.score, prior, pattern, reasons}] as const;
  }));
 }
 /** The one reason that fits under a card or beside a score: what speaks for it, or for a low score what speaks against it. */
-export const shortReason=(score:number,reasons:readonly Reason[])=>reasons.find(({good})=>good===(score>=50))?.short;
+export const shortReason=(score:number,reasons:readonly MatchReason[])=>reasons.find(({good,points})=>points!==0&&good===(score>=50))?.short;
 
 const workOf=(item:unknown)=>{const one=item as {id?:string;workId?:string|null;href?:string};return one.href===undefined?one.id:one.workId??undefined;};
 /** Takes out what someone turned down or hates, wherever Coast suggests something by itself. `genre`: what the row is about, so that alone hides nothing. */

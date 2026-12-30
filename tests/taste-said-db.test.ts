@@ -88,7 +88,7 @@ run('disliking anime takes it out of For You, but not what someone rates high in
  const matches=await selectedItemMatches(user,[ids.ponyo,ids.name]);
  expect(matches.get(ids.ponyo)!.score!).toBeGreaterThan(50);
  expect(matches.get(ids.ponyo)!.score!).toBeLessThanOrEqual(prior.score!);
- expect(matches.get(ids.ponyo)!.reasons![0]!.short).toBe('You rate Studio Ghibli high');
+ expect(matches.get(ids.ponyo)!.reasons![0]).toMatchObject({short:'Animation + Studio Ghibli',source:'learned',good:true});
  expect(matches.get(ids.name)!).toMatchObject({learned:null});
  expect(matches.get(ids.name)!.score!).toBeLessThan(50);
  expect((await selectedItemMatches(other,[ids.name])).get(ids.name)!.score).toBeNull();

@@ -125,8 +125,13 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
   return sums;
  };
  const own=new Map(rated.map(one=>[one.id,one]));
- const pendingRating = (work: TasteWork) => own.has(work.id) ? undefined
-  : favouritePattern(patterns, work.roles ? work.traits.filter(t => majorRole(work.roles, t)) : work.traits)?.score;
+ const pendingPattern = (work:TasteWork) => own.has(work.id) ? undefined
+  : favouritePattern(patterns, work.roles ? work.traits.filter(t => majorRole(work.roles, t)) : work.traits);
+ const pendingRating = (work:TasteWork) => pendingPattern(work)?.score;
+ const patternName = (work:TasteWork) => {
+  const pair = pendingPattern(work);
+  return pair && [pair.topic,pair.other].map(t => nameOf(t as Trait)).join(' + ');
+ };
  /** The strongest narrower thing that goes against what they said about something wide. `self`: a title is no reason for itself. */
  function exceptionTo({trait:from,how}:Statement,traits:readonly Trait[],self?:Rated,visit?:(one:Exception)=>void, roles?: TasteWork['roles']):Exception|undefined{
   const mine=self?.traits.includes(from)?self:undefined;
@@ -158,11 +163,11 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
  }
 
  /** `base`: what Coast learned by itself. `leave`: what the page is about already, so it says nothing about the title. */
- function matchOf(work:TasteWork,base:number|null,leave?:ReadonlySet<Trait>, trained=false):SaidMatch{
+ function matchOf(work:TasteWork,base:number|null,leave?:ReadonlySet<Trait>, trained=false, trace?:Map<Trait, number>):SaidMatch{
   if (!trained && base === null) base = pendingRating(work) ?? null;
   let exception:Exception|undefined;
   const start = base ?? 50;
-  const pulls:{how:Said;left:number}[]=[];
+  const pulls:{trait:Trait;how:Said;left:number}[]=[];
   const counts=statements.filter(({trait}) => !leave?.has(trait) && (isPerson(trait) && work.roles
     ? work.roles.has(trait) : work.traits.includes(trait))).map(one=>{
    const share = (doubted.get(one.trait) ?? 1) * (work.roles?.get(one.trait) ?? 1);
@@ -170,7 +175,7 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
    const but=exceptionTo(one,work.traits,own.get(work.id),ex=>{
     left=Math.min(left,remaining(start,one.how,share,ex));
    }, work.roles);
-   if(left>0)pulls.push({how:one.how,left});
+   if(left>0)pulls.push({trait:one.trait,how:one.how,left});
    if(but&&(!exception||but.strength>exception.strength))exception=but;
    return {trait:one.trait,how:one.how,left:(1-(but?.strength??0))*share};
   }).sort((a,b)=>PULL[b.how].hard*b.left-PULL[a.how].hard*a.left);
@@ -187,9 +192,13 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
     const active = pulls.filter(one => one.left >= level);
     let value = start;
     for (let i = active.length - 1; i >= 0; i--) {
-      const {how} = active[i]!;
+      const {trait,how} = active[i]!;
       const {to, hard} = PULL[how];
-      if ((to - value) * how > 0) value += (to - value) * hard / 2 ** i;
+      if ((to - value) * how > 0) {
+        const delta = (to - value) * hard / 2 ** i;
+        value += delta;
+        if (trace) trace.set(trait,(trace.get(trait) ?? 0) + delta * (level - previous));
+      }
     }
     score += (value - start) * (level - previous);
     previous = level;
@@ -214,13 +223,14 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
  }
 
  /** For and against one title, the strongest first. */
- function reasonsOf(work:TasteWork,match:SaidMatch):Reason[]{
+ function reasonsOf(work:TasteWork,match:SaidMatch, onlySaid=false):Reason[]{
   const all:Reason[]=[],{exception}=match;
   if(exception){
    const {because,from,many,stars,said:told}=exception,name=nameOf(because),good=(told??leans(stars!))>0;
    all.push({trait:because,name,good,how:told,short:told?`You ${saidWords[told]} ${word(because)}`:`You rate ${word(because)} ${good?'high':'low'}`,line:told?`An exception to ${word(from)}`:`${many} rated ${starsOf(stars!)}, an exception to ${word(from)}`});
   }
   for(const {trait,how,left} of match.said)if(trait!==exception?.because)all.push({trait,name:nameOf(trait),good:how>0,how,short:`You ${saidWords[how]} ${word(trait)}`,line:left<WEAK&&exception&&how>0!==all[0]!.good?'Hardly counts here, because of the exception':left<1?'Counts for less here':'You said so yourself'});
+  if (onlySaid) return all;
   const learned=work.traits.flatMap(trait=>{
    if(said.has(trait)||trait===exception?.because)return [];
    const like=(byTrait.get(trait)??[]).filter(({id})=>id!==work.id);
@@ -234,6 +244,6 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
   for(const {trait,lean,as} of learned)all.push({trait,name:nameOf(trait),good:lean>0,short:`${nameOf(trait)}, like ${as.title}`,line:`You gave it ${given(as.stars)}`,like:as.title});
   return all;
  }
- return {matchOf,pendingRating,suggests,reasonsOf,exceptions,doubts};
+ return {matchOf,pendingRating,patternName,suggests,reasonsOf,exceptions,doubts};
 }
 export type Taste=ReturnType<typeof tasteOf>;
