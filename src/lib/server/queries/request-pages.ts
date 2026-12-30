@@ -7,7 +7,7 @@ import { getConfig } from '../config';
 import { requireFeature } from '../features';
 import { seerrAllows, SeerrPermission } from '#lib/providers/seerr/adapter.server.js';
 import { bumpHours, type FollowMode, type RequestAbout, type RequestEntry, type RequestFollow, type RequestPerson, type RequestsWaiting } from '#lib/media/request-pages.js';
-import { ownSeerr } from '#lib/providers/seerr/connection.server.js';
+import { ownSeerrSoon } from '#lib/providers/seerr/connection.server.js';
 import { comesOf } from '#lib/providers/seerr/bumps.server.js';
 import { seasonNeeded } from '#lib/providers/seerr/follows.server.js';
 import { habitOf } from '../automations/engine.server';
@@ -97,10 +97,8 @@ export async function waitingRequests(user: SessionUser): Promise<RequestsWaitin
       where c.user_id = ${user.id} and c.status = 'connected'`,
   ]);
   // Whoever never asked for anything has no account there yet, though theirs in Jellyfin brings one.
-  if (answers && !accounts.length) for (const instance of new Set(all.filter(({ home }) => !home).map(({ instance }) => instance))) {
-    const own = await ownSeerr(user.id, instance).catch(() => undefined);
-    if (own) accounts.push({ permissions: Number(own.settings.seerrPermissions) || 0 });
-  }
+  const brought = answers && !accounts.length ? await Promise.all([...new Set(all.filter(({ home }) => !home).map(({ instance }) => instance))].map((instance) => ownSeerrSoon(user.id, instance))) : [];
+  for (const own of brought) if (own) accounts.push({ permissions: Number(own.settings.seerrPermissions) || 0 });
   const may = answers && accounts.some(({ permissions }) => seerrAllows(permissions ?? 0, SeerrPermission.MANAGE_REQUESTS));
   // One request in Seerr has one answer, so everyone who wants it is on one entry, and a bump of any of them counts for it.
   const shared = [...Map.groupBy(all, ({ id, instance, external }) => (external ? `${instance}:${external}` : id)).values()].map((rows) => {
@@ -113,7 +111,7 @@ export async function waitingRequests(user: SessionUser): Promise<RequestsWaitin
   const counts = await db<{ id: string; total: number }[]>`select user_id as id, count(*)::int as total from media_requests where user_id = any(${`{${order.map(({ id }) => id).join(',')}}`}::uuid[]) group by 1`;
   const total = new Map(counts.map(({ id, total }) => [id, total]));
   return {
-    may, why: may || known.every(({ home }) => home) ? undefined : !answers ? 'You may look at requests, not answer them.' : accounts.length ? 'Your Seerr account can’t manage requests.' : 'Connect your Seerr account to answer requests.',
+    may, why: may || known.every(({ home }) => home) ? undefined : !answers ? 'You may look at requests, not answer them.' : accounts.length ? 'Your Seerr account can’t manage requests.' : brought.includes(null) ? 'Seerr isn’t answering right now.' : 'Connect your Seerr account to answer requests.',
     people: await Promise.all(order.map(async (person) => ({ person, ...(await habitOf(db, person.id, 14, 7, 0.5)), before: total.get(person.id)! > known.filter((one) => one.person!.id === person.id).length, requests: known.filter((one) => one.person!.id === person.id) }))),
   };
 }
