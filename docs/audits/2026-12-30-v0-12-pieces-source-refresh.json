@@ -6,7 +6,9 @@
     "The kit's part of 0.12: waits come from the kit's tokens and kit:check refuses loose ones in the app, one look for what didn't load or isn't here, one icon per action, and the first button on a phone keeps room for its word. No change to access, data or what is sent.",
     "Speed: movements stop once nobody can see the rest, cards off the screen don't dim along, bars of choices rest while the page scrolls, recommendation rows work out each match once, and short searches look at less. The answers stay the same.",
     "One set of cells for the lists in every card's menu, one way for a page to know friends, the top picture's own buttons go away under an open sidebar, and kit:check covers every new page.",
-    "The way through Coast: a new server's library comes in, a request can be answered without an own Seerr account, home profiles can be switched on in new Coast, and titles have a picture for people without them on Jellyfin."
+    "The way through Coast: a new server's library comes in, a request can be answered without an own Seerr account, home profiles can be switched on in new Coast, and titles have a picture for people without them on Jellyfin.",
+    "A home profile may read the log level and report its own browser's errors. The log download refuses library-only accounts itself.",
+    "The waiting requests no longer wait long for a Seerr that doesn't answer. Requests on hold, What may be connected and Still watching stand where they belong, and Requests is no longer in someone's own settings a second time."
   ],
   "files": {
     "docs/experimental-features.md": {
@@ -21,13 +23,17 @@
       "previous": "c6aeba58fc0eb7f50872e210840960a60ab0fa8bf21708c8719869ce73593cae",
       "current": "ca6521df08543872185af59ca38d1f43ce5e896b80b15f2bbf4366004486fc0f"
     },
+    "src/lib/automations/ready.ts": {
+      "previous": "ced6e5f6b1694a90ef3fe89949ab9bb13eb939b97803ecb4680b2da913d005ae",
+      "current": "b2a07055ed1aae6d659b4c6de7986c78361780cbb61d43eed2defc26939ff8de"
+    },
     "src/lib/providers/instances.server.ts": {
       "previous": "7e0b9d08e2a82852a192f9d391096a84515d7b0e3970c1452bfc9b1ada4de770",
       "current": "52b6f4cfc1b46a8ceec1a3c17d1d777f8eda57c49bacc7255d9caf20668a488a"
     },
     "src/lib/providers/seerr/connection.server.ts": {
       "previous": "c500ddb3a5d9aadf5d6f3817f81b5706e3f197027f09e1d243051a21c4e72906",
-      "current": "25ba98d1f4c9ee5f6f9962a9d61635ea4b2fe6040cf143d3ff07576074c9bf9a"
+      "current": "61bfa6accd7d2197670c8dada91c75fb22c2b9fac8f873e63c3b92d445c97f7f"
     },
     "src/lib/providers/seerr/requests.server.ts": {
       "previous": "052df791f461c5a5fc0b93f3089f15373ba23a451105963286c142cedb55c5bc",
@@ -36,6 +42,10 @@
     "src/lib/recommendations/query.server.ts": {
       "previous": "5edaf950b7872190e078042b57e777774fd1fe9a54dd4715ab71acd61db52439",
       "current": "bc71b92e39190c29eb44b00c4896199a72039acdbdbd138dafd375baba62961f"
+    },
+    "src/lib/server/auth/managed-library.server.ts": {
+      "previous": "a94be65adfbe85fa2eab1624895acde9c92bd1a5edc5ca9abb1a0649a736d57b",
+      "current": "963d86ae118b39b0c909c5031b344f3ccc8992917d3feb82dce34cd696a4aac1"
     },
     "src/lib/server/queries/media.ts": {
       "previous": "0ecc26b60db456e7342ab9b3f01d3a9068920493b548b2bfb616ef47b9a28f53",
@@ -89,13 +99,17 @@
       "previous": "eeecb50ef5f34a6106a35d91f051ca30b8ef4a525e05ac0320c1a357e0b73a41",
       "current": "eddb4677eb2fbad6b41a92f09aea70169b4eb86c03a2bc2e7860ad6752e4775e"
     },
+    "src/next/settings/backstage/Now.svelte": {
+      "previous": "8d7d00b42ff711b24e4486e155f1f51e1719a15af2703b1e82a781a35dbce204",
+      "current": "3421a1948f865ec7909b05d153fc1900285c2406749ba46e4944a735891daa7a"
+    },
     "src/next/settings/backstage/Watches.svelte": {
       "previous": "d8f239326eee0c5feca8a9130fca02ffd2522fd4931a90e63cb8b2302fa1f948",
       "current": "c4a498f694718329bcbd866e32629eefc0d20dca01dde66856868692ef83ab35"
     },
     "src/next/settings/yours.ts": {
       "previous": "85fdfbdb58a7edbead4d76416da0cf4c8c858d6c0b783b503988a1e185f64a62",
-      "current": "4c7320831d97722f42aa52b7d9c6c49b8f5be2bf4a9ac7c883eba0d4d06b7986"
+      "current": "e42087aa8c37972740711a6ec64f9e5825f1daef507f7f8d31408e8e03d37874"
     },
     "src/next/taste/Grid.svelte": {
       "previous": "5f378971eeffbb560d7bd6f763c822da1fc7db8c2e53b2963e74e3e9c59afa59",
@@ -111,7 +125,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "1ee26189d62ef69fd224ea71e88923673fbf5916f957ea3fabf5a1ba84a2418d",
-      "current": "4958871f973291ecf55fe6df4249b4b147db253738f3bdf988ad3fb728031fef"
+      "current": "f8df06f6219f337379f970c99456b09bcf7e5dbd24cae6b5dc7f3cd46e06dadd"
     },
     "tests/jellyfin-bootstrap-db.test.ts": {
       "previous": "a8a15c88db72d198242472e1e4e35fb6da38c3835e0b409dfe0d3c7fc8408d6f",
