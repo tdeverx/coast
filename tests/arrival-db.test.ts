@@ -148,6 +148,22 @@ run('what was said for one invite alone stays theirs, over the group', async () 
   expect((await getFeatureConfig(other!.id)).features.requests).toBe(true);
 });
 
+run('what an invite says stays theirs when the group says the same by then, and a grant to share comes along', async () => {
+  const db = getSql(), join = async (code: string, username: string) => {
+    await new Browser().ask('join', { code, username, displayName: 'Kept', password, passwordConfirmation: password });
+    return (await db<{ id: string }[]>`select id from users where username = ${username}`)[0]!.id;
+  };
+  const id = await group('Arrival kept', { defaults: { access: {} }, features: {} });
+  const { code } = await createInvite(owner, { presetId: id, defaults: { access: { requests: false } } });
+  const shares = await createInvite(owner, { presetId: id, defaults: { sharingGrant: true } });
+  await group('Arrival kept', { defaults: { access: { requests: false } }, features: {} }, id);
+  const kept = await join(code, 'arrival-kept'), sharer = await join(shares.code, 'arrival-sharer');
+  await group('Arrival kept', { defaults: { access: {} }, features: {} }, id);
+  expect(await person(owner, kept)).toMatchObject({ exceptions: [{ right: 'requests', value: false }], now: { features: { requests: false } } });
+  expect(await person(owner, sharer)).toMatchObject({ exceptions: [{ right: 'sharing', value: true }], now: { features: { sharing: true } } });
+  expect((await db`select settings->'allowPlaybackSharing' as may from users where id = ${sharer}`)[0].may).toBe(true);
+});
+
 run('an invite shows the picture of who sent it to whoever holds it, and to nobody else', async () => {
   const db = getSql(), at = new Browser(), png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
   const [{ avatar: before }] = await db<{ avatar: string }[]>`select settings#>>'{profile,avatar}' as avatar from users where id = ${owner.id}`;

@@ -18,7 +18,7 @@
     },
     "src/lib/auth/rights.ts": {
       "previous": "d7c1061dc66fcf1a6929dcd9b3b0106e005bc9f217954293309f9c260d7a8866",
-      "current": "3e4c9c82c0950ebd2a863e0187a42ee88cf3ca980dcbec102b7beeac8f5dea77"
+      "current": "c6aeba58fc0eb7f50872e210840960a60ab0fa8bf21708c8719869ce73593cae"
     },
     "src/lib/providers/jellyfin/access-proof.server.ts": {
       "previous": "fa19e8a38e504671768e43d2c657c2ee742a429dce57f81ffed573a551a22fba",
@@ -30,7 +30,7 @@
     },
     "src/lib/server/auth/invites.server.ts": {
       "previous": "d4952d58fd6513bffac00f39ea022b56f49088875253abb0dfab77f647742b15",
-      "current": "fbdc223d210b02797ee69332e4bc65f051e4b8628f9a0833d325c262c35e395d"
+      "current": "b388c967cd33e1b1968e9f7e3fe7185eb776d1ce31f0a2ffd1c9e29c39bba74a"
     },
     "src/lib/server/auth/onboarding.ts": {
       "previous": "61bf0f15c3e18d3a34f93acc33064ebb1e1620ed241e9116cba3d90ab05666a8",

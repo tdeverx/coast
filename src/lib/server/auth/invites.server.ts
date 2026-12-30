@@ -5,7 +5,7 @@ import { isPublicReadPath } from '#lib/social/public.server.js';
 import { getConfig } from '../config';
 import { emptyInviteDefaults, inviteBatchLimit, inviteCode, inviteDefaultsSchema, inviteDraftSchema, inviteLabel, inviteLimit, invitePath, ticketCode, jellyfinSettingsSchema, jellyfinUserId, provisioningAccessWindows, uuid, type InviteDefaults, type InviteServer } from '#lib/auth/invites.js';
 import { packArtwork } from '#lib/auth/home-profile.js';
-import { differences } from '#lib/auth/rights.js';
+import { ownRights } from '#lib/auth/rights.js';
 import { jellyfinConfigurationSchema, jellyfinHasFamilyLimits } from '#lib/auth/jellyfin-preset.js';
 import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
 import { provisioningAuthority, provisioningKeyAuthority, validatePresetLibraries } from '#lib/providers/jellyfin/provisioning.server.js';
@@ -167,7 +167,7 @@ async function sendIssued(db: Db, id: string, letter: Awaited<ReturnType<typeof 
 async function issueInvites(db: Db, userId: string, input: Issue, defaults: InviteDefaults, authority: Awaited<ReturnType<typeof validateJellyfin>>,
   codes: Awaited<ReturnType<typeof prepareCodes>>, preset?: {id:string; name:string; defaults:InviteDefaults}, member = false, approved = false, letter?: {email:string; hash:string; codeHash:string}) {
   const expiresAt = new Date(Date.now() + input.days * 86400000);
-  const own = preset ? differences({defaults:v.parse(inviteDefaultsSchema,preset.defaults),features:{}},{defaults,features:{}}).map(({right})=>right) : null;
+  const own = preset ? ownRights(v.parse(inviteDefaultsSchema,preset.defaults),defaults) : null;
   const rows = await db<{id:string;token_hash:string}[]>`
     with issued as (
       insert into registration_invites
