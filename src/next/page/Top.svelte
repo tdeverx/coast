@@ -3,6 +3,7 @@
   A movie, a book, a record or a game: each has its own menu behind it, and nobody sees a difference.
 -->
 <script lang="ts">
+  import { innerWidth } from 'svelte/reactivity/window';
   import { page } from '$app/state';
   import { Button, Cell, Rating, screen } from 'coastal';
   import type { Catalogue } from '../card/menu/catalogue.svelte';
@@ -18,12 +19,14 @@
   const can = $derived(canOf(page.data)), { main = [], more = [], title, person, stars, part, back, links = [] } = $derived(acts), facts = $derived({ ...(acts.facts ?? title?.facts), match });
   /** Beside the stars, or a moment to play from, a narrow screen has no room for these. They are behind the More button too. */
   const keeps = $derived(!(screen.narrow && (stars || acts.tight)));
-  /** One more that stands beside the first on a phone leaves no room for a friend, who is behind the More button too. */
-  const sends = $derived(keeps && !(screen.narrow && more.length));
+  /** by hand: on the smallest phones the word of the first button would run into the next. Beside the stars it is its icon alone. */
+  const small = $derived((innerWidth.current ?? Infinity) < 340);
+  /** One more that stands beside the first on a phone leaves no room for a friend, who is behind the More button too. Neither does the smallest phone. */
+  const sends = $derived(keeps && !small && !(screen.narrow && more.length));
   const run = async (task: ReturnType<Catalogue['save']>) => { const done = await task; if (!done.ok && done.why) told.failed(title!.name, new Error(done.why)); return done.ok; };
 </script>
 
-{#snippet first(all: Act[])}{#each all as { bare, ...one } (one.icon)}<Button material="clear" {...one} bare={bare && screen.narrow} />{/each}{/snippet}
+{#snippet first(all: Act[])}{#each all as { bare, ...one } (one.icon)}<Button material="clear" {...one} bare={(bare && screen.narrow) || (small && !!stars)} />{/each}{/snippet}
 {#snippet beside()}{#each more as { bare: _, ...one } (one.icon)}<Button bare material="none" {...one} />{/each}{/snippet}
 <!-- In a list of its own, so it still knows what it was while it goes: pressing it takes it away. -->
 {#snippet returns()}{#each back ? [back] : [] as { bare: _, ...one } (one.label)}<Button bare material="none" {...one} />{/each}{/snippet}
