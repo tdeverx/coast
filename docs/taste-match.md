@@ -43,7 +43,9 @@ The estimate cannot exceed 75, and confidence cannot exceed 50. Statements can s
 
 Someone can say outright that they love, like, dislike or hate a genre, a theme, a studio or a person. Coast keeps these statements private in `taste_statements`. Changing, confirming or removing one invalidates that person's saved matches. When scheduled refreshes are enabled, the edit requests a new publication. [Training and replay results](audits/2026-12-30-taste-training/README.md) use made-up viewers only.
 
-Equivalent spellings such as SciFi, Sci-Fi and Science Fiction count once. When the viewer has saved different answers under those names, the latest one determines the score. The original answers stay editable. A compound subject such as “Queer romance” can supply two traits on a work. This never turns a narrower declaration into a preference for either broad subject by itself.
+Equivalent spellings such as SciFi, Sci-Fi and Science Fiction count once. When the viewer has saved different answers under those names, the latest one determines the score. Confirmation, exceptions and offers to suggest less refer to that same saved answer. Each original stays editable. Removing the newest one leaves an earlier answer in effect if there is one.
+
+A compound subject such as “Queer romance” can supply two traits on a work. This never turns a narrower declaration into a preference for either broad subject by itself.
 
 - With fewer than 12 direct ratings for the medium in a fit, `taste-said.ts` uses what the viewer said to adjust the match at read time. A like or love can only raise a learned match. A dislike or hate can only lower it.
 - With no prediction yet, a repeated favourite combination can supply the starting score. It is learned from independent rated families, even when there are no statements. Otherwise a statement starts at 50. A positive statement alone can never be the reason for a match below 50.

@@ -10,7 +10,7 @@ import {workCardsById} from '#lib/collection/query.server.js';
 import type {ShelfItem} from '#lib/ui/shelves/types.js';
 import {BoundedStore} from './taste-store';
 import {scheduleTasteRefresh} from './taste-cache.server';
-import {isTrait,ofOf,statementRatingMinimum,tasteOf,traitsOf,wordOf,type Rated,type Reason,type Said,type Statement,type Taste,type Trait} from './taste-said';
+import {isTrait,ofOf,statementRatingMinimum,statementSources,tasteOf,traitsOf,wordOf,type Rated,type Reason,type Said,type Statement,type Taste,type Trait} from './taste-said';
 import type {TasteMedium} from './taste-profile';
 import {topicOf} from './taste-topics';
 import {buildFamilyAliases} from './taste-personal-evidence.server';
@@ -180,10 +180,14 @@ export async function tastePage(userId:string):Promise<TasteAnswer>{
  const some=(of:keyof typeof MOST)=>{const own=statements.filter(({trait})=>ofOf(trait)===of),rest=all.filter(one=>one.of===of&&!own.some(({trait})=>trait===one.trait)).slice(0,Math.max(0,MOST[of]-own.length));const kept=new Set([...own,...rest].map(({trait})=>trait));return [...all.filter(({trait})=>kept.has(trait)),...own.filter(({trait})=>!all.some(one=>one.trait===trait))];};
  const parts=[{name:'Genres',all:some('genre')},{name:'Themes',all:some('tag')},{name:'Studios',all:some('studio')},{name:'People',all:some('by')}];
  const choices=new Map((await withFaces(userId,parts.flatMap(({all})=>all),found)).map(one=>[one.trait,one]));
- const word=(trait:Trait)=>wordOf(trait,nameOf(trait)),but=new Map(taste.exceptions().map(one=>[one.from,one]));
+ // The scorer uses the common subject. A confirmation or edit must refer
+ // to the exact saved answer that supplied it, even if another spelling exists.
+ const sources=statementSources(statements);
+ const original=(trait:Trait)=>sources.get(trait)?.trait??trait;
+ const word=(trait:Trait)=>wordOf(trait,nameOf(trait)),but=new Map(taste.exceptions().map(one=>[original(one.from),one]));
  return {
   said:statements.map(({trait,name,how})=>{const one=but.get(trait);return {...(choices.get(trait)??{trait,name,word:wordOf(trait,name)}),how,except:one&&{word:word(one.because),many:one.many,stars:one.stars}};}),
-  doubts:taste.doubts.map(one=>({...one,word:word(one.trait)})),
+  doubts:taste.doubts.map(one=>({...one,trait:original(one.trait),word:word(one.trait)})),
   groups:parts.map(({name,all}):TasteGroup=>({name,all:all.map(({trait})=>choices.get(trait)!)})).filter(({all})=>all.length),
  };
 }
@@ -257,18 +261,19 @@ export async function refusals(userId:string):Promise<TasteRefused>{
 /** What someone could want less of after turning one title down, and how many other suggestions would go with it. Nothing is said for them. */
 export async function tasteOffers(userId:string,workId:string):Promise<TasteOffer[]>{
  await requireFeature(userId,'personalisation');
- const {statements,rated,refused}=await personTaste(userId),said=new Map(statements.map(one=>[one.trait,one.how]));
- const own=((await workTraits([workId])).get(workId)??[]).filter(trait=>!((said.get(trait)??0)<0));
+ const {statements,rated,refused,taste:now}=await personTaste(userId),sources=statementSources(statements);
+ const own=((await workTraits([workId])).get(workId)??[]).filter(trait=>(sources.get(trait)?.how??0)>=0);
  if(!own.length)return [];
  const scored=await getSql()<{id:string;score:number;trained:boolean}[]>`select s.work_id as id,s.score,coalesce(s.breakdown->>'trained'='true',false) as trained
   from user_taste_scores s where s.user_id=${userId} and s.score>50 and s.work_id<>${workId}
   and not exists(select 1 from tracking_state t where t.media_id=s.work_id and t.user_id=${userId} and (t.watched or t.dropped)) order by s.score desc,s.work_id limit 2000`;
- const seen=new Set(await visibleTitles(userId,Array.from(scored,({id})=>id))),traits=await workTraits([...seen]),now=tasteOf(statements,rated,nameOf);
+ const seen=new Set(await visibleTitles(userId,Array.from(scored,({id})=>id))),traits=await workTraits([...seen]);
  const open = Array.from(scored.filter(({id}) => seen.has(id)), ({id,score,trained}) => ({id, score:Number(score), trained, traits:traits.get(id) ?? []}))
    .filter(one => !refused.has(one.id) && now.suggests(now.matchOf(one, one.score, undefined, one.trained)));
  return own.map(trait=>{
-  const then=tasteOf([...statements.filter(one=>one.trait!==trait),{trait,name:nameOf(trait),how:-1,sure:false}],rated,nameOf);
-  const existing = new Set(statements.map(one => one.trait).filter(other => other !== trait));
-  return {trait,name:nameOf(trait),word:wordOf(trait,nameOf(trait)),gone:open.filter(one=>one.traits.includes(trait)&&!then.suggests(then.matchOf(one,one.score,one.trained ? existing : undefined))).length};
+  const then=tasteOf([{trait,name:nameOf(trait),how:-1,sure:false},...statements],rated,nameOf);
+  const existing = new Set(sources.keys());
+  existing.delete(trait);
+  return {trait:sources.get(trait)?.trait??trait,name:nameOf(trait),word:wordOf(trait,nameOf(trait)),gone:open.filter(one=>one.traits.includes(trait)&&!then.suggests(then.matchOf(one,one.score,one.trained ? existing : undefined))).length};
  }).sort((a,b)=>Number(!a.gone)-Number(!b.gone)||a.gone-b.gone||a.word.localeCompare(b.word)).slice(0,6);
 }

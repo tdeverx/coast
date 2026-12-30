@@ -45,6 +45,36 @@ const shown=async(query:Record<string,string>={},feature='recommendations')=>(aw
 run('a title is about its genres, themes, studio and director, by one word each',async()=>{
  expect((await workTraits([ids.saw])).get(ids.saw)).toEqual(['genre:horror','tag:gore','studio:lionsgate','by:head of lionsgate']);
 });
+run('confirming a newer spelling keeps its direction and leaves each original answer editable', async () => {
+ const sql=getSql(), films=Array.from({length:3},()=>crypto.randomUUID());
+ const canonical='genre:science fiction';
+ try {
+  await sql`insert into media(id,kind,title,genres,poster_path)
+   select id,'movie','Clock Garden '||n,array['Sci-Fi'],'/fiction'
+   from unnest(${sql.array(films,'UUID')}::uuid[]) with ordinality f(id,n)`;
+  await sql`insert into ratings(user_id,media_id,value) select ${user},unnest(${sql.array(films,'UUID')}::uuid[]),5`;
+  await sql`insert into taste_statements(user_id,trait,name,how,updated_at) values
+    (${user},'genre:science fiction','Science fiction',1,now()-interval '1 day'),
+    (${user},'genre:scifi','SciFi',-1,now()),(${other},'genre:scifi','SciFi',2,now())`;
+  const [doubt]=(await tastePage(user)).doubts;
+  expect(doubt.how).toBe(-1);
+  await keepTaste(user,doubt.trait);
+  const confirmed=await tastePage(user);
+  expect(confirmed.doubts).toEqual([]);
+  const score=async ()=>(await withSaid(user,[{id:films[0],root:films[0],score:70}])).get(films[0])!.score!;
+  expect(await score()).toBeLessThan(70);
+  expect(confirmed.said.map(({trait,how})=>[trait,how])).toEqual([['genre:scifi',-1],[canonical,1]]);
+  expect(await tasteOffers(user,films[0])).toEqual([]);
+  await sayTaste(user,doubt.trait,2);
+  expect(await score()).toBeGreaterThan(70);
+  expect((await tasteOffers(user,films[0])).map(item=>item.trait)).toContain('genre:scifi');
+  await sayTaste(user,doubt.trait,null);
+  expect((await tastePage(user)).said).toMatchObject([{trait:canonical,how:1}]);
+  expect((await tastePage(other)).said).toMatchObject([{trait:'genre:scifi',how:2}]);
+ } finally {
+  await sql`delete from media where id=any(${sql.array(films,'UUID')}::uuid[])`;
+ }
+});
 run('disliking anime takes it out of For You, but not what someone rates high in it',async()=>{
  await rate('spirited',5);await rate('totoro',5);
  expect(await shown()).toEqual(expect.arrayContaining(['Ponyo','Your Name','Suzume']));

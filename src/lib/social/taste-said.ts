@@ -10,13 +10,16 @@ export type Statement={trait:Trait;name:string;how:Said;/** Asked, and still tru
 export const statementRatingMinimum = 12;
 /** Input order is newest first. One opinion per concept, even when different
  * catalogues used different spellings. Keep the saved rows editable as given. */
-export function distinctStatements(statements:readonly Statement[]) {
+export function statementSources(statements:readonly Statement[]) {
  const resolved=new Map<Trait,Statement>();
  for(const one of statements){
   const trait=canonicalTrait(one.trait);
-  if(!resolved.has(trait))resolved.set(trait,trait===one.trait?one:{...one,trait});
+  if(!resolved.has(trait))resolved.set(trait,one);
  }
- return [...resolved.values()];
+ return resolved;
+}
+export function distinctStatements(statements:readonly Statement[]) {
+ return Array.from(statementSources(statements),([trait,one])=>trait===one.trait?one:{...one,trait});
 }
 export const statedGenres = (statements: readonly Statement[]) => distinctStatements(statements)
   .filter(({trait, how}) => how > 0 && ofOf(trait) === 'genre')
