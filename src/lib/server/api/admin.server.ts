@@ -25,6 +25,7 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
       const view = await import('#lib/server/automations/view.server.js'), store = await import('#lib/server/automations/store.server.js'), [, , id, more] = path;
       if (path.length === 2 && method === 'GET') result = await view.automationsView(user);
       else if (path.length === 2 && method === 'POST') result = await store.makeAutomation(user, body);
+      else if (path.length === 3 && id === 'running' && method === 'GET') result = await (await import('#lib/server/automations/running.server.js')).runningView(user);
       else if (path.length === 3 && id === 'pause' && method === 'POST') result = await store.pauseAutomations(user, body);
       else if (path.length === 4 && id === 'held' && method === 'POST') result = await view.settleHeld(user, more, body);
       else if (path.length === 4 && id === 'standing' && method === 'POST') result = await view.setStanding(user, more, body);

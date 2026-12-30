@@ -158,6 +158,12 @@ export async function tasteJob(){
  const interval=last?.changed || last?.outcome?.deferred || last?.outcome?.checked>=10 ? 1 : schedule.intervalMinutes;
  return {schedule,timing:{lastRun:lastRun?{id:String(lastRun.id),state:lastRun.state as 'succeeded'|'failed'|'cancelled',at:new Date(lastRun.at).toISOString(),outcome:lastRun.outcome,lastError:lastRun.lastError}:null,instanceId:'taste',kind:'taste.refresh',nextAt:config.features.personalisation!==false&&!config.developerMode&&schedule.enabled&&!active.active?new Date(Math.max(Date.now(),new Date(last?.completed??0).getTime()+interval*60000)).toISOString():null,lastAt:last?.completed?new Date(last.completed).toISOString():null,eligible:1,fresh:0,reviews:0}};
 }
+/** When Coast works out again how well titles match, for Automations. Old Coast sets the same. */
+export async function tasteTiming(sql=getSql()){
+ const [saved]=await sql<{value:unknown}[]>`select value from system_settings where key='taste-refresh'`,parsed=v.safeParse(scheduleSchema,saved?.value);
+ const {enabled,intervalMinutes}=parsed.success?parsed.output:v.parse(scheduleSchema,{});
+ return {on:enabled,minutes:intervalMinutes,lacks:(await getConfig()).features.personalisation===false?'Recommendations are turned off.':undefined};
+}
 export async function updateTasteSchedule(raw:unknown){
  const schedule=v.parse(scheduleSchema,raw);
  await getSql()`insert into system_settings(key,value) values('taste-refresh',${JSON.stringify(schedule)}::text::jsonb) on conflict(key) do update set value=excluded.value`;
@@ -169,7 +175,7 @@ export async function runTasteRefresh(){
    return scheduleTasteRefresh(tx,true);
  });
 }
-export async function scheduleTasteRefresh(tx:Tx,force=false,feedbackUser?:string){
+export async function scheduleTasteRefresh(tx:Tx,force=false,feedbackUser?:string,waits?:(kind:string,due:number|undefined,now:number)=>boolean){
  const [saved]=await tx.execute<{value:unknown}>(query`select value from system_settings where key='taste-refresh'`),parsed=v.safeParse(scheduleSchema,saved?.value);
  const schedule=parsed.success?parsed.output:v.parse(scheduleSchema,{});
  if(!force&&!schedule.enabled)return {queued:0,active:0};
@@ -197,6 +203,8 @@ export async function scheduleTasteRefresh(tx:Tx,force=false,feedbackUser?:strin
  const [needed]=await tx.execute<{userId:string}>(query`select u.id as "userId" from users u where ${tasteUserEligible}
   and ${feedbackUser ? query`u.id=${feedbackUser}::uuid` : tasteRefreshDue} order by u.created_at,u.id limit 1`);
  if(!needed)return {queued:0,active:0};
+ // An automation may let it wait while people watch. What someone just rated never waits.
+ if(!force&&!feedbackUser&&waits?.('taste.refresh',undefined,Date.now()))return {queued:0,active:0};
  await tx.execute(query`insert into outbox_actions(user_id,kind,payload,compaction_key) values(${needed.userId}::uuid,'taste.refresh',${{_manual:force}}::jsonb,'taste.refresh')`);
  return {queued:1,active:0};
 }

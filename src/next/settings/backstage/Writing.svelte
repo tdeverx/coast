@@ -24,7 +24,7 @@
 <Stack onsend={send}>
   <Cells title="What you say" disabled={sending.busy} state={sending.error ? 'wrong' : undefined} message={sending.error || undefined}>
     <Cell icon="uppercase" label="Title"><Field required length={160} autocomplete="off" bind:value={title} /></Cell>
-    <Cell icon="chat" label="Message"><Field kind="lines" note="Optional" length={2000} autocomplete="off" bind:value={body} /></Cell>
+    <Cell icon="chat" label="Message"><Field kind="lines" placeholder="Optional" length={2000} autocomplete="off" bind:value={body} /></Cell>
   </Cells>
   {#if mails}<Cells title="By email" disabled={sending.busy}>
     <Cell icon="mail" label="By email too" line={get ? `${people(get)} these` : 'Nobody else chose these yet'}><Switch label="By email too" bind:on={email} /></Cell>

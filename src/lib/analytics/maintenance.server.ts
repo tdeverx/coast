@@ -44,7 +44,8 @@ async function projectObservations(tx:TransactionSQL) {
 }
 
 // Runs through Coast's existing minute maintenance pass, including while normal providers are paused.
-export async function maintainAnalytics() {
+// Says how much is still to count.
+export async function maintainAnalytics(): Promise<number> {
   const snapshot=ingressSnapshot();
   const processed=await getSql().begin(async tx=>{
     const [lock]=await tx`select pg_try_advisory_xact_lock(hashtextextended('coast:analytics-maintenance',0)) as acquired`;
@@ -87,7 +88,8 @@ export async function maintainAnalytics() {
     await tx`insert into system_settings(key,value) values('analyticsHealth',
       ${{...snapshot,pending:backlog.pending,oldestSeconds:backlog.oldestSeconds,purged:purge.total}}::jsonb)
       on conflict(key) do update set value=excluded.value,updated_at=now()`;
-    return true;
+    return {left:Number(backlog.pending)};
   });
   if (processed) acknowledgeIngress(snapshot);
+  return processed?.left ?? 0;
 }

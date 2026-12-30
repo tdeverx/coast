@@ -31,7 +31,7 @@ import { picturedTop } from './gallery';
 import { gallery } from './gallery.svelte';
 import { movieLine, reachedIn, setLine, showLine, wholeLine } from './lines';
 import { episodeNote, noteOf, screened, showOf, standsOn, type Detail } from './pages';
-import { afterOf, lookNote, momentOf, placeAt, rowsOf, setsOf, type Row, type Scene } from './scenes';
+import { followingIn, lookNote, momentOf, placeAt, rowsOf, setsOf, type Row, type Scene } from './scenes';
 import { allOf, counted, reached } from './seasons';
 import { coast, type Source } from './source';
 
@@ -159,7 +159,7 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
   const halfwayIn = $derived(moment === 'halfway' ? item?.id : undefined);
   /** After a movie your stars stand at the top, so they are not further down as well. */
   const rates = $derived(hands.can.rate && !own.comes && moment !== 'seen');
-  const sets = $derived(item?.kind === 'movie' && !visits ? setsOf(item.id, detail?.collections) : []), set = $derived(sets[0]), after = $derived(moment === 'seen' && set && item ? afterOf(item.id, set.items) : []);
+  const sets = $derived(item?.kind === 'movie' && !visits ? setsOf(item.id, detail?.collections) : []), set = $derived(sets[0]);
   const videos = $derived(item ? clips.map(({ id, name, picture }) => ({ id, name, art: [`${picture}&size=card`, ...picturedAs(picturesOf(item, true), {})] })) : []);
   const pictures = gallery(hands, () => (wide ? item?.id : undefined), () => chosen, choose, { ask: roll, get clips() { return { all: videos, onpick: (which: string) => { measure(which); choose(which); }, onlook: measure }; } }), picture = $derived(pictures.of(chosen));
   const plain = $derived.by((): Featured | undefined => {
@@ -205,7 +205,9 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
     // Faces of whoever made it come with what others know, unless the title says who that was.
     cast: { key: 'cast', name: 'Cast and crew', as: 'people', ask: meet, href: wide && item ? castHref(item.id) : undefined, people: people.map(({ id, name, as, art }) => ({ id, name, line: as || undefined, art: art && cardOf(art), href: wide ? personHref(id) : undefined, onclick: wide ? meets({ id, name, art, line: as || undefined }) : undefined })) },
     friends: { key: 'friends', as: 'friends', ask: () => { if (item && wide) others.show([item.id]); }, friends: item && wide ? friendsOf(others.social[item.id], item.kind === 'movie' ? moment !== 'seen' : !!episode && !own.watched) : [], art: item && picturesOf(item, true)[0] },
-    set: { key: 'sets', name: 'Collections', as: 'decks', decks: sets.map((one) => ({ id: one.id, name: nameOf({ kind: 'collection', title: one.title }), line: `${one.items.length} titles`, arts: one.items.flatMap((title) => picturesOf(title, false).slice(0, 1)).slice(0, 3), href: `/media/${one.id}` })) },
+    // The smallest collection it is in lies open, in order like on the page of that collection, and begins at the one after this. Any others are stacks under it.
+    set: { key: 'set', name: set ? nameOf({ kind: 'collection', title: set.title }) : '', href: set && `/media/${set.id}`, as: 'cards', at: set && item ? followingIn(item.id, set.items) : 0, here: item?.id, still: true, guide: true, cards: set ? set.items.map((one, i) => ({ title: shownOf(one), place: i + 1 })) : [] },
+    sets: { key: 'sets', name: 'Other collections', as: 'decks', decks: sets.slice(1).map((one) => ({ id: one.id, name: nameOf({ kind: 'collection', title: one.title }), line: `${one.items.length} titles`, arts: one.items.flatMap((title) => picturesOf(title, false).slice(0, 1)).slice(0, 3), href: `/media/${one.id}` })) },
     about: { key: 'about', as: 'about', ask: tell, id: item?.id ?? '', story: plain?.story, art: stillOf(item), rates: known && item && rates ? { title: shownOf(item), facts: own } : undefined, /* Who came by a link has no side to read them in. */ scores: visits && known ? scoresOf(tmdb, trakt) : [], reviews: visits && known ? reviewsOf(tmdb, trakt) : [], details },
   });
   const rows = $derived.by((): Spec[] => {
@@ -217,7 +219,6 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
       // Who is in an episode is its own, while what is said there is about the whole show, so its people come first.
       ...(episode ? [usual.cast, usual.friends] : []),
       ...talks.rows,
-      { key: 'after', name: 'What comes next', as: 'cards', large: true, cards: after.map((one) => ({ title: shownOf(one) })) },
       ...(item.kind === 'movie' ? rowsOf[moment ?? 'new'] : [...(episode ? [] : ['friends', 'cast']), 'media', 'about'] as Row[]).map((which) => usual[which]),
       ...(!wide || (episode && !series) ? [] : [under(hands, series ? 'show' : 'movie', (series?.item ?? item).id, series?.item ?? item)]),
     ];

@@ -1,0 +1,28 @@
+{
+  "epoch": "search-rows-reload-2026-12-30",
+  "baseline": "d6bb95e17bed6cfd8fd98427c08f14e69b45f7f2",
+  "blanketAcceptance": false,
+  "review": [
+    "Title search finds its candidates through the four search indexes joined as one list, instead of an `or` over the title and three lookups that read every movie and show. Ten searches gave byte for byte the same answers before and after on a made-up library of 9,000 movies and 500 shows on PostgreSQL 19; one word went from about 125 ms to 27 ms in the database.",
+    "Rows that ask for the same person's interests at the same moment share the read that is under way. Nothing is kept once it has answered and each asker gets its own copy, so the answers are the same; a page's worth of row requests ran that read twice instead of five times.",
+    "The classic shell loads afresh for someone on the new interface only where the new interface has a page for the address. On an address both share, /home-profiles, it loaded afresh about four times a second without end; seen before and gone after in Chromium."
+  ],
+  "files": {
+    "src/lib/recommendations/interests.server.ts": {
+      "previous": "2b8c927702962c9def5013e0cda95ba7ab4b3019171707e2219a8a8513836ab0",
+      "current": "08d3c4ebe59650de693081ef9a4a9dbee77a8af01d79532351f2df3961c169b2"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "d03cbf04ddbf4fb5b45aa7748add26b445d0fa793ce8f6ddb3cd063018933582",
+      "current": "0ecc26b60db456e7342ab9b3f01d3a9068920493b548b2bfb616ef47b9a28f53"
+    },
+    "src/routes/(classic)/+layout.svelte": {
+      "previous": "83fc913b83c5c2a2fcf74b8d93f7472f30ac420eed94769a752e3e32e2c00e33",
+      "current": "043042811c3e24210b1d19f4200ad4a94f8891444dd7d96467d62a4f01007c44"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "d0cc1034ecaa30ef23e269645879e5665c98857f27a1cf6797894cd4f99d0ee5",
+      "current": "ac809c790d65f73e08317d2a5ae6a3ee676bdf2591cb3b6c115dfe42fb9c91f4"
+    }
+  }
+}

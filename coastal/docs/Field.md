@@ -9,8 +9,8 @@ Something to write in: words, a number, a password, a date, a time, a file. Stan
 | `value` | `string` | `$bindable('')` | Always words. A date is kept as `2026-12-24`, a month as `2026-12`, a time as `20:30`. |
 | `kind` | `'text' \| 'email' \| 'password' \| 'url' \| 'search' \| 'tel' \| 'number' \| 'lines' \| 'date' \| 'month' \| 'time' \| 'file'` | `'text'` | `lines` grows with what is written. A date is typed in words, and up and down move the part the cursor is in. |
 | `label` | `string` |  | For a screen reader, when it does not stand in a `Cell`. |
-| `placeholder` | `string` |  | What it says while it is empty, like an example. |
-| `note` | `string` |  | A quiet word behind it that stays, like `Optional` or `days`. |
+| `placeholder` | `string` |  | What it says while it is empty: an example, or `Optional` when it may stay that way. |
+| `note` | `string` |  | A quiet word behind it that stays, for a unit like `days`. |
 | `state` | `'info' \| 'busy' \| 'good' \| 'wrong'` |  | How it is: something to know, being looked at, good, or wrong. What the browser finds wrong shows by itself. |
 | `message` | `string` |  | What to say about that. |
 | `rules` | `Rule[]` |  | What it has to be, each met or not. |
@@ -44,7 +44,7 @@ Something to write in: words, a number, a password, a date, a time, a file. Stan
 <Cell icon="link" label="Invite"><Field readonly value={invite} /></Cell>
 ```
 
-A form is a `Cells` with one of these in each line. The label is the cell's, what is written stands at the end, and a press anywhere on the line starts writing. `note` is a quiet word behind it that stays: `Optional` when it may stay empty, or a unit like `days`. `placeholder` is an example of what goes there.
+A form is a `Cells` with one of these in each line. The label is the cell's, what is written stands at the end, and a press anywhere on the line starts writing. `placeholder` is what it says while it is empty: an example of what goes there, or `Optional` when it may stay that way. `note` is a quiet word behind it that stays, and only for a unit like `days`.
 
 - **Good or wrong.** `state` puts a sign at the end. Pressing it shows `message` and `rules`. What the browser itself finds wrong shows there too, once someone is finished with the field.
 - **Looking something up.** With `state="busy"` the light passes through the label of its line. Someone can go on writing meanwhile.

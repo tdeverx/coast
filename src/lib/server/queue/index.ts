@@ -446,7 +446,7 @@ export async function claimNextAction(urgentOnly=false): Promise<OutboxAction | 
   if(!await queueMayNeedWork(database))return null;
   return database.begin(async (sql) => {
     await sql`SELECT pg_advisory_xact_lock(hashtextextended('queue-claim', 0))`;
-    await sql`UPDATE outbox_actions SET state = 'pending', locked_at = NULL, next_attempt_at = NOW(), updated_at = NOW()
+    await sql`UPDATE outbox_actions SET state = 'pending', locked_at = NULL, next_attempt_at = NOW(), updated_at = NOW(), payload = payload - '_startedAt'
       WHERE state = 'running' AND locked_at < NOW() - INTERVAL '5 minutes'`;
     // Every claim asks this about every waiting job. The answer depends on the person, the kind and
     // these two payload fields alone, so ask once per combination.
@@ -459,7 +459,8 @@ export async function claimNextAction(urgentOnly=false): Promise<OutboxAction | 
     // Read first-import evidence in the claim's snapshot. Only internal SQL
     // fragments are interpolated and the complete transaction query is awaited.
     const [row] = await sql.unsafe(`UPDATE outbox_actions SET state = 'running', attempts = attempts + 1,
-        locked_at = NOW(), updated_at = NOW() WHERE id = (${queueSelectionSql(urgentOnly,true)})
+        locked_at = NOW(), updated_at = NOW(),
+        payload = payload || jsonb_build_object('_startedAt', coalesce(payload->'_startedAt', to_jsonb(now()))) WHERE id = (${queueSelectionSql(urgentOnly,true)})
         RETURNING *, (${initialImportSql('outbox_actions')}) AS initial_import,
           coalesce((SELECT instance_id FROM provider_connections WHERE id = connection_id),
             (SELECT id FROM provider_instances WHERE kind in ('tmdb.refresh','tmdb.recommendations','igdb.recommendations','igdb.steam-metadata','igdb.game-credits','trakt.air-schedule')
@@ -496,7 +497,8 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
       const [lock] =
         await reserved`SELECT pg_try_advisory_lock(hashtextextended(${key}, 0)) AS acquired`;
       if (!lock.acquired) {
-        await getSql()`UPDATE outbox_actions SET state = 'pending', locked_at = NULL, attempts = attempts - 1, next_attempt_at = NOW() + INTERVAL '2 seconds' WHERE id = ${action.id} AND state = 'running' AND attempts = ${action.attempts}`;
+        await getSql()`UPDATE outbox_actions SET state = 'pending', locked_at = NULL, attempts = attempts - 1, next_attempt_at = NOW() + INTERVAL '2 seconds',
+          payload = CASE WHEN payload->>'_yielded' = 'true' THEN payload ELSE payload - '_startedAt' END WHERE id = ${action.id} AND state = 'running' AND attempts = ${action.attempts}`;
         return true;
       }
       held.push(key);
@@ -557,7 +559,7 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
         if((action.payload.initialImport===true||action.kind==='jellyfin.bootstrap')&&(outcome?.deferred??0)>0)throw new Error('Initial import still has work awaiting retry.');
         await getSql().begin(async (sql) => {
           const completed =
-            await sql`UPDATE outbox_actions SET state = 'succeeded', locked_at = NULL, last_error = NULL, payload = (payload - '_jobFailure') || ${outcome ? { _jobOutcome: outcome } : {}}::jsonb, updated_at = NOW() WHERE id = ${action.id} AND state = 'running' AND attempts = ${action.attempts} RETURNING id,payload`;
+            await sql`UPDATE outbox_actions SET state = 'succeeded', locked_at = NULL, last_error = NULL, payload = (payload - '_jobFailure' - '_startedAt') || ${outcome ? { _jobOutcome: outcome } : {}}::jsonb, updated_at = NOW() WHERE id = ${action.id} AND state = 'running' AND attempts = ${action.attempts} RETURNING id,payload`;
           if (completed.length && action.purpose==='bootstrap' && action.connectionId && action.accountGeneration) {
             // Both schedules were covered by one initial census. A later list
             // poll can reuse its read hint, just like a tracking poll.
@@ -654,7 +656,7 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
           ? {_webhookAttemptBase:(typeof base==='number'&&Number.isInteger(base)&&base>=0&&base<action.attempts?base:0)+1}:{};
         await getSql().begin(async (sql) => {
           const failed =
-            await sql`UPDATE outbox_actions SET state = ${permanent || developerMode ? 'failed' : 'pending'}, next_attempt_at = ${next}, locked_at = NULL, last_error = ${message}, payload = payload || ${{ _jobFailure: failure,...capacityCredit }}::jsonb, updated_at = NOW()
+            await sql`UPDATE outbox_actions SET state = ${permanent || developerMode ? 'failed' : 'pending'}, next_attempt_at = ${next}, locked_at = NULL, last_error = ${message}, payload = (payload - '_startedAt') || ${{ _jobFailure: failure,...capacityCredit }}::jsonb, updated_at = NOW()
         WHERE id = ${action.id} AND state = 'running' AND attempts = ${action.attempts} RETURNING id`;
           if (!failed.length) return; // A recovered lease owns the outcome now.
           if(action.kind==='seerr.request' && isConfirmedRequestDenial(failure.code))
@@ -808,6 +810,18 @@ function jobAttentionSql(action:string){
   return `(${action}.state='failed' or (${action}.state='pending' and ${action}.attempts>=${taskRetryAttentionAttempts}
     and jsonb_typeof(${action}.payload->'_jobFailure')='object'
     and coalesce(${action}.payload->'_jobFailure'->>'code','')<>'local.provider-busy'))`;
+}
+/** What the queue is at right now of these kinds, with since when and how far, and what of them failed and needs someone. A job that
+ * works in parts goes on being at it between two of them. */
+export async function jobsNow(kinds: string[]) {
+  const db=getSql(), current=db.unsafe(currentTaskGenerationSql('outbox_actions','provider_connections'));
+  const rows=await db<{id:string;since:Date|null;broken:boolean}[]>`select outbox_actions.id,(outbox_actions.payload->>'_startedAt')::timestamptz as since,${db.unsafe(jobAttentionSql('outbox_actions'))} as broken
+    from outbox_actions left join provider_connections on provider_connections.id=outbox_actions.connection_id
+    where outbox_actions.state in ('pending','running','failed') and outbox_actions.kind=any(${db.array(kinds,'TEXT')}) and ${current}
+      and (outbox_actions.state='running' or outbox_actions.payload ? '_startedAt' and outbox_actions.next_attempt_at>now()-interval '10 minutes' or ${db.unsafe(jobAttentionSql('outbox_actions'))})
+    order by outbox_actions.updated_at desc limit 200`;
+  const more=new Map((await actionDetails(rows.map(({id})=>id))).map(one=>[one.id,one]));
+  return rows.flatMap(({id,since,broken})=>{const one=more.get(id);return one?[{...one,since,broken}]:[];});
 }
 /** Jobs returns one representative per active state and one last terminal run
  * per service/task. Counts cover every current-generation job, not the recent

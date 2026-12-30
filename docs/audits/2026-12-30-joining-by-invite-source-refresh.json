@@ -1,0 +1,64 @@
+{
+  "epoch": "joining-by-invite-2026-12-30",
+  "baseline": "d6bb95e17bed6cfd8fd98427c08f14e69b45f7f2",
+  "blanketAcceptance": false,
+  "review": [
+    "Whoever joins by invite is in its group at once, with the group's features and access as they are then. What the invite said on its own stays as an exception. Exercised by the arrival, people, invite and provisioning database suites.",
+    "An account Coast has just made continues its first full scan from a complete, current inventory of its own libraries. Any library that is missing from it, a restricted account and every later scan still walk everything. Exercised by the access proof and bootstrap database suites and in a running copy.",
+    "The picture of whoever sent an invite is served to anyone who holds the invite, by a signed address of its own. Fields that may stay empty say so in their placeholder."
+  ],
+  "files": {
+    "docs/providers.md": {
+      "previous": "d8479458c14f67da96966611cbfb428f123cb761a1e05445f1b64b972050f9d3",
+      "current": "f677729dec401a1dfd6b598158a5ac398fb0cbf464331feeaaf3706dbbf6e872"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "3d761e2b4fa0c95bb3e1c0415144cb25f056cc5ce1e38d06a1aacbbc5b91aff9",
+      "current": "f8c6148a0fa52533916b4c9d0e4827150bfaaf9bcc27f600b7a561cb460ff2f4"
+    },
+    "src/lib/auth/rights.ts": {
+      "previous": "d7c1061dc66fcf1a6929dcd9b3b0106e005bc9f217954293309f9c260d7a8866",
+      "current": "c6aeba58fc0eb7f50872e210840960a60ab0fa8bf21708c8719869ce73593cae"
+    },
+    "src/lib/providers/jellyfin/access-proof.server.ts": {
+      "previous": "fa19e8a38e504671768e43d2c657c2ee742a429dce57f81ffed573a551a22fba",
+      "current": "a62afddab44b2b5fa411db63cc2109d96ebd05c20f9b124f166e3c373714e3cd"
+    },
+    "src/lib/providers/jellyfin/provisioning.server.ts": {
+      "previous": "f2ca6bd9d2cc45cdfb7e3eca5a05d04199b0ec90e68c0658f270a4385acd95ed",
+      "current": "3d18aca04ef4f2fd9c2d1c61ca9fbd5fbfaa8eb238caa608e989b9cce8642c23"
+    },
+    "src/lib/server/auth/invites.server.ts": {
+      "previous": "d4952d58fd6513bffac00f39ea022b56f49088875253abb0dfab77f647742b15",
+      "current": "b388c967cd33e1b1968e9f7e3fe7185eb776d1ce31f0a2ffd1c9e29c39bba74a"
+    },
+    "src/lib/server/auth/onboarding.ts": {
+      "previous": "61bf0f15c3e18d3a34f93acc33064ebb1e1620ed241e9116cba3d90ab05666a8",
+      "current": "cce39677639c24f9886beac0a48328405bd43e6777cc7baf0f14a6102450e2ff"
+    },
+    "src/lib/server/auth/people.server.ts": {
+      "previous": "a98503cdbe0b0ec53c4553aac0cbdd4053a2e8958d01b76ac96ca27a144d99cd",
+      "current": "6b0bdf0ee39135c68713c60042ae564d9b140b4e9ce7cf2c0da3d864972774a2"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "d82ed90ad477115625ea0a4148f2c8d3449a6168ecc9d84e74c7243072ca79e1",
+      "current": "e794cf313f8cc94af5304356d583feefe8128193f3a32df098bef97d26330759"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "ba23a1e3bce392b72f9606a39dce88d29d23d061d55167e580f95f15b3e76aca",
+      "current": "47c8da42cbde31c3417227bf622b320583ef3dda44e48f4b9df3d1dc2209c307"
+    },
+    "tests/jellyfin-access-proof-db.test.ts": {
+      "previous": "901e22833eb3d9dd89b7067222b2ca8df4fad7dd5222aa420c779a5142296e43",
+      "current": "22ebd3f8524a3ad18fd5221c2d32d38f7499260901440e674db7d703143f6a0c"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "2e26fd3456114a1921af44472929765cfe932089f532eb1ac13e0a519ae7e51a",
+      "current": "d0cc1034ecaa30ef23e269645879e5665c98857f27a1cf6797894cd4f99d0ee5"
+    },
+    "tests/provisioning-db.test.ts": {
+      "previous": "6ba045a4c7e864b86f820ae3f0bc78edfc31de9c22043f8994e67c5f1bc1c11c",
+      "current": "d52636963017f7aa2ce89cacb202f0b733c89258cb23e4777607806f014b838b"
+    }
+  }
+}

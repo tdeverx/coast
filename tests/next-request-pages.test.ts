@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { RequestDestination } from '../src/lib/media/requests';
 import type { RequestAbout, RequestEntry } from '../src/lib/media/request-pages';
-import { answersOf, bumpOf, clearOf, everyone, groupsOf, lineOf, moviesOf, openSeasons, placeOf, roomSaid, said, seasonLine, stageOf, stateOf, stepsOf, untilOf, watchedSaid, when } from '../src/next/requests/words';
+import { answersOf, bumpOf, clearOf, everyone, furthestOf, groupsOf, lineOf, moviesOf, openSeasons, placeOf, roomSaid, said, seasonLine, stageOf, stateOf, stepsOf, untilOf, watchedSaid, when } from '../src/next/requests/words';
 import { writeAs } from 'coastal/plain';
 
 writeAs('en-GB');
@@ -86,6 +86,28 @@ test('a bump says when it can be used', () => {
   expect(bumpOf(ask({ bumps: at(5, 9, 14, 2) }), undefined, now)!.can).toBe(true);
   expect(bumpOf(early, { done: 0.4 }, now)).toBeUndefined();
   expect(bumpOf(ask({ state: 'available', bumps: at(5, 9, 14, 2) }), undefined, now)).toBeUndefined();
+});
+
+test('what isn’t out yet can’t be bumped, and says from when it can', () => {
+  const old = at(5, 9, 14, 2);
+  expect(bumpOf(ask({ bumps: old, comes: at(5, 20, 0, 0) }), undefined, now)).toEqual({ can: false, line: 'Not out yet. You can bump it from 20 June' });
+  expect(bumpOf(ask({ bumps: old, comes: null }), undefined, now)).toEqual({ can: false, line: 'Not out yet. You can bump it once it is' });
+  expect(bumpOf(ask({ bumps: old, comes: at(5, 9, 0, 0) }), undefined, now)!.can).toBe(true);
+  // Out before a day has passed since asking: then the day is what it waits for.
+  expect(bumpOf(ask({ bumps: at(5, 11, 14, 2), comes: at(5, 11, 0, 0) }), undefined, now)!.line).toBe('It’s new. You can bump it tomorrow at 14:02');
+});
+
+test('what was asked for leads to the request that is furthest from done', () => {
+  const show = (id: string, more: object) => ask({ id, item: { id: 's', kind: 'show', title: 'Tidefall' }, ...more } as never), whole = { id: 's', kind: 'show' }, season = (seasonNumber: number) => ({ id: `s${seasonNumber}`, kind: 'season', showId: 's', seasonNumber });
+  const all = [show('ready', { state: 'available', seasons: [1] }), show('coming', { state: 'processing', seasons: [2] }), show('looking', { state: 'processing', seasons: [3] }), show('no', { state: 'declined', seasons: [4] })];
+  const of = (item: object, more = all) => furthestOf(more, item as never, { coming: { done: 0.4 } })?.id;
+  expect(of(whole)).toBe('looking');
+  expect(of(whole, [...all, show('waits', { seasons: [5] })])).toBe('waits');
+  expect(of(whole, [all[3]!])).toBeUndefined();
+  // A season goes by its own request, and one that isn't in any is asked for.
+  expect(of(season(2))).toBe('coming');
+  expect(of(season(4))).toBeUndefined();
+  expect(of({ id: 'other', kind: 'movie' })).toBeUndefined();
 });
 
 test('a movie brings the rest of its collection along', () => {

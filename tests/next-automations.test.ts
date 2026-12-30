@@ -5,7 +5,7 @@ import { ready, taskOf, tasks, type Automation } from '../src/lib/automations/re
 import { find, flat, lacks, made, put, take } from '../src/lib/automations/steps';
 import type Automations from '../src/next/automations/Automations.svelte';
 import type Mine from '../src/next/automations/Mine.svelte';
-import { changed, choicesOf, days, earned, few, fits, fixed, forAdmins, goes, halfway, halted, laid, lineOf, others, said, standsAt, stateOf, takes, type One, was, watchedLine, when, why } from '../src/next/automations/words';
+import { byEvent, changed, choicesOf, days, earned, few, fits, fixed, forAdmins, goes, halfway, halted, laid, lineOf, others, said, standsAt, stateOf, takes, type One, was, watchedLine, when, why } from '../src/next/automations/words';
 import { writeAs } from 'coastal/plain';
 
 writeAs('en-GB');
@@ -137,4 +137,9 @@ test('an admin answers what asks an admin, and nobody else’s question', () => 
 test('every task of Coast can be chosen in "Run a task", or its automation could not be saved', () => {
   const known = new Set(jobs.map(({ value }) => value));
   expect(tasks.filter(({ which }) => !known.has(which)).map(({ id }) => id)).toEqual([]);
+});
+
+test('what an event starts is told apart, so nothing offers a copy of it', () => {
+  const own = tasks.map(({ id }) => taskOf(id, { on: true }));
+  expect(own.filter(byEvent).map(({ id }) => id)).toEqual(['letters', 'hooks', 'access']);
 });

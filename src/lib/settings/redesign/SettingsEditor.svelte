@@ -11,6 +11,7 @@
   import InlineField from '#lib/ui/components/InlineField.svelte';
   import { profilePath } from '#lib/profile/url.js';
   import { diagnosticLevels } from '#lib/diagnostics.js';
+  import { version } from '#lib/version.js';
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
   import SettingsField from '#lib/settings/SettingsField.svelte';
   import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
@@ -953,7 +954,7 @@
           {:else if location.accountView === 'about'}
           <SettingsGroup inline label="Installation">
             <p class="settings-field-help">
-              Coast 0.1.0 · AGPL-3.0-only<br />Your installation owns your tracking data. No
+              Coast {version} · AGPL-3.0-only<br />Your installation owns your tracking data. No
               telemetry is sent to Coast developers.
             </p>
             <p class="settings-field-help">

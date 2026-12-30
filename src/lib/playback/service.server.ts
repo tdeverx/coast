@@ -264,34 +264,40 @@ export async function verifyPlaybackResume(userId: string, sessionId: string, fi
     throw new AppError(404, 'This title is unavailable in your library.');
   return session;
 }
-type PlaybackMarkers={segments:PlaybackSegment[];chapters?:PlaybackChapter[]};
-// Only provider marker metadata is cached, never tracking or library admission.
-const markerCache=providerCache<PlaybackMarkers>(128,60_000);
+type PlaybackMarkers={segments:PlaybackSegment[];chapters?:PlaybackChapter[];/** Its server answered both. */ complete:boolean};
+// Only provider marker metadata is cached, never tracking or library admission. What was not answered is asked again.
+const markerCache=providerCache<PlaybackMarkers>(128,60_000,({complete})=>complete);
+// Requests to one server go one after the other, so a scan or a crop can hold this one up for a while.
+const markerReadMs=20_000,markerReportMs=750;
 async function optionalMarkerRead<T>(read:()=>Promise<T>,signal:AbortSignal):Promise<T|undefined>{
   return Promise.race([Promise.resolve().then(read).catch(()=>undefined),new Promise<undefined>(resolve=>signal.addEventListener('abort',()=>resolve(undefined),{once:true}))]);
 }
-async function trustedPlaybackMarkers(userId:string,sessionId:string,finished=false){
+async function readPlaybackMarkers(session:Awaited<ReturnType<typeof verifyPlaybackResume>>,userId:string):Promise<PlaybackMarkers>{
+  const [item]=await getDb().select({externalId:providerItems.externalId}).from(providerItems).where(eq(providerItems.id,session.itemId));
+  if(!item)return {segments:[],complete:true};
+  try{
+    const {adapter,connection}=await getJellyfin(userId,session.connectionId);
+    const signal=AbortSignal.timeout(markerReadMs);
+    const [segments,chapters]=await Promise.all([
+      // A server from before it knew of any says 404.
+      optionalMarkerRead(()=>adapter.mediaSegments(item.externalId,signal).catch(cause=>{if(cause instanceof ProviderHttpError&&cause.status===404)return [];throw cause;}),signal),
+      optionalMarkerRead(()=>adapter.playbackChapters(item.externalId,connection.externalUserId!,signal),signal),
+    ]);
+    return {segments:segments??[],chapters,complete:!!segments&&!!chapters};
+  }catch{return {segments:[],complete:false};} // Optional provider evidence must never prevent a progress save.
+}
+/** `waitMs`: how long whoever asks can wait. The read goes on, for the next one who asks. */
+async function trustedPlaybackMarkers(userId:string,sessionId:string,{finished=false,waitMs}:{finished?:boolean;waitMs?:number}={}){
   const session=await verifyPlaybackResume(userId,sessionId,finished);
-  if(session.mediaType==='audio'||session.state==='stopped')return {...session,segments:[],chapters:undefined};
+  if(session.mediaType==='audio'||session.state==='stopped')return {...session,segments:[],chapters:undefined,complete:true};
   const key=[userId,sessionId,session.connectionId,session.accountGeneration,session.itemId,session.durationSeconds].join(':');
-  const markers=await markerCache(key,async()=>{
-    const [item]=await getDb().select({externalId:providerItems.externalId}).from(providerItems).where(eq(providerItems.id,session.itemId));
-    if(!item)return {segments:[]};
-    try{
-      const {adapter,connection}=await getJellyfin(userId,session.connectionId);
-      const signal=AbortSignal.timeout(750);
-      const [segments,chapters]=await Promise.all([
-        optionalMarkerRead(()=>adapter.mediaSegments(item.externalId,signal),signal),
-        optionalMarkerRead(()=>adapter.playbackChapters(item.externalId,connection.externalUserId!,signal),signal),
-      ]);
-      return {segments:segments??[],chapters};
-    }catch{return {segments:[]};} // Optional provider evidence must never prevent a progress save.
-  });
+  const read=markerCache(key,()=>readPlaybackMarkers(session,userId));
+  const markers=waitMs===undefined?await read:await optionalMarkerRead(()=>read,AbortSignal.timeout(waitMs))??{segments:[],chapters:undefined,complete:false};
   return {...session,...markers};
 }
 export async function playbackSegments(userId:string,sessionId:string,_signal?:AbortSignal){
-  const {segments,chapters}=await trustedPlaybackMarkers(userId,sessionId);
-  return {segments,chapters};
+  const {segments,chapters,complete}=await trustedPlaybackMarkers(userId,sessionId);
+  return {segments,chapters,complete};
 }
 async function preparePlayback(
   userId: string,
@@ -823,7 +829,7 @@ export async function progressPlayback(userId: string, sessionId: string, input:
   const data = v.parse(playbackReport, input);
   v.parse(uuid, sessionId);
   // Fetch optional evidence before taking feature/account/report locks. Recheck its identity below.
-  const markers=data.event==='start'?undefined:await trustedPlaybackMarkers(userId,sessionId,true).catch(()=>undefined);
+  const markers=data.event==='start'?undefined:await trustedPlaybackMarkers(userId,sessionId,{finished:true,waitMs:markerReportMs}).catch(()=>undefined);
   let began: string | undefined;
   const result = await getDb().transaction(async (tx) => {
     await lockFeaturePolicyInTransaction(tx,userId);

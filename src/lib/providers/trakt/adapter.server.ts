@@ -3,6 +3,7 @@ import { ProviderActionError } from '../contracts';
 import type { DiscoverKind, Metadata, ProviderTransport, SyncCategory } from '../contracts';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import {isTraktCallbackUri} from './callback';
+import { version } from '#lib/version.js';
 export const stagedHistoryLimit = 250;
 const ids = v.object({
   trakt: v.number(),
@@ -619,7 +620,7 @@ export class TraktAdapter {
     return raw===null?null:v.parse(v.object({started_at:v.pipe(v.string(),v.isoTimestamp()),expires_at:v.pipe(v.string(),v.isoTimestamp()),action:v.string(),type:v.picklist(['movie','episode']),movie:v.nullish(title),show:v.nullish(title),episode:v.nullish(episode)}),raw);
   }
   async checkin(kind:'movie'|'episode',traktIds:Record<string,string|number>) {
-    return v.parse(v.object({id:v.number(),watched_at:v.pipe(v.string(),v.isoTimestamp()),movie:v.nullish(title),show:v.nullish(title),episode:v.nullish(episode)}),await this.call('/checkin',{method:'POST',body:JSON.stringify({[kind]:{ids:traktIds},sharing:{twitter:false,tumblr:false,mastodon:false},app_version:'0.1.0'})}));
+    return v.parse(v.object({id:v.number(),watched_at:v.pipe(v.string(),v.isoTimestamp()),movie:v.nullish(title),show:v.nullish(title),episode:v.nullish(episode)}),await this.call('/checkin',{method:'POST',body:JSON.stringify({[kind]:{ids:traktIds},sharing:{twitter:false,tumblr:false,mastodon:false},app_version:version})}));
   }
   async cancelCheckin(){await this.call('/checkin',{method:'DELETE'});}
   async recentHistory(since:string) {
@@ -636,7 +637,7 @@ export class TraktAdapter {
     let raw:unknown;
     try {
       raw=await this.call(`/scrobble/${payload.event}`, {method:'POST',
-        body:JSON.stringify({[payload.kind]:{ids:payload.ids},progress:payload.progress,app_version:'0.1.0'})});
+        body:JSON.stringify({[payload.kind]:{ids:payload.ids},progress:payload.progress,app_version:version})});
     }catch(error){
       // A controlled operation name explains rejection without retaining provider bodies,
       // title IDs, tokens, or viewing details. Keep HTTP identity and permanent classification.

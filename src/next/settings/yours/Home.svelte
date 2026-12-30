@@ -56,7 +56,7 @@
     {#if member}<Cell icon="user" art={member.artwork?.image} label={member.name} value={member.username} />
     {:else}<Cell icon={doing === 'new' ? 'user' : 'atSign'} label={doing === 'new' ? 'Name' : 'Username'}><Field required length={60} autocomplete="off" bind:value={name} /></Cell>{/if}
     {#if doing === 'link' && !member}<Cell icon="key" label="Password"><Field kind="password" required autocomplete="off" bind:value={password} /></Cell>
-    {:else if !member?.locked}<Cell icon="shield" label="PIN"><Field kind="password" length={4} pattern={'[0-9]{4}'} autocomplete="off" note={must ? undefined : 'Optional'} placeholder="Four digits" bind:value={pin} /></Cell>{/if}
+    {:else if !member?.locked}<Cell icon="shield" label="PIN"><Field kind="password" length={4} pattern={'[0-9]{4}'} autocomplete="off" placeholder={must ? 'Four digits' : 'Optional, four digits'} bind:value={pin} /></Cell>{/if}
   </Cells>
   {#snippet actions()}<Button label="Cancel" disabled={sending.busy} onclick={() => (open = false)} /><Button tinted submit label={doing === 'link' && !member ? 'Go on' : 'Add'} disabled={!good} busy={sending.busy} />{/snippet}
 </Dialog>

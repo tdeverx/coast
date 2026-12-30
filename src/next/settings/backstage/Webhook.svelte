@@ -36,7 +36,7 @@
 
 {#snippet where()}
   <Cell icon="globe" label="Address"><Field kind="url" required={!one} length={2048} placeholder={one ? 'Kept, type a new one' : kind.hint} autocomplete="off" bind:value={() => hook.address, (address) => set({ address })} /></Cell>
-  {#if kind.key}<Cell icon="key" label={kind.key}><Field kind="password" required={!one && kind.needs} note={kind.needs || one?.hasSecret ? undefined : 'Optional'} length={1024} placeholder={one?.hasSecret ? 'Kept, type a new one' : undefined} autocomplete="off" bind:value={() => hook.secret, (secret) => set({ secret })} /></Cell>{/if}
+  {#if kind.key}<Cell icon="key" label={kind.key}><Field kind="password" required={!one && kind.needs} length={1024} placeholder={one?.hasSecret ? 'Kept, type a new one' : kind.needs ? undefined : 'Optional'} autocomplete="off" bind:value={() => hook.secret, (secret) => set({ secret })} /></Cell>{/if}
   {#if kind.home}<Cell icon="home" label="On your own network"><Switch label="On your own network" bind:on={() => hook.home, (home) => set({ home })} /></Cell>{/if}
 {/snippet}
 {#snippet hears(is: (kind: NewsKind) => boolean, turn: (kind: NewsKind, on: boolean, label: string) => void)}

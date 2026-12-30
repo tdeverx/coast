@@ -1,11 +1,12 @@
 import {and,eq,inArray,sql} from 'drizzle-orm';
 import * as v from 'valibot';
 import {getDb,type Database} from '#lib/server/db/index.js';
-import {providerConnections,providerInstances,users} from '#lib/server/db/schema.js';
+import {providerConnections,providerInstances,syncCheckpoints,users} from '#lib/server/db/schema.js';
 import {PermanentActionError} from '#lib/server/queue/index.js';
 import {ProviderHttpError} from '#lib/server/security/provider-fetch.js';
 import type {JellyfinAdapter} from './adapter.server';
 import type {AvailableItem} from '../contracts';
+import type {JellyfinScanProgress} from '#lib/sync/jellyfin-progress.js';
 import {jellyfinItemKey} from './paging';
 import {assertJobLease} from '#lib/server/queue/execution.js';
 import {providerSchedule} from '../schedule';
@@ -186,8 +187,10 @@ export async function publishScreenLibraryCensus(context:JellyfinAccessContext,i
     return true;
   });
 }
-/** Positive access projection from completed per-library inventory, independent of personal import/tracking coverage. */
-export async function tryReuseScreenAccess(context:JellyfinAccessContext):Promise<number|null> {
+/** Positive access projection from completed per-library inventory, independent of personal import/tracking coverage.
+ * With `features` the account was only just made. If every one of its libraries is known, its first whole scan
+ * goes on after the movies and shows instead of walking them again. */
+export async function tryReuseScreenAccess(context:JellyfinAccessContext,features?:string):Promise<number|null> {
   const proof=await captureScreenAccessProof(context);
   if(!proof)return null;
   return getDb().transaction(async tx=>{
@@ -212,6 +215,16 @@ export async function tryReuseScreenAccess(context:JellyfinAccessContext):Promis
     await tx.update(providerConnections).set({settings:sql`${providerConnections.settings} || jsonb_build_object('screenAccessInherited',
       ${{accountGeneration:context.connection.accountGeneration,verifiedAt:verifiedAt.toISOString(),scanId:inheritedId,libraries,count:granted.count}}::jsonb)`})
       .where(eq(providerConnections.id,context.connection.id));
+    if(features!==undefined&&eligible.length===proof.libraryIds.length)await continueFrom(tx,context,{scanId:inheritedId,startedAt:verifiedAt.toISOString(),count:granted.count,features});
     return granted.count;
   });
+}
+async function continueFrom(tx:Tx,{connection}:JellyfinAccessContext,{scanId,startedAt,count,features}:{scanId:string;startedAt:string;count:number;features:string}) {
+  const [begun]=await tx.insert(syncCheckpoints).values({connectionId:connection.id,kind:'jellyfin-user',cursor:'0',scanId,updatedAt:new Date()}).onConflictDoNothing().returning({kind:syncCheckpoints.kind});
+  if(!begun)return;
+  // What its own first page already showed belongs to the same scan, or finishing it would take those titles away.
+  await tx.execute(sql`update availability set scan_id=${scanId}::uuid where user_id=${connection.userId} and connection_id=${connection.id}
+    and state='available' and source->>'coastAccessKind' is distinct from 'library-cache'`);
+  const progress:JellyfinScanProgress={featureSignature:features,processed:count,total:count,startedAt,scanId,accountGeneration:connection.accountGeneration,phase:'reconciling'};
+  await tx.update(providerConnections).set({settings:sql`${providerConnections.settings} || jsonb_build_object('userSync',${progress}::jsonb)`}).where(eq(providerConnections.id,connection.id));
 }

@@ -10,6 +10,7 @@ import {
   remainingSeasons,
 } from '../src/lib/providers/seerr/adapter.server';
 import { TraktAdapter } from '../src/lib/providers/trakt/adapter.server';
+import { version } from '../src/lib/version';
 import { planPlayback } from '../src/lib/playback/planning';
 import { playbackResourcePath, rewriteHlsManifest } from '../src/lib/playback/service.server';
 import type { PlaybackSource, BrowserCapabilities } from '../src/lib/providers/contracts';
@@ -903,7 +904,7 @@ test('Trakt scrobbles validate identities and percentages before making a reques
   for(const progress of [NaN,Infinity,-1,101])await expect(adapter.scrobble('start','movie',{trakt:1},progress)).rejects.toThrow();
   expect(calls).toBe(0);
   await adapter.scrobble('start','episode',{trakt:'123',imdb:'tt456'},0);
-  expect(body).toEqual({episode:{ids:{trakt:123,imdb:'tt456'}},progress:0,app_version:'0.1.0'});
+  expect(body).toEqual({episode:{ids:{trakt:123,imdb:'tt456'}},progress:0,app_version:version});
 });
 
 test('Trakt cleared progress deletes only the matching media kind and identity', async () => {

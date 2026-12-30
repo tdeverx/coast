@@ -119,6 +119,10 @@ export function seedNewJellyfinLibrary(userId: string, connectionId: string) {
   return runJellyfinScan(userId, connectionId, 'user', { seed: 'new-account' });
 }
 
+/** What a scan reads. One that was begun for other features starts over. */
+const scannedFeatures = (config: { features?: { screen?: boolean }; experimentalMusic: boolean; experimentalBooks: boolean; experimentalComics: boolean }) =>
+  [config.features?.screen !== false, config.experimentalMusic, config.experimentalBooks, config.experimentalComics].map(Number).join('');
+
 /** Seed invited accounts and import personal state. The full availability scan runs separately. */
 export async function bootstrapJellyfinUser(userId: string, connectionId: string,
   onStage?: (stage: string) => void, provided?: JellyfinSyncContext, createdAt?: string) {
@@ -155,7 +159,8 @@ export async function bootstrapJellyfinUser(userId: string, connectionId: string
     if(status.personal_ready || (status.new_account && status.restricted))return seed;
   }
   onStage?.('cached-library-access');
-  if(!status?.restricted&&(await getFeatureConfig(userId)).features.screen)await tryReuseScreenAccess(context);
+  const features=await getFeatureConfig(userId);
+  if(!status?.restricted&&features.features.screen)await tryReuseScreenAccess(context,status?.new_account?scannedFeatures(features):undefined);
   // A just-created account has no earlier activity. The scheduled user scan still picks up subsequent plays.
   if(status?.new_account)return {checked:0,count:0,full:false};
   return runJellyfinScan(userId, connectionId, 'personal', { onStage, provided: context });
@@ -190,8 +195,7 @@ async function runJellyfinScan(
     kind = scope === 'personal' ? 'jellyfin-personal' : scope === 'user' ? 'jellyfin-user' : full ? 'jellyfin-full' : 'jellyfin-recent';
   const userScope = scope !== 'library';
   const featureConfig = userScope ? await getFeatureConfig(userId) : await sharedProviderFeatures(await getConfig());
-  const featureSignature = [featureConfig.features?.screen !== false, featureConfig.experimentalMusic,
-    featureConfig.experimentalBooks, featureConfig.experimentalComics].map(Number).join('');
+  const featureSignature = scannedFeatures(featureConfig);
   const signature = sql<string>`concat(${sql.join(['screen','music','book','comic'].map(key => userScope
     ? sql`coast_feature_enabled(${userId}::uuid,${key})::int` : sql`coast_shared_feature_enabled(${key})::int`), sql`,`)})`;
   const progressKey = scope === 'personal' ? 'initialSync' : 'userSync';

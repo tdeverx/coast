@@ -1,0 +1,31 @@
+{
+  "epoch": "credits-from-a-busy-server-2026-12-30",
+  "baseline": "d3477d4a1ae8a1cdb4cef065bc3dc08058a0c84f",
+  "blanketAcceptance": false,
+  "review": [
+    "Reading where the intro and credits are may take 20 seconds behind other requests to the same server, up from 750 ms. One read is shared per session. A progress save still waits at most 750 ms for it, and permission is checked before every answer as before.",
+    "Only a full answer is kept for a minute. Without one the player asks again up to five times while the same session plays, with growing pauses. A 404 for segments counts as none."
+  ],
+  "files": {
+    "src/lib/playback/engine.svelte.ts": {
+      "previous": "349a9280d123f90ded0d5d082f93164fb32fce78d5895cecb24d93b570fc64b1",
+      "current": "6f17b1a08f408ef0db027e289692901d7fda0f5d3ccce14f0187d1ac870a1f05"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "3e728400ced819106dd8e71aa98a993e0e33d3ada8918f443e0686a2a70dd976",
+      "current": "c5cdc2eaa78b228a4bc3de91ac9e3635fded9a57275e961905e124737866deb8"
+    },
+    "docs/behaviour.md": {
+      "previous": "04d789a49f4940939823bc32b48db7e4db0dc2f22329745f58fa20c85883f328",
+      "current": "5d5be17497bc285072ed67877d4661b702a988e061eccd59d6d886e50735690c"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "44a5659ce2f3d95a2987d541e101cdabd4e6ccabdd832c3c7f27cc9b699d3c21",
+      "current": "c6c0dac0c7985328b6fcf161d2a4756adf5917e1d1744c703642c60a905b68bc"
+    },
+    "tests/playback-generation-db.test.ts": {
+      "previous": "b16f3275d678c62dd249f21474b0d79e91d836d92b77cb8c673915ba63599a96",
+      "current": "ccd7e304b67933d1473245913f6c210a7ef3898a58bcb924c8afde2a2f03ae01"
+    }
+  }
+}

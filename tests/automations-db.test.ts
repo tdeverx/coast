@@ -150,9 +150,10 @@ run('something set off twice with the same key starts once', async () => {
 run('tasks read their timing from the services, so the update changes none of it', async () => {
   const before = await sql`select id, settings from provider_instances order by id`, policy = await sql`select value from system_settings where key = 'backup-policy'`;
   const all = await timings(sql);
-  expect(Object.keys(all).sort()).toEqual(['achievements', 'backup', 'catalogue', 'details', 'history', 'library', 'live', 'picks', 'requests', 'steam', 'streams', 'trakt', 'updates']);
+  expect(Object.keys(all).sort()).toEqual(tasks.map(({ id }) => id).sort());
+  expect([all.taste, all.copies, all.worlds, all.letters, all.hooks, all.access, all.stats].map(({ on, minutes }) => [on, minutes])).toEqual([[true, 60], [true, 360], [true, 60], [true, undefined], [true, undefined], [true, undefined], [true, 1]]);
   // Each of them can be saved with the steps it is shown with, so its timing can be changed.
-  for (const { id } of tasks) expect(() => taskShape(id, checked(taskOf(id, usualTiming(id)).steps))).not.toThrow();
+  for (const { id } of tasks) expect(() => taskShape(id, checked(taskOf(id, usualTiming(id)).steps, true))).not.toThrow();
   await automationsView(owner);
   expect(await sql`select id, settings from provider_instances order by id`).toEqual(before);
   expect(await sql`select value from system_settings where key = 'backup-policy'`).toEqual(policy);

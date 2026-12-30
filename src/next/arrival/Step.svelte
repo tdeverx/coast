@@ -35,7 +35,7 @@
   <Cells label={arrival.titleOf(step)} disabled={arrival.busy} state={wrong ? 'wrong' : undefined} message={wrong}>
     {#if step === 'you' && arrival.address}<Cell icon="mail" label="Email" value={arrival.address} />{/if}
     {#if step === 'library' && !arrival.server && jellyfin && jellyfin.services.length > 1}<Picker icon="server" label="Server" options={jellyfin.services.map(({ id, name }) => ({ value: id, label: name }))} bind:value={() => arrival.place?.id ?? '', (id) => (arrival.at = id as string)} />{/if}
-    {#each arrival.asked as { key, label, icon, kind, autocomplete, note, placeholder, length }, i (key)}{@const makes = autocomplete === 'new-password' && key === 'password'}<Cell {icon} {label}><Field first={!i} {kind} {autocomplete} {note} {placeholder} {length} required={!note} name={key} state={makes && values.password ? (all ? 'good' : 'info') : undefined} rules={makes && values.password ? met : undefined} bind:value={values[key]} /></Cell>{/each}
+    {#each arrival.asked as { key, label, icon, kind, autocomplete, optional, placeholder, length }, i (key)}{@const makes = autocomplete === 'new-password' && key === 'password'}<Cell {icon} {label}><Field first={!i} {kind} {autocomplete} placeholder={placeholder ?? (optional && 'Optional')} {length} required={!optional} name={key} state={makes && values.password ? (all ? 'good' : 'info') : undefined} rules={makes && values.password ? met : undefined} bind:value={values[key]} /></Cell>{/each}
   </Cells>
   <Button submit wide tinted icon="arrow" label={go[step] ?? 'Continue'} busy={arrival.busy} />
 </Stack>{/snippet}
@@ -97,7 +97,7 @@
     </Cells>
     <Button wide tinted icon="arrow" label="Open Coast" busy={arrival.busy} disabled={!arrival.may} onclick={arrival.open} />
   {:else if step === 'bringing'}
-    <Cells label="What comes in" state={wrong ? 'wrong' : undefined} message={wrong}>
+    <Cells label={arrival.welcome?.brings ? 'What comes in' : 'What’s left to do'} state={wrong ? 'wrong' : undefined} message={wrong}>
       {#each arrival.welcome?.imports ?? [] as { kind, label, state, processed, total, error } (kind)}
         {@const stuck = state === 'failed' || state === 'cancelled'}
         <Cell icon={kind.startsWith('jellyfin') ? 'server' : 'history'} {label} line={error ?? undefined} long={!!error} value={how(state, processed ?? 0, total ?? null)} busy={!stuck && !['succeeded', 'reconnect'].includes(state)} onclick={stuck ? () => arrival.retry(kind) : undefined} />

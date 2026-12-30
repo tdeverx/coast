@@ -1,8 +1,6 @@
 import { sharedProviderFeatures } from '#lib/server/features.js';
 import { traktJobAllowed, traktJobDirection, type TraktDirection } from './trakt/access';
 import { pruneUnusedAvatars, stopAvatarSweep } from '#lib/core/profile/avatar-storage.server.js';
-import { expireMemberships } from '#lib/server/auth/account-management.server.js';
-import { maintainAnalytics } from '#lib/analytics/maintenance.server.js';
 import { pruneTransientRecords } from '#lib/server/storage/retention.server.js';
 import {expireSharedViewers} from '#lib/sharing/leases.server.js';
 import { serviceTasks, maintenanceKinds } from './tasks';
@@ -23,6 +21,7 @@ import { getConfig } from '#lib/server/config.js';
 import { correlationId } from '#lib/diagnostics.js';
 import { context, logDiagnostic, classifyFailure, diagnosticErrorCode } from '#lib/server/diagnostics/index.js';
 import { runtimeEvidence } from '#lib/server/diagnostics/runtime.js';
+import { round as startRounds } from '#lib/server/automations/rounds.server.js';
 import { requireProviderAdmin, getInstance } from '#lib/providers/instances.server.js';
 
 export async function updateProviderSchedule(adminId: string, instanceId: string, input: unknown) {
@@ -169,9 +168,9 @@ export async function scheduleProviderMaintenance(
         )
       );
     const [tmdb] = await tx.select({ id: providerInstances.id }).from(providerInstances).where(and(eq(providerInstances.provider, 'tmdb'), eq(providerInstances.enabled, true), sql`${providerInstances.credentials} is not null`)).limit(1);
-    const taste=options.instanceId?{queued:0,active:0}:await (await import('#lib/social/taste-cache.server.js')).scheduleTasteRefresh(tx);
+    const taste=options.instanceId?{queued:0,active:0}:await (await import('#lib/social/taste-cache.server.js')).scheduleTasteRefresh(tx,false,undefined,waits);
     const metadata = await (await import('#lib/catalogue/maintenance.server.js')).scheduleMetadataRefresh(tx, options);
-    const gameMetadata=await (await import('#lib/games/maintenance.server.js')).scheduleGameMetadata(tx,options);
+    const gameMetadata=await (await import('#lib/games/maintenance.server.js')).scheduleGameMetadata(tx,options,waits);
     metadata.queued+=gameMetadata.queued;metadata.active+=gameMetadata.active;
     const airtimes = await (await import('#lib/catalogue/air-schedule.server.js')).scheduleTraktAirSchedule(tx,config,options);
     const recommendations=await (await import('#lib/recommendations/providers.server.js')).scheduleRecommendationRefresh(tx,options);
@@ -323,42 +322,6 @@ function runAvatarCleanup() {
     void logDiagnostic('warn', 'job.failed', {stage:'avatar-cleanup',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
   }).finally(() => {avatarCleanup=null;});
 }
-/** Coast's own copies of artwork: the covers people picked, and ahead of time those of the library. Its sources may be slow or away, so nothing waits for it. */
-let copying: Promise<void> | null = null;
-function runArtworkCopies() {
-  copying ??= import('#lib/media/artwork-copies.server.js').then(({ artworkRound }) => artworkRound()).then(count => {
-    if (count) void logDiagnostic('info', 'job.complete', {stage:'artwork-copies',count});
-  }).catch(cause => {
-    if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {stage:'artwork-copies',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
-  }).finally(() => { copying = null; });
-}
-/** Coast's own copy of the worlds. It takes its time, so as not to ask too much of a small service. */
-let charting: Promise<void> | null = null;
-function runWorlds() {
-  charting ??= import('#lib/worlds/round.server.js').then(({ worldRound }) => worldRound()).then(count => {
-    if (count) void logDiagnostic('info', 'job.complete', {stage:'watch-order',count});
-  }).catch(cause => {
-    if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {stage:'watch-order',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
-  }).finally(() => { charting = null; });
-}
-/** News of the server for the webhooks an admin set up. Someone else's server may be slow, so nothing waits for it. */
-let telling: Promise<void> | null = null;
-function runWebhooks() {
-  telling ??= import('#lib/server/webhooks/round.server.js').then(({ webhookRound }) => webhookRound()).then(count => {
-    if (count) void logDiagnostic('info', 'job.complete', {operation:'webhooks',stage:'server-webhooks',count});
-  }).catch(cause => {
-    if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {operation:'webhooks',stage:'server-webhooks',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
-  }).finally(() => { telling = null; });
-}
-/** The emails people chose. The mail server is someone else's too. */
-let mailing: Promise<void> | null = null;
-function runEmails() {
-  mailing ??= import('#lib/server/emails/round.server.js').then(({ emailRound }) => emailRound()).then(count => {
-    if (count) void logDiagnostic('info', 'job.complete', {operation:'mail',stage:'emails',count});
-  }).catch(cause => {
-    if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {operation:'mail',stage:'emails',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
-  }).finally(() => { mailing = null; });
-}
 /** What was said and done in Seerr about problems people reported here. */
 let following: Promise<void> | null = null;
 function runReports() {
@@ -372,17 +335,17 @@ async function maintenanceTick() {
   if (!sharedCleanup) sharedCleanup = Promise.resolve().then(()=>expireSharedViewers()).then(()=>{},cause=>{
     void logDiagnostic('warn','job.failed',{operation:'sharing',stage:'share-cleanup',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
   }).finally(()=>{sharedCleanup=null;});
-  await maintainAnalytics().catch(cause => {
-    void logDiagnostic('warn','job.failed',{stage:'analytics-maintenance',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
-  });
-  if((await getConfig()).developerMode)return;
+  await startRounds(['stats']);
+  const { developerMode, automationsPaused } = await getConfig();
+  if(developerMode)return;
   runAvatarCleanup();
-  runArtworkCopies();
-  runWorlds();
-  runWebhooks();
-  runEmails();
+  // Someone else's server may be slow, and copying takes its time, so nothing waits for these.
+  const waits = await (await import('#lib/server/automations/tasks.server.js')).taskGate(undefined, automationsPaused !== '');
+  void startRounds(['copies', 'worlds', 'hooks', 'letters'], waits).catch(cause => {
+    void logDiagnostic('warn','job.failed',{stage:'rounds',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
+  });
   runReports();
-  await expireMemberships();
+  await startRounds(['access']);
   await (await import('#lib/server/notifications/rounds.server.js')).noticeRounds().catch(cause => {
     void logDiagnostic('warn','job.failed',{stage:'notice-rounds',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
   });

@@ -14,12 +14,13 @@ let avatars=0,avatarStopped=false;
 let cleanup=0,schedules=0,retention=0,memberships=0,rounds=0,notices=0,ahead=0,developerMode=false,timer,cleared=false,logs=[];
 let cleanupResult=()=>cleanupGate.promise;
 const check=(condition,detail)=>{if(!condition)throw new Error(detail+' '+JSON.stringify({cleanup,schedules,retention}));};
-const settle=async()=>{for(let i=0;i<60;i++)await Promise.resolve();};
+const settle=async()=>{for(let i=0;i<30;i++)await new Promise(done=>setImmediate(done));};
 mock.module(lib+'core/profile/avatar-storage.server.ts',()=>({pruneUnusedAvatars:()=>{avatars++;return avatarGate.promise;},stopAvatarSweep:async()=>{avatarStopped=true;avatarGate.resolve({scanned:0,removed:0,skipped:0,more:false});}}));
-mock.module(lib+'media/artwork-copies.server.ts',()=>({artworkRound:()=>{pictures++;return pictureGate.promise;},stopArtworkRound:()=>{picturesStopped=true;pictureGate.resolve({});}}));
+mock.module(lib+'media/artwork-copies.server.ts',()=>({artworkRound:library=>{if(library)throw new Error('the library was copied right after the start');pictures++;return pictureGate.promise;},stopArtworkRound:()=>{picturesStopped=true;pictureGate.resolve({});}}));
 mock.module(lib+'sharing/leases.server.ts',()=>({expireSharedViewers:()=>{cleanup++;return cleanupResult();}}));
 mock.module(lib+'server/storage/retention.server.ts',()=>({pruneTransientRecords:async()=>{retention++;return {busy:false,removed:0,expired:0,more:false};}}));
-mock.module(lib+'server/auth/account-management.server.ts',()=>({expireMemberships:async()=>{memberships++;}}));
+mock.module(lib+'server/auth/account-management.server.ts',()=>({expireMemberships:async()=>{memberships++;return 0;}}));
+mock.module(lib+'analytics/maintenance.server.ts',()=>({maintainAnalytics:async()=>0}));
 mock.module(lib+'server/automations/tasks.server.ts',()=>({taskGate:async()=>undefined}));
 mock.module(lib+'server/automations/engine.server.ts',()=>({round:async()=>{rounds++;}}));
 mock.module(lib+'providers/seerr/follows.server.ts',()=>({askAhead:async()=>{ahead++;throw new Error('synthetic request failure');}}));
@@ -30,7 +31,7 @@ mock.module(lib+'server/diagnostics/runtime.ts',()=>({runtimeEvidence:{track:(_s
 mock.module(lib+'server/diagnostics/index.ts',()=>({context:{getStore:()=>null},classifyFailure:()=> 'unexpected',
  diagnosticErrorCode:()=>undefined,logDiagnostic:async(...args)=>{logs.push(args);}}));
 mock.module(lib+'providers/instances.server.ts',()=>({requireProviderAdmin:async()=>{},getInstance:async()=>({provider:'jellyfin'})}));
-mock.module(lib+'server/db/index.ts',()=>({getDb:()=>({transaction:async()=>{schedules++;await scheduleGate.promise;return {queued:0,active:0,connections:0,busy:false};}}),getSql:()=>{throw new Error('Unexpected database access');},closeDb:async()=>{}}));
+mock.module(lib+'server/db/index.ts',()=>({getDb:()=>({transaction:async()=>{schedules++;await scheduleGate.promise;return {queued:0,active:0,connections:0,busy:false};}}),getSql:()=>async()=>[],closeDb:async()=>{}}));
 globalThis.setInterval=(callback,interval)=>{check(interval===60000,'wrong maintenance interval');timer=callback;return {unref(){}};};
 globalThis.clearInterval=()=>{cleared=true;};
 const maintenance=await import(lib+'providers/maintenance.server.ts');

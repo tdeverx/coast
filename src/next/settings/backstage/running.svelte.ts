@@ -5,6 +5,7 @@ import type { Rest } from './rest.svelte';
 import { Server } from './installation.svelte';
 import { lineOf, parts, type PartId } from './parts';
 import { Watching } from './watching.svelte';
+import { Works } from './doing.svelte';
 
 /** Read again after this long, once someone looks. */
 const stale = 15_000;
@@ -14,6 +15,8 @@ export class Running {
   readonly settings = new Server();
   /** Who watches. The way in on the main page says it too. */
   readonly watching = new Watching();
+  /** What Coast does by itself. */
+  readonly works = new Works();
   /** The rest, and the pages that show it. They come with the first thing someone opens. */
   rest = $state.raw<Rest>();
   /** The page a canvas was opened from. Without one, an address led straight to it. */
@@ -37,4 +40,9 @@ export class Running {
   };
 }
 const known = new WeakMap<Hub, Running>();
-export const runningOf = (hub: Hub): Running => { let running = known.get(hub); if (!running) known.set(hub, (running = new Running())); return running; };
+/** Made in a root of its own: whatever asks first is closed again one day, and what is worked out in here would stand still with it. */
+export const runningOf = (hub: Hub): Running => {
+  let running = known.get(hub);
+  if (!running) { $effect.root(() => { running = new Running(); }); known.set(hub, running!); }
+  return running!;
+};

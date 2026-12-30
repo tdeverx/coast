@@ -26,14 +26,14 @@
       {#if failed}<Empty icon="warning" title="This didn’t load" line={failed}><Button icon="retry" label="Try again" onclick={() => void load()} /></Empty>
       {:else}
         <Cells material="fill" title="Words" disabled={waits}>
-          <Cell icon="info" label="Title" busy={now.busy}><Field bind:value={written.name} placeholder={name} note="Optional" /></Cell>
+          <Cell icon="info" label="Title" busy={now.busy}><Field bind:value={written.name} placeholder={name} /></Cell>
           <Cell icon="shield" label="Lock title" line="Nobody changes it for themselves"><Switch bind:on={title.on} /></Cell>
-          <Cell icon="info" label="Overview" busy={now.busy}><Field kind="lines" bind:value={written.story} note="Optional" /></Cell>
+          <Cell icon="info" label="Overview" busy={now.busy}><Field kind="lines" bind:value={written.story} placeholder="Optional" /></Cell>
         </Cells>
         <Cells material="fill" title="Pictures" disabled={waits} state={saving.error ? 'wrong' : undefined} message={saving.error || undefined}>
-          <Cell icon="image" label="Poster" busy={now.busy}><Field kind="url" bind:value={written.poster} placeholder="https://" note="Optional" /></Cell>
+          <Cell icon="image" label="Poster" busy={now.busy}><Field kind="url" bind:value={written.poster} placeholder="Optional" /></Cell>
           <Cell icon="shield" label="Lock poster"><Switch bind:on={art.on} /></Cell>
-          <Cell icon="image" label="Backdrop" busy={now.busy}><Field kind="url" bind:value={written.backdrop} placeholder="https://" note="Optional" /></Cell>
+          <Cell icon="image" label="Backdrop" busy={now.busy}><Field kind="url" bind:value={written.backdrop} placeholder="Optional" /></Cell>
           <Cell icon="shield" label="Lock backdrop"><Switch bind:on={wide.on} /></Cell>
         </Cells>
         {#if now.data.snapshots?.length}

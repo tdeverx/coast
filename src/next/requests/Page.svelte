@@ -23,7 +23,7 @@
 {:else if what === 'pick'}<Pick {id} {requests} onsent={() => to('list')} />
 {:else if what === 'change' && changing}<Pick id={changing.item.id} change={changing} {requests} onsent={hub.out} />
 {:else if what === 'list'}<Stack gap="section"><Mine {requests} {go} />{#if !hub.settings.account.managed}<Stands listed onopen={(id) => (requests.mine?.some((one) => one.id === id) ? () => go(`one:${id}`) : undefined)} />{/if}</Stack>
-{:else if what === 'one'}<One {id} {requests} {go} onout={hub.out} />
+{:else if what === 'one'}<One {id} {requests} {go} onmore={(mediaId) => { const ask = `ask:${mediaId}`; if (hub.at.includes(ask)) to(ask); else go(ask); }} onout={hub.out} />
 {:else if what === 'people'}<People {requests} {go} />
 {:else if what === 'answer'}<Answer {id} {requests} {go} onanswered={() => to('people')} />
 {:else if what === 'why'}<Why {id} {requests} onanswered={() => to('people')} />{/if}

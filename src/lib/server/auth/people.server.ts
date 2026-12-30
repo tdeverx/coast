@@ -304,16 +304,30 @@ export async function liftExceptions(actor: SessionUser | null, userId: string) 
   if (missed.length) throw new AppError(409, missed[0].message);
 }
 
+/** For what Coast does by itself: it does that on the owner's behalf. */
+async function theOwner(db: Sql): Promise<SessionUser | undefined> {
+  const read = () => db<{ id: string; username: string; email: string | null; settings: SessionUser['settings'] }[]>`select id, username, email, settings from users where owner limit 1`;
+  let [row] = await read();
+  if (!row) { await ensureOwner(db); [row] = await read(); }
+  return row && { ...row, role: 'admin', owner: true };
+}
+/** Someone who joined by invite is all set up. Their Jellyfin account was made as the invite said, and the group may have changed since that was sent, so they get what it says now. */
+export async function catchUp(userId: string) {
+  const db = getSql(), [target] = await targets(db, { ids: [userId] });
+  if (!target?.groupId || !target.managed || target.role !== 'user') return;
+  const [[group], exceptions] = await Promise.all([groupRows(db, target.groupId), exceptionsOf(db, [target.id])]), next = wanted(target, group, exceptions);
+  if (!changesFor(target, next).length) return;
+  const owner = await theOwner(db);
+  if (owner) await apply(owner, target, next);
+}
+
 /** Ends what has run out, on the owner's behalf. One that cannot be written back yet stays, and is tried again. */
 export async function endExceptions() {
   const db = getSql();
   const due = await db<{ userId: string; right: string }[]>`select user_id as "userId", "right" from access_exceptions where until <= now() order by user_id limit 200`;
   if (!due.length) return 0;
-  const owner_ = () => db<{ id: string; username: string; email: string | null; settings: SessionUser['settings'] }[]>`select id, username, email, settings from users where owner limit 1`;
-  let [row] = await owner_();
-  if (!row) { await ensureOwner(db); [row] = await owner_(); }
-  if (!row) return 0;
-  const owner: SessionUser = { ...row, role: 'admin', owner: true };
+  const owner = await theOwner(db);
+  if (!owner) return 0;
   let ended = 0;
   for (const userId of new Set(due.map((one) => one.userId))) {
     const rights = due.filter((one) => one.userId === userId).map(({ right }) => right);

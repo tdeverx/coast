@@ -9,6 +9,9 @@ import { dressEveryone } from '../src/lib/core/profile/avatar-storage.server';
 import { firstPictures, primaryProfile } from '../src/lib/auth/home-profile';
 import { updateConfig } from '../src/lib/application/configuration.server';
 import { getFeatureConfig } from '../src/lib/server/features';
+import { createInvite, previewInvite, regenerateInvite } from '../src/lib/server/auth/invites.server';
+import { moveToGroup, person, saveGroup } from '../src/lib/server/auth/people.server';
+import { saveChosenAvatar, chosenAvatar } from '../src/lib/core/profile/avatar-storage.server';
 
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip, password = 'A long password!', origin = 'https://coast.example';
 let owner: SessionUser;
@@ -24,6 +27,7 @@ class Browser {
       locals: { user: session?.user ?? null, home: session && { profileId: null, choosing: false, ownerVerified: true, ownerId: session.user.id, sessionId: session.sessionId, ...session.home } } } as never;
   }
   async ask(at: string, body?: object): Promise<any> { return (await handleSignIn(await this.#event(`/api/v1/sign-in/${at}`, body ? 'POST' : 'GET', body), at.split('/'))).json(); }
+  async see(path: string) { return handleSignIn(await this.#event(path, 'GET'), new URL(path, origin).pathname.split('/').slice(4)); }
   async page(at: Parameters<typeof arriving>[1], search = '') { return arriving(await this.#event(`/${at}${search}`, 'GET'), at); }
 }
 
@@ -71,6 +75,22 @@ run('a server that is set up is not set up again, by anyone', async () => {
   expect((await getSql()`select 1 from users where username = 'second'`).length).toBe(0);
 });
 
+run('an account Coast made brings nothing in, one of their own does, and Jellyfin always has a name', async () => {
+  const at = new Browser(), sql = getSql();
+  await updateConfig(owner, { registrationMode: 'open', registrationProvider: 'none' } as never);
+  await at.ask('join', { username: 'arrival-made', displayName: 'Made', password, passwordConfirmation: password });
+  const [user] = await sql<{ id: string }[]>`select id from users where username = 'arrival-made'`;
+  expect(await at.ask('welcome')).toMatchObject({ brings: false });
+  const [server] = await sql<{ id: string }[]>`insert into provider_instances (provider, name, base_url) values ('jellyfin', 'Arrival', 'https://arrival.invalid') returning id`;
+  const [connection] = await sql<{ id: string; account_generation: string }[]>`insert into provider_connections (user_id, instance_id, external_user_id, username, credentials, status) values (${user!.id}, ${server!.id}, 'arrival-made', '', 'fixture', 'connected') returning id, account_generation`;
+  await sql`update user_onboarding set connection_id = ${connection!.id}, account_generation = ${connection!.account_generation} where user_id = ${user!.id}`;
+  const own = await at.ask('welcome') as { brings: boolean; jellyfin: { name?: string } };
+  expect(own.brings).toBe(true); expect(own.jellyfin.name).toBeUndefined();
+  await sql`insert into sync_checkpoints (connection_id, kind, cursor, completed_at) values (${connection!.id}, 'jellyfin-created', ${connection!.account_generation}, now())`;
+  expect(await at.ask('welcome')).toMatchObject({ brings: false });
+  await sql`delete from provider_instances where id = ${server!.id}`;
+});
+
 run('a new account wears a picture, starts with the new interface once it may, and the steps are over after that', async () => {
   const at = new Browser(), sql = getSql();
   await updateConfig(owner, { registrationMode: 'open', registrationProvider: 'none' } as never);
@@ -84,6 +104,84 @@ run('a new account wears a picture, starts with the new interface once it may, a
   await expect(at.ask('welcome/picture', { face: 'https://elsewhere.example/x.png' })).rejects.toBeDefined();
   expect(await at.ask('welcome/open', {})).toMatchObject({ to: '/for-you', fresh: true });
   await expect(at.ask('welcome/picture', { face: null })).rejects.toMatchObject({ status: 409 });
+});
+
+const group = async (name: string, sheet: object, id?: string) => {
+  const look = await saveGroup(owner, { id, name, sheet }) as { version: string };
+  return (await saveGroup(owner, { id, name, sheet, confirm: look.version }) as { id: string }).id;
+};
+run('whoever joins by invite is in its group from the start, with what the group gives by then', async () => {
+  const db = getSql(), at = new Browser();
+  const id = await group('Arrival friends', { defaults: { access: { parties: false } }, features: { newInterface: true, music: true } });
+  const { code } = await createInvite(owner, { presetId: id });
+  // The group says something else by the time the invite is used.
+  await group('Arrival friends', { defaults: { access: {} }, features: { newInterface: true, music: true, comic: true } }, id);
+  await at.ask('join', { code, username: 'arrival-friend', displayName: 'Friend', password, passwordConfirmation: password });
+  const [user] = await db<{ id: string }[]>`select id from users where username = 'arrival-friend'`;
+  expect(await person(owner, user!.id)).toMatchObject({ groupId: id, exceptions: [], now: { defaults: { access: {} }, features: { newInterface: true, music: true, comic: true } } });
+  expect((await moveToGroup(owner, user!.id, { groupId: id }) as { changes: unknown[] }).changes).toEqual([]);
+  // Everything the group gives is on, and the way in ends in the new interface.
+  expect((await getFeatureConfig(user!.id)).features).toMatchObject({ newInterface: true, music: true, comic: true });
+  expect(await at.ask('welcome/open', {})).toMatchObject({ to: '/for-you', fresh: true });
+  // And from now on what the group says reaches them.
+  await group('Arrival friends', { defaults: { access: {} }, features: { newInterface: true } }, id);
+  expect((await person(owner, user!.id)).now.features).toEqual({ newInterface: true });
+});
+
+run('what was said for one invite alone stays theirs, over the group', async () => {
+  const db = getSql(), at = new Browser(), old = new Browser();
+  const id = await group('Arrival family', { defaults: { access: {} }, features: { newInterface: true } });
+  const { id: first } = await createInvite(owner, { presetId: id, defaults: { access: { requests: false } } }), { code } = await regenerateInvite(owner, first);
+  await group('Arrival family', { defaults: { access: { parties: false } }, features: { newInterface: true } }, id);
+  await at.ask('join', { code, username: 'arrival-own', displayName: 'Own', password, passwordConfirmation: password });
+  const [user] = await db<{ id: string }[]>`select id from users where username = 'arrival-own'`;
+  expect(await person(owner, user!.id)).toMatchObject({ groupId: id, exceptions: [{ right: 'requests', value: false, until: null }], now: { defaults: { access: { parties: false } }, features: { newInterface: true, requests: false } } });
+  expect((await moveToGroup(owner, user!.id, { groupId: id }) as { changes: unknown[] }).changes).toEqual([]);
+
+  // One from before the update never said what was its own, so whatever it says else than the group is.
+  const before = await createInvite(owner, { presetId: id });
+  await db`update registration_invites set own_rights = null where id = ${before.id}`;
+  await group('Arrival family', { defaults: { access: { parties: false, requests: false } }, features: { newInterface: true } }, id);
+  await old.ask('join', { code: before.code, username: 'arrival-before', displayName: 'Before', password, passwordConfirmation: password });
+  const [other] = await db<{ id: string }[]>`select id from users where username = 'arrival-before'`;
+  expect((await person(owner, other!.id)).now).toMatchObject({ defaults: { access: { parties: false } }, features: { newInterface: true } });
+  expect((await getFeatureConfig(other!.id)).features.requests).toBe(true);
+});
+
+run('what an invite says stays theirs when the group says the same by then, and a grant to share comes along', async () => {
+  const db = getSql(), join = async (code: string, username: string) => {
+    await new Browser().ask('join', { code, username, displayName: 'Kept', password, passwordConfirmation: password });
+    return (await db<{ id: string }[]>`select id from users where username = ${username}`)[0]!.id;
+  };
+  const id = await group('Arrival kept', { defaults: { access: {} }, features: {} });
+  const { code } = await createInvite(owner, { presetId: id, defaults: { access: { requests: false } } });
+  const shares = await createInvite(owner, { presetId: id, defaults: { sharingGrant: true } });
+  await group('Arrival kept', { defaults: { access: { requests: false } }, features: {} }, id);
+  const kept = await join(code, 'arrival-kept'), sharer = await join(shares.code, 'arrival-sharer');
+  await group('Arrival kept', { defaults: { access: {} }, features: {} }, id);
+  expect(await person(owner, kept)).toMatchObject({ exceptions: [{ right: 'requests', value: false }], now: { features: { requests: false } } });
+  expect(await person(owner, sharer)).toMatchObject({ exceptions: [{ right: 'sharing', value: true }], now: { features: { sharing: true } } });
+  expect((await db`select settings->'allowPlaybackSharing' as may from users where id = ${sharer}`)[0].may).toBe(true);
+});
+
+run('an invite shows the picture of who sent it to whoever holds it, and to nobody else', async () => {
+  const db = getSql(), at = new Browser(), png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const [{ avatar: before }] = await db<{ avatar: string }[]>`select settings#>>'{profile,avatar}' as avatar from users where id = ${owner.id}`;
+  const wear = (avatar: string) => db`update users set settings = jsonb_set(settings, '{profile,avatar}', to_jsonb(${avatar}::text)) where id = ${owner.id}`;
+  const { id, code } = await createInvite(owner, {});
+  // One of Coast's own is there for everyone.
+  expect(await previewInvite(code, 'picture')).toMatchObject({ inviterAvatar: before, inviterProfile: null });
+  try {
+    const mine = await db.begin(() => saveChosenAvatar(owner.id, chosenAvatar(png), before));
+    await wear(mine!);
+    const { inviterAvatar } = await previewInvite(code, 'picture');
+    expect(inviterAvatar).toStartWith('/api/v1/sign-in/avatar/');
+    expect((await at.see(inviterAvatar!)).headers.get('content-type')).toBe('image/png');
+    await expect(at.see(inviterAvatar!.split('?')[0]!)).rejects.toMatchObject({ status: 404 });
+    await expect(at.see(inviterAvatar!.replace(/proof=../, 'proof=zz'))).rejects.toMatchObject({ status: 404 });
+    await db`update registration_invites set revoked_at = now() where id = ${id}`;
+    await expect(at.see(inviterAvatar!)).rejects.toMatchObject({ status: 404 });
+  } finally { await wear(before!); }
 });
 
 run('a profile gets an account through its link, is in at once, and stays in the home', async () => {

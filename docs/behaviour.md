@@ -32,7 +32,7 @@ During playing title playback, five seconds without pointer, touch or keyboard a
 
 The shared page shell keeps an opaque black canvas outside the animated route content. It covers the full page on Library, Search and other screens without a hero; hero pages expose only the hero area, using the same responsive height token as the hero itself. Content gutters, shelf gaps and short pages remain black during navigation.
 
-Playback sessions begin prepared. Accepting subtitles allows the source to load; the video’s actual playing event starts tracking and external reporting. Cancelling before that point stops the prepared session without viewing history or scrobbles. The client sends playback reports in order, and each session transition, canonical progress update and configured outbound intent commits in one transaction. Provider delivery remains asynchronous. Playback failure creates an administrator diagnostic and a concise user message. No FFmpeg runs in Coast. Subtitle defaults, preferred languages, the optional pre-play prompt, manual selection, provider labels, seek, crop and post-play use the persistent control layer. The crop toggle combines companion crop data with viewport fill. Subtitles remain anchored to the viewport.
+Playback sessions begin prepared. Accepting subtitles allows the source to load; the video’s actual playing event starts tracking and external reporting. Cancelling before that point stops the prepared session without viewing history or scrobbles. The client sends playback reports in order, and each session transition, canonical progress update and configured outbound intent commits in one transaction. Provider delivery remains asynchronous. Playback failure creates an administrator diagnostic and a concise user message. No FFmpeg runs in Coast. Subtitle defaults, preferred languages, the optional pre-play prompt, manual selection, provider labels, seek, crop and post-play use the persistent control layer. The crop toggle combines companion crop data with viewport fill. Subtitles remain anchored to the viewport. Where the credits begin is read from the media server beside playback: up to 20 seconds per read, and again while it plays when the server did not answer. Progress saves wait at most 750 ms for it.
 
 ## Outbox and notifications
 
@@ -55,6 +55,12 @@ One that was declined is asked for anew: Ask again opens the page with the same 
 ### Bump
 
 Your own request can be bumped until it is being downloaded, for the first time 24 hours after asking and then once every 24 hours. It goes to the front of your own queue in Coast and on top of what waits for an answer, and admins who answer requests get a note. Where several people want the same, a bump by any of them counts for the one request they share, and the note says how many want it. A newer bump replaces the note of the one before. Seerr itself isn't told.
+
+What isn't out yet can't be bumped: the button is grey and says from which day it can. A show counts as out with the first season asked for that is. A season without a day isn't out while other seasons of its show have one, and a movie without a day can be bumped, since Coast can't tell.
+
+### Where a request stands
+
+Once you asked for a title, its button says Requested or On its way. In new Coast that button, and the same line in its menu, open your request in the sidebar, with Bump, Change and Cancel. With several requests for one show it is the one furthest from done, and a season opens the request it is in. A show with seasons left to ask for has Ask for more there. Without a request of your own the page that asks opens, so you can join what someone else asked for. Whoever manages requests in Seerr can cancel their own after the yes too.
 
 ### Shows that ask by themselves
 

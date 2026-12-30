@@ -60,11 +60,11 @@
   {:else if ask === 'session'}
     <Cell icon="clock" label="Played for"><Field kind="number" bind:value={minutes} min={1} max={1440} required note="minutes" /></Cell>
     {@render day()}
-    <Cell icon="chat" label="Note"><Field kind="lines" bind:value={note} length={2000} note="Optional" /></Cell>
+    <Cell icon="chat" label="Note"><Field kind="lines" bind:value={note} length={2000} placeholder="Optional" /></Cell>
   {:else if ask === 'page'}
     <Picker icon="book" label="State" bind:value={reading} options={Object.entries(readingSays).map(([value, label]) => ({ value, label }))} />
     <Cell icon="bookmark" label="Page"><Field kind="number" bind:value={leaf} min={0} max={1000000} required /></Cell>
-    <Cell icon="layers" label="Of"><Field kind="number" bind:value={leaves} min={1} max={1000000} note="Optional" placeholder="Your edition" /></Cell>
+    <Cell icon="layers" label="Of"><Field kind="number" bind:value={leaves} min={1} max={1000000} placeholder="Your edition" /></Cell>
   {/if}
 {/snippet}
 

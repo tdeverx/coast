@@ -100,6 +100,26 @@ export function differences(from: Sheet, to: Sheet, managed = true): { right: st
     return sameValue(before, after) ? [] : [{ right: right.id, from: before, to: after }];
   });
 }
+/** An invite or a group can also give sharing with a grant of its own, which counts as turned on. */
+const granted = (sheet: Sheet): Sheet => (sheet.defaults.sharingGrant ? { ...sheet, features: { ...sheet.features, sharing: true } } : sheet);
+/** An invite as a whole sheet: what it leaves open is as the group says it. Without a grant its group has, it leaves sharing to the server. */
+function invited(group: Sheet, defaults: InviteDefaults): Sheet {
+  const { sharing, ...rest } = group.features;
+  return granted({ defaults, features: group.defaults.sharingGrant || sharing === undefined ? rest : { ...rest, sharing } });
+}
+/** The rights an invite says something else about than its group does while it is made. */
+export const ownRights = (group: InviteDefaults, invite: InviteDefaults) => { const now = { defaults: group, features: {} }; return differences(granted(now), invited(now, invite)).map(({ right }) => right); };
+/** What someone gets who joins by an invite: their group as it is by now, and over it what was changed for that invite alone. `own` names
+ * those rights, and they stay theirs when the group has come to say the same. An invite that never said so counts everything it says else than the group.
+ * What only Jellyfin can keep counts once Coast made that account. */
+export function joining(group: Sheet, invite: InviteDefaults, own: string[] | null, managed = false): { sheet: Sheet; own: { right: string; value: RightValue }[] } {
+  const now = granted(group), theirs = invited(group, invite), other = new Set(differences(now, theirs, managed).map(({ right }) => right));
+  // A feature the invite only left open has nothing of its own to keep once the group says the same.
+  const said = (right: Right) => right.kind !== 'feature' || right.read(granted({ defaults: invite, features: {} })) !== null;
+  const mine = rights.filter((right) => (own ? own.includes(right.id) && (managed || !right.managed) && (other.has(right.id) || said(right)) : other.has(right.id)))
+    .map((right) => ({ right: right.id, value: right.read(theirs) }));
+  return { sheet: laid(group, mine), own: mine };
+}
 /** What only Coast keeps of a sheet, for an account whose Jellyfin side Coast does not look after. */
 export const coastOnly = ({ defaults, features }: Sheet): Sheet => ({
   defaults: { ...defaults, account: 'coast', serverId: undefined, connectionId: undefined, folders: [], jellyfin: {}, jellyfinConfiguration: undefined, jellyfinTimeZone: undefined,

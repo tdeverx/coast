@@ -32,9 +32,9 @@
 
 <Dialog bind:open busy={sending.busy} title={!asking ? 'Invite someone' : invites.allowed.grant ? 'Ask for more' : 'Ask for an invite'} message={asking ? 'An admin sees who asks and what you write.' : to ? 'They get a letter with a link that works for a week.' : 'You get a link that works for a week, for one person.'} onsend={send}>
   <Cells material="fill" disabled={sending.busy} state={sending.error ? 'wrong' : undefined} message={sending.error || undefined}>
-    {#if asking}<Cell icon="chat" label="Why"><Field note="Optional" length={limits.label} autocomplete="off" bind:value={text} /></Cell>
+    {#if asking}<Cell icon="chat" label="Why"><Field placeholder="Optional" length={limits.label} autocomplete="off" bind:value={text} /></Cell>
     {:else}<Cell icon="user" label="For"><Field required length={limits.label} autocomplete="off" bind:value={text} /></Cell>
-      {#if invites.allowed.letters}<Cell icon="mail" label="Email it to"><Field kind="email" note="Optional" length={254} autocomplete="off" bind:value={email} /></Cell>{/if}{/if}
+      {#if invites.allowed.letters}<Cell icon="mail" label="Email it to"><Field kind="email" placeholder="Optional" length={254} autocomplete="off" bind:value={email} /></Cell>{/if}{/if}
   </Cells>
   {#snippet actions()}<Button label="Cancel" disabled={sending.busy} onclick={() => (open = false)} /><Button tinted submit label={asking ? 'Ask' : 'Invite'} disabled={!good} busy={sending.busy} />{/snippet}
 </Dialog>

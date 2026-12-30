@@ -5,7 +5,7 @@ import {ProviderQueueBusyError,providerRequestLimits,queueProviderRequest,reques
 import {handler} from '../src/lib/server/api/index.server';
 import {getConfig,type CoastConfig} from '../src/lib/server/config';
 import {encryptCredential} from '../src/lib/server/security/credentials';
-import {startPlayback,progressPlayback,streamPlayback} from '../src/lib/playback/service.server';
+import {startPlayback,playbackSegments,progressPlayback,streamPlayback} from '../src/lib/playback/service.server';
 import {executeJellyfinScrobble} from '../src/lib/sync/jellyfin.server';
 import {createRoom} from '../src/lib/playback/synced/service.server';
 import * as connections from '../src/lib/providers/jellyfin/connection.server';
@@ -495,6 +495,21 @@ run('unusable provider markers cannot accept a client threshold and marker failu
  expect(await progressPlayback(user,session.id,{positionSeconds:120,playedSeconds:60,creditsThreshold:120})).toMatchObject({complete:false});
  expect(await progressPlayback(user,session.id,{positionSeconds:162,playedSeconds:60})).toMatchObject({complete:false,qualified:true});
  expect(await progressPlayback(user,session.id,{event:'stop',positionSeconds:5,playedSeconds:60})).toMatchObject({complete:true});
+});
+
+run('a busy server still says where the credits are, a progress save never waits for it, and no answer is asked again',async()=>{
+ const db=getSql();markerSegments=[{type:'Outro',start:80,end:120}];onMarkers=()=>Bun.sleep(1500);
+ const session=await startPlayback(user,{mediaId:movie,browser,fromStart:true});await progressPlayback(user,session.id,{event:'start',positionSeconds:0});
+ await db`UPDATE playback_sessions SET updated_at=now()-interval '30 seconds' WHERE id=${session.id}`;
+ const began=performance.now(),markers=playbackSegments(user,session.id);
+ await progressPlayback(user,session.id,{positionSeconds:20,playedSeconds:20});
+ expect(performance.now()-began).toBeLessThan(1400);
+ expect(await markers).toEqual({segments:markerSegments,chapters:[],complete:true});
+ onMarkers=async()=>{throw Error('Synthetic marker outage');};
+ const other=await startPlayback(user,{mediaId:movie,browser,fromStart:true});
+ expect(await playbackSegments(user,other.id)).toMatchObject({segments:[],complete:false});
+ onMarkers=async()=>{};
+ expect(await playbackSegments(user,other.id)).toMatchObject({segments:markerSegments,complete:true});
 });
 
 run('credits qualification survives pause, rewind and same-viewing source handoff without finalizing the old session',async()=>{

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { friendsOf } from '../src/next/title/friends';
 import type { Detail } from '../src/next/title/pages';
-import { afterOf, lookNote, momentOf, placeAt, rowsOf, sceneAt, setsOf, type Scene } from '../src/next/title/scenes';
+import { followingIn, lookNote, momentOf, placeAt, rowsOf, sceneAt, setsOf, type Scene } from '../src/next/title/scenes';
 import { allOf, counted, episodeAt, partsOf, reached } from '../src/next/title/seasons';
 import { writeAs } from 'coastal/plain';
 
@@ -40,12 +40,18 @@ describe('a movie before, during and after', () => {
     expect(place).toMatchObject({ name: 'Ferry', ahead: false, art: undefined, whole: undefined });
     expect(lookNote(place, 300, [])).toBe('5 min in');
   });
-  test('it stands in its smallest collection, and what comes next is the rest of that', () => {
+  test('its smallest collection comes first, and one with nothing else in it is left out', () => {
     const items = (...ids: string[]) => ids.map((id) => view({ id }));
     const all = [{ id: 'big', title: 'All', items: items('a', 'b', 'c', 'd') }, { id: 'one', title: 'One', items: items('b') }, { id: 'set', title: 'Set', items: items('a', 'b', 'c') }];
     expect(setsOf('b', all).map(({ id }) => id)).toEqual(['set', 'big']);
-    expect(afterOf('b', setsOf('b', all)[0]?.items).map(({ id }) => id)).toEqual(['c']);
     expect(setsOf('z', all)).toEqual([]);
+  });
+  test('the open collection begins at the one after it, and at itself when it is the last', () => {
+    const items = ['a', 'b', 'c'].map((id) => view({ id }));
+    expect(['a', 'b', 'c'].map((id) => followingIn(id, items))).toEqual([1, 2, 2]);
+  });
+  test('its other collections stand right under the open one', () => {
+    for (const rows of Object.values(rowsOf)) expect(rows[rows.indexOf('set') + 1]).toBe('sets');
   });
 });
 

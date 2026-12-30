@@ -4,7 +4,7 @@ import { closeDb, getDb } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { getConfig } from '../src/lib/server/config';
 import { titlesOf, worldData, worldsFor } from '../src/lib/server/queries/worlds';
-import { worldRound, worldsSoon } from '../src/lib/worlds/round.server';
+import { worldRound } from '../src/lib/worlds/round.server';
 import { everyWorld, showWorld } from '../src/lib/worlds/shown.server';
 import { WatchOrder } from '../src/lib/worlds/watch-order';
 import type { SessionUser } from '../src/lib/server/auth';
@@ -13,7 +13,7 @@ import { answers, asked } from './fixtures/watch-order';
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
 const [user, stranger, instance, connection, movie, show, season, episode] = Array.from({ length: 8 }, () => crypto.randomUUID()) as string[];
 const service = new WatchOrder(answers);
-const turn = async (worlds: boolean) => { const value = { ...await getConfig(), worlds }; await getDb().insert(s.systemSettings).values({ key: 'coast', value }).onConflictDoUpdate({ target: s.systemSettings.key, set: { value } }); worldsSoon(); };
+const turn = async (worlds: boolean) => { const value = { ...await getConfig(), worlds }; await getDb().insert(s.systemSettings).values({ key: 'coast', value }).onConflictDoUpdate({ target: s.systemSettings.key, set: { value } }); };
 beforeAll(async () => {
   if (process.env.COAST_DB_TEST !== '1') return;
   const db = getDb();
@@ -32,7 +32,6 @@ beforeAll(async () => {
 afterAll(async () => { if (process.env.COAST_DB_TEST === '1') await closeDb(); });
 
 run('nobody is asked for worlds until they are turned on', async () => {
-  worldsSoon();
   expect(await worldRound(service)).toBe(0);
   expect(asked).toEqual([]);
   expect(await worldsFor(user!)).toEqual([]);
@@ -41,7 +40,6 @@ run('a round keeps every world and title once, and the next asks for nothing', a
   await turn(true);
   expect(await worldRound(service)).toBe(5);
   expect(asked).toHaveLength(8);
-  worldsSoon();
   expect(await worldRound(service)).toBe(0);
   expect(asked).toHaveLength(8);
 });
@@ -89,7 +87,6 @@ run('nothing new is asked about one that is off', async () => {
   await getDb().update(s.worlds).set({ fetchedAt: new Date(0) });
   await getDb().update(s.worldTitles).set({ fetchedAt: new Date(0) });
   await getDb().delete(s.systemSettings).where(eq(s.systemSettings.key, 'worlds.listed'));
-  worldsSoon();
   expect(await worldRound(service)).toBe(0);
   // Only the list of all there are.
   expect(asked.slice(before)).toEqual([asked[0]!]);

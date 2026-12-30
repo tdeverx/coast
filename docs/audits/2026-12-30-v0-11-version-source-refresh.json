@@ -1,0 +1,39 @@
+{
+  "epoch": "v0-11-version-2026-12-30",
+  "baseline": "d6bb95e17bed6cfd8fd98427c08f14e69b45f7f2",
+  "blanketAcceptance": false,
+  "review": [
+    "Coast's own version number comes from package.json alone. The About pages, the Trakt app_version and the Jellyfin client line read it through src/lib/version.ts.",
+    "Jellyfin gets the same client, device and device id as before. Only the version it lists for Coast changes. No request, retry or permission changes."
+  ],
+  "files": {
+    "package.json": {
+      "previous": "5147891d713ada930b5bcf51f1fd97d7be00f2c40da432ccb8a23c71950ff894",
+      "current": "f7fa7f92c7e51873c0e454fc3d0e62f5efbb6cfc445a73e8a4bedbb440f07ef6"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "8bebc3477d5b371e9eece22d22c67dfbabbed002af102aabe36fb05f7650db0e",
+      "current": "be90f2ce8bd8ed2b78b08e806d9d75b51d109a55fdc3ef942c95d49ab1447445"
+    },
+    "src/lib/providers/trakt/adapter.server.ts": {
+      "previous": "9960d203907de61c0e18171c9d50969975bd73f5d1b458a3aadb3dfdb2de8eae",
+      "current": "3491b04b4834c022ddce476669219fa780e747a32b5d52f7e309015f0916dfff"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "2531073d8d66d903bdb6da253477f776f03df59121d762b8fc0ba2228720f12c",
+      "current": "fb3ae5e3255e3b14ad24434874d649963ca7ddeab5bfac986f820cc26ff48594"
+    },
+    "tests/provider-contracts.test.ts": {
+      "previous": "5b5b391145dbfceae8dd65cb10cc2a2153ba5588b2f90b1d50f1e74c2f85f7f3",
+      "current": "e27cf8e34db7b2085bbd01d3f7d2aaf905082670ab4ec8f5ee6b0ad23c4a4a54"
+    },
+    "tests/social-trakt-db.test.ts": {
+      "previous": "7e3d0d80a7c5fc36ced52f56ef8371a6c6c96b61e074c8b84d1853770b1190ae",
+      "current": "f5439b6df8674661ed86914e13daa2c1516c96a7be9ab20bcce12f3d2ab9dfaf"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "8f094d5b22e9056691cd0785460aed1d21a9cc29ea743609823be7908193f6b6",
+      "current": "a85dae984ba53306d7d48bc18d9e4052a9f542ce36a53cb5c1bdca7d8a96a279"
+    }
+  }
+}
