@@ -7,12 +7,21 @@
   import type { Running } from './running.svelte';
   import { sharesOf } from './shares';
   import { faceOf, wayOf, type Stream } from './watching.svelte';
-  let { running, may, onopen }: { running: Running; may: (address: string) => boolean; onopen: (address: string) => void } = $props();
+  import { api } from '#lib/ui/client.js';
+  import { asker } from '../../ask.svelte';
+  import { told } from '../../notes/told';
+  let { running, may, still, onopen }: { running: Running; may: (address: string) => boolean; /** Only to look at. */ still: boolean; onopen: (address: string) => void } = $props();
   const { watching } = $derived(running), { now } = $derived(watching);
   $effect(() => untrack(() => watching.watch(running.look)));
   /** The server still calls them jobs, which is what they are called in the classic pages. */
   const plain = (message: string) => message.replace(' in Jobs', '').replace('in the Server streams job schedule', 'for Server streams');
   const line = (one: Stream) => [faceOf(one).name, one.device ?? one.client].filter(Boolean).join(', ');
+  /** Ends it for everyone who watches by that link. The link itself stays, that is up to who shared it. */
+  const stop = (link: string, title: string) => { asker.now = { title: 'Stop who watches?', message: `${title} stops for everyone who watches by this link. The link stays, so they can start again.`, yes: 'Stop it', danger: true, run: () => void ended(link) }; };
+  const ended = async (link: string) => {
+    try { await api(`sharing/${link}/stop`, {}); told.say({ icon: 'check', tone: 'success', title: 'Stopped' }); await now.load(true); }
+    catch (cause) { told.say({ icon: 'warning', tone: 'danger', title: 'It was not stopped', line: cause instanceof Error ? cause.message : undefined }); }
+  };
   const { shares, rate } = $derived(sharesOf(now.all));
   let over = $state<string>();
   const one = $derived(now.all.find(({ id }) => id === over)), number = $derived(one ? one.bitrate && `${one.bitrate} Mb/s` : rate && `${rate} Mb/s`);
@@ -26,7 +35,7 @@
       <Cell icon="tv" label="On" value={wayOf(one)} />
       <Cell icon={one.paused ? 'pause' : 'play'} label={one.paused ? 'Paused' : 'Plays'} value={one.progress === null ? undefined : `${Math.round(one.progress * 100)}% in`} />
       <Cell icon="broadcast" label="How" value={[one.method, one.bitrate && `${one.bitrate} Mb/s`].filter(Boolean).join(', ') || undefined} />
-      {#if one.sharing}<Cell icon="link" label={`Shared by ${one.sharing.creator}`} value={`${one.sharing.estimated ? 'About ' : ''}${one.sharing.viewers} watching`} />{/if}
+      {#if one.sharing}<Cell icon="link" label={`Shared by ${one.sharing.creator}`} value={`${one.sharing.estimated ? 'About ' : ''}${one.sharing.viewers} watching`} />{#if !still}{@const { linkId } = one.sharing}<Cell icon="stop" label="Stop who watches" danger onclick={() => stop(linkId, one.title)} />{/if}{/if}
     {/snippet}</Cell>
     {:else}{#if now.stage === 'failed'}<Again onretry={() => void now.load()} />{:else}<Cell icon="moon" label={now.stage === 'loading' ? 'Looking' : 'Nobody'} busy={now.stage === 'loading'} />{/if}{/each}
     {#each now.issues as one, i (i)}<Cell icon="warning" tone="warning" label={one.server} line={plain(one.message)} long opens={may('automations')} onclick={may('automations') ? () => onopen('automations/streams') : undefined} />{/each}

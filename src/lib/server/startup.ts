@@ -11,6 +11,7 @@ import {closeDb} from './db';
 import { closeAllLines } from '#lib/playback/synced/lines.server.js';
 import { dressEveryone } from '#lib/core/profile/avatar-storage.server.js';
 import { classifyFailure, logDiagnostic } from './diagnostics';
+import { startPushes, stopPushes } from './push/round.server';
 import { startBackupScheduler } from '#lib/backups/service.server.js';
 
 type Runtime = { register?: () => void; initialization: Promise<void>; stop: () => void };
@@ -44,7 +45,7 @@ export function initializePlatform(registerHandlers?: () => void): Promise<void>
   let stopBackups: (() => void) | undefined;
   const stop=()=>{
     stopBackups?.();
-    stopQueueWorker();stopProviderMaintenance();stopSteamAppInfo();
+    stopQueueWorker();stopProviderMaintenance();stopSteamAppInfo();stopPushes();
     void stopReadingCache().catch(() => {});
     runtimeEvidence.stop();
     process.off('SIGTERM',onShutdown);process.off('SIGINT',onShutdown);
@@ -70,6 +71,7 @@ export function initializePlatform(registerHandlers?: () => void): Promise<void>
     if (!tastePreviewUser(process.env.COAST_TASTE_PREVIEW_USER)) {
       startQueueWorker();
       stopBackups = startBackupScheduler();
+      startPushes();
     }
   })();
   return runtime.initialization;
