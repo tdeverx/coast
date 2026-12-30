@@ -3,6 +3,7 @@ import type { SessionUser } from '../src/lib/server/auth';
 import { managedRoute } from '../src/lib/server/auth/managed-library.server';
 import { reportContext } from '../src/lib/analytics/report-context.server';
 import { GET as getReport } from '../src/routes/api/v1/analytics/+server';
+import { GET as getDiagnostics } from '../src/routes/api/v1/diagnostics/+server';
 import { GET as getPolicy, PATCH as changePolicy } from '../src/routes/api/v1/analytics/policy/+server';
 
 const member: SessionUser = { id: crypto.randomUUID(), username: 'member', email: null, role: 'user', settings: {} };
@@ -27,6 +28,16 @@ test('every analytics read scope and the collection policy require an unrestrict
   expect(managedRoute('/api/v1/analytics', 'GET')).toBe(false);
   expect(managedRoute('/api/v1/analytics/policy', 'GET')).toBe(false);
   expect(managedRoute('/api/v1/analytics/events', 'POST')).toBe(true);
+});
+
+test('a home profile reports what went wrong in its browser, and never reads the log', async () => {
+  for (const method of ['GET', 'POST']) expect(managedRoute('/api/v1/diagnostics', method)).toBe(true);
+  expect(managedRoute('/api/v1/diagnostics', 'DELETE')).toBe(false);
+  const ask = (user: SessionUser, query = '') => getDiagnostics({ locals: { user }, url: new URL('https://coast.example/api/v1/diagnostics' + query) } as Parameters<typeof getDiagnostics>[0]);
+  const profile = { ...member, access: { libraryOnly: true } };
+  expect(Object.keys(await (await ask(profile)).json())).toEqual(['level']);
+  for (const user of [profile, { ...admin, access: { libraryOnly: true } }])
+    expect(await Promise.resolve(ask(user, '?download')).catch(({ status }) => status)).toBe(403);
 });
 
 test('admin personal scope stays tied to the active profile while library scope can select a member', () => {

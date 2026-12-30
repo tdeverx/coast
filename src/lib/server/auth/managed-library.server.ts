@@ -206,6 +206,8 @@ export function managedRoute(path:string, method:string) {
   if (path==='/personalise' || path==='/settings/personalise') return method==='GET' || method==='HEAD';
   if (path==='/api/v1/settings/card-layout') return method==='POST';
   if (path==='/api/v1/analytics/events') return method==='POST';
+  // How much to report, and what went wrong in their browser. Reading the log itself asks for an admin.
+  if (path==='/api/v1/diagnostics') return method==='GET' || method==='POST';
   if (path==='/api/v1/security' || path.startsWith('/api/v1/security/')) return true;
   if (path==='/api/v1/requests/options') return method==='GET';
   if (path==='/api/v1/requests') return method==='POST';
