@@ -51,14 +51,15 @@ type MatchGroup = {reference:TasteReference|null;targets:Target[];region:string}
 function hasComparableFeatures(reference:TasteReference){return Object.keys(reference.dimensions).length>0||!!reference.selection;}
 
 /** Fetch each required private reference once. Warm targets need only their published result. */
-export async function titleTastes(userId:string,workIds:readonly string[],verifiedConfig?:FeatureConfig,mode:TasteScoreMode='published',inspect=false):Promise<Map<string,TasteMatch>> {
+export async function titleTastes(userId:string,workIds:readonly string[],verifiedConfig?:FeatureConfig,mode:TasteScoreMode='published',
+ inspect=false, reader:Pick<ReturnType<typeof getDb>, 'execute'>=getDb()):Promise<Map<string,TasteMatch>> {
  const config=verifiedConfig??await requireFeature(userId,'personalisation');
  if(workIds.length>maxTasteBatchSize)throw new AppError(400,`Choose up to ${maxTasteBatchSize} titles.`);
  const result=new Map<string,TasteMatch>();
  if(!workIds.length)return result;
  const ids=[...new Set(workIds.map(id=>id.toLowerCase()))];
  const idArray=`{${ids.join(',')}}`; // Callers supply validated UUIDs or catalogue IDs.
- const groups=await getDb().execute<MatchGroup>(query`
+ const groups=await reader.execute<MatchGroup>(query`
   with roots as materialized (
    select w.id,w.kind,coalesce(e.show_id,s.show_id,album.parent_id,w.id) as root,
     case when w.category='music' then 'music' when w.kind in ('season','episode') then 'show' else w.kind end as medium,
