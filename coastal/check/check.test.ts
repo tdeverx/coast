@@ -214,6 +214,10 @@ test('a wait or a distance in a script is a token', () => {
   expect(looseNumbers('// by hand: a PIN has four digits\nconst places = 4;', false)[0]!.why).toBe('a PIN has four digits');
   expect(looseNumbers('<script lang="ts">let of = 5;</script>\n<p>{of > 7}</p>', true).map(({ line }) => line)).toEqual([1, 2]);
 });
+test('what stands in the head of a page is not something to look at', () => {
+  expect(file('<svelte:head><title>{name} · Coast</title></svelte:head>', 'page')).toBe(0);
+  expect(file('<title>x</title>', 'page')).toBe(1);
+});
 test('a page has no wait of its own', () => {
   for (const code of ['setTimeout(go, 150);', 'const LONG = 500; setTimeout(go, LONG);']) expect(looseWaits(code, false).filter(({ why }) => !why)).toHaveLength(1);
   for (const code of ['setTimeout(go, waits.pauses);', 'setTimeout(go, lasts.brief * 1000);', 'setTimeout(go);', 'setTimeout(go, 0);', 'setInterval(ask, 30_000);', 'const many = 20;']) expect(looseWaits(code, false)).toHaveLength(0);

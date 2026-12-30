@@ -5,16 +5,14 @@
   import { Button, Hero, Page } from 'coastal';
   import Lost from '../Lost.svelte';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
-  import { Known, fits } from '../card/known.svelte';
+  import { knowing } from '../card/knowing.svelte';
   import Grid from '../library/Grid.svelte';
   import { partsIn, settingsOf } from '../library/sentence';
   import { genreOf } from '../library/shelf.svelte';
   import { useBar } from '../search/bar.svelte';
   let { name }: { name: string } = $props();
   const bar = useBar();
-  const may = $derived(page.data.capabilities);
-  const known = new Known(() => ({ friends: !!may.social, taste: fits(page.data), scope: contentRevisionKey(page.data, ['social']) }));
-  $effect(() => known.stop);
+  const known = knowing();
   const shelf = untrack(() => genreOf(name, page.data.user?.id ?? '', bar.libraryKinds)), revision = $derived(contentRevisionKey(page.data, ['tracking']));
   $effect(() => { void revision; untrack(() => void shelf.load()); });
   const none = $derived(shelf.none), away = $derived(shelf.failed && !shelf.all);
