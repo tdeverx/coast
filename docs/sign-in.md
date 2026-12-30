@@ -7,6 +7,9 @@ Coast has its own accounts. There is no sign-in through Google, Jellyfin or anot
 - **Password**, with a username or the account's confirmed address.
 - **Email**: a six-digit code and a link, sent to the confirmed address. The code only works in the browser that asked for it. The link works in any browser, once, and only after a press, because mail programs open links by themselves. The answer is the same, and just as quick, whether there is an account or not.
 - **Passkey**: needs `https` (or `localhost`) and a name, not a bare IP address. A passkey belongs to the host name it was made on. Changing the address people open Coast at makes existing passkeys unusable, so keep another way in.
+- **Another device**: the new device shows a code, as a picture to scan and as eight letters to type. Whoever is signed in on their phone scans it, or types it in Settings, Security, Devices. They see what the new device calls itself, its address and the code, confirm it's them as below, and it is in. The code lasts three minutes, works once, and opens nothing by itself: the new device also holds a token that is never shown. It stands behind the `#` of the link, so no server's log has it. No second step is asked, because the device that lets it in passed one. Confirming it's you there doesn't count on the new device: that has to do it itself before it changes how someone gets in, or opens Backstage. If the device that let it in is signed out before the new one went in, for example by a new password, the code is over. It counts as a strange sign-in like any other.
+
+  Letting a device in that somebody else sent a code of gives them the account. So the page says to only do it with the device in front of you, and a scanned code alone never does it. An iPhone's camera opens the link in the browser and not in the installed Coast, which has a sign-in of its own; the typed code works there. It is in the new interface only.
 
 An account needs at least one way in. The last one cannot be turned off.
 
@@ -16,7 +19,7 @@ If someone loses everything, an admin who may change that account turns its seco
 
 ## Confirm it's you
 
-Changing a password, an address, a way in or the second step first asks who is there: password, passkey or emailed code. It is not asked again for ten minutes, in that browser, for that person. Signing in counts, a PIN does not: choosing a profile with one ends an earlier answer.
+Changing a password, an address, a way in or the second step, or letting another device in, first asks who is there: password, passkey or emailed code. It is not asked again for ten minutes, in that browser, for that person. Signing in counts, a PIN does not: choosing a profile with one ends an earlier answer.
 
 Backstage asks the same once of an admin whose profile was opened with a PIN. Until then the server takes them for a member (`sessions.admin_locked`), so nothing an admin may do is open to them, by address or by API. Afterwards it stays open until a profile is chosen again. Classic Coast asks for the password under Account in its settings.
 
@@ -46,7 +49,7 @@ Coast does not track letters, and they load nothing from anywhere. The pictures 
 | --- | --- |
 | `account_security` | Confirmed address, switches, and the authenticator secret (encrypted). An account without a row has the defaults. |
 | `passkeys` | Public key, host, counter and a name. |
-| `recovery_codes`, `sign_in_challenges` | Codes as keyed hashes; tokens and links as hashes. Open questions end after 10 to 30 minutes and take five wrong answers. |
+| `recovery_codes`, `sign_in_challenges` | Codes as keyed hashes; tokens and links as hashes. Open questions end after 3 to 30 minutes and take five wrong answers. |
 | `user_devices`, `sessions` | Which browser, how it came in, and from which address. |
 
 An account without a password holds the hash of a random one that nobody knows, and `account_security.has_password` is false. `users.password_hash` stays the sign of an account of its own.

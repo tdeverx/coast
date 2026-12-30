@@ -540,7 +540,7 @@ export async function chooseHomeProfile(context: HomeSession, currentToken: stri
   }
   const result = await getSql().begin(async tx => {
     await requireFeature(context.ownerId,'homeProfiles',tx);
-    const [session] = await tx`SELECT id,expires_at,home_owner_verified,home_picker AND home_fresh AS fresh FROM sessions WHERE id=${context.sessionId}
+    const [session] = await tx`SELECT id,expires_at,home_owner_verified,home_picker AND home_fresh AS fresh,proved_at IS NOT NULL AS proved FROM sessions WHERE id=${context.sessionId}
       AND user_id=${context.ownerId} AND token_hash=${currentHash} AND expires_at>now() FOR UPDATE`;
     if (!session) return { error: new AppError(401,'Sign in again to choose a profile.') };
     const [selected] = requested === primaryProfile ? [{id:null,member_id:context.ownerId}]
@@ -568,7 +568,7 @@ export async function chooseHomeProfile(context: HomeSession, currentToken: stri
     if (saved) await tx`UPDATE profile_pins SET failures=0,retry_at=null WHERE user_id=${userId} AND failures>0`;
     const target = selected.id;
     // Only the password, or having just signed in, shows who someone is. A PIN opens the profile, and nothing that asks for more.
-    const shown = requested === primaryProfile && (ownerPassword || !!session.fresh);
+    const shown = requested === primaryProfile && (ownerPassword || !!session.fresh && session.proved);
     await tx`UPDATE sessions SET home_picker=false,home_profile_id=${target},token_hash=${tokenHash},home_link_hash=null,home_fresh=false,
       home_owner_verified=${target === null},admin_locked=${!shown},proved_at=CASE WHEN ${shown} THEN proved_at END,
       previous_token_hash=null,previous_valid_until=null,last_seen_at=now() WHERE id=${session.id}`;

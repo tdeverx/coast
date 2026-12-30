@@ -123,7 +123,7 @@ export async function proveByMail(asker: Asker, token: string, code: string) {
   await answer('prove', token, async (open) => open.userId === asker.user.id && open.data.sessionId === asker.sessionId && await byCode(code)(open), (_, db) => markProved(asker, db));
 }
 /** Profiles in a home without an account of their own never sign in, so there is nothing here for them. */
-async function requireOwn(asker: Asker, db: SQL = getSql(), lock = false): Promise<Kept> {
+export async function requireOwn(asker: Asker, db: SQL = getSql(), lock = false): Promise<Kept> {
   const kept = await keptOf(db, asker.user.id, lock);
   if (!kept.hash) throw new AppError(403, 'This profile has no account of its own.');
   return kept;
