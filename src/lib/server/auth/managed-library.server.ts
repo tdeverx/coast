@@ -154,7 +154,7 @@ export async function managedDetails(userId:string, workId:string, after:string|
 const id = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 /** The pages of the new interface a managed profile gets to. Their classic namesakes stay closed. */
 const nextPages = /^\/(?:for-you|requests|progress|search)$/;
-const nextReads = new RegExp(`^(?:library(?:/(?:types|shelf|cards|works|work-cards|recent))?|progress/experiment|search|heroes|cards(?:/${id}/parents)?|media/${id}(?:/(?:episodes|next|playable|actions))?|playback/${id}/(?:continuation|segments|queue)|playback/queued|welcome/week`
+const nextReads = new RegExp(`^(?:library(?:/(?:types|shelf|cards|works|work-cards|recent))?|progress/experiment|search|heroes|cards(?:/${id}/parents)?|media/${id}(?:/(?:episodes|next|playable|actions))?|playback/${id}(?:/(?:continuation|segments|queue))?|playback/queued|welcome/week`
   + `|requests/(?:mine|follows|moving|about|${id})|requests|artwork/[0-9a-f-]{36}/[0-9a-f-]{32,36}/[a-z]+|artwork/tmdb/[^/]+/[^/]+|artwork/fallback/${id}/[a-z]+)$`);
 const nextWrites = new RegExp(`^(?:welcome/(?:visit|skip)|requests/(?:follow|${id}(?:/bump)?))$`);
 /** What each part a home gives a profile opens, and only that part. The rest of the address stays closed without it. */

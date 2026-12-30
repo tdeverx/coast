@@ -28,7 +28,8 @@
     "Glass is drawn once a page has settled, and blurred pictures for it are made without waiting for the graphics card.",
     "An installed Coast on an iPhone keeps Classic's header out from under the clock.",
     "Coast has two themes, Plain and Glass, each dark and light, and starts with Plain.",
-    "One speed step that didn't make anything faster is out again."
+    "One speed step that didn't make anything faster is out again.",
+    "What a home profile plays goes on after the page is loaded again."
   ],
   "files": {
     "README.md": {
@@ -193,7 +194,7 @@
     },
     "src/lib/server/auth/managed-library.server.ts": {
       "previous": "a94be65adfbe85fa2eab1624895acde9c92bd1a5edc5ca9abb1a0649a736d57b",
-      "current": "08593f941916ea17881cf599c9469ab3a32fe887fb1fb95aa20a004a20416b6f"
+      "current": "250777552ab0c1711bd193365c8d8a93ca2f878910b1612297a8bae298544634"
     },
     "src/lib/server/auth/onboarding.ts": {
       "previous": "cce39677639c24f9886beac0a48328405bd43e6777cc7baf0f14a6102450e2ff",
@@ -417,7 +418,7 @@
     },
     "tests/home-new-coast-db.test.ts": {
       "previous": "34bc321cf9db6b7a6a011ef91546024cdf11a55122abc462d3bff8a63544ee0c",
-      "current": "ed2b00c027e8d7604b788c1f6640d576eb7471b8c746423d2b531045553fdc58"
+      "current": "03f8b0f7e8907c24937d032766d39ee2751645924e6ad53373122d3a9bfaeb03"
     },
     "tests/home-profiles-db.test.ts": {
       "previous": "c9be6e96001660d9e358c151a88cba9f1d010aa0bb43215f00da880eb0808732",

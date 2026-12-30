@@ -257,6 +257,8 @@ run('everything else stays closed', () => {
   expect(at('/for-you', 'POST')).toBeFalsy();
   // What comes after what plays, to look at. Only its home changes what is there.
   expect([at(`/api/v1/playback/${id}/queue`), at(`/api/v1/playback/${id}/queue`, 'POST'), at('/api/v1/playback/queued', 'POST')].map(Boolean)).toEqual([true, false, false]);
+  // A reload asks whether what was playing may go on.
+  expect([at(`/api/v1/playback/${id}`), at(`/api/v1/playback/${id}`, 'POST'), at(`/api/v1/playback/${id}`, 'DELETE')].map(Boolean)).toEqual([true, false, false]);
 });
 
 run('what a profile asks for waits for the owner of its home, and nobody else hears of it', async () => {
