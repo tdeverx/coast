@@ -1,0 +1,27 @@
+{
+  "epoch": "people-match-note-2026-12-30",
+  "baseline": "28072a59bcdfac57d721975152bfed93bb98a616",
+  "blanketAcceptance": false,
+  "review": [
+    "Show the pending match message alongside the existing title note, including playback finish times. Ordinary match reasons keep their original text.",
+    "All seven title timing tests passed. The match guide records the role limits, ambiguous identity selection and update behaviour."
+  ],
+  "files": {
+    "docs/taste-match.md": {
+      "previous": "597a280d592acfa9bd9a96a828eb7df1dff4370f68f61e9bb3b87e6a2ba6e02e",
+      "current": "5d3046212e6a699bce6791dd6cec6c98493958d51b98ecd01c974ffb0b3e104d"
+    },
+    "src/next/title/pages.ts": {
+      "previous": "a7d9ca19109d85d2311b2ba8a55354060fcb952df2e699c1c8347216dac002e1",
+      "current": "cf02b066a0013661e0e1a2a952ff7cecb6d83e2565652f1286d411cd606c782f"
+    },
+    "tests/next-sleep.test.ts": {
+      "previous": "2884eda4d7088de6ebbe236f297215a152b25815296972253e4d3a209dc32aed",
+      "current": "d8bb2035266ea251692001269a8693de084d59f0ac2abbc7241b3a42aca4ee9f"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "b2eaf3f1c5d99781e06177bde09bc398537dbe7e6717873a8c806487e9ba8760",
+      "current": "ac99fcc273aecb35e8883a1ce8cbd52976b066fce229b4c70e3475e7132f5ad7"
+    }
+  }
+}
