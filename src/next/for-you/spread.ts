@@ -117,13 +117,12 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
 
 /**
  * For You: only what someone saved, follows or is in the middle of, and what they did. Nothing to find out about, which is what Discover is for.
- * What is out soon, what to watch before it, the collection someone is in, the evenings with friends and what they rated.
+ * What to watch before the next one comes out, the collection someone is in, the evenings with friends and what they rated.
  */
 export function yours(plan: RowPlan | undefined, day = dayOf(), hour = new Date().getHours()): Own[] {
   if (!plan) return [];
   const when = <Item>(is: unknown, item: Item): Item[] => (is ? [item] : []);
   return [
-    ...when(plan.releases, { row: 'releases' as const }),
     ...when(hour >= EVENING[0] && hour < EVENING[1], { row: 'in-time' as const }),
     ...Array.from({ length: plan.before ?? 0 }, (_, at) => ({ row: 'before' as const, at })),
     ...when(plan.collections, { row: 'collection' as const, day }),

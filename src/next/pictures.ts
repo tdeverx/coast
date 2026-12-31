@@ -36,6 +36,8 @@ export function picturesOf(item: Pictured, wide: boolean, as: 'card' | 'large' |
   const mine = wide ? [item.artwork?.backdrop, item.artwork?.thumb] : [item.artwork?.primary];
   return picturedAs([...new Set([own, ...mine, ...same, other, ...rest].filter((src): src is string => !!src).map((src) => (as === 'whole' ? src : as === 'large' ? wideOf(src) : cardOf(src))))], item);
 }
+/** The upright ones for an episode among titles: its show's poster, or its season's where the show has none. For anything else its own. */
+export const showPictures = (item: Pictured): string[] => picturesOf({ ...item, poster: item.artworkSources?.show?.primary ?? item.artworkSources?.season?.primary ?? item.poster }, false);
 /** It has a wide picture of its own, so there is something to show when its card gets wide. */
 export const isWide = ({ backdrop, artwork, artworkSources }: Pictured) => !!(backdrop ?? artwork?.backdrop ?? artwork?.thumb) || levels.some((level) => !!(artworkSources?.[level]?.backdrop ?? artworkSources?.[level]?.thumb));
 /** What a collection has behind it across the page: its own wide picture, then one of each of its titles, those that are there first. */

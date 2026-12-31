@@ -5,6 +5,7 @@ import type { Coming } from '#lib/recommendations/your-rows.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { byDay, dayName, dayOf, firstOf, guideOf, weekName } from '../src/next/library/dates';
 import { laterOf, type Far } from '../src/next/library/later';
+import { outOn } from '../src/next/for-you/cards';
 import { outlookOf } from '../src/next/upcoming/outlook';
 import { changed, isOf, wordsOf } from '../src/next/narrow';
 import { answer, libraryPath, linkedBy, lotsOf, marksOf, plain, settingsOf } from '../src/next/library/sentence';
@@ -100,6 +101,16 @@ test('what was kept and can not be watched yet is still to come, what comes in n
   const known = laterOf(all, now, ({ id }) => far[id]);
   expect(known.coming).toEqual([{ id: 'early', done: 0.62, line: 'About 20 minutes' }, { id: 'slow', done: 0.18, line: 'Downloading' }, ...dated, { id: 'asked', line: 'Almost here' }, { id: 'away', line: 'Waits for a yes' }, { id: 'someday', line: 'No date yet' }]);
   expect(known.away).toEqual([{ id: 'show', series: true }]);
+});
+test('what comes out of what someone follows stands among what they kept, by its day, and nothing is there twice', () => {
+  const kept = (id: string, more: Partial<LaterTitle> = {}): LaterTitle => ({ id, name: id, kind: 'movie', here: false, soon: true, ...more });
+  const view = (id: string, releaseDate: string, more: object = {}) => ({ id, title: id, kind: 'movie', releaseDate, ...more }) as unknown as MediaView, part = (id: string, showId: string, on: string, episodeNumber: number) => view(id, on, { kind: 'episode', showId, seasonNumber: 2, episodeNumber });
+  const from = new Date(2026, 1, 1, 22), all = [kept('film', { on: '2026-02-05' }), kept('late', { on: '2026-03-01' }), kept('show', { kind: 'show', on: '2026-02-02' }), kept('now', { soon: false, asked: 'processing' }), kept('loads', { on: '2026-02-05' }), kept('someday')];
+  const follows = outOn([view('film', '2026-02-05'), part('s1', 'show', '2026-02-02', 1), part('s2', 'show', '2026-02-09', 2), part('other', 'followed', '2026-02-02', 4), view('now', '2026-02-01'), view('loads', '2026-02-05')], from);
+  const { coming } = laterOf(all, from, ({ id }) => (id === 'loads' ? { state: 'processing', moves: { done: 0.5 } } : undefined), follows);
+  expect(coming.map(({ id, mark, line }) => [id, mark && `${mark.label} ${mark.place}`, line])).toEqual([
+    ['loads', undefined, 'Downloading'], ['now', 'Today 1', 'Comes out'], ['s1', 'Tomorrow 2', 'Season 2 starts'], ['other', undefined, 'Season 2, episode 4'], ['film', 'Thursday 5', 'Comes out'], ['s2', 'February 9', 'Season 2, episode 2'], ['late', 'March 1', undefined], ['someday', undefined, 'No date yet'],
+  ]);
 });
 test('how far someone is sorts and filters the library, once that is known', () => {
   const all = [title('a', { seen: 1 }), title('b', { seen: 1 }), title('c', { seen: 0 }), title('d', { seen: 1, rest: 'paused' })].map((one) => ({ ...one, ...({ a: { last: '2026-01-05T12:00:00Z', left: 100, next: 'a2' }, b: { last: '2026-01-07T12:00:00Z', left: 12, next: 'b7' }, d: { next: 'd1' } } as Record<string, object>)[one.id] }));
