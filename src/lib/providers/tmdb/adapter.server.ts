@@ -80,6 +80,7 @@ const detail = v.object({
   images: v.optional(
     v.object({
       logos: v.optional(v.array(v.object({ file_path: v.string(), iso_639_1: text })), []),
+      backdrops: v.optional(v.array(v.object({ file_path: v.string(), iso_639_1: text })), []),
     })
   ),
   genres: v.nullish(v.array(v.object({ name: v.string() }))),
@@ -382,7 +383,10 @@ export class TmdbAdapter implements MetadataProvider {
       logos.find((image) => image.iso_639_1 === 'en') ??
       logos.find((image) => !image.iso_639_1) ??
       logos[0];
-    metadata.artwork = { ...metadata.artwork, logo: tmdbArtwork(logo?.file_path, 'original') };
+    // A backdrop in a language has the title on it, which is what a thumbnail is.
+    const titled = data.images?.backdrops ?? [];
+    const thumb = titled.find((image) => image.iso_639_1 === this.language.split('-')[0]) ?? titled.find((image) => image.iso_639_1 === 'en');
+    metadata.artwork = { ...metadata.artwork, logo: tmdbArtwork(logo?.file_path, 'original'), ...(thumb && { thumb: tmdbArtwork(thumb.file_path, 'original') }) };
     metadata.artworkUpdatedAt = new Date().toISOString();
     metadata.cast = (data.aggregate_credits?.cast ?? data.credits?.cast ?? [])
       .slice(0, 40)

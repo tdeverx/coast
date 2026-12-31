@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { cardOf, iconOf, isMissing, isWide, picturedAs, picturesOf, softerOf } from '../src/next/pictures';
+import { cardOf, iconOf, isMissing, isWide, picturedAs, picturesOf, softerOf, thumbsOf } from '../src/next/pictures';
 
 const episode = {
   poster: '/own/still', backdrop: null, kind: 'episode',
@@ -65,4 +65,25 @@ test('a game someone has is there, and a borrowed picture stands as whoever borr
   expect(picturedAs(['/a', '/b#grey'], { available: false })).toEqual(['/a#grey', '/b#grey']);
   expect(picturedAs('/a#grey', { available: true })).toEqual(['/a']);
   expect(picturedAs(undefined, { available: false })).toEqual([]);
+});
+
+test('a card that lies down shows the thumbnail, and only an episode a picture of its own', () => {
+  // A movie or a show: its thumbnail, and what is behind its page only where there is none.
+  expect(thumbsOf({ kind: 'movie', poster: '/p', backdrop: '/b', artwork: { thumb: '/t' } })).toEqual(['/t', '/b', '/p']);
+  expect(thumbsOf({ kind: 'movie', poster: '/p', backdrop: '/b' })).toEqual(['/b', '/p']);
+  // A show that says how far someone is brings that episode along. It is still the show.
+  expect(thumbsOf({ kind: 'show', backdrop: '/b', artwork: { thumb: '/t' }, artworkSources: { episode: { thumb: '/still' }, season: { thumb: '/season' } } })[0]).toBe('/t');
+  // A season has its own, or that of its show.
+  expect(thumbsOf({ kind: 'season', backdrop: '/show/b', artworkSources: { season: { primary: '/s' }, show: { backdrop: '/show/b', thumb: '/show/t' } } })[0]).toBe('/show/t');
+});
+test('an episode shows its own picture before anything of its show, and then the thumbnail of that', () => {
+  const show = { primary: '/show/p', backdrop: '/show/b', thumb: '/show/t' };
+  // The server fills in what an episode lacks from its show, so its backdrop may not be its own.
+  expect(thumbsOf({ kind: 'episode', backdrop: '/show/b', artworkSources: { episode: { primary: '/still', thumb: '/still' }, show } }).slice(0, 2)).toEqual(['/still', '/show/t']);
+  expect(thumbsOf({ kind: 'episode', backdrop: '/show/b', artworkSources: { episode: {}, show } }).slice(0, 2)).toEqual(['/show/t', '/show/b']);
+  // The row of a show leaves out what each episode shares with it, and only says the outcome.
+  expect(thumbsOf({ kind: 'episode', backdrop: '/show/b', artwork: { thumb: '/show/t', backdrop: '/show/b' }, artworkSources: { episode: {} } })[0]).toBe('/show/t');
+});
+test('a game and an album keep the wide picture they have: their thumbnail is a tiny one', () => {
+  expect(thumbsOf({ kind: 'game', backdrop: '/b', artwork: { thumb: '/capsule' } })[0]).toBe('/b');
 });

@@ -31,7 +31,7 @@
 
 {#snippet signs()}<Surface material="glass" size="row" nest><Stack across spread gap="nest">{#each reactions as { sign, label } (sign)}<Button bare material="none" {sign} {label} onclick={() => feel(sign)} />{/each}</Stack></Surface>{/snippet}
 {#snippet rest()}
-  {#if next.length}<Section title="Up next">{#each next as { id, name, wides, line, kind, href } (id)}<Card shape="wide" art={wides} icon={iconOf(kind)} {name} caption {line} {href} onclick={(event) => { if (event.metaKey || event.ctrlKey) return; event.preventDefault(); void goto(href); }} />{/each}</Section>{/if}
+  {#if next.length}<Section title="Up next">{#each next as { id, name, thumbs, line, kind, href } (id)}<Card shape="wide" art={thumbs} icon={iconOf(kind)} {name} caption {line} {href} onclick={(event) => { if (event.metaKey || event.ctrlKey) return; event.preventDefault(); void goto(href); }} />{/each}</Section>{/if}
   {#if others.length}<Stack><Rows named label="Ask someone in" notes={others} /></Stack>{/if}
   {#if party.here && syncedPlayer.room}<Stack><PartyOptions room={syncedPlayer.room} going={hub.going} /></Stack>{/if}
 {/snippet}
