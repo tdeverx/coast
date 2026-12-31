@@ -143,7 +143,7 @@ export async function misplacedEpisodes(rows: {
     join episodes e on e.media_id=m.id
     where (e.show_id,e.season_number,e.episode_number) is distinct from (i.parent,i.season,i.episode)
       -- A season the show doesn't have can be a show of its own. The matcher looks for that.
-      and (i.season<1 or exists(select 1 from episodes own where own.show_id=i.parent and own.season_number=i.season))`);
+      and (i.season<1 or exists(select 1 from filled_seasons own where own.show_id=i.parent and own.season_number=i.season))`);
 }
 
 // The source can contain a second file for an already materialized episode.

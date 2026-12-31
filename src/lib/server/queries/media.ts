@@ -208,10 +208,10 @@ export async function screenWorkSummaries(userId: string, ids: string[], viewerI
 /** The link of a season that has no place of its own any more: everything of it is shown as part of the whole show. */
 const onlyTogether = (showId: typeof s.episodes.showId | typeof s.seasons.showId, seasonNumber: typeof s.episodes.seasonNumber | typeof s.seasons.seasonNumber) => and(
   eq(s.showLinks.partId, showId), eq(s.showLinks.partSeason, seasonNumber), eq(s.showLinks.state, 'linked'), eq(s.showLinks.shown, 'together'),
-  sql`not exists(select 1 from seasons own where own.show_id=${s.showLinks.rootId} and own.season_number=${s.showLinks.seasonNumber})`);
+  sql`not exists(select 1 from filled_seasons own where own.show_id=${s.showLinks.rootId} and own.season_number=${s.showLinks.seasonNumber})`);
 /** The show that stands in for this one everywhere, when it is only shown as a season of that. */
 export const wholeShow = (id: SQL) => sql<string | null>`(select l.root_id from show_links l where l.part_id=${id} and l.state='linked' and l.shown='together'
-  and not exists(select 1 from seasons own where own.show_id=l.root_id and own.season_number=l.season_number)
+  and not exists(select 1 from filled_seasons own where own.show_id=l.root_id and own.season_number=l.season_number)
   -- What isn't in the other show would be nowhere without its own page.
   and not exists(select 1 from seasons rest where rest.show_id=l.part_id and rest.season_number>0 and not exists(
     select 1 from show_links other where other.part_id=l.part_id and other.part_season=rest.season_number and other.state='linked' and other.shown='together')) limit 1)`;
@@ -237,7 +237,7 @@ type Named = Pick<MediaView, 'id' | 'title'>;
 async function wholeOf(id: string): Promise<Named | undefined> {
   const [root] = await getDb().execute<{ id: string; title: string }>(sql`select r.id, r.title from show_links l join media r on r.id=l.root_id and not r.catalogue_excluded
     where l.part_id=${id} and l.state='linked' and l.shown='all'
-      and not exists(select 1 from seasons own where own.show_id=l.root_id and own.season_number=l.season_number)
+      and not exists(select 1 from filled_seasons own where own.show_id=l.root_id and own.season_number=l.season_number)
       -- A season of its own that isn't in the other show would have no place among them.
       and not exists(select 1 from seasons rest where rest.show_id=l.part_id and rest.season_number>0 and not exists(
         select 1 from show_seasons there where there.show_id=l.root_id and there.media_id=rest.media_id))

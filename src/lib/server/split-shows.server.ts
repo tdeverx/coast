@@ -28,13 +28,13 @@ export async function splitShows(actor: SessionUser | null): Promise<{ links: Sp
         jsonb_build_object('id', p.id, 'title', p.title, 'year', p.year, 'season', l.part_season) as part,
         (select count(*)::int from episodes e where e.show_id = l.part_id and e.season_number = l.part_season) as episodes,
         (select count(*)::int from seasons e where e.show_id = l.part_id and e.season_number > 0) as seasons,
-        exists(select 1 from seasons own where own.show_id = l.root_id and own.season_number = l.season_number) as taken
+        exists(select 1 from filled_seasons own where own.show_id = l.root_id and own.season_number = l.season_number) as taken
       from show_links l join media r on r.id = l.root_id join media p on p.id = l.part_id
       where l.state <> 'removed' order by lower(r.title), r.id, l.season_number, l.created_at limit 500`,
     db<LooseSeason[]>`select i.show_id as "showId", m.title, m.year, i.season_number as season, count(distinct i.episode_number)::int as episodes
       from jellyfin_catalogue_issues i join media m on m.id = i.show_id
       where i.season_number > 0 and i.reason in ('missing-tmdb-season', 'episode-order')
-        and not exists(select 1 from seasons own where own.show_id = i.show_id and own.season_number = i.season_number)
+        and not exists(select 1 from filled_seasons own where own.show_id = i.show_id and own.season_number = i.season_number)
         and not exists(select 1 from show_links l where l.root_id = i.show_id and l.season_number = i.season_number and l.state <> 'removed')
       group by 1, 2, 3, 4 order by lower(m.title), 1, 4 limit 200`,
   ]);
@@ -57,8 +57,8 @@ export type SplitSeason = { number: number; title: string; episodes: number; dat
 const uuid = v.pipe(v.string(), v.uuid());
 /** The seasons TMDB has for a show. One that was only found by name gets them first. */
 async function seasonsOf(id: string): Promise<SplitSeason[]> {
-  const db = getSql(), read = () => db<SplitSeason[]>`select s.season_number as number, m.title, count(e.media_id)::int as episodes, coalesce(m.release_date, min(em.release_date))::text as date
-    from seasons s join media m on m.id = s.media_id left join episodes e on e.season_id = s.media_id left join media em on em.id = e.media_id
+  const db = getSql(), read = () => db<SplitSeason[]>`select s.season_number as number, m.title, count(em.id)::int as episodes, coalesce(m.release_date, min(em.release_date))::text as date
+    from seasons s join media m on m.id = s.media_id left join episodes e on e.season_id = s.media_id left join media em on em.id = e.media_id and not em.catalogue_excluded
     where s.show_id = ${id}::uuid and s.season_number > 0 group by s.season_number, m.title, m.release_date order by s.season_number`;
   const seasons = await read();
   if (seasons.length) return seasons;
@@ -67,6 +67,8 @@ async function seasonsOf(id: string): Promise<SplitSeason[]> {
   await importTmdb('show', show.tmdb);
   return read();
 }
+/** One that is empty, or hidden because TMDB doesn't have it, leaves its number free. */
+const filled = ({ episodes }: SplitSeason) => episodes > 0;
 export async function splitSeasons(actor: SessionUser | null, url: URL): Promise<{ seasons: SplitSeason[] }> {
   requireAdmin(actor, 'services', 'change');
   return { seasons: await seasonsOf(v.parse(uuid, url.searchParams.get('show'))) };
@@ -79,7 +81,7 @@ export async function makeSplit(actor: SessionUser | null, input: unknown) {
   requireAdmin(actor, 'services', 'change');
   const wanted = v.parse(making, input);
   if (wanted.rootId === wanted.partId) throw new AppError(400, 'Choose two different shows.');
-  const [root, part] = [await seasonsOf(wanted.rootId), await seasonsOf(wanted.partId)];
+  const [root, part] = [(await seasonsOf(wanted.rootId)).filter(filled), await seasonsOf(wanted.partId)];
   if (!part.some(({ number }) => number === wanted.partSeason)) throw new AppError(409, 'TMDB has no such season for that show.');
   const season = wanted.season ?? await place(wanted.rootId, wanted.partId, wanted.partSeason, root, part);
   if (root.some(({ number }) => number === season)) throw new AppError(409, `TMDB has a season ${season} for that show itself.`);
@@ -103,7 +105,7 @@ export async function changeSplit(actor: SessionUser | null, id: string, input: 
   const wanted = v.parse(changing, input), [link] = await getDb().select().from(showLinks).where(eq(showLinks.id, id));
   if (!link || link.state === 'removed') throw new AppError(404, 'This link is no longer there.');
   const pair = { rootId: link.rootId, seasonNumber: wanted.season ?? link.seasonNumber, partId: link.partId, partSeason: wanted.partSeason ?? link.partSeason };
-  if (pair.seasonNumber !== link.seasonNumber && (await seasonsOf(link.rootId)).some(({ number }) => number === pair.seasonNumber)) throw new AppError(409, `TMDB has a season ${pair.seasonNumber} for that show itself.`);
+  if (pair.seasonNumber !== link.seasonNumber && (await seasonsOf(link.rootId)).some((one) => filled(one) && one.number === pair.seasonNumber)) throw new AppError(409, `TMDB has a season ${pair.seasonNumber} for that show itself.`);
   if (pair.partSeason !== link.partSeason && !(await seasonsOf(link.partId)).some(({ number }) => number === pair.partSeason)) throw new AppError(409, 'TMDB has no such season for that show.');
   if (!await decideLink(pair, wanted.shown ?? link.shown, id)) throw new AppError(409, taken);
   // How it is shown moves no files.
