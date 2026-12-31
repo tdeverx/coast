@@ -3,12 +3,29 @@
   "baseline": "2603fea4f1269677530433b630b2787ded20d627",
   "blanketAcceptance": false,
   "review": [
-    "Chapters is no longer a way to show a list: a list that used it shows as Ranked in the same order. What was saved stays in the database, only types and comments of the schema change. The automation canvas and the award studio share one frame."
+    "Chapters is no longer a way to show a list: a list that used it shows as Ranked in the same order. What was saved stays in the database, only types and comments of the schema change. The automation canvas and the award studio share one frame.",
+    "One new row of numbers on the pages of movies, shows, albums, books, comics and games, read through a new route that only names friends for what they share and stays closed for managed profiles. A collection across the page takes the picture of a title that is there. Who may see what stays as it was."
   ],
   "files": {
+    "docs/social.md": {
+      "previous": "fcd824a7a245dd66a7ff93978f0126fc2462d57d9a31c9b715f72ad34ef9faf5",
+      "current": "33f74366a546b49e1361a5ba408b7f84241fd9de056b4448f2431df19f695844"
+    },
     "src/lib/core/lists/service.server.ts": {
       "previous": "75df1c96f2c5f8be397fae9d13e6c8afbd9c106b4756dd65692f244b1bdffe1b",
       "current": "3aa968a238c31112755e488925f521e7f42f7a51c67b88cc17dd1461dc11a682"
+    },
+    "src/lib/media/details.ts": {
+      "previous": "5dafa6862ad45b7f75895fc336d0e6bc9961d0c34013b54ebcf3a5393b7d2f62",
+      "current": "55ed83649ed8d3bc96a9e7d912f666621102885b10f72bb3c4fcc9b0f291b743"
+    },
+    "src/lib/providers/tmdb/details.server.ts": {
+      "previous": "2aa7195829f5b5ebe81c435a88aad5712a5d8d6b6b551c3008dd30e511b639b7",
+      "current": "35ed440ab9890f9911815647373b7eacc6f1239b766b1af143d38cb2270f58d0"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "2259c78cb25257e3a660f445ea6b3327df787df8d2c24cf79850086edbcb97ad",
+      "current": "7c4dae43d87b97900c76f43bbd6bba3f467d5ef2377f65ded5195c887de15068"
     },
     "src/lib/server/db/schema.ts": {
       "previous": "d89a92dbe18c010081c19d79225d36aaa7ccec513c6dd5fe4c1872ae106911df",
@@ -18,9 +35,37 @@
       "previous": "b2fc49f79e5f1a3a659af87f9b34f405ab2e1704c73e99eee7a4634543946747",
       "current": "b4ba4ea942e0bda7b7d7110b229bd43c77f63326ceb6ee7789af53172cc25dbc"
     },
+    "src/next/discover/sheet.svelte.ts": {
+      "previous": "39b328b820bbf36b2243817f4109e79f4129afdb31998c6c19210dce5ee3bd9e",
+      "current": "eeaf4c21a72c27a08ebb503208027ba1db4dc3793e195c56173709267ab5d39f"
+    },
+    "src/next/for-you/asks.ts": {
+      "previous": "87cf44bb258afc1bcf61b96a2da8e6b947ce474e2d16070b609496206bc6567b",
+      "current": "2dfa918b474b737737ac65f320e791fcca757c48acfb55cfa9893251b33516c9"
+    },
+    "src/next/games/sheet.svelte.ts": {
+      "previous": "15c82f9e06e3973cafbfdd89ec4cadcf71dcce169f813f0af0acff7880b6a946",
+      "current": "25c01bc021d0dfc7d4027419eb275b9d47cb80d43025b363407ec9e71ebdce33"
+    },
+    "src/next/music/sheet.svelte.ts": {
+      "previous": "7e59f8e9f9441e11b6d29caacc9a0adf1e21c12c4e0e036ff7a3eeedf94285e0",
+      "current": "81bbe5c591a9d94c6423e79775d988c9aa86668a0f48adcf12619bd7f5404c21"
+    },
+    "src/next/page/sheet.ts": {
+      "previous": "942dba063560a9462ecb201d0fa096313dee6b5d3a7faf682bc3a7885724b33c",
+      "current": "0692c9da31d2636d996c1653b5c0a483b3f1fa9e83d845824e1cded2aac54574"
+    },
+    "src/next/reading/sheet.svelte.ts": {
+      "previous": "1e0134511d1fc08d3cab61dd09f0380ed0fc32948fdbeb2dbc5ee225b4da2b35",
+      "current": "c63190d574e4da30ed2ee7f665a7b20cb7565d8a37e8f5f88397bd37e05a1613"
+    },
+    "src/next/title/sheet.svelte.ts": {
+      "previous": "a24367e0dd022cf438e8ec4221ed7094b9a73bffc34a0f513e99a3e94bfd69c6",
+      "current": "c22df0c1e75d9eb1e46db5b9fb9ee6848d5942bc81a46b403294931f1545ce2f"
+    },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "f197b79fe9560b2a0a76a1a1da459b09afc035c96033f184e35b3f4b031ac108",
-      "current": "afa084199e7fd18fa2b06bb94da29d8c80ebcecbb420fbba571189072d83ae96"
+      "current": "bc8947ff96f712eca50b0b2ae0101ce6f71033785416edef624b58555bccdc7c"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "4e6d97deb8b5edd354b58fd049b27bfa5bfc2e0baa8611cd15d8b662e1b4c4b0",
