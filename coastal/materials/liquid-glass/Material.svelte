@@ -55,7 +55,7 @@
   const shown = easedOptions(() => effective, () => element, link);
   const group = useMaterialGroup();
   // In a group the finish is the group's, and only the tint is its own.
-  const plain = $derived(group ? group.plain && { ...group.plain, here: options?.plain?.here ?? 1 } : options?.plain), flat = $derived(!!plain);
+  const plain = $derived(group ? group.plain && { ...group.plain, here: options?.plain?.here ?? 1 } : options?.plain), flat = $derived(group ? group.flat : !!plain);
   const running = useRunning();
   const travels = $derived(moves ?? !!group);
   // What stands in it is glass of its own, like a button in a pill. It lies on the group and does not flow into it.
@@ -73,7 +73,7 @@
     'data-lg-flex': interactive ? '' : undefined,
     'data-lg-moves': travels ? '' : undefined,
     'data-coast-liquid-material': '',
-    ...(plain && { 'data-plain': behind(plain), ...(group && { 'data-lg-member': '' }) }),
+    ...(plain && { 'data-plain': behind(plain) }), ...(group && { 'data-lg-member': '' }),
     onpointerdown: interactive ? (event) => {
       attributes.onpointerdown?.(event);
       actionPress?.down(event);
@@ -92,6 +92,7 @@
     const owner = scene?.();
     if ((!owner && !group) || !element) return;
     if (flat) {
+      group?.touch();
       // The page draws it. The renderer has to know of it only for the glass that stands over it.
       if (!owner || !running()) return;
       const node = element, handle = owner.addSurface(node, untrack(() => seenAs(plain!, node)));

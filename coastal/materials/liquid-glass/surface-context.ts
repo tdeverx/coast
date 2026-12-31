@@ -1,6 +1,6 @@
 import { getContext, setContext } from 'svelte';
 import type { Plain } from '../materials';
-import type { Appearance, GlassSurfaceHandle, Radii, Rect, Shape, SurfaceOptions } from './vendor';
+import type { Appearance, GlassScene, GlassSurfaceHandle, Radii, Rect, Shape, SurfaceOptions } from './vendor';
 
 const surfaceKey = Symbol('coast-glass-surface');
 const groupKey = Symbol('coast-glass-group');
@@ -8,6 +8,12 @@ const fallbackKey = Symbol('coast-glass-fallback');
 export type MaterialGroup = {
   /** The finish all of it shares, when that is no glass. */
   readonly plain?: Plain;
+  /** Whether the page draws it. While the glass is only on its way it has `plain` too, and both are there. */
+  readonly flat: boolean;
+  /** One of them came, or has another size. */
+  touch(): void;
+  /** Something in it flows, whatever stands close. Gives back a way to say that it is done. */
+  flowing(): () => void;
   addSurface(node: HTMLElement, options?: SurfaceOptions): GlassSurfaceHandle;
 };
 
@@ -31,6 +37,8 @@ export const morphPose = new WeakMap<HTMLElement, { x: number; y: number; scale:
 export const morphScale = new WeakMap<HTMLElement, number>();
 /** How much longer the thread of glass is that hangs between two that are `joined`, from 0, apart, to 1, one. The same for all that splits and joins. */
 export const thread = (joined: number) => 1 + Math.min(1, Math.max(0, joined)) * 0.64;
+/** Where the glass has drawn a group once, so that the first one that flows doesn't have to wait for the renderer to get ready. */
+export const readied = new WeakSet<GlassScene>();
 /** How far a piece that comes apart from others all at once is still one with them. */
 export const joinedTo = new WeakMap<HTMLElement, number>();
 

@@ -36,6 +36,21 @@ export function picturesOf(item: Pictured, wide: boolean, as: 'card' | 'large' |
   const mine = wide ? [item.artwork?.backdrop, item.artwork?.thumb] : [item.artwork?.primary];
   return picturedAs([...new Set([own, ...mine, ...same, other, ...rest].filter((src): src is string => !!src).map((src) => (as === 'whole' ? src : as === 'large' ? wideOf(src) : cardOf(src))))], item);
 }
+const screen = new Set(['movie', 'show', 'season', 'episode', 'collection']);
+/**
+ * Every picture to try for a card that lies down, best first: the thumbnail of a title, which has its name on it. Only an
+ * episode shows a picture of its own, and the thumbnail of its show where it has none. What the server filled in from the
+ * show doesn't count as its own. Behind words, across a page and in the guide, which cuts a card to its time, it is
+ * `picturesOf`: there a name on the picture would stand double or in half.
+ */
+export function thumbsOf(item: Pictured): string[] {
+  const rest = picturesOf(item, true);
+  if (!screen.has(item.kind ?? '')) return rest;
+  const { episode, season, show } = item.artworkSources ?? {};
+  const first = item.kind === 'episode' ? [episode?.backdrop, episode?.thumb, episode?.primary, show?.thumb, item.artwork?.thumb]
+    : item.kind === 'season' ? [season?.thumb, show?.thumb, item.artwork?.thumb] : [item.artwork?.thumb];
+  return [...new Set([...picturedAs(first.filter((src): src is string => !!src).map(cardOf), item), ...rest])];
+}
 /** The upright ones for an episode among titles: its show's poster, or its season's where the show has none. For anything else its own. */
 export const showPictures = (item: Pictured): string[] => picturesOf({ ...item, poster: item.artworkSources?.show?.primary ?? item.artworkSources?.season?.primary ?? item.poster }, false);
 /** It has a wide picture of its own, so there is something to show when its card gets wide. */

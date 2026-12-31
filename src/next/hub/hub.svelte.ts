@@ -136,14 +136,15 @@ export class Hub {
   /** Backstage waits under a page about requests or reports that was opened from it, and how far into it that was. */
   #served = $state(false);
   #trail: string[] = [];
-  readonly under = $derived((this.place === 'requests' || this.place === 'reports') && this.#served ? 'backstage' : this.place);
 
   /** Brings the settings at the foot of the hub's own rows into sight. There while those rows are what it has: then the settings need no page. */
   inline = $state.raw<() => void>();
   /** Whether the settings are right there, and not behind what is beside the page. */
   readonly #near = $derived(!!this.inline && !this.#beside);
   /** Back from this deep in the settings leads out of them. */
-  #least = 0;
+  #least = $state(0);
+  /** What waits under a page that is deeper. A page of the settings that leads straight back to the hub's own rows has those under it, and not the settings. */
+  readonly under = $derived((this.place === 'requests' || this.place === 'reports') && this.#served ? 'backstage' : this.place === 'settings' && this.at.length && (this.#near || this.#least) ? undefined : this.place);
   #settle() { this.home(); this.open = true; this.who = false; this.inline?.(); }
 
   /** Whatever is on the page puts its options here, and the hub opens with them. Another `id` takes their place, and without any the hub is again as it was before. Activity and Settings still come over it. */

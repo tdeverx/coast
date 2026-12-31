@@ -1,0 +1,41 @@
+{
+  "epoch": "v0-14-4-pieces-2026-12-31",
+  "baseline": "0a602ce87c2f1c09d594c590fff5e8f3597ea673",
+  "blanketAcceptance": false,
+  "review": [
+    "With flow together on, glass draws a group in Plain only while its pieces touch. Checked in Chromium without a graphics card, not on a Mac.",
+    "A control that joins its glass group is counted without its own effect hearing of the count, which looped before.",
+    "Settings opened from the hub slide over the hub's own rows: a page under something deeper is made once what was there is out of sight.",
+    "Cards that lie down show thumb art; TMDB's titled backdrop is kept as the thumbnail."
+  ],
+  "files": {
+    "package.json": {
+      "previous": "ae53d6c35c0ee5ed8d401aca1d4a0ccc717843e3d4516988834810269e5cd84f",
+      "current": "0a18fd54120ed1aaa50a9624ea5cb684057730820215563ee815a623a3094d3d"
+    },
+    "src/lib/providers/tmdb/adapter.server.ts": {
+      "previous": "c6d9f94dbf61da60615e43d9dd3bbb2585264586bb30b4595f33e9383dae2640",
+      "current": "1aacef859c6c0c479e8317487bae9a4b72c8daacb0cf8f0cc7af5c7100d1e38e"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "62bea1aa798e04421164f0c722324a613ebbd630fb5d2d288ecc9fb6d6555c32",
+      "current": "c2906ff22cc10b12e1d2e16639602de36f10d41cfe27b6d696fc0b3560f6d951"
+    },
+    "src/next/card/Title.svelte": {
+      "previous": "2b3a75e3597d5fd8b25ea80b56a2dbe3071417214c81c285e69ffbc531beea79",
+      "current": "1780d4a985686a5a57f4b79425c5adb3a3d6c516653009ab4421ebdd11baabd9"
+    },
+    "src/next/titles.ts": {
+      "previous": "ca2fdb2cc2e18147fa58516498d16c1d885b0d434d5414d1717b603173c6fd8a",
+      "current": "c4fbe87ad18d9c478a19c1ff2a68c6871e4894fefad1eb4a149e23d813c1193b"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "4e24a2ac8ec91611b8791682a160a1aeab50e68a62c63e99b284c99aba6674b5",
+      "current": "5fe7dd7bae50adb5de70fe03b24d92514f9a1dd31acf3d5e48f7cdbfef583b91"
+    },
+    "tests/provider-contracts.test.ts": {
+      "previous": "7f58dd9a0bb8dd55796f55ee148d784b9dc0b875009e873ebd8a6c5b75b5c83e",
+      "current": "420d7b0787ba93f2acc1715656c60af1cb0b9fd77edf7bf1bc6b194571825735"
+    }
+  }
+}

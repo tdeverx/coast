@@ -748,11 +748,17 @@ test('TMDB supplies language-preferred logos and episode still artwork', async (
           { file_path: '/english.png', iso_639_1: 'en' },
           { file_path: '/french.png', iso_639_1: 'fr' },
         ],
+        backdrops: [
+          { file_path: '/plain.jpg', iso_639_1: null },
+          { file_path: '/titled-en.jpg', iso_639_1: 'en' },
+          { file_path: '/titled-fr.jpg', iso_639_1: 'fr' },
+        ],
       },
     };
   }, 'fr-FR');
   const details = await adapter.details('show', '10');
   expect(details.artwork?.logo).toBe('https://image.tmdb.org/t/p/original/french.png');
+  expect(details.artwork?.thumb).toBe('https://image.tmdb.org/t/p/original/titled-fr.jpg');
   expect(details.artworkUpdatedAt).toBeDefined();
   const episode = (await adapter.season('10', 1)).children?.[0];
   expect(episode?.artwork?.thumb).toBe('https://image.tmdb.org/t/p/w780/still.jpg');
