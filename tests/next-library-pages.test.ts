@@ -4,7 +4,7 @@ import { inOrder, letterOf, type LaterTitle, type ShelfTitle } from '#lib/screen
 import type { Coming } from '#lib/recommendations/your-rows.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { byDay, dayName, dayOf, firstOf, guideOf, weekName } from '../src/next/library/dates';
-import { laterOf } from '../src/next/library/later';
+import { laterOf, type Far } from '../src/next/library/later';
 import { outlookOf } from '../src/next/upcoming/outlook';
 import { changed, isOf, wordsOf } from '../src/next/narrow';
 import { answer, libraryPath, linkedBy, lotsOf, marksOf, plain, settingsOf } from '../src/next/library/sentence';
@@ -89,11 +89,17 @@ test('a card of the history says what of it that was, and when', () => {
   expect([lineOf({ work: 0, at, season: 2, from: 3, to: 3 }, 'show', now), lineOf({ work: 0, at, many: 3, season: 2, from: 3, to: 5 }, 'show', now), lineOf({ work: 0, at, many: 2, season: 2, from: 3, to: 9 }, 'show', now), lineOf({ work: 0, at: '2024-02-01T12:00:00Z', many: 12, again: true }, 'album', now)]).toEqual(['5 January · S2 E3', '5 January · S2 E3 to 5', '5 January · 2 episodes', '1 February 2024 · 12 songs · again']);
   expect([lineOf({ work: 0, at, minutes: 90, done: true }, 'game', now), lineOf({ work: 0, at }, 'movie', now), lineOf({ work: 0 }, 'book', now)]).toEqual(['5 January · Finished, 1 hr 30 min', '5 January', undefined]);
 });
-test('what was kept and can not be watched yet is on its way, not out, or nobody asked for it', () => {
+test('what was kept and can not be watched yet is still to come, what comes in now first, or nobody asked for it', () => {
   const kept = (id: string, more: Partial<LaterTitle> = {}): LaterTitle => ({ id, name: id, kind: 'movie', here: false, soon: false, ...more });
-  const parts = laterOf([kept('here', { here: true }), kept('soon', { soon: true, on: '2026-02-03' }), kept('same', { soon: true, on: '2026-02-03' }), kept('someday', { soon: true }), kept('asked', { asked: 'processing' }), kept('away'), kept('show', { kind: 'show' })], now);
-  expect(parts.soon).toEqual([{ id: 'soon', mark: { place: 3, label: 'February' } }, { id: 'same', mark: undefined }, { id: 'someday', line: 'No date yet' }]);
-  expect([parts.coming, parts.away]).toEqual([[{ id: 'asked', line: 'Downloading' }], [{ id: 'away', series: false }, { id: 'show', series: true }]]);
+  const all = [kept('here', { here: true, asked: 'processing' }), kept('someday', { soon: true }), kept('soon', { soon: true, on: '2026-02-03' }), kept('same', { soon: true, on: '2026-02-03' }), kept('asked', { asked: 'processing' }), kept('slow', { asked: 'processing' }), kept('early', { soon: true, on: '2026-02-01', asked: 'approved' }), kept('away'), kept('show', { kind: 'show' })];
+  const parts = laterOf(all, now), today = { place: now.getDate(), label: 'Today' }, dated = [{ id: 'soon', mark: { place: 3, label: 'February' } }, { id: 'same', mark: undefined }];
+  expect(parts.coming).toEqual([{ id: 'early', mark: { place: 1, label: 'February' } }, ...dated, { id: 'asked', line: 'Coast is looking for it' }, { id: 'slow', line: 'Coast is looking for it' }, { id: 'someday', line: 'No date yet' }]);
+  expect(parts.away).toEqual([{ id: 'away', series: false }, { id: 'show', series: true }]);
+  // The sidebar knows how far each is, and hears of an answer sooner.
+  const far: Record<string, Far> = { here: { state: 'processing', moves: { done: 0.9 } }, slow: { state: 'processing', moves: { done: 0.18 } }, early: { state: 'approved', moves: { done: 0.62, ends: new Date(now.getTime() + 20 * 60_000).toISOString() } }, asked: { state: 'available' }, away: { state: 'pending' } };
+  const known = laterOf(all, now, ({ id }) => far[id]);
+  expect(known.coming).toEqual([{ id: 'early', mark: today, line: '62%, 20 minutes' }, { id: 'slow', mark: undefined, line: '18%' }, ...dated, { id: 'asked', line: 'Almost here' }, { id: 'away', line: 'Waits for a yes' }, { id: 'someday', line: 'No date yet' }]);
+  expect(known.away).toEqual([{ id: 'show', series: true }]);
 });
 test('how far someone is sorts and filters the library, once that is known', () => {
   const all = [title('a', { seen: 1 }), title('b', { seen: 1 }), title('c', { seen: 0 }), title('d', { seen: 1, rest: 'paused' })].map((one) => ({ ...one, ...({ a: { last: '2026-01-05T12:00:00Z', left: 100, next: 'a2' }, b: { last: '2026-01-07T12:00:00Z', left: 12, next: 'b7' }, d: { next: 'd1' } } as Record<string, object>)[one.id] }));
