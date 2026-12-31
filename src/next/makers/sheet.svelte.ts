@@ -50,7 +50,7 @@ export const maker = (kind: MakerKind, name: string): Fill => (hands) => {
   return {
     name, get waits() { return it ? undefined : { stage: asked.stage === 'ready' ? 'loading' as const : asked.stage, what: network ? 'network' : 'studio', again: () => void asked.load() }; },
     get top() {
-      return it && [{ id: `${kind} ${name}`, name, wall: walled(it.wall.flatMap((cover) => picturesOf(cover, false).slice(0, 1))), facts: [network ? 'Network' : 'Studio', it.from, it.total && `${it.total} ${network ? 'shows' : 'movies'}`].filter((fact): fact is string => !!fact), story: it.story, note: now ? `Now on: ${now.name}` : it.here ? `${it.here} in your library` : undefined }];
+      return it && [{ id: `${kind} ${name}`, name, logo: it.logo, wall: walled(it.wall.flatMap((cover) => picturesOf(cover, false).slice(0, 1))), facts: [network ? 'Network' : 'Studio', it.from, it.total && `${it.total} ${network ? 'shows' : 'movies'}`].filter((fact): fact is string => !!fact), story: it.story, note: now ? `Now on: ${now.name}` : it.here ? `${it.here} in your library` : undefined }];
     },
     acts: () => ({ main: main && [main], person: it && what, links: it?.links }), get rows() { return rows; },
   };

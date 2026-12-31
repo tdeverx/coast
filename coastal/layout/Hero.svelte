@@ -239,7 +239,7 @@
         {#if one.loading}<Waiting as="words" label={one.name} />{:else}
         {#if one.face}<div class="face"><Avatar size="fill" {...one.face} /></div>{/if}
         {#if typeof one.path === 'string'}{#if one.path}<Text as="p" quiet>{one.path}</Text>{/if}{:else if one.path?.length}<p class="path">{#each one.path as part, i (factSays(part))}<span>{#if typeof part === 'string'}<Text quiet>{part}</Text>{:else}<Link {...part} bare />{/if}{#if i < one.path.length - 1}<Text quiet>,</Text>{/if}</span>{' '}{/each}</p>{/if}
-        <Title name={one.name} logo={one.logo} as={top ? 'h1' : 'h2'} />
+        <Title name={one.name} logo={one.logo} reads={!!one.wall} as={top ? 'h1' : 'h2'} />
         {#if one.facts?.length}<div class="facts" {@attach fits(one.facts)}>{#each one.facts as fact (factSays(fact))}{#if typeof fact === 'string'}<Text quiet>{fact}</Text>{:else}<Link {...fact} bare />{/if}{/each}</div>{/if}
         {#if one.story && (!narrow || one.sky)}<div class="story"><Text as="p" role="read" lines={2}>{one.story}</Text></div>{/if}
         {/if}
