@@ -198,6 +198,13 @@ test('a player that also wants the piece before the first one gets it from one t
   expect(await both(200)).toEqual([true, true]); expect(await both(201)).toEqual([true, true]);
   expect(server.sessions()).toHaveLength(3);
   expect(server.stopped).toEqual(server.sessions().slice(0, 2));
+  // In the middle of a piece it is somebody who is behind, and the others keep theirs.
+  at(start + 30_000);
+  const middle = place(901.5);
+  for (const user of everyone) seenInParty(user, middle);
+  expect(await both(300)).toEqual([true, true]);
+  expect(await server.shares('ann', 299)).toBe(false);
+  expect(server.sessions()).toHaveLength(4);
 });
 
 test('a jump ends the transcode someone had of their own before the shared piece is there', async () => {

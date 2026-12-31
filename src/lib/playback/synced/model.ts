@@ -18,7 +18,9 @@ export type RoomState = {
   settings:PartySettings;
   participants:{userId:string;username:string;avatar:string|null;joined:boolean;buffering:boolean;online:boolean;ready:boolean;unavailable:boolean;
     /** Coming to the party's place. Nobody waits for them until they are there. */
-    coming?:boolean}[];
+    coming?:boolean;
+    /** The party stands still until this person is there again. */
+    awaited?:boolean}[];
   /** This person's line stops the party again and again: ask for a lower bitrate. */
   lower?:boolean;
 };

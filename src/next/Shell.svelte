@@ -245,8 +245,8 @@
   $effect(() => { growing.covered = full || hub.open || search.open; });
   $effect(() => { void user?.id; return forgetAll; });
   // Over a film the pill is away, so what there is to say stands over the film: the next episode first, then the rest. On a page only what is for right now does, like a seat someone saved you or a plan that starts, and what you just did in the open sidebar.
-  const loud = $derived([...hub.going.ready, ...(playback.whole ? [...playback.offer, ...(history?.notes ?? [])] : (history?.notes.filter(history.loud) ?? []))]);
-  const leave = (note: NoteContent, sent?: boolean) => { if (hub.going.ready.some(({ id }) => id === note.id)) hub.going.later(); else if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note, sent); };
+  const loud = $derived([...hub.going.ready, ...(playback.whole ? [...hub.going.late, ...playback.offer, ...(history?.notes ?? [])] : (history?.notes.filter(history.loud) ?? []))]);
+  const leave = (note: NoteContent, sent?: boolean) => { if (hub.going.ready.some(({ id }) => id === note.id)) hub.going.later(); else if (hub.going.late.some(({ id }) => id === note.id)) hub.going.hushed(); else if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note, sent); };
   let said: NoteContent | undefined = $state.raw(), stands = $state(0);
   // On a page the pill with the chat makes way for that, where the two would meet.
   /** On a phone on its side the top of a page fills the screen, down to its Play. The bar would lie over that, so it comes once someone goes on down. */
@@ -255,6 +255,11 @@
   const free = $derived(!full && !alone && !picks.on && !(making.on && !listing) && !(screen.narrow && hub.open)), goes = $derived(free && !opening ? along.is : undefined);
   // What is said stands over the bar of a page, as over the controls of a film.
   const lifted = $derived(!playback.whole && !listening.whole && !goes && said && (screen.phone || side() === 'middle') ? stands : 0);
+  // By whether there is one alone: who it is changes while it lasts.
+  const waiting = $derived(hub.going.holds);
+  $effect(() => { if (waiting) return untrack(hub.going.watchWaits); });
+  /** The small player stands still for someone, and says so where its own line is. */
+  const resting = $derived(hub.going.waits && playback.small && { ...playback.small, line: hub.going.waits.title });
   /** The chat of the party you are in. */
   const talk = new Talk(partyHere(() => user?.id, () => levelOf(user, user?.areas ?? openAreas, 'people') === 'change'));
   $effect(() => { plays.with = playback; plays.ears = listening; return () => { plays.with = plays.ears = undefined; }; });
@@ -364,7 +369,7 @@
   <!-- In a party a book can be put away and stay open. -->
   {@const away = reading.there ? undefined : reading.playing}
   {@const small = playback.small ? playback : listening.playing ? listening : undefined}
-  <Player playing={playback.small ?? listening.playing ?? away} reel={playback.engine.video} shown={!alone} aside={hub.open} lasting={playback.rolls} above={goes?.hands.high} bind:width={wide} bind:over host={small === listening ? undefined : away ? reading.host : playback.host} onplay={(small ?? playback).flip} onskip={(small ?? playback).skip} onstop={small?.stop ?? (away ? reading.stop : playback.stop)} onseek={small?.seek ?? (away ? reading.toPage : playback.seek)} onfull={small?.full ?? (away ? reading.again : playback.full)}>
+  <Player playing={resting ?? playback.small ?? listening.playing ?? away} reel={playback.engine.video} shown={!alone} aside={hub.open} lasting={playback.rolls} above={goes?.hands.high} bind:width={wide} bind:over host={small === listening ? undefined : away ? reading.host : playback.host} onplay={(small ?? playback).flip} onskip={(small ?? playback).skip} onstop={small?.stop ?? (away ? reading.stop : playback.stop)} onseek={small?.seek ?? (away ? reading.toPage : playback.seek)} onfull={small?.full ?? (away ? reading.again : playback.full)}>
     <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && (!full || picking.open || !!playback.upNext || playback.controls || listening.controls || reading.open || hub.open)} upright={rail} instead={picking.open ? { icon: 'close', label: 'Close', onclick: picking.leave } : undefined} />
   </Player>
 {/snippet}

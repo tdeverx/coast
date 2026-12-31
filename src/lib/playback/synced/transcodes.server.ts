@@ -73,6 +73,8 @@ const restMs = 120_000;
 const leavingMs = 30_000;
 /** More than this between two places of the timeline is a jump, and not the party going on after a wait. */
 const jumpSeconds = 3;
+/** A jump this close to where a piece begins, in seconds, can need the one before it. */
+const landsWithin = 0.5;
 /** For this long after a jump some may not have landed yet, and need the piece after the first one as well. */
 const landingMs = 10_000;
 /** Jellyfin starts a transcode again for a piece this far from its last one, so the old one is of no use to anybody. */
@@ -229,7 +231,7 @@ function mayStart(group: Group, room: Room, piece: Piece) {
   if (group.viewers.size < 2) return false;
   const run = group.run, place = position(room);
   // A player that lands right where a piece begins often wants the one before it as well.
-  if (run && piece.number === run.low - 1 && piece.start + piece.length * 2 >= place) return true;
+  if (run && piece.number === run.low - 1 && run.done <= run.low + 1 && Math.abs(room.place.positionSeconds - run.lowStart) < landsWithin) return true;
   if (near(piece, place)) return !run || outrun(run, piece, place) && (run.jump !== room.jumps || Date.now() - run.startedAt > 5_000);
   // Converting it for each of them would take far longer than once for all. Nobody may be at the party's new place yet.
   return run?.jump !== room.jumps && room.left.some(left => Date.now() - left.at < leavingMs && near(piece, left.place));

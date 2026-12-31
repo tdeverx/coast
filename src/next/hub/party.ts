@@ -10,10 +10,28 @@ export function feltBy(messages: readonly Pick<PartyMessage, 'kind' | 'target' |
 }
 
 type Checked = Pick<RoomState, 'mediaType' | 'settings' | 'participants'>;
+type Held = Checked & Pick<RoomState, 'paused' | 'bufferingPaused'>;
 /** Still has to say they are ready, in a party that asks. Nobody is asked about a book. */
 export const unready = ({ mediaType, settings, participants }: Checked, userId: string) => mediaType !== 'reading' && settings.readyCheck && participants.some((one) => one.userId === userId && one.joined && !one.ready);
 /** The word under someone's face. What everyone waits for goes before who the host is. */
-export const lineOf = (userId: string, hostId: string, room?: Checked) => (room && unready(room, userId) ? 'Not ready' : userId === hostId ? 'Host' : undefined);
+export function lineOf(userId: string, hostId: string, room?: Held) {
+  const late = room && awaited(room).find((one) => one.userId === userId);
+  return late ? missesOf(late, room) : room && unready(room, userId) ? 'Not ready' : userId === hostId ? 'Host' : undefined;
+}
+/** Who everyone waits for right now. On pause it is nobody: that is what somebody wanted. */
+const awaited = ({ paused, bufferingPaused, participants }: Held) => (bufferingPaused && !paused ? participants.filter((one) => one.joined && one.awaited) : []);
+/** What is missing until it goes on. Whoever has everything but isn't at the same place yet is on their way there. */
+const missesOf = (person: RoomState['participants'][number], room: Checked) => { const doing = doingOf(person, room); return doing === 'Ready' ? 'Catching up' : doing; };
+/** The first of them, and how many more. */
+export const and = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names[0]} and ${names.length - 1} others`);
+/** Says who everyone waits for, over the film as well. You are asked for your own yes by `readyNote`. */
+export function waitNote(room: Held, me: string): NoteContent | undefined {
+  const late = awaited(room).filter((one) => one.userId !== me || !unready(room, me)), others = late.filter(({ userId }) => userId !== me), who = others.length ? others : late;
+  // Alone in it nobody waits for anybody.
+  if (!who.length || room.participants.filter(({ joined }) => joined).length < 2) return;
+  const misses = new Set(who.map((one) => missesOf(one, room)));
+  return { id: 'party-waits', title: others.length ? `Waiting for ${and(others.map(({ username }) => username))}` : 'Everyone waits for you', line: misses.size === 1 ? [...misses][0] : undefined, faces: who.map(({ username, avatar }) => ({ name: username, art: avatar ?? undefined })) };
+}
 /** How someone is doing, in a word or two. */
 export function doingOf(person: RoomState['participants'][number], room: Checked): string {
   const reads = room.mediaType === 'reading';
