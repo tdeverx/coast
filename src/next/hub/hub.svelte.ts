@@ -210,9 +210,9 @@ export class Hub {
   out = () => { if (this.place === 'settings' && this.at.length && (this.at.length === this.#least || (this.at.length === 1 && this.#near))) this.home(); else if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' || this.place === 'reports' || this.place === 'planning' || this.place === 'taste' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.under === 'backstage' && this.place !== 'backstage') { this.home(); this.place = 'backstage'; this.at = this.#trail; } else if (this.place) this.home(); else if (this.#beside?.further) this.#beside.further.back(); else if (this.return) this.return(); else this.close(); };
   /** Reads what is going on for as long as the hub or its strip can be seen. `strip` says whether that is there. Gives back how to stop. */
   #looked = 0;
-  /** The side opens: what it shows is read again, unless it just was. Closed, nothing reads it, so it can be half a minute and more behind. */
-  fresh() {
-    if (Date.now() - this.#looked < 5000) return;
+  /** The side opens: what it shows is read again, unless it just was. Closed, nothing reads it but another page, so it can be half a minute and more behind. */
+  fresh(within = 5000) {
+    if (Date.now() - this.#looked < within) return;
     this.#looked = Date.now();
     void this.going.read(); void this.planning.read(); void this.reports.read(); void this.reports.readWaits();
     if (this.may().friends) void this.friends.read();

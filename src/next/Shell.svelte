@@ -207,7 +207,11 @@
   const listing = $derived(hub.open && hub.place === 'list');
   $effect(() => { if (listing) untrack(() => { picks.stop(); making.beside(true); }); else untrack(() => making.beside(false)); });
   const rail = $derived(hub.rail && !screen.phone && hub.may().friends);
-  $effect(() => { if (user) return hub.watch(() => rail || page.url.pathname.startsWith('/profile/') || page.url.searchParams.get('view') === 'friends'); });
+  // By what they may see and not by the answer that says so, which is another one on every page: all of it was read again each time.
+  const may = $derived(teller && JSON.stringify(hub.may()));
+  $effect(() => { if (may) return untrack(() => hub.watch(() => rail || page.url.pathname.startsWith('/profile/') || page.url.searchParams.get('view') === 'friends')); });
+  // On another page it is read again when that was a while ago, once the page itself has asked for what it shows.
+  $effect(() => { void page.url.pathname; if (!may) return; const soon = setTimeout(() => hub.fresh(30_000), 2000); return () => clearTimeout(soon); });
   const you = $derived({ id: user?.id ?? 'you', name, face: user?.settings.profile?.avatar ?? '' });
 
   // Everyone in the home, and the whole screen that asks who is watching. Whoever just came in starts on it, and it lets them go once the page is there.
