@@ -5,7 +5,7 @@
   "review": [
     "Long episode lists: an episode is never opened to look for more inside, lists read 500 at a time, and a slice far away in a row is one empty element. Nothing about what is shown changes.",
     "A downloaded subtitle is waited for up to five minutes, and in a party another sound track or quality loads for one person while the others play on. Tried in Chrome with a real Jellyfin and a party of two; not in Safari, on a phone or with a real OpenSubtitles download.",
-    "Five things glass does can be turned on or off for any theme. Both themes come as they were. Checked in Chromium without a graphics card, not on a Mac, in Safari or in Zen."
+    "Five things glass does can be turned on or off for any theme. Plain now comes with the bend on cards and flowing together, Glass as it was. Checked in Chromium without a graphics card, not on a Mac, in Safari or in Zen."
   ],
   "files": {
     "docs/synced-experiences.md": {
