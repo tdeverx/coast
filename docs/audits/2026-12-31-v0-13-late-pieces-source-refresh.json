@@ -7,7 +7,8 @@
     "One new row of numbers on the pages of movies, shows, albums, books, comics and games, read through a new route that only names friends for what they share and stays closed for managed profiles. A collection across the page takes the picture of a title that is there. Who may see what stays as it was.",
     "The page before stays, at most 600 ms, while the next one has nothing to show.",
     "Record what match explanations and About now say",
-    "Record the row titles with only their genre cut out"
+    "Record the row titles with only their genre cut out",
+    "Record the logos of networks and studios"
   ],
   "files": {
     "docs/social.md": {
@@ -96,7 +97,7 @@
     },
     "src/next/makers/sheet.svelte.ts": {
       "previous": "c52d1aa49c3a4d501777b799b27efffca382babef76515f6296c4b2cbdd0fc7c",
-      "current": "15327a8cb52817315e5300f6c864e4ee434f5802db333d322c18d9cdf83aa707"
+      "current": "a142d3b4f7ed764141010be768cf57fe6cff9589ac53c7a56856b76a73f68103"
     },
     "src/next/music/sheet.svelte.ts": {
       "previous": "7e59f8e9f9441e11b6d29caacc9a0adf1e21c12c4e0e036ff7a3eeedf94285e0",
