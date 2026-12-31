@@ -417,7 +417,7 @@ export const episodes = pgTable(
 /** TMDB sometimes keeps a season as a show of its own. A link says which season of which show it also is.
  * The episodes are stored once, with `part`. `showEpisodes` and `showSeasons` are where a show's own and linked ones meet. */
 export type ShowLinkState = 'linked' | 'suggested' | 'removed';
-export type ShowLinkShown = 'both' | 'together' | 'own';
+export type ShowLinkShown = 'both' | 'all' | 'together' | 'own';
 export const showLinks = pgTable('show_links', {
   id: uuid('id').primaryKey().defaultRandom(),
   rootId: uuid('root_id').notNull().references(() => shows.mediaId, { onDelete: 'cascade' }),
@@ -435,7 +435,7 @@ export const showLinks = pgTable('show_links', {
   uniqueIndex('show_links_root_unique').on(t.rootId, t.seasonNumber).where(sql`${t.state}='linked'`),
   uniqueIndex('show_links_part_unique').on(t.partId, t.partSeason).where(sql`${t.state}='linked'`),
   check('show_links_state', sql`${t.state} in ('linked','suggested','removed')`),
-  check('show_links_shown', sql`${t.shown} in ('both','together','own')`),
+  check('show_links_shown', sql`${t.shown} in ('both','all','together','own')`),
   check('show_links_made_by', sql`${t.madeBy} in ('coast','admin')`),
   check('show_links_not_self', sql`${t.rootId} <> ${t.partId}`),
   check('show_links_seasons', sql`${t.seasonNumber} > 0 and ${t.partSeason} > 0`),

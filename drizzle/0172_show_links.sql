@@ -13,7 +13,7 @@ CREATE TABLE "show_links" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "show_links_state" CHECK ("show_links"."state" in ('linked','suggested','removed')),
-	CONSTRAINT "show_links_shown" CHECK ("show_links"."shown" in ('both','together','own')),
+	CONSTRAINT "show_links_shown" CHECK ("show_links"."shown" in ('both','all','together','own')),
 	CONSTRAINT "show_links_made_by" CHECK ("show_links"."made_by" in ('coast','admin')),
 	CONSTRAINT "show_links_not_self" CHECK ("show_links"."root_id" <> "show_links"."part_id"),
 	CONSTRAINT "show_links_seasons" CHECK ("show_links"."season_number" > 0 and "show_links"."part_season" > 0)

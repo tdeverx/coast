@@ -15,7 +15,7 @@ import { trackWithExports } from '../src/lib/sync/changes.server';
 import { importTmdb, ingestMetadata } from '../src/lib/catalogue/service.server';
 import { linkLibrarySeries, linkSameSeries } from '../src/lib/catalogue/show-links.server';
 import { changeSplit, makeSplit, removeSplit, splitSeasons, splitShows } from '../src/lib/server/split-shows.server';
-import { detailsData, mediaViews, mediaViewsForIds } from '../src/lib/server/queries/media';
+import { detailsData, mediaViews, mediaViewsForIds, showEpisodes } from '../src/lib/server/queries/media';
 import { continueHeroId } from '../src/lib/server/queries/progress';
 import { playbackContinuation } from '../src/lib/playback/continuation.server';
 import type { SessionUser } from '../src/lib/server/auth';
@@ -162,6 +162,33 @@ run('each way of showing it does what it says, and none of them moves a file', a
   await w.scan();
   expect(await w.playable(await w.episode(3, 1))).toBe(1);
   expect(await w.issues()).toEqual([]);
+});
+
+run('with every season on both pages the season’s own page has the others too, and its progress stays its own', async () => {
+  const w = await world({ layout: 'inside' });
+  await w.scan();
+  const root = await w.rootId(), part = await w.partId(), [{ id }] = await w.links();
+  await changeSplit(w.actor, id, { shown: 'all' });
+  // Both have a card and a page.
+  expect((await mediaViews(w.user.id, { ids: [root, part], limit: 20 })).map((one) => one.id).sort()).toEqual([root, part].sort());
+  const page = await w.page(part);
+  expect(page.item.id).toBe(part);
+  expect(page.seasons.map((one: any) => [one.seasonNumber, one.title, one.item?.seasonTitle ?? null])).toEqual([[1, 'Night Court', 'Night Court'], [2, 'Night Court, season 2', 'Night Court, season 2'], [3, 'Season 3', null]]);
+  expect(page.next).toMatchObject({ id: await w.episode(3, 1), seasonNumber: 3, showId: part });
+  const all = (await showEpisodes(w.user.id, part)).episodes;
+  expect(all.map((one) => [one.id, one.seasonNumber, one.seasonTitle ?? null])).toEqual(await Promise.all(([[1, 1], [1, 2], [2, 1], [2, 2], [3, 1], [3, 2]] as const).map(async ([story, e]) => [await w.episode(story, e), story, [, 'Night Court', 'Night Court, season 2', null][story]])));
+  // The other page is as it was.
+  expect((await showEpisodes(w.user.id, root)).episodes.map((one) => [one.seasonNumber, one.seasonTitle ?? null])).toEqual([[1, null], [1, null], [2, null], [2, null], [3, 'The Late Prince'], [3, 'The Late Prince']]);
+  await trackWithExports(w.user.id, { mediaId: await w.episode(1, 1), action: 'watch' });
+  expect(await w.state(root)).toMatchObject({ completedEpisodes: 1, totalEpisodes: 6 });
+  expect((await w.state(part))?.completedEpisodes ?? 0).toBe(0);
+  for (const e of [1, 2]) await trackWithExports(w.user.id, { mediaId: await w.episode(3, e), action: 'watch' });
+  expect(await w.state(part)).toMatchObject({ completedEpisodes: 2, totalEpisodes: 2, watched: true });
+  expect(await w.state(root)).toMatchObject({ completedEpisodes: 3, totalEpisodes: 6, watched: false });
+  // Back to both, each with its own.
+  await changeSplit(w.actor, id, { shown: 'both' });
+  expect((await w.page(part)).seasons).toHaveLength(1);
+  expect((await showEpisodes(w.user.id, part)).episodes).toHaveLength(2);
 });
 
 run('a link taken away stays away, the files are without a title again, and by hand it comes back', async () => {

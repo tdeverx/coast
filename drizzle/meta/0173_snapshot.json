@@ -15191,7 +15191,7 @@
         },
         "show_links_shown": {
           "name": "show_links_shown",
-          "value": "\"show_links\".\"shown\" in ('both','together','own')"
+          "value": "\"show_links\".\"shown\" in ('both','all','together','own')"
         },
         "show_links_made_by": {
           "name": "show_links_made_by",

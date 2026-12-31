@@ -13,7 +13,7 @@ const now = new Date('2026-12-25T12:00:00Z');
 describe('the page of a film or a series', () => {
   test('a season stands on the page of its show, and an episode has its own', () => {
     expect(standsOn(detail({ item: view({ id: 'e', kind: 'episode', showId: 's', seasonNumber: 2, episodeNumber: 3 }) }))).toEqual({ id: 'e' });
-    expect(standsOn(detail({ item: view({ id: 'n', kind: 'season', seasonNumber: 4 }), parents: [view({ id: 's', kind: 'show' })] }))).toEqual({ id: 's', season: 4 });
+    expect(standsOn(detail({ item: view({ id: 'n', kind: 'season', seasonNumber: 4 }), parents: [view({ id: 's', kind: 'show' })] }))).toEqual({ id: 's', season: 'n' });
     expect(standsOn(detail({}))).toEqual({ id: 'a' });
   });
   test('season 0 is the specials', () => { expect(seasonName(0)).toBe('Specials'); expect(seasonName(3)).toBe('Season 3'); });
