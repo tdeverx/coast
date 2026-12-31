@@ -4,7 +4,7 @@
 import { playbackObservation, playbackCoverage, resumeObservedSession } from '#lib/analytics/playback-client.js';
 import {page} from '$app/state';
 import { opensShare } from '#lib/sharing/policy.js';
-import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced,realignSynced,reloadSynced,loadingInParty,readyInParty} from '#lib/playback/synced/client.svelte.js';
+import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced,realignSynced,reloadSynced,loadingInParty,readyInParty,localSyncDrift} from '#lib/playback/synced/client.svelte.js';
 import {alignStep,followRate,jumpTarget,landingTime} from '#lib/playback/synced/model.js';
 import { browserDiagnostic } from '#lib/ui/diagnostics.js';
 import { onMount, untrack, tick } from 'svelte';
@@ -18,6 +18,7 @@ import { overridePlaybackTabTitle, playbackMediaMetadata, playbackTabTitle, regi
 import type { PlaybackQuality } from '#lib/playback/quality.js';
 import { bufferedAhead, loadingWatch, streamHasStopped, stuckAfterMs, playbackFailureMessage } from '#lib/playback/failures.js';
 import {classifyCredits,type PlaybackSegment,type PlaybackChapter} from '#lib/playback/credits.js';
+import { hitchLimit, hitchWatch, lookEveryMs, type Hitch } from '#lib/playback/hitches.js';
 import { keepVolume, keptVolume } from '#lib/playback/volume.js';
 import { keepSubtitleTimes, keptSubtitleTimes, shiftCues, withSubtitleTime } from '#lib/playback/subtitle-fit.js';
 import { actualPlayedDelta } from '#lib/playback/listening.js';
@@ -184,6 +185,7 @@ export function createPlaybackEngine(options: {
   }
   function pause(remote=false) { if(preview){player.paused=true;return;} if(partyRoom&&!remote&&!syncedPlayer.changing){void syncedCommand('pause');return;} accountPlayed(); media?.pause(); }
   function waiting() {
+    hitches?.waits();
     // A moment later, because most of these are over at once and nobody has to stop for them.
     if (partyRoom && !sharedMode) setTimeout(() => { if (media && media.readyState < 3 && !media.paused) loadingInParty(); }, 700);
     accountPlayed(); wasPlaying = false; tracePlayback('playback.waiting'); if (!streamFailure) streamInterrupted({ code: 2 }); else checkStreamFailure();
@@ -567,6 +569,31 @@ export function createPlaybackEngine(options: {
     const timer = setInterval(() => { if (media && loading(media, performance.now()) >= stuckAfterMs) void failure(); }, 1000);
     return () => clearInterval(timer);
   });
+  // A party that isn't smooth can only be explained by what happened right then, so each player in one watches itself.
+  let hitches: ReturnType<typeof hitchWatch> | undefined;
+  const mayTell = hitchLimit();
+  function tellHitch(hitch: Hitch | undefined) {
+    const allowed = hitch && mayTell(performance.now());
+    if (!hitch || !allowed) return;
+    tracePlayback('playback.hitch', {
+      durationMs: undefined, hitchCause: hitch.cause, lostMs: hitch.lostMs, frozenMs: hitch.frozenMs, droppedFrames: hitch.dropped, shownFrames: hitch.shown, sinceSpeedMs: hitch.sinceSpeedMs,
+      tabHidden: hitch.hidden, windowFocused: document.hasFocus(), waitedForVideo: hitch.loading,
+      driftSeconds: localSyncDrift() ?? undefined, playbackSpeed: media?.playbackRate, count: allowed.count,
+    });
+  }
+  $effect(() => {
+    const element = media;
+    if (!waitsInParty || !element) return;
+    const watch = hitches = hitchWatch();
+    const timer = setInterval(() => {
+      const quality = element instanceof HTMLVideoElement ? element.getVideoPlaybackQuality?.() : undefined;
+      tellHitch(watch.look({
+        at: performance.now(), position: element.currentTime, paused: element.paused || element.ended, seeking: element.seeking, rate: element.playbackRate,
+        ready: element.readyState >= 3, hidden: document.hidden, shown: quality?.totalVideoFrames ?? 0, dropped: quality?.droppedVideoFrames ?? 0,
+      }));
+    }, lookEveryMs);
+    return () => { clearInterval(timer); if (hitches === watch) hitches = undefined; };
+  });
   async function failure(reason: { status?: number; code?: number } = {}) {
     const session = player.session;
     if (preview || !src || !session || session.id === failedSessionId || player.role !== 'playback') return;
@@ -914,6 +941,11 @@ export function createPlaybackEngine(options: {
         if(!media||media.readyState<1)return;
         const step=alignStep({currentSeconds:media.currentTime,seeking:media.seeking,redirects:!!hls&&!audioMode,landingSeconds,sinceJumpMs:performance.now()-jumpedAt},state);
         clearTimeout(holdTimer);
+        const at=performance.now(),speed=media.playbackRate;
+        // A place somebody chose, and a pause somebody asked for, are no slips.
+        if(state.force||state.paused&&!state.close)tellHitch(hitches?.settle(at));
+        else if(state.paused)tellHitch(hitches?.correct('party',at));
+        else if(step==='seek'||step==='hold')tellHitch(hitches?.correct(step==='seek'?'jump':'hold',at));
         // Time spent waiting for the others is not time this jump took.
         if(state.paused)stopTiming?.();
         // One that is sent somewhere else on its way says nothing about how fast jumps are here.
@@ -924,6 +956,7 @@ export function createPlaybackEngine(options: {
         else if(step==='hold'){media.playbackRate=1;pause(true);holdTimer=setTimeout(realignSynced,(media.currentTime-state.positionSeconds)*1000);}
         else {
           media.playbackRate=followRate(state.positionSeconds-media.currentTime,step==='chase',media.playbackRate);
+          if(media.playbackRate!==speed)hitches?.correct('speed',at);
           if(media.paused)void media.play().catch(cause=>{
             if(cause instanceof DOMException&&cause.name==='NotAllowedError'&&!media.muted){
               // Muted playback is permitted when async source preparation outlasts the Join gesture.

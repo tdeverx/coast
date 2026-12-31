@@ -1,0 +1,34 @@
+{
+  "epoch": "v0-14-1-party-hitches-2026-12-31",
+  "baseline": "aaf024cc82b5e7bfe7d3b5cf803afafcd6dcae5d",
+  "blanketAcceptance": false,
+  "review": [
+    "A player in a party writes down why it slipped: one of a fixed list of reasons and plain numbers, at most six a minute, never a title or a name. What a party does stays the same."
+  ],
+  "files": {
+    "docs/diagnostic-logging.md": {
+      "previous": "896ee905e38486b4ed50bf3cb697436eb79ab47db8f819f7dfd2a77ae9d2ccda",
+      "current": "319b7b1773a8e3c36ac13ac2bbd305369233a38671408e33b2853d98a45b59dd"
+    },
+    "docs/synced-experiences.md": {
+      "previous": "564df9a1e45b32fb96bbf219837576ee39f15669e0aa2d16a57d4d031f90b62a",
+      "current": "29b09adf45a451bb2e19c7b9ae8ab4e077e1ef80426198ea034f53f51ff33d9e"
+    },
+    "package.json": {
+      "previous": "f694bbc41c59fd3ca50bbc9decd6a5da0b08533e81df31f5adf1fab1e951110b",
+      "current": "ebdddc5115f967282d48666546398a5f440e48a2065334bbff6198eb37adaf25"
+    },
+    "src/lib/diagnostics.ts": {
+      "previous": "b67c9a84c21119ff5fef6c67d0127736be64de7c05e4e394d1cccf2ba20d3862",
+      "current": "c38b9285f20c070f635a10de46be39184f552c29a40f100595f3cfae63702197"
+    },
+    "src/lib/playback/engine.svelte.ts": {
+      "previous": "8222898cd1bedcf72a1eb09f576d506b8d09218e8b3d0aba4c40b5dcf6ab9ec9",
+      "current": "aa42626257132243fcad6d2825c2a802200feee51a5e2814f148a6c869127984"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "31214f6fefaf7bae420e604e2d42170241d18bdf854a6c6fc461e5308fd908c1",
+      "current": "d71a3979b3892161b7c20af93560f8fe1336dff9792866f28bb495cee79e3de8"
+    }
+  }
+}

@@ -8,7 +8,7 @@ Events cover HTTP outcomes, provider calls, durable jobs, browser errors and pla
 | --- | --- |
 | Error | Unhandled application and browser errors, terminal playback failures, scheduled backup failures, and jobs that stopped or reached the retry attention threshold. |
 | Warn | Early job retries, provider transport failures and HTTP rejections, stale application assets, rate limits, and recoverable failures such as unavailable crop metadata, invalid browser responses or glass that stopped (why, the kind of page, how long it had been there, and how many graphics contexts and bytes the page held). |
-| Info | Normal outcomes and expected validation or access responses, playback preparation and playing, subtitle searches and downloads, completed jobs, and ready reading archives. Routine streams, assets, progress, heartbeats, health checks and live polling appear here when they take at least one second. |
+| Info | Normal outcomes and expected validation or access responses, playback preparation and playing, slips in a party ([below](#why-a-player-in-a-party-slipped)), subtitle searches and downloads, completed jobs, and ready reading archives. Routine streams, assets, progress, heartbeats, health checks and live polling appear here when they take at least one second. |
 | Debug | The faster routine outcomes listed above, request and job starts, caller cancellations, and playback lifecycle events such as waiting, pause and seek. |
 | Trace | Provider request starts and browser playback samples for position, buffering and elapsed time. |
 
@@ -29,6 +29,24 @@ Logging-setting changes are recorded transactionally in `diagnostic_setting_audi
 Apply the generated database migrations through the normal Coast migration workflow before running the updated app. No production dependencies were added.
 
 Focused validation: `bun test tests/diagnostic-logging.test.ts`, the isolated `tests/platform-db.test.ts` suite, and `bun scripts/browser-diagnostics-check.ts`. The browser harness targets only localhost:5175 and expects a disposable installation; it creates synthetic admin/member accounts and verifies controls, runtime changes, persistence, download redaction and admin authorization. Use the existing fixture harness for actual provider/media playback checks.
+
+## Why a player in a party slipped
+
+Each player in a party looks at itself four times a second (`src/lib/playback/hitches.ts`). When the film falls a quarter of a second behind, the page stands still for 0.4 seconds or five pictures are dropped at once, it writes one `playback.hitch` once that is over, or after ten seconds and then the rest. It is an Info event, at most six a minute for each browser. `count` says how many before it were left out. Nothing about how a party plays changes, and players outside a party and on shared links aren't watched.
+
+`hitchCause` is the likeliest reason, the first of these that fits:
+
+| Cause | What happened |
+| --- | --- |
+| `jump`, `hold`, `party` | Coast's own doing: it sent the player to the party's place, let it stand still because it was ahead, or stopped everyone for someone. A pause or a place somebody chose isn't written down. |
+| `frozen` | The page stood still, for `frozenMs`. The film's sound can go on meanwhile. |
+| `loading` | The player had no video it could go on with. `bufferedSeconds` says how much was loaded right after. A lot of it means the browser was slow with video it already had. |
+| `hidden` | The tab was in the background or completely behind another window. |
+| `dropped` | The device skipped pictures, `droppedFrames` of `shownFrames`. |
+| `speed` | Nothing else fits and its speed was changed up to 1.5 seconds before (`sinceSpeedMs`), to stay with the party. |
+| `unknown` | None of these. |
+
+The other things that were true are written down too: `tabHidden`, `waitedForVideo`, `windowFocused` (as it was over), `lostMs`, how far it is from the party (`driftSeconds`) and its speed (`playbackSpeed`). A browser window that is only partly covered counts as visible. `sessionId` is the player's, and `correlationId` the browser's.
 
 ## Provider transaction lock ordering
 

@@ -1,4 +1,5 @@
 import { serviceTraversalKinds } from './providers/tasks';
+import { hitchCauses } from './playback/hitches';
 
 /** Shared, closed vocabulary: browser input and arbitrary exceptions never become log text. */
 export const diagnosticLevels = ['off', 'error', 'warn', 'info', 'debug', 'trace'] as const;
@@ -30,6 +31,7 @@ export const diagnosticEvents = [
   'playback.pause',
   'playback.seek',
   'playback.timing',
+  'playback.hitch',
   'playback.operation',
   'playback.failed',
   'reading.ready',
@@ -53,6 +55,7 @@ export const browserDiagnosticLevels = {
   'playback.pause': 'debug',
   'playback.seek': 'debug',
   'playback.timing': 'trace',
+  'playback.hitch': 'info',
 } as const satisfies Partial<Record<DiagnosticEvent, DiagnosticLevel>>;
 // OAuth responses may echo sensitive request details. Accept only exact standard names.
 const traktOAuthErrors = ['invalid_request','invalid_client','invalid_grant','unauthorized_client',
@@ -117,6 +120,7 @@ export const eventMessages: Record<DiagnosticEvent, string> = {
   'playback.pause': 'Playback paused.',
   'playback.seek': 'Playback seeking.',
   'playback.timing': 'Playback timing sample.',
+  'playback.hitch': 'Playback slipped in a party.',
   'playback.operation': 'Playback operation completed.',
   'playback.failed': 'Playback failed.',
   'reading.ready': 'Reading archive ready.',
@@ -164,6 +168,7 @@ export function safeFields(input: Record<string, unknown> = {}) {
     'count',
     'expired',
     'graphicsCards', 'graphicsBytes',
+    'lostMs', 'frozenMs', 'droppedFrames', 'shownFrames', 'sinceSpeedMs', 'driftSeconds', 'playbackSpeed',
     'pid', 'uptimeMs', 'rssBytes', 'heapUsedBytes', 'externalBytes', 'cpuUserMs', 'cpuSystemMs',
     'cgroupBytes', 'cgroupLimitBytes', 'cgroupOom', 'cgroupOomKills', 'cgroupAnonBytes', 'cgroupFileBytes',
     'connectionsOpened', 'connectionsClosed', 'connectionFailures', 'operationFailures',
@@ -186,6 +191,8 @@ export function safeFields(input: Record<string, unknown> = {}) {
   if (['AbortError','TimeoutError','NetworkError','NotAllowedError','TypeError','SyntaxError','RangeError','ReferenceError','SecurityError'].includes(String(input.browserError)))
     result.browserError = String(input.browserError);
   if (['taken', 'refused', 'broken'].includes(String(input.glassStop))) result.glassStop = String(input.glassStop);
+  if (typeof input.hitchCause === 'string' && (hitchCauses as readonly string[]).includes(input.hitchCause)) result.hitchCause = input.hitchCause;
+  for (const key of ['tabHidden', 'windowFocused', 'waitedForVideo']) if (typeof input[key] === 'boolean') result[key] = input[key];
   // A built file of Coast with its line and column.
   if (typeof input.codePlace === 'string' && /^[a-z]{1,20}\/[\w.-]{1,80}\.js:\d{1,7}:\d{1,7}$/.test(input.codePlace)) result.codePlace = input.codePlace;
   if (input.mediaType === 'video' || input.mediaType === 'audio') result.mediaType = input.mediaType;

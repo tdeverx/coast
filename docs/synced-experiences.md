@@ -40,6 +40,8 @@ With **Pause together**, which every new party has, nobody misses anything and n
 
 **Continue and catch up** lets each person catch up alone.
 
+When a player slips, its browser tells Coast's own log why: [Diagnostic logging](diagnostic-logging.md#why-a-player-in-a-party-slipped).
+
 ## What people can set
 
 The new interface has it on the party's page, under Advanced, and nothing there changes what a party does by itself.
