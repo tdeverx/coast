@@ -4,8 +4,8 @@ import { many } from '../../when';
 
 type Shown = SplitShow['shown'];
 export const shownAs = (root: string): { value: Shown; label: string; line: string }[] => [
-  { value: 'both', label: 'Both', line: `In ${root} and on its own` },
   { value: 'all', label: 'Both, with every season', line: 'Each page has all of them' },
+  { value: 'both', label: 'Both', line: `In ${root} and on its own` },
   { value: 'together', label: 'Only together', line: `Its own page leads to ${root}` },
   { value: 'own', label: 'Only on its own', line: `${root} goes on without it` },
 ];

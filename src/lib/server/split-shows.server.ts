@@ -73,7 +73,7 @@ export async function splitSeasons(actor: SessionUser | null, url: URL): Promise
 }
 
 const number = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(999)), shown = v.picklist(['both', 'all', 'together', 'own']);
-const making = v.object({ rootId: uuid, season: v.optional(number), partId: uuid, partSeason: v.optional(number, 1), shown: v.optional(shown, 'both') });
+const making = v.object({ rootId: uuid, season: v.optional(number), partId: uuid, partSeason: v.optional(number, 1), shown: v.optional(shown, 'all') });
 const taken = 'That can’t be linked. The season is taken, or one of the two is linked another way.';
 export async function makeSplit(actor: SessionUser | null, input: unknown) {
   requireAdmin(actor, 'services', 'change');

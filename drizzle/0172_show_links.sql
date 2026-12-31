@@ -7,7 +7,7 @@ CREATE TABLE "show_links" (
 	"part_id" uuid NOT NULL,
 	"part_season" integer DEFAULT 1 NOT NULL,
 	"state" text DEFAULT 'linked' NOT NULL,
-	"shown" text DEFAULT 'both' NOT NULL,
+	"shown" text DEFAULT 'all' NOT NULL,
 	"made_by" text DEFAULT 'coast' NOT NULL,
 	"reason" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,

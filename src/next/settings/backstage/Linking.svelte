@@ -11,7 +11,7 @@
   const loose = untrack(() => splits.loose.find((one) => one.showId === show && String(one.season) === number));
   let sides = $state.raw<Record<Side, SplitChoice | undefined>>({ root: loose && { id: loose.showId, title: loose.title, year: loose.year }, part: undefined });
   let words = $state({ root: '', part: '' }), found = $state.raw<Partial<Record<Side, SplitChoice[]>>>({}), looks = $state<Side>(), own = $state.raw<SplitSeason[]>([]);
-  let season = $state(untrack(() => number) ?? ''), which = $state('1'), shown = $state<SplitShow['shown']>('both'), busy = $state(false), wrong = $state.raw<{ at: Side | 'how'; says: string }>();
+  let season = $state(untrack(() => number) ?? ''), which = $state('1'), shown = $state<SplitShow['shown']>('all'), busy = $state(false), wrong = $state.raw<{ at: Side | 'how'; says: string }>();
   let last = 0;
   const look = async (side: Side) => {
     const text = words[side].trim(), turn = ++last;

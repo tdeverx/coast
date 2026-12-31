@@ -15044,7 +15044,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'both'"
+          "default": "'all'"
         },
         "made_by": {
           "name": "made_by",
