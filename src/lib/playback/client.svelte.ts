@@ -80,8 +80,9 @@ export async function playMedia(
     editionName?:string;
     expectedDuration?: number;
     fromStart?: boolean;
-    /** Where the player begins, when that is not where this person left off: a party's place, or a scene someone picked. Stays in the browser. */
-    startSeconds?: number;
+    /** Where the player begins, when that is not where this person left off: a party's place, or a scene someone picked. Stays in the browser.
+        One that moves on is asked for once the stream is there. */
+    startSeconds?: number | (() => number);
     retry?: boolean;
     subtitleIndex?: number;
     subtitleSourceId?: string;
@@ -98,7 +99,8 @@ export async function playMedia(
   const room=syncedPlayer.room;
   const previous = options.reconfigureSessionId ? player.session : null;
   if (options.reconfigureSessionId && (!previous || previous.id !== options.reconfigureSessionId || previous.shareId ||
-      room || player.role !== 'playback' || previous.mediaId !== mediaId)) return;
+      // Without the party knowing, this would be another title for everyone in it. See changeSynced.
+      room && !syncedPlayer.changing || player.role !== 'playback' || previous.mediaId !== mediaId)) return;
   if(room&&!syncedPlayer.changing&&!canControlPlayback()){syncedPlayer.notice='Playback is controlled by the host.';return;}
   const syncSwitch=!!room&&!syncedPlayer.changing;
   if(syncSwitch)syncedPlayer.changing=true;
@@ -154,7 +156,7 @@ export async function playMedia(
     const audioCodecs = ['aac', 'mp3', 'opus', 'vorbis', 'flac'];
     if (video.canPlayType('audio/mp4; codecs="ac-3"')) audioCodecs.push('ac3');
     if (video.canPlayType('audio/mp4; codecs="ec-3"')) audioCodecs.push('eac3');
-    const { retry: _retry, startSeconds: joinsAt, ...requestOptions } = options;
+    const { retry: _retry, startSeconds: begins, ...requestOptions } = options;
     const reconfigurePosition = previous ? controller?.snapshot().positionSeconds : undefined;
     const session = await request<PlaybackView>('playback', {
       mediaId,
@@ -171,12 +173,13 @@ export async function playMedia(
     },'POST',{signal:abort.signal});
     if(!current() || previous && player.session?.id !== previous.id){await request(`playback/${session.id}/progress`,{event:'stop',positionSeconds:session.startSeconds,durationSeconds:session.durationSeconds}).catch(()=>{});return;}
     attachAttempt(attempt,session); prepared=true;
-    if (joinsAt !== undefined && !previous) session.startSeconds = Math.max(0, Math.min(joinsAt, session.durationSeconds > 0 ? session.durationSeconds - 0.1 : joinsAt));
+    const joinsAt = typeof begins === 'function' ? begins() : begins;
+    if (joinsAt !== undefined) session.startSeconds = Math.max(0, Math.min(joinsAt, session.durationSeconds > 0 ? session.durationSeconds - 0.1 : joinsAt));
     // Its first piece is then the one from there, and a party's transcode has that already.
-    if (joinsAt !== undefined && !previous && session.kind === 'hls' && session.startSeconds >= 1) session.url += `?start=${session.startSeconds.toFixed(3)}`;
+    if (joinsAt !== undefined && session.kind === 'hls' && session.startSeconds >= 1) session.url += `?start=${session.startSeconds.toFixed(3)}`;
     if (previous) {
       const atSwitch = controller?.snapshot();
-      const start = atSwitch?.positionSeconds ?? session.startSeconds;
+      const start = joinsAt === undefined ? atSwitch?.positionSeconds ?? session.startSeconds : session.startSeconds;
       const end = session.durationSeconds > 0 ? Math.max(0, session.durationSeconds - 0.1) : Infinity;
       const currentTrack = previous.subtitles?.find(track => track.index === atSwitch?.subtitleIndex);
       const matching = options.edition === undefined

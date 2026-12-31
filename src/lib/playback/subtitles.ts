@@ -150,6 +150,19 @@ export type SubtitleResult = {
   downloads?: number;
 };
 export type AddedSubtitle = { tracks: SubtitleTrack[]; index: number; source?: Omit<SubtitleSelection, 'index'> };
+/** Jellyfin has the file and does not list it yet. */
+export type SubtitleWaiting = { waiting: true };
+
+/** Asks for one that was found, and goes on asking until it is there. `ask` is one request to where it was found. */
+export async function takeSubtitle(ask: (body: { ticket: string; waiting?: true }) => Promise<AddedSubtitle | SubtitleWaiting>, ticket: string, pause = 2000): Promise<AddedSubtitle> {
+  let answer = await ask({ ticket });
+  for (let lost = 0; 'waiting' in answer;) {
+    try { answer = await ask({ ticket, waiting: true }); lost = 0; }
+    // A line that is gone for a moment, like on a phone that was put away, says nothing about the subtitle.
+    catch (cause) { if (cause instanceof Error && 'status' in cause || ++lost > 5) throw cause; await new Promise(resolve => setTimeout(resolve, pause)); }
+  }
+  return answer;
+}
 
 export function textSubtitle(stream: MediaStream) {
   return stream.type === 'Subtitle' && ['srt', 'vtt', 'subrip', 'webvtt'].includes(stream.codec?.toLowerCase() ?? '');
@@ -169,6 +182,18 @@ export function addedSubtitleTrack(before: JellyfinSubtitle[], after: JellyfinSu
       (expected.sdh === undefined || !!track.sdh === expected.sdh);
   });
   return matches.length === 1 ? matches[0] : undefined;
+}
+const soon = [0, 350, 700, 1400, 2200];
+/** Reads the tracks until the new one is among them. Jellyfin usually lists it at once, and while it goes through its library minutes later. */
+export async function listedSubtitle<T extends JellyfinSubtitle>(before: T[], read: () => Promise<T[]>, expected: Parameters<typeof addedSubtitleTrack>[2], { giveUpMs = 300_000, everyMs = 3000 } = {}) {
+  const until = Date.now() + giveUpMs;
+  for (let turn = 0; Date.now() < until; turn++) {
+    const wait = soon[turn] ?? everyMs;
+    if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+    // The file is saved by now, so a Jellyfin that is too busy to answer is asked again.
+    const tracks = await read().catch(() => undefined), match = tracks && addedSubtitleTrack(before, tracks, expected);
+    if (match) return { match: match as T, tracks };
+  }
 }
 export function subtitleTrack(stream: MediaStream): SubtitleTrack {
   return { index: stream.index, language: stream.language, label: stream.title || stream.language || `Subtitle ${stream.index + 1}`,

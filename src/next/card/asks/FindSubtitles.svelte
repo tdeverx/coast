@@ -12,7 +12,9 @@
     if (!language) { await subtitles.open(); language ||= subtitles.preferred ?? ''; }
     if (language) await subtitles.look(language);
   };
-  onMount(() => { const letGo = subtitles.hold(); void look(); return letGo; });
+  onMount(() => subtitles.hold());
+  // Looks again when what plays loads anew under this page, as with another sound track: what was found belongs to the stream before.
+  $effect(() => { void subtitles.place; untrack(() => void look()); });
   const failed = $derived(subtitles.failed || subtitles.searchFailed), all = $derived(subtitles.results && narrowed(subtitles.results, { name: filter, exact, spoken }));
   const shows = $derived(failed ? 'failed' : subtitles.options && !subtitles.searchable ? 'cannot' : !all ? 'busy' : all.length ? 'found' : 'none');
 </script>

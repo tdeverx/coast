@@ -17,7 +17,7 @@
   const audioFormats = [{ value: 'aac', label: 'AAC' }, { value: 'ac3', label: 'Dolby Digital' }, { value: 'eac3', label: 'Dolby Digital Plus' }] as const;
   const channels = { 1: 'Mono', 2: 'Stereo', 6: '5.1 surround', 8: '7.1 surround' };
   const bitrateLabel = (rate: number) => `${rate / 1_000_000} Mbps`;
-  const unavailable = 'These options are unavailable while playback is changing or synced.';
+  const unavailable = 'These options are unavailable while playback is changing.';
   function set<K extends keyof PlaybackQuality>(key: K, value: PlaybackQuality[K]) {
     if (selection[key] === value) return;
     const next = key === 'mode' && value === 'direct' ? { maxBitrate: selection.maxBitrate, audioTrack: selection.audioTrack } : selection;

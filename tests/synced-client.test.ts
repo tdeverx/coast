@@ -366,17 +366,52 @@ test('whoever can play again says so at once while everyone waits, also when a h
 test('someone whose line is too slow loads the film once more with fewer bits, and keeps that for the party',async()=>{
  const playback=await import(playbackUrl);
  const video={...room,id:'slow-room',revision:5,mediaType:'video',paused:false,bufferingPaused:false,lower:true,participants:[{userId:'host',joined:true},{userId:'guest',joined:true}]};
- const have=(allowTranscode:boolean,mediaId='media')=>{playback.player.session={id:'playback',mediaId,mediaType:'video',edition:'',durationSeconds:100,quality:{bitrate:6_000_000,bitrateLimit:20_000_000,allowTranscode}};};
+ const have=(allowTranscode:boolean,mediaId='media')=>{playback.player.session={id:'playback',mediaId,mediaType:'video',edition:'',durationSeconds:100,quality:{bitrate:6_000_000,bitrateLimit:20_000_000,allowTranscode,selection:{audioTrack:2}}};};
  sync.syncedPlayer.userId='guest';sync.syncedPlayer.room=video;
  client.delivery(()=>Promise.resolve(video));
  playback.plays.length=0;have(false);
  try{
   await sync.pollSynced();expect(playback.plays).toEqual([]);
   have(true);
-  await sync.pollSynced();expect(playback.plays.map((play:any)=>play[1].maxBitrate)).toEqual([3_000_000]);
+  // The film keeps the sound they chose.
+  await sync.pollSynced();expect(playback.plays.map((play:any)=>play[1].quality)).toEqual([{audioTrack:2,maxBitrate:3_000_000}]);
   await sync.pollSynced();expect(playback.plays).toHaveLength(1);
   // The next title is asked for the same way.
   have(true,'another');
-  await sync.pollSynced();expect(playback.plays.map((play:any)=>play[1].maxBitrate)).toEqual([3_000_000,3_000_000]);
+  await sync.pollSynced();expect(playback.plays.at(-1)[1].quality).toEqual({maxBitrate:3_000_000});
  }finally{sync.syncedPlayer.room=null;}
+});
+
+test('another sound track is one person\'s own, and a picture they choose beats a line that was found too slow',async()=>{
+ const playback=await import(playbackUrl);
+ const video={...room,id:'own-room',revision:5,mediaType:'video',paused:false,bufferingPaused:false,participants:[{userId:'host',joined:true},{userId:'guest',joined:true}]};
+ const asked:[string,any][]=[],wrote=()=>asked.filter(([path])=>!path.endsWith('/heartbeat')&&!/own-room$/.test(path));
+ client.delivery((path:string,body:unknown)=>{asked.push([path,body]);return Promise.resolve(sync.syncedPlayer.room??video);});
+ const session=(id:string,selection:any)=>({id,mediaId:'media',mediaType:'video',edition:'',durationSeconds:100,quality:{bitrate:6_000_000,bitrateLimit:20_000_000,allowTranscode:true,selection}});
+ let during:boolean|undefined,count=0;
+ playback.playWith(async(_id:string,options:any)=>{during=sync.syncedPlayer.changing;playback.player.session=session(`own-${++count}`,options.quality);});
+ sync.syncedPlayer.userId='guest';sync.syncedPlayer.room=video;playback.player.session=session('first',{});playback.plays.length=0;
+ try{
+  await sync.changeSynced({audioTrack:3},async()=>{},4);
+  const [id,options]=playback.plays[0];
+  expect([id,options.reconfigureSessionId,options.quality,options.subtitleIndex,options.startSeconds()]).toEqual(['media','first',{audioTrack:3},4,10]);
+  // While it loads nothing here is meant for the party, so it is no other title for everyone.
+  expect(during).toBe(true);expect(sync.syncedPlayer.changing).toBe(false);
+  expect(wrote()).toEqual([['synced/own-room/join',{playbackId:'own-1',revision:5}]]);
+  await Bun.sleep(0);
+  sync.syncedPlayer.room={...video,lower:true} as any;await sync.pollSynced();
+  expect(playback.plays.at(-1)[1].quality).toEqual({audioTrack:3,maxBitrate:3_000_000});
+  // Another sound keeps that, another picture does not, and it isn't lowered a second time.
+  await sync.changeSynced({audioTrack:1,maxBitrate:3_000_000},async()=>{});await Bun.sleep(0);
+  expect(playback.plays.at(-1)[1].quality.maxBitrate).toBe(3_000_000);
+  await sync.changeSynced({audioTrack:1,maxBitrate:3_000_000,maxHeight:1080},async()=>{});await Bun.sleep(0);
+  expect(playback.plays.at(-1)[1].quality).toEqual({audioTrack:1,maxBitrate:undefined,maxHeight:1080});
+  const before=playback.plays.length;await sync.pollSynced();expect(playback.plays).toHaveLength(before);
+  // What can't be saved changes nothing.
+  await expect(sync.changeSynced({audioTrack:2},async()=>{throw new Error('not saved');})).rejects.toThrow('not saved');
+  expect([playback.plays.length,sync.syncedPlayer.changing]).toEqual([before,false]);
+  // Closed while it loads: they leave.
+  await Bun.sleep(0);playback.playWith(async()=>{playback.player.session=null;});
+  await sync.changeSynced({audioTrack:2},async()=>{});expect(sync.syncedPlayer.room).toBeNull();
+ }finally{sync.syncedPlayer.room=null;playback.playWith(async()=>{});}
 });

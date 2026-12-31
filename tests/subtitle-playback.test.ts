@@ -3,7 +3,7 @@ import { JellyfinAdapter } from '../src/lib/providers/jellyfin/adapter.server';
 import { planPlayback } from '../src/lib/playback/planning';
 import { qualityStreamPath, requiresQualityEncoding } from '../src/lib/playback/quality';
 import { ProviderHttpError } from '../src/lib/server/security/provider-fetch';
-import { addedSubtitleTrack, subtitleLanguage, type JellyfinSubtitle } from '../src/lib/playback/subtitles';
+import { addedSubtitleTrack, listedSubtitle, subtitleLanguage, takeSubtitle, type JellyfinSubtitle } from '../src/lib/playback/subtitles';
 import type { BrowserCapabilities, PlaybackSource } from '../src/lib/providers/contracts';
 
 test('Jellyfin management credentials must access libraries and have no personal user identity',async()=>{
@@ -107,4 +107,24 @@ test('Jellyfin negotiates the requested audio source with direct streaming enabl
   await adapter.playbackInfo('item','viewer',{containers:['mp4'],videoCodecs:['h264'],audioCodecs:['aac'],nativeHls:false,hlsJs:true},5_000_000,
     {sourceId:'edition',quality:{mode:'direct',audioTrack:2}});
   expect(body).toMatchObject({EnableDirectPlay:false,EnableDirectStream:true,EnableTranscoding:false,AllowVideoStreamCopy:true,AllowAudioStreamCopy:true,MediaSourceId:'edition',AudioStreamIndex:2});
+});
+
+test('a subtitle Jellyfin lists late is waited for, also while it is too busy to answer', async () => {
+  const added: JellyfinSubtitle = { type: 'Subtitle', index: 2, codec: 'srt', language: 'eng', external: true, path: 'Movie.en.srt' };
+  let reads = 0;
+  const read = async () => { reads++; if (reads === 2) throw new Error('busy'); return reads < 7 ? [] : [added]; };
+  const found = await listedSubtitle([], read, { language: 'en' }, { everyMs: 5 });
+  expect([found?.match.index, reads]).toEqual([2, 7]);
+  expect(await listedSubtitle([], async () => [], { language: 'en' }, { giveUpMs: 300, everyMs: 5 })).toBeUndefined();
+}, 10_000);
+
+test('whoever takes a subtitle asks again until it is there, and a lost line is no answer', async () => {
+  const there = { tracks: [], index: 5 }, asked: unknown[] = [];
+  const answers = [{ waiting: true as const }, new TypeError('offline'), { waiting: true as const }, there];
+  const ask = async (body: unknown) => { asked.push(body); const next = answers.shift()!; if (next instanceof Error) throw next; return next; };
+  expect(await takeSubtitle(ask, 'one', 0)).toBe(there);
+  // Only the first one may make Jellyfin fetch it.
+  expect(asked).toEqual([{ ticket: 'one' }, ...Array(3).fill({ ticket: 'one', waiting: true })]);
+  answers.push({ waiting: true }, Object.assign(new Error('gone'), { status: 502 }));
+  await expect(takeSubtitle(ask, 'two', 0)).rejects.toThrow('gone');
 });

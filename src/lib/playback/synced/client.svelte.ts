@@ -3,6 +3,7 @@ import type { ReadingSessionView } from '#lib/reading/model.js';
 import {api,message,ApiError,isFeatureDisabled} from '#lib/ui/client.js';
 import {player,playMedia,playbackSnapshot,alignPlayback,stopPlayback} from '#lib/playback/client.svelte.js';
 import {partyClock} from './clock';
+import type {PlaybackQuality} from '#lib/playback/quality.js';
 import {timelinePosition,canControl,compatibleSource,inSyncSeconds,tooFarSeconds,type RoomState,type PartySettings,type PartyTimeline,type PartyMessage,type PartyMessages} from './model';
 import {openPartyLine,withMessage,type PartyLine} from './line';
 export const syncedPlayer=$state({room:null as RoomState|null,userId:'',busy:false,notice:'',changing:false,joining:false,unavailableMediaId:null as string|null});
@@ -73,15 +74,51 @@ export function reloadSynced(){
   return true;
 }
 /** This person's line is too slow for what everyone gets: from now on they get a stream of their own with fewer bits. */
-let lowered:{roomId:string;bitrate:number}|null=null;
+let lowered:{roomId:string;/** Nothing once they chose a picture themselves. */bitrate?:number}|null=null;
 const lowestBitrate=700_000,lowerBitrate=4_000_000;
 function takeLower(room:RoomState){
   const quality=player.session?.quality;
   if(!room.lower||room.mediaType!=='video'||lowered?.roomId===room.id||!quality?.allowTranscode||!matchesPlayback(room))return;
-  lowered={roomId:room.id,bitrate:Math.round(Math.max(lowestBitrate,Math.min(lowerBitrate,Math.min(quality.bitrate??Infinity,quality.bitrateLimit)/2)))};
+  const had=Math.min(quality.bitrate??Infinity,quality.selection.maxBitrate??Infinity,quality.bitrateLimit);
+  // In tenths, as it stands among the choices of quality from now on.
+  lowered={roomId:room.id,bitrate:Math.min(quality.bitrateLimit,Math.round(Math.max(lowestBitrate,Math.min(lowerBitrate,had/2))/100_000)*100_000)};
   reload=true;
 }
-function bitrateIn(room:RoomState){return lowered?.roomId===room.id&&room.mediaType==='video'?{maxBitrate:lowered.bitrate}:{};}
+/** What this person's own stream is asked to be. The film they already have keeps the sound and picture they chose. */
+function qualityIn(room:RoomState,again=false){
+  const chosen=again&&room.mediaType==='video'&&matchesPlayback(room)?player.session?.quality?.selection:undefined;
+  const quality:PlaybackQuality={...chosen};
+  if(lowered?.roomId===room.id&&lowered.bitrate&&room.mediaType==='video'){quality.maxBitrate=lowered.bitrate;if(quality.mode==='direct')delete quality.mode;}
+  return Object.values(quality).some(value=>value!==undefined)?{quality}:{};
+}
+const pictureKeys=['mode','maxHeight','maxBitrate','videoCodec'] as const;
+/** Another sound track or quality for this person alone. The party plays on, and they are back at its place once it is loaded. */
+export async function changeSynced(quality:PlaybackQuality,save:()=>Promise<void>,subtitleIndex?:number){
+  const room=syncedPlayer.room,session=player.session;
+  if(!room||!session||syncedPlayer.busy||syncedPlayer.changing||!matchesPlayback(room))return;
+  const epoch=generation,current=()=>epoch===generation&&syncedPlayer.room?.id===room.id;
+  // Someone who chooses a picture themselves gets it, also after their line was found too slow.
+  const picks=pictureKeys.some(key=>quality[key]!==session.quality?.selection[key]);
+  const automatic=lowered?.roomId===room.id?lowered.bitrate:undefined;
+  if(automatic&&picks&&quality.maxBitrate===automatic)quality={...quality,maxBitrate:undefined};
+  syncedPlayer.changing=true;
+  try{
+    await save();
+    if(!current())return;
+    // Asked once the stream is there: the others went on meanwhile.
+    const startSeconds=()=>{const now=syncedPlayer.room??room;return Math.max(0,timelinePosition(now,Date.now()+clock.offset)+syncPreferences.offsetSeconds);};
+    await playMedia(room.mediaId!,{reconfigureSessionId:session.id,quality,subtitleIndex,sequence:session.sequence,startSeconds});
+    if(!current()||!player.session||player.session.id===session.id)return;
+    if(automatic&&picks)lowered={roomId:room.id};
+    const attached=await attachPrepared(room.id,player.session.id).catch(cause=>{if(current())syncedPlayer.notice=message(cause);});
+    if(attached&&current()){syncedPlayer.room=attached;clearUnavailable();}
+  }finally{
+    if(!syncedPlayer.busy)syncedPlayer.changing=false;
+    // Closed while it loaded: that is leaving, as at any other time.
+    if(current()&&!player.session)void (isSyncHost()?syncedCommand('stop'):leaveSynced(true));
+    else if(current())void pollSynced();
+  }
+}
 /** The player is where it was sent: look again at where the party is. */
 export function realignSynced(){align();}
 function remember(id:string|null){if(id)sessionStorage.setItem('coast:synced',id);else sessionStorage.removeItem('coast:synced');}
@@ -153,7 +190,7 @@ export async function joinSynced(room:RoomState){
     const previous=syncedPlayer.room;if(previous&&previous.id!==room.id)await api(`synced/${previous.id}/leave`,{});
     if(epoch!==generation)return;
     syncedPlayer.room=room;
-    if(room.mediaId){if(room.mediaType==='reading'){if(!matchesReading(room))await attachReading(await api<ReadingSessionView>(`reading/${room.mediaId}/matching`,{edition:room.edition}));}else{if(reader.session)await closeReading();await playMedia(room.mediaId,{mediaType:room.mediaType,edition:room.edition,expectedDuration:room.durationSeconds,fromStart:true,startSeconds:placeOf(room),...bitrateIn(room)});}}
+    if(room.mediaId){if(room.mediaType==='reading'){if(!matchesReading(room))await attachReading(await api<ReadingSessionView>(`reading/${room.mediaId}/matching`,{edition:room.edition}));}else{if(reader.session)await closeReading();await playMedia(room.mediaId,{mediaType:room.mediaType,edition:room.edition,expectedDuration:room.durationSeconds,fromStart:true,startSeconds:placeOf(room),...qualityIn(room)});}}
     if(epoch!==generation)return;
     const asked=Date.now(),attached=room.mediaId?await attachPrepared(room.id,room.mediaType==='reading'?reader.session!.id:player.session!.id,room.mediaType==='reading'):await api<RoomState>(`synced/${room.id}/join`,{revision:room.revision});
     if(epoch!==generation)return;
@@ -238,13 +275,14 @@ export async function pollSynced(){
     if(!next.mediaId&&player.session){syncedPlayer.changing=true;try{await stopPlayback();}finally{syncedPlayer.changing=false;}}
     player.audioQueue=next.mediaType==='audio'?next.queueItems:[];player.audioIndex=next.mediaType==='audio'?next.queueIndex:-1;
     if(next.mediaId&&sourceKey(next)!==unavailableSource&&(next.mediaType==='reading'?!matchesReading(next):reload||!matchesPlayback(next))){
+      const own=qualityIn(next,reload);
       syncedPlayer.changing=true;reload=false;
       try{
         if(next.mediaType==='reading'){
           const session=await api<ReadingSessionView>(`reading/${next.mediaId}/matching`,{edition:next.edition});
           await attachReading(session,epoch!==generation||syncedPlayer.room?.id!==r.id||reader.session?.shared?AbortSignal.abort():undefined);
         }
-        else {if(reader.session)await closeReading();if(epoch!==generation||syncedPlayer.room?.id!==r.id||reader.session?.shared)return;await playMedia(next.mediaId,{mediaType:next.mediaType,edition:next.edition,expectedDuration:next.durationSeconds,fromStart:true,startSeconds:placeOf(next),...bitrateIn(next)});}
+        else {if(reader.session)await closeReading();if(epoch!==generation||syncedPlayer.room?.id!==r.id||reader.session?.shared)return;await playMedia(next.mediaId,{mediaType:next.mediaType,edition:next.edition,expectedDuration:next.durationSeconds,fromStart:true,startSeconds:placeOf(next),...own});}
         if(reader.session?.shared)return;
         if(epoch!==generation||syncedPlayer.room?.id!==r.id)return;
         const attached=await attachPrepared(r.id,next.mediaType==='reading'?reader.session!.id:player.session!.id,next.mediaType==='reading');

@@ -5,7 +5,7 @@ import { createMenuResource } from '#lib/ui/controls/menu-resource.svelte.js';
 import { retryMenuRead } from '#lib/ui/controls/menu-read-retry.js';
 import { message } from '#lib/ui/client.js';
 import { useRetention } from '#lib/ui/retention.js';
-import type { AddedSubtitle, SubtitleOptions, SubtitleResult } from './subtitles';
+import { takeSubtitle, type AddedSubtitle, type SubtitleOptions, type SubtitleResult, type SubtitleWaiting } from './subtitles';
 
 type Ports = {
   endpoint: () => string;
@@ -81,7 +81,8 @@ export function createSubtitleControls(ports: Ports) {
         await ports.added({ tracks: current.tracks, source: current.source, index: chosen.index });
         return;
       }
-      const added = await api<AddedSubtitle>(ports.endpoint(), { ticket: result.ticket });
+      const path = ports.endpoint();
+      const added = await takeSubtitle(body => api<AddedSubtitle | SubtitleWaiting>(path, body), result.ticket);
       if (disposed || key() !== scope) return;
       if (options.data) options.replace({ ...options.data, tracks: added.tracks });
       await ports.added(added);
