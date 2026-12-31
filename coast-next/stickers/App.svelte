@@ -15,13 +15,13 @@
   const narrow = matchMedia('(max-width: 760px)'), low = [[-0.3, 0.02, 0.14], [0.02, 0.03, -0.2], [0.32, 0.0, -0.12], [0.3, 0.2, 0.1], [-0.12, -0.08, 0.2], [0.2, -0.1, 0.05]] as const;
   const before = (): Stuck[] => wanted.flatMap(([kind, finish], i) => { const from = titles.map((title, at) => ({ title, at })).filter(({ title }) => title.kinds.includes(kind)), one = from[(i * 17 + 5) % from.length], spot = (narrow.matches ? low : places)[i]!; return one ? [{ id: `${one.at}/${kind}`, finish, x: spot[0], y: spot[1], turn: spot[2] }] : []; });
   const kept = (): Stuck[] => { try { const all = JSON.parse(localStorage.getItem(key) ?? 'null'); if (Array.isArray(all)) return all.filter((one) => typeof one?.id === 'string' && titles[Number(one.id.split('/')[0])]?.kinds.includes(kindOf(one.id)) && [one.x, one.y, one.turn].every(Number.isFinite)); } catch { /* none, then */ } return before(); };
-  const stuck = kept(), good = titles.map((_, at) => at).filter((at) => titles[at]!.kinds.includes('cutout'));
+  const stuck = kept(), good = titles.map((_, at) => at).filter((at) => titles[at]!.kinds.includes('art') && titles[at]!.kinds.includes('cutout'));
 
   let many = $state(stuck.length), hand = $state(false), loud = $state(true), dark = $state(false), finish = $state('mixed'), view = $state('wall');
   // A title at random, never one that was just there.
   let seen: number[] = [];
   const draw = (medium?: string) => { const all = titles.map((_, at) => at).filter((at) => !medium || titles[at]!.medium === medium); let left = all.filter((at) => !seen.includes(at)); if (!left.length) { seen = seen.filter((at) => !all.includes(at)); left = all; } const at = left[Math.floor(Math.random() * left.length)]!; seen.push(at); return sheetOf(library, at); };
-  const start = good[2] ?? 0, next = good[5] ?? 1; seen.push(start, next);
+  const start = good[3] ?? 0, next = good[1] ?? 1; seen.push(start, next);
   const stickers = new Stickers({ first: [sheetOf(library, start), sheetOf(library, next)], more: () => draw(), art: artOf(library), stuck, told: (now) => { many = now.stuck.length; hand = now.hand; try { localStorage.setItem(key, JSON.stringify(now.stuck)); } catch { /* not kept, then */ } } });
   const hush = () => { loud = !loud; sound.on = loud; };
   const lights = () => { dark = !dark; stickers.dark(dark); };
@@ -35,6 +35,7 @@
   const poor = titles.map((title, at) => ({ title, at })).filter(({ title }) => title.poor), done = count.cover + count.wide, seconds = (ms: number) => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(1)} s`);
 </script>
 
+{#snippet still(from: string, name: string, i: number, across: number, all: number)}{@const rows = Math.ceil(all / across)}<div class="one still" role="img" aria-label={name} title={name} style:background-image={`url(${from})`} style:background-size={`${across * 100}% ${rows * 100}%`} style:background-position={`${((i % across) * 100) / (across - 1)}% ${rows > 1 ? (Math.floor(i / across) * 100) / (rows - 1) : 0}%`}></div>{/snippet}
 {#snippet content()}
   <div class="wall" class:dark class:away={view !== 'wall'}>
     <div class="moves">
@@ -51,9 +52,17 @@
           {#each of as { title, at, i } (at)}<button class="one" style:background-image={`url(${at}.webp)`} style:background-size={`400% ${Math.ceil(title.kinds.length / 4) * 100}%`} style:background-position={`${(i % 4) * 100 / 3}% ${title.kinds.length > 4 ? Math.floor(i / 4) * 100 / (Math.ceil(title.kinds.length / 4) - 1) : 0}%`} aria-label={`${title.name}, open its sheet`} title={title.name} onclick={() => open(at)}></button>{/each}
         </Section>
       {/each}
-      <Section title={`Clean cutouts: ${done} of ${count.covers}`} steps high={2}>
+      <Section title="Ready-made cutouts" mark={String(library.ready.length)} steps high={2}>
+        {#snippet end()}<Text quiet>Your Jellyfin has one for 989 of 1,814 movies and 18 of 964 shows. These are {library.ready.length} of them.</Text>{/snippet}
+        {#each library.ready as name, i (i)}{@render still('ready.webp', name, i, 8, library.ready.length)}{/each}
+      </Section>
+      <Section title="The same, without the name" mark={String(library.who.length)} steps>
+        {#snippet end()}<Text quiet>Where the name stands apart from who is on it, it comes off by itself.</Text>{/snippet}
+        {#each library.who as name, i (i)}{@render still('who.webp', name, i, 10, library.who.length)}{/each}
+      </Section>
+      <Section title={`Our own, for the rest: ${done} of ${count.covers}`} steps high={2}>
         {#snippet end()}<Text quiet>{count.cover} from the cover, {count.wide} more from the wide picture behind the title.</Text>{/snippet}
-        {#each library.clean as name, i (i)}<div class="one still" role="img" aria-label={name} title={name} style:background-image="url(clean.webp)" style:background-size={`1000% ${Math.ceil(library.clean.length / 10) * 100}%`} style:background-position={`${(i % 10) * 100 / 9}% ${library.clean.length > 10 ? Math.floor(i / 10) * 100 / (Math.ceil(library.clean.length / 10) - 1) : 0}%`}></div>{/each}
+        {#each library.clean as name, i (i)}{@render still('clean.webp', name, i, 10, library.clean.length)}{/each}
       </Section>
       <Section title="Not clean enough, so no cutout" steps>
         {#snippet end()}<Text quiet>{count.why.map(([why, n]) => `${why} ${n}`).join(', ')}.</Text>{/snippet}
@@ -67,9 +76,9 @@
       {/each}
       <Section title="What it would take on your server" list="whole">
         <Stack gap="nest">
-          <Text as="p" role="read" long>Everything but the cutouts is plain drawing: {seconds(Object.values(times).reduce((a, b) => a + b, 0))} for all twelve kinds of one title, done once and kept. This page’s were drawn in a browser. The app could do the same, or the server with @napi-rs/canvas (MIT). It also needs 15 free typefaces (Open Font License or Apache).</Text>
-          <Text as="p" role="read" long>Cutouts need two small models and a program to run them. BiRefNet Lite (MIT, 192 MB) took {models[0].toFixed(1)} s a picture and IS-Net (Apache 2.0, 88 MB) {models[1].toFixed(1)} s, on four cores of the cloud computer I work on. I didn’t try it on your Mac mini. ONNX Runtime runs them (MIT). A third, PaddleOCR (Apache 2.0, 5 MB), finds lettering in a fifth of a second.</Text>
-          <Text as="p" role="read" long>A cutout only counts when both models see the same figure, its edge is sharp, no lettering runs across it, and the cover doesn’t cut it off. About five of the {done} that passed still look wrong to me, such as a heart with a piece of lettering on it. They are left in, so you see what the rule really does.</Text>
+          <Text as="p" role="read" long>Ready-made cutouts cost nothing to find: they are already on your server, from Jellyfin’s Fanart plugin as far as I can tell. The rest is plain drawing: {seconds(Object.values(times).reduce((a, b) => a + b, 0))} for all thirteen kinds of one title, done once and kept. This page’s were drawn in a browser. The app could do the same, or the server with @napi-rs/canvas (MIT). It also needs 15 free typefaces (Open Font License or Apache).</Text>
+          <Text as="p" role="read" long>Only titles without a ready-made one need cutting: two small models and a program to run them. BiRefNet Lite (MIT, 192 MB) took {models[0].toFixed(1)} s a picture and IS-Net (Apache 2.0, 88 MB) {models[1].toFixed(1)} s, on four cores of the cloud computer I work on. I didn’t try it on your Mac mini. ONNX Runtime runs them (MIT). A third, PaddleOCR (Apache 2.0, 5 MB), finds lettering in a fifth of a second.</Text>
+          <Text as="p" role="read" long>A cutout only counts when both models see the same figure, its edge is sharp, no lettering runs across it, and the cover doesn’t cut it off. A few of the {done} that passed still look wrong to me, such as a heart with a piece of lettering on it. They are left in, so you see what the rule really does.</Text>
         </Stack>
       </Section>
     </Page>

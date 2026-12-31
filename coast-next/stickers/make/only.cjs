@@ -1,0 +1,4 @@
+// The ready-made cutouts by themselves, with and without the name, for titles that have no sheet of their own.
+const {chromium}=require('playwright'),fs=require('fs');(async()=>{const L=JSON.parse(fs.readFileSync('/tmp/w/ready.json')),b=await chromium.launch({args:['--allow-file-access-from-files']}),p=await b.newPage(),took=[];await p.goto('file:///tmp/w/make/draw.html');
+for(const o of L)for(const k of o.who?['ready','who']:['ready']){const at=Date.now(),r=await p.evaluate(s=>only(s),`../in/${k}-${o.n}.png`);took.push(Date.now()-at);fs.writeFileSync(`/tmp/w/out/${k}-${o.n}.webp`,Buffer.from(r.split(',')[1],'base64'))}
+const f='/tmp/w/alone.json';fs.writeFileSync(f,JSON.stringify({...JSON.parse(fs.readFileSync(f)),art:took.sort((a,b)=>a-b)[took.length>>1]}));console.log(took.length);await b.close()})();

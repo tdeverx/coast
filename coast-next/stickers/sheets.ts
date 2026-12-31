@@ -1,7 +1,7 @@
 // What there is to stick: every title with its stickers, drawn beforehand by `make/`. The titles and their pictures are someone's own library, so they are never in the repository: `make/` puts them in `LIBRARY`, and the page asks for them there.
-export type Kind = 'logo' | 'name' | 'cutout' | 'popout' | 'print' | 'pixel' | 'shape' | 'stamp' | 'thing' | 'number' | 'label' | 'colours';
+export type Kind = 'logo' | 'name' | 'art' | 'cutout' | 'popout' | 'print' | 'pixel' | 'shape' | 'stamp' | 'thing' | 'number' | 'label' | 'colours';
 export type Title = { name: string; medium: string; year?: number; kinds: Kind[]; poor?: 1 };
-export type Library = { titles: Title[]; clean: string[]; failed: [string, string][]; count: { covers: number; cover: number; wide: number; tried: number; why: [string, number][] }; times: Record<Kind, number>; models: [number, number]; all: number; stickers: number };
+export type Library = { titles: Title[]; ready: string[]; who: string[]; clean: string[]; failed: [string, string][]; count: { covers: number; cover: number; wide: number; tried: number; why: [string, number][] }; times: Record<Kind, number>; models: [number, number]; all: number; stickers: number };
 export type One = { id: string; finish: string };
 export type Sheet = { name: string; line: string; ones: One[]; at: number };
 /** Where a stuck one is, as a share of the wall from its middle, and how far it is turned. */
@@ -11,7 +11,8 @@ export type Stuck = One & { x: number; y: number; turn: number };
 export const kinds: [Kind, string, string][] = [
   ['logo', 'Logo', 'The title’s own logo. A pale one gets its darkest colour behind it.'],
   ['name', 'Made logo', 'For a title without one: its name, in lettering its genre picks.'],
-  ['cutout', 'Cutout', 'Who or what is on the cover, lifted off it. Only if it comes out clean.'],
+  ['art', 'Ready-made cutout', 'Your Jellyfin already has it cut out, mostly from Fanart.'],
+  ['cutout', 'Cutout', 'The ready-made one without the name. If there is none, lifted off the cover, only if it comes out clean.'],
   ['popout', 'Pop out', 'The same one, climbing out of a badge in the title’s colours.'],
   ['print', 'Screen print', 'The same one in four of the title’s colours, with dots.'],
   ['thing', 'The thing itself', 'A tape, a TV, a cartridge, a record, a book or an issue, with the title on it.'],
