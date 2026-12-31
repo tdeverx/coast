@@ -1,12 +1,13 @@
 // TMDB sometimes keeps a season as a show of its own. A link says which season of which show it also is.
 // Episodes, files and history stay with the show TMDB gives them to. `show_episodes` and `show_seasons` read them as part of both.
-import { and, eq, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, ne, or, sql, TransactionRollbackError, type SQL } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import { externalIds, seasons, showLinks, type ShowLinkShown } from '#lib/server/db/schema.js';
 import type { TmdbAdapter } from '#lib/providers/tmdb/adapter.server.js';
 import type { Metadata } from '#lib/providers/contracts.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { providerCache } from '#lib/server/utils/provider-cache.js';
+import { linkedTrakt } from '#lib/sync/trakt-identity.server.js';
 import { catalogueDetails, importTmdbTitle, loadSeries, type CatalogueTransaction } from './service.server.js';
 
 export type Place = { showId: string; tmdbId: string; seasonNumber: number };
@@ -136,7 +137,12 @@ export async function saveLink(tx: CatalogueTransaction, pair: Pair, state: 'lin
   });
   if (state === 'linked') {
     // The other guesses for this season are answered.
-    await tx.delete(showLinks).where(and(eq(showLinks.rootId, pair.rootId), eq(showLinks.seasonNumber, pair.seasonNumber), eq(showLinks.state, 'suggested')));
+    await tx.delete(showLinks).where(and(eq(showLinks.state, 'suggested'), or(and(eq(showLinks.rootId, pair.rootId), eq(showLinks.seasonNumber, pair.seasonNumber)),
+      and(eq(showLinks.partId, pair.partId), eq(showLinks.partSeason, pair.partSeason)))));
+    // An ID TMDB gives both of them is the series', so it goes with the root. The part keeps those of its own.
+    await tx.execute(sql`update external_ids x set media_id=${pair.rootId} from metadata_snapshots m where x.media_id=${pair.partId} and x.media_kind='show' and x.provider in ('tvdb','imdb')
+      and m.media_id=${pair.rootId} and m.provider='tmdb' and m.instance_id is null and m.raw->'externalIds'->>x.provider=x.external_id
+      and not exists(select 1 from external_ids own where own.media_id=${pair.rootId} and own.provider=x.provider and own.media_kind='show')`);
     await refreshLinkedTotals(tx, pair.rootId);
   }
   return true;
@@ -184,4 +190,106 @@ export async function heldSeasons(userId: string, showId: string) {
     left join lateral (select coalesce(bool_or(a.width>=3800),false) as sharp from availability a where a.media_id=e.media_id and a.user_id=${userId}::uuid and a.state='available' having count(*)>0) has on true
     where l.part_id=${showId}::uuid and l.state='linked' and m.release_date<=current_date
     group by e.season_number having bool_and(has is not null)`));
+}
+
+/** Two shows TMDB gives the same series ID are one series elsewhere, so the later one is likely a season of the first. A show that tells a new
+ * story every season is certain: each of them has a single season and a date of its own. Everything else is for an admin to say.
+ * `told`: the ID comes from TMDB or Trakt, not only from the files of a library. */
+export async function linkSameSeries(showId: string, series: string | undefined, told = true) {
+  if (!series || !/^\d+$/.test(series)) return;
+  const [owner] = await getDb().select({ id: externalIds.mediaId }).from(externalIds)
+    .where(and(eq(externalIds.provider, 'tvdb'), eq(externalIds.externalId, series), eq(externalIds.mediaKind, 'show'))).limit(1);
+  if (!owner || owner.id === showId) return;
+  await getDb().transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('show-links',0))`);
+    const known = await tx.execute<{ root: string; part: string; state: string; madeBy: string; reason: string }>(sql`
+      with near as (select root_id as root from show_links where ${owner.id}::uuid in (root_id,part_id) and state<>'removed')
+      select root_id as root,part_id as part,state,made_by as "madeBy",reason from show_links
+      where root_id in (select root from near) or part_id=${showId}::uuid or root_id=${showId}::uuid or ${owner.id}::uuid in (root_id,part_id)`);
+    const linked = known.filter(link => link.state === 'linked');
+    const members = new Set([owner.id, showId, ...linked.flatMap(link => [link.root, link.part])]);
+    // Said already, one way or the other.
+    if (known.some(link => (link.root === showId || link.part === showId) && members.has(link.root) && members.has(link.part))) return;
+    const stories = await tx.execute<{ id: string; date: string | null; numbers: number[] }>(sql`select m.id,m.release_date::text as date,
+      array(select season_number from seasons where show_id=m.id and season_number>0 order by season_number) as numbers
+      from media m where m.id in (${sql.join([...members].map(id => sql`${id}::uuid`), sql`,`)}) and not m.catalogue_excluded order by m.release_date,m.id`);
+    const itself = stories.find(({ id }) => id === showId), dates = stories.map(({ date }) => date);
+    if (stories.length !== members.size || !itself?.numbers.length || dates.includes(null)) return;
+    const anew = stories.length <= 12 && new Set(dates).size === dates.length && stories.every(({ numbers }) => numbers.length === 1 && numbers[0] === 1);
+    const [first] = stories as [typeof itself];
+    if (told && anew && !known.some(link => link.madeBy === 'admin' || link.state === 'removed' || link.reason !== 'series')) {
+      // In the order they came out. An earlier one that turns up later moves the others on.
+      const formerly = new Set(linked.map(link => link.root));
+      for (const root of formerly) await tx.delete(showLinks).where(and(eq(showLinks.rootId, root), eq(showLinks.reason, 'series')));
+      for (const [index, story] of stories.entries())
+        if (index) await saveLink(tx, { rootId: first.id, seasonNumber: index + 1, partId: story.id, partSeason: 1 }, 'linked', 'coast', 'series');
+      for (const root of formerly) if (root !== first.id) await refreshLinkedTotals(tx, root);
+      return;
+    }
+    const rootId = linked[0]?.root ?? first.id, partId = rootId === showId ? owner.id : showId;
+    const root = stories.find(({ id }) => id === rootId)!, part = stories.find(({ id }) => id === partId)!;
+    const taken = await tx.execute<{ last: number }>(sql`select coalesce(max(season_number),0)::int as last from (
+      select season_number from seasons where show_id=${rootId}::uuid union all select season_number from show_links where root_id=${rootId}::uuid and state<>'removed') numbers`);
+    if (!root.numbers.length || part.numbers.length > 12) return;
+    for (const [index, partSeason] of part.numbers.entries())
+      await saveLink(tx, { rootId, seasonNumber: taken[0]!.last + index + 1, partId, partSeason }, 'suggested', 'coast', 'series');
+  });
+}
+
+/** The shows of a library that share their series with another one, for what was there before links were. Asked after each full scan. */
+export async function linkLibrarySeries(instanceId: string) {
+  const pairs = await getDb().execute<{ id: string; series: string; told: boolean }>(sql`
+    select p.media_id as id,coalesce(m.raw->'externalIds'->>'tvdb',p.snapshot->'externalIds'->>'tvdb') as series,bool_or(m.raw->'externalIds'->>'tvdb' is not null) as told
+    from provider_items p left join metadata_snapshots m on m.media_id=p.media_id and m.provider='tmdb' and m.instance_id is null
+    join external_ids owner on owner.provider='tvdb' and owner.media_kind='show' and owner.media_id<>p.media_id
+      and owner.external_id=coalesce(m.raw->'externalIds'->>'tvdb',p.snapshot->'externalIds'->>'tvdb')
+    where p.instance_id=${instanceId}::uuid and p.kind='show' and not exists(select 1 from show_links l where l.part_id=p.media_id or l.root_id=p.media_id and l.part_id=owner.media_id)
+    group by 1,2 order by 1 limit 500`);
+  for (const { id, series, told } of pairs) await linkSameSeries(id, series, told);
+}
+
+/** A link an admin made, changed or took away. `false` when the season is taken or one of the two is already the other kind. */
+export async function decideLink(pair: Pair, shown: ShowLinkShown, former?: string) {
+  return getDb().transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('show-links',0))`);
+    const [before] = former ? await tx.select().from(showLinks).where(eq(showLinks.id, former)) : [];
+    const moved = !!before && (before.rootId !== pair.rootId || before.seasonNumber !== pair.seasonNumber || before.partId !== pair.partId || before.partSeason !== pair.partSeason);
+    if (before && moved) await parted(tx, before);
+    if (!await saveLink(tx, pair, 'linked', 'admin', before && !moved ? before.reason : 'admin', shown)) return tx.rollback();
+    await tellAgain(tx, pair);
+    return true;
+  }).catch(error => {
+    if (error instanceof TransactionRollbackError) return false;
+    throw error;
+  });
+}
+/** Stays taken away: neither a scan nor TMDB brings it back. */
+export async function removeLink(id: string) {
+  return getDb().transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('show-links',0))`);
+    const [link] = await tx.select().from(showLinks).where(and(eq(showLinks.id, id), ne(showLinks.state, 'removed')));
+    if (!link) return;
+    await parted(tx, link);
+    return link;
+  });
+}
+async function parted(tx: CatalogueTransaction, link: typeof showLinks.$inferSelect) {
+  await tx.update(showLinks).set({ state: 'removed', madeBy: 'admin', updatedAt: new Date() }).where(eq(showLinks.id, link.id));
+  if (link.state !== 'linked') return;
+  await refreshLinkedTotals(tx, link.rootId);
+  // What Jellyfin has under the root, and Trakt's numbers there, belong to nothing now. The next scan says so.
+  await tx.execute(sql`update provider_items p set snapshot=p.snapshot-'catalogueMatch' from provider_items show
+    where show.media_id=${link.rootId} and show.kind='show' and p.instance_id=show.instance_id and p.kind in ('season','episode')
+      and p.media_id in (select media_id from seasons where show_id=${link.partId} and season_number=${link.partSeason}
+        union all select media_id from episodes where show_id=${link.partId} and season_number=${link.partSeason})
+      and left(p.snapshot->>'catalogueMatch',1)='[' and (p.snapshot->>'catalogueMatch')::jsonb->>1=show.external_id`);
+  await tx.execute(sql`delete from external_ids x where x.provider=${linkedTrakt} and x.media_id in (
+    select media_id from seasons where show_id=${link.partId} and season_number=${link.partSeason}
+    union all select media_id from episodes where show_id=${link.partId} and season_number=${link.partSeason})`);
+}
+/** What Trakt has of this season was left out before. Its next sync reads it again. */
+async function tellAgain(tx: CatalogueTransaction, { rootId, seasonNumber }: Pair) {
+  const missed = await tx.execute(sql`delete from trakt_catalogue_issues i using media m where m.id=${rootId} and i.show_title in (m.title,m.original_title)
+    and i.season_number=${seasonNumber} returning 1`);
+  if (missed.length) await tx.execute(sql`delete from sync_checkpoints where kind like 'trakt-read-v1:%'`);
 }

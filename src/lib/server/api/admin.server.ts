@@ -107,6 +107,16 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
         result = await (await import('#lib/playback/synced/messages.server.js')).deleteMessage(user, path[2]);
       else if (path[1] === 'health' && method === 'GET') result = await systemHealth(user);
       else if (path[1] === 'unmatched' && path.length === 2 && method === 'GET') result = await (await import('#lib/server/unmatched.server.js')).unmatched(user, url);
+      else if (path[1] === 'split-shows') {
+        const split = await import('#lib/server/split-shows.server.js');
+        if (path.length === 2 && method === 'GET') result = await split.splitShows(user);
+        else if (path.length === 2 && method === 'POST') result = await split.makeSplit(user, body);
+        else if (path.length === 3 && path[2] === 'search' && method === 'GET') result = await split.splitSearch(user, url);
+        else if (path.length === 3 && path[2] === 'seasons' && method === 'GET') result = await split.splitSeasons(user, url);
+        else if (path.length === 3 && method === 'PATCH') result = await split.changeSplit(user, uuid(path[2]), body);
+        else if (path.length === 3 && method === 'DELETE') result = await split.removeSplit(user, uuid(path[2]));
+        else throw new AppError(404, 'Action not found.');
+      }
       else if (path[1] === 'benchmarks' && path.length === 2 && method === 'GET') result = await listBenchmarks(user,Number(url.searchParams.get('page'))||1);
       else if (path[1] === 'benchmarks' && path.length === 2 && method === 'POST') result = await startBenchmark(user);
       else throw new AppError(404, 'Action not found.');

@@ -45,7 +45,7 @@ import { getJellyfin } from '#lib/providers/jellyfin/connection.server.js';
 import { ingestMetadata, refreshEpisodeMembership } from '#lib/catalogue/service.server.js';
 import { linkWatch } from './watch-links.server';
 import { createTmdbCatalogueMatcher, jellyfinCatalogueIdentity, tmdbShowIdentity, misplacedEpisodes } from '#lib/catalogue/tmdb-match.server.js';
-import { linkedPlace, type Place } from '#lib/catalogue/show-links.server.js';
+import { linkedPlace, linkLibrarySeries, type Place } from '#lib/catalogue/show-links.server.js';
 import type { AvailableItem } from '#lib/providers/contracts.js';
 import {captureScreenAccessProof,observeScreenLibraryPage,publishScreenLibraryCensus,sameScreenAccessProof,tryReuseScreenAccess,type ScreenAccessProof} from '#lib/providers/jellyfin/access-proof.server.js';
 
@@ -1390,6 +1390,7 @@ async function runJellyfinScan(
       .where(and(eq(syncCheckpoints.connectionId, connectionId), eq(syncCheckpoints.kind, kind)));
     if(userScope){const {enqueueCollectionProjectionInTransaction}=await import('#lib/sync/changes.server.js');await enqueueCollectionProjectionInTransaction(tx,userId);}
   });
+  if (scope === 'library' && full) await linkLibrarySeries(instance.id);
   onStage?.('complete');
   await report(processed, total, 'complete');
   if (scope === 'library') {
