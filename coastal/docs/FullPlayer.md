@@ -30,7 +30,8 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `fresh` | `boolean` | `false` | It was just started, or is being stopped: it comes up over the page, and goes down again. Without it, it grows out of the small player and goes back into it. |
 | `reel` | `HTMLVideoElement` |  | The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. The still fills the screen until then, whatever the shape of either. |
 | `next` | `Featured` |  | What comes after it, once it is time for that. It takes the screen, and what plays goes on in the small player. Its `note` says when it starts. Keep it until the next one plays. |
-| `onnext` | `() => void` |  | On to the next one now. |
+| `onnext` | `() => void` |  | On to the next one now, with Play now. Leave it out when that is nothing that can play. |
+| `ways` | `Snippet` |  | What stands beside Play now: `Button`s, like one to rate what was watched. |
 | `onstay` | `() => void` |  | Someone wants what plays back on the whole screen: Escape. Leave out `next` from then on, and do that too when the picture in the small player is pressed. |
 | `controls` | `boolean` | `$bindable(false)` | Whether the controls are there, for what comes and goes along with them, like the pill. |
 | `stands` | `number` | `$bindable(0)` | How high the controls are, in px, or 0 while they are away. Out by itself, for the way past an intro, the pill counts too. For what stands above them, like a `Caption`. |
@@ -64,12 +65,14 @@ In the stage layer, while something has the whole screen, next to a `Player` in 
 - It draws none of them itself: they stand in the pill of a `Chat`, see [Controls](Controls.md), and the picture stays as it is behind it. `Hands` goes between the two. What a film can be set to and what comes next are `pages` of that pill.
 - While that `Chat` stands where the subtitles do, in the middle or on a phone, those come up at the top.
 - With `next` the one that comes after it has the whole screen, as a [Hero](Hero.md) with Play now (`onnext`) and its `note`, like when it starts. What plays goes back into the small [Player](Player.md) and plays on there, so keep a pill in that meanwhile. Escape is `onstay`, and a press on the picture in the small player is the same to you: leave out `next` then and the picture grows back. Meanwhile there are no controls here, no subtitles and nothing to pull down.
+- When nothing follows by itself, `next` is something else to watch, or what was watched. `ways` are the `Button`s beside Play now then, like one to rate what was watched and one that ends it. Leave out `onnext` when it cannot be played.
+- While `next` has the screen, hand the `Chat` a `playing` without `segments`, or the way past the credits lies over Play now.
 - Keep `next` until that one is `playing`. The picture then grows out of the small player over it.
 - `size` is how large those are: the sizes of a `title`, a `long` text and a `hero`, so no size of their own.
 - Under a song stand the blur and the dark of an `Edge`. A film has neither.
 - Keys: Space or K plays and pauses, the arrows go 10 seconds back and 30 on, M mutes, Z fills, F takes the whole display, Escape goes back. Escape first closes what is open in it.
 - With `host`, whatever changes it for everyone is off, and its line says who has the controls. Volume, subtitles and going back still work.
-- Take the pills along: `shown={controls}`. What there is to say meanwhile goes in a `Caption` with `above={stands}`, whose own height goes back as `under`, like the next episode before its credits, a note with `left`. With `waits={hands.shows}` it makes way while someone is on the line. Keep its height in `under` meanwhile, or the subtitles come up in its place.
+- Take the pills along: `shown={controls}`. What there is to say meanwhile goes in a `Caption` with `above={stands}`, whose own height goes back as `under`, like the next episode in a party. With `waits={hands.shows}` it makes way while someone is on the line. Keep its height in `under` meanwhile, or the subtitles come up in its place.
 - `covered` while the side is open: the controls leave and their keys wait.
 - `quiet` while someone writes in a `Chat` over it: the controls stay away whatever the pointer does, and the keys still work. The press that ends it only does that, and the next move brings them back.
 - `F` only works where the browser allows the whole display.
