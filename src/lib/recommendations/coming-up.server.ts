@@ -37,7 +37,7 @@ export async function comingUp(userId: string, url: URL, signal: AbortSignal): P
           and ${kind === 'movie' ? sql`m.kind='movie'` : sql`(e.show_id is not null or m.kind='show' and not exists(select 1 from episodes other join media part on part.id=other.media_id where other.show_id=m.id and part.release_date>=${from}::date))`}
       ), next as (
         select dated.*,row_number() over(partition by title order by "on",season,episode,id) as place,count(*) over(partition by title,"on")::int as many from dated where ${limit ?? sql`true`} and ${own ?? sql`true`}
-      ) select id,"on"::text as on,many from next where place=1 order by next."on",title limit ${TITLES}`));
+      ) select case when id=home then title else id end as id,"on"::text as on,many from next where place=1 order by next."on",title limit ${TITLES}`));
     const cards = new Map((await mediaViewsForIds(userId, rows.map(({ id }) => id))).map((item) => [item.id, item]));
     return { coming: rows.flatMap(({ id, on, many }) => { const item = cards.get(id); return item ? [{ item, on, many }] : []; }) };
   });

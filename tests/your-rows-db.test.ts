@@ -153,6 +153,11 @@ run('coming up has everything with a day, whoever follows it, and each show once
   await getDb().insert(s.showLinks).values({ rootId: root.show, seasonNumber: 2, partId: part.show, partSeason: 1, state: 'linked', shown: 'together', madeBy: 'admin', reason: 'admin' });
   const split = (await ask<ComingUpAnswer>('coming-up', { kind: 'show', from: '2031-05-06' })).coming.filter(({ item }) => item.showTitle?.startsWith('Split'));
   expect(split.map(({ item, on, many }) => [item.id, item.showTitle, on, many])).toEqual([[root.ids[0]!, 'Split', '2031-05-06', 2]]);
+  // Before its episodes have a day, it is the day of the part itself, on the card of the whole show.
+  const whole = await series('Whole', [[1, 1, '2020-01-01']]), next = (await series('Whole part', [[1, 1, '2020-02-01']])).show;
+  await getSql()`update media set release_date='2031-05-08' where id=${next}`;
+  await getDb().insert(s.showLinks).values({ rootId: whole.show, seasonNumber: 2, partId: next, partSeason: 1, state: 'linked', shown: 'together', madeBy: 'admin', reason: 'admin' });
+  expect((await ask<ComingUpAnswer>('coming-up', { kind: 'show', from: '2031-05-08' })).coming.map(({ item, on }) => [item.id, on])).toContainEqual([whole.show, '2031-05-08']);
   expect(ask('coming-up', { kind: 'album', from })).rejects.toThrow(); expect(ask('coming-up', { kind: 'movie' })).rejects.toThrow();
 });
 run('a season TMDB keeps as a show of its own comes to whoever began the show it belongs to, until they drop that', async () => {
