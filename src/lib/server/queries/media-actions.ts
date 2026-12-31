@@ -2,7 +2,7 @@ import { eventRewatch } from '#lib/core/tracking/recorded-watches.server.js';
 import { effectiveReleaseDate } from '#lib/catalogue/metadata/release-date.server.js';
 import { activeCheckinSql } from '#lib/social/checkins-query.server.js';
 import { supportsCheckin } from '#lib/social/checkins.js';
-import { historyScope } from '../../core/tracking/history-scope.server';
+import { historyScope, inside } from '../../core/tracking/history-scope.server';
 import { wholeWorkId } from '../../core/tracking/continue.server';
 import { rewatchFields } from '../../core/tracking/rewatch.server';
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
@@ -38,12 +38,8 @@ export async function mediaActionData(userId: string, mediaId: string): Promise<
     .where(eq(s.media.id, mediaId));
   const hasReleaseDate = ['show', 'season', 'collection'].includes(item.kind)
     ? (
-        await db.execute(sql`with recursive scope(id) as (
-        select ${mediaId}::uuid union select edge.id from scope parent join lateral (
-          select media_id id from show_episodes where (show_id=parent.id and not is_special) or season_id=parent.id
-          union select child_id from media_relationships where parent_id=parent.id and kind in ('collection','franchise')
-        ) edge on true
-      ) select 1 from media where id in (select id from scope) and kind in ('movie','episode') and ${effectiveReleaseDate(sql`media.id`,config.metadataSource)} <= (now() at time zone 'UTC')::date limit 1`)
+        await db.execute(sql`with recursive ${inside(sql`select ${mediaId}::uuid`, true)}
+      select 1 from media where id in (select id from scope) and kind in ('movie','episode') and ${effectiveReleaseDate(sql`media.id`,config.metadataSource)} <= (now() at time zone 'UTC')::date limit 1`)
       ).length > 0
     : !!dated?.releaseDate && dated.releaseDate <= new Date().toISOString().slice(0, 10);
   const parentIds = new Set([
@@ -135,14 +131,7 @@ export async function mediaActionData(userId: string, mediaId: string): Promise<
     );
   const resetCandidates = [mediaId, ...views.map((view) => view.id)];
   const progressTargets = await db.execute<{ id: string }>(sql`
-    with recursive scope(root, id) as (
-      select id, id from media where ${inArray(sql`id`, resetCandidates)}
-      union
-      select parent.root, edge.id from scope parent join lateral (
-        select e.media_id id from show_episodes e where (e.show_id = parent.id and not e.is_special) or e.season_id = parent.id
-        union select r.child_id from media_relationships r where r.parent_id = parent.id and r.kind in ('collection', 'franchise')
-      ) edge on true
-    )
+    with recursive ${inside(sql`select id from media where ${inArray(sql`id`, resetCandidates)}`, true)}
     select distinct scope.root as id from scope join tracking_state on tracking_state.media_id = scope.id
     where tracking_state.user_id = ${userId} and (${rewatchFields(userId, sql`scope.id`).progress}) > 0
   `);

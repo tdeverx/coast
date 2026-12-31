@@ -784,11 +784,13 @@ export async function mediaViews(
   return options.query ? rankSearch(views, options.query).sort((a, b) => Number(b.available) - Number(a.available)) : views;
 }
 
+/** by hand: as many as one read takes. Each batch asks the same questions again, so a show with thousands of episodes takes few large ones. */
+const LIST_BATCH = 500;
 /** Explicit membership remains complete; each ordered hydration batch stays bounded. */
 export async function mediaViewsForIds(userId: string, ids: string[], viewerId = userId, airedProgress = false, progressPresentation?: ProgressPresentation, exact = false): Promise<MediaView[]> {
   const unique = [...new Set(ids)], cards = new Map<string,MediaView>();
-  for (let offset=0;offset<unique.length;offset+=PAGE_SIZE)
-    for (const card of await mediaViews(userId,{ids:unique.slice(offset,offset+PAGE_SIZE),limit:PAGE_SIZE,airedProgress,progressPresentation,exact},viewerId))
+  for (let offset=0;offset<unique.length;offset+=LIST_BATCH)
+    for (const card of await mediaViews(userId,{ids:unique.slice(offset,offset+LIST_BATCH),limit:LIST_BATCH,airedProgress,progressPresentation,exact},viewerId))
       cards.set(card.id,card);
   // One that is only shown as a season of another show came back as that show.
   const away = unique.filter(id => !cards.has(id)), wholes = new Map(away.length ? (await getDb().select({ id: s.shows.mediaId, whole: wholeShow(sql`${s.shows.mediaId}`) })
