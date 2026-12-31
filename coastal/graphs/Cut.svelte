@@ -7,6 +7,6 @@
 </script>
 
 <g class="comes" {@attach back(() => aside)} style:--n={n} data-at={at}>
-  {#if art}<clipPath {id}><path {d} clip-rule="evenodd" /></clipPath><g clip-path="url(#{id})"><image href={art} {x} {y} width={Math.max(0, w)} height={Math.max(0, h)} preserveAspectRatio={fit} {filter} /></g>
+  {#if art}<clipPath {id}><path {d} clip-rule="evenodd" /></clipPath><g clip-path="url(#{id})"><g {filter}><image href={art} {x} {y} width={Math.max(0, w)} height={Math.max(0, h)} preserveAspectRatio={fit} /></g></g>
   {:else}<path class="ahead" {d} fill-rule="evenodd" />{/if}
 </g>

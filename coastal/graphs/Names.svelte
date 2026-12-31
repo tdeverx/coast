@@ -3,6 +3,7 @@
   import { useAside } from './aside.svelte';
   import { aside, LETTER } from './draw';
   import type { Drawn } from './forms';
+  import { isMarked } from '../materials/grey';
   let { form, on }: Drawn<'names'> = $props();
   const back = useAside();
   const { h, box, phone, at } = $derived(on), { gap } = $derived(on.tokens);
@@ -19,7 +20,7 @@
   });
 </script>
 
-<div class="names" style:left="{box.x}px" style:width="{box.w}px" style:height="{h}px" style:--art={form.art ? `url(${JSON.stringify(form.art)})` : undefined}>
+<div class="names" data-grey={(form.art && isMarked(form.art)) || undefined} style:left="{box.x}px" style:width="{box.w}px" style:height="{h}px" style:--art={form.art ? `url(${JSON.stringify(form.art)})` : undefined}>
   {#each form.parts as { name, much }, i (i)}<span class="comes" class:cut={form.art} {@attach back(() => aside(at, i))} data-at={i} style:--n={i / form.parts.length} style:font-size="{least + most * Math.pow(much, 0.9)}px">{name}</span>{/each}
 </div>
 

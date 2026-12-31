@@ -14,6 +14,7 @@
   import ListOf from '../library/ListOf.svelte';
   import Progress from '../progress/Progress.svelte';
   import Episodes from '../title/Episodes.svelte';
+  import Stats from '../stats/Stats.svelte';
   import Pictures from '../title/Pictures.svelte';
   import { heroOf, shownOf } from '../titles';
   import About from './About.svelte';
@@ -71,6 +72,7 @@
   <Section title={one.name} href={one.href} list onnear={near}>{#each one.groups as { label, title, lines } (label)}{#if one.loose}{#each lines as line, i (i)}<Cell {...line} />{/each}{:else if lines.length}<Cells {title} label={title ? undefined : label}>{#each lines as line, i (i)}<Cell {...line} />{/each}</Cells>{/if}{/each}</Section>
 {:else if one.as === 'together'}<Together piece={one.piece} {known} onnear={near} />
 {:else if one.as === 'about'}<About {one} onnear={near} />
+{:else if one.as === 'stats'}<Stats drawings={one.drawings} onnear={near} />
 {:else if one.as === 'friends'}{@const { art } = one}
   <Section title="Friends" list onnear={near}>{#each one.friends as { id, says, face } (id)}<Rows label={says} notes={[{ id, title: says, faces: [face], art, open: () => open(profilePath(id)) }]} />{/each}</Section>
 {:else if one.as === 'mosaic'}{@const { pieces, art, says, here, onpick } = one}{@const now = pieces[looked ?? -1] ?? pieces.find(({ id }) => id === here)}

@@ -17,6 +17,8 @@ import { told } from '../notes/told';
 import { discussions } from '../together/title.svelte';
 import type { Acts, Fill, Line, Spec } from '../page/sheet';
 import { under } from '../page/under';
+import { stats } from '../stats/row.svelte';
+import { ofReading } from '../stats/read';
 import { picturesOf, stillOf } from '../pictures';
 import { plays } from '../plays.svelte';
 import { friendsOf } from '../title/friends';
@@ -70,10 +72,12 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
     ...detailsWithTopics(readingFacts(detail.item).filter(({ label }) => label !== 'Series' && label !== 'Issue'), detail.item.topics ?? [], hands.can.all),
     ...(heard && page.data.user?.role === 'admin' ? [{ icon: 'headphones' as const, label: 'The audiobook is another book', line: 'Takes it off this page, for everyone here', disabled: busy, onclick: () => void apart(heard) }] : []),
   ]));
+  // They are about the one that is up, like the rest of the page.
+  const numbers = stats(hands, () => on || undefined, (all, crowd) => (card && top ? ofReading({ kind, card, pages: top.pages, id: on }, run, all, crowd) : []));
   const rows = $derived.by((): Spec[] => (!detail || !card ? [] : [
     { key: 'run', name: 'In order', as: 'cards', ask: () => around?.once(), at: begins, still: true, guide: true, here: chosen, onpick: choose, onlook: (which) => { looked = which; }, cards: run ? issues.map((one, i) => { const shown = shownOf(one.card); return { place: one.number && Number.isFinite(Number(one.number)) ? one.number : i + 1, title: { ...shown, id: one.id, name: issueName(kind, one, run.name), line: placeIn(issues, i), facts: { ...shown.facts, ...changed.of(one.id) } } }; }) : [] },
     ...(heard ? [{ key: 'chapters', name: 'To listen to', as: 'lines' as const, groups: chaptersOf(heard, hands.can.play) }] : []),
-    ...talks.rows,
+    numbers.row, ...talks.rows,
     { key: 'friends', as: 'friends', ask: () => { known.show([on]); }, friends: friendsOf(known.social[on], !card.watched), art: picturesOf(card, false)[0] },
     pictures.row,
     { key: 'about', as: 'about', art: stillOf(card), ask: () => credits?.load(), id: on, story: top?.story, details: facts },

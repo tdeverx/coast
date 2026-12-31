@@ -12,7 +12,7 @@
   const back = useAside();
   const { h, box, phone, at } = $derived(on), { nest, gap, edge, tight, control } = $derived(on.tokens);
   /** A line is never higher than one of five, so one line stands at the top of the card like the first of many. */
-  const lines = $derived(Math.max(3, form.parts.length)), high = $derived(h / lines), pad = $derived(phone ? gap : edge), size = $derived(Math.min(control, high - nest)), role = $derived(phone || high < 72 ? 'title' as const : 'hero' as const), x = $derived(box.x + pad + size + (phone ? nest : gap)), star = $derived(role === 'hero' ? 28 : 14), stars = $derived(5 * star + 4 * (role === 'hero' ? tight : 0)), room = $derived(box.x + box.w - pad - stars - x);
+  const lines = $derived(Math.max(3, form.parts.length)), high = $derived(h / lines), pad = $derived(phone ? gap : edge), size = $derived(Math.min(control, high - nest)), role = $derived(phone ? 'body' as const : high < 72 ? 'title' as const : 'hero' as const), x = $derived(box.x + pad + size + (phone ? nest : gap)), star = $derived(role === 'hero' ? 28 : 14), stars = $derived(5 * star + 4 * (role === 'hero' ? tight : 0)), room = $derived(box.x + box.w - pad - stars - x);
 </script>
 
 <Pic art={form.art} x={box.x} y={0} w={box.w} {h} dim="words" />

@@ -13,7 +13,7 @@
   const inside = $derived(w > 160 && high > 56);
 </script>
 
-<Pic art={form.art} {...whole} at={0} dim={at === 0 ? undefined : 'words'} />
-{#if part}<Pic art={form.art} x={box.x + nest} y={h - nest - high} {w} h={high} at={1} corner={radius - nest} n={0.5} dim={at === 0 ? 'words' : undefined} />{/if}
+<Pic art={form.art} {...whole} at={0} dim={at === 0 ? 'top' : 'words'} />
+{#if part}<Pic art={form.art} x={box.x + nest} y={h - nest - high} {w} h={high} at={1} corner={radius - nest} n={0.5} dim={at === 0 ? 'words' : inside ? 'bottom' : undefined} />{/if}
 <Words x={box.x + box.w - gap} y={gap} text={form.parts[0]!.label} role="title" side="end" n={0.5} />
 {#if part}<Words x={box.x + nest + (inside ? gap : w + nest)} y={h - (inside ? nest + gap + 24 : nest + Math.max(24, high))} text={part.label} role="title" side="start" n={0.8} />{/if}
