@@ -3,7 +3,7 @@ import type { DynamicRow } from '../src/lib/recommendations/model';
 import type { Airing, RowPlan, RowSeed } from '../src/lib/recommendations/your-rows';
 import type { MediaView } from '../src/lib/ui/types';
 import { channelsOf, daysOf, endings, shares, untilOf, watchedIn, dateOf } from '../src/next/for-you/cards';
-import { aboutOf, heard, idOf, keyOf, listened, mixedOf, onward, shared, soon, spread } from '../src/next/for-you/spread';
+import { aboutOf, heard, idOf, keyOf, listened, mixedOf, onward, shared, soon, spread, yours } from '../src/next/for-you/spread';
 import { clock } from '../src/next/when';
 import { writeAs } from 'coastal/plain';
 
@@ -19,7 +19,7 @@ test('without a plan the page has the rows it always had', () => expect(names(un
 test('no row comes twice, on any day', () => { for (let day = 0; day < 40; day++) { const keys = spread(plan, day, 20).map(keyOf); expect(new Set(keys).size).toBe(keys.length); } });
 test('a row that cannot be filled is not planned', () => {
   const none: RowPlan = { media, social: false, seeds: [], genres: [], popular: false, stars: [], years: false, albums: false, collections: false, releases: false, before: 0, networks: [], studios: [], nights: false, loved: false, worlds: false };
-  expect(names(none)).toEqual(['in-time', 'new', 'across', 'friends', 'worth', 'tonight']);
+  expect(names(none)).toEqual(['in-time', 'new', 'across', 'friends', 'worth', 'tonight', 'releases', 'releases']);
 });
 test('because you liked one is never about the one another row is like', () => { for (let day = 0; day < 40; day++) { const rows = spread(plan, day, 20), of = (row: string) => rows.flatMap((one) => (one.row === row && 'seed' in one ? [one.seed.item.id] : [])); expect(of('because')).toHaveLength(1); expect(of('like')).toHaveLength(1); expect(of('because')).not.toEqual(of('like')); } });
 test('the row about the evening is only there in the evening', () => { expect(names(plan, 0, 9)).not.toContain('in-time'); expect(names(plan, 0, 17)).toContain('in-time'); expect(names(plan, 0, 23)).not.toContain('in-time'); });
@@ -53,9 +53,14 @@ test('parts of one show are one, and what is on at once gets its own line', () =
   expect(lines.map(({ name, all }) => [name, all.map((one) => one.id)])).toEqual([['One', ['1', '4']], ['One', ['3']], ['Two', ['5']]]);
   expect(lines[0]!.all[0]).toMatchObject({ minutes: 60, line: '2 episodes', at: 1200 }); expect(lines[0]!.all[1]!.minutes).toBe(60);
 });
-test('a day stands before the first of it, and the past is left out', () => {
-  const now = new Date(2026, 0, 10, 12), cards = daysOf([item('old', { releaseDate: '2026-01-09' }), item('b', { releaseDate: '2026-01-11' }), item('a', { releaseDate: '2026-01-10' }), item('c', { releaseDate: '2026-01-11' })], now);
+test('a day stands before the first of it, and an episode has the poster of its show', () => {
+  const now = new Date(2026, 0, 10, 12), cards = daysOf([{ item: item('a', {}), on: '2026-01-10', many: 1 }, { item: item('b', { kind: 'show' }), on: '2026-01-11', many: 1 }, { item: item('c', { kind: 'episode', showId: 'x', showTitle: 'X', seasonNumber: 2, episodeNumber: 1 } as Partial<MediaView>), on: '2026-01-11', many: 3 }], now);
   expect(cards.map(({ title, place, label }) => [title.id, place, label])).toEqual([['a', 10, 'Today'], ['b', 11, 'Tomorrow'], ['c', undefined, undefined]]);
+  expect(cards.map(({ title, whole }) => [title.line, whole])).toEqual([['Comes out', false], ['A new show', false], ['3 episodes', true]]);
+});
+test('what comes out has a row for movies and one for shows, whoever follows it', () => {
+  for (const of of [plan, { ...plan, releases: false }]) expect(spread(of).filter(({ row }) => row === 'releases').map(aboutOf)).toEqual([['movie'], ['show']]);
+  expect(yours(plan).some(({ row }) => row === 'releases')).toBe(false);
 });
 test('small ones', () => {
   expect(shares(item('a', { genres: ['Drama', 'Comedy'] }), item('b', { genres: ['Drama'] }))).toBe('Drama');

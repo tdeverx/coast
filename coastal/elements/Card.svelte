@@ -232,7 +232,7 @@
 {#snippet corner(where: Corner)}<Swap id={shown[where]?.id} what={shown[where]}>{#snippet children(it)}{@render badge(it, where)}{/snippet}</Swap>{/snippet}
 
 {#snippet picture()}
-  <div class="picture" class:out class:spans data-shape={shape} {@attach spans && nest && measureNest} {@attach round && follow('--wide', () => wide || undefined, 'push')} {@attach whole} {@attach attend} {@attach watch} {@attach onrest && waitsFor}>
+  <div class="picture" data-lg-apart class:out class:spans data-shape={shape} {@attach spans && nest && measureNest} {@attach round && follow('--wide', () => wide || undefined, 'push')} {@attach whole} {@attach attend} {@attach watch} {@attach onrest && waitsFor}>
     <Look {shape} {large} across={spans} beside={spans && !!nest && !above} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} clears={!!action && !does && !slim} onroom={(px) => { room = px; }}>{#if drawn}{@render drawn()}{:else}<Media {art} {name} {shape} {icon} across={spans} large={size === 'alone'} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{/if}{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
     {#if href}<a class="open" data-hit data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" data-hit type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>

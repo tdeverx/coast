@@ -206,7 +206,7 @@ export async function screenWorkSummaries(userId: string, ids: string[], viewerI
 }
 
 /** The link of a season that has no place of its own any more: everything of it is shown as part of the whole show. */
-const onlyTogether = (showId: typeof s.episodes.showId | typeof s.seasons.showId, seasonNumber: typeof s.episodes.seasonNumber | typeof s.seasons.seasonNumber) => and(
+export const onlyTogether = (showId: typeof s.episodes.showId | typeof s.seasons.showId | SQL, seasonNumber: typeof s.episodes.seasonNumber | typeof s.seasons.seasonNumber | SQL) => and(
   eq(s.showLinks.partId, showId), eq(s.showLinks.partSeason, seasonNumber), eq(s.showLinks.state, 'linked'), eq(s.showLinks.shown, 'together'),
   sql`not exists(select 1 from filled_seasons own where own.show_id=${s.showLinks.rootId} and own.season_number=${s.showLinks.seasonNumber})`);
 /** The show that stands in for this one everywhere, when it is only shown as a season of that. */

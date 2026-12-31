@@ -101,7 +101,7 @@
   {#if filled === 'failed'}<Trouble caption {onretry} />
   {:else}<Empty caption sky="clear" title={own.row === 'in-time' ? 'Nothing is over by then' : 'Nothing with this many stars'} />{/if}
 {/snippet}
-{#snippet one(it: One)}<Title title={it.title} caption still={own.row === 'miss' || line.large} large={line.large} why={explains.has(own.row)} {known} onpoint={point(it)} />{/snippet}
+{#snippet one(it: One)}<Title title={it.title} caption whole={it.whole} still={own.row === 'miss' || line.large} large={line.large} why={explains.has(own.row)} {known} onpoint={point(it)} />{/snippet}
 
 {#snippet inside()}<Section title="In this collection" at={all?.at ?? 0}>{#each cards as it (it.title.id)}{@render one(it)}{/each}</Section>{/snippet}
 

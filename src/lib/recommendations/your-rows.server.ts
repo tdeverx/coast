@@ -15,6 +15,7 @@ import { hasPermittedMediaSource, mediaViewsForIds } from '#lib/server/queries/m
 import { titlesOf, worldLogos, worldsFor } from '#lib/server/queries/worlds.js';
 import { browseSources } from './browse-sources.server';
 import { suggested } from '#lib/social/taste-said.server.js';
+import { comingUp } from './coming-up.server';
 import { interestWorks } from './interests.server';
 import { saidGenres } from './said-genres.server';
 import type { MakerKind } from '#lib/media/makers.js';
@@ -44,6 +45,8 @@ type Id = ReturnType<typeof sql>;
 export async function yourRows(userId: string, row: string, url: URL, signal: AbortSignal) {
   // The plan is about every medium, the rows below it only about movies and shows.
   if (row !== 'plan') await requireFeature(userId, 'screen');
+  // Looks elsewhere first, and keeps what it finds.
+  if (row === 'coming-up') return comingUp(userId, url, signal);
   return withReadCancellation(signal, async () => {
     switch (row) {
       case 'plan': return rowPlan(userId, signal);

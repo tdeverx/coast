@@ -118,8 +118,8 @@ export class Queue {
     return near.flatMap(({ id }, i): Queued[] => {
       const film = this.#film(id), on = from + i === now, playing = this.#playback.last;
       if (!film) return on && playing ? [{ id: this.#keys[from + i]!, name: playing.title, art: playing.art ? [playing.art] : undefined, line: 'Playing' }] : [];
-      const { wides, talls, line } = shownOf(film), place = placeOf(film, true);
-      return [{ id: this.#keys[from + i]!, name: film.title, art: film.kind === 'episode' ? [...wides, ...talls] : [...talls, ...wides], off: !film.available,
+      const { wides, thumbs, talls, line } = shownOf(film), place = placeOf(film, true);
+      return [{ id: this.#keys[from + i]!, name: film.title, art: film.kind === 'episode' ? [...thumbs, ...talls] : [...talls, ...wides], off: !film.available,
         line: on ? 'Playing' : !film.available ? 'Not here to play' : film.kind === 'episode' ? [shows.size > 1 ? film.showTitle : undefined, place].filter(Boolean).join('  ') : line }];
     });
   });

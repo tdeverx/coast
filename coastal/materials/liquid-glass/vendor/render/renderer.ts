@@ -832,10 +832,13 @@ export class Renderer {
       gpu.meter.cancelWaiting(id);
     }
     plans.sort((a, b) => a.surface.rank - b.surface.rank || a.surface.id - b.surface.id);
+    const byId = this.byId;
+    byId.clear();
+    for (const surface of surfaces) byId.set(surface.id, surface);
     // Coast: what the page draws itself is only needed where glass above it, or what that glass sees, reads it.
     for (let index = plans.length - 1; index >= 0; index -= 1) {
       const { surface, ink } = plans[index]!;
-      if (surface.unshown && !plans.some((above, at) => at > index && above.surface.rank > surface.rank && intersects(ink, above.paint))) plans.splice(index, 1);
+      if (surface.unshown && !plans.some((above, at) => at > index && above.surface.rank > surface.rank && intersects(ink, above.paint) && !isBeside(surface, above.surface, byId))) plans.splice(index, 1);
     }
     for (const plan of plans) {
       const { material, shapes } = plan.facts;
@@ -851,9 +854,6 @@ export class Renderer {
     // where they are, or they read where it is). Surfaces that don't overlap share a level, so
     // the number of backdrop layers is how deep glass is stacked, not how many surfaces there
     // are: 32 cards gliding over a page are two or three levels, not 32.
-    const byId = this.byId;
-    byId.clear();
-    for (const surface of surfaces) byId.set(surface.id, surface);
     const groups: Plan[][] = [];
     plans.forEach((plan, index) => {
       let level = 0;
@@ -2479,9 +2479,11 @@ const isHidden = (plan: Plan): boolean => plan.surface.opacity <= 0;
  * Upstream stacks them, a backdrop as big as the screen for every row that is closer to the last than its
  * frost reaches, and one more for what stands on it.
  */
-const isBeside = (a: SurfaceFrame, b: SurfaceFrame, all: ReadonlyMap<number, SurfaceFrame>): boolean => {
+export const isBeside = (a: SurfaceFrame, b: SurfaceFrame, all: ReadonlyMap<number, SurfaceFrame>): boolean => {
   // Two pages of which one covers the other: what the lower one's glass shows is under a picture that is drawn before it.
   if (isOther(a, b)) return true;
+  // Two cards of a row: each has only its own picture behind it. Upstream stacks the glass of all that a pointer passed.
+  if (a.apart !== undefined && b.apart !== undefined && a.apart !== b.apart && clears(a.screen, b.screen)) return true;
   // What each stands on, from itself outwards.
   const chain: SurfaceFrame[] = [];
   for (let at: SurfaceFrame | undefined = a; at && chain.length < 16; at = at.within === undefined ? undefined : all.get(at.within)) chain.push(at);
@@ -2494,13 +2496,16 @@ const isBeside = (a: SurfaceFrame, b: SurfaceFrame, all: ReadonlyMap<number, Sur
     if (index >= 0) {
       below = chain[index];
       if (!below || below === at) return false;
-      const p = below.screen, q = at.screen;
-      return p.x + p.width <= q.x || q.x + q.width <= p.x || p.y + p.height <= q.y || q.y + q.height <= p.y;
+      return clears(below.screen, at.screen);
     }
     at = all.get(at.within);
   }
   return false;
 };
+
+/** Whether two boxes have nothing in common. */
+const clears = (p: SurfaceFrame["screen"], q: SurfaceFrame["screen"]): boolean =>
+  p.x + p.width <= q.x || q.x + q.width <= p.x || p.y + p.height <= q.y || q.y + q.height <= p.y;
 
 /** Coast: whether they are on two pages of which one covers the other (`sheet`). */
 const isOther = (a: SurfaceFrame, b: SurfaceFrame): boolean => !!a.sheet && !!b.sheet && a.sheet !== b.sheet;
