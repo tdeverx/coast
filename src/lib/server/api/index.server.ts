@@ -206,6 +206,7 @@ export const handler: RequestHandler = async (event) => {
     }
     if(path[0]==='worlds'&&path.length<=2&&method==='GET')return Response.json(await handleWorlds(uid,path[1],request.signal));
     if(path[0]==='for-you'&&path.length===2&&method==='GET')return Response.json(await yourRows(uid,path[1],url,request.signal));
+    if(path[0]==='topics'&&path.length===2&&path[1]==='here'&&method==='GET')return Response.json(await (await import('#lib/recommendations/generic.server.js')).topicHere(uid,url.searchParams.get('name')??'',request.signal));
     if(path[0]==='makers'&&method==='GET')return Response.json(await makerData(uid,path.slice(1),url,request.signal));
     if(path[0]==='synced') {
       if(path.length===1&&method==='GET'){

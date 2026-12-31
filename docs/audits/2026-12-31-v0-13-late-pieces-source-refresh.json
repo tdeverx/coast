@@ -5,12 +5,17 @@
   "review": [
     "Chapters is no longer a way to show a list: a list that used it shows as Ranked in the same order. What was saved stays in the database, only types and comments of the schema change. The automation canvas and the award studio share one frame.",
     "One new row of numbers on the pages of movies, shows, albums, books, comics and games, read through a new route that only names friends for what they share and stays closed for managed profiles. A collection across the page takes the picture of a title that is there. Who may see what stays as it was.",
-    "The page before stays, at most 600 ms, while the next one has nothing to show."
+    "The page before stays, at most 600 ms, while the next one has nothing to show.",
+    "Record what match explanations and About now say"
   ],
   "files": {
     "docs/social.md": {
       "previous": "fcd824a7a245dd66a7ff93978f0126fc2462d57d9a31c9b715f72ad34ef9faf5",
       "current": "33f74366a546b49e1361a5ba408b7f84241fd9de056b4448f2431df19f695844"
+    },
+    "docs/taste-match.md": {
+      "previous": "5d3046212e6a699bce6791dd6cec6c98493958d51b98ecd01c974ffb0b3e104d",
+      "current": "8f0853f955c4a5179dcd7d96557f1d0279604df5dd0298ab14e48de646cf3151"
     },
     "src/lib/core/lists/service.server.ts": {
       "previous": "75df1c96f2c5f8be397fae9d13e6c8afbd9c106b4756dd65692f244b1bdffe1b",
@@ -24,9 +29,17 @@
       "previous": "2aa7195829f5b5ebe81c435a88aad5712a5d8d6b6b551c3008dd30e511b639b7",
       "current": "35ed440ab9890f9911815647373b7eacc6f1239b766b1af143d38cb2270f58d0"
     },
+    "src/lib/recommendations/generic.server.ts": {
+      "previous": "96c74e2b6259e32b6b9e0e21a1b420e3bd869a3f289aca0d4debc8148f1f7992",
+      "current": "f31845cf285bb1b3411821c0a2b2ec11cd315ad3c49def9065f89f9fda74b214"
+    },
     "src/lib/server/api/index.server.ts": {
       "previous": "2259c78cb25257e3a660f445ea6b3327df787df8d2c24cf79850086edbcb97ad",
-      "current": "7c4dae43d87b97900c76f43bbd6bba3f467d5ef2377f65ded5195c887de15068"
+      "current": "daf954d62a5d521a886a0bf8ac945e9b441e434568a7976a11526fc1dd2ee343"
+    },
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "e0aed1b18305351ab0f435da89884448b80a601ba7282c649c8307d98a940535",
+      "current": "501808e178c2a3d43112ed08a2ba005b8f4d0284576a04c9b354dc5b9304308e"
     },
     "src/lib/server/db/schema.ts": {
       "previous": "d89a92dbe18c010081c19d79225d36aaa7ccec513c6dd5fe4c1872ae106911df",
@@ -35,6 +48,26 @@
     "src/lib/server/queries/list-pages.server.ts": {
       "previous": "b2fc49f79e5f1a3a659af87f9b34f405ab2e1704c73e99eee7a4634543946747",
       "current": "b4ba4ea942e0bda7b7d7110b229bd43c77f63326ceb6ee7789af53172cc25dbc"
+    },
+    "src/lib/social/taste-page.ts": {
+      "previous": "e1d7d81669214c4d6a6de1ac6bfc781de8fd226c6b13b6c583d058865d4016c0",
+      "current": "c0c73e58af72d9710a0110356128fc0d6f487ab8ad6209a5226387b719a1843e"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "7b630c8d2192af652776db55faad79b099d6a9916d2bb08083f6c4c555a94eb6",
+      "current": "25bc7cbe2148edc839600e1af2a22850644135ddff31002dc0681035284a63e5"
+    },
+    "src/lib/social/taste-reasons.ts": {
+      "previous": "c418170b97c9fe105561586e4147973c937ff14417f903e137ec543c8dcf722e",
+      "current": "1dc01a4b45ea8dab30fbd5fc3ceab68292c4e71185faf7f1956feeae3a558e5f"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "1a23f190a188f5dd769d342e6350b9dd1c0f27eca1776438a96fc9f5030ef4d5",
+      "current": "6c62d4eb959b0761b6e230aed89db43b255bb3658345d4aa70b000acc6a72985"
+    },
+    "src/lib/social/taste-said.ts": {
+      "previous": "5bba98d4f022aa01850b1832560b8a8621854661ff6ccca56dddceecbccc68f1",
+      "current": "d842b0741bfd1a20b33248763ee5720a4d4faea75b6e7cc5177b09b32b2da081"
     },
     "src/next/Shell.svelte": {
       "previous": "0a56584e6fa21f8f62e927c59f98e02be6762a3601bbe506cd24f3d351c2a216",
@@ -50,35 +83,71 @@
     },
     "src/next/games/sheet.svelte.ts": {
       "previous": "15c82f9e06e3973cafbfdd89ec4cadcf71dcce169f813f0af0acff7880b6a946",
-      "current": "25c01bc021d0dfc7d4027419eb275b9d47cb80d43025b363407ec9e71ebdce33"
+      "current": "ae4e9432c0a06054704363908b5898c7e03b8a899485a695bedca572bd88638e"
+    },
+    "src/next/genres/sheet.svelte.ts": {
+      "previous": "2addeb36d95180ad7174743ade79128501707510fbc047bdfdd9f7d540d203a1",
+      "current": "a1cfb5765c44926f6355e169fac387a7ef4450f3f04e9f04ddf12f04ebae48d0"
+    },
+    "src/next/makers/sheet.svelte.ts": {
+      "previous": "c52d1aa49c3a4d501777b799b27efffca382babef76515f6296c4b2cbdd0fc7c",
+      "current": "15327a8cb52817315e5300f6c864e4ee434f5802db333d322c18d9cdf83aa707"
     },
     "src/next/music/sheet.svelte.ts": {
       "previous": "7e59f8e9f9441e11b6d29caacc9a0adf1e21c12c4e0e036ff7a3eeedf94285e0",
-      "current": "81bbe5c591a9d94c6423e79775d988c9aa86668a0f48adcf12619bd7f5404c21"
+      "current": "526be057111a1fe2715a168fecf08c99366b0aa6716d3de344e9aee3ced1b218"
+    },
+    "src/next/page/About.svelte": {
+      "previous": "bca2d1f58f7a1a0c37074a4d87647407d7750cc8bc3463b13899a80314cb172d",
+      "current": "1529f4ce2f603d7f7454d984aa1b817491c5ccaeac188204e42fa0b2441ac647"
     },
     "src/next/page/Sheet.svelte": {
       "previous": "829af1a2af0bab9f8e77493d7faa2d972f3b3e6c1499ae766480ab0bd5a82a38",
       "current": "efb1c667aabe3d56829517bba6fab4b1c7ad20ed0d1afa12f425cc4af5e96b76"
     },
+    "src/next/page/facts.ts": {
+      "previous": "1d96a8262a94e0b282cb03cdc043c05abe2df5bfa638ded7e6628aeaeafef087",
+      "current": "a0e120abc71d715003d405e83d649dd61797fde16aa045a613d52dbb4a882492"
+    },
     "src/next/page/sheet.ts": {
       "previous": "942dba063560a9462ecb201d0fa096313dee6b5d3a7faf682bc3a7885724b33c",
-      "current": "0692c9da31d2636d996c1653b5c0a483b3f1fa9e83d845824e1cded2aac54574"
+      "current": "cc12b48b13612ae7be776d6646413e0585c09442c788e18831123115a3d21132"
     },
     "src/next/reading/sheet.svelte.ts": {
       "previous": "1e0134511d1fc08d3cab61dd09f0380ed0fc32948fdbeb2dbc5ee225b4da2b35",
-      "current": "c63190d574e4da30ed2ee7f665a7b20cb7565d8a37e8f5f88397bd37e05a1613"
+      "current": "334f8825bdfca45e088eed23e9c49d560c2786cbc44f3e4f76ba212097dde361"
+    },
+    "src/next/taste/words.ts": {
+      "previous": "67831141315ec4a35439b02d5652cdf9a7a8c013da02eece0ef23ac65c043bdb",
+      "current": "7aa825148503ef8f0cc41513166c426172ed2de00ca0d9acaa9281afb37a06a6"
     },
     "src/next/title/sheet.svelte.ts": {
       "previous": "a24367e0dd022cf438e8ec4221ed7094b9a73bffc34a0f513e99a3e94bfd69c6",
-      "current": "c22df0c1e75d9eb1e46db5b9fb9ee6848d5942bc81a46b403294931f1545ce2f"
+      "current": "548b66d21ccc5820f3673d79e5e4041e1dde19208dc976af61627022509c6a01"
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "f197b79fe9560b2a0a76a1a1da459b09afc035c96033f184e35b3f4b031ac108",
-      "current": "bc8947ff96f712eca50b0b2ae0101ce6f71033785416edef624b58555bccdc7c"
+      "current": "52c0fccd1a266235eb3435b2a1bc5022af37ecde831baf11e3e2aec17ceda257"
+    },
+    "tests/next-taste.test.ts": {
+      "previous": "f4ae686c12e170915aaa1325a8691a487ab9409b3a59ef1665538076c87bc666",
+      "current": "2ba0b0b07a16ef20e3f62a55046e0dabe70b0b394f15f894f76aef798cfa0129"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "4e6d97deb8b5edd354b58fd049b27bfa5bfc2e0baa8611cd15d8b662e1b4c4b0",
       "current": "0577249ed47622d7f73e9c37ad7bddf41b199a671c97f266fe86826a724546e2"
+    },
+    "tests/taste-cache-db.test.ts": {
+      "previous": "dce9db9e0f9dc66b5b2f977405abaec7bf936d5211d476e70323f52a80c7b0c3",
+      "current": "510e7a23ff72d52e1bba21af53c3d89d5335b510741da7ba8e08709d6175fa1a"
+    },
+    "tests/taste-said-db.test.ts": {
+      "previous": "8790b041fc97f0ba8ac70581b54456a027d1a40aaeaebcdab5cafaa35a98657f",
+      "current": "8bf21183888229f3ad6f7623cb010f7784c15c3a23e0a44ddf0cbc352a70a1fe"
+    },
+    "tests/topics-db.test.ts": {
+      "previous": "e3355feff763aaee86859888530c86a2c7fffb24491bbb5f901f46d80241c4e2",
+      "current": "81506d8d95acde659f3d4a7cb279eea6ed64e0bdf136013bed37b8d218410a1a"
     }
   }
 }

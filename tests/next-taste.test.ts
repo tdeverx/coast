@@ -1,12 +1,13 @@
-import { measuredReasons } from '../src/lib/social/taste-reasons';
+import { measuredReasons, type MatchReason } from '../src/lib/social/taste-reasons';
 import { partsOf, type Match } from '../src/next/card/asks/words';
 import type { TasteV2Signal } from '../src/lib/social/taste-v2';
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { Reason, Trait } from '../src/lib/social/taste-said';
 import type { TasteAnswer, TasteChoice } from '../src/lib/social/taste-page';
-import { aboutFits, there, topFits } from '../src/next/page/sheet';
-import { apartOf, factOf } from '../src/next/page/facts';
-import { doubtSays, exceptSays, goneSays, openOf, sidesOf, whySays } from '../src/next/taste/words';
+import { aboutFits, there, topFits, type Line } from '../src/next/page/sheet';
+import { day } from '../src/next/when';
+import { apartOf, factOf, inOrder } from '../src/next/page/facts';
+import { doubtSays, exceptSays, goneSays, openOf, sidesOf, tasteSays, whySays } from '../src/next/taste/words';
 import { compileRunes, moduleUrl } from './fixtures/ui-script';
 
 type Asked = { path: string; body?: { trait?: string; name?: string; how?: number | string | null; workId?: string; expected?: number | string | null }; done: (answer?: unknown) => void; fail: () => void };
@@ -145,8 +146,7 @@ test('the largest measured lift leads the card, About and the addition, even bes
   expect(reasons.map(one => one.short)).toEqual(['Harbor Studio + Drama','Fable Grey','Crime','You love drama']);
   expect(reasons[1]?.trait).toBe('person:772');
   const about = whySays(71,reasons).map(one => typeof one === 'string' ? one : one.text).join('');
-  expect(about).toContain('Harbor Studio + Drama');
-  expect(about).not.toContain('love drama');
+  expect(about).toBe('Harbor Studio and drama together usually work for you. Fable Grey usually works for you. You love drama. Against it, crime usually works less well for you.');
   const parts = partsOf({...core,base:50,reasons} as Match,'film');
   expect(parts[1].label).toBe(reasons[0].short);
   const value = (word:string) => Number(word.replace('%','').replace('−','-'));
@@ -155,25 +155,52 @@ test('the largest measured lift leads the card, About and the addition, even bes
   expect(zero.at(-1)?.points).toBe(0);
 });
 describe('why it fits, in a sentence', () => {
-  const own = (trait: Trait, name: string, how: -2 | -1 | 1 | 2): Reason => ({ trait, name, how, good: how > 0, short: '', line: '' }), learned = (trait: Trait, name: string, like: string, good = true): Reason => ({ trait, name, good, short: '', line: '', like });
-  const read = (score: number, ...reasons: Reason[]) => whySays(score, reasons).map((part) => (typeof part === 'string' ? part : `[${part.text}]`)).join('');
+  const own = (trait: Trait, name: string, how: -2 | -1 | 1 | 2): MatchReason => ({ trait, name, how, good: how > 0, short: '', line: '' }), learned = (trait: Trait, name: string, like: string, good = true): MatchReason => ({ trait, name, good, short: '', line: '', like });
+  const read = (score: number, ...reasons: MatchReason[]) => whySays(score, reasons).map((part) => (typeof part === 'string' ? part : `[${part.text}]`)).join('');
   const ghibli = own('studio:studio ghibli', 'Studio Ghibli', 2), fantasy = own('genre:fantasy', 'Fantasy', 2), anime = own('tag:anime', 'Anime', -1);
   test('what they said, what they rated, then what goes against it', () => {
-    expect(read(87, ghibli, fantasy, anime, learned('tag:witches', 'Witches', 'Kiki'))).toBe('A match because you love [Studio Ghibli] and [fantasy]. It shares [witches] with [Kiki], which you rated high. Against it, you dislike [anime].');
-    expect(read(80, ghibli, own('genre:family', 'Family', 1))).toBe('A match because you love [Studio Ghibli], and like [family].');
-    expect(read(80, { ...ghibli, how: undefined }, anime)).toBe('A match because you rate [Studio Ghibli] high. Against it, you dislike [anime].');
+    expect(read(87, ghibli, fantasy, anime, learned('tag:witches', 'Witches', 'Kiki'))).toBe('You love [Studio Ghibli] and [fantasy]. [Witches] is also in Kiki, which you rated high. Against it, you dislike [anime].');
+    expect(read(80, ghibli, own('genre:family', 'Family', 1))).toBe('You love [Studio Ghibli] and like [family].');
   });
   test('a low number begins with what brought it down', () => {
-    expect(read(20, ghibli, anime)).toBe('Not much of a match, because you dislike [anime]. Still, you love [Studio Ghibli].');
-    expect(read(30, learned('genre:war', 'War', 'Dunkirk', false), learned('tag:history', 'History', 'Dunkirk', false))).toBe('Not much of a match, because it shares [war] and [history] with [Dunkirk], which you rated low.');
+    expect(read(20, ghibli, anime)).toBe('You dislike [anime]. Still, you love [Studio Ghibli].');
+    expect(read(30, learned('genre:war', 'War', 'Dunkirk', false), learned('tag:history', 'History', 'Dunkirk', false))).toBe('[War] is also in Dunkirk, which you rated low. [History] is also in Dunkirk, which you rated low.');
   });
   test('with only the other side, or nothing at all', () => {
-    expect(read(55, anime)).toBe('Against it, you dislike [anime].');
-    expect(read(40, ghibli)).toBe('It still has something: you love [Studio Ghibli].');
+    expect(read(55, anime)).toBe('You dislike [anime].');
+    expect(read(40, ghibli)).toBe('You love [Studio Ghibli].');
     expect(whySays(70, [])).toEqual([]);
   });
+  const rated = (many: number, stars: number, best: string, bestStars = 5, usual = 3.6) => ({ many, stars, usual, best: { title: best, stars: bestStars }, worst: { title: 'The least of them', stars: 2 } });
+  test('what they watched and rated is said with its numbers', () => {
+    expect(read(88, { ...ghibli, ratings: rated(9, 4.6, 'Spirited Away') }, { ...learned('genre:drama', 'Drama', ''), like: undefined, seen: { many: 14, done: 12, again: 0, left: 0 } }))
+      .toBe('You love [Studio Ghibli] and rate it 4.6 on average over 9 movies, above your usual 3.6. Spirited Away is your highest with 5. [Drama] is in 14 movies you watched, 12 of them to the end.');
+    expect(read(80, { ...learned('studio:a24', 'A24', ''), like: undefined, ratings: rated(1, 5, 'Lady Bird') })).toBe('[A24] is also behind Lady Bird, which you gave 5 stars.');
+    expect(read(20, { ...learned('genre:horror', 'Horror', '', false), like: undefined, seen: { many: 4, done: 1, again: 0, left: 3 } })).toBe('You dropped 3 of the 4 movies with [horror].');
+  });
+  test('after the first, others need only their number, and what they said is always among them', () => {
+    const by = (trait: Trait, name: string, stars: number, points: number): MatchReason => ({ trait, name, good: true, short: '', line: '', points, ratings: rated(6, stars, 'Kiki') });
+    const more = [by('person:1', 'Hayao Miyazaki', 4.7, 9), by('genre:fantasy', 'Fantasy', 4.6, 7), by('tag:witches', 'Witches', 4.5, 5)];
+    expect(read(89, ...more)).toBe('You rate [Hayao Miyazaki] 4.7 on average over 6 movies, above your usual 3.6. Kiki is your highest with 5. You also rate [fantasy] 4.6 and [witches] 4.5.');
+    expect(read(89, ...more, { ...ghibli, points: 3 }, { ...by('tag:anime', 'Anime', 3.5, 1), told: -2, but: { trait: 'studio:studio ghibli', name: 'Studio Ghibli' } })).toEndWith('You also rate [fantasy] 4.6. You love [Studio Ghibli]. You hate [anime], but [Studio Ghibli] is an exception for you.');
+  });
+  test('an exception is said as one', () => {
+    expect(read(77, { ...ghibli, ratings: rated(3, 4.7, 'Spirited Away') }, { ...own('tag:anime', 'Anime', -2), but: { trait: 'studio:studio ghibli', name: 'Studio Ghibli' } })).toEndWith('Spirited Away is your highest with 5. You hate [anime], but [Studio Ghibli] is an exception for you.');
+  });
+  test('things without a name are only spoken of when there is nothing else', () => {
+    const other: MatchReason = { name: 'Other themes', good: true, short: '', line: '', minor: true };
+    expect(read(80, other, ghibli)).toBe('You love [Studio Ghibli].');
+    expect(read(80, other)).toBe('The smaller things in it are ones you tend to like.');
+  });
+  test('a studio, a genre or someone says what you think of it', () => {
+    const say = (one: Parameters<typeof tasteSays>[1]) => tasteSays({ trait: 'studio:a24', name: 'A24' }, one).map((part) => (typeof part === 'string' ? part : `[${part.text}]`)).join('');
+    expect(say({ how: 2, ratings: rated(4, 4.5, 'Lady Bird') })).toBe('You love [A24] and rate it 4.5 on average over 4 titles, above your usual 3.6. Lady Bird is your highest with 5.');
+    expect(say({ ratings: rated(1, 4, 'Lady Bird', 4) })).toBe('You gave Lady Bird 4 stars.');
+    expect(say({ how: -1 })).toBe('You dislike [A24].');
+    expect(say({})).toBe('');
+  });
   test('a name leads where the page says', () => {
-    expect(whySays(87, [ghibli], ({ trait }, text) => ({ text, href: `/${trait}` }))).toEqual(['A match because you love ', { text: 'Studio Ghibli', href: '/studio:studio ghibli' }, '.']);
+    expect(whySays(87, [ghibli], ({ trait }, text) => ({ text, href: `/${trait}` }))).toEqual(['You love ', { text: 'Studio Ghibli', href: '/studio:studio ghibli' }, '.']);
   });
 });
 test('what is short stands in a square with a sign, what someone can do and a long list stay lines', () => {
@@ -181,6 +208,13 @@ test('what is short stands in a square with a sign, what someone can do and a lo
   expect(short.map(factOf)).toEqual([{ icon: 'book', label: 'Pages', value: '312', href: undefined, away: undefined }]);
   expect(long.map(({ label }) => label)).toEqual(['Writer', 'Another book']);
   expect(['First published', 'Publishers', 'Age rating', 'Something'].map((label) => factOf({ label }).icon)).toEqual(['calendar', 'collection', 'shield', 'info']);
+});
+test('every kind says the same things under the same names, in the same order', () => {
+  const say = (...lines: Line[]) => inOrder(lines).map(({ label, value, line }) => `${label}: ${value ?? line}`);
+  expect(say({ label: 'Metadata', line: 'Open Library' }, { label: 'Genre', value: 'Fantasy' }, { label: 'Pages', line: '312' }, { label: 'Authors', line: 'One, Two' }, { label: 'First published', line: '1968' }))
+    .toEqual(['Released: 1968', 'Pages: 312', 'Author: One', 'Author: Two', 'Genre: Fantasy', 'Source: Open Library']);
+  expect(say({ label: 'Author', line: 'Jo' }, { label: 'Authors', line: 'Jo' })).toEqual(['Author: Jo']);
+  expect(say({ label: 'Developers', line: 'One, Two, Three' }, { label: 'Odd', value: 'x' }, { label: 'Released', line: '2017-02-24' }, { label: 'Typical playtime', line: '20h' })).toEqual([`Released: ${day('2017-02-24T12:00:00')}`, 'Length: 20 hr', 'Developer: One, Two, Three', 'Odd: x']);
 });
 test('a match stands with what is always true of a title, and leaves its own note alone', () => {
   const top = { id: 'a', name: 'A', facts: ['Movie', '2001', '2 h', 'PG'] };

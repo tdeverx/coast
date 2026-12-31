@@ -24,7 +24,7 @@ import { plays } from '../plays.svelte';
 import { reads } from '../reading/sheet.svelte';
 import { topicLines } from '../page/facts';
 import { episodeHero, factsOf, heroOf, nameOf, screenTopics, shownOf } from '../titles';
-import { detailsOf, peopleOf, reviewsOf, scoresOf } from './about';
+import { detailsOf, makersOf, peopleOf, reviewsOf, scoresOf } from './about';
 import { setEnds, showEnds } from './ends';
 import { friendsOf } from './friends';
 import { picturedTop } from './gallery';
@@ -193,13 +193,13 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
   const looked = $derived.by(() => { const one = watched === undefined ? -1 : line.findIndex(({ item: it }) => it.id === watched); return one < 0 || one === Math.floor(at) ? undefined : one; });
   const begins = $derived(Math.max(0, list.findIndex(({ item: one }) => one.id === (watched ?? line[Math.min(line.length - 1, Math.floor(at))]?.item.id)) - (watched ? 0 : 2))); // by hand: with the two before it, to see where you came from
 
+  const people = $derived(detail ? episode && from.people ? credited ? peopleOf({ cast: credited.cast }, credited.crew) : [] : peopleOf(detail, tmdb?.crew) : []);
   /** What is always true of it, with the way to the page each of those has. */
   const details = $derived.by((): Line[] => {
     if (!detail || !item || !known) return [];
     const to: Record<string, (name: string) => string> = { Network: (name) => makerHref('networks', name), Studio: (name) => makerHref('studios', name) };
-    return [...detailsOf(visits ? { ...detail, availability: [] } : detail, tmdb).map((one) => ({ ...one, href: wide ? to[one.label]?.(one.value) : undefined })), ...(visits ? [] : topicLines(screenTopics(item), wide))];
+    return [...detailsOf(visits ? { ...detail, availability: [] } : detail, tmdb).map((one) => ({ ...one, href: wide ? to[one.label]?.(one.value) : undefined })), ...makersOf(people, item.kind).map(({ id, ...one }) => ({ ...one, href: wide ? personHref(id) : undefined })), ...(visits ? [] : topicLines(screenTopics(item), wide))];
   });
-  const people = $derived(detail ? episode && from.people ? credited ? peopleOf({ cast: credited.cast }, credited.crew) : [] : peopleOf(detail, tmdb?.crew) : []);
   const talks = discussions(hands, () => (wide ? (item?.kind === 'movie' ? item : series?.item) : undefined), // everything said about a show is one conversation, also on the page of an episode
     { ask: tell, get part() { return !!episode; }, get said() { return outsideOf(tmdb, trakt); }, get scores() { return outsideScores(tmdb, trakt); } });
   // An episode is a part of its show, which has them.

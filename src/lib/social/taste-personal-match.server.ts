@@ -133,15 +133,16 @@ export async function selectedItemMatches(userId:string,workIds:readonly string[
     const {score, pending} = matches.get(id)!;
     return {id, root, medium, score, trace:traces.get(id), trained:trained.has(id) || (pending ? undefined : false)};
   }));
+  const media = new Map(targets.map(({id,medium}) => [id,medium]));
   for (const [id,match] of matches) {
-    const {score,reasons,prior,pattern} = told.get(id) ?? {score:match.score,reasons:[]};
+    const {score,reasons,prior,pattern,ratings,exception} = told.get(id) ?? {score:match.score,reasons:[]};
     if(score!==match.score)Object.assign(match,{learned:prior ?? match.score,score,
       ...(match.score===null&&{reason:prior === undefined ? 'From what you said' : 'Signed personal preferences'})});
     if (permitted && match.score !== null) {
       // The last fit may still contain a declaration the viewer has just
       // reversed. Never attribute those points to today's answer.
       const pulls = match.pending && trained.has(id) ? new Map<Trait,number>() : traces.get(id)!;
-      match.reasons = measuredReasons(match,reasons,pulls,pattern);
+      match.reasons = measuredReasons(match,reasons,pulls,pattern,{medium:media.get(id),ratings,exception});
     }
     if (!inspect || !permitted) {
       match.signals = [];

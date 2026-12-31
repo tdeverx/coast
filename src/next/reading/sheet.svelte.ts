@@ -16,6 +16,7 @@ import { Asked } from '../makers/asked.svelte';
 import { told } from '../notes/told';
 import { discussions } from '../together/title.svelte';
 import type { Acts, Fill, Line, Spec } from '../page/sheet';
+import { ratesOf } from '../page/rates';
 import { under } from '../page/under';
 import { stats } from '../stats/row.svelte';
 import { ofReading } from '../stats/read';
@@ -67,9 +68,10 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
   const begins = $derived(Math.max(0, issues.findIndex((one) => one.id === id) - 1)); // by hand: with the one before it, to see where you came from
   const choose = (which: string) => { chosen = which === id ? undefined : which; looked = which; hands.up(); };
   const talks = discussions(hands, () => card);
+  // Where it is known what each of them did, a list of all of them says it twice.
   const facts = $derived.by((): Line[] => (!detail ? [] : [
     ...(credits?.answer?.length ? [...Map.groupBy(credits.answer, ({ role }) => role)].map(([role, all]) => ({ label: role.charAt(0).toUpperCase() + role.slice(1), line: all.map(({ name }) => name).join(', '), long: true })) : []),
-    ...detailsWithTopics(readingFacts(detail.item).filter(({ label }) => label !== 'Series' && label !== 'Issue'), detail.item.topics ?? [], hands.can.all),
+    ...detailsWithTopics(readingFacts(detail.item).filter(({ label }) => label !== 'Series' && label !== 'Issue' && !(label === 'Authors' && credits?.answer?.length)), detail.item.topics ?? [], hands.can.all),
     ...(heard && page.data.user?.role === 'admin' ? [{ icon: 'headphones' as const, label: 'The audiobook is another book', line: 'Takes it off this page, for everyone here', disabled: busy, onclick: () => void apart(heard) }] : []),
   ]));
   // They are about the one that is up, like the rest of the page.
@@ -80,7 +82,7 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
     numbers.row, ...talks.rows,
     { key: 'friends', as: 'friends', ask: () => { known.show([on]); }, friends: friendsOf(known.social[on], !card.watched), art: picturesOf(card, false)[0] },
     pictures.row,
-    { key: 'about', as: 'about', art: stillOf(card), ask: () => credits?.load(), id: on, story: top?.story, details: facts },
+    { key: 'about', as: 'about', art: stillOf(card), ask: () => credits?.load(), id: on, story: top?.story, rates: ratesOf(hands, shownOf(card), !!card.watched), details: facts },
     { key: 'more', name: kind === 'book' ? 'When this one is done' : 'More to read', as: 'cards', cards: more.map((one) => ({ title: shownOf(one) })) },
     under(hands, kind, id, more.length ? undefined : card),
   ]));
