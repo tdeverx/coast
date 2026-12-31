@@ -39,3 +39,5 @@ export const endsAlone = (minutes: number, now = new Date()) => { const said = e
 export const lasting = (minutes: number) => [minutes >= 60 && `${Math.floor(minutes / 60)}h`, (minutes % 60 || !minutes) && `${minutes % 60}m`].filter(Boolean).join(' ');
 /** `1 song`, `12 songs`. */
 export const many = (count: number, one: string, more = `${one}s`) => `${count.toLocaleString('en-GB')} ${count === 1 ? one : more}`;
+/** `62%`, from a share. Never all of it before it is. */
+export const percent = (share: number) => `${Math.floor(share * 100)}%`;

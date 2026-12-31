@@ -11,6 +11,8 @@ import { written } from 'coastal/plain';
 
 export type One = {
   title: Shown;
+  /** Its wide picture, among others that have their tall one. */
+  wide?: boolean;
   /** What stands before it: a place, a day or a decade, with a few words over it. */
   place?: number | string; label?: string;
   /** For a ticket: which evening, when, and who else was there. `faces` is also who loves it. */

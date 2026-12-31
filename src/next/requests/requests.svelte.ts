@@ -7,7 +7,8 @@ import type { RequestDestination } from '#lib/media/requests.js';
 import { changed } from '../card/menu/changed.svelte';
 import { told } from '../notes/told';
 import { shownOf } from '../titles';
-import { furthestOf, percent, stageOf, whatOf, type Wish } from './words';
+import { percent } from '../when';
+import { furthestOf, stageOf, whatOf, type Wish } from './words';
 
 /** Of a title: all there is to ask for, and where it can go. */
 export type Choices = { about: RequestAbout; servers: RequestDestination[] };
