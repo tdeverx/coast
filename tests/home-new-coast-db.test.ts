@@ -570,14 +570,15 @@ run('a taste goes with the switch and with the owner, the same in the database',
 run('a profile is friends with the people of its home and nobody else', async () => {
   await updateMemberFeatures(boss, parent.id, { permissions: { social: true, presence: true }, preferences: { social: true, presence: true } } as never);
   await giving(every);
-  const near = async (who: SessionUser) => (await call(who, 'GET', 'social/friends?state=home')).json() as { userId: string; name: string }[], of = async (who: SessionUser, state: string, home = true) => (await call(who, 'GET', `social/friends?state=${state}${home ? '&home=true' : ''}`)).json() as { id: string; userId: string; username: string; home?: boolean }[];
+  const near = async (who: SessionUser) => (await call(who, 'GET', 'social/friends?state=home')).json() as { userId: string; name: string }[], of = async (who: SessionUser, state: string, home = true) => (await call(who, 'GET', `social/friends?state=${state}${home ? '&home=true' : ''}`)).json() as { id: string; userId: string; username: string; home?: boolean; page?: string | null }[];
   const befriend = async () => { const sent = await call(child, 'POST', 'social/friends', { userId: parent.id }); expect(sent.status, sent.text).toBe(200); const [one] = await of(parent, 'pending'); expect((await call(parent, 'POST', `social/friends/${one!.id}`, { action: 'accept' })).status).toBe(200); return one!.id; };
   expect([(await near(child)).map(({ userId }) => userId), (await near(parent)).map(({ name }) => name), await near(boss)]).toEqual([[parent.id], ['Robin'], []]);
   // Nobody outside, by neither name nor id, and nobody outside finds them.
   for (const body of [{ userId: boss.id }, { username: 'home-boss' }, { username: 'home-parent' }]) expect((await call(child, 'POST', 'social/friends', body)).status).toBeGreaterThanOrEqual(400);
   for (const body of [{ userId: child.id }, { username: child.username }]) expect((await call(boss, 'POST', 'social/friends', body)).status).toBe(404);
   const id = await befriend();
-  for (const [who, name] of [[child, 'home-parent'], [parent, 'Robin']] as const) expect((await of(who, 'accepted')).map(({ username, home }) => [username, home])).toEqual([[name, true]]);
+  // The owner can open its page. It can't open theirs, which is that of an account.
+  for (const [who, name, page] of [[child, 'home-parent', null], [parent, 'Robin', child.username]] as const) expect((await of(who, 'accepted')).map(({ username, home, page }) => [username, home, page])).toEqual([[name, true, page]]);
   expect([await near(child), await near(parent)]).toEqual([[], []]);
   // Classic Coast, and whatever is made for friends with an account, doesn't know them.
   expect(await of(parent, 'accepted', false)).toEqual([]);
@@ -601,6 +602,95 @@ run('a profile is friends with the people of its home and nobody else', async ()
   await updateMemberFeatures(boss, parent.id, { preferences: { social: true } } as never);
   expect((await call(child, 'POST', `social/friends/${id}`, { action: 'remove' })).status).toBe(200);
   expect(await of(parent, 'accepted')).toEqual([]);
+});
+
+run('the page of a profile is for itself, whoever has the home and its friends in it, and never tells of what is out of sight', async () => {
+  await updateMemberFeatures(boss, parent.id, { permissions: { social: true, presence: true }, preferences: { social: false, presence: true } } as never);
+  await updateMemberFeatures(boss, boss.id, { permissions: { social: true }, preferences: { social: true } } as never).catch(() => {});
+  await giving(every);
+  const sql = getSql(), name = child.username, db = getDb();
+  const [user] = await db.insert(s.users).values({ username: 'home-sibling', settings: { profile: { displayName: 'Kim' }, featurePermissions: { requests: true } }, accessDefaults: { libraryOnly: true } } as never).returning();
+  const sibling = { id: user!.id, username: user!.username, email: null, role: 'user', owner: false, settings: user!.settings, access: { libraryOnly: true } } as never as SessionUser;
+  await db.insert(s.homeProfiles).values({ ownerId: parent.id, memberId: sibling.id, libraries: [], maximumRating: 0, hideUnrated: true, policy: { jellyfin: {} } });
+  const befriend = (one: string, two: string) => sql`insert into friendships(user_a, user_b, requested_by, state) values (least(${one}::uuid, ${two}::uuid), greatest(${one}::uuid, ${two}::uuid), ${one}, 'accepted')`;
+  // Everything once seen, given stars and liked, whether or not it may be seen now. The hidden ones have the most stars.
+  for (const [key, id] of Object.entries(titles)) {
+    await sql`insert into ratings(user_id, media_id, value) values (${child.id}, ${id}, ${['kept', 'fine', 'series'].includes(key) ? 4 : 5}) on conflict (user_id, media_id) do update set value = excluded.value`;
+    await sql`update tracking_state set favourite = true, watched = ${!['series', 'outSeries'].includes(key)}, paused = ${key === 'mature' || key === 'fine'} where user_id = ${child.id} and media_id = ${id}`;
+    if (!['series', 'outSeries'].includes(key)) for (const day of [1, 2, 3, 4, 5]) await db.insert(s.trackingEvents).values({ userId: child.id, mediaId: id, action: 'watch', source: 'coast', rewatch: true, applied: true, occurredAt: new Date(`2025-03-0${day}T19:00:00Z`), occurredAtKnown: true, idempotencyKey: crypto.randomUUID() } as never);
+  }
+  const reads = ['profile/top', 'profile/rows', 'profile/lately', 'profile/kept', ...['', '&view=continue', '&view=paused', '&view=finished', '&view=watchlist', '&view=favourites'].map((view) => `progress/experiment?segments=true${view}`)];
+  const at = (address: string, whose = name) => `${address}${address.includes('?') ? '&' : '?'}username=${encodeURIComponent(whose)}`;
+  const answers = (who: SessionUser) => Promise.all(reads.map(async (address) => { const { status, text } = await call(who, 'GET', at(address)); return { address, status, text }; }));
+  const refused = async (who: SessionUser) => { for (const { address, status, text } of await answers(who)) { expect([address, status >= 400], text).toEqual([address, true]); expect(text).not.toMatch(/Robin|Lantern|Forbidden/); } };
+
+  // Itself.
+  const parts = (await getFeatureConfig(child.id)).homeParts!, open = (address: string, method = 'GET') => managedNextRoute(address, method, parts);
+  expect([open(`/profile/${name}`), open('/profile/x/y'), open('/api/v1/profile/top'), open('/api/v1/profile', 'POST'), open('/api/v1/profile/history'), open('/api/v1/profile/ask', 'POST')]).toEqual(['page', undefined, 'api', 'api', undefined, undefined]);
+  for (const { address, status, text } of await answers(child)) expect([address, status, text.includes(marker)], text).toEqual([address, 200, false]);
+  const own = (await call(child, 'GET', at('profile/top'))).json();
+  expect(own).toMatchObject({ name: 'Robin', home: true, mine: true, canCompare: false });
+  expect(own.friends).toBeUndefined();
+  expect(own.favourites.map(({ id }: { id: string }) => id).sort()).toEqual([titles.kept, titles.fine, titles.series].sort());
+  expect((await call(child, 'GET', at('profile/lately'))).text).toContain('Quiet Lantern');
+  expect((await call(child, 'GET', at('progress/experiment?view=paused'))).json()).toMatchObject({ total: 1, items: [{ id: titles.fine }] });
+  // It sets the top, from what it may see, and nothing else that goes to the same address.
+  const top = { action: 'top', as: 'picture', since: false, friends: true, now: true };
+  expect((await call(child, 'POST', 'profile', { ...top, mediaId: titles.kept, bio: 'Lantern fan' })).status).toBe(200);
+  expect((await call(child, 'POST', 'profile', { ...top, mediaId: titles.mature })).status).toBe(404);
+  expect((await call(child, 'POST', 'profile', { action: 'display-name', displayName: 'Boss' })).status).toBe(403);
+  expect((await call(child, 'GET', at('profile/top'))).json()).toMatchObject({ story: 'Lantern fan', picture: { id: titles.kept } });
+  // A profile doesn't open the page of an account, not even of its own home.
+  for (const address of reads) expect([address, (await call(child, 'GET', at(address, 'home-parent'))).status]).toEqual([address, 404]);
+
+  // Whoever has the home, without being friends and without Social. They may see the hidden titles themselves, but not here.
+  for (const { address, status, text } of await answers(parent)) expect([address, status, text.includes(marker)], text).toEqual([address, 200, false]);
+  const theirs = (await call(parent, 'GET', at('profile/top'))).json();
+  expect(theirs).toMatchObject({ name: 'Robin', home: true, mine: false, friend: false, picture: { id: titles.kept } });
+  expect([theirs.edit, theirs.friends]).toEqual([undefined, undefined]);
+  for (const address of ['profile/history', 'progress', 'collection', 'profile/section?section=favourites']) expect([address, (await call(parent, 'GET', at(address))).status]).toEqual([address, 404]);
+
+  // Nobody outside the home, not even an admin, and not when a friendship was left in the database.
+  await refused(boss);
+  await befriend(boss.id, child.id);
+  await refused(boss);
+  await sql`delete from friendships where ${child.id} in (user_a, user_b)`;
+
+  // Another profile in the home only as a friend, and then only what it may see itself.
+  await updateMemberFeatures(boss, parent.id, { preferences: { social: true } } as never);
+  await refused(sibling);
+  await befriend(sibling.id, child.id);
+  expect((await call(sibling, 'GET', at('profile/top'))).json()).toMatchObject({ name: 'Robin', friend: true, favourites: [] });
+  for (const address of ['profile/rows', 'profile/lately', 'profile/kept']) expect((await call(sibling, 'GET', at(address))).text).not.toMatch(/Lantern|Forbidden/);
+  expect((await call(sibling, 'GET', at('progress/experiment?segments=true'))).status).toBe(404);
+  await db.update(s.homeProfiles).set({ maximumRating: 12 }).where(eq(s.homeProfiles.memberId, sibling.id));
+  // One is in no library, the other in one Kim doesn't get.
+  const near = await call(sibling, 'GET', at('profile/top'));
+  expect([near.text.includes('Lantern Bay'), near.text.includes('Quiet Lantern'), near.text.includes(marker)]).toEqual([true, false, false]);
+  expect((await call(sibling, 'GET', 'social/friends?state=accepted&home=true')).json()).toMatchObject([{ username: 'Robin', page: name }]);
+  // Without friends at home that is over at once.
+  await giving({ ...every, friends: false });
+  await refused(sibling);
+
+  // What its home left out is not on it for anyone.
+  await giving({ ...every, later: false, ratings: false });
+  for (const who of [child, parent]) {
+    const { favourites, picture } = (await call(who, 'GET', at('profile/top'))).json();
+    expect([favourites, picture]).toEqual([[], undefined]);
+    const did = (await call(who, 'GET', at('profile/lately'))).json().items as { captionActivity: { kind: string } }[];
+    expect([did.length > 0, did.some(({ captionActivity: { kind } }) => ['rating', 'favourite', 'watchlist'].includes(kind))]).toEqual([true, false]);
+    expect((await call(who, 'GET', at('progress/experiment?segments=true'))).json().availableViews).not.toContain('watchlist');
+    expect((await call(who, 'GET', at('progress/experiment?view=favourites'))).text).not.toContain('Lantern');
+  }
+  // Outside its hours nobody knows what it may see, so the page rests.
+  await limits({ policy: { jellyfin: { AccessSchedules: [{ DayOfWeek: 'Everyday', StartHour: 0, EndHour: 0 }] }, jellyfinTimeZone: 'UTC', parts: every } });
+  for (const who of [child, parent]) {
+    expect((await call(who, 'GET', at('profile/top'))).json()).toEqual({ username: name, closed: true, resting: 'Robin' });
+    for (const address of reads.slice(1)) expect([address, (await call(who, 'GET', at(address))).status >= 400]).toEqual([address, true]);
+  }
+  await sql`delete from users where id = ${sibling.id}`;
+  await sql`delete from tracking_events where user_id = ${child.id}`; await sql`delete from ratings where user_id = ${child.id}`;
+  await sql`update tracking_state set favourite = false, watched = false, paused = false where user_id = ${child.id}`;
 });
 
 run('songs, books and comics only come with their switch, and only as far as the owner has them', async () => {

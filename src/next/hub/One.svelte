@@ -19,7 +19,7 @@
     /** They are no longer a friend. */
     ongone: () => void;
   } = $props();
-  const { doing, name, art, note, status, seen } = $derived(friend);
+  const { doing, name, page, art, note, status, seen } = $derived(friend);
   /** The same row as in the list, but here it is about the title: whose it is stands over it. Without one there is no row. */
   const now = $derived<NoteContent | undefined>(doing && { ...note, faces: undefined, title: doing.name, line: undefined, done: doing.done, open: () => void goto(doing.href) });
   /** What the two of you could watch together: the party you are in, or what plays or is open here. */
@@ -44,5 +44,5 @@
       <Cell icon="logout" label={there.joined ? 'Take out of the party' : 'Take back the invite'} danger onclick={() => void syncedCommand('kick', { userId: friend.id })} />
     </Cells>
   {/if}
-  <Cells label="More"><Cell icon="link" label="Copy link to profile" onclick={() => void copyProfile(name, name)} /><Cell icon="minus" label="Remove friend" danger onclick={() => friends.remove(friend, ongone)} /></Cells>
+  <Cells label="More">{#if page}<Cell icon="link" label="Copy link to profile" onclick={() => void copyProfile(page, name)} />{/if}<Cell icon="minus" label="Remove friend" danger onclick={() => friends.remove(friend, ongone)} /></Cells>
 </Stack>

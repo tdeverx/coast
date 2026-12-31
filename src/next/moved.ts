@@ -7,7 +7,7 @@ import { hrefOf, typeOf, type View } from './progress/views';
 const parts: Record<string, View> = { watching: 'continue', continue: 'continue', 'up-next': 'next', next: 'next', paused: 'paused', later: 'later', watchlist: 'later', favourites: 'favourites', finished: 'finished', dropped: 'dropped' };
 const music = new Set(['music', 'album', 'artist', 'track']);
 
-/** `own`: whoever looks, if they have a profile. Their lists are there, and on For You for someone without one. */
+/** `own`: whoever looks. Their lists are on their profile. */
 export function movedTo({ pathname, searchParams }: { pathname: string; searchParams: Pick<URLSearchParams, 'get'> }, own?: string): string | undefined {
   const view = searchParams.get('view') ?? '', kind = searchParams.get('kind') ?? '', type = typeOf(kind), whose = searchParams.get('username');
   if (pathname === '/planning') return view === 'calendar' ? '/planning?view=releases' : undefined;

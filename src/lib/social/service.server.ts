@@ -26,6 +26,7 @@ export async function incomingFriendRequests(userId:string,home=false){
 }
 export async function friends(userId:string,page=1,state:'all'|'accepted'|'pending'='all',userIds?:string[],home=false):Promise<import('./model').FriendEntry[]> {
  return await getSql()`select f.id,f.state,f.requested_by as "requestedBy",f.created_at as "createdAt",u.id as "userId",near.home,case when near.home then ${homeName()} else u.username end as username,
+ case when not near.home or u.password_hash is null and exists(select 1 from home_profiles h where h.member_id=u.id) then u.username end as page,
  case when near.home or social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar, (not near.home and coast_feature_enabled(u.id,'personalisation') and coast_feature_enabled(${userId}::uuid,'personalisation') and social_visible(u.id,${userId}::uuid,'insights')) as "canCompare", ${friendStatusSql(userId)} as "activityStatus", (f.state='accepted' and ${friendOpenSql(userId)}) as open,
  ${friendLastActiveSql(userId)} as "lastActiveAt",
  case when not near.home and social_visible(u.id,${userId}::uuid,'details') then case when u.settings->'profile'->>'backgroundMediaId' is null or u.settings->'profile'->>'backgroundMode'='activity' then

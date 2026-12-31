@@ -34,8 +34,8 @@
     over?: Snippet;
   } = $props();
   const may = $derived(hub.may()), told = $derived(hub.told());
-  /** Whose profile it is. Without the social part there are none. */
-  const own = $derived(may.social ? hub.user()?.username : undefined);
+  /** Whose profile it is. Everyone has one. */
+  const own = $derived(hub.user()?.username);
   let side: Side | undefined = $state();
   /** It is on its own rows, or on the greeting that stands in their place. */
   const main = $derived(hub.open && !hub.place && !hub.beside && !hub.who), greets = $derived(main && welcome.greets);

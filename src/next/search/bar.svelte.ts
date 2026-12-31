@@ -340,12 +340,12 @@ export class Bar {
   again = () => this.#answers.again();
   /** Everyone, as they are now. Without them the rest is still found. */
   async #friends() {
-    if (!page.data.capabilities?.social) return;
+    if (!page.data.capabilities?.social && !page.data.homeParts?.friends) return;
     try {
       const all: Person[] = [];
       for (let number = 1; ; number++) {
-        const rows = await api<FriendEntry[]>(`social/friends?${new URLSearchParams({ state: 'accepted', page: `${number}` })}`, undefined, 'GET');
-        all.push(...rows.slice(0, 60).map(personOf));
+        const rows = await api<FriendEntry[]>(`social/friends?${new URLSearchParams({ state: 'accepted', home: 'true', page: `${number}` })}`, undefined, 'GET');
+        all.push(...rows.slice(0, 60).filter(({ page }) => page).map(personOf));
         if (rows.length <= 60) break;
       }
       this.#people = all;
@@ -582,11 +582,12 @@ export class Bar {
   /** A direct path to your page, even before you have any friends. */
   profiles = (): Item[] => {
     const me = page.data.user;
-    if (!me || !this.places.some(place => place.id === 'friends')) return [];
-    const self = this.asPerson({ id: me.id, name: me.username, on: 'You', art: me.settings.profile?.avatar ?? undefined });
+    if (!me) return [];
+    // A profile in someone's home only knows the name it has there.
+    const self = this.asPerson({ id: me.id, name: this.#limited && me.settings.profile?.displayName || me.username, page: me.username, on: 'You', art: me.settings.profile?.avatar ?? undefined });
     return [{ ...self, also: 'me my profile your profile you' }, ...this.#people.map(this.asPerson)];
   };
-  asPerson = (person: Person): Item => ({ id: `person-${person.id}`, name: person.name, note: person.on, icon: 'user', kind: 'person', fit: 'row', person, to: profilePath(person.name) });
+  asPerson = (person: Person): Item => ({ id: `person-${person.id}`, name: person.name, note: person.on, icon: 'user', kind: 'person', fit: 'row', person, to: profilePath(person.page ?? person.name) });
   /** A way to go on looking outside, for what is not found here. */
   /** A limited profile isn't sent on to a site its home has no say in. */
   readonly #limited = $derived(!!page.data.user?.access?.libraryOnly);

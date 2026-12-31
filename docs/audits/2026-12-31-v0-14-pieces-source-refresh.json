@@ -1,0 +1,80 @@
+{
+  "epoch": "v0-14-pieces-2026-12-31",
+  "baseline": "2c9fd86089d843221824b049c0c0b6ba6f9eda12",
+  "blanketAcceptance": false,
+  "review": [
+    "A managed profile has a page of its own, for itself, the owner of its home and its friends at home. The server answers everyone else that there is no such page. What it shows is read within the profile's limits and then within those of whoever looks, and the owner's switches for Later, ratings and lists hold there.",
+    "Someone without Social keeps their own page, which nobody else can open, and For You no longer has a row of lists.",
+    "What is on its way and what is not released yet stand in one row on For You, and \"Not out yet\" reads \"Not released yet\"."
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "a4a3bc193b211897908f636ec85b86aeee8ffcddaf75d7a22cd9ed54d7412f86",
+      "current": "fdb6ef825b8674d4be0c805a7dd0dd89d89934ca4b815c85257c6e1253d31ab5"
+    },
+    "docs/social.md": {
+      "previous": "33f74366a546b49e1361a5ba408b7f84241fd9de056b4448f2431df19f695844",
+      "current": "fd637b2421c00d1a144d052e75e58efceedf01b887f3499ebabbe7eacbf9290b"
+    },
+    "package.json": {
+      "previous": "5be5205e9ae370bd04fde37f86f13dba2c084cae500fd0de37b04df9801971a4",
+      "current": "f694bbc41c59fd3ca50bbc9decd6a5da0b08533e81df31f5adf1fab1e951110b"
+    },
+    "src/lib/core/profile/service.server.ts": {
+      "previous": "a060e6897281e6b52c47d4325950dfa946dd3b79e130b5764b453d0aad0c898b",
+      "current": "7ef9f17b630a4ee69538a114a69f5dd6a7baa01114a09dbf62dc4a82fbe717ce"
+    },
+    "src/lib/profile/history.server.ts": {
+      "previous": "83da2abb15dade497ac6c41804a1f1c39a3e79e09d12e28c0beb0b9abfe85457",
+      "current": "98cb07ee245450daca6da16b11482c8e6a8cbeda7d62968f9de432aa0c9a65b1"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "61d456665916dc6d8b9c4a62f91463de4c3b504a9f5e0376a283a71f9d760280",
+      "current": "215c085dd9c08e50e8d1dba602b40a46c2c1f13ad65633a2a0f8d32435c5484b"
+    },
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "501808e178c2a3d43112ed08a2ba005b8f4d0284576a04c9b354dc5b9304308e",
+      "current": "a8cb1368691cfd051d3b596a9d865eadd58b60fe8017066ba98c339abbbd9af2"
+    },
+    "src/lib/server/auth/managed-library.server.ts": {
+      "previous": "e5d4a5fcd26aa7c74b3ec1e2ff3ec3922b466a13aa21148d0ecc261aa1f66a09",
+      "current": "6ee3dc1c5eab0f728a23c8e548f9f81c130d8df5870b9674c07356f97b4da7e0"
+    },
+    "src/lib/server/queries/paused-progress.ts": {
+      "previous": "5868489a26d8a7c35fc392925091171701f56dc8f6ab9a0747f76da8dd0b55a2",
+      "current": "dae34f9eaf5997e41bdefab180824808f45a74f4a629f693d22fa702520c3f46"
+    },
+    "src/lib/server/queries/progress-experiment.ts": {
+      "previous": "1cf8f1e2e366686686b90de0a46dfee2c9c038865825052f9d12b2396e92dd23",
+      "current": "494a3445ac07b8b09839b8b957e4b525fc4cc2191fbad703dfbbf1a3df0ee6e2"
+    },
+    "src/lib/social/model.ts": {
+      "previous": "b4bf7cbee1ecfd9a5ce7f7bfa2818d4c65cca34fcf9350591c8b59824e842a0e",
+      "current": "993972a0a7cbbc72296171d954cd295193274db51100c5e469c0d3f9276424f4"
+    },
+    "src/lib/social/service.server.ts": {
+      "previous": "bbba81b1d199fdd192269f773f9493efbfe9552c5fb242f5d43ffbc22ad29f7d",
+      "current": "e4d84d2f60a3731f4c3fc21d6345c27dd05cc7343490960b4592714077e9488b"
+    },
+    "src/next/card/menu/TitleMenu.svelte": {
+      "previous": "704fbe3dd7a6fc3979017ad4446225cfd7b9f713492616dc5872ac15f1048f86",
+      "current": "c9b46d5d6b4d7104d3d177cf38406500660d37cacabf8b55cc9348438ff40e9e"
+    },
+    "src/next/search/bar.svelte.ts": {
+      "previous": "c00f753cdc46864b2462f6a55cdef125782f3546138524d47ae941293c8fa739",
+      "current": "ee1cb123b970b5d4486bbcf53365ed4bc42bd6576534a056b0924cccac6382a8"
+    },
+    "src/next/search/found.ts": {
+      "previous": "126042ebf99d9288181eb8a2bdc23b03f424c89636d342fd413da99575d10f36",
+      "current": "f940e59c37c3b2251ebd8b7fbb4e51e7584255cf825c4954fc828e16cd317dbf"
+    },
+    "tests/home-new-coast-db.test.ts": {
+      "previous": "fe36504af5a93a68b8b52b77b9000f942292f412317e687abbfa796504d1d695",
+      "current": "2ae8b8a68e4743653daacffe70193cc55d6ea3c84d30db23daf073218a44dabe"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "0577249ed47622d7f73e9c37ad7bddf41b199a671c97f266fe86826a724546e2",
+      "current": "bae1b000605eec325fe1e1e7dd5d87215d91990b9299fdbcca3c748ab0201e80"
+    }
+  }
+}

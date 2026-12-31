@@ -9,7 +9,7 @@ import { hows, order, seen, type How } from './statuses';
 /** What someone is on right now, as Coast tells it. */
 type Checkin = { userId: string; title: string; href: string; category: string; artwork?: string; available?: boolean; canOpen?: boolean; collected?: boolean; progress: number | null };
 export type Doing = { name: string; href: string; art?: string; sign: IconName; done?: number };
-export type Known = { id: string; /** Of the friendship, to end it. */ key: string; /** Someone at home where one of the two has no account: no page, no parties. */ home: boolean; name: string; art?: string; how: How; /** What they watch can be joined right now, without an invite. */ joins?: boolean; doing?: Doing; seen?: string; status?: (typeof hows)[How]; note: NoteContent };
+export type Known = { id: string; /** Of the friendship, to end it. */ key: string; /** Someone at home where one of the two has no account: no parties. */ home: boolean; name: string; /** The name their page goes by, where whoever looks can open it. */ page?: string; art?: string; how: How; /** What they watch can be joined right now, without an invite. */ joins?: boolean; doing?: Doing; seen?: string; status?: (typeof hows)[How]; note: NoteContent };
 
 /** More than this and the rest waits behind one row. */
 const most = 6;
@@ -32,7 +32,7 @@ export class Friends {
   /** Why the last one could not be asked. */
   refused = $state<string>();
   readonly all = $derived.by(() => this.#list.map((friend) => this.#known(friend)).toSorted((one, other) => Number(this.pinned(other)) - Number(this.pinned(one)) || order(one.how, !!one.doing) - order(other.how, !!other.doing) || one.name.localeCompare(other.name)));
-  /** Those with an account, so with a page and parties. */
+  /** Those with an account, so with parties. */
   readonly accounts = $derived(this.all.filter(({ home }) => !home));
   /** Everyone who is not offline, and whoever is pinned. */
   readonly around = $derived(this.all.filter((friend) => friend.how !== 'offline' || this.pinned(friend)));
@@ -104,6 +104,6 @@ export class Friends {
     const away = how === 'offline' ? seen(friend.lastActiveAt, this.now) : undefined;
     const joins = !friend.home && how === 'open' && on?.category === 'screen' && !!this.party && !this.party.inside(id);
     const note: NoteContent = { id: `friend-${id}`, title: name, line: doing?.name ?? away ?? status?.label ?? 'Offline', art: doing?.art, faces: [{ name, art, status, pinned: this.pinned({ id }) }], sign: doing?.sign, actions: joins ? [{ text: 'Join', tone: 'success', run: () => this.party!.join(id) }] : undefined, open: () => this.meet(id) };
-    return { id, key: friend.id, home: !!friend.home, name, art, how, joins, doing, seen: away, status, note };
+    return { id, key: friend.id, home: !!friend.home, name, page: friend.page ?? (friend.home ? undefined : name), art, how, joins, doing, seen: away, status, note };
   }
 }

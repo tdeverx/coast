@@ -18,7 +18,9 @@ export async function historyShelf(viewer: string, username: string, zone: strin
   const db = getDb();
   const [me] = await db.execute<{ id: string; name: string }>(sql`select id, username as name from users where id = ${viewer}`);
   const mine = !username || me?.name.toLowerCase() === username.toLowerCase();
-  const owner = mine ? { id: viewer, username: me!.name } : (await profileFor(viewer, username)).owner;
+  const theirs = mine ? undefined : await profileFor(viewer, username);
+  if (theirs?.home) throw new AppError(404, 'This content is private or unavailable.');
+  const owner = theirs?.owner ?? { id: viewer, username: me!.name };
   const who = owner.id, day = zoneOf(zone);
   return withReadCancellation(signal, async () => {
     const shared = Array.from(await db.execute<{ c: string }>(sql`

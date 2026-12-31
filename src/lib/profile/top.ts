@@ -28,6 +28,8 @@ export type Shares = Record<typeof shared[number], string[]> & {
 /** The switches and the picture picker belong to the owner. Other people get only what is shown. */
 export type ProfileTop = {
   username: string; closed: true; since?: string;
+  /** A managed profile outside the hours its home gave it, by the name it has there. */
+  resting?: string;
   /** They already asked to see it, not long ago. */
   asked?: boolean;
 } | {
@@ -44,6 +46,8 @@ export type ProfileTop = {
   friends?: number;
   now: boolean;
   friend: boolean;
+  /** A managed profile. It has no history, comments or parties, and no privacy settings: its home decides. */
+  home?: true;
   canCompare: boolean;
   favourites: ShelfItem[];
   edit?: ProfileLook;

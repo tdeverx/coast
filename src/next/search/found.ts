@@ -39,7 +39,7 @@ export type Title = {
   /** Something that can be asked for: a film or a series that is not here. */
   asks: boolean;
 };
-export type Person = { id: string; name: string; art?: string; on: string; status?: { label: string; tone?: 'success' | 'warning' | 'danger' } };
+export type Person = { id: string; name: string; /** What their page goes by, where that isn't their name. */ page?: string; art?: string; on: string; status?: { label: string; tone?: 'success' | 'warning' | 'danger' } };
 
 export type Item = {
   id: string; name: string; note?: string; icon: IconName;
@@ -99,8 +99,8 @@ export function titleOf(item: ShelfItem, mine = false): Title {
 }
 
 const tones = { online: 'success', away: 'warning', busy: 'danger' } as const;
-export const personOf = ({ userId, username, avatar, activityStatus }: Pick<FriendEntry, 'userId' | 'username' | 'avatar' | 'activityStatus'>): Person => ({
-  id: userId, name: username, art: avatar ?? undefined, on: statusLabels[activityStatus],
+export const personOf = ({ userId, username, page, avatar, activityStatus }: Pick<FriendEntry, 'userId' | 'username' | 'page' | 'avatar' | 'activityStatus'>): Person => ({
+  id: userId, name: username, page: page ?? undefined, art: avatar ?? undefined, on: statusLabels[activityStatus],
   status: activityStatus === 'offline' ? undefined : { label: statusLabels[activityStatus], tone: tones[activityStatus] },
 });
 

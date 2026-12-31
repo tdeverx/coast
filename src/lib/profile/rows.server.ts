@@ -6,6 +6,8 @@ import { PAGE_SIZE } from '#lib/server/queries/pagination.js';
 import { requireVisible } from '#lib/social/privacy.server.js';
 import { neutralRating } from '#lib/social/taste-rating-model.js';
 import { wordPlaces } from '#lib/social/word-place.server.js';
+import { AppError } from '#lib/server/security/errors.js';
+import { inSight } from './home.server';
 import { eyesOf, profileFor } from './top.server';
 import type { ProfileRows } from './top';
 
@@ -14,9 +16,10 @@ type Pair = { id: string; part: 'both' | 'apart' | 'fresh' };
 /** Sharing a collection admits forthcoming releases. Only friends who share insights can be compared. */
 export function profileRows(viewer: string, username: string, signal?: AbortSignal, asFriend = false) {
   return withReadCancellation(signal, async (): Promise<ProfileRows> => {
-    const { owner } = await profileFor(viewer, username);
+    const { owner, home } = await profileFor(viewer, username);
+    if (home && !home.parts) throw new AppError(404, 'This profile is outside its hours.');
     const who = owner.id;
-    const eyes = await eyesOf(viewer, who, asFriend);
+    const eyes = await eyesOf(viewer, who, asFriend, home);
     await requireVisible(who, eyes, 'details');
     const db = getDb();
     const upcoming = db.execute<{ id: string; date: string }>(sql`
@@ -24,7 +27,7 @@ export function profileRows(viewer: string, username: string, signal?: AbortSign
         select c from unnest(array['screen','game','music','book','comic']) c
         where social_visible(${who}, ${eyes}, 'collection', c)
           and social_visible(${who}, ${eyes}, 'details', c)
-          and coast_category_enabled(${viewer}, c) and coast_feature_enabled(${who}, 'social')
+          and coast_category_enabled(${viewer}, c) and (${who === eyes} or coast_feature_enabled(${who}, 'social')) and ${!home || home.parts!.later}
       )
       select w.id, coalesce(m.release_date, g.release_date, b.release_date, a.release_date)::text as date
       from tracking_state t join works w on w.id = t.media_id join shared on c = w.category
@@ -64,9 +67,9 @@ export function profileRows(viewer: string, username: string, signal?: AbortSign
           and (mine.value - ${neutralRating}) * (theirs.value - ${neutralRating}) < 0
         order by abs(mine.value - theirs.value) desc, w.id limit ${PAGE_SIZE}
       )`) : [];
-    const [releases, pairs, best] = await Promise.all([upcoming, compared, bestOf(who, eyes)]);
+    const [releases, pairs, best] = await Promise.all([upcoming, compared, bestOf(who, eyes, viewer, !home || home.parts!.ratings)]);
     const ids = [...new Set([...releases, ...pairs, ...best].map(row => row.id))];
-    const cards = await workCardsById(viewer, viewer, ids);
+    const cards = await workCardsById(viewer, viewer, await inSight(viewer, home, ids));
     const group = (part: Pair['part']) => pairs.flatMap(row => row.part === part ? cards.get(row.id) ?? [] : []);
     return {
       upcoming: releases.flatMap(({ id, date }) => {
@@ -85,14 +88,14 @@ const BEST = 20;
  * What someone is most into, a row of each kind, without having marked anything: what they gave the most stars, then what they came back to, then what they had last.
  * Each sign of it counts only where they share it, so hidden stars never put a title in front.
  */
-function bestOf(who: string, viewer: string) {
+function bestOf(who: string, eyes: string, viewer: string, stars: boolean) {
   return getDb().execute<{ id: string }>(sql`
     with shared as materialized (
-      select c, social_visible(${who}, ${viewer}, 'ratings', c) as ratings,
-        social_visible(${who}, ${viewer}, 'activity', c) as activity, social_visible(${who}, ${viewer}, 'progress', c) as progress
+      select c, ${stars} and social_visible(${who}, ${eyes}, 'ratings', c) as ratings,
+        social_visible(${who}, ${eyes}, 'activity', c) as activity, social_visible(${who}, ${eyes}, 'progress', c) as progress
       from unnest(array['screen','game','music','book','comic']) c
-      where social_visible(${who}, ${viewer}, 'details', c) and coast_category_enabled(${viewer}, c)
-        and coast_feature_enabled(${who}, 'social')
+      where social_visible(${who}, ${eyes}, 'details', c) and coast_category_enabled(${viewer}, c)
+        and (${who === eyes} or coast_feature_enabled(${who}, 'social'))
     ), signs as (
       select r.media_id as id, r.value as stars, 0 as times, r.updated_at as at
       from ratings r join works w on w.id = r.media_id join shared s on s.c = w.category and s.ratings where r.user_id = ${who}

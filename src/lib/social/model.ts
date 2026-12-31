@@ -84,8 +84,10 @@ export function activityDateLabel(date:string,now:number,locale?:string) {
 /** Someone in the same home who can be asked. */
 export type HomePerson = {userId:string;name:string;avatar:string|null};
 export type FriendEntry = {
- /** From the same home, and one of the two has no account. There is no page, party or anything else of friends with them. */
+ /** From the same home, and one of the two has no account. There are no parties or anything else of friends with them, only a page. */
  home?:boolean;
+ /** The name their page goes by. None where whoever asks has no account and they do: a managed profile doesn't open pages of accounts. */
+ page?:string|null;
  id:string;state:'pending'|'accepted';requestedBy:string;userId:string;username:string;
  avatar:string|null;canCompare:boolean;activityStatus:import('./status').ActivityStatus;
  /** They can be joined without an invite. */

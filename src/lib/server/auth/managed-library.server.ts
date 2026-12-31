@@ -3,6 +3,7 @@ import type { MediaCardPresentation, MediaView } from '#lib/ui/types.js';
 import type { HomePart, HomeParts } from '#lib/features.js';
 import { getSql } from '../db';
 import { getFeatureConfig, requireHomePart } from '../features';
+import { homePage } from '#lib/profile/home.server.js';
 import { visibleTitles } from './home-limits.server';
 import { AppError } from '../security/errors';
 import { is, pipe, string, uuid } from 'valibot';
@@ -153,10 +154,12 @@ export async function managedDetails(userId:string, workId:string, after:string|
 
 const id = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 /** The pages of the new interface a managed profile gets to. Their classic namesakes stay closed. */
-const nextPages = /^\/(?:for-you|requests|progress|search)$/;
-const nextReads = new RegExp(`^(?:library(?:/(?:types|shelf|where|cards|works|work-cards|recent))?|progress/experiment|search|heroes|cards(?:/${id}/parents)?|media/${id}(?:/(?:episodes|next|playable|actions))?|playback/${id}(?:/(?:continuation|segments|queue))?|playback/queued|welcome/week`
+const nextPages = /^\/(?:for-you|requests|progress|search|profile\/[^/]+)$/;
+/** What the page of a profile reads: its own, and that of another managed profile at home it is friends with. `homePage` says which. */
+const pageReads = 'profile/(?:top|rows|lately|kept)', namedReads = new RegExp(`^(?:${pageReads}|progress/experiment)$`);
+const nextReads = new RegExp(`^(?:library(?:/(?:types|shelf|where|cards|works|work-cards|recent))?|progress/experiment|${pageReads}|search|heroes|cards(?:/${id}/parents)?|media/${id}(?:/(?:episodes|next|playable|actions))?|playback/${id}(?:/(?:continuation|segments|queue))?|playback/queued|welcome/week`
   + `|requests/(?:mine|follows|moving|about|${id})|requests|artwork/[0-9a-f-]{36}/[0-9a-f-]{32,36}/[a-z]+|artwork/tmdb/[^/]+/[^/]+|artwork/fallback/${id}/[a-z]+)$`);
-const nextWrites = new RegExp(`^(?:welcome/(?:visit|skip)|requests/(?:follow|${id}(?:/bump)?))$`);
+const nextWrites = new RegExp(`^(?:profile|welcome/(?:visit|skip)|requests/(?:follow|${id}(?:/bump)?))$`);
 /** What each part a home gives a profile opens, and only that part. The rest of the address stays closed without it. */
 const nextParts: { part:HomePart; reads?:RegExp; writes?:RegExp; changes?:RegExp }[] = [
   { part:'later', reads:/^lists\/later$/, writes:/^tracking$/ },
@@ -184,7 +187,7 @@ export function managedNextRoute(path:string, method:string, parts?:HomeParts):'
 }
 /** A title named in an address is there for a managed profile only when its home lets it see that. Nobody else's things are. */
 export async function guardManagedAddress(userId:string, path:string[], search:URLSearchParams, method='GET') {
-  if (search.has('username')) throw new AppError(404,'This page is unavailable for this profile.');
+  if (search.has('username') && !(method==='GET' && namedReads.test(path.join('/')) && await homePage(userId,search.get('username')!))) throw new AppError(404,'This page is unavailable for this profile.');
   const kept=path[0]==='progress' && ['watchlist','favourites'].includes(search.get('view') ?? ''), part=kept ? 'later' : partAt(path.join('/'),method);
   if (part) await requireHomePart(userId,part);
   // Discover also looks outside, so for a profile it stays with movies and shows, which its home's limits know.
@@ -200,7 +203,10 @@ async function requireVisibleTitles(userId:string, titles:unknown[]) {
 }
 /** The same for a title someone sends along. Of everything that is kept about a title, a profile only gets to keep it for later and to like it. */
 export async function guardManagedBody(userId:string, path:string[], body:Record<string,unknown>) {
-  if (!['tracking','ratings','lists'].includes(path[0]!) && !(path[0]==='profile' && path[1]==='taste') || !(await getFeatureConfig(userId)).homeOwnerId) return;
+  const top=path[0]==='profile' && path.length===1;
+  if (!['tracking','ratings','lists'].includes(path[0]!) && !top && !(path[0]==='profile' && path[1]==='taste') || !(await getFeatureConfig(userId)).homeOwnerId) return;
+  // Of its page it sets the top. Its name and its picture are set where everyone at home has theirs.
+  if (top && body.action!=='top') throw new AppError(403,'This is unavailable for this profile.','feature_disabled');
   if (path[0]==='tracking' && !['watchlist','favourite'].includes(String(body.action))) throw new AppError(403,'This is unavailable for this profile.','feature_disabled');
   await requireVisibleTitles(userId,[body.mediaId,body.workId,...(Array.isArray(body.mediaIds) ? body.mediaIds : [])]);
 }
