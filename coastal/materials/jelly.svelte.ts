@@ -65,7 +65,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   $effect(() => { highlight(); untrack(() => glass.wake()); });
 
   /** The bar is glass or it is not, and then what travels in it is not either. */
-  const bar = $derived(drawn('glass', undefined, undefined, undefined, 1, { of: here() })), flat = $derived(!!bar.plain);
+  const bar = $derived(drawn('glass', undefined, undefined, undefined, 1, { grouped: joins(), of: here() })), flat = $derived(!!bar.plain);
   /** What comes up under a hand, and the colour what is chosen has when it has none of its own. */
   const up = $derived(lifted(here())), own = $derived.by(() => { const { kind, tint, amount, opacity } = here().controls; return tint === 'light' || tint === 'dark' || !(kind === 'glass' ? amount : opacity) ? undefined : colourOf(tint); });
   let boxes = $state.raw<ReturnType<typeof plainShapes>>();
@@ -90,10 +90,10 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
     return () => { still(); handle.remove(); sight = undefined; };
   });
   $effect(() => { if (sight && bar.plain && boxes) sight.update(seenAs(bar.plain, boxes.whole)); });
-  $effect.pre(() => { const node = track(); if (!node || !bar.plain) return; boxes?.body(bar.plain); node.style.setProperty('--least', `${bar.plain.least}%`); });
+  $effect.pre(() => { const node = track(), least = bar.plain?.least ?? bar.least; if (bar.plain) boxes?.body(bar.plain); if (!node || least === undefined) return; node.style.setProperty('--least', `${least}%`); return () => { node.style.removeProperty('--least'); }; });
 
   const glass: ReturnType<typeof controlSurface> = controlSurface(track,
-    () => ({ ...bar, body: true, radius: 'capsule', labelsInGlass: true, steady: true, ...room }),
+    () => ({ adaptive: undefined, keepsTone: undefined, ...bar, body: true, radius: 'capsule', labelsInGlass: true, steady: true, ...room }),
     (now, dt, handle) => {
       const node = track();
       if (!node || !machine || !layout || !handle) return false;

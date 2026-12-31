@@ -166,6 +166,8 @@ export interface SurfaceOptions {
   readonly body?: boolean;
   /** Adapt to what is behind (see the scene's `adaptive`). Default: the scene's. */
   readonly adaptive?: boolean;
+  /** Coast: it adapts, and the words on it keep the tone of its appearance all the same. */
+  readonly keepsTone?: boolean;
   /** 0..1: the shadow moving from resting glass's towards floating glass's (see material). */
   readonly shadowLift?: number;
   /**
@@ -323,6 +325,7 @@ interface SurfaceRecord {
     appearance: Appearance | null;
     body: boolean;
     adaptive: boolean | null;
+    keepsTone: boolean;
     shadowLift: number;
     specular: boolean | null;
     steady: boolean;
@@ -759,7 +762,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     kind: record.options.material ?? material,
     appearance: lookOf(record),
     flips: flipsOf(record),
-    adaptiveTint,
+    adaptiveTint: adaptiveTint && !record.options.keepsTone,
     tintTone: resolvedTintOf(record).tone,
   });
 
@@ -2711,6 +2714,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           capture?.invalidate(element);
         }
         if ("adaptive" in next) o.adaptive = next.adaptive ?? null;
+        if ("keepsTone" in next) o.keepsTone = !!next.keepsTone;
         if ("optics" in next) {
           const wasTracking = specularOf(record);
           o.optics = next.optics;
@@ -2791,6 +2795,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         appearance: surfaceOptions.appearance ?? null,
         body: surfaceOptions.body ?? true,
         adaptive: surfaceOptions.adaptive ?? null,
+        keepsTone: !!surfaceOptions.keepsTone,
         shadowLift: surfaceOptions.shadowLift ?? 0,
         unshown: surfaceOptions.unshown,
         optics: surfaceOptions.optics,

@@ -23,16 +23,34 @@ export type Finish = {
   shadow: number;
 };
 export type Slot = 'primary' | 'secondary' | 'controls';
-/** All three together. */
-export type Theme = Record<Slot, Finish>;
+/**
+ * What glass does that a plain body doesn't, each on or off by itself. Left out, it is as the finish has it: on for glass and off for what is plain. A plain body that has any of the first four on is drawn by the glass, in its own blur and colour, and costs what glass costs.
+ */
+export type Does = {
+  /** The clear sheet over a card that is pointed at or picked bends the picture, and more while it is held. */
+  cards?: boolean;
+  /** Everything else bends what is behind its edge. What comes up under a hand always does. */
+  bends?: boolean;
+  /** Pieces in a `Group` that come close flow into one, with a thread between them as they part. Off, they overlap. */
+  flows?: boolean;
+  /** On a dark page the words on it turn dark over something light. Off, they stay light. By day they never turn. */
+  words?: boolean;
+  /** The colours behind the secondary material are richer. */
+  colours?: boolean;
+};
+/** All three together, and what they do. */
+export type Theme = Record<Slot, Finish> & { does?: Does };
 /** One of the colours in tokens/tints.ts. */
 export type Tint = keyof typeof tints;
 
 export const untouched: Finish = { kind: 'glass', tint: 'dark', amount: tinting.start, blur: plain.blur.start, opacity: plain.opacity.start, border: extras.start, gradient: extras.start, shadow: extras.start };
 
-const kept: Theme = { primary: untouched, secondary: untouched, controls: untouched };
+const kept: Theme = { primary: untouched, secondary: untouched, controls: untouched, does: undefined };
 let tell = () => {};
 const watched = createSubscriber((update) => { tell = update; return () => { tell = () => {}; }; });
+const doings = ['cards', 'bends', 'flows', 'words', 'colours'] as const satisfies readonly (keyof Does)[];
+/** What a finish does there: what someone said, or what it does by itself. */
+export const doing = ({ kind }: Finish, { does }: Theme) => Object.fromEntries(doings.map((what) => [what, does?.[what] ?? kind === 'glass'])) as Required<Does>;
 const same = (a: Finish, b: Finish) => (Object.keys(untouched) as (keyof Finish)[]).every((part) => a[part] === b[part]);
 const put = (slot: Slot, next: Finish) => { if (!same(kept[slot], next)) { kept[slot] = { ...next }; tell(); } };
 
@@ -47,6 +65,8 @@ export const theme = {
   set secondary(next: Finish) { put('secondary', next); },
   get controls() { watched(); return kept.controls; },
   set controls(next: Finish) { put('controls', next); },
+  get does() { watched(); return kept.does; },
+  set does(next: Does | undefined) { if (doings.some((what) => kept.does?.[what] !== next?.[what])) { kept.does = next && { ...next }; tell(); } },
 };
 
 const HERE = Symbol('theme');
@@ -57,7 +77,7 @@ export const provideTheme = (here: () => Theme) => setContext(HERE, here);
 /** The two that change places from night to day. */
 const turned = ({ tint, ...rest }: Finish): Finish => ({ ...rest, tint: tint === 'dark' ? 'light' : tint === 'light' ? 'dark' : tint });
 /** By day: what is plain in the colours it has at night, for a piece that stands on a picture. Glass reads the picture itself and stays. */
-export const asAtNight = (of: Theme): Theme => { const own = (finish: Finish) => (finish.kind === 'plain' ? turned(finish) : finish); return { primary: own(of.primary), secondary: own(of.secondary), controls: own(of.controls) }; };
+export const asAtNight = (of: Theme): Theme => { const own = (finish: Finish) => (finish.kind === 'plain' ? turned(finish) : finish); return { ...of, primary: own(of.primary), secondary: own(of.secondary), controls: own(of.controls) }; };
 
 /** The colour of a tint, as one the glass and a picture can read. */
 export const colourOf = (tint: Tint) => { const colour = tints[tint]; return colour.startsWith('--') ? rootToken(colour) : colour; };

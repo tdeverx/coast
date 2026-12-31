@@ -14,6 +14,12 @@ test('what a device keeps comes back as it was, and anything else is Coast as it
   for (const words of ['', 'null', '[]', '{"id":"wood","mode":"sideways"}', '{"id":7}']) expect(keptIn(words)).toEqual({ id: 'plain', mode: 'dark' });
 });
 
+test('what someone turned on or off in a theme comes back, for that theme alone', () => {
+  const does = { plain: { cards: true }, glass: { words: false, flows: false } };
+  expect(keptIn(JSON.stringify({ id: 'plain', mode: 'dark', does }))).toEqual({ id: 'plain', mode: 'dark', does });
+  expect(keptIn('{"id":"glass","mode":"dark","does":{"plain":{"cards":"yes","wood":true},"stone":{"cards":true},"glass":7}}')).toEqual({ id: 'glass', mode: 'dark' });
+});
+
 test('whoever had one of the earlier themes goes on with the closest of the two', () => {
   const had = (line: unknown) => keptIn(null, JSON.stringify({ at: 'x', theme: line, own: [] })).id;
   expect(had('coast-theme:Coast:glass-dark-0-100-100-100:glass-dark-0-100-100-100:glass-light-0-100-100-100')).toBe('glass');

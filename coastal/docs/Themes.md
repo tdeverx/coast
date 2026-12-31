@@ -20,7 +20,7 @@ Themes to pick from, each as three rounds really made of it, over one picture fo
 
 ## Use
 
-Give it every theme there is, on a picture that shows what the materials do: not too dark, with something to bend. Each `theme` is a `Finish` for all three materials, as `theme` in the README takes them.
+Give it every theme there is, on a picture that shows what the materials do: not too dark, with something to bend. Each `theme` is a `Finish` for all three materials, as `theme` in the README takes them, and what is turned on or off in it (`does`) shows in its rounds too.
 
 ```svelte
 <Themes label="Themes" {themes} value={now.id} art={picture} onpick={use} add="New" onadd={add} />

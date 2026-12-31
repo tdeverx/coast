@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { HTMLButtonAttributes } from 'svelte/elements';
   import type { Lifted, Made } from '../materials';
-  import { liftedShapes, plainStyle } from './plain';
+  import { behind, liftedShapes, plainStyle } from './plain';
   import { createSwitchMachine } from './vendor/motion/switch';
   import { thumbShapes } from './vendor/motion/thumb';
   import { forecast, lookAhead } from './vendor/scene/ios/forecast';
@@ -175,6 +175,6 @@
   <span data-lg-switch-track="off" aria-hidden="true"></span>
   <span bind:this={well} data-lg-switch-track="on" aria-hidden="true"></span>
   {#if stage.fixed}<span bind:this={fixedNode} data-lg-thumb-stage="" aria-hidden="true"></span>{/if}
-  <span bind:this={thumb} data-lg-switch-thumb="" data-lg-lifts={plain ? '' : undefined} data-lg-ignore={stage.fixed ? '' : undefined} aria-hidden="true"><span bind:this={face} data-lg-thumb-face="" data-lg-ignore=""></span>{#if plain}<span bind:this={body} data-plain={plain.blur ? 'blur' : 'opacity'} data-plain-lift></span>{/if}</span>
+  <span bind:this={thumb} data-lg-switch-thumb="" data-lg-lifts={plain ? '' : undefined} data-lg-ignore={stage.fixed ? '' : undefined} aria-hidden="true"><span bind:this={face} data-lg-thumb-face="" data-lg-ignore=""></span>{#if plain}<span bind:this={body} data-plain={behind(plain)} data-plain-lift></span>{/if}</span>
 </button>
 {#if name}<input type="hidden" {name} {value} disabled={disabled || !checked} />{/if}

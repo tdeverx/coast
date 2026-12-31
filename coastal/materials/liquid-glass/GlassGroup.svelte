@@ -22,15 +22,17 @@
     /** With `plain` nothing flows together: each member draws the body it says, in its own place. */
     options?: Made;
     spacing?: number;
+    /** Off, those that come close overlap and stay what they are. */
+    flows?: boolean;
     children: Snippet;
     element?: HTMLDivElement;
   };
 
   let {
-    options, spacing = 7.33, children, element = $bindable(),
+    options, spacing = 7.33, flows = true, children, element = $bindable(),
     material, tint, appearance, floating, labelsInGlass = false, liftable, adaptive, ...attrs
   }: Props = $props();
-  const appearanceOptions = $derived({ material, tint, appearance, floating, labelsInGlass, liftable, adaptive, ...options });
+  const appearanceOptions = $derived({ material, tint, appearance, floating, labelsInGlass, liftable, adaptive, keepsTone: undefined, ...options });
   const shown = easedOptions(() => appearanceOptions, () => element, useLink());
   const readScene = useMaterialScene(), running = useRunning(), flat = $derived(!!options?.plain);
   type Member = {
@@ -149,7 +151,7 @@
       const changed = dirty;
       dirty = false;
       const ownOptions = readOptions();
-      const near = Math.max(0, spacing) * (24 / 7.33);
+      const near = flows ? Math.max(0, spacing) * (24 / 7.33) : 0;
       // A piece that can connect pulls a longer thread, which thins until it snaps. Its neighbours answer in kind.
       const connects = !!host.querySelector('[data-lg-piece]');
       const shapes: Shape[] = [];
@@ -188,7 +190,7 @@
           shapes.push({
             ...placed, stretchLabels: false,
             tint: body && shape.role === 'body' ? shape.tint ?? own : shape.tint,
-            taperMerge: connects && body && shape.role === 'body',
+            taperMerge: flows && connects && body && shape.role === 'body',
             merge: body && shape.role === 'body' ? merge : shape.merge,
           });
         }
@@ -213,7 +215,7 @@
 
   $effect(() => {
     void shown();
-    void spacing;
+    void [spacing, flows];
     touch();
   });
 </script>
