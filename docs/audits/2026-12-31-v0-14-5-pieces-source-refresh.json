@@ -1,16 +1,18 @@
 {
-  "epoch": "taste-answers-and-comparisons-2026-12-31",
+  "epoch": "v0-14-5-pieces-2026-12-31",
   "baseline": "bfc216f0790f16804270f0e974df2cfcc0a1dd21",
   "blanketAcceptance": false,
   "review": [
-    "An answer about a genre, theme, studio or person keeps a direct pull next to the fitted one: half of it at twelve ratings, then six divided by the number of ratings. The twelfth rating used to cut an answer's weight at once.",
-    "Comparisons with single titles can cool a match towards 50 and no longer take it below. Only the person's own fit can call something a dislike.",
-    "The version of the personal match goes up, so every profile is fitted again at the next refresh. The stored shape stays the same."
+    "An answer about a genre, theme, studio or person keeps a direct pull next to the fitted one: half of it at twelve ratings, then six divided by the number of ratings. The twelfth rating used to cut an answer's weight at once. Comparisons with single titles can cool a match towards 50 and no longer take it below. Only the person's own fit can call something a dislike. The version of the personal match goes up, so every profile is fitted again at the next refresh. The stored shape stays the same."
   ],
   "files": {
     "docs/taste-match.md": {
       "previous": "8f0853f955c4a5179dcd7d96557f1d0279604df5dd0298ab14e48de646cf3151",
       "current": "e4a387b52d25af54fa0c55e749b97997c6383b82777e1804d95e77e0830b0833"
+    },
+    "package.json": {
+      "previous": "0a18fd54120ed1aaa50a9624ea5cb684057730820215563ee815a623a3094d3d",
+      "current": "74e880044e0db3e75bf03368dfd5e586f626473713c0c997dcb7a7ac5c97df80"
     },
     "src/lib/social/taste-cache.server.ts": {
       "previous": "14a19ff7418a7de084ae60cb9a97fc3b389110a9e0d710af4eb4d23079836ec2",
@@ -24,6 +26,10 @@
       "previous": "6c30bc4b6bb6a16df074e1555e249a621be93c23d22ff53fb0ed845eb8476753",
       "current": "8b7a362723df6cb4a47f62d1ee95b7e2a766bf165b8fe443ee36dbcaad29e224"
     },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "5fe7dd7bae50adb5de70fe03b24d92514f9a1dd31acf3d5e48f7cdbfef583b91",
+      "current": "f6a6f2f2d6bd536989cff6a49c9d00948a7bdc1770093899dafc8945bc55140a"
+    },
     "tests/taste-feedback.test.ts": {
       "previous": "f8c071a51c6adfe9b220d2efe68cdcbd0f96e66fc38847c1b80d843e6dfcb9bd",
       "current": "fa31e3163bb533c0f6180d69858276428f522053da34e2e803a26fc569016917"
@@ -31,10 +37,6 @@
     "tests/taste-selected-rules.test.ts": {
       "previous": "3cd21860a3f164bf16fa47b8f82e72557b903baa291692e19c0be9fdcfbebece",
       "current": "47559bc0ce006b98e676900599f1977fda62ef5bc878212cfc4508eef9fc905f"
-    },
-    "tests/performance-audit-register.test.ts": {
-      "previous": "5fe7dd7bae50adb5de70fe03b24d92514f9a1dd31acf3d5e48f7cdbfef583b91",
-      "current": "f41d5a561bae547a7be20b3f845358a57b20ea04c1dae7cdabe9f5a0b8489748"
     }
   }
 }
