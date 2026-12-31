@@ -33,6 +33,8 @@ export { default as Scene } from './layout/Scene.svelte';
 export { default as Goes } from './layout/Goes.svelte';
 export { default as Arrives } from './layout/Arrives.svelte';
 export { default as Titled } from './layout/Titled.svelte';
+export { default as Graph } from './elements/Graph.svelte';
+export type { Form as GraphForm } from './graphs/forms';
 export { default as Greeting } from './layout/Greeting.svelte';
 export { default as Lazy } from './layout/Lazy.svelte';
 export { default as Marked } from './layout/Marked.svelte';

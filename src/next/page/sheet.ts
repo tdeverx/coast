@@ -18,6 +18,7 @@ import type { Clips, Picture, Sort, Uses } from '../title/gallery';
 import type { Said as Review } from '../title/about';
 import type { Piece } from '../together/model';
 import type { One as Episode } from '../title/seasons';
+import type { Drawing } from '../stats/pictures';
 import type { What } from '../taste/taste.svelte';
 import type { Shown } from '../titles';
 
@@ -81,6 +82,8 @@ export type Spec = {
   | { as: 'friends'; friends: Friend[]; art?: string }
   /** Everything there is to get, as one picture. `says`: what stands under it while none is looked at. */
   | (Named & { as: 'mosaic'; art?: string; pieces: { id: string; name: string; line?: string; done?: boolean }[]; here?: string; says?: { name: string; line: string }; onpick: (id: string) => void })
+  /** What someone did with it, each number as a picture of its own. */
+  | { as: 'stats'; drawings: Drawing[] }
   | (Named & { as: 'guide'; days: Channel[]; start: number; on: Map<string, MediaView> })
   | { as: 'across'; item: MediaView }
   | { as: 'together'; piece: Piece }
@@ -157,6 +160,7 @@ export function there(one: Spec): boolean {
     case 'about': return !!(one.story || one.fits || one.rates || one.scores?.length || one.reviews?.length || one.details?.length);
     case 'friends': return one.friends.length > 0;
     case 'mosaic': return one.pieces.length > 0;
+    case 'stats': return one.drawings.length > 0;
     case 'guide': return one.days.length > 0;
     // What friends or anyone else said, or room to be the first.
     case 'together': return one.piece.as !== 'quotes' || one.piece.own || !!(one.piece.words.length || one.piece.scores?.length || one.piece.outside?.length);

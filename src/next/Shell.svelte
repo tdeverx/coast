@@ -18,6 +18,7 @@
   import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
   import { api, refreshRouteDependencies } from '#lib/ui/client.js';
   import { falls } from './falls';
+  import { clearEmpty, isEmpty, passing } from './empty.svelte';
   import { along, clearFoot, foot } from './foot.svelte';
   import { keepPictures } from './kept';
   import { onScreenPress, push, settleScreen } from './push.svelte';
@@ -85,7 +86,7 @@
   provideBar(search);
   $effect(() => { if (search.open) untrack(() => hub.close()); });
   // The page before is still in sight while it makes way, but what it said to the rest of the screen is over as soon as another one is there.
-  $effect.pre(() => { void search.page; untrack(() => { search.turned(); clearFoot(); growing.leave(); }); });
+  $effect.pre(() => { void search.page; untrack(() => { search.turned(); clearFoot(); clearEmpty(); growing.leave(); }); });
   // On a phone the open search takes the whole width.
   const alone = $derived(screen.phone && search.open);
 
@@ -186,7 +187,7 @@
   // An address of the classic settings, which signing in to Trakt or Steam comes back to, opens the same place in the sidebar.
   $effect(() => {
     const { url } = page;
-    untrack(() => { if (opens(url)) void goto('/for-you', { replaceState: true }).then(() => { if (url.pathname === '/search') void search.seek(url.searchParams); }); });
+    untrack(() => { if (!opens(url)) return; passing.is = true; void goto('/for-you', { replaceState: true }).then(() => { if (url.pathname === '/search') void search.seek(url.searchParams); }).finally(() => { passing.is = false; }); });
   });
   // The search finds the settings too, and sets the simple ones where it stands.
   search.sets = {
@@ -351,7 +352,7 @@
 <svelte:document onvisibilitychange={() => { if (document.hidden) void flushObservations(); }} />
 
 <!-- A card that has grown belongs to its page, and leaves with it. -->
-{#snippet content()}<Pages id={search.page} turn={search.comes}>{@render children()}{#each growing.ups as up (up.key)}<Grown {up} />{/each}</Pages>{/snippet}
+{#snippet content()}<Pages id={search.page} turn={search.comes} empty={isEmpty}>{@render children()}{#each growing.ups as up (up.key)}<Grown {up} />{/each}</Pages>{/snippet}
 
 {#snippet bar()}
   <Dock at="top" shown={!hub.over && !over && !full} whole={alone} start={screen.phone ? hub.corner : undefined} leave={hub.open ? hub.rest : wide} under={hub.below}>

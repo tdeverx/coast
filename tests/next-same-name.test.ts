@@ -44,7 +44,7 @@ test('Two titles with one name are not the same story', async () => {
   const show = titleOf(1, 'show', 'Night Ferry'), movie = titleOf(2, 'movie', 'Night Ferry'), book = titleOf(3, 'book', 'Night Ferry');
   for (const [item, others] of [[show, [movie, book]], [movie, [show, book]]] as const) {
     const asks: string[] = [];
-    globalThis.fetch = (async (path: string | URL | Request) => { asks.push(String(path)); return Response.json(String(path).includes('search') ? { items: others } : {}); }) as typeof fetch;
+    globalThis.fetch = (async (path: string | URL | Request) => { asks.push(String(path)); return Response.json(String(path).includes('search') ? { items: others } : String(path).includes('/stats/') ? { years: [], times: [], on: [], stars: [], people: [] } : {}); }) as typeof fetch;
     const rows = await rowsOf(detailOf(item));
     expect(rows.map(({ key }) => key)).toContain('about');
     expect(rows.flatMap(({ cards }) => cards).filter((one) => others.some((other) => other.id === one))).toEqual([]);

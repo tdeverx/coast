@@ -1,4 +1,4 @@
-import { measuredReasons } from '../src/lib/social/taste-reasons';
+import { measuredReasons, type MatchReason } from '../src/lib/social/taste-reasons';
 import { partsOf, type Match } from '../src/next/card/asks/words';
 import type { TasteV2Signal } from '../src/lib/social/taste-v2';
 import { beforeEach, describe, expect, test } from 'bun:test';
@@ -155,8 +155,8 @@ test('the largest measured lift leads the card, About and the addition, even bes
   expect(zero.at(-1)?.points).toBe(0);
 });
 describe('why it fits, in a sentence', () => {
-  const own = (trait: Trait, name: string, how: -2 | -1 | 1 | 2): Reason => ({ trait, name, how, good: how > 0, short: '', line: '' }), learned = (trait: Trait, name: string, like: string, good = true): Reason => ({ trait, name, good, short: '', line: '', like });
-  const read = (score: number, ...reasons: Reason[]) => whySays(score, reasons).map((part) => (typeof part === 'string' ? part : `[${part.text}]`)).join('');
+  const own = (trait: Trait, name: string, how: -2 | -1 | 1 | 2): MatchReason => ({ trait, name, how, good: how > 0, short: '', line: '' }), learned = (trait: Trait, name: string, like: string, good = true): MatchReason => ({ trait, name, good, short: '', line: '', like });
+  const read = (score: number, ...reasons: MatchReason[]) => whySays(score, reasons).map((part) => (typeof part === 'string' ? part : `[${part.text}]`)).join('');
   const ghibli = own('studio:studio ghibli', 'Studio Ghibli', 2), fantasy = own('genre:fantasy', 'Fantasy', 2), anime = own('tag:anime', 'Anime', -1);
   test('what they said, what they rated, then what goes against it', () => {
     expect(read(87, ghibli, fantasy, anime, learned('tag:witches', 'Witches', 'Kiki'))).toBe('You love [Studio Ghibli] and [fantasy]. [Witches] is also in Kiki, which you rated high. Against it, you dislike [anime].');
@@ -182,7 +182,7 @@ describe('why it fits, in a sentence', () => {
     expect(read(77, { ...ghibli, ratings: rated(3, 4.7, 'Spirited Away') }, { ...own('tag:anime', 'Anime', -2), but: { trait: 'studio:studio ghibli', name: 'Studio Ghibli' } })).toEndWith('Against it, you hate [anime], but [Studio Ghibli] is an exception for you.');
   });
   test('things without a name are only spoken of when there is nothing else', () => {
-    const other: Reason = { name: 'Other themes', good: true, short: '', line: '', minor: true };
+    const other: MatchReason = { name: 'Other themes', good: true, short: '', line: '', minor: true };
     expect(read(80, other, ghibli)).toBe('You love [Studio Ghibli].');
     expect(read(80, other)).toBe('The smaller things in it are ones you tend to like.');
   });

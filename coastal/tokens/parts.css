@@ -34,4 +34,4 @@ textarea[data-line] { flex: 1; min-width: 0; max-height: var(--width-least); mar
 /* A picture of something that is not there is in black and white, where the app has `grey` on. Its address says which one it is, and a piece that draws its picture in another way says `data-grey`. The nearest `data-greys` round it decides, and `off` gives the colours back: without `--greys` there is no filter at all, not one that does nothing. What is pointed at has as much of them as `--colours` says, from 0 to 1, see `materials/colours.svelte.ts`. Whatever a piece sets for itself counts first, and takes `--grey` along. */
 :where([data-greys]) { --greys: 1; }
 :where([data-greys='off']) { --greys: initial; }
-:where(img[src$='#grey'], [data-grey]) { --grey: grayscale(max(0, var(--greys) * (1 - var(--colours, 0)))); filter: var(--grey, ); transition: filter var(--fades, var(--motion)); }
+:where(img[src$='#grey'], image[href$='#grey'], [data-grey]) { --grey: grayscale(max(0, var(--greys) * (1 - var(--colours, 0)))); filter: var(--grey, ); transition: filter var(--fades, var(--motion)); }

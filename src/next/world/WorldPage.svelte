@@ -8,6 +8,7 @@
   import type { WorldAnswer } from '#lib/worlds/model.js';
   import { canOf } from '../card/menu/can';
   import Lost from '../Lost.svelte';
+  import { whileEmpty } from '../empty.svelte';
   import { useAlong } from '../foot.svelte';
   import { useBar } from '../search/bar.svelte';
   import EveryLine from './EveryLine.svelte';
@@ -37,6 +38,7 @@
     } catch (cause) { if (!signal.aborted && !quiet) stage = cause instanceof ApiError && cause.status === 404 ? 'gone' : 'failed'; }
   }
   $effect(() => { void id; untrack(() => void load()); return () => asking?.abort(); });
+  whileEmpty(() => stage === 'loading');
   let known: string | undefined;
   $effect(() => { const now = revision; untrack(() => { if (known !== undefined && known !== now && stage === 'ready') void load(true); known = now; }); });
   const can = $derived(canOf(page.data));

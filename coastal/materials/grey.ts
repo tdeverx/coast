@@ -3,7 +3,7 @@ import { createSubscriber } from 'svelte/reactivity';
 /** What an address ends in when the picture is of something that is not there. The browser never sends it, so it is the same picture, loaded once. `tokens/parts.css` looks for it too. */
 const MARK = '#grey';
 /** What is marked, in the page. The same as in `tokens/parts.css`. */
-export const MARKED = `img[src$='${MARK}'], [data-grey]`;
+export const MARKED = `img[src$='${MARK}'], image[href$='${MARK}'], [data-grey]`;
 let on = false, tell = () => {};
 const watched = createSubscriber((update) => { tell = update; return () => { tell = () => {}; }; });
 

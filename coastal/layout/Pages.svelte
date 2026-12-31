@@ -1,18 +1,20 @@
 <!--
   One page after the other, as layers: the next one comes up over the one before, which steps back, and going back takes it away again.
-  The one that leaves stays as it was and as far down as it was until it is out of sight. With less movement the one goes out of focus while the other comes into it.
+  The one that leaves stays as it was and as far down as it was until it is out of sight, and where it is while the next one has nothing to show yet. With less movement the one goes out of focus while the other comes into it.
 -->
 <script lang="ts">
-  import { onDestroy, untrack, type Snippet } from 'svelte';
+  import { onDestroy, tick, untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { inFocus, springClock, useLink } from '../materials/linked.svelte';
   import { turned } from '../materials/turned';
   import type { Turned } from './pages';
-  let { id, turn, children }: {
+  let { id, turn, empty, children }: {
     /** Which page it is. Another one turns, the same one only changes. */
     id: string;
     /** How the page that is there now came about, asked once for each that comes. Without it every page comes up. */
     turn?: () => Turned;
+    /** Whether the page that comes has nothing to show yet. The one before stays for that long, but not for ever. */
+    empty?: () => boolean;
     /** The page. */
     children: Snippet;
   } = $props();
@@ -23,6 +25,10 @@
 
   // by hand: how far the one under it steps back, how much of it still shows, and how soon the one over it has its corners
   const BACK = 0.07, LEFT = 0.3, ROUND = 8;
+  // by hand: as long as a press may take before it has to be seen that something comes, even if that is an empty page
+  const HOLDS = 600;
+  /** The page that is still there, and how far down it was, while the next one has nothing to show. `drop` forgets that next one. */
+  let held: { from: HTMLElement; left: number; back: boolean; drop: () => void } | undefined;
   /** Lets the one that left go. Svelte keeps it for as long as it has something running. */
   const free = (node: HTMLElement) => { node.style.visibility = 'hidden'; for (const one of node.getAnimations()) one.finish(); };
   // by hand: longer than any page takes, for a tab that is out of sight and draws nothing, and than a page takes to be as long as it was
@@ -62,7 +68,7 @@
     let over = false;
     const rest = () => {
       if (over) return;
-      over = true;
+      over = true; held = undefined;
       stop(); free(from); turned(upper);
       if (calm) inFocus.rest!(parts[1]);
       for (const name of ['translate', 'border-radius', 'transform-origin', 'scale', 'opacity']) to.style.removeProperty(name);
@@ -70,14 +76,26 @@
     };
     clock.to(1, to);
     write();
-    const stop = link.run((dt) => { const on = clock.step(dt); if (on) write(); else rest(); return on; });
+    const until = performance.now() + HOLDS;
+    held = { from, left, back, drop: () => {
+      over = true; held = undefined;
+      stop(); to.dataset.leaves = ''; delete from.dataset.over; free(to);
+      // It only begins to leave once the next one is there.
+      void tick().then(() => free(to));
+    } };
+    const stop = link.run((dt) => { if (held && empty?.() && performance.now() < until) return true; held = undefined; const on = clock.step(dt); if (on) write(); else rest(); return on; });
     return rest;
   }
   const comes: Attachment<HTMLElement> = (node) => untrack(() => {
-    const from = last;
+    const was = held, from = was?.from ?? last, left = was?.left ?? top;
     last = node;
-    end(); short();
-    end = from?.isConnected ? go(from, node, top, turn?.() ?? { back: false, side: 'down' }) : () => {};
+    // One that nobody has seen yet makes way unseen.
+    if (was) was.drop(); else end();
+    short(); end = () => {};
+    if (!from?.isConnected) return;
+    const how = turn?.() ?? { back: false, side: 'down' as const };
+    // Back from a page that never came: this is the one that is still there.
+    if (was && how.back && !was.back) free(from); else end = go(from, node, left, how);
   });
   onDestroy(() => { end(); short(); });
 </script>

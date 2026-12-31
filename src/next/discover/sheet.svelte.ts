@@ -13,7 +13,7 @@ import { worksOf, type Shelf } from '../library/shelf.svelte';
 import { isOf } from '../narrow';
 import { TURNS, features, picks } from '../page/features.svelte';
 import type { Acts, Fill, Hands, Sheet, Spec } from '../page/sheet';
-import { largeOf } from '../pictures';
+import { hereFirst, largeOf } from '../pictures';
 import { plays } from '../plays.svelte';
 import { kindOf } from '../progress/views';
 import { Row } from '../rows.svelte';
@@ -63,11 +63,13 @@ export const discover = (type: LibraryType, data: () => { heroes: MediaView[]; f
   const worth = $derived([...news, ...shared].filter((item): item is MediaView => !('href' in item) && !!item.backdrop && !item.watched && !picked().some(({ id }) => id === item.id))
     .filter((item, at, all) => all.findIndex(({ id }) => id === item.id) === at).slice(0, 5)); // by hand: one across the page and four beside each other
   const cards = (items: ShelfItem[]) => items.map((item) => ({ title: shownOf(item) })).filter(({ title }) => !taste.hidden(title.thing?.workId ?? title.id));
+  /** The one across the page is one that is there, if any is, so it is in colour. The others are the cards further down. */
+  const wide = $derived(hereFirst(worth)[0]);
   /** The rows only this page has. */
   const fixed = ({ row }: Fixed): Spec | undefined => (row === 'new' ? { key: 'new', name: 'New to you', as: 'cards', why: true, cards: cards(news), waits: hands.personal && fresh.busy }
-    : row === 'across' ? worth[0] && { key: 'across', as: 'across', item: worth[0] }
+    : row === 'across' ? wide && { key: 'across', as: 'across', item: wide }
     : row === 'friends' ? { key: 'with', name: 'With friends', as: 'cards', why: true, cards: cards(shared), waits: hands.social && friends.busy && !friends.answer }
-    : { key: 'worth', name: 'Worth a look', as: 'cards', large: true, cards: cards(worth.slice(1)) });
+    : { key: 'worth', name: 'Worth a look', as: 'cards', large: true, cards: cards(worth.filter((item) => item !== wide)) });
   return {
     get top() { return top.top; }, get waits() { return top.waits; }, get covered() { return top.covered; }, acts: top.acts, onturn: top.onturn,
     rows: [

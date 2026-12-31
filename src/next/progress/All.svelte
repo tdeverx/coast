@@ -13,6 +13,7 @@
   import { knowing } from '../card/knowing.svelte';
   import { canOf } from '../card/menu/can';
   import Title from '../card/Title.svelte';
+  import { whileEmpty } from '../empty.svelte';
   import NoneLike from '../library/NoneLike.svelte';
   import Nothing from '../library/Nothing.svelte';
   import { showing } from '../library/pages.svelte';
@@ -51,6 +52,7 @@
     if (first && !filled.includes(parts.view)) parts.view = first;
   }
   const none = $derived(parts.filled?.length === 0);
+  whileEmpty(() => !none && !pages.items.length && !pages.known && !pages.failed);
   $effect(() => known.show(pages.items.map(({ id }) => id)));
 </script>
 

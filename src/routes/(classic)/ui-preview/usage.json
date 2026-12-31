@@ -390,6 +390,7 @@
     "src/next/share/LinkSide.svelte": 1,
     "src/next/share/SharedPage.svelte": 1,
     "src/next/Shell.svelte": 1,
+    "src/next/stats/Stats.svelte": 1,
     "src/next/switching/Answer.svelte": 1,
     "src/next/switching/Face.svelte": 2,
     "src/next/switching/Name.svelte": 1,

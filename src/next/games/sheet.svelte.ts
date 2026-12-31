@@ -16,6 +16,8 @@ import { steamSaid, steamScores } from '../title/outside';
 import type { Acts, Fill, Line, Spec } from '../page/sheet';
 import { ratesOf } from '../page/rates';
 import { under } from '../page/under';
+import { ofGame } from '../stats/played';
+import { stats } from '../stats/row.svelte';
 import { cardOf, picturesOf, stillOf } from '../pictures';
 import { friendsOf } from '../title/friends';
 import { picturedTop } from '../title/gallery';
@@ -49,6 +51,7 @@ export const played = (id: string, all = false): Fill => (hands) => {
   /** What the catalogue has besides, once the row before it is near. Without an answer there is what Coast knows. */
   const look = () => (game ? looked ??= api<KnownVersions>(`games/${id}/versions`, undefined, 'GET', { signal: hands.gone }).then((answer) => { if (!hands.gone.aborted) editions = answer; }, () => {}) : undefined);
   const talks = discussions(hands, () => game?.card, { ask: hear, get said() { return steamSaid(steam); }, get scores() { return steamScores(steam); } });
+  const numbers = stats(hands, () => (all ? undefined : game?.id), (answer, crowd) => (game ? ofGame(game, answer, crowd) : []));
   const rows = $derived.by((): Spec[] => {
     if (!game) return [];
     const mine = timeIn(game);
@@ -64,7 +67,7 @@ export const played = (id: string, all = false): Fill => (hands) => {
       { key: 'takes', name: 'How long it takes', as: 'lines', groups: [{ label: 'How long it takes', lines: takesIn(game) }] },
       { key: 'prizes', name: `${got} of ${prizes.length} achievements`, as: 'mosaic', href: whole, art, pieces: prizes, onpick: (which) => void goto(`${whole}?at=${which}`) },
       { key: 'last', name: 'The last ones you got', as: 'lines', loose: true, groups: [{ label: 'The last ones you got', lines: prizes.filter(({ done }) => done).slice(0, LAST).map((one) => line(one, { href: `${whole}?at=${one.id}` })) }] },
-      ...talks.rows,
+      numbers.row, ...talks.rows,
       { key: 'friends', as: 'friends', ask: () => { known.show([id]); }, friends: friendsOf(known.social[id], !game.finished), art },
       { key: 'cast', name: 'Cast', as: 'people', people: game.cast.map(({ id, name, line, art, person }) => ({ id, name, line, art: art && cardOf(art), href: person && hands.can.all ? personHref(person) : undefined, onclick: person && hands.can.all ? meets({ id: person, name, art, line }) : undefined })) },
       pictures.row,

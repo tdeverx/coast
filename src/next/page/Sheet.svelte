@@ -11,6 +11,7 @@
   import { knowing } from '../card/knowing.svelte';
   import { fits } from '../card/known.svelte';
   import { canOf } from '../card/menu/can';
+  import { whileEmpty } from '../empty.svelte';
   import { useAlong } from '../foot.svelte';
   import Lost from '../Lost.svelte';
   import { useBar } from '../search/bar.svelte';
@@ -64,6 +65,7 @@
   const whyOf = ({ name }: Featured) => { const about = fitted(name); if (about) said.open?.('why', about); };
   /** What the card said that someone came by, until Coast has answered. */
   const card = untrack(() => cardAt(page.url.pathname)), early = $derived(sheet.waits?.stage === 'loading' ? card : undefined), top = $derived(early ? [earlyHero(early, { can })] : sheet.waits ? undefined : score === undefined || score === '' ? sheet.top : sheet.top?.map((one) => topFits(one, score, reason, can.suggest ? () => whyOf(one) : undefined)));
+  whileEmpty(() => sheet.waits?.stage === 'loading' && !early);
   const lost = $derived(sheet.waits && sheet.waits.stage !== 'loading' ? sheet.waits : undefined);
 </script>
 

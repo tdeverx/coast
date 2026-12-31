@@ -33,6 +33,8 @@ import { movieLine, reachedIn, setLine, showLine, wholeLine } from './lines';
 import { episodeNote, noteOf, screened, showOf, standsOn, type Detail } from './pages';
 import { followingIn, lookNote, momentOf, placeAt, rowsOf, setsOf, type Row, type Scene } from './scenes';
 import { allOf, counted, reached } from './seasons';
+import { stats } from '../stats/row.svelte';
+import { ofMovie, ofShow } from '../stats/screen';
 import { coast, type Source } from './source';
 
 /** What is kept of it for whoever comes back. */
@@ -200,7 +202,10 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
   });
   const talks = discussions(hands, () => (wide ? (item?.kind === 'movie' ? item : series?.item) : undefined), // everything said about a show is one conversation, also on the page of an episode
     { ask: tell, get part() { return !!episode; }, get said() { return outsideOf(tmdb, trakt); }, get scores() { return outsideScores(tmdb, trakt); } });
+  // An episode is a part of its show, which has them.
+  const numbers = stats(hands, () => (visits || !item || (item.kind !== 'movie' && item.kind !== 'show') ? undefined : item.id), (all, crowd) => (item?.kind === 'movie' ? ofMovie(item, all, crowd, tmdb?.money) : item ? ofShow(item, line, at, all, crowd) : []), () => (item?.kind === 'movie' ? tell() : undefined));
   const usual = $derived<Record<Row, Spec>>({
+    stats: numbers.row,
     media: pictures.row,
     // Faces of whoever made it come with what others know, unless the title says who that was.
     cast: { key: 'cast', name: 'Cast and crew', as: 'people', ask: meet, href: wide && item ? castHref(item.id) : undefined, people: people.map(({ id, name, as, art }) => ({ id, name, line: as || undefined, art: art && cardOf(art), href: wide ? personHref(id) : undefined, onclick: wide ? meets({ id, name, art, line: as || undefined }) : undefined })) },
@@ -218,6 +223,7 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
       ...(show ? [] : [{ key: 'members', name: 'In order', as: 'cards' as const, at: Math.min(members.length - 1, Math.floor(reach)), still: true, guide: true, onlook: (which: string) => { watched = which; }, cards: members.map((one, i) => ({ title: shownOf(one), place: i + 1 })) }]),
       // Who is in an episode is its own, while what is said there is about the whole show, so its people come first.
       ...(episode ? [usual.cast, usual.friends] : []),
+      ...(item.kind === 'show' ? [usual.stats] : []),
       ...talks.rows,
       ...(item.kind === 'movie' ? rowsOf[moment ?? 'new'] : [...(episode ? [] : ['friends', 'cast']), 'media', 'about'] as Row[]).map((which) => usual[which]),
       ...(!wide || (episode && !series) ? [] : [under(hands, series ? 'show' : 'movie', (series?.item ?? item).id, series?.item ?? item)]),
