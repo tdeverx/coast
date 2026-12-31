@@ -120,7 +120,7 @@ test('a subtitle Jellyfin lists late is waited for, also while it is too busy to
 
 test('whoever takes a subtitle asks again until it is there, and a lost line is no answer', async () => {
   const there = { tracks: [], index: 5 }, asked: unknown[] = [];
-  const answers = [{ waiting: true as const }, new TypeError('offline'), { waiting: true as const }, there];
+  const answers = [{ waiting: true as const }, Object.assign(new Error('offline'), { status: 0 }), { waiting: true as const }, there];
   const ask = async (body: unknown) => { asked.push(body); const next = answers.shift()!; if (next instanceof Error) throw next; return next; };
   expect(await takeSubtitle(ask, 'one', 0)).toBe(there);
   // Only the first one may make Jellyfin fetch it.

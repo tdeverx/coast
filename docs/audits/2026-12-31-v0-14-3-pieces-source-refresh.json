@@ -50,7 +50,7 @@
     },
     "tests/subtitle-playback.test.ts": {
       "previous": "5689a7833bf755ce877ec3257f6256769b1ddcf0c5d60edac5afd82089a838fd",
-      "current": "69a8d5e65ca2d0dc22da5f7101900ecfad4071c0664d5fbb0e6b9bc1fa1cfba0"
+      "current": "32031427647e2748d3ebf374f7352b20639a09c91bda7bae4b9e61093fdf7c25"
     },
     "tests/synced-client.test.ts": {
       "previous": "5be8764d85497f73b3b6f742d56b8c923d9ea14cc3133761d70caf437b932e5d",

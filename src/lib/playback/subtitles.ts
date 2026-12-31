@@ -158,8 +158,8 @@ export async function takeSubtitle(ask: (body: { ticket: string; waiting?: true 
   let answer = await ask({ ticket });
   for (let lost = 0; 'waiting' in answer;) {
     try { answer = await ask({ ticket, waiting: true }); lost = 0; }
-    // A line that is gone for a moment, like on a phone that was put away, says nothing about the subtitle.
-    catch (cause) { if (cause instanceof Error && 'status' in cause || ++lost > 5) throw cause; await new Promise(resolve => setTimeout(resolve, pause)); }
+    // A line that is gone for a moment, like on a phone that was put away, says nothing about the subtitle. Coast's own requests give that the status 0.
+    catch (cause) { if (cause instanceof Error && 'status' in cause && cause.status !== 0 || ++lost > 5) throw cause; await new Promise(resolve => setTimeout(resolve, pause)); }
   }
   return answer;
 }
