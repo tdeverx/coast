@@ -417,35 +417,35 @@ export async function refreshAncestors(
   const restoredParents: string[] = [];
   for (const [parentId, kind] of orderedParents) {
     const existing = await ensureProjection(tx, userId, parentId);
-    const children = kind === 'show' ? showEpisodes : episodes;
-    const [counted] = await tx
+    const members = kind === 'show' ? showEpisodes : episodes;
+    const [children] = await tx
       .select({
         total: sql<number>`count(*)::int`,
         completed: sql<number>`count(*) filter(where ${trackingState.watched})::int`,
         minimumPlayCount: sql<number>`coalesce(min(coalesce(${trackingState.playCount},0)),0)::int`,
         lastWatchedAt: sql<Date | null>`max(${trackingState.lastWatchedAt})`.mapWith(trackingState.lastWatchedAt),
       })
-      .from(children)
-      .innerJoin(media, and(eq(media.id, children.mediaId), eq(media.catalogueExcluded, false)))
+      .from(members)
+      .innerJoin(media, and(eq(media.id, members.mediaId), eq(media.catalogueExcluded, false)))
       .leftJoin(
         trackingState,
-        and(eq(trackingState.mediaId, children.mediaId), eq(trackingState.userId, userId))
+        and(eq(trackingState.mediaId, members.mediaId), eq(trackingState.userId, userId))
       )
       .where(
         and(
-          eq(kind === 'show' ? children.showId : children.seasonId, parentId),
-          eq(children.isSpecial, false),
-          sql`${children.seasonNumber}>0`
+          eq(kind === 'show' ? members.showId : members.seasonId, parentId),
+          eq(members.isSpecial, false),
+          sql`${members.seasonNumber}>0`
         )
       );
-    const total = counted.total;
-    const completed = counted.completed;
+    const total = children.total;
+    const completed = children.completed;
     const watched = total > 0 && completed === total;
     const dropped = preserveTrackingStatus && existing.dropped;
     let playCount = existing.playCount;
-    if (rebuilding) playCount = counted.minimumPlayCount;
+    if (rebuilding) playCount = children.minimumPlayCount;
     else if (watched && !existing.watched) playCount++;
-    const lastWatchedAt = counted.lastWatchedAt ?? (rebuilding ? null : existing.lastWatchedAt);
+    const lastWatchedAt = children.lastWatchedAt ?? (rebuilding ? null : existing.lastWatchedAt);
     await tx
       .update(trackingState)
       .set({
