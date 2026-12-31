@@ -2,6 +2,7 @@ import { sharedProviderFeatures } from '#lib/server/features.js';
 import { traktJobAllowed, traktJobDirection, type TraktDirection } from './trakt/access';
 import { pruneUnusedAvatars, stopAvatarSweep } from '#lib/core/profile/avatar-storage.server.js';
 import { pruneTransientRecords } from '#lib/server/storage/retention.server.js';
+import { winBackSpace } from '#lib/server/storage/space.server.js';
 import {expireSharedViewers} from '#lib/sharing/leases.server.js';
 import { serviceTasks, maintenanceKinds } from './tasks';
 import { jobIdentityScope } from './job-policy';
@@ -359,6 +360,10 @@ async function maintenanceTick() {
   if (!result.busy) {
     retentionDue = Date.now() + (result.more ? 60_000 : 3600_000);
     if (result.removed || result.expired) logDiagnostic('info', 'job.complete', { stage: 'retention', count: result.removed, expired: result.expired });
+    if (!result.more) {
+      const won = await winBackSpace();
+      if (won) logDiagnostic('info', 'job.complete', { stage: 'space', count: Math.round(won.bytes / 1024 / 1024) });
+    }
   }
 }
 
