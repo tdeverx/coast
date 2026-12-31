@@ -3,16 +3,33 @@
   "baseline": "5c727f45cf9e9c13c565600cd3e3c3d998e8b81b",
   "blanketAcceptance": false,
   "review": [
-    "The small gaps from old Coast: words about a list, a link to copy on a profile, taking several history entries out at once through the routes that took one, a filter on Friends, Activity and Backstage's activity, and play times, cast and versions on game pages. The versions of a game may be asked without naming a catalogue, then the server uses the one that is on. The version number becomes 0.13.0."
+    "The small gaps from old Coast: words about a list, a link to copy on a profile, taking several history entries out at once through the routes that took one, a filter on Friends, Activity and Backstage's activity, and play times, cast and versions on game pages. The versions of a game may be asked without naming a catalogue, then the server uses the one that is on. The version number becomes 0.13.0.",
+    "The player and parties: jumps in a party land sooner, the party says who it waits for, keys for the player work on every page, and picture in picture. Who may steer a party stays as it was."
   ],
   "files": {
+    "coastal/elements/Icon.svelte": {
+      "previous": "5e4b04ee6ce9ac95516db4e53d82403901027e2453ccca998a9f581321e7eaf3",
+      "current": "7c5ae3153fdb19ba7a4fc58973913ac7ccbed9697da44b6a82df5907aa4879f3"
+    },
+    "docs/behaviour.md": {
+      "previous": "75e53f33ae34a209a71b4a06bdfdfcd52d02b7fcf19fb1773d049f10dfb55243",
+      "current": "192099742ceea842cf62e4db4948c92fa9c7c2f055275553bf9bef207aca9278"
+    },
     "docs/games.md": {
       "previous": "6e6f9d91a8aaa3e4e4c6f0c31e40db918d98f13410282c133ae27998334f03c9",
       "current": "389efd830a6d37186169831bbf17acd340e54efcc3af963d29d3fa0da931bda8"
     },
+    "docs/roadmap.md": {
+      "previous": "79f1f5c35525c143b0bcb6cb51b8bb3468b58f13bbd84c759fb85cc8e2ae895e",
+      "current": "a45adb69c56952ec9a14bb6a7e6c317e9e3682252fc5629e3cff0d7ca0d30aff"
+    },
     "docs/social.md": {
       "previous": "fbac43ca2019e81c1b5a4207733b6bbb92d45e9dfae832bd45a7b6b83727195c",
       "current": "fcd824a7a245dd66a7ff93978f0126fc2462d57d9a31c9b715f72ad34ef9faf5"
+    },
+    "docs/synced-experiences.md": {
+      "previous": "23ac6a4a82481bc14f838fb6297330044158a3acafb2e0d7364361e260fed219",
+      "current": "e0e9ea30870738565ac69943ea17edc58f4951c901d9263cfb28925dba699ee8"
     },
     "package.json": {
       "previous": "62033da9734077b207f1eea312c93aeac1b012b62440c6e248fa0e16d8bd31d3",
@@ -22,6 +39,18 @@
       "previous": "549d3756b43a626f455ebbdb07aa09f367a196a4de9b0fe4bad2f35ba168e7fd",
       "current": "f86c1ceb7690859718bae7d2a12d69619e9b9b29963421346709774ae1d9d25e"
     },
+    "src/lib/playback/engine.svelte.ts": {
+      "previous": "88f71ca6729aab9028f73d80aca2d7d0d2f5126d9b9bc910591ea044bbb3a081",
+      "current": "5496c8849cb84d06b3ae896723d8d7acfe1629280dc153ef87afa4ddc4808372"
+    },
+    "src/lib/playback/synced/client.svelte.ts": {
+      "previous": "8adf4163582ba0b0d7bd27440ab93ede8806a5aa3738c0b7556d2c0a8267e16f",
+      "current": "214b00356153b403798904aefcc603ebfa85eb467f2e21cf3a2362ac54717d4d"
+    },
+    "src/lib/playback/synced/service.server.ts": {
+      "previous": "b5b0641d7549c84a9773346d2d7e64f4e3888684d62959917413418d1b6e08eb",
+      "current": "5d6f3f2d984c00dc190922a9c4a5470690bdbb38e9bc0505b49e3e3870e95bb3"
+    },
     "src/lib/providers/igdb/service.server.ts": {
       "previous": "4b506c28d2c70326c99bd4f8ce4c5d74594ccc1a64fd3ee170ca150d9149df98",
       "current": "8b63059db9642d912107473985a49906acc47d5e309180c7fef145e894fde211"
@@ -29,6 +58,10 @@
     "src/lib/server/api/games.server.ts": {
       "previous": "002460a0de211384ce426658af112ac082e665833e41e9592c442e5c1aecc92e",
       "current": "58df6687d90847959c7dc2bcb933b8b3cbd2e344c75cf28ed10440e93f764134"
+    },
+    "src/next/Shell.svelte": {
+      "previous": "fec7cec3a44ded3aa566a925a953bd18211c2211093c984b11eda4775fd4d021",
+      "current": "0a56584e6fa21f8f62e927c59f98e02be6762a3601bbe506cd24f3d351c2a216"
     },
     "src/next/card/asks/words.ts": {
       "previous": "4c9e5b36e2f71d016f1a277e22c917ea06d77133ccd08370a7445bdaeab76c0b",
@@ -65,6 +98,14 @@
     "tests/performance-audit-register.test.ts": {
       "previous": "1280ff5c8616408bb0e442af20fd7cab1e2db7b22eb8e59efc4c0dd38e2c31c2",
       "current": "2d41754f00f188e4c472494d6da3d08acc91057a411d112ff949ca0e1365f084"
+    },
+    "tests/synced-client.test.ts": {
+      "previous": "b91c45f287ca0449a7b1edf44cbd900b6743d93c668e182b55418c7fbadc44c5",
+      "current": "f770d78589d1a5867f1b8d38ab4347e6a359cbfd4a8cb1d8b99e9481601736c2"
+    },
+    "tests/synced-onboarding-db.test.ts": {
+      "previous": "fe50efd3427ac01776569d25d341ca065b6ed09b88c3b033d29a3421eaabf1f7",
+      "current": "80bd20a18186ce1a9a6618a74353e797ae94e2a12e0bdafc3ef2c481986aecc1"
     }
   }
 }
