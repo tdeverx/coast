@@ -235,7 +235,7 @@ run('feature, category and account withdrawal prevent acknowledgement of a fetch
   }
 });
 
-run('episode acknowledgements require exact ordinary or anthology source ownership', async () => {
+run('episode acknowledgements require the show the episode is from', async () => {
   const f = await fixture();
   try {
     const showId = f.base + 20, leafId = f.base + 40;
@@ -254,11 +254,7 @@ run('episode acknowledgements require exact ordinary or anthology source ownersh
     });
     try {
       await f.finish(await f.action()); expect(calls).toBe(0);
-      const storyId = f.base + 60;
-      await f.db.insert(s.externalIds).values({ mediaId: season.id, provider: 'tmdb:anthology', mediaKind: 'season', externalId: String(storyId) });
-      f.setRecords([{ ...source, show: { title: 'Story', ids: { tmdb: storyId, trakt: storyId + 1 } } }]);
-      await f.finish(await f.action()); expect(calls).toBe(0);
-      await f.db.update(s.externalIds).set({ externalId: String(storyId + 2) }).where(and(eq(s.externalIds.mediaId, season.id), eq(s.externalIds.provider, 'tmdb:anthology')));
+      f.setRecords([{ ...source, show: { title: 'Another show', ids: { tmdb: f.base + 60, trakt: f.base + 61 } } }]);
       await f.finish(await f.action()); expect(calls).toBe(1);
       expect(await f.watches()).toEqual(before);
     } finally { spy.mockRestore(); }

@@ -9,6 +9,11 @@ test('an episode is named by itself, over its series, with where it is in it', (
   expect(upNextOf(view({}))).toMatchObject({ name: 'Low Water', path: 'Kestrel Station', facts: ['Season 2', 'Episode 1', '47 min'], note: undefined });
   expect(upNextOf(view({ seasonNumber: 0, runtimeMinutes: undefined })).facts).toEqual(['Specials', 'Episode 1']);
 });
+test('under the logo of its series it is named once, and the series is not said again', () => {
+  const one = upNextOf(view({ logo: '/logo.png' }));
+  expect(one).toMatchObject({ name: 'Kestrel Station', logo: '/logo.png', part: 'Low Water', facts: ['Season 2', 'Episode 1', '47 min'] });
+  expect(one.path).toBeUndefined();
+});
 test('a film keeps what the hero says of it anywhere', () => {
   const film = upNextOf(view({ kind: 'movie', title: 'Night Ferry', showTitle: undefined }));
   expect(film.path).toBeUndefined();

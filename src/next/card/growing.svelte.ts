@@ -15,8 +15,11 @@ class Growing {
   covered = $state(false);
   /** The sound of every trailer on a card. Whoever turned it on wants it for the next one too. */
   wants = $state(false);
-  /** Never through what already plays. */
-  readonly sound = $derived(this.wants && !(player.session && !player.paused));
+  /** An audiobook is read out, which is not in `player`. Set by the shell. */
+  read = $state(false);
+  /** Something else is heard already, so no trailer is, wherever it stands. */
+  readonly silent = $derived(this.read || (!!player.session && !player.paused));
+  readonly sound = $derived(this.wants && !this.silent);
   /** The one that is out, and one that is still on its way back. */
   ups = $state.raw<Up[]>([]);
   /** A card that is large to begin with shows its trailer where it stands. */

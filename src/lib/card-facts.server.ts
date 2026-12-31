@@ -95,11 +95,11 @@ const pages = (userId: string, ids: SQL) => read<{ at: number; of: number }>(sql
 /** Someone had seen all there was, and then more came out. */
 const fresh = (userId: string, ids: SQL, { metadataSource }: Config) => read<number>(sql`
   with last as materialized (
-    select e.show_id,max(t.last_watched_at) as at from episodes e join tracking_state t on t.media_id=e.media_id and t.user_id=${userId} and t.watched
+    select e.show_id,max(t.last_watched_at) as at from show_episodes e join tracking_state t on t.media_id=e.media_id and t.user_id=${userId} and t.watched
     where e.show_id=any(${ids}) and not e.is_special and not exists(select 1 from tracking_state show where show.media_id=e.show_id and show.user_id=${userId} and show.dropped)
     group by e.show_id having max(t.last_watched_at) is not null
   ), waiting as (
-    select e.show_id,last.at,${effectiveReleaseDate(sql`e.media_id`, metadataSource)}::date as released from last join episodes e on e.show_id=last.show_id and not e.is_special and e.season_number>0
+    select e.show_id,last.at,${effectiveReleaseDate(sql`e.media_id`, metadataSource)}::date as released from last join show_episodes e on e.show_id=last.show_id and not e.is_special and e.season_number>0
     left join tracking_state t on t.media_id=e.media_id and t.user_id=${userId} where not coalesce(t.watched,false)
   ) select show_id as id,count(*)::int as value from waiting where released<=(now() at time zone 'UTC')::date
   group by show_id having bool_and(released>at::date)`);
@@ -109,7 +109,7 @@ const ahead = (userId: string, ids: SQL) => read<{ name: string; by: number }>(s
   with ${friendsOf(userId)}, open as materialized (
     select * from friends where social_visible(id,${userId}::uuid,'activity','screen') and social_visible(id,${userId}::uuid,'progress','screen')
   ), seen as (
-    select e.show_id,t.user_id,count(*)::int as many from episodes e join tracking_state t on t.media_id=e.media_id and t.watched and (t.user_id=${userId} or t.user_id in (select id from open))
+    select e.show_id,t.user_id,count(*)::int as many from show_episodes e join tracking_state t on t.media_id=e.media_id and t.watched and (t.user_id=${userId} or t.user_id in (select id from open))
     where e.show_id=any(${ids}) and not e.is_special group by e.show_id,t.user_id
   ) select distinct on (theirs.show_id) theirs.show_id as id,jsonb_build_object('name',open.username,'by',theirs.many-mine.many) as value
   from seen mine join seen theirs on theirs.show_id=mine.show_id and theirs.many>mine.many join open on open.id=theirs.user_id
@@ -156,12 +156,12 @@ const finales = (ids: SQL) => read<true>(sql`
   left join lateral (select snapshot.raw->'facts'->>'episodeType' as kind from metadata_snapshots snapshot where snapshot.media_id=e.media_id and snapshot.raw->'facts'->>'episodeType' is not null order by snapshot.updated_at desc,snapshot.id limit 1) told on true
   where e.media_id=any(${ids}) and not e.is_special and e.season_number>0 and case when told.kind is not null then told.kind in ('season_finale','series_finale')
     else e.episode_number>1 and not exists(select 1 from episodes later where later.show_id=e.show_id and later.season_number=e.season_number and later.episode_number>e.episode_number)
-      and (exists(select 1 from metadata_snapshots show where show.media_id=e.show_id and lower(show.raw->'facts'->>'status') in ('ended','canceled','cancelled')) or exists(select 1 from episodes later where later.show_id=e.show_id and later.season_number>e.season_number and not later.is_special)) end`);
+      and (exists(select 1 from metadata_snapshots show where show.media_id=e.show_id and lower(show.raw->'facts'->>'status') in ('ended','canceled','cancelled')) or exists(select 1 from show_episodes later where later.show_id=e.show_id and later.season_number>e.season_number and not later.is_special)) end`);
 
 /** Of a show or a collection someone has something of. What came out today still has the day to arrive. */
 const gaps = (userId: string, ids: SQL, { metadataSource }: Config) => read<number>(sql`
   with parts as materialized (
-    select e.show_id as id,e.media_id as part from episodes e where e.show_id=any(${ids}) and not e.is_special and e.season_number>0
+    select e.show_id as id,e.media_id as part from show_episodes e where e.show_id=any(${ids}) and not e.is_special and e.season_number>0
     union all select r.parent_id,r.child_id from media_relationships r join media m on m.id=r.child_id and m.kind='movie' where r.parent_id=any(${ids}) and r.kind='collection'
   ), known as materialized (select parts.id,part,${here(userId, sql`part`)} as here from parts join media m on m.id=part and not m.catalogue_excluded)
   select id,count(*) filter(where not here and ${effectiveReleaseDate(sql`part`, metadataSource)}::date<(now() at time zone 'UTC')::date)::int as value from known
@@ -173,9 +173,9 @@ const stopped = async (userId: string, ids: SQL) => Array.from(await read<Date |
     select t.media_id as id,coalesce(t.last_watched_at,t.updated_at) as value from tracking_state t join media m on m.id=t.media_id and m.kind in ('movie','episode')
     where t.user_id=${userId} and t.media_id=any(${ids}) and t.position_seconds>0 and not t.watched and not t.dropped
     union all
-    select e.show_id,max(coalesce(t.last_watched_at,t.updated_at)) from episodes e left join tracking_state t on t.media_id=e.media_id and t.user_id=${userId} and (t.watched or t.position_seconds>0)
+    select e.show_id,max(coalesce(t.last_watched_at,t.updated_at)) from show_episodes e left join tracking_state t on t.media_id=e.media_id and t.user_id=${userId} and (t.watched or t.position_seconds>0)
     where e.show_id=any(${ids}) and not e.is_special and not exists(select 1 from tracking_state show where show.media_id=e.show_id and show.user_id=${userId} and show.dropped)
-    group by e.show_id having bool_or(t.media_id is not null) and exists(select 1 from episodes other left join tracking_state done on done.media_id=other.media_id and done.user_id=${userId} where other.show_id=e.show_id and not other.is_special and not coalesce(done.watched,false) and ${here(userId, sql`other.media_id`)})
+    group by e.show_id having bool_or(t.media_id is not null) and exists(select 1 from show_episodes other left join tracking_state done on done.media_id=other.media_id and done.user_id=${userId} where other.show_id=e.show_id and not other.is_special and not coalesce(done.watched,false) and ${here(userId, sql`other.media_id`)})
   ) lay where value<now()-${LEFT}*interval '1 day'`), ({ id, value }) => ({ id, value: day(value) }));
 
 /** TMDB names the day of the next episode once it is announced. One that is on every week is not away. */

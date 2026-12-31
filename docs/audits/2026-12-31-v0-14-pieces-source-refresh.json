@@ -6,7 +6,12 @@
     "A managed profile has a page of its own, for itself, the owner of its home and its friends at home. The server answers everyone else that there is no such page. What it shows is read within the profile's limits and then within those of whoever looks, and the owner's switches for Later, ratings and lists hold there.",
     "Someone without Social keeps their own page, which nobody else can open, and For You no longer has a row of lists.",
     "What is on its way and what is not released yet stand in one row on For You, and \"Not out yet\" reads \"Not released yet\".",
-    "The new interface becomes everyone's, downloads show as wide cards, and People in Library takes the place of the full cast page."
+    "The new interface becomes everyone's, downloads show as wide cards, and People in Library takes the place of the full cast page.",
+    "Title logos are measured by their lettering.",
+    "Trailers and heroes stop under whatever has the whole screen.",
+    "Shows TMDB splits up are linked instead of folded: each keeps its own record, and what asks for the episodes of a show reads them through two views that add linked seasons. The old anthology grouping is retired and its data converted. Only admins who may change services can link.",
+    "Firefox and what is built on it show their own pop-out button on the picture of a film again.",
+    "A split show can have every season on both pages; each one's progress stays its own."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -16,6 +21,10 @@
     "docs/code-organization.md": {
       "previous": "7dc2bad1a5b978495cf6a21e68dc10d20da5e1df938d641bdebc44ee337de038",
       "current": "10ab6422b744ec8c5d2b44e6a8dab67d874d34bdccf6f47b6cefa3b620ba89d6"
+    },
+    "docs/providers.md": {
+      "previous": "a613e1fd6efc77bb3c70757ec7151918eda373a76487be0ee9256ca4b443dd12",
+      "current": "028c078389d70eb2cea9f05dafce8fd808f6278289c44be667d9bc7e37db9e3f"
     },
     "docs/roadmap.md": {
       "previous": "a45adb69c56952ec9a14bb6a7e6c317e9e3682252fc5629e3cff0d7ca0d30aff",
@@ -27,7 +36,7 @@
     },
     "drizzle/meta/_journal.json": {
       "previous": "faf51c51967635a3c622713b76571db6b2e4d61ac3d34a710d4dd495cd24afa5",
-      "current": "38aeb2504c631c361928712ec9749c5fa19b6ee77d90b66bb13848fb79ab3914"
+      "current": "bc6771d1b5f47895401931793dfc6397ec9e716704b97634d1c9b18aeb6020f8"
     },
     "package.json": {
       "previous": "5be5205e9ae370bd04fde37f86f13dba2c084cae500fd0de37b04df9801971a4",
@@ -47,23 +56,91 @@
     },
     "src/lib/catalogue/details.server.ts": {
       "previous": "fbe53ff657f86b4cdf35df03f24d54aef9459ab4cd41f0736f60eaa087bb4b9e",
-      "current": "11a92b5692132db81b9bfd6794a462b386598e8521f5503da3261743e8836d30"
+      "current": "e674c8b8b162fa9006c2c6bb4c63b180949e725cc1159b9043d2ed58c3253aa9"
+    },
+    "src/lib/catalogue/fresh-titles.server.ts": {
+      "previous": "06bb847749d6fe50fd312d87d8ece72e2342cd93c79e1882b50fb25ca64c4b6d",
+      "current": "60f3e2f18e5767193edb8cfcc2c2ae7319e79f3e9c3cb51daca7b76ab4cfe607"
     },
     "src/lib/catalogue/screen-credits.server.ts": {
       "previous": "ea6c5bc060627dcc233a371d5bb8fb52499237d375fc35f2dd35cf7e26b7858a",
-      "current": "ccee890b4c48ce0afec725c0fee0dd64041ee73775082e9bb37f1d6c91bb1f30"
+      "current": "9eaeed62b328d21eba3328173c372b3032ab7bf7be874412fd327ca9e8660d27"
+    },
+    "src/lib/catalogue/service.server.ts": {
+      "previous": "9a9a25c9b1ba0f34f7b25707c142e6637cadcd1bb436062cb160ad635213345f",
+      "current": "a3056439c2e5702be294383935dd008681ff2a8a174e628e154c1163e2c69171"
+    },
+    "src/lib/catalogue/tmdb-match.server.ts": {
+      "previous": "caa4dfcf9b6d28f40a65440c049ac03d8773e01167d8ad4e0c5ac104d83694a7",
+      "current": "dd187ecd07a7f81907e3e9e60eb7e9380b50469693ee612dae363f761aa0366e"
+    },
+    "src/lib/catalogue/trakt-batch.server.ts": {
+      "previous": "da6708a90b5ca59312d7ab53476b6cbb47e5960b00af2165d1a90f44cac41b91",
+      "current": "6db970ee5ba60ba2f19bfa6d3797c7c32e9792fa543bd4d5ae8e4fe057ca1c93"
+    },
+    "src/lib/catalogue/trakt-fallback.server.ts": {
+      "previous": "cbf650b3fec24723a79da23a2ec38e44c1a9a308cc5d3b2faa806afc95518950",
+      "current": "0739827455f932cb8371e884d7fa08137b462051045706f2fb5a5a0c7d4b6e51"
+    },
+    "src/lib/catalogue/trakt-identity.server.ts": {
+      "previous": "fdd863188ddf9df2c8a528cdfd49978d055ec03361144eb594c4d2ffa944543c",
+      "current": "ddc69154265ce272284bdfa0b9c11d37c34f3e7de5ef2e7bdb318e586e16b9f1"
+    },
+    "src/lib/collection/projection.server.ts": {
+      "previous": "9ba03efdad5563d2817379a6c2540b15a4ed2b38f62b217d3d34e51edc4d41a1",
+      "current": "d441fa84ef0e2c0f5f139864d9c0286fa5ca564b6820048ed75cabf2f7bcf578"
+    },
+    "src/lib/collection/query.server.ts": {
+      "previous": "671427162819c3d8b5adfe0b82d866042039d3f9900a325b082c8163a3463245",
+      "current": "dcf204eef99db638ae563b0feaa530101513f08acfead240a6c63ea6c5028eec"
+    },
+    "src/lib/core/lists/sequence.server.ts": {
+      "previous": "47807a9d680523dc60d4d061cd61b9622883313524d0b1e2f81816b937c5e690",
+      "current": "1dc5d0a140aa1e1bedbdb3add9fccc9c27443d90c19903ce39bd4c93a2086f37"
     },
     "src/lib/core/profile/service.server.ts": {
       "previous": "a060e6897281e6b52c47d4325950dfa946dd3b79e130b5764b453d0aad0c898b",
       "current": "7ef9f17b630a4ee69538a114a69f5dd6a7baa01114a09dbf62dc4a82fbe717ce"
     },
+    "src/lib/core/tracking/rewatch.server.ts": {
+      "previous": "06253c74b8b75774f60b4bf5556c2671011a547e746adfad1e4ee5220aadb2b5",
+      "current": "0b0cd9ca460c8b50973974db506483bd11a34d5fe1b810cc6c5d4bbaf860f5e2"
+    },
+    "src/lib/core/tracking/service.server.ts": {
+      "previous": "6daefff7cde303d8eed53c314d80cfa26092ef484af775fbd5c645367b26d8a8",
+      "current": "4cbc8b0d0ab2e9aa498e365ccd9391bd4084f3853c89412954007ba8c5977a83"
+    },
     "src/lib/features.ts": {
       "previous": "376a5bf5469ce1da764b24bf5a7c8d5e4898466ebc1f5dd1e569e1a57ecec309",
       "current": "d5a30cc6da9a669fa815cec187f3ce707187ff5799da85dc21b86fb328464509"
     },
+    "src/lib/playback/continuation.server.ts": {
+      "previous": "88c45e592be2ea51a1d29009113add8b94c2aa58dfe6e5e681533d7b39f45ce9",
+      "current": "8c3d46a0a7d780419d7ab53be25fa3e68b788fb32a25e8166078e36eaa4e941e"
+    },
     "src/lib/profile/history.server.ts": {
       "previous": "83da2abb15dade497ac6c41804a1f1c39a3e79e09d12e28c0beb0b9abfe85457",
       "current": "98cb07ee245450daca6da16b11482c8e6a8cbeda7d62968f9de432aa0c9a65b1"
+    },
+    "src/lib/providers/seerr/requests.server.ts": {
+      "previous": "1bc2b4990b237f781afa53b9cab938599a4616ce1cbaf36d9ce6f8ebf4fcb412",
+      "current": "047e84ab12d73cc22f5cfb691a4e49e5e20b10aebe118b3973adbfa7def9dad5"
+    },
+    "src/lib/providers/trakt/access.server.ts": {
+      "previous": "8a13d524723b4ecb513de5a742b84a4577ad8bb952de745db7883ed2298d8a46",
+      "current": "9bddc375e9ba0eea995ac8082aeda4e4d4da7d76486982f8a832f43ad3fba288"
+    },
+    "src/lib/providers/trakt/adapter.server.ts": {
+      "previous": "3491b04b4834c022ddce476669219fa780e747a32b5d52f7e309015f0916dfff",
+      "current": "62f5f8e34d0255b22955e0f7eeab61e63c0bb207f5f2f6582c4dbd70e44c5513"
+    },
+    "src/lib/recommendations/your-rows.server.ts": {
+      "previous": "1f13c67f14beefa6b6eb1a050b90d7367c83233d7b0677d111ce4eec2f471057",
+      "current": "5e6507aecf7b38b6d1acaa9d5484fae507e7fe011cde355b00006bd2da1d6dd1"
+    },
+    "src/lib/server/api/admin.server.ts": {
+      "previous": "f7a1da5b4b8718cd6da2f3f3589ad1a27d3813dd627972dbfc51dba1785e45ef",
+      "current": "f3aca3253dd70ad59ce30203ac359cde2f5c02bb8575af6bb940a86a4923ea65"
     },
     "src/lib/server/api/index.server.ts": {
       "previous": "61d456665916dc6d8b9c4a62f91463de4c3b504a9f5e0376a283a71f9d760280",
@@ -93,37 +170,165 @@
       "previous": "d1269f64d288caaec3323728185bc865c5d43244bda161a27ae0f5128113634d",
       "current": "4d529aa16de5c69740478b6328214f149b1d54998c5d1e39ced8747689129b35"
     },
+    "src/lib/server/db/schema.ts": {
+      "previous": "d6368a2e5ea49f1930fc7af5adc9b778e177299328aac67646445086ba829b8c",
+      "current": "7cbc5705ed847f9e5708fe1ae47e09fcdb4c633e2588d8beb60f2a92e6bdc85d"
+    },
+    "src/lib/server/emails/news.server.ts": {
+      "previous": "55e406ff07fa1a5145407de5ffdf64b824d7cd26204292e517c62a129f2c561c",
+      "current": "eed8751f1c03d924ed34de449a1fa318dc65a8419e31139e2023ce8698a92f52"
+    },
     "src/lib/server/features.ts": {
       "previous": "2979d5e616da49d5e9a24913570695ce918cae7c6e74abbf44c9cf8559921c3e",
       "current": "b4e8f13f3bee360ff106a2ba5e28b4da800306cbc24d58eb681f1b50958946cc"
+    },
+    "src/lib/server/queries/continuations.ts": {
+      "previous": "f80ef3651aef6e7b2ec3090c0cbb03c63745947aad95ead82493574f3f6fd245",
+      "current": "4fbf512210115d99a93c7e63475927a9e13b25e906ab9f646c727ebe5ef1a310"
+    },
+    "src/lib/server/queries/library-segments.ts": {
+      "previous": "ad6f7208993dd5a9ef998f6b4bcd7249866da41883c43a0e475008577508e887",
+      "current": "0bbfd5b9845bf3f58306e5456cab49c303eaf2f850eff21e465b98a26dc45a48"
+    },
+    "src/lib/server/queries/library.ts": {
+      "previous": "fe16da2f17534ea6f4127c38e8327195e118f5d0ceccfdcef5313f9541532e16",
+      "current": "5f993df3b66114f3e517cd864a545bbef044ff2ed0d33294086aa20f823a4634"
+    },
+    "src/lib/server/queries/lists.ts": {
+      "previous": "6ddb11ccd2909bc14092d16501e9c110102dd478f7c533815b769d29e0eab8b5",
+      "current": "6be5fb42855c3b0a1793a393aee236252a49a5008b1c9db09068b8e586be2ecc"
+    },
+    "src/lib/server/queries/media-actions.ts": {
+      "previous": "55c815f4ffb89f4ca19fb244a94dcfbba1e1a5b81dec2e12d1f506937dd20001",
+      "current": "ae3a32f9a4ee2035a24ddcbefe53e251c18ded2bbd63cc627db8fe3d07ce094f"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "70db5cf48e09a5b7b24d8f56007c1d3bc64bed96196579796febb3b242753fce",
+      "current": "e18c7c6a8c76c03647ea17b2b9d6d8bd88029d3a2fc8bfe098b2bc3dc8d48543"
     },
     "src/lib/server/queries/paused-progress.ts": {
       "previous": "5868489a26d8a7c35fc392925091171701f56dc8f6ab9a0747f76da8dd0b55a2",
       "current": "dae34f9eaf5997e41bdefab180824808f45a74f4a629f693d22fa702520c3f46"
     },
+    "src/lib/server/queries/profile.ts": {
+      "previous": "62c2e3006517caf84db47eaeb7626691fd024f32ee422e56649d62ff71df0843",
+      "current": "b85ad0e47d240f100911661a7da6fe805866f80aebeaab88ee65e94df06831bc"
+    },
+    "src/lib/server/queries/progress-card-context.ts": {
+      "previous": "629d16d253c216e832961c4e2e5ef26f4ab3b03745be17becb35c5e813bb0e8d",
+      "current": "4f8edd31ec61d16558518c51817360ebdd40a36d3ddff92d59837bafd0e47236"
+    },
     "src/lib/server/queries/progress-experiment.ts": {
       "previous": "1cf8f1e2e366686686b90de0a46dfee2c9c038865825052f9d12b2396e92dd23",
       "current": "494a3445ac07b8b09839b8b957e4b525fc4cc2191fbad703dfbbf1a3df0ee6e2"
+    },
+    "src/lib/server/queries/progress.ts": {
+      "previous": "5348e1721dd45c176e8607f07aba5c1c4a392c145306ee9d128d91e1a83a90d2",
+      "current": "df7ab57657a6cc0f283edcace434ef38879c556811bd44a34577428c707c0266"
+    },
+    "src/lib/server/queries/requests.ts": {
+      "previous": "be4423d23c28a0d1bb7ae3a21352b69fd771ac0bb9b72cea72f3b48b3c9aa43d",
+      "current": "13505bcb4211389b78fb18c49d8b0b6143b0bb627402c98205862f0910dc6d92"
+    },
+    "src/lib/server/queries/screen-pages.server.ts": {
+      "previous": "fba31f02885b21247fa2127b9b6c055fb0f01078b15bcf3d2bbf6d69034f568c",
+      "current": "8b9cae58cec92a8700410d7747d517e166f98517147ec7457d3fa725eda34d2f"
+    },
+    "src/lib/server/queries/search-content.ts": {
+      "previous": "b83bfdf62d8e9502cec55bcabc485a14281ad362a65bda4dad23e479f239d998",
+      "current": "8b822e4ac87668dd525378937d5b43bfc88df18fb23a54e6ac6d2b920d273723"
+    },
+    "src/lib/server/queries/shelf.server.ts": {
+      "previous": "4c6282f515ec5979c1e422414bd7df0cfc05458d6524f495c5f3024f8b94dfcb",
+      "current": "dc658639f852eb15d0a52bab09c1188e61abd6f7229f32152fa112c1cdb16455"
+    },
+    "src/lib/server/queries/show-next.ts": {
+      "previous": "2c122d4597281b0c354f1fdca82596a640cc173006c1a62f0e678f1937b5dfb5",
+      "current": "f9f842d7382012a30c001a1dd137ab58c855e7c04006a31567550e1415bd0b5a"
+    },
+    "src/lib/server/queries/viewing-recency.ts": {
+      "previous": "6169a1248eac70db63e911adb88f8c1c2b6547672a45dfa723459ff459f3a490",
+      "current": "2b314313c9d3becd09bf8dae810ebea7b7132a55635438ec8e5f9f06140600b1"
     },
     "src/lib/settings/redesign/SettingsEditor.svelte": {
       "previous": "fb3ae5e3255e3b14ad24434874d649963ca7ddeab5bfac986f820cc26ff48594",
       "current": "0a82f536229f4bb20b36c944c2adfdd0832fa1d386ab3d2644dd0f3024dfe0fb"
     },
+    "src/lib/social/checkins-query.server.ts": {
+      "previous": "a8bc35ed12d6724c030f1bc61e0158962b0ca621f14b386c1f85cbb602e8a981",
+      "current": "ff7c9bb3c4395f678d3b1543090583408132de09f3a6138827fd1b911b04ecb5"
+    },
+    "src/lib/social/checkins.server.ts": {
+      "previous": "96af759bbd3681cb4dbb5b8b21cb6a08647d0d9aa090aeecaf8f93b4d57c765f",
+      "current": "2ba22f4f66627df097da55b06c0a006f0da280b182eb5021391e5935dd7208c2"
+    },
     "src/lib/social/model.ts": {
       "previous": "b4bf7cbee1ecfd9a5ce7f7bfa2818d4c65cca34fcf9350591c8b59824e842a0e",
       "current": "993972a0a7cbbc72296171d954cd295193274db51100c5e469c0d3f9276424f4"
+    },
+    "src/lib/social/public.server.ts": {
+      "previous": "e1e3b2e680bfb3d51f46dba2a1a922152c81ffe0474017ca6b235209f353176b",
+      "current": "86413c735a7ab0acba200628d41ba92ce10b67976fd4ee5a506f9f5c69b8bce6"
+    },
+    "src/lib/social/queries.server.ts": {
+      "previous": "275c6007dde34c859d4646489ce09269ce8b92e5464f8f722c1009ae4707c077",
+      "current": "4686d5e5f298cd121b115f0e1966e567ef5210b3b2145b2a7e906e3844b21803"
     },
     "src/lib/social/service.server.ts": {
       "previous": "bbba81b1d199fdd192269f773f9493efbfe9552c5fb242f5d43ffbc22ad29f7d",
       "current": "e4d84d2f60a3731f4c3fc21d6345c27dd05cc7343490960b4592714077e9488b"
     },
+    "src/lib/sync/changes.server.ts": {
+      "previous": "ed13fc8d80f639412a953d82107ccbcac8a6156b7de439d2a0d093afb267af18",
+      "current": "18c71fae4368a3d7ba67628c73ba17d409d890176e58a7523680e8dc9c077ad4"
+    },
+    "src/lib/sync/jellyfin-catalogue.server.ts": {
+      "previous": "6277020c33198f0e6745e4b7c42c77a2c6ff75ca24eb1b9b00c788d75e050676",
+      "current": "c82ab446b7d3ec7555c2b9c1d89ae539c5bdd326ff7d0741e72511b0ef81e83e"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "47c8da42cbde31c3417227bf622b320583ef3dda44e48f4b9df3d1dc2209c307",
+      "current": "ded48c8029a15ef545699615b13f52199c53eb6d2b576589350790bc36840c48"
+    },
+    "src/lib/sync/trakt-export.server.ts": {
+      "previous": "aae9c56b3382308f5fdf73d6cda70f40057994ff1bc2df3e6c2c53e677480370",
+      "current": "3c5654dde5c7da13fc8151899b5728eb62ddd873b7916e06374840e67a01541e"
+    },
+    "src/lib/sync/trakt-identity.server.ts": {
+      "previous": "c121fe15c3f6dc6f193c9b3d645fb52193257070b1a5a93c48b86c791f3f8905",
+      "current": "04ca104255f065e63872c0b8b60d4abb60e7d5c1bdcef8d89f5932bf3ae9852e"
+    },
+    "src/lib/sync/trakt-import.server.ts": {
+      "previous": "24fd2cb38736fe7ba523bb034eba2aad4cf61a7d2615f2413150dc12cbadb912",
+      "current": "6c9a23038b57f409bfcb0a97bc0628e1b7805072c76c943b54f9d1d2762d6d59"
+    },
+    "src/lib/sync/trakt-lists.server.ts": {
+      "previous": "097c3459ef931ee2a2e7327048893823fbee6b3d1152784c0ebaaa3fdacd60f1",
+      "current": "011907903c489685a8489d531d8a4798ff28f74a58b494aad383331a6d9949ff"
+    },
+    "src/lib/sync/trakt-read.server.ts": {
+      "previous": "593839ea6b081bcefb37538a8ca670ad1a62d3d58c444d4bb27a4fb01ec62d88",
+      "current": "1f810a183eb07e4eaf1d4f9aec6350bc8ac47f55db60c2eff885a535112de4db"
+    },
+    "src/lib/sync/trakt-staging.server.ts": {
+      "previous": "160c840aba6831866efa208c8aae5a137bd0842926083a6ab7f0ce2d52f6d936",
+      "current": "b7ec8fe701d8b4ad2073502ea7e428ebbc4cbae114d44a70ad9ff2cdf1c2e582"
+    },
     "src/lib/ui/components/Header.svelte": {
       "previous": "d30afa4423b6bf6c16abba9f861ef387b521c35350288de007b1132cc37bc80b",
       "current": "329dcf5d277153bf13b07270486c563d97f4437de59ee36a5738d630a2a98656"
     },
+    "src/lib/ui/types.ts": {
+      "previous": "90aa183dc50c881278757ffc2b53317632db544e2052113428fa37a3ee491cf6",
+      "current": "d2d621f808f02650c1627bffcf779f0e79c4e3d9ba47fef7d262a943ab5be6cf"
+    },
+    "src/lib/worlds/shown.server.ts": {
+      "previous": "aa3dc8bc75ba12ea58b297327b5d6723040efb99bfdf09095a7a673c779898d3",
+      "current": "2f1f3baa8e87864325b1b2a7466af8541a57874b5e15447a847ac8659573a7d7"
+    },
     "src/next/Shell.svelte": {
       "previous": "f8546c1f47d32404e6f7a11bbab1aa32ac9cc788a0f8202d31ac6549cfaf1cf8",
-      "current": "270f1f6abd40ad4f2d945e85686e9b46452b267668e892f0d0c9b7c141444d14"
+      "current": "4eaeca7739c74f204fbb7a47ed05469c3439cc6f4a3d7e8290a72fbf17bd77be"
     },
     "src/next/card/menu/TitleMenu.svelte": {
       "previous": "704fbe3dd7a6fc3979017ad4446225cfd7b9f713492616dc5872ac15f1048f86",
@@ -136,6 +341,10 @@
     "src/next/library/sentence.ts": {
       "previous": "428dbab8dff954f294aba62487c728449494ceb4edb058d9f4b494849c149c69",
       "current": "ca5798fec6f35871ed3617e07f0f6e47471a1936dc0762d20453bf3a5d1d38ec"
+    },
+    "src/next/page/Sheet.svelte": {
+      "previous": "efb1c667aabe3d56829517bba6fab4b1c7ad20ed0d1afa12f425cc4af5e96b76",
+      "current": "676cd3ea56b466b346f62f9fadee8d6013e482591c8e97ebc06ddba8befe1c30"
     },
     "src/next/people/access.ts": {
       "previous": "5e717c15f1139b2facda8557f3c02740fa92416c307ac57d5575079374c77359",
@@ -153,9 +362,17 @@
       "previous": "126042ebf99d9288181eb8a2bdc23b03f424c89636d342fd413da99575d10f36",
       "current": "f940e59c37c3b2251ebd8b7fbb4e51e7584255cf825c4954fc828e16cd317dbf"
     },
+    "src/next/title/pages.ts": {
+      "previous": "cf02b066a0013661e0e1a2a952ff7cecb6d83e2565652f1286d411cd606c782f",
+      "current": "926d4a12101ff7021020a314ff364cb93bfd65d7d2de43ebd2f5d3356dbf8a40"
+    },
     "src/next/title/sheet.svelte.ts": {
       "previous": "548b66d21ccc5820f3673d79e5e4041e1dde19208dc976af61627022509c6a01",
-      "current": "930a955adca69ee0feb18dfc30368d9080353f5c5a6a5caa87af81622f2cdd9a"
+      "current": "fb887e6fc8511cf179b9507142b43af74d3d54d8c3ff03ededce837d8731ffc7"
+    },
+    "src/next/titles.ts": {
+      "previous": "d70a0435e81783bc5d1d3db560efa5c923e01d2b35f049194477a688986a181a",
+      "current": "ca2fdb2cc2e18147fa58516498d16c1d885b0d434d5414d1717b603173c6fd8a"
     },
     "src/routes/(classic)/+layout.svelte": {
       "previous": "043042811c3e24210b1d19f4200ad4a94f8891444dd7d96467d62a4f01007c44",
@@ -167,7 +384,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "bc9d379193d986294ea2ce94a147c913696cf54d3239c3278e67010c2444e108",
-      "current": "b8f19f4508ef69eb0c54fc8f7ed7a34edae5d17bf04f9896e754b7f657964038"
+      "current": "1c42f8dc873b26a70d2c481ceab1562a210d59e92c9b86bcbe3c4fc597a84cc1"
     },
     "tests/chosen-emails-db.test.ts": {
       "previous": "053b1ab631990077514ed11423d07b606c2f219ba3b12e4a65f3d57ba9cec7d7",
@@ -185,17 +402,56 @@
       "previous": "0463867047ff125f430c99c833f3191c0d83a0723cd72c6323efb007e151ced1",
       "current": "d74f548b70bb71063c10ec71eab524441366d412e420a76d7fdbc28df9d67126"
     },
+    "tests/media-details-db.test.ts": {
+      "previous": "d2af456aa21e6ed8d6abfebf42478863112a39652a9ada96da452990af4c75b4",
+      "current": "0781c431fa2e8aa487925d536eb7cbcdb4cb4ff884ba2c255010c789de4dbc84"
+    },
     "tests/next-places.test.ts": {
       "previous": "7c89be511c556425a046dd19006291118ec08a472ea50f97305ade524d9b8423",
       "current": "e45dc7164321528ee75611edf813859e10d8550d21cee0f5944ec66406876c71"
     },
+    "tests/next-up-next.test.ts": {
+      "previous": "ebfec3c26cc94ed0c2d9de330a73e3e72019974468013d63e2239428f916d98d",
+      "current": "9d1a16b5224fa5aee1973feb50b0eb9b0e78ca987c0b7bd6a81453f911ab7de5"
+    },
     "tests/performance-audit-register.test.ts": {
       "previous": "0577249ed47622d7f73e9c37ad7bddf41b199a671c97f266fe86826a724546e2",
-      "current": "bae1b000605eec325fe1e1e7dd5d87215d91990b9299fdbcca3c748ab0201e80"
+      "current": "31214f6fefaf7bae420e604e2d42170241d18bdf854a6c6fc461e5308fd908c1"
+    },
+    "tests/progress-state-admission-db.test.ts": {
+      "previous": "ed31c7aca22cd7a1fa0a7ce93ddb66754c1ee65b9a7dcff14d639619836aa2ad",
+      "current": "3189b3c2364eb0c7292c48d341d64582b06e0b9c6b2fe8dd5e9d2d572a2c5d56"
+    },
+    "tests/request-availability.test.ts": {
+      "previous": "c04c65da956fe066a88cd2ae42938630cc7760109404089e58afc086e9e8bebc",
+      "current": "c674fa7381b54ec362fd322c543be8c7e7fa6c9028b7c623211aed2adbd45c50"
+    },
+    "tests/seerr-delivery-db.test.ts": {
+      "previous": "018392ddb52587930d424a4778c8d87c33e6e839673f25c7fa53684b9f0e91ec",
+      "current": "c810a621f578981f13fabd5a8a6f62413c53789c18c97655492d2f63f557f91d"
     },
     "tests/taste-actors-db.test.ts": {
       "previous": "5283c41fecf7fe9045c4c237cbc849e0c2b24699e03730eaec0e9efa5b0da760",
       "current": "ed5da946ec89d93745437a80bb5630bfb14b11bd33eb6f245757da38a75d0df9"
+    },
+    "tests/tracking-ancestor-aggregate-db.test.ts": {
+      "previous": "4427193407414021563f588466ce9703c79f83aeb58908718a08b4856f6eebfd",
+      "current": "ed8b0c2b86c8e7a46aca3f580a618cdf17c144e360057c46ba18dee7b806e005"
+    },
+    "tests/trakt-history-recheck-db.test.ts": {
+      "previous": "b45d6c09dc83011df5a06eb19a925de64ad74f7529fb492f705996f2cc7bbae1",
+      "current": "8c138804fbe7bf400bb5f86e7433f18715541f779806076155cb9113db312b58"
+    },
+    "tests/trakt-initial-import-db.test.ts": {
+      "previous": "7cd44534acd07b087ba4152475e8156feeb6dac9735480c4e38111e77fdd0692",
+      "current": "ba2dc82d500aaf28321e595e94b92d7a352cf19e8cc8082f9b32bc031e912979"
+    },
+    "tests/trakt-sync-db.test.ts": {
+      "previous": "00835051b70e4cb5ccc0a8c57e3a4adee6693c36dc2b7fb838bc8ba9c4b2b364",
+      "current": "16359bc963fdbeaedcc5ecd5d3313c7bea2c38763727306c263619051aa638ec"
     }
+  },
+  "retiredFiles": {
+    "src/lib/catalogue/anthology.server.ts": "1fe59455dfefda192cc5cdc828eb7898ee0da57cc5035559b724c74619840825"
   }
 }

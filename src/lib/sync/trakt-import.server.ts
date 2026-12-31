@@ -13,7 +13,6 @@ import {
 } from '#lib/server/db/schema.js';
 import { notify } from '#lib/server/notifications/index.js';
 import { getTrakt } from '#lib/providers/trakt/connection.server.js';
-import { isAnthologyRoot } from '#lib/catalogue/anthology.server.js';
 import { trackInTransaction } from '#lib/core/tracking/service.server.js';
 import type { SyncCategory } from '#lib/providers/contracts.js';
 import { isTraktShowTrackingFeature, type TraktShowTrackingFeature, type TraktTrackingPreferences } from '#lib/providers/trakt/access.js';
@@ -74,8 +73,8 @@ export async function importTraktFromAdapter(
   const seen = new Set<string>();
   const confirmedRewatch = async (mediaId: string) => {
     const [item] = await getDb().select({ kind: media.kind }).from(media).where(eq(media.id, mediaId));
-    if (item?.kind !== 'show' && item?.kind !== 'season') return;
-    const id = await resolveTraktShowTarget(adapter, mediaId, item.kind);
+    if (item?.kind !== 'show') return;
+    const id = await resolveTraktShowTarget(adapter, mediaId);
     if (id) return { value: await adapter.showRewatchDate(id) };
   };
   const apply = async (
@@ -147,7 +146,7 @@ export async function importTraktFromAdapter(
       return;
     const duration = (item.runtimeMinutes || 0) * 60;
     if (category === 'progress' && !duration) return;
-    if (isTraktShowTrackingFeature(category) && (!record.show || (item.kind !== 'show' && item.kind !== 'season'))) return;
+    if (isTraktShowTrackingFeature(category) && (!record.show || item.kind !== 'show')) return;
     if(!staged)seen.add(item.id);
     const remote =
       category === 'progress'
@@ -309,8 +308,7 @@ export async function importTraktFromAdapter(
       .from(syncValues)
       .where(and(eq(syncValues.connectionId, connectionId), eq(syncValues.category, category),
         category==='rewatch'?sql`${syncValues.remote}->>'value' is not null`:undefined,
-        category==='trackingStatus'?sql`${syncValues.remote}->'value'='true'::jsonb`:undefined,
-        sql`not ${isAnthologyRoot(syncValues.mediaId)}`));
+        category==='trackingStatus'?sql`${syncValues.remote}->'value'='true'::jsonb`:undefined));
     for (const entry of previous)
       if (!seen.has(entry.mediaId)) {
         if(category==='collection'){const {isGeneratedProjection}=await import('#lib/collection/projection.server.js');if(await isGeneratedProjection(connectionId,entry.mediaId))continue;}

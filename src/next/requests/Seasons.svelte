@@ -35,7 +35,7 @@
 <Section title={show.name} list="cards">
   {#each all as one (one.number)}
     {@const free = open.includes(one.number)}
-    <Card art={one.item?.artwork?.primary || one.item?.poster ? shownOf(one.item).talls : picturedAs(show.talls, one.item ?? {})} name={`Season ${one.number}`} caption line={seasonLine(one, free ? undefined : why.get(one.number) ?? (own.includes(one.number) ? undefined : 'Not to be had'), own.includes(one.number), undefined, joins.includes(one.number))}
+    <Card art={one.item?.artwork?.primary || one.item?.poster ? shownOf(one.item).talls : picturedAs(show.talls, one.item ?? {})} name={one.item?.seasonTitle ?? `Season ${one.number}`} caption line={seasonLine(one, free ? undefined : why.get(one.number) ?? (own.includes(one.number) ? undefined : 'Not to be had'), own.includes(one.number), undefined, joins.includes(one.number))}
       badges={marks(one.number, one.by)} corners={{ 'top-left': ['why'] }} aside={!free && !fixed} picked={free || own.includes(one.number) ? picks.includes(one.number) : undefined} onclick={fixed ? undefined : () => flip(one.number)} />
   {/each}
 </Section>

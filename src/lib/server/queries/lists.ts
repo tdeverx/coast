@@ -32,7 +32,7 @@ function savedListCondition(userId:string,input:v.InferOutput<typeof listsOption
     // Show progress also includes a partly watched regular episode. Collection
     // progress follows its leaves, just as it does in the shared card read model.
     const progress = sql`(${s.trackingState.positionSeconds} > 0 or ${s.trackingState.completedEpisodes} > 0 or exists (
-      select 1 from episodes e join tracking_state child on child.media_id = e.media_id and child.user_id = ${userId}
+      select 1 from show_episodes e join tracking_state child on child.media_id = e.media_id and child.user_id = ${userId}
       where e.show_id = ${s.media.id} and not e.is_special and child.position_seconds > 0
     ) or (${s.media.kind} = 'collection' and exists (
       with recursive descendants(id, path) as (
@@ -44,7 +44,7 @@ function savedListCondition(userId:string,input:v.InferOutput<typeof listsOption
       )
       select 1 from descendants d
       join media child_media on child_media.id = d.id
-      left join episodes e on e.show_id = d.id or e.season_id = d.id or e.media_id = d.id
+      left join show_episodes e on e.show_id = d.id or e.season_id = d.id or e.media_id = d.id
       join tracking_state child on child.media_id = coalesce(e.media_id, d.id) and child.user_id = ${userId}
       where (child_media.kind = 'movie' or e.media_id is not null) and not coalesce(e.is_special, false)
         and (child.position_seconds > 0 or (child.watched and coalesce(child.duration_seconds, e.runtime_minutes * 60, child_media.runtime_minutes * 60, 0) > 0))

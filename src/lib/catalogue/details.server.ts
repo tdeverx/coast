@@ -20,7 +20,6 @@ import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { tmdbArtworkUrl } from '#lib/providers/tmdb/artwork.server.js';
 import { getConfig } from '#lib/server/config.js';
 import {localPerson} from './screen-credits.server';
-import { anthologySource } from './anthology.server.js';
 const insightsCache = providerCache<MediaInsights|null>(100, 15 * 60_000, (value) => !!value&&!value.incomplete);
 const missingInsights=providerCache<null>(100,5*60_000);
 function optionalInsights(key:string,load:()=>Promise<MediaInsights|null>) {
@@ -66,14 +65,12 @@ async function titleSource(id: string) {
       ? await db.select().from(s.episodes).where(eq(s.episodes.mediaId, id))
       : [];
   const child = season ?? episode;
-  const seasonId = season?.mediaId ?? episode?.seasonId;
-  const story = seasonId ? await anthologySource(seasonId) : undefined;
-  const seasonNumber = story ? 1 : child?.seasonNumber;
+  const seasonNumber = child?.seasonNumber;
   const [identity] = await db
     .select()
     .from(s.externalIds)
     .where(and(eq(s.externalIds.mediaId, child?.showId ?? id), eq(s.externalIds.provider, 'tmdb')));
-  const externalId = story ?? identity?.externalId;
+  const externalId = identity?.externalId;
   if (!externalId) return null;
   const path = `${media.kind === 'movie' ? 'movie' : 'tv'}/${encodeURIComponent(externalId)}${child ? `/season/${seasonNumber}` : ''}${episode ? `/episode/${episode.episodeNumber}` : ''}`;
   return { media, child, episode, seasonNumber, externalId, path };

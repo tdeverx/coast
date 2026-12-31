@@ -63,7 +63,6 @@ export async function readTraktValue(adapter: TraktAdapter, mediaId: string, cat
   if (!item || item.kind === 'collection' || category === 'favourite')
     throw new PermanentActionError('Unsupported Trakt value.');
   const target = await exportTarget(mediaId, item.kind);
-  if (!target) throw new PermanentActionError('This anthology has a Coast-only rating.');
   return readTargetValue(adapter, item, category, target);
 }
 
@@ -77,16 +76,16 @@ async function readTargetValue(adapter: TraktAdapter, item: ExportItem, category
     const entry = traktEntry(record);
     return (
       entry?.kind === target.kind &&
-      Object.entries(identity).some(
+      [identity, target.also ?? {}].some(ids => Object.entries(ids).some(
         ([provider, id]) =>
           String(entry.item.ids[provider as keyof typeof entry.item.ids]) === String(id)
-      )
+      ))
     );
   };
   if (category === 'collection' && item.kind === 'episode') {
     if(identity.trakt){
       for await(const page of adapter.collectionEpisodePages())
-        if(page.some(record=>record.episode.ids.trakt===identity.trakt))return {value:true};
+        if(page.some(record=>record.episode.ids.trakt===identity.trakt||target.also&&record.episode.ids.trakt===target.also.trakt))return {value:true};
       return {value:false};
     }
     const [episode] = await getDb()
@@ -94,14 +93,12 @@ async function readTargetValue(adapter: TraktAdapter, item: ExportItem, category
       .from(episodes)
       .where(eq(episodes.mediaId, mediaId));
     if (!episode) throw new PermanentActionError('Episode identity is missing.');
-    const story = episode.seasonId ? await exportTarget(episode.seasonId, 'season') : undefined;
-    const grouped = story?.kind === 'show';
-    const showIds = grouped ? story.ids : await exportIdentity(episode.showId, 'show');
+    const showIds = await exportIdentity(episode.showId, 'show');
     for await (const page of adapter.collectionEpisodePages()) {
       if (page.some(record => {
         const comparable=Object.keys(identity).filter(provider=>record.episode.ids[provider as keyof typeof record.episode.ids]!=null);
         if(comparable.length)return matches(record);
-        return record.episode.season === (grouped ? 1 : episode.seasonNumber) && record.episode.number === episode.episodeNumber &&
+        return record.episode.season === episode.seasonNumber && record.episode.number === episode.episodeNumber &&
           Object.entries(showIds).some(([provider,id]) => String(record.show.ids[provider as keyof typeof record.show.ids]) === String(id));
       })) return { value:true };
     }
@@ -154,8 +151,6 @@ export async function executeTraktExport(
   }
   const mediaId = String(input.mediaId);
   const [item] = await getDb().select(exportFields).from(media).where(eq(media.id, mediaId));
-  const show = item?.kind === 'show' ? await exportTarget(mediaId, item.kind) : undefined;
-  if (show === null) return;
   const desired = {
     value: category === 'ratings' ? (input.remove ? null : input.value) : !input.remove,
   };
@@ -169,11 +164,11 @@ export async function executeTraktExport(
     if (item?.kind !== 'movie' && item?.kind !== 'episode') return {skipped:1};
     history = await resolveTraktHistoryTarget(context.adapter, mediaId, item.kind);
     if (!history) return {skipped:1};
-    remote = { value: (await context.adapter.historyFor(history.kind, history.id)).length > 0 };
+    remote = { value: (await context.adapter.historyFor(history.kind, history.id)).length > 0 ||
+      !!history.also && (await context.adapter.historyFor(history.kind, history.also)).length > 0 };
   } else {
     if (!item || item.kind === 'collection') throw new PermanentActionError('Unsupported Trakt value.');
-    const target = show ?? await exportTarget(mediaId, item.kind);
-    if (!target) throw new PermanentActionError('This anthology has a Coast-only rating.');
+    const target = await exportTarget(mediaId, item.kind);
     remote = await readTargetValue(context.adapter, item, category, target);
   }
   const decision = await reconcileProviderValue(
@@ -275,8 +270,8 @@ export async function exportShowTracking(
   const current = () => getDb().transaction(tx => localSyncValue(tx, userId, mediaId, category));
   if (!sameValue(await current(), desired)) return;
   const [item] = await getDb().select({ kind: media.kind }).from(media).where(eq(media.id, mediaId));
-  if (item?.kind !== 'show' && item?.kind !== 'season') return { skipped: 1 };
-  const id = await resolveTraktShowTarget(adapter, mediaId, item.kind);
+  if (item?.kind !== 'show') return { skipped: 1 };
+  const id = await resolveTraktShowTarget(adapter, mediaId);
   if (!id) return { skipped: 1 };
   const generation = connection.accountGeneration;
   if (category === 'rewatch') {
@@ -448,7 +443,7 @@ async function dispatchTraktExport(
     history ??= await resolveTraktHistoryTarget(adapter, item.id, item.kind);
     if (!history || history.kind !== item.kind) return {skipped:1};
   }
-  const target = history ? { kind: history.kind, ids: { trakt: history.id } } : await exportTarget(item.id, item.kind);
+  const target: Awaited<ReturnType<typeof exportTarget>> = history ? { kind: history.kind, ids: { trakt: history.id } } : await exportTarget(item.id, item.kind);
   if (!target) return;
   const { ids } = target;
   if (!Object.keys(ids).length)
@@ -508,7 +503,7 @@ async function dispatchTraktExport(
       throw new PermanentActionError('This Trakt watch needs an exact event identity.');
     return;
   }
-  await adapter.write(data.category, { [plural]: [record] }, data.remove);
+  await adapter.write(data.category, { [plural]: [record, ...(target.also ? [{ ...record, ids: target.also }] : [])] }, data.remove);
 }
 
 /** A pause is only a passing position. Failing its job would hold back the finished

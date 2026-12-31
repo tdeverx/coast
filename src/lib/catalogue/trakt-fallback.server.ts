@@ -26,7 +26,7 @@ export async function importTraktShow(show: Show) {
     // Never adopt an excluded title, a second native identity or a TMDB
     // series via the fallback. Any inserted aliases roll back on conflict.
     const [conflict] = await tx.execute(sql`select 1 from external_ids where media_id=${item.id}
-      and (provider in ('tmdb','tmdb:anthology') or (provider='trakt' and external_id<>${externalId}))`);
+      and (provider='tmdb' or (provider='trakt' and external_id<>${externalId}))`);
     if (item.catalogueExcluded || conflict) throw new CatalogueIdentityConflict();
     return item;
   });

@@ -91,7 +91,7 @@ export async function addLocalSeasonEpisodes(
     if (added) {
       // Adding regular episodes can make an already-completed show incomplete. History is preserved.
       await tx.execute(
-        sql`update tracking_state set total_episodes = (select count(*) from episodes where show_id = ${showId} and not is_special), watched = completed_episodes > 0 and completed_episodes = (select count(*) from episodes where show_id = ${showId} and not is_special), updated_at = now() where media_id = ${showId}`
+        sql`update tracking_state set total_episodes = (select count(*) from show_episodes where show_id = ${showId} and not is_special and season_number > 0), watched = completed_episodes > 0 and completed_episodes = (select count(*) from show_episodes where show_id = ${showId} and not is_special and season_number > 0), updated_at = now() where media_id = ${showId}`
       );
       await tx.execute(
         sql`update tracking_state set total_episodes = (select count(*) from episodes where season_id = ${season.mediaId} and not is_special), watched = completed_episodes > 0 and completed_episodes = (select count(*) from episodes where season_id = ${season.mediaId} and not is_special), updated_at = now() where media_id = ${season.mediaId}`

@@ -3,6 +3,7 @@ import type { ReadingKind, ReadingProvider, ReadingState, ReadingFormat, Reading
 import { sql } from 'drizzle-orm';
 import {
   pgTable,
+  pgView,
   uuid,
   text,
   timestamp,
@@ -413,6 +414,42 @@ export const episodes = pgTable(
     index('episodes_season_idx').on(t.seasonId),
   ]
 );
+/** TMDB sometimes keeps a season as a show of its own. A link says which season of which show it also is.
+ * The episodes are stored once, with `part`. `showEpisodes` and `showSeasons` are where a show's own and linked ones meet. */
+export type ShowLinkState = 'linked' | 'suggested' | 'removed';
+export type ShowLinkShown = 'both' | 'all' | 'together' | 'own';
+export const showLinks = pgTable('show_links', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  rootId: uuid('root_id').notNull().references(() => shows.mediaId, { onDelete: 'cascade' }),
+  seasonNumber: integer('season_number').notNull(),
+  partId: uuid('part_id').notNull().references(() => shows.mediaId, { onDelete: 'cascade' }),
+  partSeason: integer('part_season').notNull().default(1),
+  state: text('state').$type<ShowLinkState>().notNull().default('linked'),
+  shown: text('shown').$type<ShowLinkShown>().notNull().default('both'),
+  madeBy: text('made_by').$type<'coast' | 'admin'>().notNull().default('coast'),
+  reason: text('reason').notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  uniqueIndex('show_links_pair_unique').on(t.rootId, t.seasonNumber, t.partId, t.partSeason),
+  uniqueIndex('show_links_root_unique').on(t.rootId, t.seasonNumber).where(sql`${t.state}='linked'`),
+  uniqueIndex('show_links_part_unique').on(t.partId, t.partSeason).where(sql`${t.state}='linked'`),
+  check('show_links_state', sql`${t.state} in ('linked','suggested','removed')`),
+  check('show_links_shown', sql`${t.shown} in ('both','all','together','own')`),
+  check('show_links_made_by', sql`${t.madeBy} in ('coast','admin')`),
+  check('show_links_not_self', sql`${t.rootId} <> ${t.partId}`),
+  check('show_links_seasons', sql`${t.seasonNumber} > 0 and ${t.partSeason} > 0`),
+]);
+/** Only ask these for the episodes or seasons of a show. A linked one is in here once for each of its two shows. */
+export const showSeasons = pgView('show_seasons', {
+  showId: uuid('show_id').notNull(), mediaId: uuid('media_id').notNull(),
+  seasonNumber: integer('season_number').notNull(), homeId: uuid('home_id').notNull(),
+}).existing();
+export const showEpisodes = pgView('show_episodes', {
+  showId: uuid('show_id').notNull(), mediaId: uuid('media_id').notNull(), seasonId: uuid('season_id'),
+  seasonNumber: integer('season_number').notNull(), episodeNumber: integer('episode_number').notNull(),
+  isSpecial: boolean('is_special').notNull(), runtimeMinutes: integer('runtime_minutes'), homeId: uuid('home_id').notNull(),
+}).existing();
 export const episodeOrders = pgTable('episode_orders', {
   id: uuid('id').primaryKey().defaultRandom(),
   showId: uuid('show_id')
@@ -575,6 +612,7 @@ export const jellyfinCatalogueIssues = pgTable('jellyfin_catalogue_issues', {
   episodeNumber: integer('episode_number'),
   providerIds: jsonb('provider_ids').$type<Record<string, string>>().notNull().default({}),
   reason: text('reason').notNull(),
+  showId: uuid('show_id').references(() => shows.mediaId, { onDelete: 'set null' }),
   updatedAt: updatedAt(),
 }, (t) => [
   primaryKey({ columns: [t.instanceId, t.externalId] }),

@@ -54,6 +54,7 @@ export type { TileContent } from './elements/tile';
 export { default as Options } from './elements/Options.svelte';
 export { default as Link } from './elements/Link.svelte';
 export { default as Lane } from './elements/Lane.svelte';
+export { default as Logo } from './elements/Logo.svelte';
 export { default as Lineup } from './elements/Lineup.svelte';
 export { default as Switch } from './elements/Switch.svelte';
 export { default as Slider } from './elements/Slider.svelte';

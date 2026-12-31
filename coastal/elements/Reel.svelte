@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import type { HTMLAudioAttributes, HTMLVideoAttributes } from 'svelte/elements';
+  import { offered } from './offered';
   let { video = $bindable(), audio = $bindable(), holder = $bindable(), name, tracks = [], film = {}, sound = {}, ontrack, oncues }: {
     /** The film's element, for whoever plays. */
     video?: HTMLVideoElement;
@@ -27,7 +28,7 @@
   } = $props();
 </script>
 
-<div class="reel" aria-hidden="true" bind:this={holder}>
+<div class="reel" aria-hidden="true" bind:this={holder} {@attach offered(video)}>
   <video bind:this={video} aria-label={name} playsinline preload="metadata" tabindex="-1" {...film}>
     {#each tracks as track (track.url)}<track kind="subtitles" src={track.url} data-subtitle-index={track.index} srclang={track.language ?? 'en'} label={track.label}
       onload={() => ontrack?.(track.index, 'loaded')} onerror={() => ontrack?.(track.index, 'failed')} oncuechange={oncues} />{/each}
@@ -39,4 +40,8 @@
   /* It takes no room and nobody sees it. Its frames keep coming all the same, for whoever mirrors it. */
   .reel { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
   video { display: block; width: 100%; height: 100%; }
+  /* Someone points at its picture, and it lies over that for the button a browser puts on it. See `offered.ts`. Its words are said elsewhere. */
+  .reel:global([data-over]) { visibility: visible; }
+  .reel:global([data-over]) > video { box-sizing: border-box; border: 0 solid transparent; object-fit: none; }
+  .reel:global([data-over]) > video::cue { visibility: hidden; }
 </style>

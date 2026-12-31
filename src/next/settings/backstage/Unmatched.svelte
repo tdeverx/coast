@@ -6,8 +6,11 @@
   import { api } from '#lib/ui/client.js';
   import { told } from '../../notes/told';
   import { Reading } from './reading.svelte';
+  import { looseLine } from './splits';
+  import type { Splits } from './linked.svelte';
   import { nameOf, whyOf } from './unmatched';
   import Until from './Until.svelte';
+  let { splits, onlink }: { splits: Splits; /** Someone knows which show a season is. */ onlink?: (show: string, season: number) => void } = $props();
   type Page = Awaited<ReturnType<typeof unmatched>>;
   const first = new Reading<Page>('admin/unmatched');
   $effect(() => untrack(() => void first.load()));
@@ -25,6 +28,11 @@
 
 <Until stage={first.stage} what="The titles" again={() => void first.load()}>
   <Stack>
+    {#if onlink && splits.loose.length}
+      <Cells title="Seasons TMDB doesn’t have" message="Often such a season is a show of its own there. Link the two and it is found.">
+        {#each splits.loose as one (`${one.showId} ${one.season}`)}<Cell icon="link" label={one.title} line={looseLine(one)} opens onclick={() => onlink(one.showId, one.season)} />{/each}
+      </Cells>
+    {/if}
     {#if all.length}
       <Cells label="Titles without a match" message="Put it right in Jellyfin or Trakt. The next time Coast reads the library, it looks again.">
         {#each all as one (keyOf(one))}<Cell icon={one.kind === 'episode' || one.kind === 'season' || one.kind === 'show' ? 'tv' : 'film'} label={nameOf(one)} line={whyOf(one)} long value={places > 1 ? one.server : undefined} />{/each}

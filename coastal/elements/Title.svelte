@@ -5,6 +5,7 @@
   import { resized } from '../materials/resized';
   import { rootToken } from '../tokens/root';
   import { readableOn } from './readable-logo';
+  import Logo from './Logo.svelte';
   import Text from './Text.svelte';
   let { name, logo, reads = false, as = 'h1' }: {
     name: string;
@@ -60,7 +61,7 @@
   <!-- For the moment until it is there, like any picture. -->
   <svelte:element this={as} class="logo" aria-label={name}></svelte:element>
 {:else if picture}
-  <svelte:element this={as} class="logo"><img src={picture} alt={name} draggable="false" onerror={() => (broken = logo)} /></svelte:element>
+  <svelte:element this={as} class="logo"><Logo src={picture} {name} onerror={() => (broken = logo)} /></svelte:element>
 {:else}
   <!-- There is no smaller one than the last, so there it ends when it has to. -->
   <!-- by hand: lines, when nothing smaller is left -->
@@ -68,8 +69,6 @@
 {/if}
 
 <style>
-  /* As high as two lines of the name would be. */
   .logo { margin: 0; font: var(--text-hero); }
-  .logo img { display: block; max-width: min(100%, var(--width-name)); max-height: 2lh; }
   .name { overflow-wrap: anywhere; text-wrap: balance; }
 </style>

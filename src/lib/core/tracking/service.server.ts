@@ -12,6 +12,7 @@ import {
   editionProgress,
   listItems,
   episodes,
+  showEpisodes,
   media,
   works,
   mediaRelationships,
@@ -88,7 +89,7 @@ export function consumedQueueCondition(userId: string, mediaId: string) {
         union select r.parent_id from media_relationships r join parents p on r.child_id = p.id
       )
       select id from parents
-      union select show_id from episodes where media_id = ${mediaId}
+      union select show_id from show_episodes where media_id = ${mediaId}
       union select season_id from episodes where media_id = ${mediaId}
     )`
   );
@@ -361,8 +362,9 @@ export async function refreshAncestors(
 ) {
   if (!ids.length) return;
   const preserveTrackingStatus = rebuilding || (source !== 'coast' && source !== 'playback');
-  const changed = await tx.select().from(episodes).where(and(
-    inArray(episodes.mediaId, ids), eq(episodes.isSpecial, false), sql`${episodes.seasonNumber}>0`,
+  // An episode counts for every show it is in, so also for the one it is linked to.
+  const changed = await tx.select().from(showEpisodes).where(and(
+    inArray(showEpisodes.mediaId, ids), eq(showEpisodes.isSpecial, false), sql`${showEpisodes.seasonNumber}>0`,
   ));
   const parents = new Map<string, 'show' | 'season'>();
   for (const episode of changed) {
@@ -383,7 +385,7 @@ export async function refreshAncestors(
       // parent once without a separate projection round trip for every season.
       await tx.execute(sql`
         with children as (
-          select show_id as parent,media_id from episodes
+          select show_id as parent,media_id from show_episodes
             where show_id in (${parentIds}) and not is_special and season_number>0
           union all
           select season_id,media_id from episodes
@@ -415,6 +417,7 @@ export async function refreshAncestors(
   const restoredParents: string[] = [];
   for (const [parentId, kind] of orderedParents) {
     const existing = await ensureProjection(tx, userId, parentId);
+    const members = kind === 'show' ? showEpisodes : episodes;
     const [children] = await tx
       .select({
         total: sql<number>`count(*)::int`,
@@ -422,17 +425,17 @@ export async function refreshAncestors(
         minimumPlayCount: sql<number>`coalesce(min(coalesce(${trackingState.playCount},0)),0)::int`,
         lastWatchedAt: sql<Date | null>`max(${trackingState.lastWatchedAt})`.mapWith(trackingState.lastWatchedAt),
       })
-      .from(episodes)
-      .innerJoin(media, and(eq(media.id, episodes.mediaId), eq(media.catalogueExcluded, false)))
+      .from(members)
+      .innerJoin(media, and(eq(media.id, members.mediaId), eq(media.catalogueExcluded, false)))
       .leftJoin(
         trackingState,
-        and(eq(trackingState.mediaId, episodes.mediaId), eq(trackingState.userId, userId))
+        and(eq(trackingState.mediaId, members.mediaId), eq(trackingState.userId, userId))
       )
       .where(
         and(
-          eq(kind === 'show' ? episodes.showId : episodes.seasonId, parentId),
-          eq(episodes.isSpecial, false),
-          sql`${episodes.seasonNumber}>0`
+          eq(kind === 'show' ? members.showId : members.seasonId, parentId),
+          eq(members.isSpecial, false),
+          sql`${members.seasonNumber}>0`
         )
       );
     const total = children.total;
@@ -774,18 +777,19 @@ async function bulkTargets(
       return;
     }
     if (item.kind === 'show' || item.kind === 'season') {
+      const members = item.kind === 'show' ? showEpisodes : episodes;
       const children = await tx
-        .select({ id: episodes.mediaId })
-        .from(episodes)
+        .select({ id: members.mediaId })
+        .from(members)
         .where(
           and(
-            eq(item.kind === 'show' ? episodes.showId : episodes.seasonId, id),
+            eq(item.kind === 'show' ? members.showId : members.seasonId, id),
             includeSpecials || (item.kind === 'season' && id === mediaId)
               ? undefined
-              : eq(episodes.isSpecial, false)
+              : eq(members.isSpecial, false)
           )
         )
-        .orderBy(asc(episodes.seasonNumber), asc(episodes.episodeNumber));
+        .orderBy(asc(members.seasonNumber), asc(members.episodeNumber));
       children.forEach((child) => leaves.add(child.id));
       return;
     }

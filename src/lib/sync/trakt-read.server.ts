@@ -3,7 +3,6 @@ import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { stagedHistoryLimit, type TraktActivityCategory } from '#lib/providers/trakt/adapter.server.js';
 import { getDb, type Database } from '#lib/server/db/index.js';
 import { syncCheckpoints, traktImportStages } from '#lib/server/db/schema.js';
-import { anthologyTmdb, isAnthologyRoot } from '#lib/catalogue/anthology.server.js';
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 type Scope = { userId: string; connectionId: string; category: TraktActivityCategory };
@@ -34,10 +33,6 @@ function localState({userId, connectionId, category}: Scope) {
     case 'collection':
       parts.push(sql`c.settings->'collectionProjection'`,
         digest(sql`work_id,updated_at`,sql`collection_projection_entries where account_id=c.sync_account_id`));
-      break;
-    case 'rewatch':
-    case 'ratings':
-      parts.push(digest(sql`external_id,media_id`,sql`external_ids where provider=${anthologyTmdb}`));
       break;
   }
   return sql`(select md5(jsonb_build_array(${sql.join(parts,sql`,`)})::text) as hash
@@ -222,9 +217,6 @@ export async function confirmListMembers(tx: Tx, scope: Scope, stage: ReadStage,
           and other.media_kind=m.kind and other.external_id<>t.external_id)
         and not exists(select 1 from trakt_catalogue_issues issue join provider_connections c on c.instance_id=issue.instance_id
           where c.id=${scope.connectionId} and issue.kind=m.kind and issue.external_id=x.external_id)
-        and (m.kind='movie' or (not ${isAnthologyRoot(sql`m.id`)} and not exists(select 1 from external_ids a where a.media_kind='season'
-          and ((a.provider='tmdb:anthology' and a.external_id=t.external_id)
-            or (a.provider='trakt:anthology' and a.external_id=x.external_id)))))
     )
     update trakt_import_records r set applied=true,observed_media_id=k.id from known k
     where r.stage_id=${stage.id} and not r.applied

@@ -101,7 +101,7 @@ export async function startCheckin(userId: string, raw: unknown) {
       throw new AppError(400, 'Choose a title or a specific episode to check in.');
     if (parentWorkId) {
       const { metadataSource } = await getConfig(tx);
-      const [episode] = await tx.execute(sql`select e.media_id from episodes e where e.media_id=${workId}::uuid
+      const [episode] = await tx.execute(sql`select e.media_id from show_episodes e where e.media_id=${workId}::uuid
         and (e.show_id=${parentWorkId}::uuid or e.season_id=${parentWorkId}::uuid)
         and not e.is_special and ${episodeHasAired(sql`e.media_id`, metadataSource)}`);
       if (!episode) throw new AppError(409, 'That episode is no longer selectable for this show or season.');

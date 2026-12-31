@@ -6,7 +6,6 @@ import { getDb } from '#lib/server/db/index.js';
 import { media, externalIds, metadataSnapshots } from '#lib/server/db/schema.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { mapConcurrent } from '#lib/server/utils/async.js';
-import { anthologyTmdb, anthologyTrakt, isAnthologyRoot } from './anthology.server';
 import { CatalogueIdentityConflict, loadSeries, lockCatalogueIdentities, catalogueDetails, snapshotValues } from './service.server';
 import { insertMovies, prepareShowGroups, freshGuide, type Series } from './fresh-titles.server';
 
@@ -48,7 +47,7 @@ async function bindEpisodes(records: readonly TraktRecord[], results: Prepared) 
         join external_ids p on p.media_id=root.id and p.provider='tmdb' and p.media_kind='show' and p.external_id=i.parent
         join external_ids t on t.media_id=root.id and t.provider='trakt' and t.media_kind='show' and t.external_id=i.source`)
       .innerJoin(media,eq(media.id,sql`e.media_id`))
-      .where(sql`not ${media.catalogueExcluded} and not ${isAnthologyRoot(sql`root.id`)}
+      .where(sql`not ${media.catalogueExcluded}
         and not exists(select 1 from external_ids a where a.media_id=root.id and a.provider='tmdb'
           and a.media_kind='show' and a.external_id<>i.parent)
         and not exists(select 1 from external_ids a where a.provider='trakt' and a.media_kind='episode'
@@ -91,7 +90,7 @@ async function bindEpisodes(records: readonly TraktRecord[], results: Prepared) 
 }
 
 // Compare the complete native and canonical keys, including the owning series.
-// Ambiguous roots, moved episodes and anthologies stay with resolveTrakt.
+// Ambiguous roots and moved episodes stay with resolveTrakt.
 async function reuseSeries(records: readonly TraktRecord[], results: Prepared) {
   const keys = records.flatMap(({movie, show, season, episode}, index) => {
     if (movie || !show || season || !validId(show.ids.trakt) || !validId(show.ids.tmdb) ||
@@ -109,12 +108,9 @@ async function reuseSeries(records: readonly TraktRecord[], results: Prepared) {
       left join external_ids a on a.provider='trakt' and a.media_kind='episode' and a.external_id=i.native
       left join episodes e on e.media_id=a.media_id and e.show_id=root.id`)
     .innerJoin(media, sql`${media.id}=case when i.native is null then root.id else e.media_id end`)
-    .where(sql`not ${media.catalogueExcluded} and not ${isAnthologyRoot(sql`root.id`)}
+    .where(sql`not ${media.catalogueExcluded}
       and not exists(select 1 from external_ids other where other.media_id=root.id and other.provider='tmdb'
         and other.media_kind='show' and other.external_id<>i.tmdb)
-      and not exists(select 1 from external_ids story where story.media_kind='season' and
-        ((story.provider=${anthologyTmdb} and story.external_id=i.tmdb) or
-         (story.provider=${anthologyTrakt} and story.external_id=i.trakt)))
       and (i.native is null or exists(select 1 from external_ids c where c.provider='tmdb'
         and c.media_kind='episode' and c.media_id=e.media_id and c.external_id=i.canonical))`);
   for (const row of rows) results.set(records[row.index], async () => row.item);
@@ -196,8 +192,7 @@ async function preparePage(incoming: readonly TraktRecord[], resolve: (record: T
         !group.every(({show}) => show?.ids.trakt===record.show!.ids.trakt &&
           show?.ids.tvdb===record.show!.ids.tvdb)) return [];
     fresh.add(record);
-    return [sql`('tmdb','show',${String(record.show.ids.tmdb)})`,sql`('trakt','show',${String(record.show.ids.trakt)})`,
-      sql`(${anthologyTmdb},'season',${String(record.show.ids.tmdb)})`,sql`(${anthologyTrakt},'season',${String(record.show.ids.trakt)})`];
+    return [sql`('tmdb','show',${String(record.show.ids.tmdb)})`,sql`('trakt','show',${String(record.show.ids.trakt)})`];
   });
   const owned = new Set(claims.length ? (await getDb().execute<{external_id:string}>(sql`
     select external_id from external_ids where (provider,media_kind,external_id) in
