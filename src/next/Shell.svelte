@@ -4,7 +4,7 @@
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Pages, Weather, blurs, device, grey, onGlassStop, screen, softer, watchDevice, type NoteContent } from 'coastal';
+  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Pages, Weather, device, grey, onGlassStop, screen, softer, watchDevice, type NoteContent } from 'coastal';
   import { greyAreaAt, isGreyIn, type GreyArea } from '#lib/media/grey-areas.js';
   import Picking from './card/Picking.svelte';
   import Viewport from './Viewport.svelte';
@@ -59,7 +59,6 @@
   import { Sleep } from './player/sleep.svelte';
   import { partyHere, Talk } from './player/talk.svelte';
   import { closeReading, reader } from '#lib/reading/client.svelte.js';
-  import { MediaQuery } from 'svelte/reactivity';
   import { making } from './lists/making.svelte';
   import Putting from './lists/Putting.svelte';
   import { leads } from './makers/leads.svelte';
@@ -307,14 +306,6 @@
 
   // One watch for a device that cannot keep up, for every page.
   $effect(() => watchDevice());
-  // What someone chose for a slow device reaches every blur in the kit. Until then there is none. On Automatic a device held in the hand fades what scrolls away and keeps every blur that stands, and so does one that struggles.
-  const handheld = new MediaQuery('pointer: coarse');
-  $effect(() => {
-    const chosen = yours.now('progressive');
-    blurs.none = chosen === 'none';
-    blurs.progressive = chosen !== 'off';
-    blurs.away = chosen === 'on' || (chosen !== 'off' && !handheld.current && !device.struggles);
-  });
   // How many pictures this browser keeps is set for the browser and not for the account.
   const keeps = $derived(yours.now('kept-pictures') as number);
   $effect(() => { if (user) void keepPictures(user.id, keeps); });

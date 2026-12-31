@@ -69,8 +69,6 @@ export function read(setting: Setting, account: Account): Value {
     case 'weather': return seasons(account).mode !== 'off';
     case 'mix': return seasons(account).mode === 'custom';
     case 'mix-preset': return matchingPreset(seasons(account).mix) ?? '';
-    // Kept as `blur` since None became the start for everyone. What was picked before, under `progressive`, no longer counts.
-    case 'progressive': return account.device.blur ?? 'none';
     case 'kept-pictures': return Number(account.device.keptPictures ?? (setting as { start: number }).start);
     case 'numbers': return account.device.numbers === 'on';
     case 'rail': return settings.miniSidebar !== false;
@@ -109,7 +107,6 @@ export function write(setting: Setting, value: Value, account: Account): Saved {
     case 'weather': return season({ mode: value ? (seasons(account).mode === 'off' ? 'automatic' : seasons(account).mode) : 'off' });
     case 'mix': return season({ mode: value ? 'custom' : 'automatic' });
     case 'mix-preset': return season({ mix: mixForPreset(value as PresetId, seasons(account).mix) });
-    case 'progressive': return { device: { blur: value as string } };
     case 'kept-pictures': return { device: { keptPictures: String(value) } };
     case 'numbers': return { device: { numbers: value ? 'on' : 'off' } };
   }
