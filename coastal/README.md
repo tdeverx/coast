@@ -9,6 +9,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 | `effects/` | What is drawn over or into the page and is no material: `Shimmer`, `Weather`, `Sky`, `Rise` |
 | `layout/` | The bones. They own every distance |
 | `elements/` | What stands in them. They take options, never styling |
+| `graphs/` | What a `Graph` can be drawn as, one drawing for each. They belong to `Graph` and are no pieces of their own |
 | `docs/` | How to use each piece |
 | `reference/` | All of it on one page: every piece in every size and state, alive, with its docs. See Reference |
 | `studio/` | Optional, and not in `index.ts`: `Studio`, one thing in the middle with its options beside it, `Background`, what it stands on, and `Stand`, for a thing an app draws itself. The reference is made with it, so an app that brings it in has the very same |
@@ -24,6 +25,8 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 5. Everything is reusable. A page only arranges pieces and has no styling of its own.
 6. A piece that changes takes its docs along.
 7. What is not on or near the screen does not exist, and what is closed or still costs nothing. See Speed.
+
+A drawing in `graphs/` is made of numbers someone has. So only there a part may say in its markup where it lies, how large it is, when it comes and how much of it there is, a shape may be a path, and words may be as large as what they stand for. Everything else about it still comes from `tokens/`: colours, text, corners of pictures, how things move.
 
 `bun run check` fails when one of these is broken. `bun run docs` rewrites the option tables from the pieces. `bun run test` tests the check itself.
 

@@ -51,7 +51,8 @@ export function readPiece(file: string): Piece {
   visit(source);
   return { name: basename(file, '.svelte'), file: relative(kit, file), about, options, usage: join(kit, 'docs', `${basename(file, '.svelte')}.md`) };
 }
-export const pieces = () => kitFiles().filter((file) => file.endsWith('.svelte')).map(readPiece);
+/** What `Graph` can be drawn as is a part of `Graph`, and its docs say all of them. */
+export const pieces = () => kitFiles().filter((file) => file.endsWith('.svelte') && !relative(kit, file).startsWith('graphs/')).map(readPiece);
 
 const open = '<!-- options: written by `bun run docs`, from the piece itself -->', close = '<!-- /options -->';
 const cell = (text: string) => text.replaceAll('|', '\\|');
