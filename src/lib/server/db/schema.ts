@@ -425,7 +425,7 @@ export const showLinks = pgTable('show_links', {
   partId: uuid('part_id').notNull().references(() => shows.mediaId, { onDelete: 'cascade' }),
   partSeason: integer('part_season').notNull().default(1),
   state: text('state').$type<ShowLinkState>().notNull().default('linked'),
-  shown: text('shown').$type<ShowLinkShown>().notNull().default('both'),
+  shown: text('shown').$type<ShowLinkShown>().notNull().default('all'),
   madeBy: text('made_by').$type<'coast' | 'admin'>().notNull().default('coast'),
   reason: text('reason').notNull(),
   createdAt: createdAt(),

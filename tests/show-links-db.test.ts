@@ -110,11 +110,11 @@ for (const layout of ['inside', 'separate', 'both'] as const) run(`files are fou
   }
   const root = await w.rootId(), part = await w.partId();
   expect(await w.issues()).toEqual([]);
-  expect(await w.links()).toMatchObject([{ root, season: 3, part, partSeason: 1, state: 'linked', shown: 'both' }]);
+  expect(await w.links()).toMatchObject([{ root, season: 3, part, partSeason: 1, state: 'linked', shown: 'all' }]);
   expect(await w.playable(await w.episode(3, 1))).toBe(layout === 'both' ? 2 : 1);
   const whole = await w.page(root), own = await w.page(part);
   expect(whole.seasons.map((one: any) => [one.seasonNumber, one.item?.seasonTitle ?? null])).toEqual([[1, null], [2, null], [3, 'The Late Prince']]);
-  expect(own.seasons.map((one: any) => one.seasonNumber)).toEqual([1]);
+  expect(own.seasons.map((one: any) => [one.seasonNumber, one.item?.seasonTitle ?? null])).toEqual([[1, 'Night Court'], [2, 'Night Court, season 2'], [3, null]]);
   // A second look changes nothing.
   await w.scan();
   expect(await w.links()).toHaveLength(1);
@@ -164,11 +164,10 @@ run('each way of showing it does what it says, and none of them moves a file', a
   expect(await w.issues()).toEqual([]);
 });
 
-run('with every season on both pages the season’s own page has the others too, and its progress stays its own', async () => {
+run('unless an admin says otherwise the season’s own page has the others too, and its progress stays its own', async () => {
   const w = await world({ layout: 'inside' });
   await w.scan();
   const root = await w.rootId(), part = await w.partId(), [{ id }] = await w.links();
-  await changeSplit(w.actor, id, { shown: 'all' });
   // Both have a card and a page.
   expect((await mediaViews(w.user.id, { ids: [root, part], limit: 20 })).map((one) => one.id).sort()).toEqual([root, part].sort());
   const page = await w.page(part);
@@ -185,7 +184,7 @@ run('with every season on both pages the season’s own page has the others too,
   for (const e of [1, 2]) await trackWithExports(w.user.id, { mediaId: await w.episode(3, e), action: 'watch' });
   expect(await w.state(part)).toMatchObject({ completedEpisodes: 2, totalEpisodes: 2, watched: true });
   expect(await w.state(root)).toMatchObject({ completedEpisodes: 3, totalEpisodes: 6, watched: false });
-  // Back to both, each with its own.
+  // Both, each with only its own.
   await changeSplit(w.actor, id, { shown: 'both' });
   expect((await w.page(part)).seasons).toHaveLength(1);
   expect((await showEpisodes(w.user.id, part)).episodes).toHaveLength(2);

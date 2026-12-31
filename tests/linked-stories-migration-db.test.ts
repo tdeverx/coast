@@ -40,14 +40,14 @@ run('stories kept as seasons become shows of their own, and everything about the
 
   await migrate();
   expect(await db.select({ root: s.showLinks.rootId, season: s.showLinks.seasonNumber, part: s.showLinks.partId, partSeason: s.showLinks.partSeason, shown: s.showLinks.shown }).from(s.showLinks).where(eq(s.showLinks.rootId, root)))
-    .toEqual([{ root, season: 2, part: second, partSeason: 1, shown: 'both' }]);
+    .toEqual([{ root, season: 2, part: second, partSeason: 1, shown: 'all' }]);
   const ownIds = async (id: string) => [...await sql<{ of: string }[]>`select provider || ' ' || external_id as of from external_ids where media_id = ${id} and media_kind = 'show' order by 1`].map((one) => one.of);
   expect(await ownIds(root)).toEqual(['tmdb 7100001', 'trakt 7200001', 'tvdb 7100009']);
   expect(await ownIds(second)).toEqual(['tmdb 7100002', 'trakt 7200002']);
   const whole = await detailsData(user.id, root), own = await detailsData(user.id, second);
   expect(whole.seasons.map((one) => [one.seasonNumber, one.item?.seasonTitle ?? null])).toEqual([[1, null], [2, 'Second Story']]);
   expect(own.item).toMatchObject({ kind: 'show', title: 'Second Story' });
-  expect(own.seasons.map((one) => one.seasonNumber)).toEqual([1]);
+  expect(own.seasons.map((one) => one.seasonNumber)).toEqual([1, 2]);
   const state = async (id: string) => (await sql`select completed_episodes as done, total_episodes as all, watched from tracking_state where user_id = ${user.id} and media_id = ${id}`)[0];
   expect(await state(second)).toMatchObject({ done: 1, all: 2 });
   expect(own.item.rating).toBe(4.5);

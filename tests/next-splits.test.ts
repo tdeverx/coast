@@ -3,6 +3,8 @@ import type { SplitShow } from '../src/lib/server/split-shows.server';
 import { partOf, trailOf } from '../src/next/settings/backstage/parts';
 import { byRoot, placeOf, whyOf } from '../src/next/settings/backstage/splits';
 import { placeOf as episodePlace, seasonName } from '../src/next/title/pages';
+import { allOf } from '../src/next/title/seasons';
+import type { MediaView } from '../src/lib/ui/types';
 
 const link = (root: string, season: number, part: string, own = 1): SplitShow => ({ id: `${root} ${season}`, state: 'linked', shown: 'both', by: 'coast', reason: 'episode-ids', episodes: 7, seasons: own, taken: false,
   root: { id: root, title: root, year: 2022, season }, part: { id: part, title: part, year: 2026, season: own } });
@@ -23,4 +25,8 @@ test('a season that is a title of its own goes by that', () => {
   expect(seasonName(3)).toBe('Season 3');
   expect(seasonName(3, 'The Late Prince')).toBe('The Late Prince');
   expect(episodePlace({ seasonNumber: 3, seasonTitle: 'The Late Prince', episodeNumber: 2 }, true)).toBe('The Late Prince, episode 2');
+});
+test('the words over a season’s large number don’t say that number again', () => {
+  const one = (seasonNumber: number, seasonTitle?: string) => ({ id: `${seasonNumber}`, kind: 'episode', title: 'One', seasonNumber, seasonTitle, episodeNumber: 1, progress: 0, duration: 0 }) as unknown as MediaView;
+  expect(allOf([one(1, 'Night Court'), one(2, 'Night Court, season 2'), one(3), one(4, 'The Late Prince, season 2')], []).map(({ season }) => season?.label)).toEqual(['Night Court', 'Night Court', undefined, 'The Late Prince, season 2']);
 });

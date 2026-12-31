@@ -19,6 +19,8 @@ export type One = {
   /** Stands before it as a large number: its season, where that begins, or for the next one to come its day. Never both, side by side they read as one number: a season still to begin has its day in the words over it. */
   season?: Before; day?: Before;
 };
+/** The number under it already says which season it is. */
+const overNumber = (title: string | undefined, number: number) => { const says = `, season ${number}`; return title?.endsWith(says) ? title.slice(0, -says.length) : title; };
 const special = ({ seasonNumber }: MediaView) => (seasonNumber ?? 0) <= 0;
 /** `since`: what was changed about one after the server gave it. */
 export function allOf(episodes: MediaView[], seasons: Detail['seasons'], since: (id: string) => Facts | undefined = () => undefined, now = new Date()): One[] {
@@ -32,7 +34,7 @@ export function allOf(episodes: MediaView[], seasons: Detail['seasons'], since: 
       item, short: item.episodeNumber === undefined ? undefined : String(item.episodeNumber),
       line: [item.episodeNumber === undefined ? '' : `Episode ${item.episodeNumber}`, date ? day(date, now) : ''].filter(Boolean).join(', ') || undefined,
       sealed: !facts.watched && !facts.left, seen: !!facts.watched,
-      season: numbered ? (special(item) ? { place: '+', label: 'Specials', art } : { place: number, label: comes ? overDay(comes, now, true) : item.seasonTitle, art }) : undefined,
+      season: numbered ? (special(item) ? { place: '+', label: 'Specials', art } : { place: number, label: comes ? overDay(comes, now, true) : overNumber(item.seasonTitle, number), art }) : undefined,
       day: comes && !numbered ? { place: comes.getDate(), label: overDay(comes, now), art: picturesOf(item, true)[0] } : undefined,
     };
   });
