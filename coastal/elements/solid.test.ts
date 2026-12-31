@@ -13,6 +13,9 @@ test('a reflection is not measured, though a few of its pixels are solid', () =>
 });
 test('a small line over the title counts', () => expect(drawn(['...####...', '----------', '##########', '##########'])).toEqual([0, 0, 10, 4]));
 test('the thin foot of a letter counts to its end', () => expect(drawn(['###.....', '###.....', '###.....', '########', '########'])).toEqual([0, 0, 8, 5]));
+test('the end of a thin outline in a glow counts, and the glow beside it does not', () => {
+  expect(drawn(['######----', '-----+----', '-----+----', '-----+----', '######----'])).toEqual([0, 0, 6, 5]);
+});
 test('nothing at all, or a whole picture, counts as a whole', () => {
   expect(drawn(['....', '....'])).toEqual([0, 0, 4, 2]);
   expect(drawn(['####', '####', '####'])).toEqual([0, 0, 4, 3]);

@@ -2,16 +2,16 @@
 
 /** by hand: the four numbers a pixel has, the last of them how much of it is there, and as many steps as that has */
 const PIXEL = 4, THERE = 3, STEPS = 256;
-/** by hand: less of a pixel than this is only haze, and this much is as solid as lettering. Both are shares of how solid the logo is where it is most, so one that is faint all over is measured like any other */
-const HAZE = 0.2, SOLID = 0.8;
+/** by hand: less of a pixel than this is only haze. A share of how solid the logo is where it is most, like every share here, so one that is faint all over is measured like any other */
+const HAZE = 0.2;
 /** by hand: how solid it is where it is most, leaving out the few pixels that are more so than the rest */
 const MOST = 0.95;
 /**
- * by hand: how much of what is in a line has to be solid for the line to be lettering, and how many pixels at least. Measured on 40 logos:
+ * by hand: how solid a pixel of lettering is, how much of what is in a line has to be that for the line to be lettering, and how many pixels at least. Measured on 40 logos:
  * a reflection or dust has 26 in a hundred at the most, and the least of the small lines over a title 54.
- * From side to side the height is known already, so there the thin end of a letter in a glow is enough.
+ * From side to side the height is known already, so there the thin foot of a letter is enough, or a few pixels of a thin outline in a glow. Of 100 parts the glow beside a letter has 46 at the most, and an outline at least 65.
  */
-const ROW = { share: 0.4, least: 3 }, COLUMN = { share: 0.1, least: 2 }; // by hand: as said above
+const ROW = [{ solid: 0.8, share: 0.4, least: 3 }], COLUMN = [{ solid: 0.8, share: 0.1, least: 2 }, { solid: 0.6, share: 0, least: 3 }]; // by hand: as said above
 
 /** A picture and the part of it with the lettering, in its own pixels. */
 export type Solid = { left: number; top: number; width: number; height: number; whole: { width: number; height: number } };
@@ -27,16 +27,16 @@ export function solidIn(pixels: ArrayLike<number>, width: number, height: number
   let most = top;
   for (let over = many[top]!; most > 0 && over < left * (1 - MOST); over += many[most]!) most--;
   /** The first and the last line that is lettering, from one side to the other. */
-  const lines = (count: number, across: number, at: (line: number, step: number) => number, { share, least }: typeof ROW) => {
-    const is = (line: number) => {
+  const lines = (count: number, across: number, at: (line: number, step: number) => number, ways: typeof ROW) => {
+    const is = (line: number) => ways.some(({ solid: from, share, least }) => {
       let some = 0, solid = 0;
-      for (let step = 0; step < across; step++) { const there = pixels[at(line, step) * PIXEL + THERE]!; if (there > most * HAZE) some++; if (there >= most * SOLID) solid++; }
+      for (let step = 0; step < across; step++) { const there = pixels[at(line, step) * PIXEL + THERE]!; if (there > most * HAZE) some++; if (there >= most * from) solid++; }
       return solid >= least && solid >= some * share;
-    };
-    let from = 0, to = count - 1;
-    while (from < count && !is(from)) from++;
-    while (to > from && !is(to)) to--;
-    return from < count ? { from, many: to - from + 1 } : undefined;
+    });
+    let first = 0, last = count - 1;
+    while (first < count && !is(first)) first++;
+    while (last > first && !is(last)) last--;
+    return first < count ? { from: first, many: last - first + 1 } : undefined;
   };
   const rows = lines(height, width, (y, x) => y * width + x, ROW);
   const columns = rows && lines(width, rows.many, (x, y) => (rows.from + y) * width + x, COLUMN);
