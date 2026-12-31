@@ -139,6 +139,7 @@ export async function continuationIds(userId: string, startedIds: string[], avai
       .where(
         and(
           eq(s.media.kind, 'collection'),
+          eq(s.media.catalogueExcluded, false),
           allowedParent(sql`${s.media.id}`),
           or(
             sql`exists(select 1 from rewatches r where r.user_id=${userId} and r.media_id=${s.media.id})`,

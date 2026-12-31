@@ -279,6 +279,7 @@ async function metadataCandidates(
   return db.execute<{ id: string; region: string }>(sql`
     with identities as (
       select distinct media_id as id from external_ids where provider='tmdb' and media_kind in ('movie','show','collection')
+        and not exists(select 1 from media m where m.id=external_ids.media_id and m.kind='collection' and m.catalogue_excluded)
     ), candidates as (
       select i.id,coalesce(known.region,'GB') as region,loaded.refreshed,failed.retry_at from identities i
       left join lateral (select distinct s.region from metadata_snapshots s where s.media_id=i.id and s.provider='tmdb' offset 0) known on true

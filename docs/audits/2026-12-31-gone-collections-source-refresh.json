@@ -1,0 +1,43 @@
+{
+  "epoch": "gone-collections-2026-12-31",
+  "baseline": "4a4ac4d51169e024a6a95fdce8afd9371b125bea",
+  "blanketAcceptance": false,
+  "review": [
+    "A TMDB collection goes when TMDB says it no longer exists, and a movie leaves it when TMDB says the movie is in none. Only a 404 or 410 from TMDB, or a movie's details naming no collection, counts; a failed request or a missing field changes nothing. The collection is hidden, not deleted, and returns when TMDB names it again.",
+    "The background refresh and its due date pass over hidden collections, so one that is gone is not asked for every minute. Provider permissions, episode order, anthologies and history are unchanged."
+  ],
+  "files": {
+    "docs/catalogue-maintenance.md": {
+      "previous": "a2326c5bbc4187ff68ae2d861c7c54d0a6428f4d4209f48dc2a028c082aecb5e",
+      "current": "049184f72290aa78b7d0116a927388f4be62eb5a91bd21ad1975b71e5e8412b3"
+    },
+    "src/lib/catalogue/maintenance.server.ts": {
+      "previous": "c6576429bc70a5be9db721881123e0c04071705731bd485c2f013e068db89b10",
+      "current": "0f98b228fe6443dd2bcaaf37d6c96643c036c2e15b6085ef98b48f88f0c52d38"
+    },
+    "src/lib/catalogue/service.server.ts": {
+      "previous": "46fc97ef3062a8efa01b6d099df71fbb203e10c48a0253ef16a03f71a7bef852",
+      "current": "9a9a25c9b1ba0f34f7b25707c142e6637cadcd1bb436062cb160ad635213345f"
+    },
+    "src/lib/providers/contracts.ts": {
+      "previous": "957a168fa332558e1f5713836ec93f26e47908ac2e560e5629f274924cb81d27",
+      "current": "dfdcbdf5bdd3e04f102ddbb83ab8bab9e2027926c5e32a84a3d22c0173e245c1"
+    },
+    "src/lib/providers/job-timing.server.ts": {
+      "previous": "cea69c931b90d0eb29915975a33d3409e2e0d4ad6f8599acdaea0df253c5c3e9",
+      "current": "dee9efdb2c8f073a40b836195a19cf9335db830dcc253483a32a401d825b90e3"
+    },
+    "src/lib/providers/tmdb/adapter.server.ts": {
+      "previous": "191f351a9ae7ec4fe365b8a3eab88020da4661fb462e0ff6b40a8afee8c5288d",
+      "current": "c6d9f94dbf61da60615e43d9dd3bbb2585264586bb30b4595f33e9383dae2640"
+    },
+    "src/lib/server/queries/continuations.ts": {
+      "previous": "cc80f6e3662908d42ba93b448512df2cb1635c07043f23458d8c6f1a644d9078",
+      "current": "f80ef3651aef6e7b2ec3090c0cbb03c63745947aad95ead82493574f3f6fd245"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "aca84b3d09c099272e1fb885aa865e542226c7a9b8b734a9b1ac249409e0d636",
+      "current": "4e6d97deb8b5edd354b58fd049b27bfa5bfc2e0baa8611cd15d8b662e1b4c4b0"
+    }
+  }
+}

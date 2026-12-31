@@ -54,7 +54,8 @@ export interface Metadata {
   seasonNumber?: number;
   episodeNumber?: number;
   children?: Metadata[];
-  collection?: { id: string; name: string };
+  /** Null when the source says it is in none, left out when the source did not say. */
+  collection?: { id: string; name: string } | null;
   trailerKey?: string;
   cast?: CastMember[];
   recommendations?: Metadata[];
