@@ -112,10 +112,12 @@ export function workHero(item: MediaCardPresentation, more: Partial<Featured> = 
   };
 }
 
-/** What the whole screen says of the one that comes next. `left` is how long until it starts by itself, in seconds. */
-export const upNextOf = (next: MediaView, left?: number): Featured => ({
-  ...heroOf(next, { note: left === undefined ? undefined : left < 1 ? 'Starts now' : `Starts in ${many(Math.ceil(left), 'second')}` }),
-  ...(next.kind === 'episode' && { path: next.showTitle, facts: [next.seasonNumber === undefined ? '' : seasonName(next.seasonNumber), next.episodeNumber === undefined ? '' : `Episode ${next.episodeNumber}`, next.runtimeMinutes ? long(next.runtimeMinutes) : ''].filter(Boolean) }),
-});
+/** What the whole screen says of the one that comes next. An episode stands under the logo of its show. Without one its own name is the large one, like on its page. `left` is how long until it starts by itself, in seconds. */
+export function upNextOf(next: MediaView, left?: number): Featured {
+  const hero = heroOf(next, { note: left === undefined ? undefined : left < 1 ? 'Starts now' : `Starts in ${many(Math.ceil(left), 'second')}` });
+  if (next.kind !== 'episode') return hero;
+  const facts = [next.seasonNumber === undefined ? '' : seasonName(next.seasonNumber), next.episodeNumber === undefined ? '' : `Episode ${next.episodeNumber}`, next.runtimeMinutes ? long(next.runtimeMinutes) : ''].filter(Boolean);
+  return hero.logo && next.showTitle ? { ...hero, name: next.showTitle, part: next.title, facts } : { ...hero, path: next.showTitle, facts };
+}
 
 export const facesOf = (social: WorkSocial | undefined): Face[] | undefined => social?.friends.map(({ username, avatar }) => ({ name: username, art: avatar ?? undefined }));
