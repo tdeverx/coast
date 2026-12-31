@@ -2274,6 +2274,15 @@ export const workFeatures=pgTable('work_features',{
  workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),provider:text('provider').notNull(),
  features:jsonb('features').$type<import('#lib/social/taste-profile.js').TasteFeatures>().notNull().default({}),updatedAt:updatedAt(),
 },t=>[primaryKey({columns:[t.workId,t.provider]}),index('work_features_lookup_idx').using('gin',t.features)]);
+/** Everyone a movie or show names, one row for each role in each source. Database
+ * triggers keep it in step with metadata_snapshots and work_features. */
+export const screenCredits=pgTable('screen_credits',{
+ /** The snapshot it comes from, or the title itself for its taste features. */
+ originId:uuid('origin_id').notNull(),workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),
+ personId:bigint('person_id',{mode:'number'}).notNull(),role:text('role').$type<'Actor'|'Director'|'Creator'>().notNull(),
+ name:text('name').notNull(),portrait:text('portrait'),
+},t=>[primaryKey({columns:[t.originId,t.personId,t.role]}),index('screen_credits_work_idx').on(t.workId),index('screen_credits_person_idx').on(t.personId),
+ index('screen_credits_name_idx').using('gin',sql`lower(${t.name}) gin_trgm_ops`)]);
 /** A verified provider parent is presentation metadata, never full-game ownership. */
 export const gameVariants=pgTable('game_variants',{
  gameId:uuid('game_id').primaryKey().references(()=>games.id,{onDelete:'cascade'}),
