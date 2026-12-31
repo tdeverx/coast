@@ -28,7 +28,7 @@ Each person then opens Settings, Your accounts, Discord, and connects their own.
 
 Games and audiobooks don't go there. Neither does what somebody watches through a share link. A paused video says Paused for up to ten minutes. Check-ins count, and so does what plays in Jellyfin or Trakt while those are read live.
 
-Everything is off until **Show what you're on** is on. Movies and shows, music, and books and comics each have a switch. What someone hides in Coast is hidden there too: Invisible, activity that is private, a category that is private, or a server without live presence.
+Everything is off until **Show what you're on** is on. Movies and shows, music, and books and comics each have a switch. What someone hides in Coast is hidden there too: Invisible, activity that is private, a category that is private, or a server without live presence. When only the progress is private, the status goes without the time.
 
 **Discord decides who sees it.** Coast's choice of friends or everyone doesn't count there, only Discord's own activity settings do.
 

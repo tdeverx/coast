@@ -172,6 +172,12 @@ run('what is hidden in Coast, or turned off for Discord, comes down there too', 
   await down(() => social({ audience: 'private' }), restore);
   await down(() => social({ sections: { presence: 'private' } }), restore);
   await down(() => social({ categories: { screen: 'private' } }), restore);
+  // How far someone is can be hidden by itself. The rest stays, without its time.
+  await watches(sam); await statuses(); await social({ sections: { progress: 'private' } });
+  const [{ activities: [timeless] }] = await statuses();
+  expect(timeless).toMatchObject({ name: 'Dune' });
+  expect(timeless.timestamps).toBeUndefined();
+  await restore();
   await down(() => at.send(`providers/${id}/discord`, { showScreen: false }), () => at.send(`providers/${id}/discord`, { showScreen: true }));
   await down(() => getSql()`update users set disabled = true where id = ${sam}`, () => getSql()`update users set disabled = false where id = ${sam}`);
   await down(() => setInstanceEnabled(admin.id, instance, false), () => setInstanceEnabled(admin.id, instance, true));
