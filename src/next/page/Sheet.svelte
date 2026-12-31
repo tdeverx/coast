@@ -8,6 +8,7 @@
   import { page } from '$app/state';
   import { Hero, Lazy, Page, type Featured } from 'coastal';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
+  import { growing } from '../card/growing.svelte';
   import { knowing } from '../card/knowing.svelte';
   import { fits } from '../card/known.svelte';
   import { canOf } from '../card/menu/can';
@@ -74,7 +75,7 @@
   {#if lost}
     <Lost stage={lost.stage} what={lost.what} onretry={lost.again} />
   {:else if !top}<Lost stage="loading" full={!sheet.rows.length} />
-  {:else}<Hero full={!early && !rows.length} titles={top} covered={sheet.covered} hold={sheet.hold} bind:shown={() => turn, (at) => { turn = at; sheet.onturn?.(at); }} {actions} />{/if}
+  {:else}<Hero full={!early && !rows.length} titles={top} covered={sheet.covered} silent={growing.silent} hold={sheet.hold} bind:shown={() => turn, (at) => { turn = at; sheet.onturn?.(at); }} {actions} />{/if}
 {/snippet}
 
 {#snippet draw(one: Spec)}<Row {one} {known} bind:this={drawn[one.key]} onnear={() => near.add(one.key)} onfilled={(is) => filled.set(one.key, is)} />{/snippet}

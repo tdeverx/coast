@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A trailer that plays by itself over the picture it stands on, without its black bars. Until it plays, when it stops and when it cannot play there is nothing of it, so what is under it is what you see. The glass over it follows it.
+A trailer that plays by itself over the picture it stands on, without its black bars. Until it plays, when it stops and when it cannot play there is nothing of it, so what is under it is what you see. The glass over it follows it. While something has the whole screen over it, it lets go of its film, so nothing of it loads, and goes on from there after.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -34,3 +34,5 @@ A `Hero` has one for its title. On its own it goes over a picture, in something 
 `part` cuts the black bars off, so the film fills its place without being stretched. Without it, or when it cannot be right, the whole video does. While `wait` is on it loads but does not start.
 
 A `Mirror` shows its film, not the video itself. A browser shows a video ahead of a page that is busy, and the glass over it then came after it at every cut.
+
+While something has the whole screen over it, it lets go of its film, so nothing is loaded for what nobody sees. It keeps where it was, and goes on from there once whoever shows it says that it plays.

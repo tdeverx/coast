@@ -245,6 +245,7 @@
   const full = $derived(playback.whole || listening.whole || reading.open || picking.open || !!whole.is);
   // A card only grows on a page that is in view, and its trailer waits for whatever comes over it.
   $effect(() => { growing.covered = full || hub.open || search.open; });
+  $effect(() => { growing.read = !!listening.book && !listening.paused; });
   $effect(() => { void user?.id; return forgetAll; });
   // Over a film the pill is away, so what there is to say stands over the film: the next episode first, then the rest. On a page only what is for right now does, like a seat someone saved you or a plan that starts, and what you just did in the open sidebar.
   const loud = $derived([...hub.going.ready, ...(playback.whole ? [...hub.going.late, ...playback.offer, ...(history?.notes ?? [])] : (history?.notes.filter(history.loud) ?? []))]);

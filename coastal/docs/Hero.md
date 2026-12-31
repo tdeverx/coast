@@ -2,14 +2,15 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A picture to every edge with words standing on the foot of it, and what you can do. One title, or a few that take turns: its picture, its trailer without a sound, its picture once more, and on to the next. It waits while it is out of sight, while something covers it or a side is open, and while someone is at it. It also stands further down between the rows, across the whole page. A few of them in a row are large `Card`s.
+A picture to every edge with words standing on the foot of it, and what you can do. One title, or a few that take turns: its picture, its trailer without a sound, its picture once more, and on to the next. It waits while it is out of sight, while something has the whole screen or covers it, while a side is open, and while someone is at it. It also stands further down between the rows, across the whole page. A few of them in a row are large `Card`s.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `titles` | `Featured[]` | required | What it shows. With more than one they take turns, in this order. |
 | `shown` | `number` | `$bindable(0)` | Which of them, counted from 0. |
 | `place` | `'top' \| 'across'` | `'top'` | On top of the page, or between its rows. `across` runs to both edges of the page and is for one title. Between the rows only pictures are shown, no trailers. |
-| `covered` | `boolean` | `false` | Something lies over it, like a film or an open search. Everything in it waits. |
+| `covered` | `boolean` | `false` | Something else lies over it or plays on it, like a card that has grown. Everything in it waits. What has the whole screen it sees by itself. |
+| `silent` | `boolean` | `false` | Something else is heard, like a film in the small player. Its trailers have no sound for as long. |
 | `full` | `boolean` | `false` | As high as the screen, for a page that has nothing under it, like one that did not load. |
 | `hold` | `number` | `lasts.glance` | How long a picture stays, before its trailer and after it, in seconds. |
 | `menu` | `Snippet` |  | `Cell`s, on a right click or a long press. The same ones as behind the More button in `actions`. |
@@ -38,7 +39,8 @@ The first thing on a page, for one title or for a few that take turns. Hand it w
 - **Buttons**: one main one on clear glass (`material="clear"`) with an icon and a word, then up to three icons without glass (`material="none"`), then More.
 - **Turns**: a picture stays `hold` seconds, then its trailer plays to its end without a sound, then its picture is back for as long again. Without a trailer it moves on after twice `hold`. One title alone stops there.
 - **Trailer**: hand over `src`, and in `part` which part of the video is film, so its black bars stay out of sight. While either is still being looked up, say `wait`. The picture stays until everything is ready, and comes back when the trailer pauses, ends or fails.
-- **Waits**: while less than a third of it is in sight, while the window is in the back, while a menu or a dialog is open, while the keyboard is on it, and while `covered` says that something lies over it. For someone who asked for less movement nothing starts until they press play.
+- **Waits**: while less than a third of it is in sight, while the window is in the back, while a menu or a dialog is open, while the keyboard is on it, while something has the whole screen, like a player or a book, and while `covered` says that something else lies over it. The first it sees by itself, from what [Frame](Frame.md) says about its layer, so a page never has to pass that on. A hero on the stage itself, like the next episode at the end of one, goes on. For someone who asked for less movement nothing starts until they press play.
+- **Sound**: off until someone turns it on. Say `silent` while something else is heard, like a film in the small player. It has no sound for as long, and the button for it is out of use. After that it is as they had it.
 - **Under a side**: while a [Side](Side.md) is open nothing takes a turn, so the buttons for that go out of focus. The side's words would stand on top of them.
 - **Going on elsewhere**: `onplace` says where a trailer is. Hand that to the next `Hero` as `trailer.from`.
 - **Cropped**: a picture and a trailer always fill it, whatever their shape. There are never bars, also not those that are in the video itself.
