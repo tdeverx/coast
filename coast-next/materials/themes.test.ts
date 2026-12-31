@@ -10,9 +10,9 @@ test('there are two themes, and plain is the one Coast comes with', () => {
   expect(keptIn(null)).toEqual({ id: 'plain', mode: 'dark' });
 });
 
-test('plain comes with cards that bend and pieces that flow together, and glass with all of it', () => {
+test('plain comes with cards that bend, and glass with all of it', () => {
   const [plain, glass] = presets;
-  for (const theme of [plain.dark, plain.light]) expect(doing(theme.primary, theme)).toEqual({ cards: true, bends: false, flows: true, words: false, colours: false });
+  for (const theme of [plain.dark, plain.light]) expect(doing(theme.primary, theme)).toEqual({ cards: true, bends: false, flows: false, words: false, colours: false });
   for (const theme of [glass.dark, glass.light]) expect(Object.values(doing(theme.primary, theme))).toEqual([true, true, true, true, true]);
 });
 
