@@ -226,7 +226,11 @@ export const profile = (username: string): Fill => hands => {
   });
   // A link to someone's lists goes to that row, once what stands over it is there.
   let led = untrack(() => page.url.searchParams.get('section') !== 'lists');
-  $effect(() => { if (led || !lists.all || !further) return; led = true; void tick().then(() => hands.show('lists')); });
+  $effect(() => {
+    if (led || !lists.all || !further) return;
+    led = true;
+    void tick().then(() => hands.show('lists'));
+  });
   const waits = $derived<Sheet['waits']>(answer ? undefined : { stage, what: 'profile', again });
   return {
     get name() { return one?.name ?? answer?.username; },
