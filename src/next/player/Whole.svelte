@@ -83,8 +83,8 @@
       // Whoever reads along does not go anywhere, but how their own page is set is theirs.
       pages: reading.playing.loading ? [] : [...(host ? [] : [{ id: 'contents', icon: 'list' as const, label: parts ? 'Contents' : 'Pages', content: contents }]), ...(reading.text ? [...(host ? [] : [{ id: 'find', icon: 'search' as const, label: 'Search', content: finds }]), { id: 'look', icon: 'uppercase' as const, label: 'Text', content: looks }] : [])] };
   });
-  /** The film in a window of its own, for while someone does something else. */
-  const window = $derived(playback.window && !screen.phone ? [{ id: 'aloft', icon: 'aloft' as const, label: 'Picture in picture', onclick: playback.window }] : []);
+  /** The film in a window of its own, for while someone does something else. Everywhere it is the last button of what plays, right before its volume, the whole display or the end. */
+  const window = $derived(playback.window ? [{ id: 'aloft', icon: 'aloft' as const, label: 'Picture in picture', pressed: playback.aloft.is, onclick: playback.window }] : []);
   const film = $derived.by((): Held | undefined => {
     if (!playback.whole || !now) return;
     const song = now.kind === 'song';
@@ -92,15 +92,17 @@
     return { hands, playing: playback.upNext ? { ...now, segments: undefined } : now, beside, host: playback.host, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: playback.flip, onstop: playback.stop, onseek: playback.seek,
       onback: song ? playback.back : undefined, // While the next one has the screen, that has the button to go on.
       onskip: song || (playback.next?.available && !playback.upNext) ? playback.skip : undefined, onvolume: loud, onmute: () => setPlaybackMuted(!engine.player.muted),
-      pages: song ? [...(table.has && !engine.sharedMode ? [{ id: 'lyrics', icon: 'subtitles' as const, label: 'Lyrics', pressed: table.wanted, onclick: table.flip }] : []), ...line, ...naps] : [...flag, ...choices, ...window, ...(screen.phone ? [] : naps), ...line] };
+      pages: song ? [...(table.has && !engine.sharedMode ? [{ id: 'lyrics', icon: 'subtitles' as const, label: 'Lyrics', pressed: table.wanted, onclick: table.flip }] : []), ...line, ...naps] : [...flag, ...choices, ...(screen.phone ? [] : naps), ...line, ...(screen.phone ? [] : window)] };
   });
   const book = $derived.by((): Held | undefined => {
     if (!listening?.whole || !listening.playing) return;
     return { hands: listening.hands, playing: listening.playing, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: listening.flip, onstop: listening.stop, onseek: listening.seek, onback: listening.back, onskip: listening.skip, onvolume: loud, onmute: listening.mute,
       pages: [...((listening.book?.chapters.length ?? 0) > 1 ? [{ id: 'chapters', icon: 'list' as const, label: 'Chapters', content: parts }] : []), ...naps] };
   });
-  /** The bar of a page, with a button that says when someone is done who starts now. */
-  const ends = $derived(along?.ends ?? []), page = $derived<Held | undefined>(along && ends.length ? { ...along, pages: [...(along.pages ?? []), { id: 'ends', icon: 'clock', label: 'When you finish', menu: done }] } : along);
+  /** What plays small is on this page, or is one of what the page goes along. */
+  const mine = $derived(!!along && !!playback.small && !!along.holds?.(playback.small.id));
+  /** The bar of a page, with a button that says when someone is done who starts now, and the one for a window of its own while what the page is about plays. */
+  const ends = $derived(along?.ends ?? []), page = $derived<Held | undefined>(along && (ends.length || mine) ? { ...along, pages: [...(along.pages ?? []), ...(ends.length ? [{ id: 'ends', icon: 'clock' as const, label: 'When you finish', menu: done }] : []), ...(mine ? window : [])] } : along);
   /** What was found to watch after it. Its buttons stay with it while it leaves. */
   let after = $state.raw<After>();
   $effect.pre(() => { if (playback.upNext) after = playback.finish; });

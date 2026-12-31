@@ -28,6 +28,7 @@ describe('the bar on the page of a movie', () => {
     back.onclick!();
     expect(heard).toEqual([undefined]);
   });
+  test('it knows whether what plays is this movie', () => expect(['x', 'y'].map((id) => line().line.holds?.(id))).toEqual([true, false]));
   test('without the right to play there is no button', () => expect(line().line.play).toBeUndefined());
 });
 

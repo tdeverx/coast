@@ -32,7 +32,7 @@
   import { screen } from '../tokens/screen';
   import { waits } from '../tokens/hands';
 
-  let { playing, shown = true, aside: besides = false, open = $bindable(false), pinned = $bindable(true), lasting = false, above = 0, width = $bindable(0), over = $bindable(false), host, onplay, onskip, onstop, onseek, onfull, onmute, onaloft, keys = false, reel, children }: {
+  let { playing, shown = true, aside: besides = false, open = $bindable(false), pinned = $bindable(true), lasting = false, above = 0, width = $bindable(0), over = $bindable(false), host, onplay, onskip, onstop, onseek, onfull, onmute, onaloft, aloft = false, keys = false, reel, children }: {
     /** What is playing. Without it there is only the pill. */
     playing?: Playing;
     /** Lets it go back into the pill, like when the side shows what is playing itself. It plays on. */
@@ -64,8 +64,10 @@
     onfull?: () => void;
     /** Its sound off and on again, for its key. */
     onmute?: () => void;
-    /** Into a window of its own and back, for its key, see `Aloft`. */
+    /** Into a window of its own and back, see `Aloft`. With it a film has a button for that, before the one to stop, and its key. Leave it out where the browser can't. */
     onaloft?: () => void;
+    /** It is in that window now, so its button is on. */
+    aloft?: boolean;
     /** What plays listens to the keyboard wherever that is on the page, with the keys of a `FullPlayer`. Leave it off while something else needs them. */
     keys?: boolean;
     /** The film itself, from a `Reel`. It then moves in the frame, over its still. */
@@ -89,6 +91,8 @@
   const here = $derived(!!playing && shown && !flight.open && !(besides && screen.narrow)), beside = $derived(here && besides), what = $derived(playing ?? last), song = $derived(what?.kind === 'song'), book = $derived(what?.kind === 'book'),
     /** Only a film has something to watch, so only that is as high as its picture. */
     low = $derived(song || book);
+  /** Only a film has a picture to put in a window of its own. */
+  const flips = $derived(what?.kind === 'film' ? onaloft : undefined);
   /** Back in the pill it stands exactly behind it, where nobody sees it. So it is not drawn there, or it would be drawn anew with every picture of a film. It is there again before it sets off. */
   const idle = $derived(!here && inside && !flies(flight.out));
   provideCorner({
@@ -227,6 +231,7 @@
           {#if what.wrong || !(host || book)}<Button bare material="clear" icon={what.wrong ? 'retry' : what.paused ? 'play' : 'pause'} label={what.loading ? 'Loading' : what.wrong ? 'Try again' : what.paused ? 'Play' : 'Pause'} busy={what.loading} onclick={onplay} />{/if}
           <div class="skip"><Swap fit id={song && onskip ? 'skip' : undefined} what={song ? onskip : undefined}>{#snippet children(skip)}<div class="next"><Button bare material="clear" icon="skip" label={`Next ${what?.one ?? 'song'}`} onclick={skip} /></div>{/snippet}</Swap></div>
           <div class="words" class:first={!what.wrong && (!!host || book)}><Swap id={`${what.id} ${what.wrong ?? ''}`} what={{ title: what.title, on: !!what.loading, line: moving === undefined ? (what.wrong ?? what.line ?? said(what.kind, what.at)) : said(what.kind, moving), rest: what.wrong || what.loading ? undefined : left({ ...what, at: moving ?? what.at }) }}>{#snippet children({ title, line, rest, on })}<Shimmer {on}><Text lines={1}>{title}</Text></Shimmer><div class="under"><Text role="small" quiet counts lines={1}>{line}</Text>{#if rest}<Text role="small" quiet counts>{rest}</Text>{/if}</div>{/snippet}</Swap></div>
+          <div class="aloft"><Swap fit id={flips ? 'aloft' : undefined} what={flips}>{#snippet children(flip)}<div class="own"><Button bare material="clear" icon="aloft" label="Picture in picture" pressed={aloft} disabled={!aloft && (!!what?.wrong || !!what?.loading)} onclick={flip} /></div>{/snippet}</Swap></div>
           <Button bare material="clear" icon="exit" tinted danger label="Stop" onclick={onstop} />
         </div>
       </div>
@@ -300,4 +305,6 @@
   /* It takes its gap along when it goes. */
   .skip { flex: none; margin-inline-start: calc(-1 * var(--space-nest)); }
   .next { display: flex; padding-inline-start: var(--space-nest); }
+  .aloft { flex: none; margin-inline-end: calc(-1 * var(--space-nest)); }
+  .own { display: flex; padding-inline-end: var(--space-nest); }
 </style>

@@ -1,6 +1,6 @@
 // Every way the bar, the controls and the small player look, by number. The page shows them in this order.
 export type Where = 'page' | 'full' | 'mini';
-export type Scene = { id: string; label: string; where: Where; of: string; /** Which of its states. */ as?: 'small' | 'grown' | 'intro' | 'intro-small' | 'closed' | 'floats' | 'guest' | 'loading' | 'wrong'; party?: true; only?: 'mac' | 'phone' };
+export type Scene = { id: string; label: string; where: Where; of: string; /** Which of its states. */ as?: 'small' | 'grown' | 'intro' | 'intro-small' | 'closed' | 'floats' | 'guest' | 'loading' | 'wrong' | 'playing'; party?: true; only?: 'mac' | 'phone' };
 export const scenes: Scene[] = [
   { id: 'page-movie', label: 'Movie, halfway', where: 'page', of: 'movie' },
   { id: 'page-new', label: 'Movie, not started', where: 'page', of: 'new' },
@@ -32,4 +32,5 @@ export const scenes: Scene[] = [
   { id: 'mini-loading', label: 'Loading', where: 'mini', of: 'film', as: 'loading' },
   { id: 'mini-wrong', label: 'Can’t play', where: 'mini', of: 'film', as: 'wrong' },
   { id: 'mini-floats', label: 'Dragged off the pill', where: 'mini', of: 'film', as: 'floats' },
+  { id: 'page-playing', label: 'Movie page, while that movie plays', where: 'page', of: 'movie', as: 'playing' },
 ];

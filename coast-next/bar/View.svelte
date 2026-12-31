@@ -11,7 +11,7 @@
   const scene = all.find(({ id }) => id === location.hash.slice(1)) ?? all[0]!, { where, of, as, party } = scene, hands = new Hands();
   const runs = plays[of], host = as === 'guest' ? june.name : undefined;
   let own = $state<Partial<Playing>>({ paused: false, ...(as?.startsWith('intro') && { at: 200 }), ...(as === 'loading' && { loading: true, at: 0 }), ...(as === 'wrong' && { wrong: 'The server doesn’t answer', paused: true }) });
-  let volume = $state<number>(70), muted = $state(false), chosen = $state('Off'), look = $state<number>(), controls = $state(false), open = $state(false), pinned = $state(as !== 'closed'), over = $state(false), stopped = $state(false);
+  let volume = $state<number>(70), muted = $state(false), chosen = $state('Off'), look = $state<number>(), controls = $state(false), open = $state(false), pinned = $state(as !== 'closed'), over = $state(false), stopped = $state(false), aloft = $state(false);
   let lines = $state.raw<ChatLine[]>([]), number = 0;
   const now = $derived(runs && { ...runs, ...own }), song = of === 'song', heard = song || of === 'audiobook', reading = of === 'reading';
   // The hands of a book are its own, as nothing is played on the whole screen.
@@ -29,10 +29,10 @@
         : of === 'audiobook' ? [{ id: 'chapters', icon: 'list', label: 'Chapters', content: list }, { id: 'sleep', icon: 'moon', label: 'Sleep timer', menu: words }]
         : song ? [{ id: 'lyrics', icon: 'subtitles', label: 'Lyrics', onclick: () => {} }, { id: 'queue', icon: 'list', label: 'Queue', content: list }, { id: 'sleep', icon: 'moon', label: 'Sleep timer', menu: words }]
         : screen.phone ? [{ id: 'flag', icon: 'flag', label: 'Report a problem', onclick: () => {} }, { id: 'set', icon: 'sliders', label: 'Subtitles, sound and quality', menu: words }, { id: 'queue', icon: 'list', label: 'Queue', content: list }]
-        : [{ id: 'flag', icon: 'flag', label: 'Report a problem', onclick: () => {} }, { id: 'subtitles', icon: 'subtitles', label: 'Subtitles', menu: words }, { id: 'sound', icon: 'headphones', label: 'Sound', menu: words }, { id: 'quality', icon: 'hd', label: 'Quality', menu: words }, { id: 'aloft', icon: 'aloft', label: 'Picture in picture', onclick: () => {} }, ...(party ? [] : [{ id: 'sleep', icon: 'moon' as const, label: 'Sleep timer', menu: words }]), { id: 'queue', icon: 'list', label: 'Queue', content: list }],
+        : [{ id: 'flag', icon: 'flag', label: 'Report a problem', onclick: () => {} }, { id: 'subtitles', icon: 'subtitles', label: 'Subtitles', menu: words }, { id: 'sound', icon: 'headphones', label: 'Sound', menu: words }, { id: 'quality', icon: 'hd', label: 'Quality', menu: words }, ...(party ? [] : [{ id: 'sleep', icon: 'moon' as const, label: 'Sleep timer', menu: words }]), { id: 'queue', icon: 'list', label: 'Queue', content: list }, { id: 'aloft', icon: 'aloft', label: 'Picture in picture', onclick: () => {} }],
     };
     const ends = (one: Omit<Held, 'hands' | 'onstop'>) => ({ ...one, pages: [...(one.pages ?? []), { id: 'ends', icon: 'clock' as const, label: 'When you finish', menu: words }] });
-    if (of === 'movie') return movieLine({ ...does, scenes, here: 2900, length: 6840, look, onlook: to });
+    if (of === 'movie') { const own = movieLine({ ...does, scenes, here: 2900, length: 6840, look, onlook: to }); return as === 'playing' ? { ...own, pages: [...(own.pages ?? []), { id: 'aloft', icon: 'aloft', label: 'Picture in picture', pressed: aloft, onclick: () => (aloft = !aloft) }] } : own; }
     if (of === 'new') return wholeLine({ ...does, name: 'Saltglass', one: 'minute', at: 0, length: 114, play: 'Play' });
     if (of === 'show') return ends(showLine({ ...does, all: episodes, at: 7.4, look, label: 'Resume', onlook: to }));
     if (of === 'collection') return ends(setLine({ ...does, all: set, at: 2.4, look, label: 'Resume', onlook: to }));
@@ -62,7 +62,7 @@
   {:else}<div class="behind" class:reading><img src={artOf[of] ?? now?.art} alt="" /></div>{/if}
 {/snippet}
 {#snippet stage()}{#if now && where === 'full' && !reading}<FullPlayer playing={now} open {hands} {host} record={song ? album : heard ? { name: now.title, art: now.art, on: 1, tracks: (runs.chapters ?? []).map(({ title }) => ({ name: title, length: 7600 })) } : undefined} bind:controls {volume} {muted} onclose={() => {}} onplay={flip} onstop={() => {}} onseek={seek} />{/if}{/snippet}
-{#snippet pill()}<Player playing={where === 'mini' && !stopped ? now : undefined} {host} bind:open bind:pinned bind:over onplay={flip} onskip={song || of === 'audiobook' ? toPart(1) : undefined} onstop={() => (stopped = true)} onseek={seek} onfull={() => {}}>
+{#snippet pill()}<Player playing={(where === 'mini' || as === 'playing') && !stopped ? (now ?? plays.film) : undefined} {host} bind:open bind:pinned bind:over onplay={flip} onskip={song || of === 'audiobook' ? toPart(1) : undefined} onstop={() => (stopped = true)} onseek={seek} onfull={() => {}} onaloft={() => (aloft = !aloft)} {aloft}>
   <Pill label="Your hub" you={{ name: morgan.name, art: morgan.face }} onclick={() => (stopped = false)} />
 </Player>{/snippet}
 {#snippet player()}{#if line}<Chat {lines} player={{ ...line, hands, onstop: () => {} }} alone={!party} you={{ name: morgan.name, art: morgan.face }} at="left" shown={where === 'page' || reading || controls} onsend={say} onreact={say} ongone={() => {}} />{/if}{/snippet}
