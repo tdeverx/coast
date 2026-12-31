@@ -49,6 +49,17 @@ test('a picture lost now and then is no slip, and keeps none from ending', () =>
   expect(one.told).toMatchObject([{ cause: 'unknown', lostMs: 500 }]);
 });
 
+test('a film that is a little too slow all the time is told once it adds up, and single small slips are not', () => {
+  const one = player();
+  one.run(3000); one.run(37_000, { plays: 0.95 });
+  expect(one.told.length).toBeGreaterThan(0);
+  const lost = one.told.reduce((sum, { lostMs }) => sum + lostMs, 0);
+  expect(lost).toBeWithin(1300, 1900);
+  const two = player();
+  for (let i = 0; i < 20; i += 1) { two.run(5000); two.run(250, { plays: 0.6 }); }
+  expect(two.told).toEqual([]);
+});
+
 test('what Coast does to stay together counts until the picture moves again', () => {
   const one = player();
   one.run(3000);

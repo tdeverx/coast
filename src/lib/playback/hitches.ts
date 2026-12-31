@@ -47,6 +47,8 @@ const noiseSeconds = 0.06;
 const lostSeconds = 0.25, frozenMs = 400, droppedAtOnce = 5, droppedShare = 0.2;
 /** It is over once nothing went wrong for this long, and one that doesn't end is told in pieces. */
 const calmMs = 1000, longestMs = 10_000;
+/** Small losses this close together are one. */
+const togetherMs = 3000;
 /** A change of speed this long ago can still be what it was. */
 const speedCountsMs = 1500;
 /** Further than this between two looks is a jump, not a slip. */
@@ -58,13 +60,16 @@ export function hitchWatch() {
   let last: Moment | undefined, open: Open | undefined, starting = true, waited = false, spedAt = -Infinity;
   /** Lost so far without it being enough to say so. A film that is a little too slow all the time is only found by adding it up. */
   let owed = 0;
+  /** What the last one lost that was too little to tell, and when it ended. */
+  let small = 0, smallAt = -Infinity;
   const begin = (at: number, correction?: Open['correction']): Open => ({ from: at, trouble: at, lost: 0, frozen: 0, dropped: 0, atOnce: 0, shown: 0, hidden: false, loading: false, correction, ...(at - spedAt <= speedCountsMs ? { sinceSpeedMs: Math.round(at - spedAt) } : {}) });
   function finish(at: number): Hitch | undefined {
     const one = open;
     open = undefined;
     if (!one) return;
     const lost = one.correction ? (at - one.from) / 1000 : one.lost, much = one.atOnce >= droppedAtOnce || one.dropped >= droppedAtOnce && one.dropped >= one.shown * droppedShare;
-    if (!one.correction && lost < lostSeconds && one.frozen < frozenMs && !much) return;
+    if (!one.correction && lost < lostSeconds && one.frozen < frozenMs && !much) { small = Math.max(0, lost); smallAt = at; owed = 0; return; }
+    small = owed = 0;
     const cause = one.correction ?? (one.frozen >= frozenMs ? 'frozen' : one.loading ? 'loading' : one.hidden ? 'hidden' : much ? 'dropped' : one.sinceSpeedMs !== undefined ? 'speed' : 'unknown');
     return { cause, lostMs: Math.max(0, Math.round(lost * 1000)), frozenMs: Math.round(one.frozen), dropped: one.dropped, shown: one.shown, hidden: one.hidden, loading: one.loading, ...(one.sinceSpeedMs === undefined ? {} : { sinceSpeedMs: one.sinceSpeedMs }) };
   }
@@ -84,7 +89,7 @@ export function hitchWatch() {
     /** Someone paused, or chose another place: what comes now isn't a slip. Returns one that was under way. */
     settle(at: number): Hitch | undefined {
       const before = open?.correction ? undefined : finish(at);
-      open = undefined; starting = true; waited = false;
+      open = undefined; starting = true; waited = false; small = 0;
       return before;
     },
     /** Look at the player. Returns a slip once it is over. */
@@ -101,7 +106,7 @@ export function hitchWatch() {
         one.hidden ||= now.hidden; one.loading ||= loading;
       };
       if (starting || !plays) {
-        owed = 0;
+        owed = small = 0;
         // It counts from the moment the picture moves. Until then it stands still because it was told to.
         starting = !(plays && moved > 0 && moved < took / 1000 * now.rate + jumpedSeconds);
         if (!open) return;
@@ -114,8 +119,9 @@ export function hitchWatch() {
       owed = Math.max(0, owed + lost);
       // One picture lost now and then is usual, and would keep a slip that is over from ending.
       const wrong = owed > noiseSeconds || late >= frozenMs || dropped > 1;
-      if (!open && wrong) { open = begin(before.at); open.lost = early; }
-      if (!open) return;
+      if (!open && wrong) { open = begin(before.at); open.lost = early + (now.at - smallAt <= togetherMs ? small : 0); small = 0; }
+      // What was caught up again isn't lost.
+      if (!open) { small = Math.max(0, small + Math.min(0, lost)); return; }
       add(open); open.lost += lost;
       if (wrong) { open.trouble = now.at; owed = 0; }
       if (now.at - open.trouble >= calmMs || now.at - open.from >= longestMs) return finish(now.at);
