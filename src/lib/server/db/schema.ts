@@ -2330,13 +2330,6 @@ export const userTasteMatchMembers=pgTable('user_taste_match_members',{
  userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),medium:text('medium').notNull(),
  root:uuid('root').notNull().references(()=>works.id,{onDelete:'cascade'}),fold:smallint('fold').notNull(),
 },t=>[primaryKey({columns:[t.userId,t.root]}),check('user_taste_match_members_fold',sql`${t.fold} between 0 and 4`)]);
-/** A new score beside the match people see, for titles rated after that match was made. Only filled while a trial is on, and shown nowhere.
- * A title that was rated before the trial has no scores. */
-export const tasteTrial=pgTable('taste_trial',{
- userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),
- medium:text('medium').notNull(),stars:real('stars'),today:real('today'),trial:real('trial'),growing:real('growing'),ratings:integer('ratings'),
- createdAt:createdAt(),
-},t=>[primaryKey({columns:[t.userId,t.workId]})]);
 export const workTasteSynopses=pgTable('work_taste_synopses',{
  workId:uuid('work_id').primaryKey().references(()=>works.id,{onDelete:'cascade'}),
  model:text('model').notNull(),synopsisSha256:text('synopsis_sha256').notNull(),embedding:real('embedding').array().notNull(),

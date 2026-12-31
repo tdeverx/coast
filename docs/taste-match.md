@@ -101,12 +101,6 @@ Cards that Coast picked for someone say one short reason once the match is 60% o
 The background job can spend time understanding the full history. Item scoring compares that saved personal profile with the item’s current features. Choosing when to run the comparison is an engineering decision. First establish that the comparison predicts personal enjoyment. The refresh job scores all eligible shortlist candidates in batches of 300, including older releases. It stores the match, confidence, return tie-break and whether the fit already includes statements. The card reads current metadata, so a metadata edit can change a card before the next refresh.
 
 
-## Trying a new score unseen
-
-With `COAST_TASTE_TRIAL=1`, Coast works out a second score for movies and shows next to today's match and shows it to nobody. A title someone rated after their last match was made gets both scores at the next refresh: today's from the match that is about to be replaced, the new one from the ratings that match was made from. So neither has seen the answer. The first refresh with the setting on only notes what was already rated. The scores are kept in `taste_trial`, once per title, until the rating or the account goes. Nothing is read, worked out or kept while the setting is off.
-
-`bun scripts/taste-trial.ts` prints, per person and kind, how often each score put the better liked of two titles first and how many liked titles it had under 50%. It never prints names or titles. The new score comes in two forms: `trial`, and `growing`, where today's match counts for less while someone has few ratings. The model is in `src/lib/social/taste-trial.ts`, when it is filled in `taste-trial.server.ts`.
-
 ## From a match to a recommendation
 
 Within a row, each medium ranks its positive, current matches against one another. A title earns the larger of its ordinary bonus and its percentile times 30 points, scaled by confidence in both cases. Ties share one percentile. A lone candidate keeps the ordinary bonus. Neutral, missing, stale and below-neutral scores get no percentile bonus. The number on the card stays the same. Provider positions, the subject of a row and what the viewer has asked to hide still matter.
