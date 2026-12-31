@@ -245,8 +245,9 @@ export type Here = boolean | number;
 function comeAndGo(link: Link, on: MotionName, write: Write, here: () => Here, { came, gone, rows }: Also = {}): Attachment<HTMLElement> {
   return (node) => {
     const clock = springClock(on, write === slide ? 'way' : 'look'), hand = handSpeed();
-    let away: unknown, fresh = true, halt = () => {};
+    let away: unknown, fresh = true, begun = false, halt = () => {};
     const rest = (there: boolean) => {
+      begun = there;
       // Away, its CSS has the say again, so a screen that changes size meanwhile changes nothing here.
       if (!there) for (const name of [write.property, 'opacity', 'visibility']) node.style.removeProperty(name);
       write.rest?.(away);
@@ -255,10 +256,16 @@ function comeAndGo(link: Link, on: MotionName, write: Write, here: () => Here, {
     };
     $effect(() => {
       const target = Number(here()), there = target > 0;
-      if (!there && clock.value === 0) return void (fresh = false);
+      if (!there && clock.value === 0) {
+        fresh = false;
+        // Sent away again before its first picture: nothing moves, so nothing else would say that it is gone, and all of it would stay on the page unseen.
+        if (begun) rest(false);
+        return;
+      }
       const anew = clock.value === 0;
       away = write.start(node, clock.value, away);
       node.style.visibility = 'visible';
+      begun = true;
       if (target > 0 && target < 1) {
         clock.set(target); hand.at(target);
         return link.run(() => { write.between(node, target, away); return false; });

@@ -6,7 +6,7 @@
   import Text from '../elements/Text.svelte';
   import { nearScreen } from '../materials/near';
   import { fit } from './fit';
-  let { mark, label, says, many, art, onend, children }: {
+  let { mark, label, says, many, coming, art, onend, children }: {
     /** A letter, a year or a number: at most five signs. Without it they begin the line themselves, like `Rank`s, which have a number each. */
     mark?: string;
     /** For a screen reader, where there is no mark. */
@@ -15,6 +15,8 @@
     says?: string;
     /** How many there are, which may be more than are here yet. */
     many: number;
+    /** Those that belong here now and are still on their way. Each has its room already, that of a `Card` of this shape with its name and a line under it, so nothing under the group moves when they come. */
+    coming?: { many: number; shape: 'poster' | 'wide' | 'square' | 'circle' };
     /** What shows through it. */
     art?: string;
     /** Its end comes near, so the next of them can be asked for. Without it while they are on their way, and it is asked again after. */
@@ -31,6 +33,7 @@
   <div class="cards" data-cards {@attach fit(mark !== undefined, '.mark')}>
     {#if mark !== undefined}<div class="mark">{#if says}<Text quiet>{says}</Text>{/if}<span class="cut" data-long={long}><Cutout as="number" text={mark} {art} /></span><Text role="small" quiet counts>{many}</Text></div>{/if}
     {@render children()}
+    {#if coming}{#each { length: coming.many }, i (i)}<span class="place" data-shape={coming.shape} aria-hidden="true"></span>{/each}{/if}
   </div>
   {#if onend}<i {@attach last(onend)}></i>{/if}
 </section>
@@ -40,6 +43,11 @@
   .cards { display: flex; flex-wrap: wrap; gap: var(--space-gap); }
   /* On the foot of the pictures beside it, whatever is said under those. by hand: as wide as a poster */
   .mark { --tall: var(--outer-card, var(--size-card)); display: grid; align-content: end; justify-items: start; gap: var(--space-nest); width: calc(var(--tall) * var(--shape-poster)); height: var(--tall); }
+  .place { --tall: var(--outer-card, var(--size-card)); --wide: var(--shape-poster); display: block; padding-block-end: 1lh; font: var(--text-small); }
+  .place::before { content: ''; display: block; width: calc(var(--tall) * var(--wide)); height: var(--tall); }
+  .place::after { content: ''; display: block; height: 1lh; margin-block-start: var(--space-nest); font: var(--text-body); }
+  .place[data-shape='wide'] { --wide: var(--shape-wide); }
+  .place:is([data-shape='square'], [data-shape='circle']) { --wide: var(--shape-square); }
   /* Over a card that is as wide as the screen it is only as high as it is. */
   .cards:global([data-over]) .mark { height: auto; }
   .cut { display: block; height: calc(var(--tall) * 0.5); } /* by hand: so that what is written is as wide as the card */

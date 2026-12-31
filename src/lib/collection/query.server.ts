@@ -107,7 +107,7 @@ export function collectionCTE(ownerId: string | SQL, viewerId: string | SQL, sou
       social_visible(${ownerId}::uuid,${viewerId}::uuid,'progress',category) as progress_visible,
       social_visible(${ownerId}::uuid,${viewerId}::uuid,'favourites',category) as favourites_visible,
       social_visible(${ownerId}::uuid,${viewerId}::uuid,'ratings',category) as ratings_visible
-    from (select distinct category from works) categories
+    from (values ('screen'),('music'),('game'),('book'),('comic')) categories(category)
   ), ${closure}, scoped_works as (select w.* from works w where exists(select 1 from descendants d where d.id=w.id)), observed_shows as materialized (
     select distinct e.show_id as id from show_episodes e join tracking_state t on t.media_id=e.media_id and t.user_id=${ownerId}
     where not e.is_special${scopedParent(sql`e.show_id`)} and (t.watched or t.position_seconds>0)

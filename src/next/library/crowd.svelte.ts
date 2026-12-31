@@ -33,6 +33,8 @@ export class Crowd {
     for (let i = group.from; i < end; i += 1) { const one = this.#people.get(i - i % CROWD)?.[i % CROWD]; if (!one) break; all.push(one); }
     return all;
   };
+  /** How many of what belongs there now are still on their way. */
+  coming = (group: Group) => this.#end(group) - group.from - this.near(group).length;
   /** It came near, so whoever is not there yet is asked for. */
   comes = (group: Group) => { for (let at = group.from - group.from % CROWD; at < this.#end(group); at += CROWD) if (!this.#people.has(at) && !this.#asked.has(at)) void this.#ask(at); };
   /** The next of a group, once those before are there. */
