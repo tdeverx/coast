@@ -19,7 +19,7 @@ import { interestWorks } from './interests.server';
 import { saidGenres } from './said-genres.server';
 import type { MakerKind } from '#lib/media/makers.js';
 import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowMedium, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
-import { followedAs } from '#lib/catalogue/show-links.server.js';
+import { followedFrom } from '#lib/catalogue/show-links.server.js';
 
 const DAY = 86400000, MONTH = 30 * DAY;
 /** By hand: for so many days it says all that is on. A longer time says no more than that. */
@@ -196,7 +196,7 @@ async function collectionCovers(userId: string, signal: AbortSignal): Promise<Co
 
 /** A show counts as followed once you kept, collected, started or saw any of it, until you drop it. `t` is what is known of the show itself. */
 const follows = (userId: string, show: Id) => sql`not coalesce(t.dropped,false) and (t.watchlist or t.collected or t.watched or t.position_seconds>0 or t.completed_episodes>0
-  or exists(select 1 from episodes other join tracking_state mine on mine.media_id=other.media_id and mine.user_id=${userId} where other.show_id in ${followedAs(show, userId)} and (mine.watched or mine.position_seconds>0)))`;
+  or ${show} in ${followedFrom(sql`select other.show_id from tracking_state mine join episodes other on other.media_id=mine.media_id where mine.user_id=${userId} and (mine.watched or mine.position_seconds>0)`, userId)})`;
 
 type Found = { id: string; on: string; minutes: number; all: { id: string; seen: boolean; watched: Date | string | null }[] };
 /** Movies you want that come out soon and belong to others, with those of them that you can play and that came before. */
@@ -336,8 +336,12 @@ async function coming(userId: string, from: string, to: string): Promise<ComingA
     with aired as materialized (
       select snapshot.media_id as id,min((snapshot.raw->>'firstAiredAt')::timestamptz) as at from metadata_snapshots snapshot
       where snapshot.provider='trakt' and snapshot.raw->>'firstAiredAt'>=${day(start - DAY)} group by snapshot.media_id
+    ), soon as materialized (
+      -- Whatever could still be out in time, so the rest of the catalogue is never opened.
+      select id from aired union select id from media where release_date>=${day(start - DAY)}::date union select id from games where release_date>=${day(start - DAY)}::date
+      union select id from music_works where release_date>=${day(start - DAY)}::date union select id from reading_works where release_date>=${day(start - DAY)}::date
     ), dated as (
-      select w.id,w.kind,aired.at,coalesce(m.release_date,g.release_date,a.release_date,b.release_date) as on from works w
+      select w.id,w.kind,aired.at,coalesce(m.release_date,g.release_date,a.release_date,b.release_date) as on from soon join works w on w.id=soon.id
       left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id left join aired on aired.id=w.id
       where w.kind in ('movie','show','episode','game','album','book','comic') and not coalesce(m.catalogue_excluded,false) and ${enabledCategories(sql`w.category`, config)}
         and (aired.at>=${from}::timestamptz or aired.at is null and coalesce(m.release_date,g.release_date,a.release_date,b.release_date)>=${day(start - DAY)}::date)
