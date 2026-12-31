@@ -6,7 +6,8 @@
     "Chapters is no longer a way to show a list: a list that used it shows as Ranked in the same order. What was saved stays in the database, only types and comments of the schema change. The automation canvas and the award studio share one frame.",
     "One new row of numbers on the pages of movies, shows, albums, books, comics and games, read through a new route that only names friends for what they share and stays closed for managed profiles. A collection across the page takes the picture of a title that is there. Who may see what stays as it was.",
     "The page before stays, at most 600 ms, while the next one has nothing to show.",
-    "Record what match explanations and About now say"
+    "Record what match explanations and About now say",
+    "Record the row titles with only their genre cut out"
   ],
   "files": {
     "docs/social.md": {
@@ -76,6 +77,10 @@
     "src/next/discover/sheet.svelte.ts": {
       "previous": "39b328b820bbf36b2243817f4109e79f4129afdb31998c6c19210dce5ee3bd9e",
       "current": "eeaf4c21a72c27a08ebb503208027ba1db4dc3793e195c56173709267ab5d39f"
+    },
+    "src/next/for-you/Own.svelte": {
+      "previous": "79eec0a01f0a297bd4547c841288128baecea96ee81d90b324eaf2a05fd5d492",
+      "current": "13ec0c681d5d1013e8fbe2f711488ee6a5eccf9c887bead1550d788400e570dd"
     },
     "src/next/for-you/asks.ts": {
       "previous": "87cf44bb258afc1bcf61b96a2da8e6b947ce474e2d16070b609496206bc6567b",
