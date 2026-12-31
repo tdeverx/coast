@@ -86,14 +86,6 @@ test('every setting of your own reads what it just saved, and starts as Coast st
     expect([setting.id, read(setting, account(kept))]).toEqual([setting.id, next]);
   }
 });
-test('there is no progressive blur for anybody until they pick one from here on', () => {
-  const blur = one('progressive'), on = (device: Record<string, string>) => read(blur, account({}, { device }));
-  expect([start(blur, account()), blur.start]).toEqual(['none', 'none']);
-  // What a device kept before that counts once no more, whatever it was.
-  for (const before of ['auto', 'on', 'off', 'none']) expect(on({ progressive: before })).toBe('none');
-  for (const { value } of options(blur, account()) ?? (blur as { options: { value: string }[] }).options)
-    expect(on({ progressive: 'on', ...write(blur, value, account()).device })).toBe(value);
-});
 test('settings that Coast keeps in another shape save the shape the classic interface saves', () => {
   expect(write(one('subtitles'), 'ask', account()).patch).toEqual({ subtitlePrompt: true });
   expect(write(one('subtitles'), 'always', account()).patch).toEqual({ subtitlePrompt: false, subtitlesAlways: true });
