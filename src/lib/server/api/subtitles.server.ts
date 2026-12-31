@@ -25,7 +25,7 @@ export async function handleSubtitles({ user, path, method, body, url, request }
         ? await withReadCancellation(request.signal, () => searchSubtitles(user, target, body, request.signal))
         : await downloadSubtitle(user, target, body);
     const durationMs = performance.now() - started;
-    void logDiagnostic(stage === 'subtitle-options' && durationMs < 1000 ? 'debug' : 'info', 'playback.operation', {
+    void logDiagnostic(stage === 'subtitle-options' && durationMs < 1000 || 'waiting' in result ? 'debug' : 'info', 'playback.operation', {
       ...fields, durationMs, count: Array.isArray(result) ? result.length : undefined,
     });
     return Response.json(result, { headers });

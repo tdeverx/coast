@@ -13,7 +13,7 @@ import { AppError } from '#lib/server/security/errors.js';
 import { notifyAdministrators } from '#lib/server/notifications/index.js';
 import type { SessionUser } from '#lib/server/auth/index.js';
 import { playbackResourceUrl } from './service.server';
-import { addedSubtitleTrack, subtitleLanguage, subtitlePath, subtitleTrack, textSubtitle, type AddedSubtitle, type SubtitleOptions, type SubtitleResult } from './subtitles';
+import { listedSubtitle, subtitleLanguage, subtitlePath, subtitleTrack, textSubtitle, type AddedSubtitle, type SubtitleOptions, type SubtitleResult, type SubtitleWaiting } from './subtitles';
 
 const id = v.pipe(v.string(), v.uuid());
 const short = v.pipe(v.string(), v.maxLength(500));
@@ -33,10 +33,16 @@ type Target = { id: string; session: boolean };
 type Source = v.InferOutput<typeof identity>;
 type Provider = Awaited<ReturnType<typeof getJellyfin>>;
 type Version = Awaited<ReturnType<Provider['adapter']['subtitleSources']>>[number];
-const downloads = new Map<string, { ticket: string; promise: Promise<AddedSubtitle> }>();
+/** What is being fetched for a video, one after the other. */
+const downloads = new Map<string, Promise<void>>();
+/** Who asked for which, for as long as they may still ask how it went. */
+const tickets = new Map<string, { viewer: string; target: string; promise: Promise<AddedSubtitle> }>();
+/** An answer comes within this, well before a proxy gives up on it. */
+const answerMs = 15_000, answerKeptMs = 120_000;
 const scopeLifetime = 15 * 60 * 1000;
 const limit = 80;
 
+function unconfirmed() { return new AppError(502,'Jellyfin could not make the subtitle available. Check the available tracks before downloading again.','subtitle_unconfirmed'); }
 function unavailable() { return new AppError(404, 'This Jellyfin video source is unavailable.'); }
 async function openToken<T extends typeof scopeSchema | typeof ticketSchema>(schema: T, value: unknown): Promise<v.InferOutput<T>> {
   try { return v.parse(schema, JSON.parse(await decryptCredential(v.parse(token, value)))); }
@@ -173,45 +179,62 @@ export async function searchSubtitles(user: SessionUser, target: Target, body: u
   })));
 }
 
-export async function downloadSubtitle(user: SessionUser, target: Target, body: unknown): Promise<AddedSubtitle> {
-  const input = v.parse(v.object({ ticket: token }), body);
+/** Takes one subtitle and answers once it is there. Jellyfin can list it much later than it has it, when it is busy with its
+ * library: then the answer is `waiting`, and whoever asks again with that hears how it goes on. */
+export async function downloadSubtitle(user: SessionUser, target: Target, body: unknown): Promise<AddedSubtitle | SubtitleWaiting> {
+  const input = v.parse(v.object({ ticket: token, waiting: v.optional(v.boolean(), false) }), body);
+  const known = tickets.get(input.ticket);
+  if (known) {
+    if (known.viewer !== user.id || known.target !== target.id) throw new AppError(409, 'The subtitle search has expired. Open it again.');
+    return answered(known.promise);
+  }
+  // Coast started anew meanwhile. Asking Jellyfin a second time would save the same file twice.
+  if (input.waiting) throw unconfirmed();
   const { target: expected, result, language, forced, sdh } = await openToken(ticketSchema, input.ticket);
   checkTarget(expected, user, target);
   const key = `${expected.instance}:${jellyfinItemKey(expected.item)}`;
-  const active = downloads.get(key);
-  if (active?.ticket === input.ticket) return active.promise;
-  if (active) throw new AppError(409, 'A subtitle for this video is already downloading.');
-  const promise = (async () => {
-    const source = await resolveSource(user, target, new URLSearchParams(), expected);
-    if (!exactVideo(source)) throw unavailable();
-    const authority=await searchAuthority(source,expected);
-    const before = await version(source);
-    await authority.downloadSubtitle(source.itemId, result);
-    // A 204 acknowledges the command. Jellyfin refreshes the streams asynchronously.
-    for (const wait of [0, 350, 700, 1400, 2200]) {
-      if (wait) await Bun.sleep(wait);
-      const after = await version(source);
-      const match = addedSubtitleTrack(before.tracks, after.tracks, { language, forced, sdh });
-      if (match) {
-        if(match.subtitleFingerprint)await getSql()`insert into subtitle_downloads (provider_item_id,source_id,fingerprint,label)
-          values (${source.providerItemId},${after.id},${match.subtitleFingerprint},${subtitleTrack(match).label.slice(0,200)})
-          on conflict do nothing`;
-        return {
-          tracks: await publicTracks(source, target, after), index: match.index,
-          source: source.availabilityId ? { availabilityId: source.availabilityId, sourceId: after.id } : undefined,
-        };
-      }
-    }
-    void notifyAdministrators({
-      kind:'external-action',title:`${source.instance.name} could not confirm a subtitle download`,
-      body:'Jellyfin accepted the download, but the new track did not appear. Check the Jellyfin subtitle and media-probe logs.',
-      sourceKey:`admin-attention:subtitle:${source.instance.id}`,
-      data:{actorId:user.id,subjectId:source.instance.id,destination:'/settings/integrations'},
-    }).catch(()=>{});
-    throw new AppError(502,'Jellyfin could not make the subtitle available. Check the available tracks before downloading again.','subtitle_unconfirmed');
-  })().finally(() => downloads.delete(key));
-  downloads.set(key, { ticket: input.ticket, promise });
-  return promise;
+  // One after the other for a video: of two that appear together nobody could say which is which.
+  const before = downloads.get(key) ?? Promise.resolve();
+  const promise = before.then(() => addSubtitle(user, target, expected, { result, language, forced, sdh }));
+  const settled: Promise<void> = promise.then(() => {}, () => {}).then(() => {
+    if (downloads.get(key) === settled) downloads.delete(key);
+    setTimeout(() => tickets.delete(input.ticket), answerKeptMs).unref();
+  });
+  downloads.set(key, settled);
+  tickets.set(input.ticket, { viewer: user.id, target: target.id, promise });
+  return answered(promise);
+}
+async function answered(promise: Promise<AddedSubtitle>): Promise<AddedSubtitle | SubtitleWaiting> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try { return await Promise.race([promise, new Promise<SubtitleWaiting>(resolve => { timer = setTimeout(() => resolve({ waiting: true }), answerMs); })]); }
+  finally { clearTimeout(timer); }
+}
+async function addSubtitle(user: SessionUser, target: Target, expected: Source, wanted: { result: string; language: string; forced?: boolean; sdh?: boolean }): Promise<AddedSubtitle> {
+  const { result, ...kind } = wanted;
+  const source = await resolveSource(user, target, new URLSearchParams(), expected);
+  if (!exactVideo(source)) throw unavailable();
+  const authority=await searchAuthority(source,expected);
+  const before = await version(source);
+  await authority.downloadSubtitle(source.itemId, result);
+  // A 204 acknowledges the command. Jellyfin refreshes the streams asynchronously, after whatever its library is doing.
+  const added = await listedSubtitle(before.tracks, async () => (await version(source)).tracks, kind);
+  if (added) {
+    const { match, tracks } = added;
+    if(match.subtitleFingerprint)await getSql()`insert into subtitle_downloads (provider_item_id,source_id,fingerprint,label)
+      values (${source.providerItemId},${before.id},${match.subtitleFingerprint},${subtitleTrack(match).label.slice(0,200)})
+      on conflict do nothing`;
+    return {
+      tracks: await publicTracks(source, target, { ...before, tracks }), index: match.index,
+      source: source.availabilityId ? { availabilityId: source.availabilityId, sourceId: before.id } : undefined,
+    };
+  }
+  void notifyAdministrators({
+    kind:'external-action',title:`${source.instance.name} could not confirm a subtitle download`,
+    body:'Jellyfin accepted the download, but the new track did not appear. Check the Jellyfin subtitle and media-probe logs.',
+    sourceKey:`admin-attention:subtitle:${source.instance.id}`,
+    data:{actorId:user.id,subjectId:source.instance.id,destination:'/settings/integrations'},
+  }).catch(()=>{});
+  throw unconfirmed();
 }
 
 export async function recordSubtitleOutcome(user:SessionUser,target:Target,body:unknown,signal:AbortSignal) {

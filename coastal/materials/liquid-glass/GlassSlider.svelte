@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements';
   import type { Lifted, Made } from '../materials';
-  import { liftedShapes, plainStyle } from './plain';
+  import { behind, liftedShapes, plainStyle } from './plain';
   import { createSliderMachine } from './vendor/motion/slider';
   import { snapValue, valueAt, valueFraction } from './vendor/motion/range';
   import { thumbShapes } from './vendor/motion/thumb';
@@ -238,7 +238,7 @@
       tabindex={disabled ? -1 : 0} aria-valuemin={min} aria-valuemax={range.max}
       aria-valuenow={shown} aria-valuetext={getValueText?.(shown)} aria-orientation="horizontal" aria-disabled={disabled || undefined}
       aria-label={label} aria-labelledby={labelledBy} aria-describedby={describedBy} data-lg-slider-thumb="" data-lg-lifts={plain ? '' : undefined} onkeydown={key}>
-      <span bind:this={face} data-lg-thumb-face="" data-lg-ignore=""></span>{#if plain}<span bind:this={body} data-plain={plain.blur ? 'blur' : 'opacity'} data-plain-lift></span>{/if}
+      <span bind:this={face} data-lg-thumb-face="" data-lg-ignore=""></span>{#if plain}<span bind:this={body} data-plain={behind(plain)} data-plain-lift></span>{/if}
     </div>
   </div>
   {#if name}<input type="hidden" {name} value={shown} {disabled} />{/if}

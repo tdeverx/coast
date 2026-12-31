@@ -1,4 +1,4 @@
-import { scheme, theme } from 'coastal';
+import { doing, scheme, theme, type Does, type Theme } from 'coastal';
 import { MediaQuery } from 'svelte/reactivity';
 import { keptIn, presets, type Kept, type Mode, type Named } from './themes';
 
@@ -11,8 +11,17 @@ export class Themes {
   #kept = $state.raw<Kept>(keptIn(null));
   constructor(kept?: Kept, private keep: (kept: Kept) => void = () => {}) { if (kept) this.#kept = kept; }
   readonly now: Named = $derived(this.all.find(({ id }) => id === this.#kept.id)!);
+  /** What a theme is made of on the page now, with what someone turned on or off in it. */
+  worn = (one: Named): Theme => ({ ...one[scheme.now], does: { ...one[scheme.now].does, ...this.#kept.does?.[one.id] } });
+  /** What the one in use does. */
+  readonly does: Required<Does> = $derived(doing(this.now.dark.primary, this.worn(this.now)));
+  /** Turns one of those on or off in the theme in use. Back to how the theme comes, nothing is kept. */
+  turn = (what: keyof Does, on: boolean) => {
+    const { id } = this.now, { [what]: _, ...rest } = this.#kept.does?.[id] ?? {}, own = doing(this.now.dark.primary, this.now.dark)[what] === on ? rest : { ...rest, [what]: on };
+    this.#set({ does: { ...this.#kept.does, [id]: own } });
+  };
   /** Each as it is on the page now, to pick from. */
-  readonly shown = $derived(this.all.map((one) => ({ id: one.id, name: one.name, theme: one[scheme.now] })));
+  readonly shown = $derived(this.all.map((one) => ({ id: one.id, name: one.name, theme: this.worn(one) })));
   pick = ({ id }: Pick<Named, 'id'>) => this.#set({ id });
   /** Light, dark, or as the device is. */
   get mode() { return this.#kept.mode; }
@@ -22,7 +31,7 @@ export class Themes {
 
 /** Makes the page what the themes say, now and with every change. While a component is put together, so no piece is glass or dark for a moment that someone made plain or light. */
 export function wearThemes(themes: Themes) {
-  const lit = () => { scheme.now = themes.mode === 'auto' ? (day.current ? 'light' : 'dark') : themes.mode; }, made = () => { Object.assign(theme, themes.now[scheme.now]); };
+  const lit = () => { scheme.now = themes.mode === 'auto' ? (day.current ? 'light' : 'dark') : themes.mode; }, made = () => { Object.assign(theme, themes.worn(themes.now)); };
   lit(); made();
   $effect(lit);
   // Also when a film makes the page dark for as long as it has the screen.

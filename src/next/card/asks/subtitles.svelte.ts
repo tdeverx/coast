@@ -1,7 +1,7 @@
 // The subtitles of what is about to play, or of what plays: which are there, which one is chosen, and what more can be found. The menu of a title or of the player and the dialog read the same one.
 import { page } from '$app/state';
 import { rememberSubtitle, pendingSubtitle } from '#lib/playback/subtitle-selection.svelte.js';
-import { subtitleLanguages, type AddedSubtitle, type SubtitleOptions, type SubtitleResult } from '#lib/playback/subtitles.js';
+import { subtitleLanguages, takeSubtitle, type AddedSubtitle, type SubtitleOptions, type SubtitleResult, type SubtitleWaiting } from '#lib/playback/subtitles.js';
 import { api, message } from '#lib/ui/client.js';
 import { retryMenuRead } from '#lib/ui/controls/menu-read-retry.js';
 import { ordered, subtitlesPath, type Edition } from './words';
@@ -16,8 +16,7 @@ export class Subtitles {
   #language = $state.raw<{ key: string; code: string }>();
   #chosen = $state.raw<Chosen & { key: string }>();
   #refused = $state.raw<{ key: string; text: string }>();
-  /** The one that is being fetched. */
-  downloading = $state<string>();
+  #getting = $state.raw<{ of?: string; id: string }>();
   #active = false;
   #held = false;
   #reading?: AbortController;
@@ -30,6 +29,8 @@ export class Subtitles {
     now?: { path: () => string | undefined; index: () => number; choose: (index: number) => void; added: (added: AddedSubtitle) => void | Promise<void> } }) {}
 
   readonly #path = $derived.by(() => { if (this.of.now) return this.of.now.path(); const id = this.of.id(); return id && subtitlesPath(id, this.of.edition()); });
+  /** Where the server keeps them. Another place is another film, another version or a new stream of the same one. */
+  readonly place = $derived(this.#path);
   readonly #key = $derived(`${page.data.user?.id ?? ''}:${this.#path ?? ''}`);
   readonly #has = $derived(this.#options?.key === this.#key ? this.#options : undefined);
   /** What the server said about them. */
@@ -56,6 +57,8 @@ export class Subtitles {
   /** -1 is off, and without a choice there is none. */
   readonly selected = $derived.by(() => { if (this.of.now) return this.of.now.index(); const id = this.of.id(); return id ? pendingSubtitle(id, this.of.edition())?.index : undefined; });
   readonly chosen = $derived(this.#chosen?.key === this.#key ? this.#chosen : undefined);
+  /** The one that is being fetched. */
+  readonly downloading = $derived.by(() => (this.#getting && this.#getting.of === this.of.id() ? this.#getting.id : undefined));
   /** Why the last one could not be fetched. */
   readonly refused = $derived(this.#refused?.key === this.#key ? this.#refused.text : undefined);
 
@@ -122,25 +125,36 @@ export class Subtitles {
   select = (index: number) => (this.of.now ? this.of.now.choose(index) : this.#remember(this.options?.source, index));
   /** Found, fetched and chosen. */
   has = ({ id }: SubtitleResult) => this.chosen?.id === id && this.chosen.index === this.selected;
-  /** Fetches one and chooses it. One that was fetched before and is still there is only chosen again. It goes on when the menu closes. */
+  /** Fetches one and chooses it. One that was fetched before and is still there is only chosen again. It goes on when the menu closes, and
+      for as long as the server needs to have it. Whoever chose another one meanwhile keeps that. */
   download = async (result: SubtitleResult) => {
-    const key = this.#key, path = this.#path, before = this.chosen;
+    const path = this.#path, before = this.chosen, of = this.of.id(), was = this.selected;
+    let key = this.#key;
     if (this.downloading || !path) return;
     this.#refused = undefined;
     if (before?.id === result.id && this.tracks.some(({ index }) => index === before.index)) return this.select(before.index);
-    this.downloading = result.id;
+    const getting = (this.#getting = { of, id: result.id });
     try {
-      const added = await api<AddedSubtitle>(path, { ticket: result.ticket });
-      if (this.#key !== key) return;
+      let added = await takeSubtitle((body) => api<AddedSubtitle | SubtitleWaiting>(path, body), result.ticket);
+      if (this.#key !== key) {
+        // The same film loaded anew, as with another sound track. What was fetched has another address there.
+        const mark = added.tracks.find(({ index }) => index === added.index)?.fingerprint, now = this.of.now && this.of.id() === of ? this.#path : undefined;
+        if (!mark || !now) return;
+        key = this.#key;
+        const { tracks } = await api<SubtitleOptions>(now, undefined, 'GET'), same = tracks.find(({ fingerprint }) => fingerprint === mark);
+        if (!same || this.#key !== key) return;
+        added = { tracks, index: same.index };
+      }
       if (this.options) this.#options = { key, data: { ...this.options, tracks: added.tracks }, busy: false, failed: '' };
-      if (this.of.now) await this.of.now.added(added); else this.#remember(added.source, added.index);
+      const chosen = this.selected === was;
+      if (this.of.now) await this.of.now.added(chosen ? added : { ...added, index: this.of.now.index() }); else if (chosen) this.#remember(added.source, added.index);
       this.#chosen = { key, id: result.id, index: added.index };
-      this.of.said?.('Subtitle added and selected.');
+      this.of.said?.(chosen ? 'Subtitle added and selected.' : 'Subtitle added.');
     } catch (cause) {
       if (this.#key !== key) return;
       this.#refused = { key, text: message(cause) };
       // The dialog shows it itself.
       if (!this.#held) this.of.said?.(message(cause), true);
-    } finally { this.downloading = undefined; }
+    } finally { if (this.#getting === getting) this.#getting = undefined; }
   };
 }

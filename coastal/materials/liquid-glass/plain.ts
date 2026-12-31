@@ -31,6 +31,8 @@ function lit({ shine, sheen, outline, shadow }: Light) {
   return all.length ? all.join(', ') : undefined;
 }
 
+/** Whether the browser does anything to what is behind it, or only lays a colour on it. */
+export const behind = ({ blur, rich }: Plain) => (blur || rich !== 1 ? 'blur' as const : 'opacity' as const);
 /** Its colour with what lies on it, as one, for the page and for the glass that sees it. */
 export const bodyOf = ({ colour, tint, opacity }: Plain) => layered(colour, tint, opacity / 100);
 /** Words and icons on a body with a colour of its own take the ink that can be read there, and so does what stands on it. */
@@ -52,17 +54,17 @@ export const sizedShadow = (node: HTMLElement) => resized(() => {
 }, node);
 
 /** What the page needs to draw a body that is no glass. The rules for it are in `Material.svelte`. */
-export function plainStyle(node: HTMLElement, plain: Plain | undefined) {
+export function plainStyle(node: HTMLElement, plain: Plain | undefined, least = plain?.least) {
   const put = (name: string, value: string | undefined) => {
     if (value === undefined) node.style.removeProperty(name);
     else if (node.style.getPropertyValue(name) !== value) node.style.setProperty(name, value);
   };
   // One colour: what comes up over a switch or a slider the glass still reads from here, and it can read no more than that.
   put('--plain-body', plain && bodyOf(plain));
-  put('--plain-blur', plain?.blur ? `${plain.blur.toFixed(2)}px` : undefined);
+  put('--plain-behind', plain && behind(plain) === 'blur' ? [plain.blur && `blur(${plain.blur.toFixed(2)}px)`, plain.rich !== 1 && `saturate(${plain.rich})`].filter(Boolean).join(' ') : undefined);
   put('--plain-here', plain && plain.here < 1 ? plain.here.toFixed(4) : undefined);
   put('--plain-light', plain && lit(plain.light));
-  put('--least', plain && `${plain.least}%`);
+  put('--least', least === undefined ? undefined : `${least}%`);
 }
 
 /** What a node is made of, for whoever has to let it through part by part: each body that blurs what is behind it, glass as a whole, and the rest. */
@@ -135,8 +137,8 @@ export function plainShapes(node: HTMLElement) {
   return {
     pane, whole: boxes.get('body')!,
     /** What the lens is made of, when that is no glass either. */
-    lens(plain: Plain | undefined) { const box = boxes.get('lens')!; if (plain) box.dataset.plain = plain.blur ? 'blur' : 'opacity'; else delete box.dataset.plain; plainStyle(box, plain); },
-    body(plain: Plain) { const box = boxes.get('body')!; box.dataset.plain = plain.blur ? 'blur' : 'opacity'; plainStyle(box, plain); },
+    lens(plain: Plain | undefined) { const box = boxes.get('lens')!; if (plain) box.dataset.plain = behind(plain); else delete box.dataset.plain; plainStyle(box, plain); },
+    body(plain: Plain) { const box = boxes.get('body')!; box.dataset.plain = behind(plain); plainStyle(box, plain); },
     draw(shapes: readonly { as: Drawn | undefined; shape: Shape }[]) {
       for (const [name, box] of boxes) {
         const shape = shapes.find(({ as }) => as === name)?.shape;

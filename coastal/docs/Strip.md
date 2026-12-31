@@ -31,4 +31,4 @@ Stands round a [Card](Card.md), in a row that shows all the parts of one thing a
 - Pointing at one that has been seen opens it too. One nobody has seen yet is `sealed`: only its colours show, also in the glass over it, and it opens by a press alone, never because it is pointed at.
 - Closed it is as wide as a button with the nested gap round it, and its ends are round. So a badge that is `large` fits in its end, and the card is `slim` until it is open.
 - It has room for one badge while it is closed.
-- Its card is made when it is half a screen away and stays from then on. So one row can hold a whole show, hundreds of episodes long, and each of them has its room from the start.
+- Its card is made when it is half a screen away and stays from then on. So one row can hold a whole show, thousands of episodes long, and each of them has its room from the start. Until then it is one empty element, unless it is `open`.

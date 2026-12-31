@@ -2,9 +2,9 @@ import { afterEach, expect, test } from 'bun:test';
 import { plain } from '../tokens/materials';
 import { drawn, lifted } from './materials';
 import { apart, inkFor, leastInk, over, READS, type Colour } from './readable';
-import { asAtNight, theme, untouched } from './theme';
+import { asAtNight, doing, theme, untouched } from './theme';
 
-afterEach(() => { theme.primary = untouched; theme.secondary = untouched; theme.controls = untouched; });
+afterEach(() => { theme.primary = untouched; theme.secondary = untouched; theme.controls = untouched; theme.does = undefined; });
 
 test('put back, both materials are the glass they were', () => {
   for (const name of ['glass', 'clear'] as const) {
@@ -69,4 +69,15 @@ test('words can be read on white through any body from 65% up, and get all of th
     expect(apart(over([ink[0], ink[1], ink[2], share / 100], ground), ground)).toBeGreaterThanOrEqual(READS);
   }
   expect(leastInk(ink, canvas, plain.opacity.least)).toBe(100);
+});
+
+const flat = { ...untouched, kind: 'plain' as const, blur: 10, opacity: 20 };
+test('what glass does is on for glass and off for what is plain, until someone says otherwise', () => {
+  const all = (on: boolean) => ({ cards: on, bends: on, flows: on, words: on, colours: on });
+  expect(doing(untouched, theme)).toEqual(all(true));
+  expect(doing(flat, theme)).toEqual(all(false));
+  theme.does = { flows: true, cards: false };
+  expect(doing(flat, theme)).toEqual({ ...all(false), flows: true });
+  expect(doing(untouched, theme)).toEqual({ ...all(true), cards: false });
+  expect(asAtNight({ ...theme }).does).toEqual({ flows: true, cards: false });
 });

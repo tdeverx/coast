@@ -251,12 +251,11 @@
   /* Inside, because the row is cut off at its ends. */
   :is(button, a):focus-visible { outline-offset: calc(-1 * var(--size-line)); }
   /* All of them step back. The glass, or the rule at the end without it, gives the chosen one its ink. */
-  button, a { color: color-mix(in srgb, currentColor var(--opacity-rest), transparent); }
+  button, a { color: color-mix(in srgb, currentColor max(var(--opacity-rest), var(--least)), transparent); }
   button:disabled, a[aria-disabled] { color: color-mix(in srgb, currentColor var(--opacity-off), transparent); opacity: 1; cursor: default; }
   /* The glass of a group knows of no words, so on the way they have their own ink. */
   .flowing [data-selected]:not(:disabled, [aria-disabled]) { color: var(--highlight); }
   /* A bar that is no glass draws its own boxes under the words. */
-  .track:has(> :global([data-plain-shape])) :is(button:not(:disabled), a:not([aria-disabled])) { color: color-mix(in srgb, currentColor max(var(--opacity-rest), var(--least)), transparent); }
   .track:has(> :global([data-plain-shape])) :is(button, a)[data-selected] { color: var(--highlight); }
   .track:has(> :global([data-plain-shape])) :is(button, a)[data-selected][data-tone] { color: var(--tone); }
   .track:global([data-lg-fallback]) { background: var(--fill-shade); }

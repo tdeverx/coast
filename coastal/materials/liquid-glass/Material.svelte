@@ -10,7 +10,7 @@
   import { useMaterialScene, useRunning } from './scene-context';
   import { provideMaterialGroup, provideSurface, useFallbackAppearance, useMaterialGroup } from './surface-context';
   import { sameSurfaceOptions } from './surface-options';
-  import { inkStyle, plainStyle, sizedShadow } from './plain';
+  import { behind, inkStyle, plainStyle, sizedShadow } from './plain';
   import { seenAs } from './seen';
   import { fitted } from '../fitted';
 
@@ -44,7 +44,7 @@
     element = $bindable(), render, ...attributes
   }: Props = $props();
   const effective: SurfaceOptions = $derived({
-    body: true, overhang: undefined, overhangY: undefined, lensHeight: undefined,
+    body: true, overhang: undefined, overhangY: undefined, lensHeight: undefined, keepsTone: undefined,
     appearance, material, tint, radius, smoothing, labelsInGlass, bleed, floating, adaptive, specular,
     ...options,
   });
@@ -73,7 +73,7 @@
     'data-lg-flex': interactive ? '' : undefined,
     'data-lg-moves': travels ? '' : undefined,
     'data-coast-liquid-material': '',
-    ...(plain && { 'data-plain': plain.blur ? 'blur' : 'opacity', ...(group && { 'data-lg-member': '' }) }),
+    ...(plain && { 'data-plain': behind(plain), ...(group && { 'data-lg-member': '' }) }),
     onpointerdown: interactive ? (event) => {
       attributes.onpointerdown?.(event);
       actionPress?.down(event);
@@ -136,8 +136,8 @@
   });
 
   $effect.pre(() => {
-    const node = element, now = plain, ink = options?.ink;
-    if (node) { plainStyle(node, now); inkStyle(node, ink); }
+    const node = element, now = plain, ink = options?.ink, least = (now ?? options?.plain ?? options)?.least;
+    if (node) { plainStyle(node, now, least); inkStyle(node, ink); }
   });
 
   $effect(() => {
@@ -198,7 +198,7 @@
     mask-composite: intersect;
     pointer-events: none;
   }
-  :global([data-plain='blur'])::before { -webkit-backdrop-filter: blur(var(--plain-blur)); backdrop-filter: blur(var(--plain-blur)); }
+  :global([data-plain='blur'])::before { -webkit-backdrop-filter: var(--plain-behind); backdrop-filter: var(--plain-behind); }
 
   /* A bar that is no glass and what travels in it, see `plainShapes`. */
   :global([data-plain-shape]) { position: absolute; z-index: -1; border-radius: var(--radius-round); pointer-events: none; }

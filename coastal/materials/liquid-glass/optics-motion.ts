@@ -24,6 +24,11 @@ export function mixOptics(before: OpticalTuning, after: OpticalTuning, t: number
     const previous: unknown = a[key as keyof OpticalTuning];
     mix[key] = typeof previous === 'number' && typeof value === 'number' ? lerp(previous, value, t) : value;
   }
+  // A colour laid on it that comes or goes only changes in strength.
+  if (a.cover || b.cover) {
+    const from = a.cover ?? [b.cover![0], b.cover![1], b.cover![2], 0], to = b.cover ?? [from[0], from[1], from[2], 0];
+    mix.cover = [lerp(from[0], to[0], t), lerp(from[1], to[1], t), lerp(from[2], to[2], t), lerp(from[3], to[3], t)];
+  }
   // The light takes the short way round.
   const angle = a.lightAngle ?? 0, turn = (((b.lightAngle ?? angle) - angle + 540) % 360) - 180;
   mix.lightAngle = (angle + turn * t + 360) % 360;

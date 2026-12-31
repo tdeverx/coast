@@ -135,7 +135,7 @@ export type { WeatherKind } from './effects/weather';
 export { default as Swap } from './materials/Swap.svelte';
 export type { MaterialName } from './materials/materials';
 export { blurs } from './materials/materials';
-export { swatchOf, theme, untouched, type Finish, type Slot, type Theme, type Tint } from './materials/theme';
+export { swatchOf, doing, theme, untouched, type Does, type Finish, type Slot, type Theme, type Tint } from './materials/theme';
 export { extras, plain as plainFinish, tinting } from './tokens/materials';
 export { lasts, waits } from './tokens/hands';
 export { useDialogs } from './layout/dialogs.svelte';

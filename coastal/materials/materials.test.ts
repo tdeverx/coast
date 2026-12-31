@@ -1,10 +1,12 @@
-import { expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 import { blur, curve } from '../tokens/materials';
 import { progressiveRamp } from './liquid-glass/vendor/render/progressive';
-import { blurs, drawn, fade, runsOutBlurred, seen } from './materials';
+import { blurs, drawn, fade, lifted, runsOutBlurred, seen } from './materials';
 import { theme, untouched } from './theme';
 import { adaptMaterial } from './liquid-glass/vendor/core/adapt';
 import { resolveMaterial, tuneMaterial } from './liquid-glass/vendor/core/material';
+
+afterEach(() => { theme.primary = theme.secondary = untouched; theme.does = undefined; });
 
 test('the darkening follows the curve of the blur', () => {
   expect(blur.progressiveCurve).toBe(curve);
@@ -55,4 +57,37 @@ test('the glass above a plain body is told all of what the page draws', () => {
   expect(whole).toMatchObject({ frost: 40, pull: 0, tint: [0, 0, 0, 0.5], tintFlat: true });
   for (const [there, here] of [[whole.shine, made!.light.shine], [whole.sheen, made!.light.sheen], [whole.hairline, made!.light.outline], [whole.shadow!.color[3], made!.light.shadow]]) expect(there).toBeCloseTo(here!, 5);
   theme.secondary = untouched;
+});
+
+const flat = { ...untouched, kind: 'plain' as const, blur: 10, opacity: 20 };
+test('a plain body is drawn by the glass only for what the page cannot do, and keeps its own blur', () => {
+  theme.primary = theme.secondary = flat;
+  const drawnBy = () => ({ card: !drawn('clear', undefined, undefined, undefined, 1, { lit: true }).plain, piece: !drawn('glass').plain, group: !drawn('glass', undefined, undefined, undefined, 1, { grouped: true }).plain });
+  expect(drawnBy()).toEqual({ card: false, piece: false, group: false });
+  theme.does = { cards: true };
+  expect(drawnBy()).toEqual({ card: true, piece: false, group: false });
+  expect(drawn('clear', undefined, undefined, undefined, 1, { lit: true, frosts: 1 }).optics).toMatchObject({ bend: 1, minimumFrost: 10 });
+  theme.does = { bends: true };
+  expect(drawnBy()).toEqual({ card: false, piece: true, group: true });
+  expect(drawn('glass')).toMatchObject({ adaptive: false, optics: { bend: 1, minimumFrost: 10, saturation: 1 } });
+  theme.does = { flows: true };
+  expect(drawnBy()).toEqual({ card: false, piece: false, group: true });
+  expect(drawn('glass', undefined, undefined, undefined, 1, { grouped: true }).optics).toMatchObject({ bend: 0 });
+  theme.does = { colours: true };
+  expect(drawnBy()).toEqual({ card: false, piece: false, group: false });
+  expect([drawn('glass').plain!.rich, drawn('clear').plain!.rich]).toEqual([1.3, 1]);
+});
+test('glass leaves out only what is turned off', () => {
+  const still = drawn('glass'), sheet = drawn('clear', undefined, undefined, undefined, 1, { lit: true });
+  theme.does = { bends: false };
+  expect(drawn('glass').optics).toEqual({ ...still.optics, bend: 0, dispersion: 0 });
+  expect(drawn('clear', undefined, undefined, undefined, 1, { lit: true })).toEqual(sheet);
+  theme.does = { cards: false };
+  expect(drawn('glass')).toEqual(still);
+  expect(drawn('clear', undefined, undefined, undefined, 1, { lit: true, gives: 1 }).optics).toMatchObject({ bend: 0, dispersion: 0 });
+  theme.does = { words: false };
+  expect(drawn('glass')).toEqual({ ...still, keepsTone: true });
+  theme.does = { colours: false };
+  expect(drawn('glass').optics).toEqual({ ...still.optics, saturation: 1 });
+  expect(lifted().optics).toMatchObject({ bend: 1 });
 });

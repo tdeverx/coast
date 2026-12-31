@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { doing } from 'coastal';
 import { keptIn, presets } from '../../src/next/settings/themes';
 
 test('there are two themes, and plain is the one Coast comes with', () => {
@@ -9,9 +10,21 @@ test('there are two themes, and plain is the one Coast comes with', () => {
   expect(keptIn(null)).toEqual({ id: 'plain', mode: 'dark' });
 });
 
+test('plain comes with cards that bend, and glass with all of it', () => {
+  const [plain, glass] = presets;
+  for (const theme of [plain.dark, plain.light]) expect(doing(theme.primary, theme)).toEqual({ cards: true, bends: false, flows: false, words: false, colours: false });
+  for (const theme of [glass.dark, glass.light]) expect(Object.values(doing(theme.primary, theme))).toEqual([true, true, true, true, true]);
+});
+
 test('what a device keeps comes back as it was, and anything else is Coast as it comes', () => {
   expect(keptIn('{"id":"glass","mode":"light"}')).toEqual({ id: 'glass', mode: 'light' });
   for (const words of ['', 'null', '[]', '{"id":"wood","mode":"sideways"}', '{"id":7}']) expect(keptIn(words)).toEqual({ id: 'plain', mode: 'dark' });
+});
+
+test('what someone turned on or off in a theme comes back, for that theme alone', () => {
+  const does = { plain: { cards: false, bends: true }, glass: { words: false, flows: false } };
+  expect(keptIn(JSON.stringify({ id: 'plain', mode: 'dark', does }))).toEqual({ id: 'plain', mode: 'dark', does });
+  expect(keptIn('{"id":"glass","mode":"dark","does":{"plain":{"cards":"yes","wood":true},"stone":{"cards":true},"glass":7}}')).toEqual({ id: 'glass', mode: 'dark' });
 });
 
 test('whoever had one of the earlier themes goes on with the closest of the two', () => {

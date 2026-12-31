@@ -10,7 +10,7 @@
   const asked = () => { const no = Number(words()[0]); return kindOf(no) ? no : 0; };
   let kind = $state((kindOf(asked()) ?? kinds[0]!).value), no = $state(asked()), glass = $state(words().includes('glass')), light = $state(words().includes('light')), room = $state(0);
   const at = $derived(kinds.findIndex(({ value }) => value === kind)), now = $derived(kinds[at]!);
-  $effect.pre(() => { const { dark, light: day } = presets[glass ? 1 : 0], look = light ? day : dark; scheme.now = light ? 'light' : 'dark'; Object.assign(theme, { primary: look.primary, secondary: look.secondary, controls: look.controls }); });
+  $effect.pre(() => { const { dark, light: day } = presets[glass ? 1 : 0], look = light ? day : dark; scheme.now = light ? 'light' : 'dark'; Object.assign(theme, { primary: look.primary, secondary: look.secondary, controls: look.controls, does: look.does }); });
   blurs.none = true;
   $effect(() => { history.replaceState(null, '', `#${[no || now.ideas[0]!.no, glass && 'glass', light && 'light'].filter(Boolean).join('-')}`); });
   const show = (to: number) => { no = to; document.getElementById(`idea-${to}`)?.scrollIntoView({ block: 'start', behavior: 'instant' }); };

@@ -210,14 +210,15 @@ async function readWorkSocial(userId:string,ids:string[],most=3) {
  const list=sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`);
  const rows=await getDb().execute<{workId:string;userId:string;username:string;avatar:string|null;rating:number|null;watched:boolean;progress:number;how:string[];total:number}>(sql`
  with recursive roots as (select id from works where id in (${list})),
- descendants(root,id) as (
-   select id,id from roots
-   union select d.root,child.id from descendants d cross join lateral (
-     select child_id as id from media_relationships where parent_id=d.id and kind='contains'
-     union all select media_id from show_episodes where show_id=d.id
-     union all select media_id from episodes where season_id=d.id
-     union all select media_id from show_seasons where show_id=d.id
-   ) child
+ -- An episode has nothing in it, so it is never opened: a show with thousands of them would ask as many times.
+ descendants(root,id,opens) as (
+   select id,id,true from roots
+   union select d.root,child.id,child.opens from descendants d cross join lateral (
+     select child_id as id,true as opens from media_relationships where parent_id=d.id and kind='contains'
+     union all select media_id,false from show_episodes where show_id=d.id
+     union all select media_id,false from episodes where season_id=d.id
+     union all select media_id,true from show_seasons where show_id=d.id
+   ) child where d.opens
  ), ancestors(root,id) as (
    select id,id from roots
    union select a.root,parent.id from ancestors a cross join lateral (
