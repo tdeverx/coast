@@ -1,4 +1,4 @@
-// Every approved row style, with its looks and where it can appear.
+// Every row design, with what it is used for and where.
 //   bun run --bun vite --config coast-next/row-styles/vite.config.mjs          (try it, port 4421)
 //   bun run --bun vite build --config coast-next/row-styles/vite.config.mjs    (static copy in coast-next/row-styles/.preview)
 // COAST_LIBRARY=/path/library.json draws it with a real library, which never goes in here. Without it the titles are made up.

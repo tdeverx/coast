@@ -13,8 +13,11 @@ type Kept = {
   set: { name: string; story: string; ids: string[] }; cast: Record<string, Named[]>; scenes: { name: string; art: string }[];
   /** By name, where a build was handed any. */
   logos?: Record<string, string>;
-  albums: { name: string; by: string; art: string }[]; show: { seasons: { art: string; episodes: Episode[] }[] }; going: { episodes: Episode[] };
+  books?: Work[]; comics?: Work[]; games?: Work[]; artists?: Named[];
+  albums: { name: string; by: string; art: string; year?: number }[]; show: { seasons: { art: string; episodes: Episode[] }[] }; going: { episodes: Episode[] };
 };
+/** What is read or played. `wide` is what a page of it stands on. */
+export type Work = { id: string; name: string; line: string; art: string; wide?: string };
 export type Episode = { name: string; art: string; out?: string };
 const kept = real?.pages?.rows as Kept | undefined;
 
@@ -52,7 +55,17 @@ export const castOf = (id: string): Named[] => kept?.cast[id] ?? faces.map(({ na
 export const scenes = kept?.scenes ?? wides(0, 6).map((title) => ({ name: title.name, art: wideOf(title) }));
 export const logoOf = (name: string) => kept?.logos?.[name];
 const covers = ['Slow Harbour', 'Glass Weather', 'Paper Lanterns', 'First Frost', 'Long Wave', 'Night Desk'];
-export const albums = kept?.albums ?? wides(0, 6).map((title, i) => ({ name: covers[i]!, by: 'June Alder', art: tallOf(title) }));
+export const albums: { name: string; by: string; art: string; year?: number }[] = kept?.albums ?? wides(0, 6).map((title, i) => ({ name: covers[i]!, by: 'June Alder', art: tallOf(title) }));
+const works = (names: string[], line: string, start: number): Work[] => wides(start, names.length).map((title, i) => ({ id: names[i]!, name: names[i]!, line, art: tallOf(title), wide: wideOf(title) }));
+export const books = kept?.books ?? works(['The Tide Tables', 'Lamplighters', 'A Winter Inland', 'Salt and Paper', 'The Ferryman’s Year', 'North of the Pier'], 'Ada Finch', 0);
+export const comics = kept?.comics ?? works(['Part 1', 'Part 2', 'Part 3', 'Part 4', 'Part 5'], 'Harbour Watch', 2);
+export const games = kept?.games ?? works(['Low Water', 'Lighthouse Keeper', 'Signal Lost', 'Paper Boats', 'Undertow'], '12 hr', 4);
+export const artists: Named[] = kept?.artists ?? faces;
+export const songs = ['Slow Harbour', 'Glass Weather', 'Paper Lanterns', 'First Frost', 'Long Wave', 'Night Desk', 'Ferry Lights', 'Low Sun'];
+/** What there is to get in a game, all made up. */
+export const prizes = ['Early riser', 'Every key', 'Rooftops', 'Lights out', 'Collector', 'The long way round', 'Bookworm', 'No one saw', 'Second try', 'Clean sweep', 'Night shift', 'Old friends', 'Off the map', 'Quick hands', 'Last one standing', 'Home again'].map((name, i) => ({ name, line: `${72 - i * 4}% of players have it`, done: i % 3 !== 1 }));
+/** What friends said, all made up. */
+export const said = ['Went in for the jokes, left thinking about it for a week. The last half hour is perfect.', 'That ending. I had to sit in the dark for a while.', 'Not for me, but the music is wonderful.', 'I would watch all of it again tomorrow just to see how they got there.', 'Slow at first, then you can’t look away.'];
 const drawn = (many: number, start: number): Episode[] => wides(start, many).map((title, i) => ({ name: ['The crossing', 'Low water', 'A light on', 'Second bell', 'Fog', 'The long way', 'Home', 'What was left'][i % 8]!, art: wideOf(title) }));
 /** The show whose episodes there are, and the one someone is in the middle of. */
 export const seasons = kept?.show.seasons ?? [{ art: wideOf(wides(0, 1)[0]!), episodes: drawn(6, 0) }, { art: wideOf(wides(3, 1)[0]!), episodes: drawn(6, 4) }];
