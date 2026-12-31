@@ -201,15 +201,17 @@ function storyCredit(ref:Reference,t:SelectedWork,start:number) {
   return estimate===undefined ? start : display(start+(estimate-start)*(first-Math.max(0,positive))/first);
 }
 
-/** Use the calibrated personal score unchanged unless independent comparisons justify a correction. */
+/** Use the calibrated personal score unchanged unless independent comparisons justify a correction.
+ * They can cool a match towards neutral. A dislike itself needs the person's own fit. */
 export function scoreSelected(ref:Reference,t:SelectedWork,native:number,lower:()=>number|null,residuals?:Residuals) {
   const unverified=ref.families.has(t.family) ? excludedResiduals : undefined;
-  let score=exactTeam(ref,t,native,residuals?.exact??unverified);
+  const floor=Math.min(50,native);
+  let score=Math.max(floor,exactTeam(ref,t,native,residuals?.exact??unverified));
   let rule:SelectedRule=score===native ? 'personal' : 'exact-team';
   if(score===native && native>=50 && t.audience && t.audience.score<6) {
     const ablated=lower();
     if(ablated!==null && ablated<50 && audienceConfirmsDislike(t.audience,publicPeers(ref,t,residuals?.public??unverified))) {
-      score=ablated;
+      score=floor;
       rule='personalised-tmdb';
     }
   }

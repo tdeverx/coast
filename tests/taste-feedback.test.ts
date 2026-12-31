@@ -1,6 +1,7 @@
 import { measuredReasons } from '../src/lib/social/taste-reasons';
 import { expect, test } from 'bun:test';
 import { scorePersonalTaste, trainPersonalTaste, type PersonalTasteFeatures, type PersonalTasteObservation } from '../src/lib/social/taste-personal';
+import { statementShare } from '../src/lib/social/taste-feedback';
 import type { Statement } from '../src/lib/social/taste-said';
 
 const named = (name: string) => [{id:'provider:' + name, name}];
@@ -165,4 +166,24 @@ test('a refusal is a weak training label, never another rating or an explanation
   expect(trainPersonalTaste('movie', [...history, refused, refused])).toEqual(weak);
   expect(trainPersonalTaste('movie', [...history, refused], {excludeRoot:'pass'})).toEqual(plain);
   expect(trainPersonalTaste('movie', history.map(row => ({...row, refused:true})))).toEqual(plain);
+});
+
+test('an answer fades with the ratings instead of losing its weight at the first fit', () => {
+  const shares = [12, 13, 20, 50, 500].map(statementShare);
+  expect(shares).toEqual([...shares].sort((a, b) => b - a));
+  expect(shares[0]).toBe(.5);
+  expect(shares.at(-1)!).toBeLessThan(.02);
+  // Ratings that agree with the scale say nothing against the answer, so only its own pull is left.
+  const strength = (how: Statement['how'], count: number) => {
+    const rows = Array.from({length:count}, (_, i) => movie('n' + i, [3,4,5][i % 3], i % 2 ? drama : anime('Studio ' + i)));
+    const model = trainPersonalTaste('movie', rows, {statements:[{...hate, how}]});
+    return model.statements!['tag:anime']!.coefficient * Math.sign(how);
+  };
+  for (const how of [-2, -1, 1, 2] as const) {
+    expect(strength(how, 12)).toBeGreaterThan(strength(how, 60));
+    expect(strength(how, 60)).toBeGreaterThan(0);
+    expect(strength(how, 12)).toBeLessThan(1);
+  }
+  expect(strength(2, 12)).toBeGreaterThan(strength(1, 12));
+  expect(strength(-2, 12)).toBeGreaterThan(strength(-1, 12));
 });
