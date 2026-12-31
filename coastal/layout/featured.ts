@@ -19,6 +19,8 @@ export type Featured = {
   wall?: string[];
   /** What has only a cover, like an album or a book: that stands there whole, on the side away from the words, with its own colours behind it. */
   cover?: { art: string; as?: 'book' | 'comic' | 'record'; thick?: number };
+  /** Which one it is in a ranking: a large number on the side away from the words, with `art` showing through it. */
+  number?: { place: number | string; art?: string };
   /** A wide picture, or several to try in turn: the next is only asked for when the one before did not load. Without one there is a glow in its `tint`. */
   art?: string | string[];
   /** A `Sky` in place of a picture, for a page that has something to say about itself: that it is empty, or did not load. Its story is there on a phone too. */

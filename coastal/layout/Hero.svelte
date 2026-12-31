@@ -11,6 +11,7 @@
   import Avatar from '../elements/Avatar.svelte';
   import Button from '../elements/Button.svelte';
   import Cover from '../elements/Cover.svelte';
+  import Cutout from '../elements/Cutout.svelte';
   import { firstOf, missed } from '../elements/missing';
   import Link from '../elements/Link.svelte';
   import Options from '../elements/Options.svelte';
@@ -232,6 +233,7 @@
   {@render scene()}
   <Plane>
   {#if titles.some((one) => one.cover)}<div class="stands"><Swap id={title.id} what={title.cover}>{#snippet children(one)}<div class="cover" class:disc={one.as === 'record'}><Cover {...one} /></div>{/snippet}</Swap></div>{/if}
+  {#if !narrow && titles.some((one) => one.number)}<div class="stands ranks"><Swap id={title.id} what={title.number}>{#snippet children(one)}<div class="number"><Cutout as="number" text={String(one.place)} art={one.art} /></div>{/snippet}</Swap></div>{/if}
   {#if pressed}<button class="open" data-hit type="button" data-lg-whole data-answer={Math.max(answer.steps, Number(over))} {@attach answer.watch} aria-label={title!.name} tabindex={actions ? -1 : undefined} onclick={() => onopen!(title!)}></button>{/if}
   <div class="on">
     <div class="says"><Swap id={title.id} what={title}>{#snippet children(one)}
@@ -291,6 +293,9 @@
   [data-place='across'] .cover { --tall: calc(var(--width-name) - 2 * var(--space-section)); }
   .narrow .stands { inset: calc(var(--outer-head, 0px) + 2 * var(--space-edge) + var(--size-control)) 0 auto; }
   .narrow .cover { --tall: calc(var(--size-hero) * 0.42); } /* by hand: as said above */
+  /* A number is only to look at, and keeps to the foot the words stand on. */
+  .ranks { pointer-events: none; }
+  .number { display: flex; justify-content: end; align-items: end; height: calc(var(--width-name) - 2 * var(--space-section)); padding-inline-end: var(--space-section); }
   .face { width: var(--size-dial); height: var(--size-dial); }
   .narrow .words { gap: var(--space-nest); }
   .path { margin: 0; font: var(--text-body); }

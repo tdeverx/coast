@@ -76,3 +76,4 @@ While there is a [Rail](Rail.md), its words and buttons keep clear of it, and it
 - **`face`** in a title stands over its name as a circle, `--size-dial` high, with how they are as a dot. For a person and for a profile.
 - **`cover`** in a title is for what has only a cover: a [Cover](Cover.md) stands on the side away from the words, over its own colours. For an album or a book.
 - **`wall`** in a title are posters in place of a picture, as a leaning [Wall](Wall.md). For a network or a studio.
+- **`number`** in a title is its place in a ranking, as large as the hero is high, on the side away from the words. A concept: it is for a top list `across` the page, with the rest of the list in its `row`. Not there on a narrow screen, where its place is the first of its facts.
