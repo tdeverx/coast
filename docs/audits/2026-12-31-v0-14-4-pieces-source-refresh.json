@@ -1,0 +1,94 @@
+{
+  "epoch": "v0-14-4-pieces-2026-12-31",
+  "baseline": "0a602ce87c2f1c09d594c590fff5e8f3597ea673",
+  "blanketAcceptance": false,
+  "review": [
+    "With flow together on, glass draws a group in Plain only while its pieces touch. Checked in Chromium without a graphics card, not on a Mac.",
+    "A control that joins its glass group is counted without its own effect hearing of the count, which looped before.",
+    "Settings opened from the hub slide over the hub's own rows: a page under something deeper is made once what was there is out of sight.",
+    "Cards that lie down show thumb art; TMDB's titled backdrop is kept as the thumbnail.",
+    "What comes out of what someone follows and what they kept for later are one row on For You, Still to come.",
+    "The glass on one card is never stacked on the glass of the next, so moving across cards costs less.",
+    "Coming up on Discover has everything Coast knows a day for, within what a home allows, whoever follows it.",
+    "Facts of a game that became a list are whole again and can't become one (migration 0178).",
+    "Two parts of a show TMDB splits up stand in Coming up as the one show they are shown as."
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "76f2e3bffc001dc19ae13a19a16e086c6efeb9cb2979a10760455e6f8023d617",
+      "current": "3330b4ec0646a84f772605930b38c355f77949e7c5d2ce5b1a66e6ac7421f858"
+    },
+    "docs/games.md": {
+      "previous": "389efd830a6d37186169831bbf17acd340e54efcc3af963d29d3fa0da931bda8",
+      "current": "33a4ff386b3d92dc5d0a74a27f64f8ef3d694e79182ecc33a6a9f5ce19db632e"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "5056a6c213e6086bcc59de7512e0754307289aeb9a292fe5cc4298ba1cf24745",
+      "current": "36e26cf2025a53baf169a713ec3751427268651cdf4a4774e549dd4fd2370126"
+    },
+    "package.json": {
+      "previous": "ae53d6c35c0ee5ed8d401aca1d4a0ccc717843e3d4516988834810269e5cd84f",
+      "current": "0a18fd54120ed1aaa50a9624ea5cb684057730820215563ee815a623a3094d3d"
+    },
+    "src/lib/providers/tmdb/adapter.server.ts": {
+      "previous": "c6d9f94dbf61da60615e43d9dd3bbb2585264586bb30b4595f33e9383dae2640",
+      "current": "1aacef859c6c0c479e8317487bae9a4b72c8daacb0cf8f0cc7af5c7100d1e38e"
+    },
+    "src/lib/recommendations/your-rows.server.ts": {
+      "previous": "1d1845c1302ac638b7500fd0382ab17185c00d47e4d3e4dcd272c20daec1fccc",
+      "current": "89a7a717ea53e66ee37dec6359737da8c6e4016ffd23333fe172b683a233986b"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "62bea1aa798e04421164f0c722324a613ebbd630fb5d2d288ecc9fb6d6555c32",
+      "current": "c2906ff22cc10b12e1d2e16639602de36f10d41cfe27b6d696fc0b3560f6d951"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "2f368560071f20955f17c7e9f112ec01aaf4ac8fa8dab7e0d82839b35b12b8ae",
+      "current": "893197a32889ae42df1988dbcf7d523ff78027ccffa610e8113a6ad0483d8de5"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "cb1627aab7b125028c2763753a8897a9b2c55f3b6bfbada9d4f836d6f769dec1",
+      "current": "35d542d91353b0ea5ea5da121aeaee49434b2ede193beb073540cd88f1db434f"
+    },
+    "src/next/card/Title.svelte": {
+      "previous": "2b3a75e3597d5fd8b25ea80b56a2dbe3071417214c81c285e69ffbc531beea79",
+      "current": "1efe2d163d452f513394141d34f4b71a5d7855ac237700c4e6228ae97708a9cf"
+    },
+    "src/next/for-you/Own.svelte": {
+      "previous": "13ec0c681d5d1013e8fbe2f711488ee6a5eccf9c887bead1550d788400e570dd",
+      "current": "ae59691aed589770a634e7463e3db4c7aff82d5361019f82742556216fe358fd"
+    },
+    "src/next/for-you/asks.ts": {
+      "previous": "2dfa918b474b737737ac65f320e791fcca757c48acfb55cfa9893251b33516c9",
+      "current": "cdf6e61ce649038a062dff2b48f5cdb79c9740982d05a3e323e1395a3333ab83"
+    },
+    "src/next/for-you/cards.ts": {
+      "previous": "677c8fe4f1f21bfed169d72c39372f455f0427ba64ab8810549a78887fff4727",
+      "current": "497d931d1a5b18a7d2981cf7f203a22b4f3b18e2e4d9eb3eb3db1cef61c9df33"
+    },
+    "src/next/for-you/visit.svelte.ts": {
+      "previous": "c13dcae30a9267adbf4933dfc0a0d9b44c889eff4cebf2e719932ff2cb2a57fa",
+      "current": "f3cc27ab7d02c061035e23398ac0d89c209c1c9c786b419319549575a91e23dc"
+    },
+    "src/next/titles.ts": {
+      "previous": "ca2fdb2cc2e18147fa58516498d16c1d885b0d434d5414d1717b603173c6fd8a",
+      "current": "c4fbe87ad18d9c478a19c1ff2a68c6871e4894fefad1eb4a149e23d813c1193b"
+    },
+    "tests/home-new-coast-db.test.ts": {
+      "previous": "4d76e080fd52bba9942f107f4e128341f687b814d85be3f1b422f97ea1e9bf21",
+      "current": "0d1892cfafed145a75fc1737c75b9c920e239921a4654f17dd482a899c10613d"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "4e24a2ac8ec91611b8791682a160a1aeab50e68a62c63e99b284c99aba6674b5",
+      "current": "5fe7dd7bae50adb5de70fe03b24d92514f9a1dd31acf3d5e48f7cdbfef583b91"
+    },
+    "tests/provider-contracts.test.ts": {
+      "previous": "7f58dd9a0bb8dd55796f55ee148d784b9dc0b875009e873ebd8a6c5b75b5c83e",
+      "current": "420d7b0787ba93f2acc1715656c60af1cb0b9fd77edf7bf1bc6b194571825735"
+    },
+    "tests/your-rows-db.test.ts": {
+      "previous": "19baeb65b18683d44b86e58dbcae7c68c757d40fd2f000381207bfc57b0c7bce",
+      "current": "5b39e3330fc43bb8a18560e577386b6b1d9bedabda4781838e6ad928a8e6ea5f"
+    }
+  }
+}

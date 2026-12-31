@@ -61,3 +61,16 @@ test('in a party the top pill brings that beside the strip, and without a strip 
   film.party('one');
   expect(film).toMatchObject({ open: true, place: 'party', at: ['one'] });
 });
+
+test('a page of the settings that leads straight back to the rows of the hub slides over those, and not over the settings', async () => {
+  const source = await Bun.file(new URL('../src/next/hub/hub.svelte.ts', import.meta.url)).text();
+  const under = (it: object) => new Function(`return ${source.match(/readonly under = \$derived\((.*)\);$/m)![1]!.replaceAll('this.#', 'this.')};`).call({ at: [], near: false, least: 0, served: false, ...it });
+  expect(under({ place: 'settings', at: ['appearance'], near: true })).toBeUndefined();
+  expect(under({ place: 'settings', at: ['appearance', 'theme'], near: true })).toBeUndefined();
+  expect(under({ place: 'settings', at: ['library', 'taste'], least: 2 })).toBeUndefined();
+  // Back leads to the settings themselves, so those wait under it.
+  expect(under({ place: 'settings', at: ['appearance'] })).toBe('settings');
+  expect(under({ place: 'settings' })).toBe('settings');
+  expect(under({ place: 'backstage', at: ['activity'], near: true })).toBe('backstage');
+  expect(under({ place: 'requests', at: ['people'], served: true })).toBe('backstage');
+});

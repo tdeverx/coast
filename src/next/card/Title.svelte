@@ -3,7 +3,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Button, Card, factSays, type CardBadge } from 'coastal';
-  import { iconOf, isWide, picturesOf } from '../pictures';
+  import { iconOf, isWide, picturesOf, showPictures } from '../pictures';
   import TasteButton from '../taste/TasteButton.svelte';
   import { plays } from '../plays.svelte';
   import type { Shown } from '../titles';
@@ -23,12 +23,14 @@
   import TitleMenu from './menu/TitleMenu.svelte';
   import { picks, targetOf } from './picks.svelte';
   import { places } from './places.svelte';
-  let { title, wide: lies = false, large = false, small = false, aside = false, caption, guide = false, known, here = false, still = false, why = false, slim, shows, place, picture, more, onopen, onpoint }: {
+  let { title, wide: lies = false, whole = false, large = false, small = false, aside = false, caption, guide = false, known, here = false, still = false, why = false, slim, shows, place, picture, more, onopen, onpoint }: {
     title: Shown;
     /** A card about someone: their face, their words and the one thing to do with them. */
     more?: Pick<ComponentProps<typeof Card>, 'badges' | 'corners' | 'nest' | 'action' | 'by'>;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
+    /** An episode stands as its show does: in the shape you picked for shows, with the show's own poster. */
+    whole?: boolean;
     /** One of a few worth stopping at: a large card, with its logo and what is always true of it. */
     large?: boolean;
     /** Where very many stand together: only its picture and its menu. */
@@ -64,7 +66,7 @@
   /** The kind whose look and badges it has. */
   const as = $derived<Kind | undefined>(kind === 'film' || kind === 'series' || kind === 'episode' || kind === 'album' || kind === 'book' || kind === 'game' ? kind : kind === 'comic' || kind === 'volume' ? 'book' : kind === 'season' ? 'series' : kind === 'collection' ? 'film' : kind === 'track' || kind === 'artist' ? 'album' : undefined);
   // A row of wide pictures stays one, whatever shape you picked for the rest.
-  const shape = $derived(lies || large ? 'wide' : as ? places.shape(as) : 'poster'), wide = $derived(shape !== 'poster');
+  const shape = $derived(lies || large ? 'wide' : as ? places.shape(whole && as === 'episode' ? 'series' : as) : 'poster'), wide = $derived(shape !== 'poster');
   const under = $derived(caption ?? !(lies || large || small || place)), can = $derived(canOf(page.data));
   // What only some badges need is looked up while one of them has a place on this kind of card.
   const work = $derived(title.thing?.workId ?? title.id), mine = $derived(can.use && !more?.badges ? new Set(Object.values(places.now[as ?? 'film']).flatMap((ids) => (ids ?? []) as BadgeId[])) : new Set<BadgeId>());
@@ -126,7 +128,7 @@
       {#if title.item && menu && can.suggest}<TasteButton what={title} />{/if}
     {/snippet}
     {#snippet aloud()}<Button bare material="none" icon="muted" label="Sound" pressed={growing.sound} whenOn={{ icon: 'volume', label: 'Mute' }} onclick={() => (growing.wants = !growing.sound)} />{/snippet}
-    <Card name={title.name} size={large ? 'large' : small ? 'small' : 'card'} {aside} logo={hero?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} {picture} {slim} caption={as && !lies ? places.caption(as, !!under) : under} {line} {leads}
+    <Card name={title.name} size={large ? 'large' : small ? 'small' : 'card'} {aside} logo={hero?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.thumbs : whole && title.item ? showPictures(title.item) : title.talls} icon={iconOf(title.kind)} {shape} {picture} {slim} caption={as && !lies ? places.caption(as, !!under) : under} {line} {leads}
       badges={small && !picking ? [] : [...badgesOf(now, mine.has('ends') ? minute() : undefined, places.coloured).filter(({ id }) => id !== 'watched' || !ticks || !it).map((badge) => ({ ...badge, large: badge.id === 'watched', menu: picking ? undefined : behind[badge.id], onclick: badge.id === 'join' && party && !picking ? () => void intoParty(party.id) : undefined })), ...(ticks && it ? [tick(it)] : []), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
       corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} {place} onclick={go}
       out={growing.is(me)} onrest={grows ? rest : undefined} onpoint={point} does={plain && !picking ? does : undefined} aloud={plain && showing?.film ? aloud : undefined} hushed={shows ? !shows.there || !!showing?.clear : own ? own.clear : undefined}
