@@ -8,7 +8,7 @@ import { factsOf } from '../titles';
 import { placeOf, seasonName, type Detail } from './pages';
 import { day } from '../when';
 
-export type Before = { place: number | string; label?: string; art?: string };
+export type Before = { place: number | string; label?: string; /** The page of the show its words name. */ href?: string; art?: string };
 export type One = {
   item: MediaView;
   /** Its number, for under a slice, and what it says once it is open. */
@@ -22,8 +22,8 @@ export type One = {
 /** The number under it already says which season it is. */
 const overNumber = (title: string | undefined, number: number) => { const says = `, season ${number}`; return title?.endsWith(says) ? title.slice(0, -says.length) : title; };
 const special = ({ seasonNumber }: MediaView) => (seasonNumber ?? 0) <= 0;
-/** `since`: what was changed about one after the server gave it. */
-export function allOf(episodes: MediaView[], seasons: Detail['seasons'], since: (id: string) => Facts | undefined = () => undefined, now = new Date()): One[] {
+/** `since`: what was changed about one after the server gave it. `leads`: whether whoever looks can go to another page from here. */
+export function allOf(episodes: MediaView[], seasons: Detail['seasons'], since: (id: string) => Facts | undefined = () => undefined, now = new Date(), leads = true): One[] {
   let of: number | undefined, told = false;
   return episodes.map((item) => {
     const facts = { ...factsOf(item, now), ...since(item.id) }, number = item.seasonNumber ?? 0, begins = number !== of, date = facts.comes && dateOf(item.releaseDate ?? item.firstAiredAt), first = !!date && !told && !special(item);
@@ -34,7 +34,7 @@ export function allOf(episodes: MediaView[], seasons: Detail['seasons'], since: 
       item, short: item.episodeNumber === undefined ? undefined : String(item.episodeNumber),
       line: [item.episodeNumber === undefined ? '' : `Episode ${item.episodeNumber}`, date ? day(date, now) : ''].filter(Boolean).join(', ') || undefined,
       sealed: !facts.watched && !facts.left, seen: !!facts.watched,
-      season: numbered ? (special(item) ? { place: '+', label: 'Specials', art } : { place: number, label: comes ? overDay(comes, now, true) : overNumber(item.seasonTitle, number), art }) : undefined,
+      season: numbered ? (special(item) ? { place: '+', label: 'Specials', art } : { place: number, label: comes ? overDay(comes, now, true) : overNumber(item.seasonTitle, number), href: leads && !comes && item.seasonShowId ? `/media/${item.seasonShowId}` : undefined, art }) : undefined,
       day: comes && !numbered ? { place: comes.getDate(), label: overDay(comes, now), art: picturesOf(item, true)[0] } : undefined,
     };
   });

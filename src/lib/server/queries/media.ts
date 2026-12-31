@@ -227,7 +227,7 @@ export async function asPartOf(showId: string, showTitle: string | undefined, vi
     const link = links.find(one => one.partId === view.showId && one.partSeason === view.seasonNumber);
     if (!link) return view;
     const name = partName(view.showTitle ?? view.title, link.partSeason);
-    return { ...view, seasonNumber: link.seasonNumber, seasonTitle: name, showId, showTitle, ...(view.kind === 'season' ? { title: name } : {}) };
+    return { ...view, seasonNumber: link.seasonNumber, seasonTitle: name, seasonShowId: view.showId, showId, showTitle, ...(view.kind === 'season' ? { title: name } : {}) };
   });
 }
 
@@ -249,7 +249,7 @@ async function asWhole(page: Named, root: Named, views: MediaView[]): Promise<Me
   return (await asPartOf(root.id, root.title, views)).map(view => {
     if (view.kind !== 'season' && view.kind !== 'episode' || (view.seasonNumber ?? 0) <= 0) return view;
     const seasonTitle = own.has(view.id) ? undefined : view.seasonTitle ?? partName(root.title, view.seasonNumber!);
-    return { ...view, seasonTitle, showId: page.id, showTitle: page.title, ...(view.kind === 'season' ? { title: seasonTitle ?? `Season ${view.seasonNumber}` } : {}) };
+    return { ...view, seasonTitle, seasonShowId: own.has(view.id) ? undefined : view.seasonShowId ?? root.id, showId: page.id, showTitle: page.title, ...(view.kind === 'season' ? { title: seasonTitle ?? `Season ${view.seasonNumber}` } : {}) };
   });
 }
 

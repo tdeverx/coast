@@ -149,7 +149,7 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
   const item = $derived(detail?.item), known = $derived(item && (item.kind === 'movie' || item.kind === 'show' || item.kind === 'episode' || visits) ? item.id : undefined), playable = $derived(!!item?.available && (hands.can.play || visits));
   /** The show, on its own page and on that of an episode. */
   const series = $derived(item?.kind === 'episode' ? home : item?.kind === 'show' ? detail : undefined), seasons = $derived(series?.seasons ?? []);
-  const list = $derived(Array.isArray(episodes) ? allOf(episodes, seasons, (one) => changed.of(one)) : []), line = $derived(counted(list)), at = $derived(reached(line, series?.next));
+  const list = $derived(Array.isArray(episodes) ? allOf(episodes, seasons, (one) => changed.of(one), undefined, wide) : []), line = $derived(counted(list)), at = $derived(reached(line, series?.next));
   const episode = $derived(item?.kind === 'episode' ? item : undefined);
   const clip = $derived(clips.find((one) => one.id === chosen));
   /** Which part of each trailer is film, once that is known. */

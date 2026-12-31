@@ -30,3 +30,10 @@ test('the words over a season’s large number don’t say that number again', (
   const one = (seasonNumber: number, seasonTitle?: string) => ({ id: `${seasonNumber}`, kind: 'episode', title: 'One', seasonNumber, seasonTitle, episodeNumber: 1, progress: 0, duration: 0 }) as unknown as MediaView;
   expect(allOf([one(1, 'Night Court'), one(2, 'Night Court, season 2'), one(3), one(4, 'The Late Prince, season 2')], []).map(({ season }) => season?.label)).toEqual(['Night Court', 'Night Court', undefined, 'The Late Prince, season 2']);
 });
+test('the words over a season of another show lead to that show, and to nothing for whoever can’t go there', () => {
+  const one = (seasonNumber: number, more: Partial<MediaView> = {}) => ({ id: `${seasonNumber}`, kind: 'episode', title: 'One', seasonNumber, episodeNumber: 1, progress: 0, duration: 0, ...more }) as unknown as MediaView;
+  // The last one is only shown as a season, so it has a title and no page.
+  const all = [one(1), one(2, { seasonTitle: 'The Late Prince', seasonShowId: 'p' }), one(3, { seasonTitle: 'The Return' })], hrefs = (leads?: boolean) => allOf(all, [], undefined, undefined, leads).map(({ season }) => season?.href);
+  expect(hrefs()).toEqual([undefined, '/media/p', undefined]);
+  expect(hrefs(false)).toEqual([undefined, undefined, undefined]);
+});

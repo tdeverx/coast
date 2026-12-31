@@ -123,6 +123,8 @@ export interface MediaView {
   showTitle?: string;
   /** The name of its season, where that is a title of its own. */
   seasonTitle?: string;
+  /** The show with that title, when it has a page of its own. */
+  seasonShowId?: string;
   seasonId?: string;
   tmdbId?: string;
   trailer?: string | null;

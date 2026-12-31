@@ -154,6 +154,8 @@ run('each way of showing it does what it says, and none of them moves a file', a
   expect(await cards()).toEqual([root]);
   expect((await w.page(part)).item.id).toBe(root);
   expect((await w.page(root)).seasons).toHaveLength(3);
+  // Without a page of its own there is nothing to lead to.
+  expect((await showEpisodes(w.user.id, root)).episodes.slice(-1).map((one) => [one.seasonTitle, one.seasonShowId ?? null])).toEqual([['The Late Prince', null]]);
   await changeSplit(w.actor, id, { shown: 'own' });
   expect(await cards()).toEqual([part]);
   expect((await w.page(part)).item.id).toBe(part);
@@ -176,6 +178,8 @@ run('unless an admin says otherwise the season’s own page has the others too, 
   expect(page.next).toMatchObject({ id: await w.episode(3, 1), seasonNumber: 3, showId: part });
   const all = (await showEpisodes(w.user.id, part)).episodes;
   expect(all.map((one) => [one.id, one.seasonNumber, one.seasonTitle ?? null])).toEqual(await Promise.all(([[1, 1], [1, 2], [2, 1], [2, 2], [3, 1], [3, 2]] as const).map(async ([story, e]) => [await w.episode(story, e), story, [, 'Night Court', 'Night Court, season 2', null][story]])));
+  expect(all.map((one) => one.seasonShowId ?? null)).toEqual([root, root, root, root, null, null]);
+  expect((await showEpisodes(w.user.id, root)).episodes.map((one) => one.seasonShowId ?? null)).toEqual([null, null, null, null, part, part]);
   // The other page is as it was.
   expect((await showEpisodes(w.user.id, root)).episodes.map((one) => [one.seasonNumber, one.seasonTitle ?? null])).toEqual([[1, null], [1, null], [2, null], [2, null], [3, 'The Late Prince'], [3, 'The Late Prince']]);
   await trackWithExports(w.user.id, { mediaId: await w.episode(1, 1), action: 'watch' });

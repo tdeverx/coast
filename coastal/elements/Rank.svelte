@@ -8,10 +8,11 @@
   import { useMotion } from '../materials/linked.svelte';
   import Cutout from './Cutout.svelte';
   import Heads from './Heads.svelte';
+  import Link from './Link.svelte';
   import { useNearby } from './nearby.svelte';
   import type { Face } from './note';
   import Text from './Text.svelte';
-  let { place, as = 'window', art, label, size = 1, faces = [], spans = false, children }: {
+  let { place, as = 'window', art, label, href, size = 1, faces = [], spans = false, children }: {
     /** Which one it is, a day of the month, or a decade. Without it the card only takes its size or its room from here. */
     place?: number | string;
     /** `window`: a number nearly as large as the card, with a picture showing through it. `step`: the card is as large as its `size`. `tuck`: each card lies over the one before. `votes`: whoever chose it stands on top. `line`: the number before a card that is a line. `joined`: whoever is in this one and in the next stands between the two. */
@@ -20,6 +21,8 @@
     art?: string;
     /** A few words over a `window`, like which month, or under who is `joined`. Over a `window` they make room for themselves when they are wider than the number. */
     label?: string;
+    /** Where the words over a `window` lead, when what begins there has a page of its own. */
+    href?: string;
     /** How large the card is, where 1 is as large as any in this row. For `step` and `votes`. */
     size?: number;
     /** Who chose it. */
@@ -33,7 +36,7 @@
 </script>
 
 <div class="rank" data-as={as} data-spans={spans ? '' : undefined} {@attach here.watch} {@attach colours} {@attach as === 'tuck' && share('--near', () => here.near, 'push')} {@attach (as === 'step' || as === 'votes') && follow('--much', () => size, 'push', '')}>
-  {#if as === 'window' && place !== undefined}<span class="number">{#if label}<span class="over"><Text>{label}</Text></span>{/if}<span class="cut"><Cutout as="number" text={String(place)} {art} aside={here.aside} /></span></span>{/if}
+  {#if as === 'window' && place !== undefined}<span class="number">{#if label}<span class="over">{#if href}<Link bare {label} {href} />{:else}<Text>{label}</Text>{/if}</span>{/if}<span class="cut"><Cutout as="number" text={String(place)} {art} aside={here.aside} /></span></span>{/if}
   {#if as === 'line' && place !== undefined}<span class="first"><Text role="title" counts>{place}</Text></span>{/if}
   {#if as === 'votes' && faces.length}<span class="votes"><Heads {faces} upright /></span>{/if}
   <div class="card">{@render children()}</div>
