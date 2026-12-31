@@ -14,6 +14,7 @@ import { told } from '../notes/told';
 import { discussions } from '../together/title.svelte';
 import { steamSaid, steamScores } from '../title/outside';
 import type { Acts, Fill, Line, Spec } from '../page/sheet';
+import { ratesOf } from '../page/rates';
 import { under } from '../page/under';
 import { cardOf, picturesOf, stillOf } from '../pictures';
 import { friendsOf } from '../title/friends';
@@ -67,7 +68,7 @@ export const played = (id: string, all = false): Fill => (hands) => {
       { key: 'friends', as: 'friends', ask: () => { known.show([id]); }, friends: friendsOf(known.social[id], !game.finished), art },
       { key: 'cast', name: 'Cast', as: 'people', people: game.cast.map(({ id, name, line, art, person }) => ({ id, name, line, art: art && cardOf(art), href: person && hands.can.all ? personHref(person) : undefined, onclick: person && hands.can.all ? meets({ id: person, name, art, line }) : undefined })) },
       pictures.row,
-      { key: 'about', as: 'about', art: stillOf(game.card), id, story: game.story, details: detailsWithTopics(game.facts, game.genres, hands.can.all) },
+      { key: 'about', as: 'about', art: stillOf(game.card), id, story: game.story, rates: ratesOf(hands, shownOf(game.card), game.finished), details: detailsWithTopics(game.facts, game.genres, hands.can.all) },
       { key: 'versions', name: 'Every version of it', as: 'lines', ask: look, groups: [{ label: 'Every version of it', lines: versionsIn(game, editions) }] },
       { key: 'alike', name: 'More like it', as: 'cards', cards: game.alike.map((one) => ({ title: shownOf(one) })) },
       under(hands, 'game', id, game.alike.length ? undefined : game.card),

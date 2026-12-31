@@ -96,7 +96,9 @@ export class Catalogue {
 
   // Reading.
   /** The menu came up. */
-  open = () => { if (!this.#state && !this.loading) void this.load(); };
+  open = () => { if (!this.loading && (!this.#state || this.#behind)) void this.load(); };
+  /** It got other stars somewhere else on the page. */
+  get #behind() { const now = changed.of(this.#thing.id); return 'rating' in now && now.rating !== this.now.rating; }
   /** The menu is gone, or it is about something else now. */
   stop = () => { this.#reading?.abort(); this.#reading = undefined; this.#first = undefined; this.loading = false; };
   /** Asks again. False when that did not work, and `failed` says why. */

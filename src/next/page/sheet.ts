@@ -76,8 +76,8 @@ export type Spec = {
   | (Named & { as: 'ranked'; songs: { id: string; name: string; line?: string; art?: string[]; onclick?: () => void }[] })
   /** `loose`: beside each other, as many as there is room for, with nothing round them. */
   | (Named & { as: 'lines'; groups: Group[]; loose?: boolean })
-  /** `art`: a wide picture of it. `fits`: how well it fits whoever looks, and what opens all that is behind that. */
-  | { as: 'about'; id: string; story?: string; art?: string; fits?: Fits; rates?: { title: Shown; facts: Facts }; scores?: { from: string; value: string; href?: string }[]; reviews?: Review[]; details?: Line[] }
+  /** `art`: a wide picture of it. `fits`: how well it fits whoever looks, and what opens all that is behind that. `about`: what a whole page is about that someone can have a taste for, so it says what they think of it. */
+  | { as: 'about'; id: string; story?: string; art?: string; fits?: Fits; about?: What; rates?: { title: Shown; facts: Facts }; scores?: { from: string; value: string; href?: string }[]; reviews?: Review[]; details?: Line[] }
   | { as: 'friends'; friends: Friend[]; art?: string }
   /** Everything there is to get, as one picture. `says`: what stands under it while none is looked at. */
   | (Named & { as: 'mosaic'; art?: string; pieces: { id: string; name: string; line?: string; done?: boolean }[]; here?: string; says?: { name: string; line: string }; onpick: (id: string) => void })
