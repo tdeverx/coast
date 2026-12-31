@@ -10,7 +10,7 @@
   import { use, type PlaceId } from './uses';
   let { of, look, on }: { of: string; look: string; on: PlaceId } = $props();
   const { card, wideOf, tallOf, factsOf } = pool;
-  const n = $derived(String(use(of).n)), href = $derived(`#${n}`);
+  const n = $derived(String(use(of).n)), href = $derived(`#${n}-${look}`);
   /** The one pointed at. It stays after the pointer has left, so what it brought up can be read and pressed. */
   let over = $state<string>();
   const point = (id: string) => (is: boolean) => { if (is) over = id; };

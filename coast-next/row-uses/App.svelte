@@ -8,9 +8,11 @@
   import Use from './Use.svelte';
   import { fits, mix, places, uses, type PlaceId, type Step, type Use as One } from './uses';
 
-  const asked = () => location.hash.slice(1), named = () => uses.find(({ n, id }) => [String(n), id].includes(asked()));
+  /** `#41`, or `#41-best` for one of its looks. */
+  const asked = () => location.hash.slice(1), named = () => uses.find(({ n }) => String(n) === asked().split('-')[0]);
+  const wanted = (one?: One) => one?.looks.find(({ id }) => id === asked().split('-')[1])?.id;
   const placed = () => (asked() in places ? (asked() as PlaceId) : undefined);
-  let at = $state.raw<One | undefined>(named()), on = $state<PlaceId>(placed() ?? named()?.on[0] ?? 'discover'), look = $state(named()?.looks[0]!.id ?? '');
+  let at = $state.raw<One | undefined>(named()), on = $state<PlaceId>(placed() ?? named()?.on[0] ?? 'discover'), look = $state(wanted(named()) ?? named()?.looks[0]!.id ?? '');
   /** Another visit is another order, and another look at some of it. */
   let visit = $state(0), open = $state(!screen.narrow && !!named()), room = $state(0), last = $state<string>();
   let feed = $state<Lazy<Step>>(), alone = $state<Lazy<'use' | 'more'>>(), aims = true;
@@ -24,8 +26,8 @@
   const lookOn = (one: One) => (steps.find(({ id }) => id === one.id)?.look ?? one.looks.find(({ id }) => fits(one, id, on))?.id ?? one.looks[0]!.id);
   const go = () => {
     const next = named(), place = placed();
-    if (next) { if (next !== at) { look = lookOn(next); if (!fits(next, look, on)) on = next.on.find((id) => fits(next, look, id))!; last = undefined; at = next; aims = true; } }
-    else { last = at && steps.find(({ id }) => id === at!.id)?.key; at = undefined; if (place && place !== on) { on = place; last = undefined; visit = 0; scrollTo({ top: 0, behavior: 'instant' }); } }
+    if (next) { if (next !== at) { look = wanted(next) ?? lookOn(next); if (!fits(next, look, on)) on = next.on.find((id) => fits(next, look, id))!; last = undefined; at = next; aims = true; } }
+    else { last = at && (steps.find((step) => step.id === at!.id && step.look === look) ?? steps.find(({ id }) => id === at!.id))?.key; at = undefined; if (place && place !== on) { on = place; last = undefined; visit = 0; scrollTo({ top: 0, behavior: 'instant' }); } }
     open = !small && !!next;
   };
   const again = () => { visit += 1; last = undefined; scrollTo({ top: 0, behavior: 'instant' }); if (small) open = false; };
