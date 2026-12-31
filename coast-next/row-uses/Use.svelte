@@ -1,96 +1,73 @@
 <!-- One of the new uses, in one of its looks, as the page it stands on would draw it. Its small number is only for speaking of it. -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
-  import { Button, Cutout, Deck, Heads, Hero, Rank, Section, Stack, Text, World, type Featured } from '../../coastal';
+  import { Button, Card, Deck, Heads, Hero, Rank, Section, Stack, Swap, Text, World, Cutout, type Featured } from '../../coastal';
   import { opens } from '../card/opens';
   import Title from '../card/Title.svelte';
   import * as pool from '../row-styles/pool';
   import type { Title as Known } from '../search/brain/library';
   import * as from from './pages';
-  import { use, type PlaceId } from './uses';
-  let { of, look, on }: { of: string; look: string; on: PlaceId } = $props();
-  const { card, wideOf, tallOf, factsOf } = pool;
-  const n = $derived(String(use(of).n)), href = $derived(`#${n}-${look}`);
+  import Row from './Row.svelte';
+  import { use, type Design, type PlaceId } from './uses';
+  let { of, look, on, row = 'cards' }: { of: string; look: string; on: PlaceId; /** What stands at the foot of a feature. */ row?: Design } = $props();
+  const { wideOf, tallOf, factsOf } = pool;
+  const n = $derived(use(of).n), feature = $derived(!!use(of).looks.find(({ id }) => id === look)?.across), href = $derived(`#${n}-${look}${feature ? `-${row}` : ''}`);
   /** The one pointed at. It stays after the pointer has left, so what it brought up can be read and pressed. */
   let over = $state<string>();
-  const point = (id: string) => (is: boolean) => { if (is) over = id; };
   /** What stands behind a feature is always something that is there to play: the one pointed at, or else the first. */
   const lit = (titles: Known[]) => { const here = titles.filter(({ here }) => here); return here.find(({ id }) => id === over) ?? here.find(({ large }) => large) ?? here.find(({ wide }) => wide) ?? here[0] ?? titles[0]!; };
   const behind = (title: Known) => title.large ?? wideOf(title);
   const posters = (titles: Known[]) => { const here = titles.filter(({ here }) => here), all = (here.length > 5 ? here : titles).map(tallOf); return Array.from({ length: Math.max(18, all.length) }, (_, i) => all[i % all.length]!); }; // by hand: as many as a leaning wall takes
+  const year = ({ year }: { year?: number | null }) => String(year ?? '');
   const someone = $derived(from.someoneOn(on, look)), list = $derived(from.listOn(on)), house = $derived(from.houseOn(on, look)), world = $derived(from.worldOn(on, look));
-  const time = $derived(from.timeOn(on)), friend = $derived(from.friendOn(on)), artist = $derived(from.artistOn(look)), author = $derived(from.authorOn(look)), meets = $derived(from.meetsOn(on));
-  const counted = $derived(list.titles.indexOf(lit(list.titles)));
-  const album = $derived(artist.albums.find(({ name }) => name === over) ?? artist.albums[0]!), book = $derived(author.books.find(({ name }) => name === over) ?? author.books[0]!);
+  const artist = $derived(from.artistOn(look)), author = $derived(from.authorOn(look)), meets = $derived(from.meetsOn(on)), chain = $derived(from.chainOn(on));
+
+  /** The feature itself, without its row. */
+  const featured = $derived.by((): Featured & { does?: string; icon?: 'play' | 'book' } => {
+    const pictured = (title: Known) => ({ art: behind(title), tint: title.tint ?? undefined });
+    if (of === 'ranked') { const title = lit(list.titles), place = list.titles.indexOf(title) + 1, { facts = [], ...rest } = from.featured(title); return { ...rest, facts: [`Number ${place}`, ...facts], number: row === 'numbers' || row === 'large' ? undefined : { place }, does: 'Learn more' }; }
+    if (of === 'maker') return { id: house.name, name: house.name, wall: posters(house.titles), facts: [house.kind, `${house.titles.length} in your library`], story: house.story };
+    if (of === 'world') return { id: world.name, name: world.name, ...pictured(lit(world.titles)), facts: world.facts, story: world.story, does: 'Go on', icon: 'play' };
+    if (of === 'decade' && look === 'genre') { const { name, story, titles } = from.genreOn; return { id: name, name, ...pictured(lit(titles)), facts: ['Genre', '64 in your library'], story }; }
+    if (of === 'decade') { const { name, place, story, titles } = from.timeOn(on); return { id: name, name, wall: posters(titles), facts: [`${titles.length} in your library`], story, number: { place, art: tallOf(titles.find(({ id }) => id === over) ?? titles[0]!) } }; }
+    if (of === 'friend') { const { face, titles } = from.friendOn(on); return { id: face.name, name: face.name, face, ...pictured(lit(titles)), facts: ['82% the same taste'], story: 'You two agree on almost everything, except horror.', does: 'See their favourites' }; }
+    if (of === 'artist' && look === 'wall') return { id: artist.name, name: artist.name, face: artist.face, wall: Array.from({ length: 18 }, (_, i) => artist.albums[i % artist.albums.length]!.art), facts: ['Artist', `${artist.albums.length} records`], story: 'You played them on 41 days this year.', does: 'Play', icon: 'play' };
+    if (of === 'artist') { const album = artist.albums.find(({ name }) => name === over) ?? artist.albums[0]!; return { id: album.name, name: artist.name, face: artist.face, cover: { art: album.art, as: 'record' }, facts: [album.name, year(album)], does: 'Play', icon: 'play' }; }
+    if (of === 'author') { const book = author.books.find(({ name }) => name === over) ?? author.books[0]!; return { id: book.name, name: author.name, cover: { art: book.art, as: 'book' }, facts: [book.name, year(book)], story: 'You gave the first one five stars. The second is waiting.', does: 'Read', icon: 'book' }; }
+    if (look === 'wall') return { id: someone.name, name: someone.name, face: someone.face, wall: posters(someone.titles), facts: ['You rate them 4.6 on average'], story: someone.story };
+    const title = lit(someone.titles);
+    return { id: someone.name, name: someone.name, face: someone.face, ...pictured(title), facts: [`In ${title.name}`, year(title)] };
+  });
 </script>
 
-{#snippet poster(title: Known, line = factsOf(title), name = title.name)}<Title away={!title.here} title={{ ...card(title, line), name }} caption more={{ onpoint: point(title.id) }} />{/snippet}
-{#snippet thing(made: from.Made, kind: 'album' | 'book', line?: string)}<Title {kind} caption title={from.cardOf(made, line)} more={{ onpoint: point(made.name) }} />{/snippet}
-{#snippet feature(title: Featured, label: string, row: Snippet, icon: 'info' | 'play' = 'info')}
-  <Hero place="across" titles={[title]} onopen={() => {}} {row}>{#snippet actions()}<Button material="clear" {icon} {label} onclick={() => {}} />{/snippet}</Hero>
-{/snippet}
-{#snippet numbered(name: string, titles: Known[])}<Section title={name} mark={n} {href}>{#each titles as title, i (title.id)}<Rank place={i + 1} art={wideOf(title)}>{@render poster(title, String(title.year))}</Rank>{/each}</Section>{/snippet}
-{#snippet first(name: string, titles: Known[])}
-  {@const lead = lit(titles.filter(({ large, wide }) => large || wide).slice(0, 1))}
-  <Section title={name} mark={n} {href} size="large" high={4}>
-    <Rank as="step" spans><Title title={card(lead)} large /></Rank>
-    {#each titles.filter(({ id }) => id !== lead.id).slice(0, 11) as title, i (title.id)}<Rank as="line" place={i + 2}><Title title={card(title, factsOf(title))} more={{ place: 'side' }} caption /></Rank>{/each}
-  </Section>
-{/snippet}
-{#snippet tucked(name: string, titles: Known[])}<Section title={name} mark={n} {href}>{#each titles as title (title.id)}<Rank as="tuck"><Title title={card(title)} more={{ onpoint: point(title.id) }} /></Rank>{/each}</Section>{/snippet}
+{#snippet inside()}{@const { title, items, people } = from.footOf(of, look, on)}<Swap id={row} what={row}>{#snippet children(as)}<Row {title} {as} {items} {people} {n} {href} within onpoint={(id) => { over = id; }} />{/snippet}</Swap>{/snippet}
+{#snippet one(title: Known, line?: string)}{@const [item] = from.items([title], () => line ?? factsOf(title))}<Title away={!title.here} title={item!.shown} caption />{/snippet}
+{#snippet castSays()}<Stack across gap="nest"><Heads faces={from.castOn(on).slice(0, 5).map(({ name, face }) => ({ name, art: face }))} /><Text role="title">People you keep seeing</Text></Stack>{/snippet}
+{#snippet lovedSays()}<Stack across gap="nest"><Heads faces={pool.some(0, 5)} /><Text role="title">Friends love these</Text></Stack>{/snippet}
+{#snippet meetsSays()}<Cutout text={meets.who} art={behind(pool.one(meets.arts[0]!))} {href} /><Text role="title" quiet>meets</Text><Cutout text={meets.what} art={behind(pool.one(meets.arts[1]!))} {href} />{/snippet}
+{#snippet chainSays()}{@const first = chain[0]!.title}{@const end = chain.at(-1)!.title}<Text role="title">From</Text><Cutout text={first.name} art={behind(first)} {href} /><Text role="title">to</Text><Cutout text={end.name} art={behind(end)} {href} />{/snippet}
 
-{#snippet theirs()}<Section title="What they are in" mark={n} {href}>{#each someone.titles as title (title.id)}{@render poster(title, String(title.year))}{/each}</Section>{/snippet}
-{#snippet counting()}<Section title={list.name} mark={n} {href}>{#each list.titles as title, i (title.id)}{@render poster(title, `Number ${i + 1}`)}{/each}</Section>{/snippet}
-{#snippet housed()}<Section title={`Best of ${house.name}`} mark={n} {href}>{#each house.titles as title (title.id)}{@render poster(title, String(title.year))}{/each}</Section>{/snippet}
-{#snippet ordered()}<Section title="In order" mark={n} {href}>{#each world.titles as title, i (title.id)}<Rank place={i + 1} art={wideOf(title)}>{@render poster(title, title.kind === 'show' ? 'Show' : String(title.year))}</Rank>{/each}{#each world.books as made, i (made.name)}<Rank place={world.titles.length + i + 1} art={made.art}>{@render thing(made, 'book', 'Book')}</Rank>{/each}</Section>{/snippet}
-{#snippet timely()}<Section title="Begin with these" mark={n} {href}>{#each time.titles as title (title.id)}{@render poster(title, String(title.year))}{/each}</Section>{/snippet}
-{#snippet generic()}<Section title="Begin with these" mark={n} {href}>{#each from.genreOn.titles as title (title.id)}{@render poster(title, String(title.year))}{/each}</Section>{/snippet}
-{#snippet befriended()}<Section title="Five stars from them" mark={n} {href}>{#each friend.titles as title (title.id)}{@render poster(title)}{/each}</Section>{/snippet}
-{#snippet played()}<Section title="Albums" mark={n} {href}>{#each artist.albums as made (made.name)}{@render thing(made, 'album', String(made.year ?? ''))}{/each}</Section>{/snippet}
-{#snippet written()}<Section title="In order" mark={n} {href}>{#each author.books as made (made.name)}{@render thing(made, 'book', String(made.year ?? ''))}{/each}</Section>{/snippet}
-{#snippet meetsSays()}<Cutout text={meets.who} art={behind(pool.one(meets.arts[0]!))} onclick={() => {}} /><Text role="title" quiet>meets</Text><Cutout text={meets.what} art={behind(pool.one(meets.arts[1]!))} onclick={() => {}} />{/snippet}
-{#snippet castSays()}<Stack across gap="nest"><Heads faces={from.castOn(on).slice(0, 5).map(({ name, face }) => ({ name, art: face }))} /><Text role="title">{on === 'movie' ? 'The cast, elsewhere' : 'People you keep seeing'}</Text></Stack>{/snippet}
-
-{#if of === 'someone'}
-  {#if look === 'wall'}{@render feature({ id: someone.name, name: someone.name, face: someone.face, wall: posters(someone.titles), facts: ['You rate them 4.6 on average'], story: someone.story }, 'See everything', theirs)}
-  {:else if look === 'best'}{@const title = lit(someone.titles)}{@render feature({ id: someone.name, name: someone.name, face: someone.face, art: behind(title), tint: title.tint ?? undefined, facts: [`In ${title.name}`, String(title.year)] }, 'See everything', theirs)}
-  {:else if look === 'numbers'}{@render numbered(`Best of ${someone.name}`, someone.titles.slice(0, 10))}
-  {:else if look === 'first'}{@render first(`Best of ${someone.name}`, someone.titles)}
-  {:else if look === 'tucked'}{@render tucked(`Everything with ${someone.name}`, someone.titles)}
-  {:else}<Section title={`${someone.name} as`} mark={n} {href}>{#each someone.titles.slice(0, 12) as title (title.id)}{@render poster(title, `${title.name}, ${title.year}`, from.roleOf(title.id))}{/each}</Section>{/if}
+{#if feature}
+  {@const { does = 'See everything', icon, ...title } = featured}
+  <Hero place="across" titles={[title]} onopen={() => {}} row={inside}>{#snippet actions()}<Button material="clear" icon={icon ?? 'info'} label={does} onclick={() => {}} />{/snippet}</Hero>
+{:else if of === 'someone'}
+  {#if look === 'roles'}<Row title={['As played by', someone.name]} items={from.items(someone.titles.slice(0, 12), (title) => `${title.name}, ${year(title)}`, (title) => from.roleOf(title.id) ?? title.name)} {n} {href} />
+  {:else}<Row title={[look === 'tucked' ? 'Everything with' : 'Best of', someone.name]} as={look as Design} items={from.items(someone.titles.slice(0, look === 'tucked' ? undefined : 10), year)} {n} {href} />{/if}
 {:else if of === 'ranked'}
-  {#if on === 'music' || on === 'books'}
-    {@const { name, kind, made } = from.topOf(on)}
-    {#if look === 'numbers'}<Section title={name} mark={n} {href}>{#each made.slice(0, 10) as one, i (one.name)}<Rank place={i + 1} art={one.art}>{@render thing(one, kind)}</Rank>{/each}</Section>
-    {:else}<Section title={name} mark={n} {href} high={4}><Rank as="step" spans>{@render thing(made[0]!, kind)}</Rank>{#each made.slice(1, 13) as one, i (one.name)}<Rank as="line" place={i + 2}><Title {kind} caption title={from.cardOf(one)} more={{ place: 'side' }} /></Rank>{/each}</Section>{/if}
-  {:else if look === 'count'}{@const title = list.titles[counted]!}{@const { facts = [], ...rest } = from.featured(title)}{@render feature({ ...rest, facts: [`Number ${counted + 1}`, ...facts], number: { place: counted + 1 } }, 'Learn more', counting)}
-  {:else if look === 'first'}{@render first(list.name, list.titles)}
-  {:else}{@render numbered(list.name, list.titles)}{/if}
-{:else if of === 'maker'}
-  {#if look === 'numbers'}{@render numbered(`Best of ${house.name}`, house.titles.slice(0, 10))}
-  {:else}{@render feature({ id: house.name, name: house.name, wall: posters(house.titles), facts: [house.kind, `${house.titles.length} in your library`], story: house.story }, 'See everything', housed)}{/if}
-{:else if of === 'world'}
-  {#if look === 'tucked'}{@render tucked(`${world.name}, in order`, world.titles)}
-  {:else}{@const title = lit(world.titles)}{@render feature({ id: world.name, name: world.name, art: behind(title), tint: title.tint ?? undefined, facts: world.facts, story: world.story }, 'Go on', ordered, 'play')}{/if}
-{:else if of === 'decade'}
-  {#if look === 'walls'}<Section title="Decades and genres you like" mark={n} {href}>{#each from.walls as { name, titles } (name)}<World as="wall" {name} line="{titles.length * 7} titles" arts={titles.map(tallOf)} onclick={() => {}} />{/each}</Section>
-  {:else if look === 'decade'}{@const title = time.titles.find(({ id }) => id === over) ?? time.titles[0]!}{@render feature({ id: time.name, name: time.name, wall: posters(time.titles), facts: [`${time.titles.length} in your library`], story: time.story, number: { place: time.place, art: tallOf(title) } }, 'See everything', timely)}
-  {:else}{@const title = lit(from.genreOn.titles)}{@render feature({ id: from.genreOn.name, name: from.genreOn.name, art: behind(title), tint: title.tint ?? undefined, facts: ['Genre', '64 in your library'], story: from.genreOn.story }, 'See everything', generic)}{/if}
-{:else if of === 'friend'}
-  {#if look === 'feature'}{@const title = lit(friend.titles)}{@render feature({ id: friend.face.name, name: friend.face.name, face: friend.face, art: behind(title), tint: title.tint ?? undefined, facts: ['82% the same taste'], story: 'You two agree on almost everything, except horror.' }, 'See their favourites', befriended)}
-  {:else}<Section title="Your friends voted" mark={n} {href} foot>{#each from.voted as { title, faces, size } (title.id)}<Rank as="votes" {faces} {size}>{@render poster(title, `${faces.length} ${faces.length > 1 ? 'votes' : 'vote'}`)}</Rank>{/each}</Section>{/if}
-{:else if of === 'artist'}
-  {#if look === 'record'}{@render feature({ id: album.name, name: artist.name, face: artist.face, cover: { art: album.art, as: 'record' }, facts: [album.name, String(album.year ?? '')] }, 'Play', played, 'play')}
-  {:else if look === 'wall'}{@render feature({ id: artist.name, name: artist.name, face: artist.face, wall: Array.from({ length: 18 }, (_, i) => artist.albums[i % artist.albums.length]!.art), facts: ['Artist', `${artist.albums.length} records`], story: 'You played them on 41 days this year.' }, 'Play', played, 'play')}
-  {:else if look === 'numbers'}<Section title={`Most played of ${artist.name}`} mark={n} {href}>{#each artist.albums as made, i (made.name)}<Rank place={i + 1} art={made.art}>{@render thing(made, 'album', `${412 - i * 37} plays`)}</Rank>{/each}</Section>
-  {:else}<Section title={`Everything of ${artist.name}`} mark={n} {href}>{#each artist.albums as made (made.name)}<Rank as="tuck"><Title kind="album" title={from.cardOf(made)} /></Rank>{/each}</Section>{/if}
-{:else if of === 'author'}
-  {#if look === 'book'}{@render feature({ id: book.name, name: author.name, cover: { art: book.art, as: 'book' }, facts: [book.name, String(book.year ?? '')], story: 'You gave the first one five stars. The second is waiting.' }, 'Read', written, 'play')}
-  {:else if look === 'numbers'}<Section title={`${author.name}, in order`} mark={n} {href}>{#each author.books as made, i (made.name)}<Rank place={i + 1} art={made.art}>{@render thing(made, 'book', String(made.year ?? ''))}</Rank>{/each}</Section>
-  {:else}<Section title={`Everything by ${author.name}`} mark={n} {href}>{#each author.books as made (made.name)}<Rank as="tuck"><Title kind="book" title={from.cardOf(made)} /></Rank>{/each}</Section>{/if}
-{:else if of === 'cast'}<Section title="The cast, and where else they are" says={castSays} mark={n} {href} foot>{#each from.castOn(on) as { name, face, titles } (name)}<Deck as="person" {name} line={titles.map(({ name }) => name).join(' and ')} arts={[face, ...titles.map(tallOf)]} onclick={() => opens.place?.('person', name)} />{/each}</Section>
-{:else if of === 'chain'}<Section title="From one to the next" mark={n} {href}>{#each from.chainOn(on) as { title, who } (title.id)}<Rank as="joined" faces={who ? [who] : []} label={who?.name}>{@render poster(title)}</Rank>{/each}</Section>
-{:else if of === 'evening'}<Section title="Two for one evening" mark={n} {href} foot>{#each from.eveningsOn(on) as { name, titles } (name)}<Deck as="pair" {name} line={pool.long(titles.reduce((sum, { minutes }) => sum + (minutes || 110), 0))} arts={titles.map(tallOf)} onclick={() => {}} />{/each}</Section>
-{:else if of === 'left'}<Section title="How much is left" mark={n} {href} foot>{#each from.lefts(on) as { title, many } (title.id)}<Deck as="stack" {many} name={title.name} line={`${many} episodes left`} arts={[tallOf(title), ...(title.wide ? [title.wide] : [])]} onclick={() => {}} />{/each}</Section>
-{:else if of === 'days'}<Section title="This month, years ago" mark={n} {href}>{#each from.daysOn(on) as { title, day, first } (title.id)}{@const line = `${new Date().getFullYear() - (title.year ?? 2000)} years ago`}{#if first}<Rank place={day} label="December" art={wideOf(title)}>{@render poster(title, line)}</Rank>{:else}{@render poster(title, line)}{/if}{/each}</Section>
-{:else}<Section title={`${meets.who} meets ${meets.what}`} says={meetsSays} mark={n} {href}>{#each meets.titles as title (title.id)}{@render poster(title)}{/each}</Section>{/if}
+  {#if on === 'music' || on === 'books'}{@const { name, kind, made } = from.topOf(on)}<Row title={name} as={look as Design} items={from.things(made.slice(0, 10), kind)} {n} {href} />
+  {:else}<Row title={list.name} as={look as Design} items={from.items(list.titles)} {n} {href} />{/if}
+{:else if of === 'maker'}<Row title={['Best of', house.name]} as="numbers" items={from.items(house.titles.slice(0, 10), year)} {n} {href} />
+{:else if of === 'world'}<Row title={['The order of', world.name]} as={look as Design} items={from.items(world.titles)} {n} {href} />
+{:else if of === 'decade'}<Section title="Decades and genres you like" mark={String(n)} {href}>{#each from.walls as { name, titles } (name)}<World as="wall" {name} line="{titles.length * 7} titles" arts={titles.map(tallOf)} onclick={() => {}} />{/each}</Section>
+{:else if of === 'friend' && look === 'loved'}<Section title="Friends love these" says={lovedSays} mark={String(n)} {href}>{#each from.voted as title, i (title.id)}{@render one(title, i > 3 ? '1 friend' : `${5 - i} friends`)}{/each}</Section>
+{:else if of === 'friend'}<Row title="Your friends voted" as="votes" items={from.items(from.voted)} {n} {href} />
+{:else if of === 'artist'}<Row title={[look === 'numbers' ? 'Most played of' : 'Records by', artist.name]} as={look as Design} items={from.things(artist.albums, 'album', (_, i) => `${412 - i * 37} plays`)} {n} {href} />
+{:else if of === 'author'}<Row title={[look !== 'tucked' ? 'In order, by' : 'Everything by', author.name]} as={look as Design} items={from.things(author.books, 'book', year)} {n} {href} />
+{:else if of === 'cast'}
+  {#snippet people()}{#each from.castOn(on) as { name, face, titles } (name)}{@const line = titles.map(({ name }) => name).join(' and ')}{@const onclick = () => opens.place?.('person', name)}{#if look === 'circles'}<Card shape="circle" caption {name} {line} art={face} {onclick} />{:else}<Deck as="person" {name} {line} arts={[face, ...titles.map(tallOf)]} {onclick} />{/if}{/each}{/snippet}
+  {#if on === 'movie'}<Row title={['Elsewhere, the cast of', pool.one('avengers-age-of-ultron').name]} items={from.items([pool.one('avengers-age-of-ultron')])} foot={look === 'person'} {n} {href}>{@render people()}</Row>
+  {:else}<Section title="People you keep seeing" says={castSays} mark={String(n)} {href} foot={look === 'person'}>{@render people()}</Section>{/if}
+{:else if of === 'chain'}<Section title={`From ${chain[0]!.title.name} to ${chain.at(-1)!.title.name}`} says={chainSays} mark={String(n)} {href}>{#each chain as { title, who }, i (title.id)}{#if look === 'joined'}<Rank as="joined" faces={who ? [who] : []} label={who?.name}>{@render one(title)}</Rank>{:else}{@render one(title, i ? `With ${chain[i - 1]!.who?.name}` : 'You loved this')}{/if}{/each}</Section>
+{:else if of === 'evening'}{@const evenings = from.eveningsOn(on)}<Row title={on === 'person' ? ['An evening with', pool.person.name] : 'Two for one evening'} items={from.items(evenings.flatMap(({ titles }) => titles))} foot {n} {href}>{#each evenings as { name, titles } (name)}<Deck as={look === 'pair' ? 'pair' : 'pile'} {name} line={pool.long(titles.reduce((sum, { minutes }) => sum + (minutes || 110), 0))} arts={titles.map(tallOf)} onclick={() => {}} />{/each}</Row>
+{:else if of === 'left'}{@const lefts = from.lefts(on)}<Row title={on === 'studio' ? ['How much is left from', 'HBO'] : 'How much is left'} items={from.items(lefts.map(({ title }) => title))} foot={look === 'stack'} {n} {href}>{#each lefts as { title, many } (title.id)}{@const line = `${many} episodes left`}{#if look === 'stack'}<Deck as="stack" {many} name={title.name} {line} arts={[tallOf(title), ...(title.wide ? [title.wide] : [])]} onclick={() => opens.title?.(title.id)} />{:else}{@render one(title, line)}{/if}{/each}</Row>
+{:else if of === 'days'}{@const days = from.daysOn(on)}<Row title={on === 'person' ? ['This month, years ago, with', pool.person.name] : 'This month, years ago'} items={from.items(days.map(({ title }) => title))} {n} {href}>{#each days as { title, day, first } (title.id)}{@const line = `${new Date().getFullYear() - (title.year ?? 2000)} years ago`}{#if first}<Rank place={day} label="December" art={wideOf(title)}>{@render one(title, line)}</Rank>{:else}{@render one(title, line)}{/if}{/each}</Row>
+{:else}<Section title={`${meets.who} meets ${meets.what}`} says={meetsSays} mark={String(n)} {href}>{#each meets.titles as title (title.id)}{@render one(title)}{/each}</Section>{/if}

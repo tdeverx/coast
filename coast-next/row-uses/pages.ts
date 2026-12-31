@@ -4,7 +4,7 @@ import type { Face, Featured } from '../../coastal';
 import type { Shown } from '../card/titles';
 import * as pool from '../row-styles/pool';
 import type { Title } from '../search/brain/library';
-import type { PlaceId } from './uses';
+import { unapproved, type Design, type PlaceId, type Says } from './uses';
 
 export type Made = { name: string; by: string; year?: number; art: string };
 type Kept = { faces: Record<string, string>; allbooks: Made[]; allalbums: Made[] };
@@ -21,6 +21,12 @@ const by = (all: Made[], name: string) => some(all.filter((made) => made.by === 
 export const cardOf = ({ name, by, art, year }: Made, line = by): Shown => ({ id: name, name, tall: art, wide: art, line: line || String(year ?? ''), facts: {} });
 
 const faceOf = (name: string, i = 0): Face => ({ name, art: name === pool.person.name ? pool.person.face : kept?.faces[name] ?? pool.faces[i % pool.faces.length]?.art });
+/** Anything a row can hold, whatever kind it is. */
+export type Item = { id: string; name: string; kind: 'film' | 'album' | 'book'; shown: Shown; tall: string; wide?: string; here: boolean; minutes: number; show: boolean };
+export const items = (titles: Title[], line: (title: Title, i: number) => string = pool.factsOf, name: (title: Title) => string = ({ name }) => name): Item[] => titles.map((title, i) => ({ id: title.id, name: name(title), kind: 'film', shown: { ...pool.card(title, line(title, i)), name: name(title) }, tall: tallOf(title), wide: title.large ?? title.wide ?? undefined, here: title.here, minutes: title.minutes || 110, show: title.kind === 'show' }));
+export const things = (made: Made[], kind: 'album' | 'book', line: (made: Made, i: number) => string = ({ by }) => by): Item[] => made.map((one, i) => ({ id: one.name, name: one.name, kind, shown: cardOf(one, line(one, i)), tall: one.art, here: true, minutes: 0, show: false }));
+const years = ({ year }: Title) => String(year ?? ''), madeIn = ({ year }: Made) => String(year ?? '');
+export type Person = { name: string; face: string; titles: Title[] };
 export type Someone = { name: string; face: Face; titles: Title[]; story?: string };
 const bullock: Someone = { name: pool.person.name, face: { name: pool.person.name, art: pool.person.face }, story: pool.person.story, titles: pick(pool.roles.map(({ id }) => id), 21) };
 const evans: Someone = { name: 'Chris Evans', face: faceOf('Chris Evans', 1), titles: pick(['avengers-endgame', 'avengers-infinity-war', 'the-avengers', 'avengers-age-of-ultron', 'avengers-doomsday', 'lightyear']) };
@@ -29,11 +35,11 @@ export const someoneOn = (on: PlaceId, look: string): Someone => (on === 'movie'
 export const roleOf = (id: string) => pool.roles.find((role) => role.id === id)?.as;
 
 /** The ones it has a wide picture of come up large, so those are what it counts. */
-const LISTS: Partial<Record<PlaceId, [string, string[]]>> = {
-  discover: ['Top 10 movies this week', ['zootopia', 'avengers-endgame', 'practical-magic-2', 'forgotten-island', 'the-avengers', 'wildwood', 'other-mommy', 'avengers-infinity-war', 'wicker', 'gladiator']],
-  movie: ['Best rated adventures', ['zootopia', 'the-lord-of-the-rings-the-fellowship-of-the-ring', 'forgotten-island', 'gladiator', 'wildwood', 'wonder-woman', 'the-hobbit-the-desolation-of-smaug', 'the-mummy-returns', 'star-trek-into-darkness']],
-  show: ['Best science fiction and fantasy', ['the-lord-of-the-rings-the-rings-of-power', 'lanterns', 'game-of-thrones', 'visionquest', 'black-mirror', 'the-legend-of-vox-machina', 'eternally-yours', 'raised-by-wolves']],
-  studio: ['Best of HBO', ['lanterns', 'game-of-thrones', 'a-knight-of-the-seven-kingdoms', 'the-gilded-age', 'lovecraft-country']],
+const LISTS: Partial<Record<PlaceId, [Says, string[]]>> = {
+  discover: [['Top 10 this week in', 'Movies'], ['zootopia', 'avengers-endgame', 'practical-magic-2', 'forgotten-island', 'the-avengers', 'wildwood', 'other-mommy', 'avengers-infinity-war', 'wicker', 'gladiator']],
+  movie: [['Best rated in', 'Adventure'], ['zootopia', 'the-lord-of-the-rings-the-fellowship-of-the-ring', 'forgotten-island', 'gladiator', 'wildwood', 'wonder-woman', 'the-hobbit-the-desolation-of-smaug', 'the-mummy-returns', 'star-trek-into-darkness']],
+  show: [['Best rated in', 'Fantasy'], ['the-lord-of-the-rings-the-rings-of-power', 'lanterns', 'game-of-thrones', 'visionquest', 'black-mirror', 'the-legend-of-vox-machina', 'eternally-yours', 'raised-by-wolves']],
+  studio: [['Best of', 'HBO'], ['lanterns', 'game-of-thrones', 'a-knight-of-the-seven-kingdoms', 'the-gilded-age', 'lovecraft-country']],
 };
 export const listOn = (on: PlaceId) => { const [name, ids] = LISTS[on] ?? LISTS.discover!; return { name, titles: pick(ids) }; };
 
@@ -47,7 +53,7 @@ export type World = { name: string; story: string; facts: string[]; titles: Titl
 const middle: World = { name: pool.worlds[0]!.name, story: 'You stopped in the second season. The rest of it, in the order it happens.', facts: ['Universe', 'Movies, a show and a book'], titles: pick(['the-lord-of-the-rings-the-rings-of-power', 'the-hobbit-the-desolation-of-smaug', 'the-lord-of-the-rings-the-fellowship-of-the-ring']), books: books.filter(({ name }) => name === 'The Hobbit') };
 const marvels: World = { name: 'Marvel', story: 'Where this one belongs, in the order it happens.', facts: ['Universe'], titles: pick(['the-avengers', 'avengers-age-of-ultron', 'avengers-infinity-war', 'avengers-endgame', 'loki', 'agatha-all-along', 'visionquest', 'avengers-doomsday']), books: [] };
 const set: World = { name: pool.set.name, story: pool.set.story, facts: ['Collection', `${pool.set.ids.length} movies`], titles: pick(pool.set.ids), books: [] };
-export const worldOn = (on: PlaceId, look: string): World => { const world = look === 'set' || on === 'movie' ? set : on === 'show' ? marvels : middle; return world; };
+export const worldOn = (on: PlaceId, look: string): World => (look === 'set' || on === 'movie' ? set : on === 'show' ? marvels : middle);
 
 export type Time = { name: string; place: string; story: string; titles: Title[] };
 export const timeOn = (on: PlaceId): Time => on === 'person' ? { name: 'Sandra Bullock in the nineties', place: '90s', story: 'A bus, a computer, a sister with a temper.', titles: pick(['speed', 'practical-magic', 'net', 'time-to-kill', 'demolition', 'prince-of-egypt']) }
@@ -58,7 +64,7 @@ export const walls = [['1990s', ['speed', 'toy-story', 'practical-magic', 'caspe
 
 export const artistOn = (look: string) => { const name = look === 'wall' || look === 'tucked' ? 'Imagine Dragons' : 'Billie Eilish'; return { name, face: faceOf(name, 3), albums: by(albums, name) }; };
 export const authorOn = (look: string) => { const name = look === 'numbers' ? 'Lev Grossman' : look === 'tucked' ? 'Anne Rice' : 'Philip Pullman'; return { name, books: by(books, name) }; };
-export const topOf = (on: PlaceId) => (on === 'music' ? { name: 'Top 10 albums', kind: 'album' as const, made: albums } : { name: 'Top 10 books', kind: 'book' as const, made: books.slice(3) });
+export const topOf = (on: PlaceId) => (on === 'music' ? { name: ['Top 10', 'Albums'] as Says, kind: 'album' as const, made: albums } : { name: ['Top 10', 'Books'] as Says, kind: 'book' as const, made: books.slice(3) });
 
 const pairs = (list: [string, string, string][]) => list.map(([name, ...ids]) => ({ name, titles: pick(ids) }));
 export const eveningsOn = (on: PlaceId) => on === 'person' ? pairs([['Alone out there', 'gravity', 'net'], ['Badge and gun', 'congeniality', 'heat'], ['Out of time', 'lake-house', 'practical-magic'], ['Say yes', 'the-proposal', 'two-weeks']])
@@ -73,23 +79,49 @@ export const lefts = (on: PlaceId) => (on === 'studio' ? ['a-knight-of-the-seven
 export const daysOn = (on: PlaceId) => ([['bird-box', 13], ['the-hobbit-the-desolation-of-smaug', 13], ['prince-of-egypt', 18], ['the-lord-of-the-rings-the-fellowship-of-the-ring', 19], ['two-weeks', 20], ['congeniality', 22], ['soul', 25]] as const).filter(([id]) => on !== 'person' || roleOf(id)).map(([id, day], i) => ({ day, title: one(id, i) })).map((it, i, all) => ({ ...it, first: all[i - 1]?.day !== it.day }));
 export const meetsOn = (on: PlaceId) => (on === 'movie' ? { who: 'Chris Evans', what: 'Animation', arts: ['avengers-endgame', 'lightyear'], titles: pick(['lightyear', 'zootopia', 'elio', 'ultraman-rising', 'wall-e', 'the-incredibles', 'inside-out-2']) } : { who: 'Sandra Bullock', what: 'Comedy', arts: ['practical-magic-2', 'wicker'], titles: pick(['congeniality', 'the-proposal', 'heat', 'two-weeks', 'lost-city', 'oceans-8', 'minions']) });
 export const friendOn = (on: PlaceId) => { const face = pool.some(on === 'movie' ? 4 : on === 'studio' ? 2 : 1, 1)[0]!; return { face, titles: on === 'studio' ? pick(['game-of-thrones', 'white-lotus', 'the-gilded-age', 'succession', 'true-blood']) : pick(['wildwood', 'coco', 'practical-magic', 'silo', 'the-lego-movie', 'heartstopper', 'stardust', 'fallout']) }; };
-export const voted = pick(['zootopia', 'encanto', 'stardust', 'silo', 'the-lego-movie']).map((title, i) => ({ title, faces: pool.some(i * 2, 5 - i), size: 1 - i * 0.1 })); // by hand: the one with the most votes is the largest
+export const voted = pick(['zootopia', 'encanto', 'stardust', 'silo', 'the-lego-movie']);
 
 /** The rows there are today, for in between. */
-const PLAIN: Record<PlaceId, [string, string[]][]> = {
-  discover: [['New to you', ['hexed', 'the-super-mario-galaxy-movie', 'the-devil-wears-prada-2', 'hoppers', 'jumanji-open-world', 'send-help', 'the-cat-in-the-hat', 'toy-story-5']], ['Because you liked Stardust', ['the-school-for-good-and-evil', 'practical-magic', 'the-mummy-returns', 'casper', 'wicker', 'lake-house', 'encanto', 'wonder-woman']], ['Shows to begin', ['heartstopper', 'silo', 'from-scratch', 'mayfair-witches', 'this-is-going-to-hurt', 'legacies', 'snowfall', 'killjoys']], ['For all of you', ['luca', 'turning-red', 'kubo-and-the-two-strings', 'the-lego-movie', 'strange-world', 'monsters-vs-aliens', 'puss-in-boots', 'brave']]],
-  movie: [['More like it', ['wonder-woman', 'star-trek-into-darkness', 'ultraman-rising', 'code-8-part-ii', 'godzilla-x-kong-the-new-empire', 'aliens-vs-predator-requiem', 'gladiator']], ['More action', ['the-mummy-returns', 'speed', 'bullet-train', 'demolition', 'heat', 'puss-in-boots', 'vixen-the-movie']]],
-  show: [['More like it', ['agatha-all-along', 'visionquest', 'silo', 'raised-by-wolves', 'black-mirror', 'the-man-in-the-high-castle', 'killjoys']], ['More fantasy', ['mayfair-witches', 'legacies', 'lovecraft-country', 'the-passage', 'true-blood', 'hotd']]],
+const PLAIN: Record<PlaceId, [Says, string[]][]> = {
+  discover: [['New to you', ['hexed', 'the-super-mario-galaxy-movie', 'the-devil-wears-prada-2', 'hoppers', 'jumanji-open-world', 'send-help', 'the-cat-in-the-hat', 'toy-story-5']], [['Because you liked', 'Stardust'], ['the-school-for-good-and-evil', 'practical-magic', 'the-mummy-returns', 'casper', 'wicker', 'lake-house', 'encanto', 'wonder-woman']], ['Shows to begin', ['heartstopper', 'silo', 'from-scratch', 'mayfair-witches', 'this-is-going-to-hurt', 'legacies', 'snowfall', 'killjoys']], ['For all of you', ['luca', 'turning-red', 'kubo-and-the-two-strings', 'the-lego-movie', 'strange-world', 'monsters-vs-aliens', 'puss-in-boots', 'brave']]],
+  movie: [[['More like', 'Avengers: Age of Ultron'], ['wonder-woman', 'star-trek-into-darkness', 'ultraman-rising', 'code-8-part-ii', 'godzilla-x-kong-the-new-empire', 'aliens-vs-predator-requiem', 'gladiator']], [['More', 'Action'], ['the-mummy-returns', 'speed', 'bullet-train', 'demolition', 'heat', 'puss-in-boots', 'vixen-the-movie']]],
+  show: [[['More like', 'Loki'], ['agatha-all-along', 'visionquest', 'silo', 'raised-by-wolves', 'black-mirror', 'the-man-in-the-high-castle', 'killjoys']], [['More', 'Fantasy'], ['mayfair-witches', 'legacies', 'lovecraft-country', 'the-passage', 'true-blood', 'hotd']]],
   person: [['Known for', ['speed', 'gravity', 'congeniality', 'blind-side', 'the-proposal', 'bird-box', 'practical-magic']], ['Newest', ['practical-magic-2', 'lost-city', 'bullet-train', 'bird-box', 'oceans-8', 'minions']]],
-  studio: [['Newest', ['lanterns', 'a-knight-of-the-seven-kingdoms', 'last-of-us', 'hotd', 'the-gilded-age', 'white-lotus', 'euphoria']], ['More of HBO', ['westworld', 'true-detective', 'chernobyl', 'silicon', 'boardwalk', 'succession', 'wire']]],
+  studio: [['Newest', ['lanterns', 'a-knight-of-the-seven-kingdoms', 'last-of-us', 'hotd', 'the-gilded-age', 'white-lotus', 'euphoria']], [['More from', 'HBO'], ['westworld', 'true-detective', 'chernobyl', 'silicon', 'boardwalk', 'succession', 'wire']]],
   music: [], books: [],
 };
-export const plainOf = (on: PlaceId, turn: number): { name: string; kind?: 'album' | 'book'; titles?: Title[]; made?: Made[] } => {
-  if (on === 'music') return turn % 2 ? { name: 'Newly added', kind: 'album', made: albums.slice(6, 15) } : { name: 'Because you play Folklore', kind: 'album', made: albums.slice(8, 18) };
-  if (on === 'books') return turn % 2 ? { name: 'New to you', kind: 'book', made: books.slice(9, 18) } : { name: 'Because you liked Circe', kind: 'book', made: books.slice(11) };
-  const [name, ids] = PLAIN[on][turn % PLAIN[on].length]!;
-  return { name, titles: pick(ids) };
+export const plainOf = (on: PlaceId, turn: number): { title: Says; items: Item[] } => {
+  if (on === 'music') return turn % 2 ? { title: 'Newly added', items: things(albums.slice(6, 15), 'album') } : { title: ['Because you play', 'Folklore'], items: things(albums.slice(8, 18), 'album') };
+  if (on === 'books') return turn % 2 ? { title: 'New to you', items: things(books.slice(9, 18), 'book') } : { title: ['Because you liked', 'Circe'], items: things(books.slice(11), 'book') };
+  const [title, ids] = PLAIN[on][turn % PLAIN[on].length]!;
+  return { title, items: items(pick(ids)) };
 };
+
+/** What stands at the foot of a feature, whichever row draws it. */
+export const footOf = (id: string, look: string, on: PlaceId): { title: Says; items: Item[]; people?: Person[]; votes?: boolean } => {
+  if (id === 'ranked') { const list = listOn(on); return { title: list.name, items: items(list.titles, (_, i) => `Number ${i + 1}`), votes: true }; }
+  if (id === 'maker') { const house = houseOn(on, look); return { title: ['Best of', house.name], items: items(house.titles, years), people: on === 'movie' ? castOn(on) : undefined }; }
+  if (id === 'world') { const world = worldOn(on, look); return { title: ['The order of', world.name], items: [...items(world.titles, (title) => (title.kind === 'show' ? 'Show' : years(title))), ...things(world.books, 'book', () => 'Book')], people: world === middle ? undefined : castOn('movie') }; }
+  if (id === 'decade') return { title: ['Begin with', look === 'genre' ? 'Animation' : timeOn(on).name], items: items(look === 'genre' ? genreOn.titles : timeOn(on).titles, years) };
+  if (id === 'friend') { const { face, titles } = friendOn(on); return { title: ['Five stars from', face.name], items: items(titles) }; }
+  if (id === 'artist') { const { name, albums } = artistOn(look); return { title: ['Albums by', name], items: things(albums, 'album', madeIn) }; }
+  if (id === 'author') { const { name, books } = authorOn(look); return { title: ['Books by', name], items: things(books, 'book', madeIn) }; }
+  const { name, titles } = someoneOn(on, look);
+  return { title: ['Movies with', name], items: items(titles, years) };
+};
+/** Every kind of row that has what it needs for this one. by hand: how many titles each needs before it looks like what it is */
+export const rowsOf = (id: string, look: string, on: PlaceId): Design[] => {
+  const { items, people, votes } = footOf(id, look, on), many = items.length, films = items.every(({ kind }) => kind === 'film'), wide = items.filter(({ wide }) => wide).length;
+  const has: Partial<Record<Design, boolean>> = {
+    cards: true, numbers: many > 2, tucked: many > 2, records: items.every(({ kind }) => kind === 'album'), wide: wide > 3, lines: many > 4, people: !!people?.length, pairs: films && many > 5, votes: votes && many > 4, large: wide > 3 && wide === many, left: many > 3 && items.every(({ show }) => show), two: films && many > 9, first: many > 4 && (wide > 0 || !films),
+  };
+  return (Object.keys(has) as Design[]).filter((one) => has[one]).sort((a, b) => Number(unapproved.includes(a)) - Number(unapproved.includes(b)));
+};
+
+/** Those in front of a wall of posters, which stays dark. */
+const walled = ['someone wall', 'maker network', 'maker studio', 'decade decade', 'artist wall'];
+/** What a page picks from by itself: only what is approved, and over one bright picture nothing that needs a calm ground or is as large as that picture. */
+export const suits = (id: string, look: string, on: PlaceId) => rowsOf(id, look, on).filter((one) => !unapproved.includes(one) && (walled.includes(`${id} ${look}`) || !['lines', 'first', 'large'].includes(one)));
 
 /** How many of those a page has. */
 export const plainsOf = (on: PlaceId) => PLAIN[on].length || 2;
