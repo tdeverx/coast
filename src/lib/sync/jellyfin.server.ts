@@ -488,20 +488,21 @@ async function runJellyfinScan(
     const recordIssue = async (reason: string) => {
       missingItems.set(item.id,reason);
       const values = { ...catalogueIssue(instance.id, item, reason), showId: rootId ?? pageParent?.showId ?? null };
+      const hash=evidenceHashes.get(item.id);
+      const cacheable=hash&&['episode-identity','missing-tmdb-season','missing-tmdb-episode',
+        'missing-tmdb-title','conflicting-ids'].includes(reason);
+      const kept={resolutionHash:cacheable?hash:null,retryAt:cacheable?new Date(Date.now()+86400000):null};
       // An unmapped item has no existing access or catalogue state to invalidate.
       if (!known) {
-        const hash=evidenceHashes.get(item.id);
-        const cacheable=hash&&['episode-identity','missing-tmdb-season','missing-tmdb-episode',
-          'missing-tmdb-title','conflicting-ids'].includes(reason);
-        unmappedIssues.set(item.id,cacheable?{...values,resolutionHash:hash,retryAt:new Date(Date.now()+86400000)}:values);
+        unmappedIssues.set(item.id,{...values,...kept});
         return null;
       }
       await db.transaction(async tx => {
         await ensureConnected(tx, true);
         await lockJellyfinItem(tx, instance.id, item.id, pageParent);
-        await tx.insert(jellyfinCatalogueIssues).values(values).onConflictDoUpdate({
+        await tx.insert(jellyfinCatalogueIssues).values({...values,...kept}).onConflictDoUpdate({
           target: [jellyfinCatalogueIssues.instanceId, jellyfinCatalogueIssues.externalId],
-          set: values,
+          set: {...values,...kept},
         });
         await tx.update(providerItems).set({ snapshot: sql`${providerItems.snapshot} - 'catalogueMatch' - 'screenAccess'` })
           .where(eq(providerItems.id, known.providerItem.id));
@@ -679,6 +680,17 @@ async function runJellyfinScan(
       if (row.reason && !('alias' in row && row.alias)) missingItems.set(row.id,row.reason);
     }
   }
+  /** The same for those that were linked and lost their match. The first look took their access away for
+   * everyone, so the next account has nothing left to do for them, and needn't ask TMDB again. */
+  async function reuseLapses(page:AvailableItem[]) {
+    const lapsed = page.filter(item => (item.kind === 'episode' || item.kind === 'season') && !missingItems.has(item.id) &&
+      knownItems.has(item.id) && !knownItems.get(item.id)!.providerItem.catalogueMatch);
+    if (!lapsed.length) return;
+    for (const row of await childEvidence(instance.id,lapsed,pageParentLookup(instance.id,page,undefined,settledShows(page)),true)) {
+      evidenceHashes.set(row.id,row.hash);
+      if (row.reason && !row.alias) missingItems.set(row.id,row.reason);
+    }
+  }
   async function flushPage() {
     const ids = [...availableTitles.keys()];
     // Access is granted only for items returned by this user's authenticated page.
@@ -819,6 +831,7 @@ async function runJellyfinScan(
     if(userScope)await prepareMappings(items.filter(item=>!knownItems.has(item.id)));
     for(const item of items)hydratedItems.set(item.id,item);
     await reuseMisses(items.filter(item=>!knownItems.has(item.id)),items);
+    await reuseLapses(items);
     // Only count requested items, not their recursively checked ancestors.
     let review = 0, missingShow = 0;
     for (const item of items) if (!await importItem(item)) {
@@ -1127,6 +1140,7 @@ async function runJellyfinScan(
         }
         details=details.filter(item=>!missingItems.has(item.id));
       }
+      if (!changes && !seed) await reuseLapses(items);
       if (details.length) await prepareMemberMappings(details.filter(item=>!missingItems.has(item.id)), lookup);
       // Cold member pages can begin with an episode. Its first hierarchy
       // lookup imports the series guide after prepareMappings has already run.

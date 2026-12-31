@@ -143,8 +143,9 @@ export async function unresolvedRoots(instanceId:string,items:AvailableItem[]){
 }
 
 // Reuse a negative result only for the same authenticated, still unmapped
-// child. This is never evidence of ownership, access or a successful match.
-export async function childEvidence(instanceId:string,items:AvailableItem[],lookup:ReturnType<typeof pageParentLookup>){
+// child, or with `lapsed` for one that was mapped and lost its match. This is
+// never evidence of ownership, access or a successful match.
+export async function childEvidence(instanceId:string,items:AvailableItem[],lookup:ReturnType<typeof pageParentLookup>,lapsed=false){
  const inputs=[];
  for(const item of items){
   if(!item.showId||!['season','episode'].includes(item.kind))continue;
@@ -177,7 +178,8 @@ export async function childEvidence(instanceId:string,items:AvailableItem[],look
       i(id text,identity text,parent uuid,root text,season bigint,episode bigint,imdb text,tvdb text) cross join scope
     left join seasons s on s.show_id=i.parent and s.season_number=i.season
     left join episodes e on e.show_id=i.parent and e.season_number=i.season and e.episode_number=i.episode and e.season_id=s.media_id
-    where not exists(select 1 from provider_items p where p.instance_id=${instanceId} and p.external_id=i.id)
+    where not exists(select 1 from provider_items p where p.instance_id=${instanceId} and p.external_id=i.id
+      ${lapsed ? sql`and p.snapshot ? 'catalogueMatch'` : sql``})
    )
    select c.id,c.hash,c.alias,j.reason from candidates c left join jellyfin_catalogue_issues j
     on j.instance_id=${instanceId} and j.external_id=c.id and j.resolution_hash=c.hash and j.retry_at>now()
