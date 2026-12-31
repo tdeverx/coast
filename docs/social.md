@@ -26,6 +26,8 @@ One review per person and title shares the existing rating. Friends can see the 
 
 On the page of a movie, show or game each comment and review is a card of words without artwork. Words that go on past it end in “more”, and a press opens all of them in the sidebar. The row of reviews starts with what friends gave it, from two ratings on, and what TMDB, Trakt or Steam gave it. After the words of friends come those of people there. They are only read in Coast and lead to where they were written. What Trakt marks as a spoiler is not shown.
 
+The Stats row on the page of a movie, show, album, book, comic or game puts your own numbers beside those of friends. A friend is only named there for what they share: when they saw or played something needs activity, how far they read needs progress, both for the dates of a book, and stars need ratings. Episodes nobody has begun keep their name and picture to themselves. Managed profiles and shared links do not have the row.
+
 Only the writer can edit or delete a comment. An edit changes the words in place. Deleting a comment removes its words and reactions. If anyone answered, their replies keep the original place and audience. Each reply also respects its own writer's settings. Deleting the text of a review keeps the stars and answers. Removing the stars erases the text too, including during a bulk sync. Rating the title again cannot bring those words back.
 
 Replying to someone else's message notifies the writer of the selected line in Activity, subject to their reaction notification preferences. The notice contains no message text. Coast checks access again when reading the notice and opens the same sidebar conversation as the title, Friends and profile cards.

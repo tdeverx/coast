@@ -102,6 +102,7 @@ async function insightSummary(request: ProviderTransport, path: string, language
     rating: data.vote_count ? (data.vote_average ?? undefined) : undefined,
     votes: data.vote_count ?? undefined,
     facts,
+    money: data.budget && data.revenue ? { cost: data.budget, made: data.revenue } : undefined,
     crew: [...crew.values()],
   };
 }

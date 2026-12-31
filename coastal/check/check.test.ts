@@ -236,3 +236,12 @@ test('a page comes in through a door', () => {
   expect(file("<script>import a from '../../coastal/layout/Bar.svelte';</script>", 'page')).toBe(1);
   expect(file('const note = { stays: 4 };', 'page', 'x.ts')).toBe(1);
 });
+
+test('a drawing of a Graph says where its parts lie, and still takes its look from the tokens', () => {
+  const part = '<svg><path d="M0 0" /></svg><span style:left="{x}px" style:--n={n}></span>', loud = '<span style:color="red"></span>';
+  const said = (file: string, text: string) => checkFile(file, text, 'kit', new Set(['ink'])).map((one) => one.text);
+  expect(said('graphs/Wall.svelte', part)).toEqual([]);
+  expect(said('elements/Tile.svelte', part)).toHaveLength(3);
+  expect(said('graphs/Wall.svelte', loud)).toHaveLength(1);
+  expect(said('graphs/Wall.svelte', '<style>.a { color: #ff0000; gap: 13px; }</style>').length).toBeGreaterThan(1);
+});
