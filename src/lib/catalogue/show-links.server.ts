@@ -31,6 +31,9 @@ export async function linkedPlace(showId: string, seasonNumber: number | undefin
 /** This show and the one it is a season of, for whoever follows that one: its new episodes are news to them too. Not once they dropped it. */
 export const followedAs = (show: SQL, user: SQL | string) => sql`(select ${show} union all select l.root_id from show_links l where l.part_id=${show} and l.state='linked' and l.shown<>'own'
   and not exists(select 1 from tracking_state gone where gone.user_id=${user} and gone.media_id=l.root_id and gone.dropped))`;
+/** The same the other way round, for a query over many shows: these, and those that are a season of one of them. `shows` has no brackets of its own. */
+export const followedFrom = (shows: SQL, user: SQL | string) => sql`(${shows} union all select l.part_id from show_links l where l.root_id in (${shows}) and l.state='linked' and l.shown<>'own'
+  and not exists(select 1 from tracking_state gone where gone.user_id=${user} and gone.media_id=l.root_id and gone.dropped))`;
 
 const day = (value?: string) => value ? Date.parse(value.slice(0, 10)) / 86_400_000 : NaN;
 /** Every known date of the library's episodes is the date TMDB has for that number, give or take a time zone. */

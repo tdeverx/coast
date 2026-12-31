@@ -139,6 +139,19 @@ run('what comes is what you follow, by its hour or else its day, and nothing you
   expect(coming.some(({ item }) => other.ids.includes(item.id))).toBe(false);
   expect(ask('coming', { from: '2026-03-02T05:00:00.000Z', to: '2026-04-09T05:00:00.000Z' })).rejects.toThrow();
 });
+run('a season TMDB keeps as a show of its own comes to whoever began the show it belongs to, until they drop that', async () => {
+  const root = await series('Told every year', [[1, 1, '2020-01-01']]), part = await series('Told once more', [[1, 1, '2027-06-03']]), sql = getSql();
+  const from = '2027-06-01T05:00:00.000Z', to = '2027-06-08T05:00:00.000Z', comes = async () => (await ask<ComingAnswer>('coming', { from, to })).coming.map(({ item }) => item.id);
+  await getDb().insert(s.trackingState).values({ userId: me, mediaId: root.ids[0]!, watched: true });
+  expect(await comes()).toEqual([]);
+  await getDb().insert(s.showLinks).values({ rootId: root.show, seasonNumber: 2, partId: part.show, partSeason: 1, state: 'linked', madeBy: 'admin', reason: 'admin' });
+  expect(await comes()).toEqual([part.ids[0]!]);
+  await sql`update show_links set shown='own' where part_id=${part.show}`;
+  expect(await comes()).toEqual([]);
+  await sql`update show_links set shown='all' where part_id=${part.show}`;
+  await sql`insert into tracking_state(user_id,media_id,dropped) values(${me},${root.show},true) on conflict(user_id,media_id) do update set dropped=true`;
+  expect(await comes()).toEqual([]);
+});
 run('a party stays a night with friends once its room is gone, without whoever was only invited', async () => {
   const film = await add('movie', 'Together', {}, false), sql = getSql(), room = crypto.randomUUID();
   await sql`insert into synced_rooms(id,host_id,media_id,media_type,duration_seconds,created_at,ended_at) values(${room},${me},${film},'video',6000,now()-interval '9 days',now()-interval '8 days')`;
