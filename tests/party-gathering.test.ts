@@ -30,6 +30,20 @@ test('a place somebody said a moment ago has moved on with the film, unless they
   expect(gather('room', here('ann', loads('ben')), place(102.5))).toEqual({ waits: true, awaited: ['ben'], positionSeconds: 100 });
 });
 
+test('what a busy server gets to late does not make anybody late', () => {
+  // Ben stood where the party was, and Coast only handled that 4.5 seconds later.
+  says('ann', 100); heardFrom('room', 'ben', { positionSeconds: 95.5, revision: 1, measuredAt: Date.now() - 4_500 });
+  expect(gather('room', here('ann', 'ben'), place(100))).toEqual({ waits: false });
+  // Whoever is really behind still is.
+  heardFrom('room', 'ben', { positionSeconds: 91, revision: 1, measuredAt: Date.now() - 4_500 });
+  expect(gather('room', here('ann', 'ben'), place(100))).toMatchObject({ waits: true, awaited: ['ben'], positionSeconds: 95.5 });
+  // A device's clock that is far off is only believed so far, and never about what is still to come.
+  heardFrom('room', 'ben', { positionSeconds: 80, revision: 1, measuredAt: 0 });
+  expect(gather('room', here('ann', 'ben'), place(100)).positionSeconds).toBe(90);
+  heardFrom('room', 'ben', { positionSeconds: 95, revision: 1, measuredAt: Date.now() + 60_000 });
+  expect(gather('room', here('ann', 'ben'), place(100)).positionSeconds).toBe(95);
+});
+
 test('it goes on once everybody stands at that place with something to play', () => {
   const waiting = place(97, { revision: 2, waiting: true });
   says('ann', 100, 1); says('ben', 97, 2);

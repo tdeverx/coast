@@ -7,6 +7,8 @@ import { inSyncSeconds, tooFarSeconds } from './model';
  */
 type Person = {
   at: number;
+  /** When their player was at `position`. A busy server can get to what they said seconds later. */
+  measured: number;
   /** Where their player was, and the revision of the timeline it had seen. Older browsers don't say. */
   position: number | null;
   revision: number;
@@ -25,6 +27,8 @@ export type Now = { revision: number; positionSeconds: number; paused: boolean; 
 
 /** A player often loads once more just after it arrived. Only someone who stayed there this long is waited for. */
 const arrivesMs = 5_000;
+/** No older than this is believed, whatever a device says about when that was. */
+const lateMs = 10_000;
 const freshMs = 4_000, awayMs = 15_000;
 /** So many stops within this time are a line that is too slow for what it gets. */
 const stopsMs = 180_000, stopsKept = 3, aloneMs = 300_000;
@@ -46,7 +50,7 @@ function personOf(roomId: string, userId: string) {
     rooms.set(roomId, people = new Map());
   }
   let person = people.get(userId);
-  if (!person) people.set(userId, person = { at: Date.now(), position: null, revision: -1, coming: false, thereSince: 0, aloneUntil: 0, stops: [], lower: false });
+  if (!person) people.set(userId, person = { at: Date.now(), measured: Date.now(), position: null, revision: -1, coming: false, thereSince: 0, aloneUntil: 0, stops: [], lower: false });
   return person;
 }
 /** Someone is in the party. `midway` when it already plays without them. */
@@ -60,11 +64,11 @@ export function wentOut(roomId: string, userId: string) {
 }
 export function forgetGathering(roomId: string) { rooms.delete(roomId); moved.delete(roomId); }
 /** A heartbeat said where a player is. */
-export function heardFrom(roomId: string, userId: string, said: { positionSeconds?: number; revision?: number }) {
+export function heardFrom(roomId: string, userId: string, said: { positionSeconds?: number; revision?: number; measuredAt?: number }) {
   const person = personOf(roomId, userId), now = Date.now();
   // Asleep, or without a line: the party went on, and they come to it like someone new.
   if (now - person.at > awayMs) person.coming = true;
-  person.at = now; person.position = said.positionSeconds ?? null; person.revision = said.revision ?? -1;
+  person.at = now; person.measured = Math.min(now, Math.max(now - lateMs, said.measuredAt ?? now)); person.position = said.positionSeconds ?? null; person.revision = said.revision ?? -1;
 }
 /** Another title, or their own lower bitrate: what stopped them before no longer counts. */
 export function startAfresh(roomId: string, userId?: string) {
@@ -93,8 +97,9 @@ export function gather(roomId: string, here: Here[], now: Now): Gathered {
   const able = here.filter(person => !person.unavailable).map(({ userId, buffering }) => {
     const person = personOf(roomId, userId);
     const since = Date.now() - person.at, runs = !now.waiting && !now.paused && !buffering;
-    // They played on since they said so.
-    const place = person.position !== null && person.revision === now.revision && since < freshMs ? person.position + (runs ? since / 1000 : 0) : null;
+    // They played on since their player was there, also while what they said waited for its turn. Taken for where they are now, a busy server
+    // would find them behind and send everybody back.
+    const place = person.position !== null && person.revision === now.revision && since < freshMs ? person.position + (runs ? (Date.now() - person.measured) / 1000 : 0) : null;
     const behind = place === null ? null : now.positionSeconds - place;
     if (person.coming) {
       if (buffering || behind !== null && Math.abs(behind) > inSyncSeconds) person.thereSince = 0;

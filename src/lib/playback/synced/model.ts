@@ -60,8 +60,13 @@ export function alignStep(player:Follower,party:Followed):'seek'|'wait'|'stay'|'
 export function jumpTarget(party:Followed,landingSeconds:number){return party.positionSeconds+(party.force||party.paused?0:landingSeconds);}
 /** What a jump cost: the time until the picture moved, without what it has played since. */
 export function landingTime(elapsedMs:number,playedSeconds:number){return Math.max(0,Math.min(longestLandingSeconds,elapsedMs/1000-playedSeconds));}
-/** Small differences are played away. Nobody hears it. */
-export function followRate(behind:number,chasing=false){const far=Math.abs(behind);return far<=0.25?1:1+Math.sign(behind)*(chasing?0.12:far>0.5?0.06:0.03);}
+/** This close, a player that was catching up goes on at its normal speed. */
+const caughtUpSeconds=0.1;
+/**
+ * Small differences are played away. Nobody hears it. A player that began to (`now` is its speed) goes on until it is there,
+ * or it would change its speed again and again at the edge of what is left alone, and each change can be seen.
+ */
+export function followRate(behind:number,chasing=false,now=1){const far=Math.abs(behind),under=now!==1&&(now>1)===(behind>0);return far<=(under?caughtUpSeconds:0.25)?1:1+Math.sign(behind)*(chasing?0.12:far>0.5?0.06:0.03);}
 export function compatibleSource(room:{mediaId:string;mediaType:string;edition:string;durationSeconds:number},playback:{mediaId:string;mediaType:string;edition:string|null;durationSeconds:number|null}) {
   return room.mediaId===playback.mediaId && room.mediaType===playback.mediaType && room.edition===(playback.edition||'') && room.durationSeconds>0 && !!playback.durationSeconds && Math.abs(room.durationSeconds-playback.durationSeconds)<=2;
 }

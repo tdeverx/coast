@@ -34,6 +34,8 @@ In the new interface the player's keys work on every page while something plays 
 
 Picture in picture is the browser's own window, from the player's controls or with P. The whole screen gives way to the page, the small player shows the still and says the film is in its own window, and asking for the whole screen brings it back. Only browsers that offer it have the button (Chrome, Edge, Safari, and Firefox from 153). Subtitles come along in Safari and Firefox; Chrome has no place for them there. Songs, audiobooks and shared links don't have it.
 
+While something plays, the rows of a page keep what they show, because the progress of what plays would otherwise make them all load again every minute. They catch up on the next page, when it is over, after a minute on hold, and at once for what someone changes themselves. Notifications and the session are still looked at every minute.
+
 When a party stands still for someone for more than a second, everyone sees who it is: in the small player's line, over the film and in the party's page in the hub, with what is missing. Whoever the others wait for is told that instead.
 
 The shared page shell keeps an opaque black canvas outside the animated route content. It covers the full page on Library, Search and other screens without a hero; hero pages expose only the hero area, using the same responsive height token as the hero itself. Content gutters, shelf gaps and short pages remain black during navigation.

@@ -176,7 +176,7 @@ export async function roomState(userId:string,id:string,input?:unknown):Promise<
 }
 async function readRoom(userId:string,id:string,input?:unknown):Promise<RoomState>{
   await authorized(userId,id);
-  const heartbeat=input===undefined?null:v.parse(v.object({buffering:v.boolean(),unavailable:v.optional(v.boolean(),false),positionSeconds:v.optional(position),revision:v.optional(v.pipe(v.number(),v.integer()))}),input);
+  const heartbeat=input===undefined?null:v.parse(v.object({buffering:v.boolean(),unavailable:v.optional(v.boolean(),false),positionSeconds:v.optional(position),measuredAt:v.optional(v.pipe(v.number(),v.finite())),revision:v.optional(v.pipe(v.number(),v.integer()))}),input);
   return getSql().begin(async sql=>{
     const [r]=await sql`SELECT * FROM synced_rooms WHERE id=${id} FOR UPDATE`;
     await requirePartyUse(sql,userId,r.media_id,r.media_type,r.host_id);

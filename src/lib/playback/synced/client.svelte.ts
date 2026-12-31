@@ -2,13 +2,15 @@ import {reader,alignReading,attachReading,closeReading} from '#lib/reading/clien
 import type { ReadingSessionView } from '#lib/reading/model.js';
 import {api,message,ApiError,isFeatureDisabled} from '#lib/ui/client.js';
 import {player,playMedia,playbackSnapshot,alignPlayback,stopPlayback} from '#lib/playback/client.svelte.js';
+import {partyClock} from './clock';
 import {timelinePosition,canControl,compatibleSource,inSyncSeconds,tooFarSeconds,type RoomState,type PartySettings,type PartyTimeline,type PartyMessage,type PartyMessages} from './model';
 import {openPartyLine,withMessage,type PartyLine} from './line';
 export const syncedPlayer=$state({room:null as RoomState|null,userId:'',busy:false,notice:'',changing:false,joining:false,unavailableMediaId:null as string|null});
 let unavailableSource:string|null=null;
 function sourceKey(room:RoomState){return JSON.stringify([room.mediaId,room.mediaType,room.edition,room.durationSeconds,room.readingFormat??null]);}
 function clearUnavailable(){unavailableSource=null;syncedPlayer.unavailableMediaId=null;}
-let offset=0,lastResponse=0,polling=false,generation=0;
+const clock=partyClock();
+let lastResponse=0,polling=false,generation=0;
 /** The party's open line: timelines the moment they change, and its messages. The heartbeat stays for presence, buffering and the clock. */
 export const partyLine=$state({up:false,messages:[] as PartyMessage[]});
 let line:PartyLine|null=null,lineRoom='';
@@ -54,7 +56,9 @@ export function setSyncPreferences(patch:Partial<typeof syncPreferences>){
  try{localStorage.setItem(`coast:party-preferences:${syncedPlayer.userId}`,JSON.stringify(syncPreferences));}catch{/* Keep the current session preference when browser storage is unavailable. */}
  align(true);
 }
-export function localSyncDrift(){const r=syncedPlayer.room,snapshot=playbackSnapshot();return r&&snapshot&&matchesPlayback(r)?Math.abs(snapshot.positionSeconds-timelinePosition(r,Date.now()+offset)-syncPreferences.offsetSeconds):null;}
+/** An answer says what time it is at Coast. */
+function heard(room:RoomState,asked:number){lastResponse=Date.now();clock.heard(Date.parse(room.serverTime),asked,lastResponse);}
+export function localSyncDrift(){const r=syncedPlayer.room,snapshot=playbackSnapshot();return r&&snapshot&&matchesPlayback(r)?Math.abs(snapshot.positionSeconds-timelinePosition(r,Date.now()+clock.offset)-syncPreferences.offsetSeconds):null;}
 export function canControlPlayback(){return !!syncedPlayer.room&&canControl(syncedPlayer.room,syncedPlayer.userId);}
 export function canInviteToParty(){const r=syncedPlayer.room;return !r||r.settings.acceptInvites&&(isSyncHost()||r.settings.invitations==='everyone'&&r.participants.some(p=>p.userId===syncedPlayer.userId&&p.joined));}
 export function canEditPartyQueue(){return !!syncedPlayer.room&&(isSyncHost()||syncedPlayer.room.settings.queue==='everyone');}
@@ -88,7 +92,7 @@ const staysBehindMs=8_000;
 function align(force=false){
   if(reader.session?.shared)return;
   const r=syncedPlayer.room;if(r?.mediaType==='reading'){if(matchesReading(r)&&!reader.syncing)void alignReading(r.reading??null).catch(cause=>syncedPlayer.notice=message(cause));return;}if(!r||syncedPlayer.changing||player.loading||!player.session||!matchesPlayback(r))return;
-const now=Date.now()+offset,place=timelinePosition(r,now),target=Math.max(0,Math.min(r.durationSeconds,place+syncPreferences.offsetSeconds)),waits=r.bufferingPaused&&!r.paused;
+const now=Date.now()+clock.offset,place=timelinePosition(r,now),target=Math.max(0,Math.min(r.durationSeconds,place+syncPreferences.offsetSeconds)),waits=r.bufferingPaused&&!r.paused;
   const at=playbackSnapshot()?.positionSeconds??target;
   // Whether somebody chose another place, or this is only where the party has come to by itself.
   if(!followed||followed.id!==r.id||followed.mediaId!==r.mediaId||Math.abs(timelinePosition(followed,now)-place)>0.5)together=false;
@@ -107,7 +111,7 @@ export async function startSynced(){
   if(syncedPlayer.busy)return;
   const epoch=++generation;
   syncedPlayer.busy=true;syncedPlayer.notice='';
-  try{const room=await api<RoomState>('synced',{playbackId:reader.session?undefined:player.session?.id,readingSessionId:reader.session?.id,paused:player.paused,positionSeconds:playbackSnapshot()?.positionSeconds||0,...(player.session?.mediaType==='audio'?{queue:player.audioQueue.map(p=>p.id).slice(0,200),queueIndex:Math.max(0,player.audioIndex)}:{})});if(epoch!==generation)return;syncedPlayer.room=room;remember(syncedPlayer.room.id);followLine();lastResponse=Date.now();offset=Date.parse(syncedPlayer.room.serverTime)-Date.now();align();}
+  try{const asked=Date.now(),room=await api<RoomState>('synced',{playbackId:reader.session?undefined:player.session?.id,readingSessionId:reader.session?.id,paused:player.paused,positionSeconds:playbackSnapshot()?.positionSeconds||0,...(player.session?.mediaType==='audio'?{queue:player.audioQueue.map(p=>p.id).slice(0,200),queueIndex:Math.max(0,player.audioIndex)}:{})});if(epoch!==generation)return;syncedPlayer.room=room;remember(syncedPlayer.room.id);followLine();heard(room,asked);align();}
   catch(cause){if(epoch===generation)syncedPlayer.notice=message(cause);}finally{syncedPlayer.busy=false;}
 }
 async function attachPrepared(id:string,playbackId:string,reading=false){
@@ -125,13 +129,13 @@ export async function adoptSynced(id:string){
   adopted.add(id);loadSyncPreferences();
   const epoch=generation;
   try{
-    const room=await api<RoomState>(`synced/${id}`,undefined,'GET');
+    const asked=Date.now(),room=await api<RoomState>(`synced/${id}`,undefined,'GET');
     if(epoch!==generation||syncedPlayer.room||room.ended||room.hostId!==syncedPlayer.userId||!matchesPlayback(room))return;
     // Coast only knew the last place this player reported. Everyone gets the exact one, and whether it is paused. Until then
     // nothing moves this player, so its film never jumps.
     syncedPlayer.changing=true;
     try{
-      syncedPlayer.room=room;remember(id);followLine();lastResponse=Date.now();offset=Date.parse(room.serverTime)-Date.now();
+      syncedPlayer.room=room;remember(id);followLine();heard(room,asked);
       const snapshot=playbackSnapshot();
       if(snapshot)await syncedCommand('seek',{positionSeconds:snapshot.positionSeconds});
       if(syncedPlayer.room?.id===id&&player.paused!==syncedPlayer.room.paused)await syncedCommand(player.paused?'pause':'play');
@@ -151,11 +155,11 @@ export async function joinSynced(room:RoomState){
     syncedPlayer.room=room;
     if(room.mediaId){if(room.mediaType==='reading'){if(!matchesReading(room))await attachReading(await api<ReadingSessionView>(`reading/${room.mediaId}/matching`,{edition:room.edition}));}else{if(reader.session)await closeReading();await playMedia(room.mediaId,{mediaType:room.mediaType,edition:room.edition,expectedDuration:room.durationSeconds,fromStart:true,startSeconds:placeOf(room),...bitrateIn(room)});}}
     if(epoch!==generation)return;
-    const attached=room.mediaId?await attachPrepared(room.id,room.mediaType==='reading'?reader.session!.id:player.session!.id,room.mediaType==='reading'):await api<RoomState>(`synced/${room.id}/join`,{revision:room.revision});
+    const asked=Date.now(),attached=room.mediaId?await attachPrepared(room.id,room.mediaType==='reading'?reader.session!.id:player.session!.id,room.mediaType==='reading'):await api<RoomState>(`synced/${room.id}/join`,{revision:room.revision});
     if(epoch!==generation)return;
     syncedPlayer.room=attached;
     player.audioQueue=attached.mediaType==='audio'?attached.queueItems:[];player.audioIndex=attached.mediaType==='audio'?attached.queueIndex:-1;
-    remember(room.id);lastResponse=Date.now();offset=Date.parse(syncedPlayer.room.serverTime)-Date.now();
+    remember(room.id);heard(attached,asked);
   }catch(cause){if(epoch!==generation)return;alignPlayback({positionSeconds:0,paused:true});syncedPlayer.room=null;remember(null);syncedPlayer.notice=message(cause);throw cause;}
   finally{syncedPlayer.busy=false;syncedPlayer.changing=false;syncedPlayer.joining=false;followLine();align();}
 }
@@ -180,11 +184,11 @@ async function sendCommand(action:PartyAction,extra:Record<string,unknown>={}){
     for(let attempt=0;attempt<3;attempt++){
       try{
         // With the item it was meant for, a play, pause or seek still counts after somebody else's.
-        const next=await api<RoomState>(`synced/${r.id}/command`,{action,revision,...(timelineActions.includes(action)&&r.mediaId?{expected:{mediaId:r.mediaId,edition:r.edition}}:{}),...extra});
+        const asked=Date.now(),next=await api<RoomState>(`synced/${r.id}/command`,{action,revision,...(timelineActions.includes(action)&&r.mediaId?{expected:{mediaId:r.mediaId,edition:r.edition}}:{}),...extra});
         if(epoch!==generation||syncedPlayer.room?.id!==r.id)return;
         if(next.revision<syncedPlayer.room.revision)return;
         syncedPlayer.room=next;clearUnavailable();syncedPlayer.notice='';
-        offset=Date.parse(next.serverTime)-Date.now();lastResponse=Date.now();align();return;
+        heard(next,asked);align();return;
       }catch(cause){
         // Item changes must survive a heartbeat revision race, but recheck authority before retrying.
         if(!['item','location','queue'].includes(action)||!(cause instanceof ApiError)||cause.status!==409||attempt===2)throw cause;
@@ -219,9 +223,9 @@ export async function pollSynced(){
   try{
     const snapshot=playbackSnapshot();
     const unavailable=!!r.mediaId&&(sourceKey(r)===unavailableSource||r.mediaType!=='reading'&&!!snapshot?.unavailable);
-    const {chat,...next}=await api<RoomState&{chat?:PartyMessages}>(`synced/${r.id}/heartbeat`,{...(line&&!line.up?{after:line.last??0}:{}),buffering:!reader.session?.shared&&!!r.mediaId&&!unavailable&&(r.mediaType==='reading'?!matchesReading(r)||reader.loading||reader.rendering:!snapshot||snapshot.buffering),unavailable,...(snapshot&&r.mediaType!=='reading'&&matchesPlayback(r)?{positionSeconds:Math.max(0,snapshot.positionSeconds-syncPreferences.offsetSeconds),revision:r.revision}:{})});
+    const {chat,...next}=await api<RoomState&{chat?:PartyMessages}>(`synced/${r.id}/heartbeat`,{...(line&&!line.up?{after:line.last??0}:{}),buffering:!reader.session?.shared&&!!r.mediaId&&!unavailable&&(r.mediaType==='reading'?!matchesReading(r)||reader.loading||reader.rendering:!snapshot||snapshot.buffering),unavailable,...(snapshot&&r.mediaType!=='reading'&&matchesPlayback(r)?{positionSeconds:Math.max(0,snapshot.positionSeconds-syncPreferences.offsetSeconds),revision:r.revision,...(clock.known?{measuredAt:started+clock.offset}:{})}:{})});
     if(epoch!==generation||syncedPlayer.room?.id!==r.id||syncedPlayer.changing||next.revision<syncedPlayer.room.revision)return;
-    offset=Date.parse(next.serverTime)-(started+Date.now())/2;lastResponse=Date.now();
+    heard(next,started);
     if(chat)line?.receive(chat);
     if(next.ended||!next.participants.some(p=>p.userId===syncedPlayer.userId&&p.joined)){
       alignPlayback({positionSeconds:snapshot?.positionSeconds||0,paused:true});syncedPlayer.notice=next.ended?'Synced session ended.':'You are no longer participating.';syncedPlayer.room=null;remember(null);return;

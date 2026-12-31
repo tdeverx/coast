@@ -923,7 +923,7 @@ export function createPlaybackEngine(options: {
         if(state.paused){media.playbackRate=1;pause(true);}
         else if(step==='hold'){media.playbackRate=1;pause(true);holdTimer=setTimeout(realignSynced,(media.currentTime-state.positionSeconds)*1000);}
         else {
-          media.playbackRate=followRate(state.positionSeconds-media.currentTime,step==='chase');
+          media.playbackRate=followRate(state.positionSeconds-media.currentTime,step==='chase',media.playbackRate);
           if(media.paused)void media.play().catch(cause=>{
             if(cause instanceof DOMException&&cause.name==='NotAllowedError'&&!media.muted){
               // Muted playback is permitted when async source preparation outlasts the Join gesture.

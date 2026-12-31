@@ -17,6 +17,7 @@
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
   import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
   import { api, refreshRouteDependencies } from '#lib/ui/client.js';
+  import { holdContentRevision } from '#lib/ui/content-revision.svelte.js';
   import { falls } from './falls';
   import { clearEmpty, isEmpty, passing } from './empty.svelte';
   import { along, clearFoot, foot } from './foot.svelte';
@@ -327,6 +328,14 @@
   });
   const present = $derived(!!user && (data.capabilities.social && data.capabilities.presence || !!data.homeParts?.friends));
   $effect(() => { if (present) return startPresence(() => !!player.session && !player.paused, () => false, () => !!player.session); });
+
+  // While something plays the rows of a page stay as they are, also when a look at the session finds something new, like the progress of what plays. They catch up
+  // on the next page, once it is over, and when it was on hold for a while.
+  const runs = $derived(playback.engine.active ? !player.paused : !!listening.book && !listening.paused), on = $derived(playback.engine.active || !!listening.book);
+  let rests = $state(false);
+  // by hand: a minute on hold, longer than a party ever waits for someone, and as long as between two looks at the session.
+  $effect(() => { if (runs || !on) { rests = false; return; } const timer = setTimeout(() => { rests = true; }, 60_000); return () => clearTimeout(timer); });
+  $effect(() => { void page.url.pathname; if (on && !rests) return untrack(() => holdContentRevision(page.data)); });
 
   // The session is looked at once a minute and when the window comes back. One that ran out leads to signing in, and back here after.
   onMount(() => {
