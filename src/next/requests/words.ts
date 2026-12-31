@@ -3,6 +3,7 @@ import type { Step } from 'coastal';
 import { bumpHours, lastOut, type FollowMode, type RequestAbout, type RequestEntry, type RequestMoves, type RequestPerson } from '#lib/media/request-pages.js';
 import type { RequestDestination } from '#lib/media/requests.js';
 import type { MediaView } from '#lib/ui/types.js';
+import { dateOf } from '../for-you/cards';
 import { seasonsOf, serversFor, startOf, stateOf } from '../card/menu/request';
 import { day, many, percent, time } from '../when';
 
@@ -17,13 +18,14 @@ export function said(seasons: readonly number[]): string {
 export const whatOf = ({ seasons, is4k }: Pick<RequestEntry, 'seasons' | 'is4k'>) => `${said(seasons)}${is4k ? ', 4K' : ''}`;
 
 /** Where a request is on its way, from asked to there. */
-export const stages = ['Waiting for a yes', 'Approved', 'On its way', 'Ready to watch'] as const;
-type Known = Pick<RequestEntry, 'state'>;
-export const stageOf = ({ state }: Known, moves?: RequestMoves): 0 | 1 | 2 | 3 => (state === 'available' ? 3 : moves || state === 'processing' ? 2 : state === 'approved' ? 1 : 0);
+export const stages = ['Waiting for a yes', 'Waiting for release', 'Processing', 'Downloading', 'Available'] as const;
+type Known = Pick<RequestEntry, 'state' | 'comes'>;
+/** The day the first of it is out, while that is still ahead, or null when nobody knows one. Nothing once some of it is out. A day begins when it does for the server, in UTC, or a bump is offered that it turns down; the day that is said stays the one it has. */
+const aheadOf = ({ comes }: Known, now: Date) => (comes ? new Date(comes) <= now ? undefined : dateOf(comes) : comes);
+/** It only downloads when Seerr's own queue has it. What Seerr calls processing is no more than let through, so until then what counts is whether it is out. */
+export const stageOf = (one: Known, moves?: RequestMoves, now = new Date()): 0 | 1 | 2 | 3 | 4 => (one.state === 'available' ? 4 : moves ? 3 : one.state !== 'approved' && one.state !== 'processing' ? 0 : aheadOf(one, now) === undefined ? 2 : 1);
 /** Turned down, or it never got through. */
 export const isOut = ({ state }: Known) => state === 'declined' || state === 'failed' || state === 'cancelled';
-/** How sharp its picture is. by hand: each step is one anybody can see */
-export const clearOf = (one: Known, moves?: RequestMoves) => (isOut(one) ? 0 : [0, 0.3, 0.45 + (moves?.done ?? 0) * 0.4, 1][stageOf(one, moves)]!);
 
 const dayOf = (at: Date) => new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
 /** Just now. Today at 14:02. Yesterday at 9:10. 12 March. */
@@ -42,26 +44,29 @@ export function untilOf(ends: string | undefined, now = new Date()): string | un
   return hours < 48 ? `about ${many(hours, 'hour')}` : `about ${many(Math.round(hours / 24), 'day')}`;
 }
 const movesSaid = (moves?: RequestMoves, now?: Date) => (moves ? [percent(moves.done), untilOf(moves.ends, now)].filter(Boolean).join(', ') : undefined);
-/** Each step with who took it and when. */
+/** Each step and when it was. */
 export function stepsOf(one: RequestEntry, moves?: RequestMoves, now = new Date()): Step[] {
-  const at = stageOf(one, moves), { answer } = one;
+  const at = stageOf(one, moves, now), { answer } = one, out = aheadOf(one, now);
   return [
     { name: 'You asked', line: when(one.asked, now), icon: 'send' },
-    { name: at < 1 ? 'An answer' : answer?.by ? `${answer.by} said yes` : 'Approved', line: at < 1 ? one.held === 'home' ? 'Whoever runs your home says yes first' : one.held ? 'Coast holds on to it for now' : undefined : answer && when(answer.at, now), icon: 'check' },
-    { name: 'On its way', line: at === 2 ? movesSaid(moves, now) ?? 'Coast is looking for it' : undefined, icon: 'download' },
-    { name: 'Ready to watch', line: at === 3 && one.ready ? when(one.ready, now) : undefined, icon: 'play' },
+    { name: at < 1 ? 'An answer' : 'Approved', line: at < 1 ? one.held === 'home' ? 'Whoever runs your home says yes first' : one.held ? 'Coast holds on to it for now' : undefined : answer && when(answer.at, now), icon: 'check' },
+    { name: at > 1 ? 'Released' : stages[1], line: at === 1 ? out ? day(out, now) : 'No date yet' : undefined, icon: 'calendar' },
+    { name: stages[2], line: at === 2 ? 'Coast is looking for it' : undefined, icon: 'search' },
+    { name: stages[3], line: at === 3 ? movesSaid(moves, now) : undefined, icon: 'download' },
+    { name: stages[4], line: at === 4 && one.ready ? when(one.ready, now) : undefined, icon: 'play' },
   ];
 }
 /** How far along those it stands: in the middle of a step, or as far as the download is. */
-export const placeOf = (one: Known, moves?: RequestMoves) => { const at = stageOf(one, moves); return at + (at === 3 ? 0.99 : at === 2 && moves ? Math.min(0.99, moves.done) : 0.5); };
+export const placeOf = (one: Known, moves?: RequestMoves) => { const at = stageOf(one, moves); return (at && at + 1) + (at === 4 ? 0.99 : at === 3 ? Math.min(0.99, moves!.done) : 0.5); };
+const saidOf = (one: RequestEntry, at: number, moves?: RequestMoves) => [whatOf(one), at > 0 && at < 4 ? stages[at]!.toLowerCase() : ''].filter(Boolean).join(', ') + (at === 3 ? ` ${percent(moves!.done)}` : '');
 /** One line for a list. */
-export const lineOf = (one: RequestEntry, moves?: RequestMoves) => (one.state === 'failed' ? 'It never arrived' : isOut(one) ? one.answer?.reason ?? whatOf(one) : [whatOf(one), stageOf(one, moves) === 2 && moves ? percent(moves.done) : ''].filter(Boolean).join(', '));
+export const lineOf = (one: RequestEntry, moves?: RequestMoves) => (one.state === 'failed' ? 'It never arrived' : isOut(one) ? one.answer?.reason ?? whatOf(one) : saidOf(one, stageOf(one, moves), moves));
 
 /** Whether it can be bumped now, or from when on. Nothing while it comes in, or once it is there. */
 export function bumpOf(one: RequestEntry, moves?: RequestMoves, now = new Date()): { can: boolean; line?: string } | undefined {
   if (!one.bumps || one.person || moves || isOut(one) || one.state === 'available') return;
-  const from = new Date(one.bumps), out = one.comes ? new Date(one.comes) : undefined;
-  if (one.comes === null || out && out > now && out > from) return { can: false, line: `Not released yet. You can bump it ${out ? `from ${day(out, now)}` : 'once it is'}` };
+  const from = new Date(one.bumps), out = aheadOf(one, now);
+  if (out === null || out && new Date(one.comes!) > from) return { can: false, line: `Not released yet. You can bump it ${out ? `from ${day(out, now)}` : 'once it is'}` };
   if (from <= now) return { can: true, line: `Says you still want it, once every ${bumpHours} hours` };
   return { can: false, line: `${one.bumped ? `Bumped ${low(when(one.bumped, now))}` : 'It’s new'}. You can bump it ${one.bumped ? 'again ' : ''}${dayOf(from) === dayOf(now) ? 'today' : 'tomorrow'} at ${time(from)}` };
 }
@@ -82,7 +87,7 @@ export const followed: Record<FollowMode, { title: string; line: string }> = {
 export function groupsOf(all: readonly RequestEntry[], fresh: readonly string[], moves: Record<string, RequestMoves> = {}) {
   const now = (one: RequestEntry) => fresh.includes(one.id) && !isOut(one), rest = all.filter((one) => !now(one)), at = (...stages: number[]) => rest.filter((one) => !isOut(one) && stages.includes(stageOf(one, moves[one.id])));
   return [
-    { name: 'Now', big: true, all: [...all.filter(now), ...at(3)] }, { name: 'On its way', big: false, all: at(1, 2) },
+    { name: 'Now', big: true, all: [...all.filter(now), ...at(4)] }, { name: 'On its way', big: false, all: at(1, 2, 3) },
     { name: 'Waiting for a yes', big: false, all: at(0) }, { name: 'Not this time', big: false, all: rest.filter(isOut) },
   ].filter((group) => group.all.length);
 }

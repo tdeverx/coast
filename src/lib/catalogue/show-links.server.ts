@@ -2,7 +2,7 @@
 // Episodes, files and history stay with the show TMDB gives them to. `show_episodes` and `show_seasons` read them as part of both.
 import { and, eq, ne, or, sql, TransactionRollbackError, type SQL } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
-import { externalIds, seasons, showLinks, type ShowLinkShown } from '#lib/server/db/schema.js';
+import { externalIds, showLinks, type ShowLinkShown } from '#lib/server/db/schema.js';
 import type { TmdbAdapter } from '#lib/providers/tmdb/adapter.server.js';
 import type { Metadata } from '#lib/providers/contracts.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
@@ -24,7 +24,7 @@ export async function linkedPlace(showId: string, seasonNumber: number | undefin
   const [place] = await getDb().select({ showId: showLinks.partId, seasonNumber: showLinks.partSeason, tmdbId: externalIds.externalId })
     .from(showLinks).innerJoin(externalIds, and(eq(externalIds.mediaId, showLinks.partId), eq(externalIds.provider, 'tmdb'), eq(externalIds.mediaKind, 'show')))
     .where(and(eq(showLinks.rootId, showId), eq(showLinks.seasonNumber, seasonNumber), eq(showLinks.state, 'linked'),
-      sql`not exists (select 1 from ${seasons} own where own.show_id=${showLinks.rootId} and own.season_number=${showLinks.seasonNumber})`)).limit(1);
+      sql`not exists (select 1 from filled_seasons own where own.show_id=${showLinks.rootId} and own.season_number=${showLinks.seasonNumber})`)).limit(1);
   return place;
 }
 
@@ -102,7 +102,8 @@ export async function discoverLink(adapter: TmdbAdapter, root: Place, library: r
   if (root.seasonNumber < 1 || !library.length) return;
   const [settled] = await getDb().select({ id: showLinks.id }).from(showLinks).where(and(eq(showLinks.state, 'linked'), or(
     and(eq(showLinks.rootId, root.showId), eq(showLinks.seasonNumber, root.seasonNumber)), eq(showLinks.partId, root.showId)))).limit(1);
-  const [own] = await getDb().select({ id: seasons.mediaId }).from(seasons).where(and(eq(seasons.showId, root.showId), eq(seasons.seasonNumber, root.seasonNumber))).limit(1);
+  // One that is empty, or hidden because TMDB doesn't have it, is no season of its own.
+  const [own] = await getDb().execute(sql`select 1 from filled_seasons where show_id=${root.showId}::uuid and season_number=${root.seasonNumber} limit 1`);
   if (settled || own) return;
   const question = JSON.stringify([root, library, title]);
   if (adapter.cacheScope && nowhere.peek(question)) return;
@@ -235,7 +236,7 @@ export async function linkSameSeries(showId: string, series: string | undefined,
     const rootId = linked[0]?.root ?? first.id, partId = rootId === showId ? owner.id : showId;
     const root = stories.find(({ id }) => id === rootId)!, part = stories.find(({ id }) => id === partId)!;
     const taken = await tx.execute<{ last: number }>(sql`select coalesce(max(season_number),0)::int as last from (
-      select season_number from seasons where show_id=${rootId}::uuid union all select season_number from show_links where root_id=${rootId}::uuid and state<>'removed') numbers`);
+      select season_number from filled_seasons where show_id=${rootId}::uuid union all select season_number from show_links where root_id=${rootId}::uuid and state<>'removed') numbers`);
     if (!root.numbers.length || part.numbers.length > 12) return;
     for (const [index, partSeason] of part.numbers.entries())
       await saveLink(tx, { rootId, seasonNumber: taken[0]!.last + index + 1, partId, partSeason }, 'suggested', 'coast', 'series');

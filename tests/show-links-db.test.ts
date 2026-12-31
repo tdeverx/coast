@@ -385,3 +385,77 @@ run('a show that was only found by name gets its seasons when it is chosen', asy
   await makeSplit(w.actor, { rootId: root.id, partId: found.id });
   expect((await w.page(root.id)).seasons).toHaveLength(3);
 });
+
+/** A season of the root from before TMDB had it as a show: empty, or hidden with the episodes the library gave it. */
+async function emptied(rootId: string, hidden = false, number = 3) {
+  const [season] = await getDb().insert(s.media).values({ kind: 'season', title: `Season ${number}`, catalogueExcluded: hidden } as never).returning();
+  await getDb().insert(s.seasons).values({ mediaId: season!.id, showId: rootId, seasonNumber: number });
+  for (const episodeNumber of hidden ? [1, 2, 3] : []) {
+    const [episode] = await getDb().insert(s.media).values({ kind: 'episode', title: `Old ${episodeNumber}`, catalogueExcluded: true } as never).returning();
+    await getDb().insert(s.episodes).values({ mediaId: episode!.id, showId: rootId, seasonId: season!.id, seasonNumber: number, episodeNumber });
+  }
+  return season!.id;
+}
+const seasonsOn = async (w: Awaited<ReturnType<typeof world>>, id: string) => (await w.page(id)).seasons.map((one) => [one.seasonNumber, one.item?.seasonTitle ?? null]);
+const moveUp = async () => { const text = await Bun.file(new URL('../drizzle/0177_emptied_seasons.sql', import.meta.url)).text(); await getSql().begin(async (tx) => { await tx.unsafe(text.slice(text.indexOf('DO $$'))); }); };
+
+for (const hidden of [false, true]) run(`${hidden ? 'a hidden season' : 'a season TMDB emptied'} doesn’t take the number of the show it became`, async () => {
+  const w = await world({ layout: 'separate', shared: true });
+  await importTmdb('show', String(w.rootTmdb));
+  const root = await w.rootId(), empty = await emptied(root, hidden);
+  await w.scan();
+  expect(await w.links()).toMatchObject([{ root, season: 3, state: 'suggested', reason: 'series' }]);
+  const [{ id }] = await w.links();
+  await changeSplit(w.actor, id, {});
+  const whole = [[1, null], [2, null], [3, 'The Late Prince']];
+  expect(await seasonsOn(w, root)).toEqual(whole);
+  expect((await w.page(root)).seasons.some((one) => one.item?.id === empty)).toBe(false);
+  expect((await splitShows(w.actor)).links.find((one) => one.id === id)).toMatchObject({ taken: false });
+  // By hand it is the same number, whether it is given or not.
+  await removeSplit(w.actor, id);
+  await makeSplit(w.actor, { rootId: root, partId: await w.partId() });
+  expect(await w.links()).toMatchObject([{ season: 3, state: 'linked' }]);
+  await changeSplit(w.actor, id, { season: 4 });
+  const [moved] = (await w.links()).filter((one) => one.state === 'linked');
+  await changeSplit(w.actor, moved!.id, { season: 3 });
+  expect(await seasonsOn(w, root)).toEqual(whole);
+});
+
+for (const how of ['found', 'moved by the update', 'changed by hand'] as const) run(`files of a hidden season end up with the show it became, ${how}`, async () => {
+  const w = await world({ layout: 'inside' }), sql = getSql();
+  await importTmdb('show', String(w.rootTmdb));
+  const root = await w.rootId(), old = await emptied(root, true), item = w.items.find((one) => one.Type === 'Season' && one.IndexNumber === 3);
+  // What the library still knows of it.
+  await getDb().insert(s.providerItems).values({ instanceId: w.instance.id, externalId: item.Id, kind: 'season', mediaId: old, snapshot: {} } as never);
+  await getDb().insert(s.externalIds).values({ mediaId: old, provider: `jellyfin:${w.instance.id}`, externalId: item.Id, mediaKind: 'season' } as never);
+  if (how !== 'found') {
+    await importTmdb('show', String(w.partTmdb));
+    await getDb().insert(s.showLinks).values({ rootId: root, partId: await w.partId(), seasonNumber: 4, partSeason: 1, state: 'linked', madeBy: 'admin', reason: 'admin' });
+    await w.scan();
+    expect(await w.issues()).not.toEqual([]);
+    expect(await w.playable(await w.episode(3, 1))).toBe(0);
+    if (how === 'changed by hand') await changeSplit(w.actor, (await w.links())[0]!.id, { season: 3 });
+    else await moveUp();
+  }
+  await w.scan();
+  expect(await w.issues()).toEqual([]);
+  expect((await w.links()).filter((one) => one.state === 'linked')).toMatchObject([{ root, season: 3 }]);
+  for (const e of [1, 2]) expect(await w.playable(await w.episode(3, e))).toBe(1);
+  expect(await seasonsOn(w, root)).toEqual([[1, null], [2, null], [3, 'The Late Prince']]);
+  expect((await sql<{ show: string }[]>`select s.show_id as show from provider_items p join seasons s on s.media_id = p.media_id where p.external_id = ${item.Id}`)[0]!.show).toBe(await w.partId());
+});
+
+for (const [what, reason, listed, number] of [['a suggestion that was taken', 'series', true, 3], ['one made by hand when TMDB has no such season any more', 'admin', false, 3],
+  ['not one made by hand while TMDB still has the season', 'admin', true, 4], ['not one numbered after the files', 'episode-ids', false, 4]] as const) run(`the update moves up ${what}`, async () => {
+  const w = await world({ layout: 'separate' });
+  await w.scan();
+  const root = await w.rootId(), part = await w.partId();
+  await emptied(root, true);
+  await getDb().insert(s.showLinks).values({ rootId: root, partId: part, seasonNumber: 4, partSeason: 1, state: 'linked', madeBy: 'admin', reason });
+  if (listed) await getSql()`update metadata_snapshots set raw = jsonb_set(raw, '{children}', (raw->'children') || '[{"seasonNumber":3}]'::jsonb) where media_id = ${root} and provider = 'tmdb'`;
+  await moveUp();
+  expect(await w.links()).toMatchObject([{ season: number, state: 'linked' }]);
+  expect((await seasonsOn(w, root)).at(-1)).toEqual([number, 'The Late Prince']);
+  await moveUp();
+  expect(await w.links()).toMatchObject([{ season: number }]);
+});

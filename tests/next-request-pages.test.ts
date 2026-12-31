@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { RequestDestination } from '../src/lib/media/requests';
 import type { RequestAbout, RequestEntry } from '../src/lib/media/request-pages';
-import { answersOf, bumpOf, clearOf, everyone, furthestOf, groupsOf, leftToAsk, lineOf, moviesOf, openSeasons, placeOf, roomSaid, said, seasonLine, stageOf, stateOf, stepsOf, untilOf, watchedSaid, when } from '../src/next/requests/words';
+import { answersOf, bumpOf, everyone, furthestOf, groupsOf, leftToAsk, lineOf, moviesOf, openSeasons, placeOf, roomSaid, said, seasonLine, stageOf, stateOf, stepsOf, untilOf, watchedSaid, when } from '../src/next/requests/words';
 import { writeAs } from 'coastal/plain';
 
 writeAs('en-GB');
@@ -16,19 +16,24 @@ test('seasons are said the short way', () => {
   expect([[], [4], [5, 4], [1, 2, 3], [1, 3, 5]].map(said)).toEqual(['Movie', 'Season 4', 'Seasons 4 and 5', 'Seasons 1 to 3', 'Seasons 1, 3 and 5']);
 });
 
-test('a request stands where it is, and its picture gets sharper on the way', () => {
+test('a request stands where it is', () => {
   const moves = { done: 0.5 }, all = [ask(), ask({ state: 'approved' }), ask({ state: 'processing' }), ask({ state: 'available' })];
-  expect(all.map((one) => stageOf(one))).toEqual([0, 1, 2, 3]);
-  expect(stageOf(ask({ state: 'approved' }), moves)).toBe(2);
-  const clear = [clearOf(all[0]!), clearOf(all[1]!), clearOf(all[2]!), clearOf(all[2]!, moves), clearOf(all[3]!)];
-  expect(clear).toEqual([...clear].sort()); expect([clear[0], clear.at(-1)]).toEqual([0, 1]);
-  expect(clearOf(ask({ state: 'declined' }))).toBe(0);
-  expect(placeOf(all[2]!, moves)).toBe(2.5);
+  expect(all.map((one) => stageOf(one))).toEqual([0, 2, 2, 4]);
+  expect(stageOf(ask({ state: 'approved' }), moves)).toBe(3);
+  // Let through, but nothing of it is out, or nobody knows when. Until someone says yes that is what it waits for, and what downloads anyway does.
+  const later = { comes: '2026-06-20' };
+  expect([ask({ state: 'approved', ...later }), ask({ state: 'processing', ...later }), ask({ state: 'processing', comes: null }), ask({ state: 'processing', comes: '2026-06-10' }), ask(later)].map((one) => stageOf(one, undefined, now))).toEqual([1, 1, 1, 2, 0]);
+  expect(stageOf(ask({ state: 'processing', ...later }), moves, now)).toBe(3);
+  expect([placeOf(all[0]!), placeOf(ask({ state: 'approved', comes: null })), placeOf(all[2]!), placeOf(all[2]!, moves), placeOf(all[3]!)]).toEqual([0.5, 2.5, 3.5, 4.5, 5.99]);
 });
 
-test('its steps say who and when, and nothing that is not known', () => {
+test('its steps say when, not who approved it, and nothing that is not known', () => {
   const steps = stepsOf(ask({ state: 'approved', answer: { at: at(5, 10, 14, 20), by: 'Morgan' } }), { done: 0.679, ends: at(5, 10, 18, 21) }, now);
-  expect(steps.map(({ name, line }) => [name, line])).toEqual([['You asked', 'Today at 14:02'], ['Morgan said yes', 'Today at 14:20'], ['On its way', '67%, about 20 minutes'], ['Ready to watch', undefined]]);
+  expect(steps.map(({ name, line }) => [name, line])).toEqual([['You asked', 'Today at 14:02'], ['Approved', 'Today at 14:20'], ['Released', undefined], ['Processing', undefined], ['Downloading', '67%, about 20 minutes'], ['Available', undefined]]);
+  const at2 = (more: Partial<RequestEntry>) => stepsOf(ask({ state: 'processing', ...more }), undefined, now).slice(2, 4).map(({ name, line }) => [name, line]);
+  expect(at2({ comes: '2026-06-20' })).toEqual([['Waiting for release', '20 June'], ['Processing', undefined]]);
+  expect(at2({ comes: null })[0]).toEqual(['Waiting for release', 'No date yet']);
+  expect(at2({})).toEqual([['Released', undefined], ['Processing', 'Coast is looking for it']]);
   expect(stepsOf(ask({ held: 'quiet hours' }), undefined, now)[1]).toMatchObject({ name: 'An answer', line: 'Coast holds on to it for now' });
   expect(stepsOf(ask({ state: 'approved' }), undefined, now)[1]).toMatchObject({ name: 'Approved', line: undefined });
 });
@@ -43,7 +48,9 @@ test('your list goes by what can be done, with what was just asked for on top', 
   const all = [ask({ id: 'waits' }), ask({ id: 'fresh' }), ask({ id: 'here', state: 'available' }), ask({ id: 'comes', state: 'processing' }), ask({ id: 'no', state: 'declined', answer: { at: at(5, 9, 9, 0), reason: 'No room right now' } })];
   expect(groupsOf(all, ['fresh']).map(({ name, all }) => [name, all.map(({ id }) => id)])).toEqual([['Now', ['fresh', 'here']], ['On its way', ['comes']], ['Waiting for a yes', ['waits']], ['Not this time', ['no']]]);
   expect(lineOf(all[4]!)).toBe('No room right now');
-  expect(lineOf(all[3]!, { done: 0.67 })).toBe('Season 1, 67%');
+  expect(lineOf(all[3]!, { done: 0.67 })).toBe('Season 1, downloading 67%');
+  expect(lineOf(all[3]!)).toBe('Season 1, processing');
+  expect(lineOf(ask({ state: 'approved', comes: null }))).toBe('Season 1, waiting for release');
   expect(lineOf(ask({ state: 'failed' }))).toBe('It never arrived');
 });
 
@@ -95,6 +102,20 @@ test('what isn’t out yet can’t be bumped, and says from when it can', () => 
   expect(bumpOf(ask({ bumps: old, comes: at(5, 9, 0, 0) }), undefined, now)!.can).toBe(true);
   // Out before a day has passed since asking: then the day is what it waits for.
   expect(bumpOf(ask({ bumps: at(5, 11, 14, 2), comes: at(5, 11, 0, 0) }), undefined, now)!.line).toBe('It’s new. You can bump it tomorrow at 14:02');
+});
+
+test('it is out when the server says so, wherever someone lives', () => {
+  const zone = process.env.TZ, one = ask({ state: 'approved', bumps: '2026-06-08T00:00:00.000Z', comes: '2026-06-10' });
+  try {
+    for (const place of ['Pacific/Auckland', 'America/Los_Angeles']) {
+      process.env.TZ = place;
+      const before = new Date('2026-06-09T18:00:00Z'), after = new Date('2026-06-10T01:00:00Z');
+      expect(bumpOf(one, undefined, before)!.can).toBe(false);
+      expect(stageOf(one, undefined, before)).toBe(1);
+      expect(bumpOf(one, undefined, after)!.can).toBe(true);
+      expect(stageOf(one, undefined, after)).toBe(2);
+    }
+  } finally { process.env.TZ = zone ?? 'UTC'; }
 });
 
 test('what was asked for leads to the request that is furthest from done', () => {

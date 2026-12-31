@@ -2,7 +2,7 @@
 import type { RequestMoves } from '#lib/media/request-pages.js';
 import type { LaterTitle } from '#lib/screen-pages.js';
 import { dateOf } from '../for-you/cards';
-import { untilOf } from '../requests/words';
+import { stages, untilOf } from '../requests/words';
 import { month } from '../when';
 
 export type Mark = { place: number; label: string };
@@ -12,7 +12,7 @@ const firsts = (all: Kept[]): Kept[] => all.map((one, i) => { const before = all
 /** How far your request for a title is, as the sidebar knows it. */
 export type Far = { state: NonNullable<LaterTitle['asked']>; moves?: RequestMoves };
 /** As on the page of the request. */
-const asked: Record<Far['state'], string> = { pending: 'Waits for a yes', approved: 'Asked for', processing: 'Coast is looking for it', available: 'Almost here' };
+const asked: Record<Far['state'], string> = { pending: 'Waits for a yes', approved: stages[2], processing: stages[2], available: 'Almost here' };
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function laterOf(titles: readonly LaterTitle[], now = new Date(), farOf: (title: LaterTitle) => Far | undefined = () => undefined) {

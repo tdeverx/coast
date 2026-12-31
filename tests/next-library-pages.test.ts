@@ -93,7 +93,7 @@ test('what was kept and can not be watched yet is still to come, what comes in n
   const kept = (id: string, more: Partial<LaterTitle> = {}): LaterTitle => ({ id, name: id, kind: 'movie', here: false, soon: false, ...more });
   const all = [kept('here', { here: true, asked: 'processing' }), kept('someday', { soon: true }), kept('soon', { soon: true, on: '2026-02-03' }), kept('same', { soon: true, on: '2026-02-03' }), kept('asked', { asked: 'processing' }), kept('slow', { asked: 'processing' }), kept('early', { soon: true, on: '2026-02-01', asked: 'approved' }), kept('away'), kept('show', { kind: 'show' })];
   const parts = laterOf(all, now), dated = [{ id: 'soon', mark: { place: 3, label: 'February' } }, { id: 'same', mark: undefined }];
-  expect(parts.coming).toEqual([{ id: 'early', mark: { place: 1, label: 'February' } }, ...dated, { id: 'asked', line: 'Coast is looking for it' }, { id: 'slow', line: 'Coast is looking for it' }, { id: 'someday', line: 'No date yet' }]);
+  expect(parts.coming).toEqual([{ id: 'early', mark: { place: 1, label: 'February' } }, ...dated, { id: 'asked', line: 'Processing' }, { id: 'slow', line: 'Processing' }, { id: 'someday', line: 'No date yet' }]);
   expect(parts.away).toEqual([{ id: 'away', series: false }, { id: 'show', series: true }]);
   // The sidebar knows how far each is, and hears of an answer sooner.
   const far: Record<string, Far> = { here: { state: 'processing', moves: { done: 0.9 } }, slow: { state: 'processing', moves: { done: 0.18 } }, early: { state: 'approved', moves: { done: 0.62, ends: new Date(now.getTime() + 20 * 60_000).toISOString() } }, asked: { state: 'available' }, away: { state: 'pending' } };

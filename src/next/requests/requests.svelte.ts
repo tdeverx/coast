@@ -181,7 +181,7 @@ export class Requests {
 
   /** For the pill: the one that is nearest, while it comes in. */
   readonly coming = $derived.by((): NoteContent | undefined => {
-    const near = (this.own ?? []).filter((one) => this.moves[one.id] && stageOf(one, this.moves[one.id]) === 2).sort((one, other) => this.moves[other.id]!.done - this.moves[one.id]!.done)[0];
+    const near = (this.own ?? []).filter((one) => this.moves[one.id] && stageOf(one, this.moves[one.id]) === 3).sort((one, other) => this.moves[other.id]!.done - this.moves[one.id]!.done)[0];
     if (!near) return;
     const { done } = this.moves[near.id]!, { name, wide } = shownOf(near.item);
     return { id: `coming-${near.id}`, title: name, line: `${whatOf(near)}, ${percent(done)}`, art: wide || undefined, done };

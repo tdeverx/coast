@@ -1,0 +1,36 @@
+{
+  "epoch": "v0-14-2-seasons-and-requests-2026-12-31",
+  "baseline": "71b6985608f5b9485d402932e34c5478c3f67b58",
+  "blanketAcceptance": false,
+  "review": [
+    "A season that is empty or hidden, because TMDB doesn't have it, no longer keeps its number from a show that is that season. Links put behind one move up once, unless a library's files or an admin gave the number.",
+    "The page of a request and the lists of requests say waiting for release, processing, downloading and available. Downloading only stands while Seerr's own download queue has it. Checked in a browser with made-up titles and downloads, not with a real Seerr.",
+    "A request's page says Approved without who did it, and shows the title's normal card instead of a blurred picture that sharpens."
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "8ee613ab10f2bb2b88a7eb63d3e0bcab60d5dbf34a19b61368d9ca141cda57e0",
+      "current": "76f2e3bffc001dc19ae13a19a16e086c6efeb9cb2979a10760455e6f8023d617"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "3bc00a58c9db57572f2b9162adf3124477d78c5e4a39f4f457f3c6d856a8a307",
+      "current": "5056a6c213e6086bcc59de7512e0754307289aeb9a292fe5cc4298ba1cf24745"
+    },
+    "package.json": {
+      "previous": "ebdddc5115f967282d48666546398a5f440e48a2065334bbff6198eb37adaf25",
+      "current": "e53b29b77213742901d744461b1b277f453799c6a6ef4eec42e30cf4ca1842d0"
+    },
+    "src/lib/catalogue/tmdb-match.server.ts": {
+      "previous": "dd187ecd07a7f81907e3e9e60eb7e9380b50469693ee612dae363f761aa0366e",
+      "current": "aaeb7d47c2f4848dfbbd3ac4d09c846a765013a18d4c4e2688f4bba2bf9c7a75"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "08cfca830414ce646ca7553c0dc4c1ea913dbab8a58afa55f3ceceb61285fc8c",
+      "current": "906f7c3a78fce1c4e3d1d3d0bd3bb46b1743f0ffffe3de61d121eb530f665c7f"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "d71a3979b3892161b7c20af93560f8fe1336dff9792866f28bb495cee79e3de8",
+      "current": "1dca836be57269079a44bf14c2c7cadc4491351a87abdbf06846ffd6cf5401fc"
+    }
+  }
+}

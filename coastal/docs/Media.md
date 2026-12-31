@@ -55,7 +55,7 @@ A piece that draws its pictures in another way than with an `<img>` puts `data-g
 
 `size="control"` is the same picture small, in a row or a pill. A person is always a `circle`.
 
-`clear` is for something that is still on its way, like a title someone asked for: only its colours at first, and sharper with each step until it is there. It moves from one to the next by itself.
+`clear` is for something that is still on its way: only its colours at first, and sharper with each step until it is there. It moves from one to the next by itself.
 
 ```svelte
 <Media art={title.art} name={title.name} clear={0.6} />
