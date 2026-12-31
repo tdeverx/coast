@@ -1,5 +1,5 @@
 // What stands in a row: a card and the line under it that says why it is there, a day, a ticket or a line of television. No questions and no looks in here.
-import type { Airing, CollectionsAnswer, Night } from '#lib/recommendations/your-rows.js';
+import type { Airing, CollectionsAnswer, ComingUpAnswer, Night } from '#lib/recommendations/your-rows.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
 import type { Face, Featured } from 'coastal';
@@ -73,6 +73,8 @@ export function overDay(date: Date, now = new Date(), alone = false) {
 }
 /** Something that comes out, on its day. `line`: what of it that is. */
 export type Out = { item: MediaView; date: Date; line: string };
+/** What of it comes out. `many`: how many episodes that day. */
+const comes = (item: MediaView, many: number) => (item.kind !== 'episode' ? (item.kind === 'show' ? 'A new show' : 'Comes out') : many > 1 ? `${many} episodes` : item.episodeNumber === 1 ? `Season ${item.seasonNumber} starts` : `Season ${item.seasonNumber}, episode ${item.episodeNumber}`);
 /** What comes when, one for each title and day, the nearest first. */
 export function outOn(items: ShelfItem[], now = new Date()): Out[] {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), found = new Map<string, { item: MediaView; date: Date; many: number }>();
@@ -82,15 +84,16 @@ export function outOn(items: ShelfItem[], now = new Date()): Out[] {
     const key = `${item.showId ?? item.id} ${date.getTime()}`, had = found.get(key);
     if (had) had.many += 1; else found.set(key, { item, date, many: 1 });
   }
-  return [...found.values()].sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, MANY).map(({ item, date, many }) => ({ item, date, line: item.kind !== 'episode' ? (item.kind === 'show' ? 'A new show' : 'Comes out') : many > 1 ? `${many} episodes` : item.episodeNumber === 1 ? `Season ${item.seasonNumber} starts` : `Season ${item.seasonNumber}, episode ${item.episodeNumber}` }));
+  return [...found.values()].sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, MANY).map(({ item, date, many }) => ({ item, date, line: comes(item, many) }));
 }
-/** The same as cards, with the day before the first of it. */
-export function daysOf(items: ShelfItem[], now = new Date()): One[] {
-  let last = 0;
-  return outOn(items, now).map(({ item, date, line }) => {
-    const fresh = date.getTime() !== last;
-    last = date.getTime();
-    return { title: { ...shownOf(item, true), line }, ...(fresh && { place: date.getDate(), label: overDay(date, now) }) };
+/** What comes out as cards, with the day before the first of it. An episode has the poster of its show, as the others are shows. */
+export function daysOf(coming: ComingUpAnswer['coming'], now = new Date()): One[] {
+  let last = '';
+  return coming.flatMap(({ item, on, many }) => {
+    const date = dateOf(on), fresh = on !== last;
+    if (!date) return [];
+    last = on;
+    return { title: { ...shownOf(item, true), line: comes(item, many) }, whole: item.kind === 'episode', ...(fresh && { place: date.getDate(), label: overDay(date, now) }) };
   });
 }
 /** How long until it comes out, in words. */

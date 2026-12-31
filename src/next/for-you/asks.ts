@@ -1,6 +1,6 @@
 // What is in each row, asked for when the row comes near and once a visit. No looks in here.
 import { api } from '#lib/ui/client.js';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer, WorldsAnswer } from '#lib/recommendations/your-rows.js';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingUpAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer, WorldsAnswer } from '#lib/recommendations/your-rows.js';
 import type { MusicRows } from '#lib/music/pages.js';
 import { makerHref } from '#lib/media/makers.js';
 import type { DynamicMedium, DynamicRow } from '#lib/recommendations/model.js';
@@ -11,7 +11,7 @@ import { isBucket } from '#lib/topics.js';
 import { heroOf, nameOf, screenTopics, shownOf } from '../titles';
 import { ENOUGH, MANY, MORE, and, card, channelsOf, dateOf, daysOf, doingsOf, featuredOf, known, made, minuteOf, nightOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
 import { idOf, mediumOf, shared, type Kind, type Own, type Said } from './spread';
-import { clock, many as count } from '../when';
+import { clock, many as count, today } from '../when';
 
 /** The server's word for each medium where it is about what is out. */
 const surfaces: Record<DynamicMedium, string> = { screen: 'watch', music: 'listen', reading: 'read', game: 'play' };
@@ -122,7 +122,7 @@ export class Asks {
       case 'out': return { cards: (await this.#all('discover', { surface: surfaces[own.medium], section: own.section })).slice(0, MANY).map((item) => card(item, made(item))) };
       case 'friendly': return { cards: (await this.#all('social/popular', { category: own.medium })).slice(0, MANY).map((item) => card(item, undefined)) };
       case 'miss': return { cards: (await this.#items('experiments/recommendations', { category: 'screen', available: 'true', page: '1', seed: this.seed })).slice(0, 6).map((item) => card(item, made(item))) };
-      case 'releases': return { cards: daysOf((await this.#get<{ items: ShelfItem[] }>('planning', { view: 'releases', category: 'screen' })).items) };
+      case 'releases': return { cards: daysOf((await this.#get<ComingUpAnswer>('for-you/coming-up', { kind: own.kind, from: today() })).coming) };
       case 'before': {
         const asked = this.#before ??= this.#get<BeforeAnswer>('for-you/before');
         asked.catch(() => { this.#before = undefined; });

@@ -105,7 +105,7 @@ export class Visit {
   async start() {
     if (this.about.own) return this.#own(this.about.own);
     if (!this.about.plain) await this.#ask(true);
-    const { kind, ahead } = this.about, first: Spread[] = this.about.rows ? this.about.rows(this.plan) : ahead ? (this.plan?.releases ? [{ row: 'releases' }] : []) : spread(this.plan);
+    const { kind, ahead } = this.about, first: Spread[] = this.about.rows ? this.about.rows(this.plan) : ahead ? [{ row: 'releases', kind: 'movie' }, { row: 'releases', kind: 'show' }] : spread(this.plan);
     // The rows that are only about movies and shows are on the page of either.
     this.#next = this.about.first ? [...this.about.first] : kind ? first.filter((one) => (isFixed(one) ? kind === 'movie' || kind === 'show' : this.#fits(one, kind))) : first;
     this.planned = true;

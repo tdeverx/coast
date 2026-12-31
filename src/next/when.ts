@@ -4,6 +4,8 @@ import { timed, written } from 'coastal/plain';
 type At = Date | string | number;
 const midnight = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 const other = (date: Date, now: Date) => (date.getFullYear() === now.getFullYear() ? undefined : 'numeric');
+/** `2026-03-02`, the day it is where someone is, for asking about it. */
+export const today = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
 /** `20:30`. */
 export const time = (at: At) => timed(new Date(at));
 /** The same from the minutes since midnight. What is after the next one begins again. */

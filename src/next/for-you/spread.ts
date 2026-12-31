@@ -13,7 +13,7 @@ export const mediumOf = (kind: Kind) => (Object.keys(kindsOf) as DynamicMedium[]
 export const idOf = (item: ShelfItem) => ('workId' in item && item.workId) || item.id;
 
 export type Own =
-  | { row: 'collection'; day: number } | { row: 'miss' } | { row: 'releases' } | { row: 'before'; at: number } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
+  | { row: 'collection'; day: number } | { row: 'miss' } | /** What comes out, whoever follows it. */ { row: 'releases'; kind: Watched } | { row: 'before'; at: number } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
   | { row: 'in-time' } | { row: 'tonight' } | { row: 'networks' } | { row: 'studios' } | { row: 'nights' } | { row: 'worlds' } | { row: 'loved' }
   | { row: 'top'; kind: 'movie' | 'show' }
   | { row: 'because'; seed: RowSeed<ShelfItem> } | { row: 'like'; seed: RowSeed<ShelfItem> } | { row: 'meets'; seeds: RowSeed[] }
@@ -99,7 +99,8 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
     ...when(plan.collections, { row: 'collection' as const, day }),
     ...when(plan.loved, { row: 'loved' as const }),
     { row: 'tonight' },
-    ...when(plan.releases, { row: 'releases' as const }),
+    { row: 'releases', kind: 'movie' },
+    { row: 'releases', kind: 'show' },
     ...when(plan.before, { row: 'before' as const, at: 0 }),
     ...(one ? [one] : []),
     ...when(plan.popular, { row: 'top' as const, kind: 'show' as const }),

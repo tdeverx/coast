@@ -4,7 +4,7 @@ import { closeDb, getDb, getSql } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { getConfig } from '../src/lib/server/config';
 import { yourRows } from '../src/lib/recommendations/your-rows.server';
-import type { Before, BeforeAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RowPlan, TonightAnswer, WorldsAnswer, ComingAnswer } from '../src/lib/recommendations/your-rows';
+import type { Before, BeforeAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RowPlan, TonightAnswer, WorldsAnswer, ComingAnswer, ComingUpAnswer } from '../src/lib/recommendations/your-rows';
 import { pruneTransientRecords } from '../src/lib/server/storage/retention.server';
 
 const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip;
@@ -138,6 +138,17 @@ run('what comes is what you follow, by its hour or else its day, and nothing you
   expect(coming.map(({ at, on, item }) => [at ?? on, item.id])).toEqual([['2026-03-04T02:00:00.000Z', one.ids[1]!], ['2026-03-05', one.ids[2]!], ['2026-03-06T20:00:00.000Z', one.ids[4]!], ['2026-03-07', film], ['2026-03-08', unknown]]);
   expect(coming.some(({ item }) => other.ids.includes(item.id))).toBe(false);
   expect(ask('coming', { from: '2026-03-02T05:00:00.000Z', to: '2026-04-09T05:00:00.000Z' })).rejects.toThrow();
+});
+run('coming up has everything with a day, whoever follows it, and each show once', async () => {
+  const from = '2031-05-01', of = async (kind: string, start = from) => (await ask<ComingUpAnswer>('coming-up', { kind, from: start })).coming.map(({ item, on, many }) => [item.title, on, many]);
+  await add('movie', 'Today', { releaseDate: from }, false); await add('movie', 'Later', { releaseDate: '2031-07-30' }, false);
+  await add('movie', 'Out', { releaseDate: '2031-04-30' }, false); await add('movie', 'Too far', { releaseDate: '2031-07-31' }, false); await add('movie', 'Away', { releaseDate: from, catalogueExcluded: true }, false);
+  expect(await of('movie')).toEqual([['Today', from, 1], ['Later', '2031-07-30', 1]]);
+  await add('show', 'Brand new', { releaseDate: '2031-05-04' }, false);
+  await series('Weekly', [[2, 1, '2031-04-24'], [2, 2, '2031-05-03'], [2, 3, '2031-05-10']]); await series('At once', [[1, 2, '2031-05-02'], [1, 1, '2031-05-02']]);
+  const coming = (await ask<ComingUpAnswer>('coming-up', { kind: 'show', from })).coming;
+  expect(coming.map(({ item, on, many }) => [item.kind === 'episode' ? `${item.showTitle} ${item.episodeNumber}` : item.title, on, many])).toEqual([['At once 1', '2031-05-02', 2], ['Weekly 2', '2031-05-03', 1], ['Brand new', '2031-05-04', 1]]);
+  expect(ask('coming-up', { kind: 'album', from })).rejects.toThrow(); expect(ask('coming-up', { kind: 'movie' })).rejects.toThrow();
 });
 run('a season TMDB keeps as a show of its own comes to whoever began the show it belongs to, until they drop that', async () => {
   const root = await series('Told every year', [[1, 1, '2020-01-01']]), part = await series('Told once more', [[1, 1, '2027-06-03']]), sql = getSql();
