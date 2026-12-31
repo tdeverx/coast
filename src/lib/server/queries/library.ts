@@ -5,7 +5,7 @@ import {librarySortValues,librarySegmentValues} from '#lib/library.js';
 import {libraryOrder} from './library-order';
 import { homeLimit } from '#lib/server/auth/home-limits.server.js';
 import { rewatchBoundary, rewatchFields } from '../../core/tracking/rewatch.server';
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { getDb } from '../db';
 import { withReadCancellation } from '../db/read-cancellation';
@@ -62,19 +62,17 @@ export function libraryTrackingCondition(
           : undefined;
 }
 
-/** Probe the title and its episodes through the availability indexes. */
+/** Probe the title itself, and know once which shows have an episode, instead of going through all episodes of each. */
 export function libraryScreenSource(userId: string, source: string, includesShows: boolean) {
-  const available = (id: SQL) => sql`exists (
-    select 1 from availability a
-    join provider_connections c on c.id=a.connection_id
+  const permitted = sql`join provider_connections c on c.id=a.connection_id
     join provider_instances i on i.id=c.instance_id
-    where a.media_id=${id} and a.user_id=${userId} and c.user_id=${userId}
+    where a.user_id=${userId} and c.user_id=${userId}
       and a.state='available' and c.status='connected' and i.enabled
-      ${source === 'all' ? sql`` : sql`and i.id=${source}`}
-  )`;
-  const direct = available(sql`${s.media.id}`);
-  return includesShows ? sql`(${direct} or (${s.media.kind}='show' and exists (
-    select 1 from show_episodes e where e.show_id=${s.media.id} and ${available(sql`e.media_id`)}
+      ${source === 'all' ? sql`` : sql`and i.id=${source}`}`;
+  const direct = sql`exists (select 1 from availability a ${permitted} and a.media_id=${s.media.id})`;
+  return includesShows ? sql`(${direct} or (${s.media.kind}='show' and ${s.media.id} in (
+    select a.show_id from availability a ${permitted} and a.show_id is not null
+    union all select linked.root_id from availability a join linked_seasons linked on linked.season_id=a.season_id ${permitted}
   )))` : direct;
 }
 

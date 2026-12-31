@@ -64,7 +64,7 @@ run('a season that another show has too can be played from both, for as long as 
     whole = async () => (await getDb().execute<{id:string|null}>(query`select whole.id from availability a ${query.raw(wholesOf('a'))} where a.media_id=${one}`)).flatMap(row => row.id ?? []).sort();
   expect((await playable()).has(root)).toBe(false); expect(await whole()).toEqual([part]);
   await db`insert into show_links(root_id,season_number,part_id,part_season,reason) values (${root},3,${part},1,'fixture')`;
-  for (const id of [root, part, partSeason, one]) expect((await playable()).has(id)).toBe(true);
+  for (const shown of ['both', 'all']) { await db`update show_links set shown=${shown} where root_id=${root}`; for (const id of [root, part, partSeason, one]) expect((await playable()).has(id)).toBe(true); }
   expect(await whole()).toEqual([root, part].sort());
   // Kept apart, it is only the other one's.
   await db`update show_links set shown='own' where root_id=${root}`;
