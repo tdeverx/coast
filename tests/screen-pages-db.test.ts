@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { closeDb, getDb } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
+import { whereabouts } from '../src/lib/server/queries/where.server';
 import { laterTitles, screenCards, shelfTitles } from '../src/lib/server/queries/screen-pages.server';
 
 const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip;
@@ -46,6 +47,21 @@ run('a show is as long as an episode of it, and seen once all of it is', async (
   await show('Away', [40], false);
   await getDb().insert(s.trackingState).values([some.parts[0]!, all.parts[0]!].map((mediaId) => ({ userId: me, mediaId, watched: true, playCount: 1 })));
   expect((await shelfTitles(me, 'show')).titles.map(({ id, minutes, seen }) => [id, minutes, seen])).toEqual([[none.id, 40, 0], [some.id, 25, 1], [all.id, 50, 2]]);
+});
+run('how far someone is says when they were last at it, what is left and what comes next', async () => {
+  const who = crypto.randomUUID(), db = getDb(), connected = crypto.randomUUID(), at = new Date('2026-05-04T20:00:00Z');
+  await db.insert(s.users).values({ id: who, username: `where-${who}` });
+  await db.insert(s.providerConnections).values({ id: connected, userId: who, instanceId: instance, externalUserId: 'z', status: 'connected' });
+  const film = await add('movie', 'Halfway', { runtimeMinutes: 100 }), run = await show('Running', [30, 40], true, {}, day(-30)), fresh = await show('Fresh', [30]);
+  await db.insert(s.trackingState).values([{ userId: who, mediaId: film, positionSeconds: 2400, durationSeconds: 6000, lastWatchedAt: at }, { userId: who, mediaId: run.parts[0]!, watched: true, playCount: 1, lastWatchedAt: at }]);
+  const movies = (await whereabouts(who, 'movie')).titles, shows = (await whereabouts(who, 'show')).titles;
+  expect(movies.find(({ id }) => id === film)).toMatchObject({ left: 60 });
+  expect(shows.find(({ id }) => id === run.id)?.last).toBeDefined();
+  expect(shows.some(({ id }) => id === fresh.id)).toBe(false);
+  expect(movies.find(({ id }) => id === film)?.at).toBe(film);
+  expect(shows.find(({ id }) => id === run.id)?.at).toBe(run.parts[1]!);
+  expect((await whereabouts(other, 'movie')).titles.map(({ last }) => last)).toEqual([undefined]);
+  expect(whereabouts(who, 'music')).rejects.toThrow();
 });
 run('a shelf says what someone did with each title and which server it is on, and the Collection has what is not here', async () => {
   const db = getDb(), attic = crypto.randomUUID(), second = crypto.randomUUID(), who = crypto.randomUUID(), one = crypto.randomUUID();

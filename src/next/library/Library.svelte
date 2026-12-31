@@ -1,29 +1,16 @@
-<!-- The pages that have titles and are no rows: the library's grid for each type, and Later, the lists, what is upcoming and each list. -->
+<!-- The pages that have titles and are no rows: the library's grid for each type and for movies and shows together, what is upcoming, and each list. -->
 <script lang="ts">
-  import { page } from '$app/state';
   import { knowing } from '../card/knowing.svelte';
   import List from '../lists/List.svelte';
-  import Overview from '../lists/Overview.svelte';
   import type { Place } from '../places';
-  import { useBar } from '../search/bar.svelte';
-  import Later from './Later.svelte';
-  import ListOf from './ListOf.svelte';
   import Upcoming from './Upcoming.svelte';
   import Whole from './Whole.svelte';
-  import { laterOf } from './lists';
   let { place, list, onname }: { place?: Place; /** One list someone made, in the place of a place. */ list?: string; /** Hears what that is called. */ onname?: (name: string) => void } = $props();
-  const bar = useBar();
   const known = knowing();
-  /** Which lists turned out to have something. */
-  let filled = $state<Record<string, boolean>>({});
-  const told = (id: string) => (has: boolean) => { filled[id] = has; };
-  const others = $derived(page.data.user?.access?.libraryOnly ? [] : laterOf(bar.places)), screen = $derived(bar.places.some(({ type }) => type === 'movie' || type === 'show'));
 </script>
 
 {#if list}<List id={list} {known} {onname} />
 {:else if !place}<!-- Nowhere. -->
-{:else if place.id === 'lists'}<Overview {known} />
 {:else if place.id === 'upcoming'}<Upcoming {known} />
-{:else if place.id === 'later'}<Later {known} {screen} bare={others.every(({ id }) => filled[id] === false)}>{#each others as list (list.id)}<ListOf {list} quiet {known} onfilled={told(list.id)} />{/each}</Later>
-{:else if place.type}{#key place.type}<Whole place={{ ...place, type: place.type }} {known} />{/key}
+{:else if place.type || place.id === 'screen'}{#key place.id}<Whole {place} {known} />{/key}
 {/if}

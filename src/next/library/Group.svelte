@@ -8,7 +8,7 @@
   import { shownOf, type Shown } from '../titles';
   import type { Lot } from './sentence';
   import type { Known, Shelf } from './shelf.svelte';
-  let { shelf, lot, known, as = (item) => shownOf(item) }: { shelf: Shelf<Item, All>; lot: Lot; known?: Knows; /** What a card says, where that is more than what it is. It hears which of the shelf it is too. */ as?: (item: Item, id: string) => Shown } = $props();
+  let { shelf, lot, known, as = (item) => shownOf(item), wide }: { shelf: Shelf<Item, All>; lot: Lot; known?: Knows; /** What a card says, where that is more than what it is. It hears which of the shelf it is too. */ as?: (item: Item, id: string) => Shown; /** All of them wide. */ wide?: boolean } = $props();
   const there = $derived(shelf.near(lot).flatMap((id, i) => { const item = shelf.card(id); return item ? [{ id, title: as(item, id), place: lot.places?.[i] }] : []; }));
   $effect(() => { shelf.near(lot); untrack(() => shelf.comes(lot)); });
   $effect(() => known?.show(there.map(({ title }) => title.id)));
@@ -18,4 +18,4 @@
   <!-- A number as large as its card leaves room for one of them on a phone. -->
   {#if screen.narrow}<Rank as="line" {place}><Title {title} {known} place="side" /></Rank>{:else}<Rank {place} art={title.wide || title.tall || undefined}><Title {title} caption {known} /></Rank>{/if}
 {/each}</Marked>
-{:else}<Marked mark={lot.mark} says={lot.says} many={lot.ids.length} art={there[0]?.title.wide || undefined} onend={shelf.further(lot)}>{#each there as { id, title } (id)}<Title {title} caption {known} />{/each}</Marked>{/if}
+{:else}<Marked mark={lot.mark} says={lot.says} many={lot.ids.length} art={there[0]?.title.wide || undefined} onend={shelf.further(lot)}>{#each there as { id, title } (id)}<Title {title} {wide} caption {known} />{/each}</Marked>{/if}

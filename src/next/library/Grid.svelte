@@ -15,7 +15,7 @@
   import NoneLike from './NoneLike.svelte';
   import { marksOf } from './sentence';
   import type { Known, Shelf } from './shelf.svelte';
-  let { shelf, name, settings, all = `Show all ${name.toLowerCase()}`, known, as, draws = true, none, onclear }: {
+  let { shelf, name, settings, all = `Show all ${name.toLowerCase()}`, known, as, wide, draws = true, none, onclear }: {
     shelf: Shelf<Item, All>;
     /** What it is, for a screen reader. */
     name: string;
@@ -26,6 +26,8 @@
     known?: Knows;
     /** What a card says, see `Group`. */
     as?: (item: Item, id: string) => Shown;
+    /** Every card is its wide picture, whatever it is. */
+    wide?: boolean;
     /** One of them can be picked blindly. */
     draws?: boolean;
     /** What it says when there is nothing to choose from at all, where the page has nothing else for that. */
@@ -50,7 +52,7 @@
 <Section title={name} alone list="whole" shown={shelf.as} instead={shelf.failed && !shelf.now ? away : !shelf.now ? waiting : lots.length ? undefined : nothing}>
   <Letters label="Go to" marks={marksOf(lots, shelf.said.order)} {at} onto={(key) => list?.show(key)}>
     <Lazy bind:this={list} label={name} gap="section" items={lots} key={({ key }) => key} heights={shelf.heights} onat={(key) => (at = key)}>{#snippet children(lot)}
-      <Group {shelf} {lot} {known} {as} />
+      <Group {shelf} {lot} {known} {as} {wide} />
     {/snippet}</Lazy>
   </Letters>
 </Section>

@@ -72,7 +72,8 @@ export type Spec = {
   | (Named & { as: 'people'; people: Person[] })
   /** Pictures of one title, all of one sort, and with `clips` its videos in the same row. `href` is where all pictures are. `uses`: what someone may do with a picture. */
   | (Named & { as: 'pictures'; clips?: Clips; sort: Sort; pictures: Picture[]; here?: string; onpick: (id: string) => void; uses?: Uses })
-  | (Named & { as: 'decks' | 'records'; decks: Pick<Pile, 'id' | 'name' | 'line' | 'arts' | 'href'>[] })
+  /** `add`: how another one is made, beside the title. The row is then there without any too, and says `none`. */
+  | (Named & { as: 'decks' | 'records'; decks: Pick<Pile, 'id' | 'name' | 'line' | 'arts' | 'href'>[]; add?: Act; none?: { title: string; line: string } })
   /** Songs by how often they were played. */
   | (Named & { as: 'ranked'; songs: { id: string; name: string; line?: string; art?: string[]; onclick?: () => void }[] })
   /** `loose`: beside each other, as many as there is room for, with nothing round them. */
@@ -85,7 +86,8 @@ export type Spec = {
   /** What someone did with it, each number as a picture of its own. */
   | { as: 'stats'; drawings: Drawing[] }
   | (Named & { as: 'guide'; days: Channel[]; start: number; on: Map<string, MediaView> })
-  | { as: 'across'; item: MediaView }
+  /** `over`: why it is there, over its name. `acts`: what to do with it, before the way to its page. */
+  | { as: 'across'; item?: MediaView; over?: string; acts?: Act[] }
   | { as: 'together'; piece: Piece }
   /** What asks for itself: a list page by page, what someone is in the middle of, and the places of the library. */
   | { as: 'list'; list: List; shown?: (item: ShelfItem) => Shown; /** What stands before one, when that is another than before the last. */ mark?: (item: ShelfItem) => string | undefined; onfilled?: (items: ShelfItem[]) => void; /** It holds its place while it is asked for. */ waits?: boolean }
@@ -135,8 +137,8 @@ export type Hands = {
   readonly gone: AbortSignal;
   /** Back up to the top. */
   up: () => void;
-  /** Brings one of a row into view. */
-  show: (key: string, at: number) => void;
+  /** Brings one of a row into view, or the row itself to the top. */
+  show: (key: string, at?: number) => void;
 };
 export type Fill = (hands: Hands) => Sheet;
 
@@ -154,7 +156,8 @@ export function there(one: Spec): boolean {
     case 'best': return one.titles.length > 0;
     case 'people': return one.people.length > 0;
     case 'pictures': return one.pictures.length > 0 || !!one.clips?.all.length;
-    case 'decks': case 'records': return one.decks.length > 0;
+    case 'decks': case 'records': return one.decks.length > 0 || !!one.add;
+    case 'across': return !!one.item;
     case 'ranked': return one.songs.length > 0;
     case 'lines': return one.groups.some(({ lines }) => lines.length > 0);
     case 'about': return !!(one.story || one.fits || one.rates || one.scores?.length || one.reviews?.length || one.details?.length);

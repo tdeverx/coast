@@ -1,6 +1,6 @@
 <!--
   Everything you are in the middle of, in one row. Segments go between its parts. What of it shows is set beside the menu, with the rest of the page.
-  Coast's server says what is in each part, and which parts have anything in them. The title leads to all of the part it is on.
+  Coast's server says what is in each part, and which parts have anything in them. The title leads to all of the part it is on, in the library.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -17,7 +17,7 @@
   import { Parts, partsFor } from './parts.svelte';
   import { atEpisode, hrefOf, keyOf, lies, partOf, partsOf, pathOf, typeOf, viewOf, viewsOf, type Filter, type View } from './views';
   let { who, username, known, revision, filter, onclear, onnear, onfilled }: {
-    /** Whose it is. The page behind it opens on the part this is on. */
+    /** Whose it is. */
     who: string;
     /** A profile has its own parts and never keeps another person's progress across visits. */
     username?: string;
@@ -73,7 +73,7 @@
 {/snippet}
 
 {#if !parts.filled || parts.filled.length}
-  <Section title="Progress" href={username ? undefined : hrefOf(filter.type)} {onnear} {shown} {end} instead={!items ? (row.failed ? nothing : waiting) : items.length ? undefined : nothing}>
+  <Section title="Progress" href={username ? undefined : hrefOf(filter.type, parts.view)} {onnear} {shown} {end} instead={!items ? (row.failed ? nothing : waiting) : items.length ? undefined : nothing}>
     {#snippet children(which)}
       {@const part = partOf(which)}
       {#each kept[which] ?? [] as item (item.entryId ?? item.id)}<Title title={shownOf(item, atEpisode(part))} wide={lies(part, filter.type)} caption {known} />{/each}

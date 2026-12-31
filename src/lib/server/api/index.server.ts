@@ -363,6 +363,8 @@ export const handler: RequestHandler = async (event) => {
       const pages = await import('#lib/server/queries/screen-pages.server.js');
       return Response.json(await (path[1] === 'cards' ? pages.screenCards(uid, url.searchParams.get('ids'), request.signal) : pages.shelfTitles(uid, url.searchParams.get('kind'), request.signal, url.searchParams.get('kept') === 'true')));
     }
+    if (path[0] === 'library' && path[1] === 'where' && path.length === 2 && method === 'GET')
+      return Response.json(await (await import('#lib/server/queries/where.server.js')).whereabouts(uid, url.searchParams.get('type'), request.signal));
     // The pages of the new interface for lists: all of them with their start, one whole, and the cards of what comes into view.
     if (path[0] === 'lists' && method === 'GET' && (['rows', 'cards'].includes(path[1]!) && path.length === 2 || path[2] === 'whole' && path.length === 3)) {
       const pages = await import('#lib/server/queries/list-pages.server.js');

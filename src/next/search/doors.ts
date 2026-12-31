@@ -1,6 +1,7 @@
 // Every page and thing to do that is no place in the library and no setting by itself, so the search finds it too: what opens in the sidebar, the pages further into the settings, and all of Backstage. No looks and no asking in here, so all of it can be tested.
 import type { IconName } from 'coastal';
 import { kindsOf, signs } from '../card/badges';
+import { hrefOf } from '../progress/views';
 import { logins } from '../settings/services';
 import { deeper, yours } from '../settings/yours';
 
@@ -27,9 +28,10 @@ export type Does = Record<'activity' | 'settings' | 'friends' | 'asked' | 'askin
 export const sides = (has: Has, does: Does): Door[] => [
   { id: 'activity', name: 'Activity', icon: 'bell', also: 'notifications notes news what happened', run: does.activity },
   { id: 'settings', name: 'Settings', icon: 'settings', also: 'preferences options', run: does.settings },
-  ...(has.screen ? [{ id: 'progress', name: 'Progress', icon: 'play', also: 'continue watching next up paused', to: '/progress' } satisfies Door] : []),
-  ...(has.screen && has.pins ? [{ id: 'pinned', name: 'Pinned', icon: 'pin', also: 'favourites favorites liked', to: '/progress?view=favourites' } satisfies Door] : []),
-  ...(!has.lists ? [] : [{ id: 'list', name: 'New list', icon: 'plus', also: 'make create playlist collection', run: does.list } satisfies Door]),
+  ...(has.screen ? [{ id: 'progress', name: 'Progress', icon: 'play', also: 'continue watching next up paused', to: hrefOf('all', 'continue') } satisfies Door] : []),
+  ...(has.screen && has.pins ? [{ id: 'later', name: 'Later', icon: 'bookmark', also: 'watchlist kept saved', to: hrefOf('all', 'later') } satisfies Door] : []),
+  ...(has.screen && has.pins ? [{ id: 'pinned', name: 'Pinned', icon: 'pin', also: 'favourites favorites liked', to: hrefOf('all', 'favourites') } satisfies Door] : []),
+  ...(!has.lists ? [] : [{ id: 'lists', name: 'Lists', icon: 'list', also: 'playlist playlists ranked your', to: '/lists?view=all' } satisfies Door, { id: 'list', name: 'New list', icon: 'plus', also: 'make create playlist collection', run: does.list } satisfies Door]),
   ...(has.friends ? [{ id: 'friends', name: 'Add a friend', icon: 'friends', also: 'find people everyone friends list', run: does.friends } satisfies Door] : []),
   ...(has.planning ? [{ id: 'plan', name: 'Plan a party', icon: 'party', also: 'watch together invite schedule event', run: does.plan } satisfies Door] : []),
   ...(has.requests ? [{ id: 'asked', name: 'Your requests', icon: 'ticket', also: 'asked for seerr wanted', run: does.asked } satisfies Door] : []),

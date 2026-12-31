@@ -54,7 +54,7 @@ The owner decides what else it has, with a switch each under **They can use** on
 
 | Switch | What it opens | At first |
 | --- | --- | --- |
-| Later and likes | Keeping a title for later, the Later page, and liking | On |
+| Later and likes | Keeping a title for later, what is said about those on For You, and liking | On |
 | Ratings | Giving stars | On |
 | Lists | Making lists, changing them and putting titles on them | On |
 | Trailers | Trailers on cards, at the top of a page and on a title's page | On |

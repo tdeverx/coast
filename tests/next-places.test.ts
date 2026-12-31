@@ -2,8 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import { libraryOptionsSchema } from '#lib/server/queries/library.js';
 import { libraryTypeOf, libraryTypeQuery, libraryTypes } from '#lib/library-types.js';
 import { labelPath } from '#lib/topics.js';
-import { homeOf, inClassic, movedTo, nameAt, pages, placeAt, placesFor, thingAt, types, type Has } from '../src/next/places';
-import { laterOf } from '../src/next/library/lists';
+import { homeOf, inClassic, nameAt, pages, placeAt, placesFor, thingAt, types, type Has } from '../src/next/places';
+import { keptFor } from '../src/next/library/lists';
+import { movedTo } from '../src/next/moved';
 import * as v from 'valibot';
 
 const all: Has = { features: { social: true }, planning: true, experimentalMusic: true, experimentalGaming: true, experimentalBooks: true, experimentalComics: true };
@@ -22,7 +23,7 @@ describe('the places in the menu', () => {
     expect(nameAt('/studios/Sci-Fi')).toBe('Sci-Fi');
   });
   test('the shared places, then one for each type', () => {
-    expect(names(all)).toEqual(['For You', 'Friends', 'Later', 'Lists', 'Genres', 'Upcoming', 'Movies', 'Shows', 'Music', 'Books', 'Comics', 'Games']);
+    expect(names(all)).toEqual(['For You', 'Friends', 'Genres', 'Upcoming', 'Movies and shows', 'Movies', 'Shows', 'Music', 'Books', 'Comics', 'Games']);
   });
   test('the ways to see Home honour Social independently of planning', () => {
     const way = (has: Has) => thingAt(new URL('/for-you?view=friends', 'http://coast'), placesFor(has));
@@ -31,18 +32,15 @@ describe('the places in the menu', () => {
     expect(way({ ...all, features: { social: false } })).toBeUndefined();
   });
   test('what is switched off is not there', () => {
-    expect(names(none)).toEqual(['For You', 'Later', 'Lists', 'Genres', 'Movies', 'Shows']);
-    expect(names({ ...all, features: { screen: false, planning: false, book: false } as Has['features'] })).toEqual(['For You', 'Later', 'Lists', 'Genres', 'Music', 'Comics', 'Games']);
+    expect(names(none)).toEqual(['For You', 'Genres', 'Movies and shows', 'Movies', 'Shows']);
+    expect(names({ ...all, features: { screen: false, planning: false, book: false } as Has['features'] })).toEqual(['For You', 'Genres', 'Music', 'Comics', 'Games']);
     expect(names({ ...none, features: { screen: false } as Has['features'] })).not.toContain('Genres');
   });
-  test('a profile that only gets what its home allows has For You, its library and what that says, and Discover only then', () => {
+  test('a profile that only gets what its home allows has For You and its library, and Discover only then', () => {
     const limited = { ...none, limited: true, features: { social: true }, planning: true };
-    expect(names(limited)).toEqual(['For You', 'Movies', 'Shows']);
-    const parts = { later: true, ratings: true, lists: false, trailers: true, taste: true, friends: true, discover: true, music: false, reading: false };
-    expect(names({ ...limited, parts })).toEqual(['For You', 'Later', 'Movies', 'Shows']);
-    expect(names({ ...limited, parts: { ...parts, later: false, lists: true } })).toEqual(['For You', 'Lists', 'Movies', 'Shows']);
+    expect(names(limited)).toEqual(['For You', 'Movies and shows', 'Movies', 'Shows']);
     const thing = (has: Has, discovers: boolean) => thingAt(new URL('/library?kind=movie', 'http://coast'), placesFor(has), discovers)?.ways.map(({ value }) => value);
-    expect([thing({ ...limited, parts }, true), thing(limited, false)]).toEqual([['discover', 'library'], ['library']]);
+    expect([thing(limited, true), thing(limited, false)]).toEqual([['discover', 'library'], ['library']]);
     // Theirs is of movies and shows only, whatever else its home lets it have.
     const way = (kind: string) => thingAt(new URL(`/library?kind=${kind}`, 'http://coast'), undefined, 'screen')?.ways.map(({ value }) => value);
     expect(['movie', 'show', 'music', 'book'].map(way)).toEqual([['discover', 'library'], ['discover', 'library'], ['library'], ['library']]);
@@ -58,13 +56,21 @@ describe('the places in the menu', () => {
     expect(at('/library', placesFor({ ...all, features: { screen: false } as Has['features'] }))).toBe('music');
   });
   test('a list someone made, a plan and a title are not in the menu', () => {
-    for (const href of ['/lists?view=0b1f', '/lists?view=favourites', '/genres/Drama', '/planning', '/media/1', '/backstage', '/library/x']) expect(at(href)).toBeUndefined();
-    expect(['/lists?view=watchlist', '/lists?view=all', '/genres'].map((href) => at(href))).toEqual(['later', 'lists', 'genres']);
+    for (const href of ['/lists?view=0b1f', '/lists?view=favourites', '/lists', '/genres/Drama', '/planning', '/media/1', '/backstage', '/library/x']) expect(at(href)).toBeUndefined();
+    expect([at('/genres'), at('/library?kind=screen'), at('/library?kind=screen', placesFor({ ...all, features: { screen: false } as Has['features'] }))]).toEqual(['genres', 'screen', 'music']);
   });
   test('a page that is gone leads to its new place', () => {
-    const to = (href: string) => movedTo(new URL(href, 'http://coast'));
+    const to = (href: string, own?: string) => movedTo(new URL(href, 'http://coast'), own), kept = '/library?kind=screen&which=kept';
     expect(to('/planning?view=calendar')).toBe('/planning?view=releases');
     expect([to('/planning?view=releases'), to('/planning')]).toEqual([undefined, undefined]);
+    expect(['', '?view=watching', '?view=up-next', '?view=paused&kind=show', '?view=nonsense&kind=book', '?username=robin'].map((query) => to(`/progress${query}`))).toEqual([
+      `${kept}&seen=going&order=last`, `${kept}&seen=going&order=last`, `${kept}&seen=next&order=last`, '/library?kind=show&which=kept&seen=paused&order=last', '/library?kind=book&which=kept&seen=going&order=last', '/profile/robin',
+    ]);
+    expect(['', '?view=watchlist&kind=movie', '?view=favourites', '?view=watchlist&kind=album', '?view=collection'].map((query) => to(`/lists${query}`))).toEqual([
+      `${kept}&yours=later&order=added`, '/library?kind=movie&which=kept&yours=later&order=added', `${kept}&yours=liked&order=added`, '/library?kind=album&which=kept&yours=later', kept,
+    ]);
+    // Lists are on a profile, and on For You for someone without one. One list keeps its page.
+    expect([to('/lists?view=all', 'robin'), to('/lists?view=all'), to('/lists?view=0b1f', 'robin')]).toEqual(['/profile/robin?section=lists', '/for-you', undefined]);
   });
   test('a title lives with its type', () => {
     expect(['movie', 'episode', 'artist', 'comic', 'game'].map((kind) => homeOf(kind)?.name)).toEqual(['Movies', 'Shows', 'Music', 'Comics', 'Games']);
@@ -81,9 +87,9 @@ describe('what stands on them', () => {
     }
     for (const type of libraryTypes) expect(libraryTypeOf(libraryTypeQuery(type))).toBe(type);
   });
-  test('Later has a list for each other type someone has', () => {
-    expect(laterOf(placesFor(none))).toEqual([]);
-    expect(laterOf(placesFor(all)).map(({ name }) => name)).toEqual(['Music', 'Books', 'Comics', 'Games']);
+  test('what was kept for later has a row for each type someone has', () => {
+    expect(keptFor(placesFor(none)).map(({ name }) => name)).toEqual(['Movies for later', 'Shows for later']);
+    expect(keptFor(placesFor(all))).toHaveLength(6);
   });
   test('only an address the classic interface has a page for leads there', () => {
     const there = (href: string) => inClassic(new URL(href, 'http://coast'));

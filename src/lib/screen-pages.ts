@@ -24,6 +24,20 @@ export type ShelfTitle = {
 /** From A to Z. */
 export type ShelfAnswer = { titles: ShelfTitle[]; genres: string[]; /** The servers they are on, where that is more than one. */ servers?: { id: string; name: string }[] };
 
+/** How far someone is in one of them. */
+export type WhereTitle = {
+  id: string;
+  /** When they last watched, read or played it. */
+  last?: string;
+  /** How many minutes are left of what they are in. */
+  left?: number;
+  /** What they are in the middle of: an episode of it, or the title itself. */
+  at?: string;
+  /** What comes next, the same way. */
+  next?: string;
+};
+export type WhereAnswer = { titles: WhereTitle[] };
+
 export type LaterTitle = {
   id: string; name: string; kind: 'movie' | 'show'; minutes?: number;
   /** It can be played. */
