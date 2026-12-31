@@ -3,7 +3,7 @@ import { lineOf } from '../src/next/history/words';
 import { inOrder, letterOf, type LaterTitle, type ShelfTitle } from '#lib/screen-pages.js';
 import type { Coming } from '#lib/recommendations/your-rows.js';
 import type { MediaView } from '#lib/ui/types.js';
-import { byDay, dayName, dayOf, firstOf, guideOf, monthIn, weekName } from '../src/next/library/dates';
+import { byDay, dayName, dayOf, firstOf, guideOf, weekName } from '../src/next/library/dates';
 import { laterOf } from '../src/next/library/later';
 import { outlookOf } from '../src/next/upcoming/outlook';
 import { changed, isOf, wordsOf } from '../src/next/narrow';
@@ -36,7 +36,6 @@ test('a movie says that it comes out, and further away a day has its date', () =
 });
 test('weeks are called by when they are, and a month by the week it begins in', () => {
   expect([0, 1, 2, 3].map((week) => weekName(first, week))).toEqual(['Your week', 'Next week', '24 to 30 January', '31 January to 6 February']);
-  expect([0, 1, 3].map((week) => monthIn(first, week))).toEqual([{ name: 'January', day: 0 }, undefined, { name: 'February', day: 22 }]);
 });
 
 const title = (name: string, more: Partial<ShelfTitle> = {}): ShelfTitle => ({ id: name, name, added: '2025-12-01T00:00:00Z', seen: 0, genres: [], ...more }), now = new Date(2026, 0, 10);

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { libraryOptionsSchema } from '#lib/server/queries/library.js';
 import { libraryTypeOf, libraryTypeQuery, libraryTypes } from '#lib/library-types.js';
 import { labelPath } from '#lib/topics.js';
-import { homeOf, inClassic, nameAt, pages, placeAt, placesFor, thingAt, types, type Has } from '../src/next/places';
+import { homeOf, inClassic, movedTo, nameAt, pages, placeAt, placesFor, thingAt, types, type Has } from '../src/next/places';
 import { laterOf } from '../src/next/library/lists';
 import * as v from 'valibot';
 
@@ -22,7 +22,7 @@ describe('the places in the menu', () => {
     expect(nameAt('/studios/Sci-Fi')).toBe('Sci-Fi');
   });
   test('the shared places, then one for each type', () => {
-    expect(names(all)).toEqual(['For You', 'Friends', 'Later', 'Lists', 'Genres', 'Upcoming', 'Calendar', 'Movies', 'Shows', 'Music', 'Books', 'Comics', 'Games']);
+    expect(names(all)).toEqual(['For You', 'Friends', 'Later', 'Lists', 'Genres', 'Upcoming', 'Movies', 'Shows', 'Music', 'Books', 'Comics', 'Games']);
   });
   test('the ways to see Home honour Social independently of planning', () => {
     const way = (has: Has) => thingAt(new URL('/for-you?view=friends', 'http://coast'), placesFor(has));
@@ -60,6 +60,11 @@ describe('the places in the menu', () => {
   test('a list someone made, a plan and a title are not in the menu', () => {
     for (const href of ['/lists?view=0b1f', '/lists?view=favourites', '/genres/Drama', '/planning', '/media/1', '/backstage', '/library/x']) expect(at(href)).toBeUndefined();
     expect(['/lists?view=watchlist', '/lists?view=all', '/genres'].map((href) => at(href))).toEqual(['later', 'lists', 'genres']);
+  });
+  test('a page that is gone leads to its new place', () => {
+    const to = (href: string) => movedTo(new URL(href, 'http://coast'));
+    expect(to('/planning?view=calendar')).toBe('/planning?view=releases');
+    expect([to('/planning?view=releases'), to('/planning')]).toEqual([undefined, undefined]);
   });
   test('a title lives with its type', () => {
     expect(['movie', 'episode', 'artist', 'comic', 'game'].map((kind) => homeOf(kind)?.name)).toEqual(['Movies', 'Shows', 'Music', 'Comics', 'Games']);

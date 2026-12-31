@@ -21,8 +21,7 @@ export const pages: readonly Place[] = [
   { id: 'later', href: '/lists', name: 'Later', icon: 'bookmark', core: true, also: 'watchlist kept' },
   { id: 'lists', href: '/lists?view=all', name: 'Lists', icon: 'list', also: 'playlist playlists ranked' },
   { id: 'genres', href: '/genres', name: 'Genres', icon: 'layers', also: 'genre theme mood' },
-  { id: 'upcoming', href: '/planning?view=releases', name: 'Upcoming', icon: 'calendar', also: 'releases soon guide home' },
-  { id: 'calendar', href: '/planning?view=calendar', name: 'Calendar', icon: 'calendar', core: true, also: 'releases month' },
+  { id: 'upcoming', href: '/planning?view=releases', name: 'Upcoming', icon: 'calendar', also: 'releases soon guide home calendar month' },
 ];
 const called: Record<LibraryType, Pick<Place, 'name' | 'icon' | 'also'>> = {
   movie: { name: 'Movies', icon: 'film', also: 'library films' }, show: { name: 'Shows', icon: 'tv', also: 'library series tv' }, music: { name: 'Music', icon: 'music', also: 'library albums artists songs tracks' },
@@ -37,7 +36,7 @@ export const placesFor = (has: Has): Place[] => [
   ...pages.filter(({ id }) => {
     if (has.limited) return id === 'for-you' || (id === 'later' || id === 'lists') && !!has.parts?.[id];
     if (id === 'friends') return !!has.features.social;
-    if (id === 'upcoming' || id === 'calendar') return has.planning && has.features.planning !== false;
+    if (id === 'upcoming') return has.planning && has.features.planning !== false;
     return id !== 'genres' || libraryTypes.some(type => libraryTypeEnabled(has, type));
   }),
   ...types.filter(({ type }) => libraryTypeEnabled(has, type)),
@@ -50,8 +49,8 @@ export function placeAt({ pathname, searchParams }: Address, among: readonly Pla
   if (pathname === '/library' || pathname === '/discover') { const type = libraryTypeOf(searchParams); return (type && among.find((place) => place.type === type)) ?? among.find((place) => place.type); }
   // What they kept, all their lists and each of those have one address. A list on its own is not in the menu.
   if (pathname === '/lists') { const view = searchParams.get('view') ?? 'watchlist', id = { watchlist: 'later', all: 'lists' }[view]; return among.find((place) => place.id === id); }
-  // What comes, as weeks or as a calendar, and what someone planned are views of one address. The last is not in the menu.
-  if (pathname === '/planning') { const id = { releases: 'upcoming', calendar: 'calendar' }[searchParams.get('view') ?? '']; return among.find((place) => place.id === id); }
+  // What comes and what someone planned are views of one address. The last is not in the menu.
+  if (pathname === '/planning') return searchParams.get('view') === 'releases' ? among.find(({ id }) => id === 'upcoming') : undefined;
   return among.find(({ href }) => href.split('?')[0] === pathname);
 }
 
@@ -60,6 +59,12 @@ const kinds: Record<string, LibraryType> = { movie: 'movie', collection: 'movie'
 export const homeOf = (kind: string | undefined, among: readonly Place[] = all) => (kind ? among.find(({ type }) => type && type === kinds[kind]) : undefined);
 /** The same by its address alone, for what says it there. */
 export const kindAt = (pathname: string) => (pathname.startsWith('/music/') ? 'album' : pathname.startsWith('/games/') ? 'game' : undefined);
+
+/** Where a page that is gone has its new place. Links to it are still about: in letters, in bookmarks and in what someone sent. */
+export function movedTo({ pathname, searchParams }: Address): string | undefined {
+  if (pathname === '/planning' && searchParams.get('view') === 'calendar') return '/planning?view=releases';
+  return undefined;
+}
 
 /** One of the ways to see the same thing, at the top left. */
 export type Way = { value: string; label: string; icon: IconName; href: string };

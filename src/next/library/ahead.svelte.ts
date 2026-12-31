@@ -1,4 +1,4 @@
-// What comes, a month at a time and as far as anyone knows. Upcoming and the calendar share one, so going from one to the other asks nothing twice.
+// What comes, a month at a time and as far as anyone knows. It outlives the page, so going back asks nothing twice.
 import { api } from '#lib/ui/client.js';
 import type { Coming, ComingAnswer } from '#lib/recommendations/your-rows.js';
 import { byDay, dayOf, firstOf, morningOf } from './dates';
@@ -7,8 +7,6 @@ import { byDay, dayOf, firstOf, morningOf } from './dates';
 const WEEKS = 4;
 export class Ahead {
   readonly first = firstOf();
-  /** How high each part was, for whoever comes back. */
-  readonly heights = { weeks: new Map<string, number>(), days: new Map<string, number>() };
   #coming = $state.raw<Coming[]>([]);
   get coming() { return this.#coming; }
   days = $derived(byDay(this.#coming, this.first));

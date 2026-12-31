@@ -1,4 +1,4 @@
-<!-- The pages that have titles and are no rows: the library's grid for each type, and Later, the lists, what is upcoming, the calendar and each list. -->
+<!-- The pages that have titles and are no rows: the library's grid for each type, and Later, the lists, what is upcoming and each list. -->
 <script lang="ts">
   import { page } from '$app/state';
   import { knowing } from '../card/knowing.svelte';
@@ -6,7 +6,6 @@
   import Overview from '../lists/Overview.svelte';
   import type { Place } from '../places';
   import { useBar } from '../search/bar.svelte';
-  import Calendar from './Calendar.svelte';
   import Later from './Later.svelte';
   import ListOf from './ListOf.svelte';
   import Upcoming from './Upcoming.svelte';
@@ -25,7 +24,6 @@
 {:else if !place}<!-- Nowhere. -->
 {:else if place.id === 'lists'}<Overview {known} />
 {:else if place.id === 'upcoming'}<Upcoming {known} />
-{:else if place.id === 'calendar'}<Calendar {known} />
 {:else if place.id === 'later'}<Later {known} {screen} bare={others.every(({ id }) => filled[id] === false)}>{#each others as list (list.id)}<ListOf {list} quiet {known} onfilled={told(list.id)} />{/each}</Later>
 {:else if place.type}{#key place.type}<Whole place={{ ...place, type: place.type }} {known} />{/key}
 {/if}

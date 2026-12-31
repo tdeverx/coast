@@ -1,11 +1,10 @@
-// What you follow, by the day it is on: the weeks of Upcoming and the days of the calendar. No questions and no looks in here.
-import { isOf, type Of } from '../narrow';
+// What you follow, by the day it is on: for Upcoming. No questions and no looks in here.
 import type { Coming } from '#lib/recommendations/your-rows.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import { dateOf, minuteOf, type Channel } from '../for-you/cards';
 import { picturesOf } from '../pictures';
 import { shownOf, type Shown } from '../titles';
-import { clock, month, weekday } from '../when';
+import { clock, weekday } from '../when';
 import { writtenFrom } from 'coastal/plain';
 
 /** by hand: when a day begins for whoever is still up, when an evening does, where what has no hour stands, and how much of one show counts on a day it has several parts */
@@ -55,8 +54,6 @@ export function weekName(first: Date, week: number): string {
   const from = dayAt(first, week * 7), to = dayAt(first, week * 7 + 6), year = week > 8 && to.getFullYear() !== first.getFullYear(); // by hand: nearer than this nobody asks which year
   return `${writtenFrom(from, to, { day: 'numeric', month: 'long' })}${year ? ` ${to.getFullYear()}` : ''}`;
 }
-/** Only the movies, or only the shows of it. */
-export const only = (days: Map<number, Out[]>, of: Of) => (of ? new Map([...days].map(([day, all]) => [day, all.filter(({ item }) => isOf(item.kind, of))] as const).filter(([, all]) => all.length)) : days);
 export type Guided = { channels: Channel[]; start: number; cards: Shown[] };
 /**
  * One week as a guide, a line for each evening. What is out during the day, or has no hour, waits at the start of the evening, one after the other.
@@ -78,11 +75,4 @@ export function guideOf(days: Map<number, Out[]>, week: number, first: Date): Gu
     channels.push(...lines);
   }
   return { channels, start, cards };
-}
-/** The month that begins in this week, or the one the first week is in. */
-export function monthIn(first: Date, week: number): { name: string; day: number } | undefined {
-  const day = week === 0 ? 0 : Array.from({ length: 7 }, (_, i) => week * 7 + i).find((one) => dayAt(first, one).getDate() === 1);
-  if (day === undefined) return undefined;
-  const date = dayAt(first, day);
-  return { name: month(date, first), day };
 }
