@@ -13,7 +13,8 @@
     "Firefox and what is built on it show their own pop-out button on the picture of a film again.",
     "A split show can have every season on both pages; each one's progress stays its own.",
     "The media bar and the small player have one spacing for every kind of media, and a button for picture in picture.",
-    "Split shows are shown with every season on both pages unless an admin says otherwise."
+    "Split shows are shown with every season on both pages unless an admin says otherwise.",
+    "The title over a linked season's number leads to that show."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -206,7 +207,7 @@
     },
     "src/lib/server/queries/media.ts": {
       "previous": "70db5cf48e09a5b7b24d8f56007c1d3bc64bed96196579796febb3b242753fce",
-      "current": "e18c7c6a8c76c03647ea17b2b9d6d8bd88029d3a2fc8bfe098b2bc3dc8d48543"
+      "current": "9dec7040142bbf76f30dc0ce4f27117d5d0ca8944f1c7f9ef74f6b0e80ee0c6f"
     },
     "src/lib/server/queries/paused-progress.ts": {
       "previous": "5868489a26d8a7c35fc392925091171701f56dc8f6ab9a0747f76da8dd0b55a2",
@@ -322,7 +323,7 @@
     },
     "src/lib/ui/types.ts": {
       "previous": "90aa183dc50c881278757ffc2b53317632db544e2052113428fa37a3ee491cf6",
-      "current": "d2d621f808f02650c1627bffcf779f0e79c4e3d9ba47fef7d262a943ab5be6cf"
+      "current": "8515669f2b44fed18b9a9f8757157ce1484218595961a82bee6040db3b4914a8"
     },
     "src/lib/worlds/shown.server.ts": {
       "previous": "aa3dc8bc75ba12ea58b297327b5d6723040efb99bfdf09095a7a673c779898d3",
@@ -374,7 +375,7 @@
     },
     "src/next/title/sheet.svelte.ts": {
       "previous": "548b66d21ccc5820f3673d79e5e4041e1dde19208dc976af61627022509c6a01",
-      "current": "fb887e6fc8511cf179b9507142b43af74d3d54d8c3ff03ededce837d8731ffc7"
+      "current": "34ef400c586196256bbf5f1e5385ce55075d6a88d37b29411ec66c072164209e"
     },
     "src/next/titles.ts": {
       "previous": "d70a0435e81783bc5d1d3db560efa5c923e01d2b35f049194477a688986a181a",
