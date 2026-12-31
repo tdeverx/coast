@@ -8,7 +8,6 @@
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
-  import { clock } from '../elements/note';
   import { hops, left, place as said, type Playing } from '../elements/playing';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
@@ -77,7 +76,7 @@
   const { fade, follow, share } = useMotion(), flight = useFlight(), aside = useAside(), menu = useAnyMenu(), dialogs = useDialogs();
   const SIDES = ['left', 'top', 'width', 'height'] as const;
   /** How far open it is before there is room for what comes out. by hand: measured: there the frame is wider than what comes out */
-  const ROOM = { film: 0.4, song: 0.7 };
+  const ROOM = { high: 0.4, low: 0.7 };
   /** Less of it than this is only the light along its rim, a line. by hand: a share of its height */
   const FLAT = 0.02;
 
@@ -87,7 +86,9 @@
   // What was playing stays in sight until it is back in the pill.
   let last = $state.raw<Playing>();
   $effect.pre(() => { if (playing) last = playing; });
-  const here = $derived(!!playing && shown && !flight.open && !(besides && screen.narrow)), beside = $derived(here && besides), what = $derived(playing ?? last), song = $derived(what?.kind === 'song'), book = $derived(what?.kind === 'book');
+  const here = $derived(!!playing && shown && !flight.open && !(besides && screen.narrow)), beside = $derived(here && besides), what = $derived(playing ?? last), song = $derived(what?.kind === 'song'), book = $derived(what?.kind === 'book'),
+    /** Only a film has something to watch, so only that is as high as its picture. */
+    low = $derived(song || book);
   /** Back in the pill it stands exactly behind it, where nobody sees it. So it is not drawn there, or it would be drawn anew with every picture of a film. It is there again before it sets off. */
   const idle = $derived(!here && inside && !flies(flight.out));
   provideCorner({
@@ -110,7 +111,7 @@
   const loose = $derived(small && !lasting && !floats);
   const stays = $derived(here && (pinned || apart) && !loose && sizes.panel > 0);
   // by hand: a film is 16 by 9, like --shape-wide
-  $effect(() => { aside.past = !here || apart ? 0 : sizes.edge + (!stays ? sizes.row : song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16); return () => { aside.past = 0; }; });
+  $effect(() => { aside.past = !here || apart ? 0 : sizes.edge + (!stays ? sizes.row : low ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16); return () => { aside.past = 0; }; });
   /** There is room for what is in it. The pin makes way while the pill says something. */
   const opened = $derived(open && grown), pin = $derived(opened && (floats || (!loose && !beside && !corner.saying)));
   $effect(() => { over = small && open && !floats; });
@@ -118,7 +119,7 @@
 
   // Glass, picture, buttons and pill lift and give as one.
   // Opened out or not, by what it does opened out, or it would shrink back while it opens under the pointer. by hand: a film is 16 by 9
-  const large = () => ({ width: sizes.panel, height: song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16 });
+  const large = () => ({ width: sizes.panel, height: low ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16 });
   const whole = useWhole(() => here && !apart, large);
   // By itself it is without the pill, and beside the side the buttons of that have taken its place. They answer for themselves.
   const lone = useWhole(() => apart, large);
@@ -154,7 +155,7 @@
       if (!back) { const box = picture?.getBoundingClientRect(); return box?.width ? box : undefined; }
       const { panel, row, nest, gap, edge, tight, screen } = sizes, { x, y } = afloat.place, stands = !!y || ((pinned || besides) && !loose), wide = stands ? panel : corner.width + 2 * nest;
       // by hand: a film is 16 by 9
-      const high = !stands ? row : song ? 2 * row + gap : (panel * 9) / 16;
+      const high = !stands ? row : low ? 2 * row + gap : (panel * 9) / 16;
       return { left: screen - edge + x - wide + tight, top: edge + y + tight, width: wide - 2 * tight, height: high - 2 * tight };
     };
     flight.place = place;
@@ -204,7 +205,7 @@
 <svelte:window onkeydown={key} />
 
 <div class="player" class:small class:here {@attach room}>
-  <div class="hold" class:held={afloat.held} {@attach whole} {@attach afloat.drags} {@attach listen} {@attach share('--out', () => here, 'push', { hear: (share) => { inside = !share; stir(); }, gone: () => { inside = true; if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; stir(); }, carries: () => (here && !apart ? pill : undefined) })} {@attach follow('--apart', () => Number(apart), 'push', '')} {@attach share('--there', () => apart || !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--song', () => (here ? Number(song) : undefined), 'push', '')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
+  <div class="hold" class:held={afloat.held} {@attach whole} {@attach afloat.drags} {@attach listen} {@attach share('--out', () => here, 'push', { hear: (share) => { inside = !share; stir(); }, gone: () => { inside = true; if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[low ? 'low' : 'high']; stir(); }, carries: () => (here && !apart ? pill : undefined) })} {@attach follow('--apart', () => Number(apart), 'push', '')} {@attach share('--there', () => apart || !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--rows', () => (here ? Number(low) : undefined), 'push', '')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
     <div class="frame" {@attach lone}>
     {#if what}
       <div class="glass" class:flat={flat || idle} inert={!here}>
@@ -225,8 +226,8 @@
         <div class="row">
           {#if what.wrong || !(host || book)}<Button bare material="clear" icon={what.wrong ? 'retry' : what.paused ? 'play' : 'pause'} label={what.loading ? 'Loading' : what.wrong ? 'Try again' : what.paused ? 'Play' : 'Pause'} busy={what.loading} onclick={onplay} />{/if}
           <div class="skip"><Swap fit id={song && onskip ? 'skip' : undefined} what={song ? onskip : undefined}>{#snippet children(skip)}<div class="next"><Button bare material="clear" icon="skip" label={`Next ${what?.one ?? 'song'}`} onclick={skip} /></div>{/snippet}</Swap></div>
-          <div class="words"><Swap id={`${what.id} ${what.wrong ?? ''}`} what={{ title: what.title, on: !!what.loading, line: moving === undefined ? (what.wrong ?? what.line ?? (book ? `${said('book', what.at)} ${left(what)}` : `${clock(what.length - what.at)} left`)) : said(what.kind, moving) }}>{#snippet children({ title, line, on })}<Shimmer {on}><Text lines={1}>{title}</Text></Shimmer><Text role="small" quiet counts lines={1}>{line}</Text>{/snippet}</Swap></div>
-          <Button bare material="clear" icon="exit" label="Stop" onclick={onstop} />
+          <div class="words" class:first={!what.wrong && (!!host || book)}><Swap id={`${what.id} ${what.wrong ?? ''}`} what={{ title: what.title, on: !!what.loading, line: moving === undefined ? (what.wrong ?? what.line ?? said(what.kind, what.at)) : said(what.kind, moving), rest: what.wrong || what.loading ? undefined : left({ ...what, at: moving ?? what.at }) }}>{#snippet children({ title, line, rest, on })}<Shimmer {on}><Text lines={1}>{title}</Text></Shimmer><div class="under"><Text role="small" quiet counts lines={1}>{line}</Text>{#if rest}<Text role="small" quiet counts>{rest}</Text>{/if}</div>{/snippet}</Swap></div>
+          <Button bare material="clear" icon="exit" tinted danger label="Stop" onclick={onstop} />
         </div>
       </div>
       </Plane>
@@ -245,12 +246,12 @@
     --there: 1; --apart: 0; --out: 0; --open: 0; --pill: 0px;
     /* How far it is from its place at the pill. */
     --x: 0px; --y: 0px;
-    /* A film or a song, and on the way from one to the other. */
-    --song: 0;
+    /* As high as a film or lower, and on the way from one to the other. */
+    --rows: 0;
     --panel: min(var(--size-panel), var(--width-page));
     --gap: calc(var(--space-nest) * var(--out));
-    /* A film is as high as its picture. A song is as high as its two rows and the line between them. */
-    --high: calc((1 - var(--song)) * var(--panel) / (var(--shape-wide)) + var(--song) * (var(--height-rows) + var(--space-gap)));
+    /* A film is as high as its picture. What is heard or read is as high as its two rows and the line between them. */
+    --high: calc((1 - var(--rows)) * var(--panel) / (var(--shape-wide)) + var(--rows) * (var(--height-rows) + var(--space-gap)));
     position: relative;
     flex: none;
     display: grid;
@@ -288,9 +289,14 @@
   .pin, .foot { position: absolute; opacity: 0; visibility: hidden; }
   .pin { top: var(--space-nest); left: var(--space-nest); }
   .foot { inset: auto var(--space-nest) var(--space-nest); }
-  .line { padding-inline: var(--space-nest); margin-block-end: var(--space-tight); }
+  .line { padding-inline: var(--space-nest); margin-block-end: var(--space-nest); }
   .row { display: flex; align-items: center; gap: var(--space-nest); }
   .words { flex: 1; min-width: 0; }
+  /* Without a button before them they begin where the line over them does. */
+  .words.first { padding-inline-start: var(--space-nest); }
+  /* What is said about it, and what is left of it at the end, as in the bar. */
+  .under { display: flex; justify-content: space-between; gap: var(--space-nest); }
+  .under > :global(:last-child:not(:first-child)) { flex: none; }
   /* It takes its gap along when it goes. */
   .skip { flex: none; margin-inline-start: calc(-1 * var(--space-nest)); }
   .next { display: flex; padding-inline-start: var(--space-nest); }

@@ -1,12 +1,12 @@
 // What the page of a book or a comic makes of what Coast says about it. Nothing is asked from here, and nothing is a look.
-import type { Featured } from 'coastal';
+import { toGo, type Featured } from 'coastal';
 import { comicCoverUrl } from '#lib/reading/cover.js';
 import type { ReadingDetailData } from '#lib/reading/presentation.js';
 import type { Issue } from '#lib/reading/pages.js';
 import type { MediaCardPresentation } from '#lib/ui/types.js';
 import type { Along } from '../foot.svelte';
 import { cardOf, picturesOf } from '../pictures';
-import { row } from '../title/lines';
+import { lookIn, row } from '../title/lines';
 import { topicFacts } from '../page/facts';
 import { workHero } from '../titles';
 import { many } from '../when';
@@ -60,12 +60,12 @@ export const issueName = (kind: Sort, { number, card }: Issue, series: string) =
 
 /** All of a series on the bar at the foot, one part for each. */
 export function runLine(of: { id: string; name: string; kind: Sort; issues: Issue[]; look?: number; onlook: (at: number) => void }): Along {
-  const { id, name, kind, issues, look, onlook } = of, reach = reachedIn(issues), now = look ?? Math.min(issues.length - 1, Math.floor(reach));
+  const { id, name, kind, issues, look, onlook } = of, reach = reachedIn(issues), { now, pages } = lookIn(issues.length, reach, look, onlook), one = kind === 'book' ? 'book' : 'issue';
   return {
-    ...row(issues.length, now, onlook), onplay: () => {},
+    ...row(issues.length, now, onlook), onplay: () => {}, pages,
     playing: {
-      kind: 'page', id, title: name, at: reach, length: issues.length, look: look === undefined ? undefined : look + 0.5, chapters: issues.map((one, at) => ({ at, title: issueName(kind, one, name) })), // by hand: in the middle of it, so the line lies on it
-      what: (to) => { const at = Math.min(issues.length - 1, Math.max(0, Math.floor(to))), one = issues[at]!, rest = issues.length - at - 1, art = picturesOf(one.card, false)[0]; return { id: one.id, name: issueName(kind, one, name), line: placeIn(issues, at), art: art && cardOf(art), at: `${at + 1} of ${issues.length}`, rest: rest ? `${rest} to go` : 'The last one' }; },
+      kind: 'page', one, id, title: name, at: reach, length: issues.length, look: look === undefined ? undefined : look + 0.5, chapters: issues.map((one, at) => ({ at, title: issueName(kind, one, name) })), // by hand: in the middle of it, so the line lies on it
+      what: (to) => { const at = Math.min(issues.length - 1, Math.max(0, Math.floor(to))), one = issues[at]!, rest = issues.length - at - 1, art = picturesOf(one.card, false)[0]; return { id: one.id, name: issueName(kind, one, name), line: placeIn(issues, at), art: art && cardOf(art), at: `${at + 1} of ${issues.length}`, rest: toGo(rest) }; },
     },
   };
 }

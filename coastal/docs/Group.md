@@ -77,4 +77,4 @@ Each surface in the group answers with a tint of its own. Where two flow togethe
 
 When the material is no glass (`theme`, see the README) they stand and move in the same way, but touch instead of flowing together, and there is no thread between them.
 
-Glass that stands in a bar of glass, like the button at the end of a [Search](Search.md), is never part of its shape. While that bar gets lower, as when it merges, what stands in it gets smaller with it and keeps the same gap on every side, so it never reaches over the edge (`materials/fitted.ts`). Every nested glass does this by itself.
+Glass that stands in a bar of glass, like the button at the end of a [Search](Search.md), is never part of its shape. While that bar gets lower, as when it merges, what stands in it gets smaller with it and keeps the same gap on every side, so it never reaches over the edge (`materials/fitted.ts`). Every nested glass does this by itself. In a pill that is low on purpose, like the small controls of a [Chat](Chat.md), it stands closer than that. `data-near` round it says so, and then it only gets smaller once `--space-tight` no longer fits.

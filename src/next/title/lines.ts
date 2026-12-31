@@ -1,5 +1,5 @@
 // What the bar at the foot goes along on the page of a movie, a show or a collection. Nothing is asked from here, and nothing is a look.
-import { toGo } from 'coastal';
+import { clock, toGo } from 'coastal';
 import type { MediaView } from '#lib/ui/types.js';
 import type { Along } from '../foot.svelte';
 import type { Facts } from '../card/badges';
@@ -52,7 +52,7 @@ export function titleAt(all: MediaView[], to: number) {
   return { id: one.id, name: nameOf(one), line: one.year ? String(one.year) : undefined, art: art && cardOf(art), at: `${at + 1} of ${all.length}`, rest: toGo(rest) };
 }
 /** Which one is in view, and the way back to the one someone is at. That one in view is no look, also once all of it is seen. */
-function lookIn(many: number, at: number, to: number | undefined, onlook: (at: number) => void) {
+export function lookIn(many: number, at: number, to: number | undefined, onlook: (at: number) => void) {
   const own = Math.min(many - 1, Math.floor(at)), look = to === own ? undefined : to;
   return { now: look ?? own, look, pages: [wayBack(look !== undefined, () => onlook(own))] };
 }
@@ -62,15 +62,21 @@ export function row(many: number, now: number, onlook: (at: number) => void) {
   return { onlook: (at?: number) => { if (at !== undefined) to(at); }, onseek: to, onback: turn(-1), onskip: turn(1) };
 }
 
+/** Time is said as time, with a minus for what is left, as over what plays. The rest is counted. */
+const counts: Record<string, { is: (on: number) => string; rest: (on: number) => string }> = {
+  minute: { is: (on) => clock(on * 60), rest: (on) => `−${clock(on * 60)}` },
+  hour: { is: (on) => `${on} h`, rest: (on) => `−${on} h` },
+  percent: { is: (on) => `${on}%`, rest: (on) => `${on}% to go` },
+};
 /**
  * The bar of what is one long thing and has no parts to go through: a movie not begun or seen to its end, a game in its hours, a single book in its pages.
  * It only says how far someone is, so every page has the bar in the same place.
  */
 export function wholeLine({ id, name, one, at, length, play, onplay }: Does & { /** What it counts in, like `hour`. */ one: string; at: number; length: number; /** What the button says. Left out, there is none. */ play?: string }): Along {
-  const said = one[0]!.toUpperCase() + one.slice(1), whole = Math.max(1, Math.round(length)), far = Math.min(whole, Math.max(0, at));
+  const { is, rest } = counts[one] ?? { is: (on: number) => `${one[0]!.toUpperCase()}${one.slice(1)} ${on}`, rest: (on: number) => toGo(on, one) }, whole = Math.max(1, Math.round(length)), far = Math.min(whole, Math.max(0, at));
   return {
     onplay: () => onplay?.(), play: onplay && play, onseek: () => {}, // With nothing to play there is nothing to press, so it is only the line.
     pages: onplay ? [wayBack(false, () => {})] : [],
-    playing: { kind: 'page', one, id, title: name, at: far, length: whole, what: (to) => { const on = Math.min(whole, Math.max(0, Math.round(to))); return { id: `${one} ${on}`, name, at: on ? `${said} ${on}` : 'Not started', rest: on >= whole ? 'Done' : toGo(whole - on, one) }; } },
+    playing: { kind: 'page', one, id, title: name, at: far, length: whole, what: (to) => { const on = Math.min(whole, Math.max(0, Math.round(to))); return { id: `${one} ${on}`, name, at: on ? is(on) : 'Not started', rest: on >= whole ? 'Done' : rest(whole - on) }; } },
   };
 }

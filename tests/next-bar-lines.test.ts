@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { left, placeIn, toGo } from '../coastal/elements/playing';
 import type { MediaView } from '../src/lib/ui/types';
-import { movieLine, reachedIn, setLine, showLine, titleAt } from '../src/next/title/lines';
+import { movieLine, reachedIn, setLine, showLine, titleAt, wholeLine } from '../src/next/title/lines';
 import { allOf } from '../src/next/title/seasons';
 
 const view = (id: string, more: Partial<MediaView> = {}): MediaView => ({ id, title: `Name of ${id}`, kind: 'movie', available: true, watched: false, watchlist: false, favourite: false, collected: false, dropped: false, rating: null, progress: 0, duration: 0, playCount: 0, ...more });
@@ -69,6 +69,12 @@ test('what is left is said in one way: a time with a minus, what is counted as s
   expect(left({ kind: 'book', at: 84, length: 412 })).toBe('328 to go');
   expect(left({ kind: 'book', at: 412, length: 412 })).toBe('The last page');
   expect(toGo(0)).toBe('The last one');
+  const whole = (one: string, at: number, length: number) => { const { playing } = wholeLine({ id: 'x', name: 'X', one, at, length }); return playing.kind === 'page' ? playing.what(at) : undefined; };
+  expect(whole('minute', 0, 114)).toMatchObject({ at: 'Not started', rest: '−1:54:00' });
+  expect(whole('hour', 14, 40)).toMatchObject({ at: '14 h', rest: '−26 h' });
+  expect(whole('page', 184, 412)).toMatchObject({ at: 'Page 184', rest: '228 to go' });
+  expect(whole('percent', 40, 100)).toMatchObject({ at: '40%', rest: '60% to go' });
+  expect(whole('hour', 40, 40)).toMatchObject({ rest: 'Done' });
 });
 
 test('the bar on the page of a show goes by episode', () => {

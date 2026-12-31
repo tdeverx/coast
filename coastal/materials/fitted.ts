@@ -24,7 +24,9 @@ export function fitted(node: HTMLElement) {
   if (!bar || !inside) return undefined;
   const clear = () => { node.style.removeProperty('scale'); node.style.removeProperty('translate'); };
   const stop = resized(() => {
-    const to = fittedIn(placeOf(node), placeOf(bar), parseFloat(getComputedStyle(inside).paddingTop) || 0);
+    // What stands in a low pill can be meant to stand closer than that. It says so with `data-near`, and is not made smaller for it.
+    const style = getComputedStyle(inside), near = !!node.closest('[data-near]');
+    const to = fittedIn(placeOf(node), placeOf(bar), parseFloat(near ? style.getPropertyValue('--space-tight') : style.paddingTop) || 0);
     if (!to) return clear();
     node.style.scale = to.scale.toFixed(4);
     node.style.translate = `${to.x.toFixed(2)}px ${to.y.toFixed(2)}px`;
