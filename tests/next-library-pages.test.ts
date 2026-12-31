@@ -115,13 +115,13 @@ test('along the side every letter is in its place, also one with nothing under i
   expect(marksOf(lotsOf([title('Солярис')], 'title', 'movie'), 'title')).toHaveLength(1);
   expect(marksOf(lotsOf([title('a', { stars: 4 })], 'stars', 'movie'), 'stars')).toMatchObject([{ says: '4' }]);
 });
-test('after the hours each show stands once by its next day, and what has no hour is never left out', () => {
+test('after the hours every part of a show stands on its day, and what has no hour is never left out', () => {
   const at = (day: number, hour: number) => new Date(2026, 0, day, hour).toISOString(), part = (id: string, showId: string) => item(id, { kind: 'episode', showId, showTitle: showId, seasonNumber: 2, episodeNumber: Number(id.slice(1)) } as Partial<MediaView>), ends = 2 * 1440;
   const coming: Coming[] = [{ at: at(11, 21), network: 'AMC', item: part('c5', 'c') }, { at: at(12, 21), network: 'HBO', item: part('a3', 'a') }, { at: at(13, 21), network: 'HBO', item: part('a4', 'a') }, { at: at(14, 21), network: 'HBO', item: part('b1', 'b') }, { on: '2026-01-10', network: 'AMC', item: part('d2', 'd') }, { on: '2026-01-11', item: part('e2', 'e') }, { on: '2026-01-25', item: item('Low Sun') }];
   const lines = outlookOf(coming, first, 0, ends, () => 'art');
   expect(Object.fromEntries(lines.map(({ name, network, later }) => [`${name} ${network}`, later.map(({ id, line }) => [id, line])]))).toEqual({
     'AMC true': [['later d2', 'Today, season 2, episode 2']], 'Other networks false': [['later e2', 'Tomorrow, season 2, episode 2']],
-    'HBO true': [['later a3', 'Monday, season 2, episode 3'], ['later b1', 'Wednesday, season 2 starts']], 'Events false': [['later Low Sun', '25 January, comes out']] });
+    'HBO true': [['later a3', 'Monday, season 2, episode 3'], ['later a4', 'Tuesday, season 2, episode 4'], ['later b1', 'Wednesday, season 2 starts']], 'Events false': [['later Low Sun', '25 January, comes out']] });
   const late = outlookOf([{ network: 'HBO', at: at(13, 2), item: part('a3', 'a') }, ...coming.slice(4, 5)], first, 1, 1440, () => 'art');
   expect(late.flatMap(({ later }) => later.map(({ line }) => line))).toEqual(['Tuesday, season 2, episode 3']);
 });
