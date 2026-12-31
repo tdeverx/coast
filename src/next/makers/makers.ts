@@ -9,7 +9,6 @@ import { day, fullDay, weekday } from '../when';
 import { shownOf, type Shown } from '../titles';
 
 export const personHref = (id: number) => `/people/${id}`;
-export const castHref = (id: string) => `/media/${id}/cast`;
 
 /** What someone was in, page by page. `known`: what most people know first. */
 export const creditsOf = (id: number, which: 'known' | 'played' | 'made' | 'here'): List => {

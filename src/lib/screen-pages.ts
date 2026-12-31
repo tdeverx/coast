@@ -55,5 +55,21 @@ const named = (name: string) => name.replace(/^(?:The|A|An) (?=\S)/i, '').replac
 const near = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }), exact = new Intl.Collator('en');
 /** From A to Z, by what each is found by: without the article in front. A library can have very many songs, so that is looked at once for each. */
 export const inOrder = <One extends { name: string }>(all: readonly One[]): One[] => all.map((one) => ({ one, as: named(one.name) })).sort((a, b) => near.compare(a.as, b.as) || exact.compare(a.one.name, b.one.name)).map(({ one }) => one);
+const firstOf = (text: string) => { const first = text.normalize('NFD').charAt(0).toUpperCase(); return /\p{L}/u.test(first) ? first : '#'; };
 /** The letter it stands under. Everything that begins with something else stands under one sign. */
-export const letterOf = ({ name }: { name: string }) => { const first = named(name).normalize('NFD').charAt(0).toUpperCase(); return /\p{L}/u.test(first) ? first : '#'; };
+export const letterOf = ({ name }: { name: string }) => firstOf(named(name));
+/** The same for someone. A name has no article in front: An is a name too. */
+export const initialOf = (name: string) => firstOf(name.replace(/^[^\p{L}\p{N}]+/u, ''));
+export const byName = (a: { name: string }, b: { name: string }) => near.compare(a.name, b.name) || exact.compare(a.name, b.name);
+
+/** Who shows of everyone in what someone can play, and how they are put in groups. */
+export const crowds = { who: ['', 'cast', 'crew'], of: ['', 'movie', 'show'], order: ['most', 'title', 'last'] } as const;
+export type Crowded = { [Key in keyof typeof crowds]: (typeof crowds)[Key][number] };
+/** by hand: how many of them come at once */
+export const CROWD = 60;
+export type CrowdAnswer = {
+  /** `key`: how many titles they are in, their letter, or the month someone last saw them, like 2026-12. Empty for never. */
+  groups: { key: string; many: number }[];
+  /** `CROWD` of them, from the one that was asked for on, in the order of the groups. */
+  people: { id: number; name: string; art?: string }[];
+};
