@@ -45,7 +45,7 @@ export class Shelf<Item extends ShelfItem = MediaView, All extends Known = Known
   /** What it is while nobody set anything. Without anything to play it is what someone keeps track of. */
   begins = $derived.by<Said>(() => ({ ...plain, ...(this.all && this.#begin(this.all)) }));
   /** Nothing can be played and nothing is kept track of either. */
-  none = $derived.by(() => !!this.all && !this.all.titles.length && (!this.source.kept || !!this.#kept && !this.#kept.titles.length));
+  none = $derived.by(() => !!this.all && !this.all.titles.length && (!this.source.kept || !!this.#kept && this.#kept.titles.every(({ out }) => out)));
   /** What is being chosen from, once it is there. */
   now = $derived.by<Known | undefined>(() => {
     const all = this.said.which === 'here' ? this.all : this.#kept, where = this.#where;

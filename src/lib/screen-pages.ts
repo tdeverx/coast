@@ -18,6 +18,8 @@ export type ShelfTitle = {
   on?: number[];
   /** Whether it can be played, where not all of them can. */
   here?: boolean;
+  /** They began or kept it, but it is not in their Collection, so it only shows where they ask for just that. */
+  out?: boolean;
   /** Places in `genres` of the answer. */
   genres: number[];
 };

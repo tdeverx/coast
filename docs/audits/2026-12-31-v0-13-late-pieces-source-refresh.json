@@ -10,7 +10,9 @@
     "Record the row titles with only their genre cut out",
     "Record the logos of networks and studios",
     "Record the pages that moved into Library, For You, profiles and Upcoming",
-    "Record the cards that are fitted from their usual size"
+    "Record the cards that are fitted from their usual size",
+    "Record what someone began beside their Collection",
+    "Record what someone began beside their Collection"
   ],
   "files": {
     "docs/social.md": {
@@ -56,6 +58,18 @@
     "src/lib/server/queries/list-pages.server.ts": {
       "previous": "b2fc49f79e5f1a3a659af87f9b34f405ab2e1704c73e99eee7a4634543946747",
       "current": "b4ba4ea942e0bda7b7d7110b229bd43c77f63326ceb6ee7789af53172cc25dbc"
+    },
+    "src/lib/server/queries/screen-pages.server.ts": {
+      "previous": "ca9b3194e9be1f69fddfdbf5a6dbc6ab9163bce2dfa086e84266eac70dddaa19",
+      "current": "fba31f02885b21247fa2127b9b6c055fb0f01078b15bcf3d2bbf6d69034f568c"
+    },
+    "src/lib/server/queries/shelf.server.ts": {
+      "previous": "acd8434364481d3424044267512eee029c64436b46c31fa3a838ef0e27c98b12",
+      "current": "4c6282f515ec5979c1e422414bd7df0cfc05458d6524f495c5f3024f8b94dfcb"
+    },
+    "src/lib/server/queries/work-shelves.server.ts": {
+      "previous": "e7f438c2a2c0fe26396bc2c300525a86067b6f9bfcb04ce8f2b71fab586da71a",
+      "current": "71c9f40e6f7da7daf645673ee492c981f215411d65f41de67ac2d65095ea911f"
     },
     "src/lib/social/taste-page.ts": {
       "previous": "e1d7d81669214c4d6a6de1ac6bfc781de8fd226c6b13b6c583d058865d4016c0",
@@ -103,11 +117,11 @@
     },
     "src/next/library/sentence.ts": {
       "previous": "2c83fffe4c88b15e3a526d0cc77143379be90635ce698348debd27b4c03a6558",
-      "current": "5d727c51f95482a33a48994e3f4a69ca22e5551c35c2ded7471ab746f169e58e"
+      "current": "428dbab8dff954f294aba62487c728449494ceb4edb058d9f4b494849c149c69"
     },
     "src/next/library/shelf.svelte.ts": {
       "previous": "70a2b55e0a493cfd79e08a6a51a6ed94b2812274fd6ddc5ab437846c82f8de62",
-      "current": "b14afcfa1289cdeabbe9b59f7a7c9b904487385902c2fb0f26f80b85878ffc83"
+      "current": "19809141756e354ac933d11830059dc87aa867ce7de24fed1899b4099ef08c0b"
     },
     "src/next/makers/sheet.svelte.ts": {
       "previous": "c52d1aa49c3a4d501777b799b27efffca382babef76515f6296c4b2cbdd0fc7c",
@@ -139,7 +153,7 @@
     },
     "src/next/progress/views.ts": {
       "previous": "f6edd444ebf54ba19304676d4ba12846093c71914da73cde51d28a8dabd33fcf",
-      "current": "0b3c3fb058e87de55710ccb992d501451e7bc151f0a1a50fa06b31fd0f3b9903"
+      "current": "fead23f365013340994a4fa11c82442f150187142bbe7dc21ee67365fae846ba"
     },
     "src/next/reading/sheet.svelte.ts": {
       "previous": "1e0134511d1fc08d3cab61dd09f0380ed0fc32948fdbeb2dbc5ee225b4da2b35",

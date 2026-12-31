@@ -134,3 +134,7 @@ test('after the hours every part of a show stands on its day, and what has no ho
   const late = outlookOf([{ network: 'HBO', at: at(13, 2), item: part('a3', 'a') }, ...coming.slice(4, 5)], first, 1, 1440, () => 'art');
   expect(late.flatMap(({ later }) => later.map(({ line }) => line))).toEqual(['Tuesday, season 2, episode 3']);
 });
+test('what someone began shows where they ask for it, also when their Collection leaves it out', () => {
+  const all = [title('a', { seen: 1, out: true }), title('b', { seen: 1 }), title('c', { kept: ['later'], out: true })], of = (more: Partial<typeof plain>) => answer(all, { genres: [] }, { ...plain, which: 'kept', ...more }, 'movie').map(({ id }) => id).join('');
+  expect([of({}), of({ seen: 'going' }), of({ yours: 'later' }), of({ seen: 'not' })]).toEqual(['b', 'ab', 'c', 'b']);
+});

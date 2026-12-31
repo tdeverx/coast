@@ -111,10 +111,13 @@ export function pastSettings(set: Set, titles: readonly Shelved[], genres: reado
 const isSeen: Record<Said['seen'], (one: Shelved) => boolean> = {
   any: () => true, not: ({ seen }) => seen !== 2, going: ({ seen, rest }) => seen === 1 && !rest, next: ({ next, rest }) => !!next && !rest, paused: ({ rest }) => rest === 'paused', seen: ({ seen }) => seen === 2, dropped: ({ rest }) => rest === 'dropped', loved: ({ stars = 0 }) => stars >= LOVED,
 };
+/** They ask for what they are in, had or kept, so it shows wherever it is. */
+const theirs = ({ seen, yours }: Said) => ['going', 'next', 'paused', 'seen', 'dropped'].includes(seen) || yours === 'liked' || yours === 'later';
 export function answer(titles: readonly Shelved[], { genres, servers = [] }: Pick<ShelfAnswer, 'genres' | 'servers'>, said: Said, kind: Held, now = new Date()): Shelved[] {
   const { from, to } = lengths(kind).find(({ value }) => value === said.long) ?? { from: 0, to: Infinity }, genre = genres.indexOf(said.genre), on = servers.findIndex(({ id }) => id === said.on);
   const then = (one: Shelved) => { const at = new Date(one.added); return at.getFullYear() === (/^\d+$/.test(said.when) ? Number(said.when) : now.getFullYear()) && (said.when !== 'month' || at.getMonth() === now.getMonth()); };
-  return titles.filter((one) => (said.which !== 'away' || one.here === false) && (!said.genre || one.genres.includes(genre)) && (!said.part || one.kind === said.part) && isSeen[said.seen](one)
+  const wherever = theirs(said);
+  return titles.filter((one) => (!one.out || wherever) && (said.which !== 'away' || one.here === false) && (!said.genre || one.genres.includes(genre)) && (!said.part || one.kind === said.part) && isSeen[said.seen](one)
     && (said.yours === 'any' || (said.yours === 'rated' ? !!one.stars : !!one.kept?.includes(said.yours))) && (one.minutes ?? 0) >= from && (one.minutes ?? 0) < to
     && (!said.on || !!one.on?.includes(on)) && (!said.when || (!!one.added && then(one))) && (said.again === 'any' || !!one.again === (said.again === 'again')));
 }

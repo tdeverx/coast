@@ -27,7 +27,7 @@ export const alone = (type: Type) => kindOf[type].category !== 'screen';
 /** What the library is set to for each part. */
 const all: Record<View, Linked> = {
   continue: { which: 'kept', seen: 'going', order: 'last' }, next: { which: 'kept', seen: 'next', order: 'last' }, paused: { which: 'kept', seen: 'paused', order: 'last' },
-  later: { which: 'kept', yours: 'later', order: 'added' }, favourites: { which: 'kept', yours: 'liked', order: 'added' }, finished: { which: 'kept', seen: 'seen', order: 'last' }, dropped: { seen: 'dropped', order: 'last' },
+  later: { which: 'kept', yours: 'later', order: 'added' }, favourites: { which: 'kept', yours: 'liked', order: 'added' }, finished: { which: 'kept', seen: 'seen', order: 'last' }, dropped: { which: 'kept', seen: 'dropped', order: 'last' },
 };
 /** Where all of one part is: in the library, which then shows only that. */
 export const hrefOf = (type: Type, view: View) => libraryPath(type === 'all' ? 'screen' : kindOf[type].kind, all[view]);
