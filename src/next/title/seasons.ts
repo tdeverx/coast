@@ -32,7 +32,7 @@ export function allOf(episodes: MediaView[], seasons: Detail['seasons'], since: 
       item, short: item.episodeNumber === undefined ? undefined : String(item.episodeNumber),
       line: [item.episodeNumber === undefined ? '' : `Episode ${item.episodeNumber}`, date ? day(date, now) : ''].filter(Boolean).join(', ') || undefined,
       sealed: !facts.watched && !facts.left, seen: !!facts.watched,
-      season: numbered ? (special(item) ? { place: '+', label: 'Specials', art } : { place: number, label: comes && overDay(comes, now, true), art }) : undefined,
+      season: numbered ? (special(item) ? { place: '+', label: 'Specials', art } : { place: number, label: comes ? overDay(comes, now, true) : item.seasonTitle, art }) : undefined,
       day: comes && !numbered ? { place: comes.getDate(), label: overDay(comes, now), art: picturesOf(item, true)[0] } : undefined,
     };
   });
@@ -47,9 +47,9 @@ export function reached(all: One[], next?: MediaView | null): number {
   return at + (progress > 0 && duration > progress ? progress / duration : 0);
 }
 /** Where each season begins on the line. */
-export const partsOf = (all: One[]) => all.flatMap(({ item }, at) => (at && all[at - 1]!.item.seasonNumber === item.seasonNumber ? [] : [{ at, title: seasonName(item.seasonNumber ?? 0) }]));
+export const partsOf = (all: One[]) => all.flatMap(({ item }, at) => (at && all[at - 1]!.item.seasonNumber === item.seasonNumber ? [] : [{ at, title: seasonName(item.seasonNumber ?? 0, item.seasonTitle) }]));
 /** What is at a place on the line. */
 export function episodeAt(all: One[], to: number, many: boolean) {
   const at = Math.min(all.length - 1, Math.max(0, Math.floor(to))), { item, sealed } = all[at]!, rest = all.length - at - 1, art = sealed ? undefined : picturesOf(item, true)[0];
-  return { id: item.id, name: sealed ? `Episode ${item.episodeNumber ?? at + 1}` : item.title, line: sealed && !many ? undefined : sealed ? seasonName(item.seasonNumber ?? 0) : placeOf(item, many), art: art && cardOf(art), at: `${at + 1} of ${all.length}`, rest: toGo(rest) };
+  return { id: item.id, name: sealed ? `Episode ${item.episodeNumber ?? at + 1}` : item.title, line: sealed && !many ? undefined : sealed ? seasonName(item.seasonNumber ?? 0, item.seasonTitle) : placeOf(item, many), art: art && cardOf(art), at: `${at + 1} of ${all.length}`, rest: toGo(rest) };
 }

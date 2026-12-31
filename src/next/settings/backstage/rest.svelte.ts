@@ -4,12 +4,14 @@ import { nameOf } from '../../people/access';
 import { People } from '../../people/roster.svelte';
 import { connected } from '../services';
 import { Connections } from './connections.svelte';
+import { Splits } from './splits.svelte';
 import { Webhooks } from './webhooks.svelte';
 
 export class Rest {
   readonly people = new People();
   readonly connections = new Connections();
   readonly webhooks = new Webhooks();
+  readonly splits = new Splits();
   readonly joining = new Joining();
   /** What stands over a page that is about one of them. */
   titleOf = (address: string): string | undefined => {
@@ -18,6 +20,7 @@ export class Rest {
     if (area === 'people' && kind === 'group') return id === 'new' ? 'New group' : this.people.group(id)?.name ?? 'Group';
     if (area === 'people') return 'Invite';
     if (area !== 'services') return undefined;
+    if (kind === 'split') return id === 'new' ? 'Link two shows' : this.splits.one(id)?.part.title ?? 'Split show';
     if (kind.startsWith('webhook')) return this.webhooks.one(kind.slice('webhook-'.length))?.name ?? 'A new webhook';
     return this.connections.one(kind)?.name ?? connected.find((service) => service.id === kind)?.name;
   };

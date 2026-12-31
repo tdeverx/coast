@@ -26,10 +26,11 @@ export function standsOn(detail: Detail): { id: string; season?: number } {
   const { item } = detail, show = item.kind === 'season' ? showOf(detail) : undefined;
   return show ? { id: show, season: item.seasonNumber ?? undefined } : { id: item.id };
 }
-export const seasonName = (number: number) => (number === 0 ? 'Specials' : `Season ${number}`);
+/** One that is a title of its own goes by that. */
+export const seasonName = (number: number, title?: string) => title ?? (number === 0 ? 'Specials' : `Season ${number}`);
 /** Where an episode is, as words. With one season the season goes unsaid. */
-export const placeOf = ({ seasonNumber, episodeNumber }: Pick<MediaView, 'seasonNumber' | 'episodeNumber'>, many: boolean) =>
-  [many && seasonNumber !== undefined && seasonNumber !== null ? seasonName(seasonNumber) : undefined, episodeNumber !== undefined && episodeNumber !== null ? `${many ? 'episode' : 'Episode'} ${episodeNumber}` : undefined].filter(Boolean).join(', ');
+export const placeOf = ({ seasonNumber, seasonTitle, episodeNumber }: Pick<MediaView, 'seasonNumber' | 'seasonTitle' | 'episodeNumber'>, many: boolean) =>
+  [many && seasonNumber !== undefined && seasonNumber !== null ? seasonName(seasonNumber, seasonTitle) : undefined, episodeNumber !== undefined && episodeNumber !== null ? `${many ? 'episode' : 'Episode'} ${episodeNumber}` : undefined].filter(Boolean).join(', ');
 
 /** When it is over for whoever presses play now, after what else there is to say. Nothing without the right to play, or where it isn't here. */
 function over(said: string | undefined, which: MediaView, now: Date, plays: boolean) {
