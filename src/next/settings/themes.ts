@@ -11,8 +11,8 @@ export type Named = { id: 'plain' | 'glass'; name: string; dark: Theme; light: T
 const body: Finish = { kind: 'glass', tint: 'dark', amount: tinting.start, blur: plain.blur.start, opacity: plain.opacity.start, border: extras.start, gradient: extras.start, shadow: extras.start };
 /** Hardly there, and what comes up under a finger is glass. */
 const thin: Finish = { ...body, kind: 'plain', blur: 2, opacity: 10, gradient: 50 };
-/** Plain, but a card in use bends and pieces flow together. */
-const plainly: Theme = { primary: thin, secondary: { ...thin, blur: 10, opacity: 20 }, controls: body, does: { cards: true, flows: true } };
+/** Plain, but a card in use bends. */
+const plainly: Theme = { primary: thin, secondary: { ...thin, blur: 10, opacity: 20 }, controls: body, does: { cards: true } };
 const glassy: Theme = { primary: body, secondary: body, controls: { ...body, tint: 'light' } };
 /** The first is Coast as it comes. */
 export const presets = [{ id: 'plain', name: 'Plain', dark: plainly, light: plainly }, { id: 'glass', name: 'Glass', dark: glassy, light: glassy }] as const satisfies readonly Named[];
