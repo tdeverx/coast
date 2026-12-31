@@ -13,7 +13,8 @@ import { changed } from '../card/menu/changed.svelte';
 import type { Clip } from '../card/trailers';
 import type { Along } from '../foot.svelte';
 import { meets } from '../makers/leads.svelte';
-import { castHref, personHref } from '../makers/makers';
+import { peoplePath } from '../library/people';
+import { personHref } from '../makers/makers';
 import { keep, kept } from '../page/kept';
 import { discussions } from '../together/title.svelte';
 import { outsideOf, outsideScores } from './outside';
@@ -208,7 +209,7 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
     stats: numbers.row,
     media: pictures.row,
     // Faces of whoever made it come with what others know, unless the title says who that was.
-    cast: { key: 'cast', name: 'Cast and crew', as: 'people', ask: meet, href: wide && item ? castHref(item.id) : undefined, people: people.map(({ id, name, as, art }) => ({ id, name, line: as || undefined, art: art && cardOf(art), href: wide ? personHref(id) : undefined, onclick: wide ? meets({ id, name, art, line: as || undefined }) : undefined })) },
+    cast: { key: 'cast', name: 'Cast and crew', as: 'people', ask: meet, href: wide && item ? peoplePath(item.id) : undefined, people: people.map(({ id, name, as, art }) => ({ id, name, line: as || undefined, art: art && cardOf(art), href: wide ? personHref(id) : undefined, onclick: wide ? meets({ id, name, art, line: as || undefined }) : undefined })) },
     friends: { key: 'friends', as: 'friends', ask: () => { if (item && wide) others.show([item.id]); }, friends: item && wide ? friendsOf(others.social[item.id], item.kind === 'movie' ? moment !== 'seen' : !!episode && !own.watched) : [], art: item && picturesOf(item, true)[0] },
     // The smallest collection it is in lies open, in order like on the page of that collection, and begins at the one after this. Any others are stacks under it.
     set: { key: 'set', name: set ? nameOf({ kind: 'collection', title: set.title }) : '', href: set && `/media/${set.id}`, as: 'cards', at: set && item ? followingIn(item.id, set.items) : 0, here: item?.id, still: true, guide: true, cards: set ? set.items.map((one, i) => ({ title: shownOf(one), place: i + 1 })) : [] },

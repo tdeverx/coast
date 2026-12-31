@@ -368,6 +368,8 @@ export const handler: RequestHandler = async (event) => {
       const pages = await import('#lib/server/queries/screen-pages.server.js');
       return Response.json(await (path[1] === 'cards' ? pages.screenCards(uid, url.searchParams.get('ids'), request.signal) : pages.shelfTitles(uid, url.searchParams.get('kind'), request.signal, url.searchParams.get('kept') === 'true')));
     }
+    if (path[0] === 'library' && path[1] === 'people' && path.length === 2 && method === 'GET')
+      return Response.json(await (await import('#lib/catalogue/library-people.server.js')).libraryPeople(uid, url.searchParams, request.signal));
     if (path[0] === 'library' && path[1] === 'where' && path.length === 2 && method === 'GET')
       return Response.json(await (await import('#lib/server/queries/where.server.js')).whereabouts(uid, url.searchParams.get('type'), request.signal));
     // The pages of the new interface for lists: all of them with their start, one whole, and the cards of what comes into view.

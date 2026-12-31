@@ -157,7 +157,7 @@ const id = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const nextPages = /^\/(?:for-you|requests|progress|search|profile\/[^/]+)$/;
 /** What the page of a profile reads: its own, and that of another managed profile at home it is friends with. `homePage` says which. */
 const pageReads = 'profile/(?:top|rows|lately|kept)', namedReads = new RegExp(`^(?:${pageReads}|progress/experiment)$`);
-const nextReads = new RegExp(`^(?:library(?:/(?:types|shelf|where|cards|works|work-cards|recent))?|progress/experiment|${pageReads}|search|heroes|cards(?:/${id}/parents)?|media/${id}(?:/(?:episodes|next|playable|actions))?|playback/${id}(?:/(?:continuation|segments|queue))?|playback/queued|welcome/week`
+const nextReads = new RegExp(`^(?:library(?:/(?:types|shelf|people|where|cards|works|work-cards|recent))?|progress/experiment|${pageReads}|search|heroes|cards(?:/${id}/parents)?|media/${id}(?:/(?:episodes|next|playable|actions))?|playback/${id}(?:/(?:continuation|segments|queue))?|playback/queued|welcome/week`
   + `|requests/(?:mine|follows|moving|about|${id})|requests|artwork/[0-9a-f-]{36}/[0-9a-f-]{32,36}/[a-z]+|artwork/tmdb/[^/]+/[^/]+|artwork/fallback/${id}/[a-z]+)$`);
 const nextWrites = new RegExp(`^(?:profile|welcome/(?:visit|skip)|requests/(?:follow|${id}(?:/bump)?))$`);
 /** What each part a home gives a profile opens, and only that part. The rest of the address stays closed without it. */

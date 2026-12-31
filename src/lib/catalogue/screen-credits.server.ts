@@ -72,14 +72,16 @@ type CreditRow = {
   work:string; title:string; here:boolean; rated:boolean; revision:string;
 };
 type One = {id:string; name:string; portrait:string|null};
-type DirectoryEntry = {revision:string; ids:Float64Array; names:string; photos:Map<number,string>; bytes:number};
+/** What someone did in a title. One person can have done several of them. `other`: made it without having directed or created it. */
+export const DID = {cast:1, maker:2, other:4} as const;
+type DirectoryEntry = {revision:string; ids:Float64Array; /** For each of `ids`, see `DID`. */ did:Uint8Array; names:string; photos:Map<number,string>; bytes:number};
 type LocalPerson = One & {work:string; title:string; here:boolean; many:number};
 const directory = new BoundedStore<DirectoryEntry>(64*1024*1024, 10*60_000);
 
 /** The directory stores catalogue data only. Membership, access and rank are
  * recomputed per request. Keep names in one searchable string per title, so
  * typing another letter does not expand whole casts into individual options. */
-async function readCredits(rows:CreditRow[]) {
+export async function readCredits(rows:readonly Pick<CreditRow,'work'|'revision'>[]) {
   const sql = getSql();
   const entries = new Map<string,DirectoryEntry>();
   const missing = new Map<string,string>();
@@ -99,26 +101,29 @@ async function readCredits(rows:CreditRow[]) {
         and raw ?| array['facts','cast'] order by updated_at desc,id limit 1) s on true
       where m.id=any(${sql.array([...missing.keys()],'UUID')}::uuid[])`);
     for (const row of people) {
-      const found = new Map<string,One>();
-      function add(id:string, name:string, portrait:string|null = null) {
-        if (!/^[1-9]\d{0,14}$/.test(id) || !name?.trim() || found.has(id)) return;
-        found.set(id,{id, name:name.trim(), portrait});
+      const found = new Map<string,One & {did:number}>();
+      function add(did:number, id:string, name:string, portrait:string|null = null) {
+        if (!/^[1-9]\d{0,14}$/.test(id) || !name?.trim()) return;
+        const had = found.get(id);
+        if (had) had.did |= did;
+        else found.set(id,{id, name:name.trim(), portrait, did});
       }
-      for (const p of row.cast ?? []) add(String(p.id), p.name, p.portrait ?? null);
-      for (const p of row.crew ?? []) if (p.role === 'Director' || p.role === 'Creator') add(p.id, p.name);
-      for (const list of [row.directors,row.actors]) {
-        for (const p of list ?? []) if (p.id?.startsWith('tmdb:')) add(p.id.slice(5), p.name);
+      for (const p of row.cast ?? []) add(DID.cast, String(p.id), p.name, p.portrait ?? null);
+      for (const p of row.crew ?? []) add(p.role === 'Director' || p.role === 'Creator' ? DID.maker : DID.other, p.id, p.name);
+      for (const [did,list] of [[DID.maker,row.directors],[DID.cast,row.actors]] as const) {
+        for (const p of list ?? []) if (p.id?.startsWith('tmdb:')) add(did, p.id.slice(5), p.name);
       }
       const people = [...found.values()];
       const ids = Float64Array.from(people, c => Number(c.id));
       const names = people.map(c => c.name.replace(/[\n\r]/g, ' ')).join('\n');
       const photos = new Map<number,string>();
-      let bytes = 360 + names.length * 2 + ids.byteLength;
+      const did = Uint8Array.from(people, c => c.did);
+      let bytes = 360 + names.length * 2 + ids.byteLength + did.byteLength;
       for (const p of people) if (p.portrait) {
         photos.set(Number(p.id), p.portrait);
         bytes += 80 + p.portrait.length * 2;
       }
-      const entry = {revision:missing.get(row.work)!, ids, names, photos, bytes};
+      const entry = {revision:missing.get(row.work)!, ids, did, names, photos, bytes};
       directory.set(row.work,entry);
       entries.set(row.work,entry);
     }
@@ -161,6 +166,8 @@ export async function localPeople(userId:string, options:{text?:string; sample?:
       if (!entry || text && !entry.names.toLowerCase().includes(text)) continue;
       const people = entry.names.split('\n');
       for (const [index,id] of entry.ids.entries()) {
+        // Answers and searches only know who played in it, directed it or created it.
+        if (entry.did[index] === DID.other) continue;
         const name = people[index];
         if (text && !name.toLowerCase().includes(text)) continue;
         const many = (counts.get(id) ?? 0) + (rated ? 5 : 1);
