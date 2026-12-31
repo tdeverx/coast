@@ -121,8 +121,8 @@
   const canChooseAction = $derived(!restricted && actions.length > 0 && nav.length > 0);
   const canBrowse = $derived(canChooseAction && (preview ? previewBrowse : !!user && page.data.capabilities?.browseSidebar === true));
   const canPlan = $derived(!!user && !restricted && allowed('planning', !!page.data.experiments.planning));
-  // Only for someone who was let into it, and never for a profile of a home, which has no say over its features.
-  const canGoNew = $derived(!preview && !!user && !restricted && !page.data.activeHomeProfile && page.data.settingsPolicy?.featurePermissions?.newInterface === true);
+  // Never for a visitor or an account the new interface has nothing for yet.
+  const canGoNew = $derived(!preview && !!user && page.data.capabilities?.newInterface === true);
   // Over a film or a book only what belongs to it stands at the foot of the screen.
   const covered = $derived(videoOpen && !player.browsing || reader.visible);
   // The kit of the new interface comes only to someone who can go there.

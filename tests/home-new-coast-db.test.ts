@@ -18,7 +18,6 @@ import { searchableTopics } from '../src/lib/recommendations/generic.server';
 import { visibleTitles } from '../src/lib/server/auth/home-limits.server';
 import { managedNextRoute, managedRoute } from '../src/lib/server/auth/managed-library.server';
 import { createFirstAdmin, createUser, updateMemberFeatures, type SessionUser } from '../src/lib/server/auth';
-import { saveAdminAreas } from '../src/lib/server/auth/people.server';
 import { getFeatureConfig } from '../src/lib/server/features';
 import { refreshTasteCaches } from '../src/lib/social/taste-cache.server';
 import { personTaste, suggested } from '../src/lib/social/taste-said.server';
@@ -84,7 +83,7 @@ beforeAll(async () => {
   const db = getDb();
   boss = (await createFirstAdmin({ username: 'home-boss', password })).user;
   parent = await createUser(boss, { username: 'home-parent', password });
-  await updateMemberFeatures(boss, parent.id, { permissions: { homeProfiles: true, newInterface: true, requests: true }, preferences: { homeProfiles: true, newInterface: true, requests: true } } as never);
+  await updateMemberFeatures(boss, parent.id, { permissions: { homeProfiles: true, requests: true }, preferences: { homeProfiles: true, requests: true } } as never);
   const [user] = await db.insert(s.users).values({ username: 'home-child', settings: { profile: { displayName: 'Robin' }, featurePermissions: { requests: true } }, accessDefaults: { libraryOnly: true } } as never).returning();
   child = { id: user!.id, username: user!.username, email: null, role: 'user', owner: false, settings: user!.settings, access: { libraryOnly: true } } as never;
   const [server] = await db.insert(s.providerInstances).values({ provider: 'jellyfin', name: 'Fixture', baseUrl: 'https://fixture.invalid', serverIdentity: 'fixture-server' }).returning();
@@ -147,33 +146,10 @@ beforeEach(async () => {
   for (const table of ['outbox_actions', 'media_requests', 'request_follows', 'notifications']) await getSql().unsafe(`delete from ${table}`);
 });
 
-run('a home profile follows the interface of its owner, and keeps to movies and shows', async () => {
+run('a home profile has the new interface, and keeps to movies and shows', async () => {
   const { features } = await getFeatureConfig(child.id);
   expect(features).toMatchObject({ newInterface: true, screen: true, requests: true, social: false, personalisation: true, parties: false, music: false, game: false });
-  await updateMemberFeatures(boss, parent.id, { preferences: { newInterface: false } } as never);
-  expect((await getFeatureConfig(child.id)).features.newInterface).toBe(false);
-  await updateMemberFeatures(boss, parent.id, { preferences: { newInterface: true } } as never);
-});
-
-run('an admin with a home follows the shared interface permission and their own choice', async () => {
-  const db = getSql();
-  const [saved] = await db`select settings from users where id=${parent.id}`;
-  try {
-    await db`update users set role='admin', settings=settings #- '{featurePermissions,newInterface}' where id=${parent.id}`;
-    for (const [grant, preference] of [[true, true], [false, true], [true, false]] as const) {
-      await saveAdminAreas(boss, { features: { newInterface: grant } });
-      await db`update users set settings=jsonb_set(settings, '{features,newInterface}', to_jsonb(${preference}::boolean)) where id=${parent.id}`;
-      const on = grant && preference;
-      const { features } = await getFeatureConfig(child.id);
-      expect(features).toMatchObject({ newInterface: on, personalisation: on, social: false });
-      const [sql] = await db`select coast_feature_enabled(${child.id}, 'newInterface') as ui,
-        coast_feature_enabled(${child.id}, 'personalisation') as taste`;
-      expect(sql).toEqual({ ui: on, taste: on });
-    }
-  } finally {
-    await saveAdminAreas(boss, { features: { newInterface: true } });
-    await db`update users set role='user', settings=${saved.settings}::jsonb where id=${parent.id}`;
-  }
+  expect((await getSql()`select coast_feature_enabled(${child.id}, 'newInterface') as ui`)[0]!.ui).toBe(true);
 });
 
 run('the limit counts for what is in the library and for what is not', async () => {
@@ -197,7 +173,7 @@ run('the limit counts for what is in the library and for what is not', async () 
   expect(await visibleTitles(parent.id, Object.values(titles))).toHaveLength(Object.keys(titles).length);
 });
 
-const lists = ['library?type=watch', 'library?type=watch&scope=all', 'library?view=overview', 'library?q=lantern', 'library/types', 'library/shelf?kind=movie', 'library/shelf?kind=show', 'library/shelf?kind=movie&kept=true', 'library/where?type=movie', 'library/where?type=show', 'library/recent', 'library/recent?type=watch', 'progress/experiment',
+const lists = ['library?type=watch', 'library?type=watch&scope=all', 'library?view=overview', 'library?q=lantern', 'library/types', 'library/shelf?kind=movie', 'library/shelf?kind=show', 'library/shelf?kind=movie&kept=true', 'library/where?type=movie', 'library/where?type=show', 'library/people', 'library/people?order=last', 'library/recent', 'library/recent?type=watch', 'progress/experiment',
   'progress/experiment?tab=watching', 'progress/experiment?tab=later', 'search?q=lantern&scope=library', 'search?q=lantern&scope=all', 'search?q=forbidden&scope=all', 'search?q=mile', 'requests', 'requests/mine', 'requests/follows', 'requests/moving'];
 run('no open address tells of a title that is not allowed', async () => {
   // Even what was asked for before the limit was set.
@@ -558,11 +534,10 @@ run('a taste goes with the switch and with the owner, the same in the database',
   await getSql()`delete from not_interested`;
   await updateMemberFeatures(boss, parent.id, { preferences: { personalisation: false } } as never);
   expect(await both()).toEqual([false, false, false]);
-  await updateMemberFeatures(boss, parent.id, { preferences: { personalisation: true, newInterface: false } } as never);
-  expect((await both()).slice(0, 2)).toEqual([false, false]);
-  await updateMemberFeatures(boss, parent.id, { preferences: { newInterface: true } } as never);
+  await updateMemberFeatures(boss, parent.id, { preferences: { personalisation: true } } as never);
   // An account that only has the library is no home profile, and stays without.
   const [plain] = await getDb().insert(s.users).values({ username: 'home-plain', passwordHash: 'x', accessDefaults: { libraryOnly: true } } as never).returning();
+  expect([(await getFeatureConfig(plain!.id)).features.newInterface, (await getSql()`select coast_feature_enabled(${plain!.id}, 'newInterface') as ui`)[0]!.ui]).toEqual([false, false]);
   expect([(await getFeatureConfig(plain!.id)).features.personalisation, (await getSql()<{ on: boolean }[]>`select coast_feature_enabled(${plain!.id}, 'personalisation') as on`)[0]!.on]).toEqual([false, false]);
   await getDb().delete(s.users).where(eq(s.users.id, plain!.id));
 });
@@ -842,13 +817,6 @@ run('songs, books and comics only come with their switch, and only as far as the
   await updateMemberFeatures(boss, parent.id, { preferences: { music: false, comic: false } } as never);
   expect([await seen(), (await getFeatureConfig(child.id)).homeParts!.music, (await getFeatureConfig(child.id)).homeParts!.reading]).toEqual([[], false, false]);
   await sql`delete from works where id = any(${sql.array(asked, 'UUID')})`; await sql`delete from audiobooks`; await sql`delete from reading_groups`; await limits({ maximumRating: 12 });
-});
-
-run('a home on classic Coast keeps to its library', async () => {
-  await updateMemberFeatures(boss, parent.id, { preferences: { newInterface: false } } as never);
-  expect((await ask('fine')).status).toBe(404);
-  expect((await call(child, 'GET', `requests/options?mediaId=${titles.fine}`)).json()).toEqual({ destinations: [] });
-  await updateMemberFeatures(boss, parent.id, { preferences: { newInterface: true } } as never);
 });
 
 run('a long list is still quick', async () => {

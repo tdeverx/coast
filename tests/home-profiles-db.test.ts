@@ -16,7 +16,7 @@ import { startPlayback, progressPlayback, streamPlayback } from '../src/lib/play
 import { homePlaybackBudget } from '../src/lib/sharing/home-budget.server';
 import { homeBandwidth } from '../src/lib/sharing/policy';
 import { SeerrPermission } from '../src/lib/providers/seerr/adapter.server';
-import { executeSeerrRequest, requestMedia, requestOptions } from '../src/lib/providers/seerr/requests.server';
+import { executeSeerrRequest, manageRequest, requestMedia, requestOptions } from '../src/lib/providers/seerr/requests.server';
 import { outboxActions } from '../src/lib/server/db/schema';
 import { and, eq } from 'drizzle-orm';
 import { executeJellyfinScrobble } from '../src/lib/sync/jellyfin.server';
@@ -243,7 +243,7 @@ test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seer
   draft.jellyfin.EnabledDevices=['approved-device','out-of-scope-device'];
   draft.jellyfinConfiguration={AudioLanguagePreference:'eng',RememberAudioSelections:true};
   // Music and Reading can't be given by an owner who doesn't have them, and bring only libraries of their own kind that the owner has.
-  const given={newInterface:true,music:true,book:true};
+  const given={music:true,book:true};
   draft.parts={music:true,reading:true};
   await expect(saveHomeProfile(owner,{name:'Too much',libraries:[],access:draft})).rejects.toMatchObject({status:403});
   await updateMemberFeatures(owner,owner.id,{permissions:given,preferences:given} as never);
@@ -299,7 +299,7 @@ test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seer
   draft.parts={};
   await saveHomeProfile(owner,{id:profile.id,name:'Restricted library',access:draft});
   expect(await held()).toMatchObject({music:false,book:false,comic:false});
-  await updateMemberFeatures(owner,owner.id,{permissions:{newInterface:false,music:false,book:false},preferences:{newInterface:false,music:false,book:false}} as never);
+  await updateMemberFeatures(owner,owner.id,{permissions:{music:false,book:false},preferences:{music:false,book:false}} as never);
   const [child]=await db`SELECT id,account_generation FROM provider_connections WHERE user_id=${subject.member_id} AND instance_id=${instance.id}`;
   expect(child.id).not.toBe(connection.id);
   expect(childPolicy.EnabledDevices).toEqual(['approved-device',subject.member_id]);
@@ -392,6 +392,7 @@ test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seer
   expect(importIndex).toBeGreaterThanOrEqual(0);
   expect(authIndex).toBeGreaterThan(importIndex);
   const requested=await requestMedia(subject.member_id,{mediaId,instanceId:seerr.id});
+  await manageRequest(owner.id,requested.id,'approve');
   const [action]=await getDb().select().from(outboxActions).where(and(
     eq(outboxActions.userId,subject.member_id),eq(outboxActions.kind,'seerr.request')));
   ownerMovieRemaining=0;

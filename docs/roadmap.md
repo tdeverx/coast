@@ -12,9 +12,7 @@ Reviewed 30 December 2026 against v0.12. This lists remaining work only, in one 
 4. **Accessibility.** Reduced motion as a plain fade, no glass with the same styling, high contrast, readable colours, keyboard, screen readers, larger text and more time.
 5. **Remove the classic interface.** The new one still imports about 15 modules from `src/lib/ui`, and home profiles still use a server route in `(classic)`; those move first. The browse sidebar and artwork reflections go with it.
 
-Before the new interface becomes the default:
-
-- **The plain theme as the default** until everything is stable, then the new interface for everyone. Today a stored `false` for `newInterface` can mean either "went back on purpose" or "was only granted it"; that has to be told apart first.
+The new interface is the default for every account since 0.14, and `/classic` lasts until a page is loaded again. Still on the classic pages, and to be moved before it can go: visitors who aren't signed in, on a server that shows itself to everyone, and accounts held to their libraries outside a home.
 
 Planned for 1.0 beta 2:
 

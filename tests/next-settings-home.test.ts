@@ -14,7 +14,7 @@ writeAs('en-GB');
 
 const profile = (more: Partial<Profile> = {}): Profile => ({ id: 'one', name: 'Robin', locked: false, libraries: [], maximumRating: 'none', hideUnrated: false, access: initialManagedAccess(), ...more });
 const paused = (one: Profile, more: object): Profile => ({ ...one, access: { ...one.access!, ...more } });
-const scope = (off: string[] = []) => ({ features: Object.fromEntries(['screen', 'playback', 'cardLayouts', 'requests', 'newInterface', 'social', 'personalisation', 'music', 'book', 'comic'].map((key) => [key, !off.includes(key)])), expiresAt: null, maxBitrateMbps: 100, allowTranscoding: true }) as HomeAccessScope;
+const scope = (off: string[] = []) => ({ features: Object.fromEntries(['screen', 'playback', 'cardLayouts', 'requests', 'social', 'personalisation', 'music', 'book', 'comic'].map((key) => [key, !off.includes(key)])), expiresAt: null, maxBitrateMbps: 100, allowTranscoding: true }) as HomeAccessScope;
 const settings = inside.flatMap(({ settings }) => settings), one = (id: string) => settings.find((setting) => setting.id === id)!;
 
 test('each profile says what it is, and what is wrong first', () => {
@@ -55,7 +55,6 @@ test('what they may use is allowed and turned on together, and never more than y
   expect([line('music', ['music']), line('reading', ['book', 'comic'])]).toEqual([[true, 'You can’t use this yourself'], [true, 'You can’t use this yourself']]);
   expect(usesOf(access, scope(['social']))).not.toContain('friends');
   expect(usesOf(access, scope(['personalisation']))).not.toContain('taste');
-  expect(useOptions(scope(['newInterface'])).map(({ value }) => value)).toEqual(['screen', 'playback', 'cardLayouts', 'requests']);
   expect(useOptions(scope(['requests'])).filter(({ disabled }) => disabled).map(({ value }) => value)).toEqual(['requests']);
 });
 

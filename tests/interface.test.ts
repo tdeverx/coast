@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
-import { arrivalPath, CLAIM_DOOR, hintsArrival, hintsNext, INVITE_DOOR, landing, nextPath } from '../src/lib/interface';
-import { featureGranted, featurePreferenceEnabled, hasWithdrawnFeatures, featureValues } from '../src/lib/features';
+import { arrivalPath, CLAIM_DOOR, classicCookie, inClassic, landing, nextPath } from '../src/lib/interface';
 
 test('pages keep their address and move under the new shell', () => {
   expect(nextPath('/')).toBe('/next');
@@ -20,34 +19,19 @@ test('signing in, setup, invitations, shared links, the API and the way back sta
   expect(nextPath('/nextdoor')).toBe('/next/nextdoor');
 });
 
-test('the ways in have a page in both interfaces, and a cookie of their own', () => {
+test('the ways in have a page in both interfaces', () => {
   for (const path of ['/login', '/register', '/setup', '/invite', '/onboarding', '/home-profiles/claim']) expect(arrivalPath(path)).toBe('/next' + path);
-  for (const path of ['/logout', '/home-profiles', '/login/more', '/for-you', '/', INVITE_DOOR, CLAIM_DOOR]) expect(arrivalPath(path)).toBeUndefined();
-  expect(hintsArrival('coast_ui=next')).toBe(false);
-  expect(hintsArrival('coast_ui=next; coast_door=next')).toBe(true);
-  expect(hintsNext('coast_door=next')).toBe(false);
+  for (const path of ['/logout', '/home-profiles', '/login/more', '/for-you', '/', '/next/invite', CLAIM_DOOR]) expect(arrivalPath(path)).toBeUndefined();
 });
 
-test('only the exact cookie value is a hint', () => {
-  expect(hintsNext('coast_session=a; coast_ui=next')).toBe(true);
-  expect(hintsNext('coast_ui=next')).toBe(true);
-  expect(hintsNext('coast_ui=nextish; other=coast_ui=next2')).toBe(false);
-  expect(hintsNext('xcoast_ui=next')).toBe(false);
-  expect(hintsNext('')).toBe(false);
-  expect(hintsNext(null)).toBe(false);
-});
-
-test('the new interface is off until it is granted and then chosen', () => {
-  const config = { experimentalMusic: true, experimentalGaming: true, experimentalBooks: true, experimentalComics: true, experimentalParties: true, experimentalPlanning: true, allowPlaybackSharing: true, enableRequests: true };
-  expect(featureGranted(config, 'newInterface', {})).toBe(false);
-  expect(featureGranted(config, 'newInterface', { newInterface: true })).toBe(true);
-  expect(featurePreferenceEnabled('newInterface', {})).toBe(false);
-  expect(featureValues(config, {}, { newInterface: true }).newInterface).toBe(false);
-  expect(featureValues(config, { newInterface: true }, { newInterface: true }).newInterface).toBe(true);
-  expect(featureValues(config, { newInterface: true }, {}).newInterface).toBe(false);
-  // Switching back stops nothing that is running on the server.
-  const on = featureValues(config, { newInterface: true }, { newInterface: true });
-  expect(hasWithdrawnFeatures(on, { ...on, newInterface: false })).toBe(false);
+test('everyone gets the new interface, unless the cookie names the classic one', () => {
+  const at = (cookies: string | null, door = false) => inClassic(classicCookie(cookies), door);
+  for (const cookies of [null, '', 'coast_ui=next', 'coast_ui=', 'xcoast_ui=once', 'coast_ui=onceish; other=coast_ui=once', 'coast_door=next'])
+    expect([at(cookies), at(cookies, true)]).toEqual([false, false]);
+  // The page /classic led to is classic whatever it is, also a way in.
+  expect([at('coast_session=a; coast_ui=once'), at('coast_ui=once', true)]).toEqual([true, true]);
+  // Whoever the new interface has nothing for yet still signs in through the new way in.
+  expect([at('coast_ui=classic'), at('coast_ui=classic', true)]).toEqual([true, false]);
 });
 
 test('the way back lands on the page someone came from, and nowhere outside Coast', () => {

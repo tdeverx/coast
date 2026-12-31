@@ -7,10 +7,10 @@ import { AppError } from './security/errors';
 import { accountPermissions, featureDefinitions, featureGranted, homePartFeatures, homePartsOf, homeProfileFeatures, resolveFeatures, type Feature, type FeatureChoices, type FeatureDecision, type FeatureValues, type HomePart, type HomeParts } from '#lib/features.js';
 
 export const featureChoicesSchema = v.partial(v.strictObject(Object.fromEntries(featureDefinitions.map(([key]) => [key, v.boolean()])) as Record<keyof FeatureChoices, v.BooleanSchema<undefined>>));
-const libraryOnlyFeatures = new Set<Feature>(['sharing','requests','api','personalisation','parties','planning','game','cardTasteScores','richToasts','homeProfiles','browseSidebar','newInterface']);
+const libraryOnlyFeatures = new Set<Feature>(['sharing','requests','api','personalisation','parties','planning','game','cardTasteScores','richToasts','homeProfiles','browseSidebar']);
 
 type Denial = NonNullable<FeatureDecision['reason']> | 'membership' | 'library-only' | 'inactive' | 'household';
-export type FeatureConfig = CoastConfig & { features: FeatureValues; featureDenials: Partial<Record<Feature, Denial>>; libraryOnly?:boolean; managedBitrate?:number; homeOwnerId?:string; homeRequestsGranted?:boolean; /** Only of a managed profile that has the new interface: what its home gives it there. */ homeParts?:HomeParts };
+export type FeatureConfig = CoastConfig & { features: FeatureValues & { /** Whether they get the new interface: everyone with an account does, but one that is held to its libraries only as a profile of a home. */ newInterface: boolean }; featureDenials: Partial<Record<Feature, Denial>>; libraryOnly?:boolean; managedBitrate?:number; homeOwnerId?:string; homeRequestsGranted?:boolean; /** Only of a managed profile that has the new interface: what its home gives it there. */ homeParts?:HomeParts };
 export function featureDenialMessage(reason?:Denial) {
   switch(reason) {
     case 'administrator': return 'A Coast admin has disabled this feature.';
@@ -46,7 +46,7 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
   }, user?.feature_permissions);
   const decisions = resolveFeatures(config, user?.feature_choices ?? {}, permissions,
     user?.role === 'admin' || user?.playback_sharing === true || !userId);
-  const features = {} as FeatureValues;
+  const features = { newInterface: !!user && !user.disabled && !user.access_defaults?.libraryOnly } as FeatureConfig['features'];
   const featureDenials: Partial<Record<Feature, Denial>> = {};
   for (const [key] of featureDefinitions) {
     const {enabled,reason}=decisions[key];
@@ -69,9 +69,9 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
       user.feature_permissions?.requests===true;
     for (const [key] of featureDefinitions) if (!user.home_open || !owner.features.homeProfiles || !owner.features[key]
       || key==='requests' && !homeRequestsGranted || !homeProfileFeatures.some(feature => feature === key)) deny(key,'household');
-    // Everyone in a home uses the interface its owner chose. There a profile asks for titles, and the owner answers.
-    if (user.home_open && !user.disabled && owner.features.homeProfiles && owner.features.newInterface) {
-      features.newInterface = true; delete featureDenials.newInterface;
+    // There a profile asks for titles, and the owner answers.
+    features.newInterface = !!user.home_open && !user.disabled && owner.features.homeProfiles && owner.features.newInterface;
+    if (features.newInterface) {
       const said=homePartsOf(user.home_parts);
       // Coast learns what a profile likes and says why something suits it only with its switch, and only where its owner has that too.
       if (said.taste) for (const key of ['personalisation','cardTasteScores'] as const) if (decisions[key].enabled && owner.features[key]) { features[key]=true; delete featureDenials[key]; }

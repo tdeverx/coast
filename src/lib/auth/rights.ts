@@ -45,15 +45,12 @@ export const featureRights = [
   feature('screen', 'Movies and shows'), feature('music', 'Music'), feature('book', 'Books'), feature('comic', 'Comics'), feature('game', 'Games'),
   feature('playback', 'Playing'), feature('reader', 'Reader'), feature('social', 'Friends'), feature('presence', 'Online status', 'Needs Friends'), feature('parties', 'Parties', 'Needs Friends'),
   feature('planning', 'Planning and Upcoming'), feature('sharing', 'Sharing links', 'Needs Playing'), feature('requests', 'Requests'), feature('personalisation', 'Recommendations'), feature('cardTasteScores', 'Matches on cards', 'Needs Recommendations'),
-  feature('homeProfiles', 'Home profiles'), feature('api', 'Keys for apps'), feature('newInterface', 'New interface'),
+  feature('homeProfiles', 'Home profiles'), feature('api', 'Keys for apps'),
 ] as const;
-/** What the server itself gives everyone, which “As the server” means. The new interface is given to groups and people. */
-export const serverRights = featureRights.filter((right): right is Exclude<typeof featureRights[number], { id: 'newInterface' }> => right.id !== 'newInterface');
-export type ServerFeature = Exclude<GroupFeature, 'newInterface'>;
-export type ServerFeatures = Record<ServerFeature, boolean>;
 export type GroupFeature = typeof featureRights[number]['id'];
+/** What the server itself gives everyone, which “As the server” means. */
+export type ServerFeatures = Record<GroupFeature, boolean>;
 export type AdminFeatures = Partial<Record<GroupFeature, boolean>>;
-export const defaultAdminFeatures: AdminFeatures = { newInterface: true };
 
 export const rights: Right[] = [
   ...featureRights,

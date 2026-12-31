@@ -9,7 +9,7 @@ import * as v from 'valibot';
 const code = 'a'.repeat(42) + '_', here = new URL('https://coast.example/login');
 
 test('an invite is read out of its link, or as the code alone', () => {
-  for (const typed of [code, ` ${code} `, 'https://coast.example' + invitePath(code), 'https://coast.example' + invitePath(code, true), `https://coast.example/register?code=${code}`]) expect(inviteOf(typed)).toBe(code);
+  for (const typed of [code, ` ${code} `, 'https://coast.example' + invitePath(code), 'https://coast.example/next' + invitePath(code), `https://coast.example/register?code=${code}`]) expect(inviteOf(typed)).toBe(code);
   for (const typed of ['', 'hello', code.slice(1), code + 'x', `https://coast.example/invite#other=${code}`]) expect(inviteOf(typed)).toBeUndefined();
 });
 

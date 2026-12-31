@@ -5,24 +5,61 @@
   "review": [
     "A managed profile has a page of its own, for itself, the owner of its home and its friends at home. The server answers everyone else that there is no such page. What it shows is read within the profile's limits and then within those of whoever looks, and the owner's switches for Later, ratings and lists hold there.",
     "Someone without Social keeps their own page, which nobody else can open, and For You no longer has a row of lists.",
-    "What is on its way and what is not released yet stand in one row on For You, and \"Not out yet\" reads \"Not released yet\"."
+    "What is on its way and what is not released yet stand in one row on For You, and \"Not out yet\" reads \"Not released yet\".",
+    "The new interface becomes everyone's, downloads show as wide cards, and People in Library takes the place of the full cast page."
   ],
   "files": {
     "docs/behaviour.md": {
       "previous": "a4a3bc193b211897908f636ec85b86aeee8ffcddaf75d7a22cd9ed54d7412f86",
-      "current": "fdb6ef825b8674d4be0c805a7dd0dd89d89934ca4b815c85257c6e1253d31ab5"
+      "current": "8ee613ab10f2bb2b88a7eb63d3e0bcab60d5dbf34a19b61368d9ca141cda57e0"
+    },
+    "docs/code-organization.md": {
+      "previous": "7dc2bad1a5b978495cf6a21e68dc10d20da5e1df938d641bdebc44ee337de038",
+      "current": "10ab6422b744ec8c5d2b44e6a8dab67d874d34bdccf6f47b6cefa3b620ba89d6"
+    },
+    "docs/roadmap.md": {
+      "previous": "a45adb69c56952ec9a14bb6a7e6c317e9e3682252fc5629e3cff0d7ca0d30aff",
+      "current": "82a4210f177e9ee19058ed6e4bb2023e3b4e3fb36fbf4b620e63d15d5f17784f"
     },
     "docs/social.md": {
       "previous": "33f74366a546b49e1361a5ba408b7f84241fd9de056b4448f2431df19f695844",
       "current": "fd637b2421c00d1a144d052e75e58efceedf01b887f3499ebabbe7eacbf9290b"
     },
+    "drizzle/meta/_journal.json": {
+      "previous": "faf51c51967635a3c622713b76571db6b2e4d61ac3d34a710d4dd495cd24afa5",
+      "current": "38aeb2504c631c361928712ec9749c5fa19b6ee77d90b66bb13848fb79ab3914"
+    },
     "package.json": {
       "previous": "5be5205e9ae370bd04fde37f86f13dba2c084cae500fd0de37b04df9801971a4",
       "current": "f694bbc41c59fd3ca50bbc9decd6a5da0b08533e81df31f5adf1fab1e951110b"
     },
+    "src/hooks.server.ts": {
+      "previous": "986844ca1f10de0bf2604ad82386a9431a284ab947a77765765ee6d20b323d86",
+      "current": "b7d7c01e7ba713892d5d17ce3d5909b799cfebe7b4ff53358ffc6940db34b8c1"
+    },
+    "src/lib/auth/invites.ts": {
+      "previous": "055d6f975d343340f8b0b6fa92f3f0aa9f196dcbe092c521b2cfd60fdf713e24",
+      "current": "0441207ae29f1b243f9ee884097933865fa33b174559919259f0c580d743cd9c"
+    },
+    "src/lib/auth/rights.ts": {
+      "previous": "15884917906a7ed05ed3cbaa4a301a16f4fdb6190dd081f7eefeb6548c361984",
+      "current": "3faa0be22c206bc3b4d8ea9bff80cce880264ce6da63666cdb2d9445ec270dd7"
+    },
+    "src/lib/catalogue/details.server.ts": {
+      "previous": "fbe53ff657f86b4cdf35df03f24d54aef9459ab4cd41f0736f60eaa087bb4b9e",
+      "current": "11a92b5692132db81b9bfd6794a462b386598e8521f5503da3261743e8836d30"
+    },
+    "src/lib/catalogue/screen-credits.server.ts": {
+      "previous": "ea6c5bc060627dcc233a371d5bb8fb52499237d375fc35f2dd35cf7e26b7858a",
+      "current": "ccee890b4c48ce0afec725c0fee0dd64041ee73775082e9bb37f1d6c91bb1f30"
+    },
     "src/lib/core/profile/service.server.ts": {
       "previous": "a060e6897281e6b52c47d4325950dfa946dd3b79e130b5764b453d0aad0c898b",
       "current": "7ef9f17b630a4ee69538a114a69f5dd6a7baa01114a09dbf62dc4a82fbe717ce"
+    },
+    "src/lib/features.ts": {
+      "previous": "376a5bf5469ce1da764b24bf5a7c8d5e4898466ebc1f5dd1e569e1a57ecec309",
+      "current": "d5a30cc6da9a669fa815cec187f3ce707187ff5799da85dc21b86fb328464509"
     },
     "src/lib/profile/history.server.ts": {
       "previous": "83da2abb15dade497ac6c41804a1f1c39a3e79e09d12e28c0beb0b9abfe85457",
@@ -30,15 +67,35 @@
     },
     "src/lib/server/api/index.server.ts": {
       "previous": "61d456665916dc6d8b9c4a62f91463de4c3b504a9f5e0376a283a71f9d760280",
-      "current": "215c085dd9c08e50e8d1dba602b40a46c2c1f13ad65633a2a0f8d32435c5484b"
+      "current": "62bea1aa798e04421164f0c722324a613ebbd630fb5d2d288ecc9fb6d6555c32"
     },
     "src/lib/server/api/profile.server.ts": {
       "previous": "501808e178c2a3d43112ed08a2ba005b8f4d0284576a04c9b354dc5b9304308e",
       "current": "a8cb1368691cfd051d3b596a9d865eadd58b60fe8017066ba98c339abbbd9af2"
     },
+    "src/lib/server/auth/home-profiles.server.ts": {
+      "previous": "f07af5d4fba2da5d7d7ba952197fcb0636756f18106ca33b4f99849bad09f703",
+      "current": "6d2789b9858bd501404925e644f4f6ea8e5ad8b192067a1c5ddf6897538006bb"
+    },
+    "src/lib/server/auth/invites.server.ts": {
+      "previous": "b388c967cd33e1b1968e9f7e3fe7185eb776d1ce31f0a2ffd1c9e29c39bba74a",
+      "current": "665e8687315b49fba58cc61b82f1c81a169d9a9dfcb5728d416c573a4ce1ab2e"
+    },
     "src/lib/server/auth/managed-library.server.ts": {
       "previous": "e5d4a5fcd26aa7c74b3ec1e2ff3ec3922b466a13aa21148d0ecc261aa1f66a09",
-      "current": "6ee3dc1c5eab0f728a23c8e548f9f81c130d8df5870b9674c07356f97b4da7e0"
+      "current": "6fed629b3a6eaf7b7cb80afe2c218516771f846f2ed91f676352b3e5ebf7fc48"
+    },
+    "src/lib/server/auth/people.server.ts": {
+      "previous": "dc6c89cc14ef1a40dbfca654921e6ca534290daab5a324ad8d3fe0015c81409d",
+      "current": "3738b87f974606ea5ff8c5adde2ea6cfb9dbcdb1fdd3ff54758083104b747595"
+    },
+    "src/lib/server/config.ts": {
+      "previous": "d1269f64d288caaec3323728185bc865c5d43244bda161a27ae0f5128113634d",
+      "current": "4d529aa16de5c69740478b6328214f149b1d54998c5d1e39ced8747689129b35"
+    },
+    "src/lib/server/features.ts": {
+      "previous": "2979d5e616da49d5e9a24913570695ce918cae7c6e74abbf44c9cf8559921c3e",
+      "current": "b4e8f13f3bee360ff106a2ba5e28b4da800306cbc24d58eb681f1b50958946cc"
     },
     "src/lib/server/queries/paused-progress.ts": {
       "previous": "5868489a26d8a7c35fc392925091171701f56dc8f6ab9a0747f76da8dd0b55a2",
@@ -48,6 +105,10 @@
       "previous": "1cf8f1e2e366686686b90de0a46dfee2c9c038865825052f9d12b2396e92dd23",
       "current": "494a3445ac07b8b09839b8b957e4b525fc4cc2191fbad703dfbbf1a3df0ee6e2"
     },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "fb3ae5e3255e3b14ad24434874d649963ca7ddeab5bfac986f820cc26ff48594",
+      "current": "0a82f536229f4bb20b36c944c2adfdd0832fa1d386ab3d2644dd0f3024dfe0fb"
+    },
     "src/lib/social/model.ts": {
       "previous": "b4bf7cbee1ecfd9a5ce7f7bfa2818d4c65cca34fcf9350591c8b59824e842a0e",
       "current": "993972a0a7cbbc72296171d954cd295193274db51100c5e469c0d3f9276424f4"
@@ -56,9 +117,33 @@
       "previous": "bbba81b1d199fdd192269f773f9493efbfe9552c5fb242f5d43ffbc22ad29f7d",
       "current": "e4d84d2f60a3731f4c3fc21d6345c27dd05cc7343490960b4592714077e9488b"
     },
+    "src/lib/ui/components/Header.svelte": {
+      "previous": "d30afa4423b6bf6c16abba9f861ef387b521c35350288de007b1132cc37bc80b",
+      "current": "329dcf5d277153bf13b07270486c563d97f4437de59ee36a5738d630a2a98656"
+    },
+    "src/next/Shell.svelte": {
+      "previous": "f8546c1f47d32404e6f7a11bbab1aa32ac9cc788a0f8202d31ac6549cfaf1cf8",
+      "current": "270f1f6abd40ad4f2d945e85686e9b46452b267668e892f0d0c9b7c141444d14"
+    },
     "src/next/card/menu/TitleMenu.svelte": {
       "previous": "704fbe3dd7a6fc3979017ad4446225cfd7b9f713492616dc5872ac15f1048f86",
       "current": "c9b46d5d6b4d7104d3d177cf38406500660d37cacabf8b55cc9348438ff40e9e"
+    },
+    "src/next/for-you/cards.ts": {
+      "previous": "cad671d378b6e56c94c91eafc81d292303d79f986c008c0f79c7b25607c657b0",
+      "current": "677c8fe4f1f21bfed169d72c39372f455f0427ba64ab8810549a78887fff4727"
+    },
+    "src/next/library/sentence.ts": {
+      "previous": "428dbab8dff954f294aba62487c728449494ceb4edb058d9f4b494849c149c69",
+      "current": "ca5798fec6f35871ed3617e07f0f6e47471a1936dc0762d20453bf3a5d1d38ec"
+    },
+    "src/next/people/access.ts": {
+      "previous": "5e717c15f1139b2facda8557f3c02740fa92416c307ac57d5575079374c77359",
+      "current": "83617aca24f34d554ada59e0aba80732845fb7543af59719db047026e0af99d5"
+    },
+    "src/next/places.ts": {
+      "previous": "9eb4f1cca2798709e980fddd53ee4b91a0d4d624e5f0e9aaf46eaee404c1edbf",
+      "current": "8f89fcc395c79ef56266853a6fa3504fcf92f279f46bcf4a3444c19d305b61fd"
     },
     "src/next/search/bar.svelte.ts": {
       "previous": "c00f753cdc46864b2462f6a55cdef125782f3546138524d47ae941293c8fa739",
@@ -68,13 +153,49 @@
       "previous": "126042ebf99d9288181eb8a2bdc23b03f424c89636d342fd413da99575d10f36",
       "current": "f940e59c37c3b2251ebd8b7fbb4e51e7584255cf825c4954fc828e16cd317dbf"
     },
+    "src/next/title/sheet.svelte.ts": {
+      "previous": "548b66d21ccc5820f3673d79e5e4041e1dde19208dc976af61627022509c6a01",
+      "current": "930a955adca69ee0feb18dfc30368d9080353f5c5a6a5caa87af81622f2cdd9a"
+    },
+    "src/routes/(classic)/+layout.svelte": {
+      "previous": "043042811c3e24210b1d19f4200ad4a94f8891444dd7d96467d62a4f01007c44",
+      "current": "2d7769e1a0a6d31e37fb86c5d5d6a7e7e6fe363d2a2584e1980dc879206a49e1"
+    },
+    "src/routes/(classic)/ui-preview/demo/settings.ts": {
+      "previous": "24b23cdfd79d28057d8b79fad6b3a9a3119ef62b0be1c60b5b7563c64c5ce44f",
+      "current": "bb18970acaca8206f9c77095fc828912ff295088c84a4552980d70e67c9f2ed4"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "bc9d379193d986294ea2ce94a147c913696cf54d3239c3278e67010c2444e108",
+      "current": "b8f19f4508ef69eb0c54fc8f7ed7a34edae5d17bf04f9896e754b7f657964038"
+    },
+    "tests/chosen-emails-db.test.ts": {
+      "previous": "053b1ab631990077514ed11423d07b606c2f219ba3b12e4a65f3d57ba9cec7d7",
+      "current": "192d0ea07a2dfd6c29ca7944bc72653594457dcd592168b2cb5716498e6aa7c5"
+    },
+    "tests/features-db.test.ts": {
+      "previous": "841cc9373605f361840c6b5e85e06fba4f223c5d1e53c73029751ea2d9bdeac2",
+      "current": "88c5e3a3ad69ec297ec4524e58cef68c4bd6af46e129fc0ed5ce79975b7f1441"
+    },
     "tests/home-new-coast-db.test.ts": {
       "previous": "fe36504af5a93a68b8b52b77b9000f942292f412317e687abbfa796504d1d695",
-      "current": "2ae8b8a68e4743653daacffe70193cc55d6ea3c84d30db23daf073218a44dabe"
+      "current": "4d76e080fd52bba9942f107f4e128341f687b814d85be3f1b422f97ea1e9bf21"
+    },
+    "tests/home-profiles-db.test.ts": {
+      "previous": "0463867047ff125f430c99c833f3191c0d83a0723cd72c6323efb007e151ced1",
+      "current": "d74f548b70bb71063c10ec71eab524441366d412e420a76d7fdbc28df9d67126"
+    },
+    "tests/next-places.test.ts": {
+      "previous": "7c89be511c556425a046dd19006291118ec08a472ea50f97305ade524d9b8423",
+      "current": "e45dc7164321528ee75611edf813859e10d8550d21cee0f5944ec66406876c71"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "0577249ed47622d7f73e9c37ad7bddf41b199a671c97f266fe86826a724546e2",
       "current": "bae1b000605eec325fe1e1e7dd5d87215d91990b9299fdbcca3c748ab0201e80"
+    },
+    "tests/taste-actors-db.test.ts": {
+      "previous": "5283c41fecf7fe9045c4c237cbc849e0c2b24699e03730eaec0e9efa5b0da760",
+      "current": "ed5da946ec89d93745437a80bb5630bfb14b11bd33eb6f245757da38a75d0df9"
     }
   }
 }

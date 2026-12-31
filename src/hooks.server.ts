@@ -1,5 +1,6 @@
 import { compressed } from '#lib/server/compression.js';
 import { redirect, error, isRedirect, isHttpError } from '@sveltejs/kit';
+import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { getFeatureConfig } from '#lib/server/features.js';
 import {managedNextRoute, managedRoute} from '#lib/server/auth/managed-library.server.js';
@@ -11,7 +12,7 @@ import { sampleSlowDatabaseUse } from '#lib/server/diagnostics/runtime.js';
 import { correlationId } from '#lib/diagnostics.js';
 import { featureEnabled } from '#lib/experimental.js';
 import { forgetKept, keepsArtwork, keptArtwork } from '#lib/media/kept-artwork.js';
-import { ARRIVAL_COOKIE, arrivalPath, CLAIM, CLAIM_DOOR, hintsArrival, hintsNext, INTERFACE_COOKIE, INTERFACE_PROBE, INVITE_DOOR, nextPath } from '#lib/interface.js';
+import { arrivalPath, CLAIM, CLAIM_DOOR, CLASSIC_MARK, classicCookie, inClassic, INTERFACE_COOKIE, INTERFACE_PROBE, nextPath, type Classic } from '#lib/interface.js';
 import { opensShare } from '#lib/sharing/policy.js';
 import { experimentalPathFeature } from '#lib/server/experimental.js';
 
@@ -34,6 +35,9 @@ import { registerProviderActions } from '#lib/providers/actions.server.js';
 export const init: import('@sveltejs/kit/hooks').ServerInit = async () => {
   if (!building) await initializePlatform(registerProviderActions);
 };
+
+/** Pages for visitors are classic ones. Reading that from the session keeps browsers without cookies, and whoever previews a link, from going in circles. */
+const classicOf = (event: Pick<RequestEvent, 'cookies' | 'request'>): Classic | undefined => classicCookie(event.request.headers.get('cookie')) ?? (event.cookies.get(SESSION_COOKIE) ? undefined : 'classic');
 
 /** Presence, a party's beat and what the page observed: they write nothing the root asks about. */
 const beats = /^\/api\/v1\/(?:session\/heartbeat|synced\/[^/]+\/heartbeat|analytics\/events)$/;
@@ -86,7 +90,7 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   // Someone else may sign in over whoever is here, whatever is still asked of that one.
   const signsIn = event.url.pathname === '/api/v1/sign-in' || event.url.pathname.startsWith('/api/v1/sign-in/');
   // The new way in asks who is watching on the page where people sign in.
-  const door = hintsArrival(event.request.headers.get('cookie')), asksWho = door && event.url.pathname === '/login';
+  const classic = classicOf(event), door = classic !== 'once' && !(event.isDataRequest && event.route.id?.startsWith('/(classic)')), asksWho = door && event.url.pathname === '/login';
   // A link for an account of their own opens over whoever is here too: the profile it is for may be the one that is open.
   const claims = door && [CLAIM, CLAIM_DOOR].includes(event.url.pathname);
   const hint = { path: '/', httpOnly: false, sameSite: 'lax', secure: event.url.protocol === 'https:' } as const, lasting = { ...hint, maxAge: 60 * 60 * 24 * 400 };
@@ -125,12 +129,9 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   if (!event.locals.user && !isPublic) {
     if (event.url.pathname.startsWith('/api/'))
       return Response.json({ error: 'Your session has expired. Sign in to continue.' }, { status: 401 });
-    // The way to the new interface for a browser nobody is signed in to, as /classic is the way back.
-    // An invite from the new interface opens its way in too, and the code behind the # stays with the browser.
-    const asked = ['/next', INVITE_DOOR, CLAIM_DOOR].includes(event.url.pathname);
-    if (asked) event.cookies.set(ARRIVAL_COOKIE, 'next', lasting);
-    if (event.url.pathname === '/classic') event.cookies.delete(ARRIVAL_COOKIE, { ...hint, secure: false });
-    redirect(303, event.locals.setup ? '/setup' : asked && event.url.pathname !== '/next' ? event.url.pathname.slice('/next'.length) : '/login');
+    if (event.url.pathname === '/classic') event.cookies.set(INTERFACE_COOKIE, 'once', { ...hint, maxAge: 60 });
+    // Links from before the new way in had these addresses to itself. The code behind the # stays with the browser.
+    redirect(303, event.locals.setup ? '/setup' : ['/next/invite', CLAIM_DOOR].includes(event.url.pathname) ? event.url.pathname.slice('/next'.length) : '/login');
   }
 
   if (event.locals.setup && !signsIn && event.url.pathname !== '/setup') redirect(303, '/setup');
@@ -160,23 +161,20 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   // Only an answer that passed every question above is kept, and only one that a request which changes nothing asked for.
   if (reads && session && asksOnboarding) keepGate(token, round, { session, setup, config }, asked);
   // The cookie only tells the router which shell to try. The account decides, on every request.
-  const hinted = hintsNext(event.request.headers.get('cookie')), address = event.url.pathname + event.url.search;
-  // The way in is chosen by the browser, because nobody is signed in there yet.
+  const address = event.url.pathname + event.url.search;
   if (event.route.id?.startsWith('/(door)')) {
     if (!arrivalPath(event.url.pathname)) redirect(303, event.url.pathname.slice('/next'.length) + event.url.search);
   } else if (event.route.id?.startsWith('/(next)')) {
     if (!nextPath(event.url.pathname)) redirect(303, (event.url.pathname.slice('/next'.length) || '/') + event.url.search);
     if (!config.features.newInterface) {
-      event.cookies.delete(INTERFACE_COOKIE, { ...hint, secure: false });
+      event.cookies.set(INTERFACE_COOKIE, 'classic', lasting);
       redirect(303, address);
     }
-    if (!door) event.cookies.set(ARRIVAL_COOKIE, 'next', lasting);
-  // A page that is open in the classic interface reads its data as that page. It learns of the switch from that data and loads afresh,
-  // and that fresh page is the one sent on.
-  } else if (config.features.newInterface && !hinted && event.request.method === 'GET' && !event.isDataRequest && nextPath(event.url.pathname)) {
-    event.cookies.set(INTERFACE_COOKIE, 'next', lasting);
+  // A page that is open in the classic interface reads its data as that page. Only one that loads afresh is sent on.
+  } else if (config.features.newInterface && classic !== 'once' && event.request.method === 'GET' && !event.isDataRequest && nextPath(event.url.pathname)) {
+    event.cookies.delete(INTERFACE_COOKIE, { ...hint, secure: false });
     redirect(303, address);
-  } else if (hinted && event.locals.user && !config.features.newInterface) event.cookies.delete(INTERFACE_COOKIE, { ...hint, secure: false });
+  }
   const experimentalFeature = experimentalPathFeature(event.url.pathname);
 
   if (experimentalFeature && !(/\/synced\/[^/]+\/(leave|decline)$/).test(event.url.pathname) && !featureEnabled(config, experimentalFeature)) {
@@ -201,8 +199,11 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   const response = await resolve(event).finally(() => { if (changes) forgetGates(); });
   // Page preload hints also live in the HTML. Duplicating every shared UI chunk
   // in Link can overflow ordinary reverse-proxy response-header buffers.
-  if (response.headers.get('content-type')?.startsWith('text/html'))
+  if (response.headers.get('content-type')?.startsWith('text/html')) {
     response.headers.delete('link');
+    // This is the one page `/classic` led to. Loading it again brings the new interface back.
+    if (classic === 'once') response.headers.append('Set-Cookie', `${INTERFACE_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`);
+  }
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('Referrer-Policy', 'same-origin');
   // Only administrators may embed the isolated UI examples on this origin.
@@ -222,10 +223,13 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
 /** An installed Coast on an iPhone goes on under the clock. Only the new interface keeps room for it, so Classic is told nothing and gets a bar above it. */
 const underClock = /\n[^\n]*apple-mobile-web-app-status-bar-style[^\n]*/, keepsRoom = /^\/\((?:next|door|away)\)/;
 
+/** A classic page says so itself, because its cookie may be gone before the page is. */
+const marked = (html: string, classic: Classic | undefined) => classic ? html.replace('<html ', `<html ${CLASSIC_MARK}="${classic}" `) : html;
+
 export const handle: Handle = async ({ event, resolve }) => {
   if (building) return resolve(event);
   // The router asks this before every page. It reads nothing but the request.
-  if (event.url.pathname === INTERFACE_PROBE) return new Response((event.url.searchParams.has('door') ? hintsArrival : hintsNext)(event.request.headers.get('cookie')) ? 'next' : 'classic', { headers: { 'Cache-Control': 'private, no-store' } });
+  if (event.url.pathname === INTERFACE_PROBE) return new Response(inClassic(classicOf(event), event.url.searchParams.has('door')) ? 'classic' : 'next', { headers: { 'Cache-Control': 'private, no-store' } });
   if (platformStopping()) return Response.json({status:'unavailable'}, {status:503, headers:{'Cache-Control':'no-store'}});
   const id = correlationId(event.request.headers.get('x-coast-correlation-id'));
   const requestId = crypto.randomUUID();
@@ -246,7 +250,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     if (!self)
       void logDiagnostic('debug', 'request.start', fields);
     try {
-      const response = await applicationHandle({ event, resolve: (at) => resolve(at, { transformPageChunk: ({ html }) => keepsRoom.test(at.route.id ?? '') ? html : html.replace(underClock, '') }) });
+      const response = await applicationHandle({ event, resolve: (at) => resolve(at, { transformPageChunk: ({ html }) => keepsRoom.test(at.route.id ?? '') ? html : marked(html.replace(underClock, ''), classicOf(at)) }) });
       response.headers.set('x-coast-correlation-id', id);
       response.headers.set('x-coast-request-id', requestId);
       response.headers.set('x-coast-diagnostic-level', diagnosticStore.level);

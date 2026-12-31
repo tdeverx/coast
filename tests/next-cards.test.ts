@@ -15,6 +15,7 @@ const view = (more: Partial<MediaView>): MediaView => ({ id: 'a', kind: 'movie',
 
 test('nothing to say is no badge, and each says what it knows', () => {
   expect(says({ left: 0, behind: 0, friends: [], match: 40, watched: false, comes: new Date(2026, 4, 1) })).toEqual([]);
+  expect(badgesOf({ request: 'coming', done: 0.627 }, now)).toMatchObject([{ id: 'request', sign: { value: 0.627 }, label: '62%' }]);
   expect(says({ request: 'coming', comes: new Date(2026, 6, 3), left: 95, rating: 4.5 })).toEqual(['On its way', '3 Jul', '1 hr 35 min left', '4.5']);
   expect(says({ match: 80, friends: [{ name: 'June' }, { name: 'Sol' }] })).toEqual(['For you', 'June and Sol']);
   expect([{}, { request: 'ready' as const }, { request: 'asked' as const }].map((facts) => hereOf(facts, now))).toEqual([true, true, false]);

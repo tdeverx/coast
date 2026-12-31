@@ -127,14 +127,18 @@ export type Lot = { key: string; mark: string; says?: string; short: string; ids
 const NONE = '–';
 /** by hand: as many as a top ten has */
 const TEN = 10;
+/** A month, with its year where that is another one. */
+export function monthOf(date: Date, now: Date): Omit<Lot, 'ids'> {
+  const month = written(date, { month: 'short' }).slice(0, 3), year = String(date.getFullYear());
+  return { key: `${year} ${date.getMonth()}`, mark: month, says: date.getFullYear() === now.getFullYear() ? undefined : year, short: month };
+}
 function markOf(one: Shelved, order: Order, kind: Held, now: Date): Omit<Lot, 'ids'> {
   if (order === 'place') { const mark = String(Math.floor(((one.place ?? 1) - 1) / TEN) * TEN + 1); return { key: mark, mark, short: mark }; }
   if (order === 'title' || order === 'back') { const mark = letterOf(one); return { key: mark, mark, short: mark }; }
   if (order === 'added' || order === 'old' || order === 'last') {
     const day = order === 'last' ? one.last : one.added;
     if (!day) return { key: NONE, mark: NONE, says: 'No day', short: NONE };
-    const date = new Date(day), month = written(date, { month: 'short' }).slice(0, 3), year = String(date.getFullYear());
-    return { key: `${year} ${date.getMonth()}`, mark: month, says: date.getFullYear() === now.getFullYear() ? undefined : year, short: month };
+    return monthOf(new Date(day), now);
   }
   if (order === 'year') { if (!one.year) return { key: NONE, mark: NONE, says: 'No year', short: NONE }; const decade = Math.floor(one.year / 10) * 10, mark = decade < 1930 ? `${decade}s` : `${String(decade).slice(2)}s`; return { key: String(decade), mark, short: mark }; } // by hand: from here on two digits can mean another century
   if (order === 'stars') { const stars = Math.floor(one.stars ?? 0); return stars ? { key: String(stars), mark: String(stars), says: stars === 1 ? 'Star' : 'Stars', short: String(stars) } : { key: NONE, mark: NONE, says: one.stars ? 'Under a star' : 'No stars yet', short: NONE }; }
@@ -163,7 +167,7 @@ export function lotsOf(titles: readonly Shelved[], order: Order, kind: Held, now
 }
 
 /** What stands along the side: every letter from A to Z, so each is always in its place, also one with nothing under it. Of anything else only what there is. */
-export function marksOf(lots: Lot[], order: Order): { id: string; says: string; none?: boolean }[] {
+export function marksOf(lots: readonly Pick<Lot, 'key' | 'short'>[], order: Order): { id: string; says: string; none?: boolean }[] {
   const all = lots.map(({ key, short }) => ({ id: key, says: short }));
   const alphabet = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'], letters = order === 'back' ? alphabet.toReversed() : alphabet;
   // Another alphabet has its own, and nobody misses these there.

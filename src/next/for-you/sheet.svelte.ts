@@ -40,7 +40,12 @@ export const forYou = (data: () => Begins): Fill => (hands) => {
   $effect(() => { void hands.revision; untrack(() => { if (later.titles) void later.load(); }); });
   untrack(() => { later.farOf = ({ id, kind }) => { const { own = [], moves } = hub.requests, one = furthestOf(own, { id, kind }, moves); return one && { state: one.state as Far['state'], moves: moves[one.id] }; }; });
   $effect(() => { const ids = later.coming.map(({ id }) => id); untrack(() => later.cards.want(ids)); });
-  const cards = (kept: readonly Kept[]) => kept.flatMap(({ id, line, mark }) => { const item = later.cards.at(id); return item ? [{ title: { ...shownOf(item), ...(line && { line }) }, ...mark }] : []; });
+  const cards = (kept: readonly Kept[]) => kept.flatMap(({ id, line, mark, done }) => {
+    const item = later.cards.at(id); if (!item) return [];
+    const shown = shownOf(item);
+    // What downloads looks like what you are in the middle of: its wide picture, and how far it is on it.
+    return [{ title: { ...shown, ...(line && { line }), ...(done !== undefined && { facts: { ...shown.facts, done } }) }, wide: done !== undefined, ...mark }];
+  });
   const kept = $derived<Spec[]>(!data().screen || !hands.can.keep ? [] : [
     { key: 'tonight', as: 'across', item: later.pick, over: 'One for tonight', ask: later.load, acts: [
       ...(hands.can.play ? [{ icon: 'play' as const, label: 'Play', onclick: () => { if (later.pick) void plays.media(later.pick.id); } }] : []),

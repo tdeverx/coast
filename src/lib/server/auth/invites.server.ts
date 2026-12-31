@@ -150,9 +150,9 @@ async function prepareLetter(email: string | undefined) {
   return {email,token,code,hash:await hashToken(token),codeHash:await hashShortCode('invite',code)};
 }
 async function sendInvite({email,token,code}: {email:string; token:string; code:string}, from: SessionUser, expiresAt: Date) {
-  const {profile,features} = from.settings;
+  const {profile} = from.settings;
   await sendMail({to:email,...inviteLetter(profile?.displayName || from.username,{code:`${code.slice(0,4)} ${code.slice(4)}`,until:expiresAt,
-    href:new URL(invitePath(token,!!features?.newInterface),siteOrigin()!).href,face:await avatarForLetter(from.id,profile?.avatar)})});
+    href:new URL(invitePath(token),siteOrigin()!).href,face:await avatarForLetter(from.id,profile?.avatar)})});
 }
 /** Sends the letter of an invite that was just made. When it doesn’t go out there is no invite either, and whoever made it hears so. */
 async function sendIssued(db: Db, id: string, letter: Awaited<ReturnType<typeof prepareLetter>>, from: SessionUser, expiresAt: Date) {

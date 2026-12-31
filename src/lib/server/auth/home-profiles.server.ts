@@ -353,7 +353,7 @@ export async function saveHomeProfile(actor: SessionUser | null, input: unknown,
 async function givenLibraries(source:Awaited<ReturnType<typeof getJellyfin>>,manager:Awaited<ReturnType<typeof provisioningKeyAuthority>>['adapter'],
   parts:ManagedProfileAccess['parts'],features:Awaited<ReturnType<typeof homeAccessScope>>['features']) {
   const has = homePartsOf(parts), kinds = new Set([
-    ...(has.music && features.newInterface && features.music ? ['music'] : []),...(has.reading && features.newInterface && (features.book || features.comic) ? ['books'] : []),
+    ...(has.music && features.music ? ['music'] : []),...(has.reading && (features.book || features.comic) ? ['books'] : []),
   ]);
   if (!kinds.size) return [];
   const [folders,theirs] = await Promise.all([manager.virtualFolders(),source.adapter.visibleViews(source.connection.externalUserId!)]);
@@ -809,10 +809,9 @@ export async function claimHomeProfile(input: unknown, visitor?: Visitor) {
       if (!now) throw claimGone();
       if (now.owner_id!==profile.owner_id || now.revision!==profile.revision || now.maximum_rating!==profile.maximum_rating)
         throw new AppError(409,'Something about this profile just changed. Try again.');
-      // What a home gave or took away ends here, but whoever had the new interface keeps it.
+      // What a home gave or took away ends here.
       const [member] = await tx`UPDATE users SET username=${data.username},password_hash=${passwordHash},email=${data.email || null},
-        settings=(settings-'featurePermissions') || CASE WHEN settings#>'{featurePermissions,newInterface}'='true'::jsonb
-            THEN '{"featurePermissions":{"newInterface":true}}'::jsonb ELSE '{}'::jsonb END || jsonb_build_object('profile',
+        settings=(settings-'featurePermissions') || jsonb_build_object('profile',
           coalesce(settings->'profile','{}'::jsonb) || ${data.displayName ? {displayName:data.displayName} : {}}::jsonb),
         access_defaults='{}'::jsonb WHERE id=${profile.member_id} RETURNING *`;
       await notePassword(tx,profile.member_id);
