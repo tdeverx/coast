@@ -142,7 +142,7 @@
   ] as const).filter(group => group.rows.length));
   const featureIcons: Record<Feature, IconName> = {
     screen: 'film', music: 'volume', game: 'gamepad', book: 'library', comic: 'layers',
-    newInterface: 'sparkle', personalisation: 'sparkle', cardLayouts: 'image', social: 'friends', presence: 'broadcast',
+    personalisation: 'sparkle', cardLayouts: 'image', social: 'friends', presence: 'broadcast',
     playback: 'play', reader: 'library', parties: 'party', planning: 'calendar', sharing: 'share',
     requests: 'request', richToasts: 'bell', cardTasteScores: 'sparkle', homeProfiles: 'friends', browseSidebar: 'menu',
     rowReflections: 'image', api: 'key', analyticsDashboard: 'history',

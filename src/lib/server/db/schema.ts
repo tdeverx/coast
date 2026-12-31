@@ -3,6 +3,7 @@ import type { ReadingKind, ReadingProvider, ReadingState, ReadingFormat, Reading
 import { sql } from 'drizzle-orm';
 import {
   pgTable,
+  pgView,
   uuid,
   text,
   timestamp,
@@ -363,6 +364,8 @@ export const media = pgTable(
     index('media_title_idx').on(t.title),
     index('media_search_document_idx').using('gin', sql`coast_search_document(${t.title},${t.originalTitle})`),
     index('media_kind_idx').on(t.kind),
+    // What comes out soon or just did, without going through every title.
+    index('media_release_idx').on(t.releaseDate).where(sql`${t.releaseDate} is not null`),
     check('media_kind_check', sql`${t.kind} in ('movie','show','season','episode','collection')`),
   ]
 );
@@ -413,6 +416,42 @@ export const episodes = pgTable(
     index('episodes_season_idx').on(t.seasonId),
   ]
 );
+/** TMDB sometimes keeps a season as a show of its own. A link says which season of which show it also is.
+ * The episodes are stored once, with `part`. `showEpisodes` and `showSeasons` are where a show's own and linked ones meet. */
+export type ShowLinkState = 'linked' | 'suggested' | 'removed';
+export type ShowLinkShown = 'both' | 'all' | 'together' | 'own';
+export const showLinks = pgTable('show_links', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  rootId: uuid('root_id').notNull().references(() => shows.mediaId, { onDelete: 'cascade' }),
+  seasonNumber: integer('season_number').notNull(),
+  partId: uuid('part_id').notNull().references(() => shows.mediaId, { onDelete: 'cascade' }),
+  partSeason: integer('part_season').notNull().default(1),
+  state: text('state').$type<ShowLinkState>().notNull().default('linked'),
+  shown: text('shown').$type<ShowLinkShown>().notNull().default('all'),
+  madeBy: text('made_by').$type<'coast' | 'admin'>().notNull().default('coast'),
+  reason: text('reason').notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  uniqueIndex('show_links_pair_unique').on(t.rootId, t.seasonNumber, t.partId, t.partSeason),
+  uniqueIndex('show_links_root_unique').on(t.rootId, t.seasonNumber).where(sql`${t.state}='linked'`),
+  uniqueIndex('show_links_part_unique').on(t.partId, t.partSeason).where(sql`${t.state}='linked'`),
+  check('show_links_state', sql`${t.state} in ('linked','suggested','removed')`),
+  check('show_links_shown', sql`${t.shown} in ('both','all','together','own')`),
+  check('show_links_made_by', sql`${t.madeBy} in ('coast','admin')`),
+  check('show_links_not_self', sql`${t.rootId} <> ${t.partId}`),
+  check('show_links_seasons', sql`${t.seasonNumber} > 0 and ${t.partSeason} > 0`),
+]);
+/** Only ask these for the episodes or seasons of a show. A linked one is in here once for each of its two shows. */
+export const showSeasons = pgView('show_seasons', {
+  showId: uuid('show_id').notNull(), mediaId: uuid('media_id').notNull(),
+  seasonNumber: integer('season_number').notNull(), homeId: uuid('home_id').notNull(),
+}).existing();
+export const showEpisodes = pgView('show_episodes', {
+  showId: uuid('show_id').notNull(), mediaId: uuid('media_id').notNull(), seasonId: uuid('season_id'),
+  seasonNumber: integer('season_number').notNull(), episodeNumber: integer('episode_number').notNull(),
+  isSpecial: boolean('is_special').notNull(), runtimeMinutes: integer('runtime_minutes'), homeId: uuid('home_id').notNull(),
+}).existing();
 export const episodeOrders = pgTable('episode_orders', {
   id: uuid('id').primaryKey().defaultRandom(),
   showId: uuid('show_id')
@@ -455,6 +494,8 @@ export const mediaRelationships = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.parentId, t.childId, t.kind] }),
+    // What a title is part of, whatever the link is. Without it every such question reads the whole table.
+    index('media_relationships_child_idx').on(t.childId, t.kind, t.parentId),
     index('media_relationships_contains_child_idx').on(t.childId, t.position, t.parentId).where(sql`${t.kind} = 'contains'`),
     check('media_relationship_not_self', sql`${t.parentId} <> ${t.childId}`),
   ]
@@ -575,6 +616,7 @@ export const jellyfinCatalogueIssues = pgTable('jellyfin_catalogue_issues', {
   episodeNumber: integer('episode_number'),
   providerIds: jsonb('provider_ids').$type<Record<string, string>>().notNull().default({}),
   reason: text('reason').notNull(),
+  showId: uuid('show_id').references(() => shows.mediaId, { onDelete: 'set null' }),
   updatedAt: updatedAt(),
 }, (t) => [
   primaryKey({ columns: [t.instanceId, t.externalId] }),
@@ -624,7 +666,11 @@ export const metadataSnapshots = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
-    index('metadata_snapshots_media_idx').on(t.mediaId),
+    // Each holds what choosing a source needs, so a long list never opens the snapshots themselves.
+    // The migration includes these as plain columns, for which Drizzle has no word.
+    index('metadata_snapshots_dates_idx').on(t.mediaId, t.provider, t.updatedAt, t.id, t.releaseDate),
+    index('metadata_snapshots_genres_idx').on(t.mediaId, t.provider, t.updatedAt, t.id, t.genres).where(sql`cardinality(${t.genres})>0`),
+    index('metadata_snapshots_aired_idx').on(t.mediaId).where(sql`${t.raw}->>'firstAiredAt' is not null`),
     index('metadata_snapshots_loaded_idx').on(t.mediaId, t.region, t.updatedAt).where(sql`${t.provider}='tmdb' and ${t.raw}->>'detailLoaded'='true'`),
     index('metadata_snapshots_retry_idx').on(t.mediaId, t.region).where(sql`${t.provider}='tmdb' and ${t.raw}->>'maintenanceRetryAt' is not null`),
     index('metadata_snapshots_search_document_idx').using('gin', sql`coast_search_document(${t.title},${t.originalTitle})`),
@@ -926,6 +972,9 @@ export const availability = pgTable(
     mediaId: uuid('media_id')
       .notNull()
       .references(() => works.id, { onDelete: 'cascade' }),
+    /** What an episode belongs to. Database triggers keep both in step with the episode. */
+    showId: uuid('show_id'),
+    seasonId: uuid('season_id'),
     sourceId: text('source_id').notNull().default('default'),
     edition: text('edition'),
     container: text('container'),
@@ -951,6 +1000,8 @@ export const availability = pgTable(
       t.sourceId
     ),
     index('availability_user_media_idx').on(t.userId, t.mediaId),
+    // Holds all it takes to answer what someone can play.
+    index('availability_playable_idx').on(t.userId, t.connectionId, t.mediaId, t.showId, t.seasonId).where(sql`${t.state}='available'`),
     index('availability_expiry_idx').on(t.userId,t.connectionId,t.verifiedAt).where(sql`${t.state}='available' or (${t.state}='unavailable' and ${t.source}->>'authoritative'='true')`),
   ]
 );
@@ -2236,6 +2287,21 @@ export const workFeatures=pgTable('work_features',{
  workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),provider:text('provider').notNull(),
  features:jsonb('features').$type<import('#lib/social/taste-profile.js').TasteFeatures>().notNull().default({}),updatedAt:updatedAt(),
 },t=>[primaryKey({columns:[t.workId,t.provider]}),index('work_features_lookup_idx').using('gin',t.features)]);
+/** Everyone a movie or show names, one row for each role in each source. Database
+ * triggers keep it in step with metadata_snapshots and work_features. */
+export const screenCredits=pgTable('screen_credits',{
+ /** The snapshot it comes from, or the title itself for its taste features. */
+ originId:uuid('origin_id').notNull(),workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),
+ personId:bigint('person_id',{mode:'number'}).notNull(),role:text('role').$type<'Actor'|'Director'|'Creator'>().notNull(),
+ name:text('name').notNull(),portrait:text('portrait'),
+},t=>[primaryKey({columns:[t.originId,t.personId,t.role]}),index('screen_credits_work_idx').on(t.workId),index('screen_credits_person_idx').on(t.personId),
+ index('screen_credits_name_idx').using('gin',sql`lower(${t.name}) gin_trgm_ops`)]);
+/** The studio and network each snapshot names first, so no list by maker unpacks its metadata.
+ * Empty when the snapshot names one without a name. Database triggers keep it in step. */
+export const titleMakers=pgTable('title_makers',{
+ snapshotId:uuid('snapshot_id').primaryKey().references(()=>metadataSnapshots.id,{onDelete:'cascade'}),
+ workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),studio:text('studio'),network:text('network'),
+},t=>[index('title_makers_work_idx').on(t.workId)]);
 /** A verified provider parent is presentation metadata, never full-game ownership. */
 export const gameVariants=pgTable('game_variants',{
  gameId:uuid('game_id').primaryKey().references(()=>games.id,{onDelete:'cascade'}),

@@ -34,11 +34,11 @@ const entriesOf = (viewer: string, world?: string) => sql`
       case when root.id is null then null when e.season is null then root.id else season.media_id end as media_id
     from universe_entries e left join matched on matched.id=e.title_id
     left join media root on root.id=matched.root_id and not root.catalogue_excluded
-    left join seasons season on season.show_id=root.id and season.season_number=e.season
+    left join show_seasons season on season.show_id=root.id and season.season_number=e.season
     ${world ? sql`where e.universe_id=${world}` : sql``}
   ), known as (
     select entries.*, permitted.media_id is not null as have, coalesce(state.watched,false) as seen,
-      coalesce(state.last_watched_at,(select max(part.last_watched_at) from episodes p join tracking_state part on part.media_id=p.media_id and part.user_id=${viewer}
+      coalesce(state.last_watched_at,(select max(part.last_watched_at) from show_episodes p join tracking_state part on part.media_id=p.media_id and part.user_id=${viewer}
         where entries.kind<>'movie' and p.show_id=entries.root_id and (entries.season is null or p.season_number=entries.season))) as seen_at
     from entries left join permitted on permitted.media_id=entries.media_id
     left join tracking_state state on state.media_id=entries.media_id and state.user_id=${viewer}

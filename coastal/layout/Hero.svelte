@@ -1,7 +1,7 @@
 <!--
   A picture to every edge with words standing on the foot of it, and what you can do. One title, or a few that take turns:
   its picture, its trailer without a sound, its picture once more, and on to the next.
-  It waits while it is out of sight, while something covers it or a side is open, and while someone is at it.
+  It waits while it is out of sight, while something has the whole screen or covers it, while a side is open, and while someone is at it.
   It also stands further down between the rows, across the whole page. A few of them in a row are large `Card`s.
 -->
 <script lang="ts">
@@ -29,6 +29,7 @@
   import Material from '../materials/liquid-glass/Material.svelte';
   import { blurs, drawn, letting, onPicture } from '../materials/materials';
   import Plane from '../materials/Plane.svelte';
+  import { under } from '../materials/under';
   import Shade from '../materials/Shade.svelte';
   import Soft from '../materials/Soft.svelte';
   import Sky from '../effects/Sky.svelte';
@@ -40,15 +41,17 @@
   import { useAnyMenu } from './menus.svelte';
   import { takeTurn, type Phase } from './turn';
 
-  let { titles, shown = $bindable(0), place = 'top', covered = false, full = false, hold = lasts.glance, menu: offers, onopen, onplace, actions, row }: {
+  let { titles, shown = $bindable(0), place = 'top', covered = false, silent = false, full = false, hold = lasts.glance, menu: offers, onopen, onplace, actions, row }: {
     /** What it shows. With more than one they take turns, in this order. */
     titles: Featured[];
     /** Which of them, counted from 0. */
     shown?: number;
     /** On top of the page, or between its rows. `across` runs to both edges of the page and is for one title. Between the rows only pictures are shown, no trailers. */
     place?: 'top' | 'across';
-    /** Something lies over it, like a film or an open search. Everything in it waits. */
+    /** Something else lies over it or plays on it, like a card that has grown. Everything in it waits. What has the whole screen it sees by itself. */
     covered?: boolean;
+    /** Something else is heard, like a film in the small player. Its trailers have no sound for as long. */
+    silent?: boolean;
     /** As high as the screen, for a page that has nothing under it, like one that did not load. */
     full?: boolean;
     /** How long a picture stays, before its trailer and after it, in seconds. */
@@ -81,12 +84,13 @@
 
   /** The pointer is on it, for a wall that scrolls meanwhile. */
   let at = $state(false);
-  let narrow = $state(false), insight = $state(false), front = $state(true), keyed = $state(false), still = $state(link.still);
+  let narrow = $state(false), insight = $state(false), front = $state(true), hidden = $state(false), keyed = $state(false), still = $state(link.still);
   /** Stopped by hand, or let go by hand although the person asked for less movement. */
   let stopped = $state(false), asked = $state(false), sound = $state(false);
   let phase = $state<Phase>('picture'), broken = $state<string[]>([]), failed = $state<string[]>([]);
   let turn = $state.raw<ReturnType<typeof takeTurn>>();
-  const here = $derived(insight && front && !covered && !side.near && (!still || asked));
+  const loud = $derived(sound && !silent);
+  const here = $derived(insight && front && !hidden && !covered && !side.near && (!still || asked));
   const paused = $derived(stopped || (still && !asked) || phase === 'done');
   const artsOf = (one?: Featured) => (typeof one?.art === 'string' ? [one.art] : one?.art ?? []);
   /** The first of its pictures that is not known to be missing. `broken` is read so that one that fails here moves it on. */
@@ -148,6 +152,7 @@
     const sight = new IntersectionObserver((entries) => { const last = entries.at(-1)!; insight = last.isIntersecting && last.intersectionRatio >= 0.3; }, { threshold: [0, 0.3] });
     const size = resized(() => { const style = getComputedStyle(node); narrow = node.clientWidth < 2 * parseFloat(style.getPropertyValue('--size-panel')) + parseFloat(style.getPropertyValue('--space-section')); }, node);
     sight.observe(node);
+    const stage = under(node, (is) => { hidden = is; });
     const look = () => { front = !document.hidden; };
     look();
     document.addEventListener('visibilitychange', look, { signal });
@@ -173,7 +178,7 @@
       start = undefined;
       if (Math.abs(x) > moves.turns && Math.abs(x) > 2 * Math.abs(y)) void step(-Math.sign(x));
     }, { signal, passive: true });
-    return () => { stop.abort(); clearTimeout(quiet); sight.disconnect(); size(); };
+    return () => { stop.abort(); clearTimeout(quiet); sight.disconnect(); stage(); size(); };
   };
   /** How high the row in it is. */
   const holds: Attachment<HTMLElement> = (node) => {
@@ -218,7 +223,7 @@
     <div class="sky"><Swap id={title.sky ? 'sky' : title.wall || title.cover ? title.id : art} what={art || title.sky || title.wall || title.cover ? pictured : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else if one.wall}<Wall arts={one.wall} moves={at && here} />{:else if one.cover}<Blurred art={one.cover.art} hides /><Shade />{:else}<img data-cover="out" loading={top ? undefined : 'lazy'} decoding="async" src={one.art} alt="" draggable="false" onerror={({ currentTarget }) => { const src = currentTarget.getAttribute('src')!; missed(src); broken = [...broken, src]; }} {@attach focus(one.focus)} {@attach softened} />{/if}{/snippet}</Swap></div>
     {#each loaded as one (one.id)}
       {@const mine = one.id === title.id}
-      <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} {sound} play={mine && phase === 'trailer' && here && !stopped} stays={mine && phase === 'trailer' && !stopped && side.near && !side.there}
+      <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} sound={loud} play={mine && phase === 'trailer' && here && !stopped} stays={mine && phase === 'trailer' && !stopped && side.near && !side.there}
         onplay={() => { visible.add(one.id); if (mine) turn?.playing(); }} onend={() => { if (mine) turn?.ended(); }} onfail={() => { failed = [...failed, one.id]; drop(one.id); }}
         onplace={(seconds) => onplace?.(one.id, seconds)} ongone={() => { visible.delete(one.id); if (one.id !== title.id || phase === 'after' || phase === 'done') drop(one.id); }} />
     {/each}
@@ -238,8 +243,9 @@
       <div class="words">
         {#if one.loading}<Waiting as="words" label={one.name} />{:else}
         {#if one.face}<div class="face"><Avatar size="fill" {...one.face} /></div>{/if}
-        {#if typeof one.path === 'string'}{#if one.path}<Text as="p" quiet>{one.path}</Text>{/if}{:else if one.path?.length}<p class="path">{#each one.path as part, i (factSays(part))}<span>{#if typeof part === 'string'}<Text quiet>{part}</Text>{:else}<Link {...part} bare />{/if}{#if i < one.path.length - 1}<Text quiet>,</Text>{/if}</span>{' '}{/each}</p>{/if}
+        {#if typeof one.path === 'string'}{#if one.path}<div class="path"><Text as="p" quiet>{one.path}</Text></div>{/if}{:else if one.path?.length}<p class="path">{#each one.path as part, i (factSays(part))}<span>{#if typeof part === 'string'}<Text quiet>{part}</Text>{:else}<Link {...part} bare />{/if}{#if i < one.path.length - 1}<Text quiet>,</Text>{/if}</span>{' '}{/each}</p>{/if}
         <Title name={one.name} logo={one.logo} reads={!!one.wall} as={top ? 'h1' : 'h2'} />
+        {#if one.part}<Text as="p" role="title" lines={2}>{one.part}</Text>{/if}
         {#if one.facts?.length}<div class="facts" {@attach fits(one.facts)}>{#each one.facts as fact (factSays(fact))}{#if typeof fact === 'string'}<Text quiet>{fact}</Text>{:else}<Link {...fact} bare />{/if}{/each}</div>{/if}
         {#if one.story && (!narrow || one.sky)}<div class="story"><Text as="p" role="read" lines={2}>{one.story}</Text></div>{/if}
         {/if}
@@ -254,7 +260,7 @@
         <div class="turns" inert={side.near} {@attach motion.focus(() => !side.near)}>
           {#if titles.length > 1}<Arrow way="back" label="Previous" onclick={() => void step(-1)} />{/if}
           <Button bare material="none" icon="pause" label="Pause" pressed={paused} whenOn={{ icon: 'play', label: 'Play' }} onclick={flip} />
-          {#if any}<Button bare material="none" icon="muted" label="Sound" pressed={sound} whenOn={{ icon: 'volume', label: 'Mute' }} disabled={!trailer} onclick={() => (sound = !sound)} />{/if}
+          {#if any}<Button bare material="none" icon="muted" label="Sound" pressed={loud} whenOn={{ icon: 'volume', label: 'Mute' }} disabled={!trailer || silent} onclick={() => (sound = !sound)} />{/if}
           {#if titles.length > 1}<Arrow way="on" label="Next" onclick={() => void step(1)} />{/if}
         </div>
       {/if}
@@ -293,7 +299,8 @@
   .narrow .cover { --tall: calc(var(--size-hero) * 0.42); } /* by hand: as said above */
   .face { width: var(--size-dial); height: var(--size-dial); }
   .narrow .words { gap: var(--space-nest); }
-  .path { margin: 0; font: var(--text-body); }
+  /* Over what glows round a logo. What stands under the logo is over that by itself. */
+  .path { position: relative; margin: 0; font: var(--text-body); }
   .path > span { display: inline-flex; max-width: 100%; }
   /* One line, and whatever would start a second one is not there. The room round it is only for a press beside the words. */
   .facts { display: flex; flex-wrap: wrap; gap: var(--space-gap); font: var(--text-body); height: 1lh; box-sizing: content-box; margin-block: calc(-1 * var(--space-tight)); padding-block: var(--space-tight); overflow: hidden; }

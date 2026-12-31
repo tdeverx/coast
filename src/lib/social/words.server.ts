@@ -24,7 +24,7 @@ function label(place: SQL, kind: SQL) {
 }
 
 const part = (place: SQL, work: SQL) => sql`
-  left join episodes episode on episode.media_id = ${place}.place_id and episode.show_id = ${work}
+  left join show_episodes episode on episode.media_id = ${place}.place_id and episode.show_id = ${work}
   left join tracks track on track.part = ${place}.place_id and track.work_id = ${work}`;
 
 function here(viewer: string, title: WordTitle) {

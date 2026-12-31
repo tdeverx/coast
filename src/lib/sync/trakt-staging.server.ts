@@ -13,7 +13,6 @@ import { lockSyncUser, planSyncBatch, reconcileProviderValue, type ValueCategory
 import { reconcileProviderList } from './list-values.server';
 import { applyFreshGroups, maxItems, maxObservations, type FreshCategory, type Observation } from './trakt-batch.server';
 import type { TraktImportMatcher } from './trakt-import-match.server';
-import { isAnthologyRoot } from '#lib/catalogue/anthology.server.js';
 import { traktAllows, type TraktShowTrackingFeature } from '#lib/providers/trakt/access.js';
 import { confirmListMembers, confirmSources, forgetReads, fullSourceScan, sourceScan, readReceipts, reusablePrefix, scheduledActivity } from './trakt-read.server';
 import { removeWatchEntries } from './history-removal.server';
@@ -170,27 +169,18 @@ async function acknowledgeConfirmedRecords(userId: string, connectionId: string,
               and r.record->'show'->'ids'->>'tmdb' is null
               and e.season_number::text=r.record->'episode'->>'season' and e.episode_number::text=r.record->'episode'->>'number'
               and not exists(select 1 from external_ids t where t.media_id in (m.id,season.id,parent.id)
-                and t.provider in ('tmdb','tmdb:anthology','trakt:anthology'))
+                and t.provider='tmdb')
               and exists(select 1 from metadata_snapshots s where s.media_id=parent.id and s.provider='trakt')
           ) else exists(select 1 from external_ids canonical where canonical.media_id=m.id and canonical.provider='tmdb'
             and canonical.media_kind=i.kind and canonical.external_id=i.tmdb_id)
-          and (i.kind='movie' or (i.kind='show' and not ${isAnthologyRoot(sql`m.id`)}
-            and not exists(select 1 from external_ids story where story.media_kind='season' and
-              ((story.provider='tmdb:anthology' and story.external_id=i.tmdb_id)
-              or (story.provider='trakt:anthology' and story.external_id=i.trakt_id)))) or exists(
+          and (i.kind in ('movie','show') or exists(
             select 1 from episodes episode join media parent on parent.id=episode.show_id and not parent.catalogue_excluded
-            where episode.media_id=m.id and r.record->'show'->'ids'->>'tmdb'=i.parent_id and (
-              (exists(select 1 from external_ids source where source.media_id=episode.show_id and source.provider='tmdb'
+            where episode.media_id=m.id and r.record->'show'->'ids'->>'tmdb'=i.parent_id
+              and exists(select 1 from external_ids source where source.media_id=episode.show_id and source.provider='tmdb'
                 and source.media_kind='show' and source.external_id=i.parent_id)
               and not exists(select 1 from external_ids other where other.media_id=episode.show_id and other.provider='tmdb'
                 and other.media_kind='show' and other.external_id<>i.parent_id)
-              and not exists(select 1 from seasons story join external_ids source on source.media_id=story.media_id
-                and source.provider='tmdb:anthology' where story.show_id=episode.show_id))
-              or exists(select 1 from seasons story join media season on season.id=story.media_id and not season.catalogue_excluded
-                join external_ids source on source.media_id=story.media_id and source.provider='tmdb:anthology'
-                  and source.media_kind='season' and source.external_id=i.parent_id
-                where story.media_id=episode.season_id and story.show_id=episode.show_id)
-            ))) end)
+            )) end)
       ) update trakt_import_records r set applied=true,observed_media_id=confirmed.media_id from confirmed
         where r.stage_id=confirmed.stage_id and r.ordinal=confirmed.ordinal returning r.ordinal`);
     return new Set(acknowledged.map(row => row.ordinal));
@@ -315,7 +305,7 @@ async function writeDelta(tx: Tx, userId: string, connectionId: string,
   if (new Set(incoming.map(row => row.id)).size !== incoming.length) return;
 
   const scope = scan.movies ? sql`m.kind='movie'` : scan.episodes ? sql`m.kind='episode'`
-    : sql`not ${isAnthologyRoot(sql`m.id`)}`;
+    : sql`true`;
   const edits = await tx.execute<{id:string; value:number|boolean|null; local:number|boolean|null; pending:boolean;
     remote:{value:number|boolean|null}|null; agreed:{value:number|boolean|null}|null; at:string|null}>(sql`
     with added as (select * from jsonb_to_recordset(${JSON.stringify(incoming)}::text::jsonb) a(id uuid,value jsonb,at text)),
@@ -395,22 +385,13 @@ async function writeDelta(tx: Tx, userId: string, connectionId: string,
 
 /** Public catalogue I/O always finishes before taking private locks. Each
  * accepted feed commits its projections, exact receipts and counters together. */
-async function commitGroups(userId: string, connectionId: string, feeds: Map<string, Feed>, rows: MatchedRow[],
-  preparingCatalogue = false) {
+async function commitGroups(userId: string, connectionId: string, feeds: Map<string, Feed>, rows: MatchedRow[]) {
   const groups: Partial<Record<FreshCategory, Observation[]>> = {};
   const categories = new Set<BatchFeed>();
-  const deferred = new Set<MatchedRow>();
   for (const row of rows) {
     const { category, stage } = feeds.get(row.stageId)!;
     categories.add(category);
     if (category === 'lists' || row.item === null) continue;
-    // A later source can identify this standalone show as one season of an
-    // anthology. Keep the provisional match durable, but let the ratings pass
-    // resolve it against the completed catalogue before writing private state.
-    if (preparingCatalogue && category === 'ratings' && row.item?.kind === 'show') {
-      deferred.add(row);
-      continue;
-    }
     if (!row.item || ((category === 'history' || category === 'progress' || category === 'collection') &&
       row.item.kind !== 'movie' && row.item.kind !== 'episode')) return false;
     (groups[category] ??= []).push({ mediaId: row.item.id, record: row.record,
@@ -427,17 +408,16 @@ async function commitGroups(userId: string, connectionId: string, feeds: Map<str
       ? await applyFreshGroups(tx, userId, connectionId, groups, connection) : new Set<FreshCategory>();
     const receipts = rows.flatMap(row => {
       const { category } = feeds.get(row.stageId)!;
-      const provisional = deferred.has(row);
-      if (!provisional && category !== 'lists' && groups[category] && !accepted.has(category)) return [];
+      if (category !== 'lists' && groups[category] && !accepted.has(category)) return [];
       return [{ stage_id: row.stageId, ordinal: row.ordinal, media_id: row.item?.id ?? null,
-        provisional, imported: !provisional && category !== 'lists' && !!row.item, unmatched: row.item === null }];
+        imported: category !== 'lists' && !!row.item, unmatched: row.item === null }];
     });
     if (!receipts.length) return false;
     const updated = await tx.execute<{ count: number }>(sql`
       with applied as (
-        update trakt_import_records r set applied=not b.provisional, observed_media_id=b.media_id
+        update trakt_import_records r set applied=true, observed_media_id=b.media_id
         from jsonb_to_recordset(${JSON.stringify(receipts)}::text::jsonb)
-          as b(stage_id uuid,ordinal integer,media_id uuid,provisional boolean,imported boolean,unmatched boolean)
+          as b(stage_id uuid,ordinal integer,media_id uuid,imported boolean,unmatched boolean)
         where r.stage_id=b.stage_id and r.ordinal=b.ordinal and not r.applied
         returning r.stage_id,b.imported,b.unmatched
       ), totals as (
@@ -961,7 +941,6 @@ async function runStage(options: StageOptions | Omit<StageOptions, 'apply'>, kno
       continue;
     }
     const previous=await db.select().from(syncValues).where(and(eq(syncValues.connectionId,connectionId),eq(syncValues.category,category),
-      movies || scan?.episodes ? undefined : sql`not ${isAnthologyRoot(syncValues.mediaId)}`,
       movies || scan?.episodes ? sql`exists(select 1 from media m where m.id=${syncValues.mediaId} and m.kind=${movies?'movie':'episode'})` : undefined,
       category==='rewatch'?sql`${syncValues.remote}->>'value' is not null`:undefined,
       category==='trackingStatus'?sql`${syncValues.remote}->'value'='true'::jsonb`:undefined,
@@ -1083,15 +1062,6 @@ export async function stageInitialImport(userId: string, connectionId: string, a
     && feeds.size === selected.length && selected.every(isDeltaCategory);
   const result = await matchWindows(userId, connectionId, feeds, match, false, grouped ? adapter : undefined);
   if (result) return result;
-  // List memberships are still staged. Re-resolve only provisional parent
-  // identities that became anthology roots during a later catalogue window.
-  if (selected.includes('lists')) await db.transaction(async tx => {
-    await assertLease(tx,userId,connectionId);
-    await tx.execute(sql`update trakt_import_records r set applied=false,observed_media_id=null
-      from trakt_import_stages s where s.action_id=${actionId} and s.category like 'list:%'
-      and s.id=r.stage_id and r.applied and r.record ? 'show' and not (r.record ? 'episode')
-      and ${isAnthologyRoot(sql`r.observed_media_id`)}`);
-  });
 }
 
 // Don't split one title at a window boundary unless it fills a window
@@ -1169,7 +1139,7 @@ async function matchWindows(userId: string, connectionId: string, feeds: Map<str
     // A follow-up containing only edits in a single feed is cheaper to
     // reconcile with that feed's bulk delta (including missing values).
     if (jobExecution.getStore()?.purpose === 'scheduled' && new Set(matched.map(row=>row.stageId)).size < 2) return;
-    if (!await commitGroups(userId, connectionId, feeds, matched, true)) return;
+    if (!await commitGroups(userId, connectionId, feeds, matched)) return;
     await jobCheckpoint();
     if (starter || matched.length === page.length) return;
   }

@@ -16,7 +16,6 @@ import {
   syncValues,
   providerJobSnapshots,
   availability,
-  seasons,
 } from '#lib/server/db/schema.js';
 import { enqueueAction, PermanentActionError, type OutboxAction } from '#lib/server/queue/index.js';
 import {
@@ -32,12 +31,12 @@ import {
 } from '#lib/providers/seerr/adapter.server.js';
 import { ProviderActionError, requestDeliveryMessages, requestDestinationLock, type DiscoverKind } from '#lib/providers/contracts.js';
 import { notifyMany } from '#lib/server/notifications/index.js';
-import { trackInTransaction } from '#lib/core/tracking/service.server.js';
+import { track, trackInTransaction } from '#lib/core/tracking/service.server.js';
 import { getInstance, instanceFetchConfig } from '#lib/providers/instances.server.js';
 import { connectionFor } from '#lib/providers/connections.server.js';
 import { getSeerr, assertSeerrAccount, ownSeerr } from '#lib/providers/seerr/connection.server.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
-import { anthologySeason, anthologyTmdb, isAnthologyRoot } from '#lib/catalogue/anthology.server.js';
+import { heldSeasons, linkedSeasons } from '#lib/catalogue/show-links.server.js';
 import { jobExecution, jobCheckpoint, readJobCheckpoint, saveJobCheckpoint } from '#lib/server/queue/execution.js';
 import { readerOf } from './reader.server';
 import { createRequestPlaybackCheck, requestPlaybackCandidates } from './playback-readiness.server';
@@ -88,18 +87,9 @@ type RequestCache = {
 
 export async function requestIdentity(mediaId: string) {
   const [source] = await getDb().select({
-    externalId: externalIds.externalId, kind: externalIds.mediaKind, season: seasons.seasonNumber,
-    provider: externalIds.provider,
-  }).from(externalIds).leftJoin(seasons, eq(seasons.mediaId, externalIds.mediaId))
-    .where(and(eq(externalIds.mediaId, mediaId), sql`(
-      (${externalIds.provider}='tmdb' and ${externalIds.mediaKind} in ('movie','show') and not ${isAnthologyRoot(mediaId)})
-      or (${externalIds.provider}=${anthologyTmdb} and ${externalIds.mediaKind}='season')
-    )`));
-  if (!source || (source.provider === anthologyTmdb && (source.season ?? 0) <= 0)) return;
-  return {
-    id: Number(source.externalId), kind: (source.kind === 'movie' ? 'movie' : 'show') as DiscoverKind,
-    season: source.provider === anthologyTmdb ? source.season : null,
-  };
+    externalId: externalIds.externalId, kind: externalIds.mediaKind,
+  }).from(externalIds).where(and(eq(externalIds.mediaId, mediaId), eq(externalIds.provider, 'tmdb'), inArray(externalIds.mediaKind, ['movie', 'show'])));
+  return source && { id: Number(source.externalId), kind: source.kind as DiscoverKind };
 }
 
 /** Classic Coast lets a managed profile ask for more of what is in its library. The new interface also for what its home allows, and there the owner answers first. */
@@ -121,6 +111,33 @@ export async function askHomeOwner(db: Pick<Database,'execute'|'select'>, reques
     data:{actorId:request.userId,subjectId:request.id,workId:request.mediaId,destination:`/requests?answer=${request.id}`}}],db);
 }
 
+/** A season that TMDB keeps as a show of its own is asked for there. Under the root it is one more season. */
+async function withLinked(userId: string, mediaId: string, options: RequestOption[], signal?: AbortSignal) {
+  const linked = options.length ? await linkedSeasons(mediaId) : [];
+  for (const partId of new Set(linked.map(one => one.partId))) {
+    const theirs = await requestOptions(userId, partId, signal), mine = linked.filter(one => one.partId === partId);
+    for (const option of options) {
+      const part = theirs.find(one => one.instanceId === option.instanceId && one.id === option.id);
+      if (!part) continue;
+      const under = <T,>(rows: readonly T[], number: (row: T) => number, put: (row: T, number: number) => T) => rows.flatMap(row =>
+        mine.filter(one => one.partSeason === number(row)).map(one => put(row, one.number)));
+      option.seasons = [...option.seasons, ...under(part.seasons, one => one.seasonNumber, (one, seasonNumber) => ({ ...one, seasonNumber }))
+        .filter(one => !option.seasons.some(known => known.seasonNumber === one.seasonNumber))];
+      const variants = { ...option.variants };
+      for (const quality of ['standard', 'fourK'] as const) {
+        const variant = variants[quality], other = part.variants[quality];
+        if (!variant || !other) continue;
+        const more = under(other.seasons, one => one.number, (one, number) => ({ ...one, number })).filter(one => !variant.seasons.some(known => known.number === one.number));
+        const seasons = [...variant.seasons, ...more];
+        variants[quality] = { ...variant, seasons, requestable: variant.requestable || other.requestable && more.some(one => !one.available && !one.blockedReason && (!one.requested || one.joins)),
+          available: seasons.every(one => one.available), requested: variant.requested || more.some(one => one.requested) };
+      }
+      option.variants = variants;
+    }
+  }
+  return options;
+}
+
 /** Loaded when first needed: automations read requests, so the two can't import each other at the top. */
 const automationEngine = () => import('#lib/server/automations/engine.server.js');
 export async function requestOptions(userId: string, mediaId: string, signal?: AbortSignal) {
@@ -133,6 +150,7 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
   signal?.throwIfAborted();
   if (!mapping) return [];
   const queues = await (await automationEngine()).gated();
+  const held = mapping.kind === 'show' ? await heldSeasons(userId, mediaId) : [];
   const instances = await getDb()
     .select()
     .from(providerInstances)
@@ -162,16 +180,6 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
         homeQuotaRemaining?.(kind),
       ]);
       details.seasons = details.seasons.filter(season => season.seasonNumber > 0);
-      if (mapping.season !== null) {
-        const localSeason = mapping.season;
-        const translate = <T extends { seasonNumber: number }>(rows: readonly T[]) =>
-          rows.filter(row => row.seasonNumber === 1).map(row => ({ ...row, seasonNumber: localSeason }));
-        details.seasons = translate(details.seasons);
-        if (details.mediaInfo) {
-          if (details.mediaInfo.seasons) details.mediaInfo.seasons = translate(details.mediaInfo.seasons);
-          for (const request of details.mediaInfo.requests ?? []) request.seasons = translate(request.seasons);
-        }
-      }
       signal?.throwIfAborted();
       const destinations = groupDestination(
         instance.id,
@@ -198,15 +206,16 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
               const localScope = pending.filter((r) => r.seasons.includes(s.seasonNumber));
               const stored = details.mediaInfo?.seasons.find(n => n.seasonNumber === s.seasonNumber);
               const coverage = seerrSeasonCoverage(is4k ? stored?.status4k : stored?.status);
+              const here = held.some(one => one.number === s.seasonNumber && (!is4k || one.sharp));
               const asked = remote.length > 0 || localScope.length > 0;
               const mine = remote.some((r) => r.requestedBy?.id === account.id) || localScope.some((r) => r.userId === userId);
               return {
                 number: s.seasonNumber,
                 requested: asked,
                 mine,
-                available: coverage === 'Available',
-                ...(asked && !mine && coverage !== 'Available' && coverage !== 'Blocked' ? {joins:true} : {}),
-                ...(coverage && coverage !== 'Available' ? {blockedReason:coverage}:{}),
+                available: coverage === 'Available' || here,
+                ...(asked && !mine && !here && coverage !== 'Available' && coverage !== 'Blocked' ? {joins:true} : {}),
+                ...(coverage && coverage !== 'Available' && !here ? {blockedReason:coverage}:{}),
               };
             });
           const here = (is4k ? details.mediaInfo?.status4k : details.mediaInfo?.status) === 5;
@@ -320,10 +329,10 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
       }
     }
   signal?.throwIfAborted();
-  return options;
+  return mapping.kind === 'show' ? withLinked(userId, mediaId, options, signal) : options;
 }
 
-export async function requestMedia(userId: string, input: unknown) {
+export async function requestMedia(userId: string, input: unknown): Promise<typeof mediaRequests.$inferSelect & { /** What was asked for along with it, for the seasons that are shows of their own. */ also?: string[] }> {
   const config = await requireFeature(userId,'requests');
   await requireFeature(userId,'screen');
   const data = v.parse(
@@ -345,6 +354,15 @@ export async function requestMedia(userId: string, input: unknown) {
   if (config.homeOwnerId && !await managedRequestVisible(userId,data.mediaId,asksOwner))
     throw new AppError(404,'This title is unavailable in your library.');
   const requested = [...new Set(data.seasons)].sort((a, b) => a - b);
+  const linked = requested.length ? (await linkedSeasons(data.mediaId)).filter(one => requested.includes(one.number)) : [];
+  if (linked.length) {
+    const own = requested.filter(number => !linked.some(one => one.number === number)), made = [];
+    if (own.length) made.push(await requestMedia(userId, { ...data, seasons: own }));
+    for (const [mediaId, seasons] of Map.groupBy(linked, one => one.partId))
+      made.push(await requestMedia(userId, { ...data, mediaId, seasons: seasons.map(one => one.partSeason), addToWatchlist: false }));
+    if (!own.length && data.addToWatchlist && !config.homeOwnerId) await track(userId, { mediaId: data.mediaId, action: 'watchlist', value: true });
+    return { ...made[0]!, also: made.slice(1).map(({ id }) => id) };
+  }
   const matchesSelection = (row: {seasons:number[]}) => row.seasons.length === requested.length &&
     requested.every(season => row.seasons.includes(season));
   const duplicate = async () => {
@@ -375,7 +393,7 @@ export async function requestMedia(userId: string, input: unknown) {
     serverId = data.is4k ? destination.fourKServerId : destination.standardServerId;
   if (serverId === undefined) throw new Error('This quality variant is not configured.');
   const item = await requestIdentity(data.mediaId);
-  if (!item) throw new Error('Choose an individual season to request this anthology.');
+  if (!item) throw new Error('This title can’t be requested.');
   if (
     item.kind === 'show' &&
     (!requested.length ||
@@ -419,6 +437,7 @@ export async function requestMedia(userId: string, input: unknown) {
         .filter((s) => { const coverage = seerrSeasonCoverage(data.is4k ? s.status4k : s.status);
           return coverage && (coverage === 'Available' || coverage === 'Blocked' || !claimed.has(s.seasonNumber)); })
         .map((s) => s.seasonNumber),
+      ...((data.is4k ? destination.variants.fourK : destination.variants.standard)?.seasons ?? []).filter((s) => s.available).map((s) => s.number),
     ]);
     const remaining = requested.filter((n) => !taken.has(n));
     const units = item.kind === 'show' ? remaining.filter((n) => !claimed.has(n)).length : others.length ? 0 : 1;
@@ -619,41 +638,35 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
       });
       pending=[];
     }
-    const resolved = new Map<string,{id:string;season?:number}>();
+    const resolved = new Map<string,string>();
     // A request for a title already matched by another integration needs no
     // new metadata download. Require a TMDB snapshot, not just a claimed ID.
     const incoming=[...new Set(remaining.flatMap(remote=>!knownById.has(String(remote.id)) && remote.media?.tmdbId
       ? [String(remote.media.tmdbId)] : []))];
     if (incoming.length) {
-      const roots=await db.execute<{id:string;kind:string;external:string;season:number|null}>(sql`
-        select distinct coalesce(s.media_id,m.id) as id,m.kind,e.external_id as external,s.season_number as season
+      const roots=await db.execute<{id:string;kind:string;external:string}>(sql`
+        select distinct m.id,m.kind,e.external_id as external
         from external_ids e join media m on m.id=e.media_id and m.kind=e.media_kind
         join metadata_snapshots snapshot on snapshot.media_id=m.id and snapshot.provider='tmdb'
           and snapshot.raw->>'externalId'=e.external_id
-        left join external_ids alias on m.kind='show' and alias.provider=${anthologyTmdb}
-          and alias.media_kind='season' and alias.external_id=e.external_id
-        left join seasons s on s.media_id=alias.media_id
         where e.provider='tmdb' and m.kind in ('movie','show') and not m.catalogue_excluded
           and e.external_id in (${sql.join(incoming.map(id=>sql`${id}`),sql`,`)})`);
-      for(const root of roots) resolved.set(root.kind+':'+root.external,{id:root.id,season:root.season??undefined});
+      for(const root of roots) resolved.set(root.kind+':'+root.external,root.id);
     }
     for(let index=point.next;index<page.results.length;index++){
       const remote=page.results[index];
       const known=knownById.get(String(remote.id));
       let workId=known?.mediaId;
-      let seasonNumbers=remote.seasons.map(season=>season.seasonNumber);
+      const seasonNumbers=remote.seasons.map(season=>season.seasonNumber);
       if(!workId&&remote.media?.tmdbId){
         const kind=remote.type==='tv'||remote.media.mediaType==='tv'?'show':'movie';
         const id=String(remote.media.tmdbId), key=kind+':'+id;
         let match=resolved.get(key);
         if (!match) {
-          const saved=await importTmdb(kind,id);
-          const story=kind==='show'?await anthologySeason(id):undefined;
-          match={id:story?.mediaId??saved.id,season:story?.seasonNumber};
+          match=(await importTmdb(kind,id)).id;
           resolved.set(key,match);
         }
-        workId=match.id;
-        if(match.season!==undefined)seasonNumbers=seasonNumbers.includes(1)?[match.season]:[];
+        workId=match;
       }
       const state=seerrRequestState(remote);
       const proof=state==='available' ? await checkPlayback(candidates.get(remote.id) ?? [],known?.is4k ?? remote.is4k,known?.state==='available'?known.playbackVerifiedSourceId:undefined)
@@ -926,13 +939,13 @@ export async function executeSeerrRequest(action: OutboxAction, resolveAccount: 
   if (!request || request.externalId || request.state === 'cancelled') return;
   if (request.homeWaits) throw new PermanentActionError('The owner of this home has not said yes.');
   const mapping = await requestIdentity(request.mediaId);
-  if (!mapping) throw new PermanentActionError('Choose an individual season to request this anthology.');
+  if (!mapping) throw new PermanentActionError('This title can’t be requested.');
   if (config.homeOwnerId && !await managedRequestVisible(action.userId,request.mediaId,config.features.newInterface || !!request.homeYesBy))
     throw new PermanentActionError('This title is unavailable in your library.');
   const { adapter, account, scope, homeQuotaRemaining } = await resolveAccount(action.userId,request.instanceId,queuedSeerrAccount(action));
   if (config.homeOwnerId && (!homeQuotaRemaining || !canRequest(account.permissions,mapping.kind,request.is4k)))
     throw new PermanentActionError('This version is outside your household request permissions.');
-  const scoped = {kind:mapping.kind,tmdbId:mapping.id,is4k:request.is4k,seasons:mapping.season===null?Array.from(request.seasons):[1],serverId:request.serverId ?? undefined};
+  const scoped = {kind:mapping.kind,tmdbId:mapping.id,is4k:request.is4k,seasons:Array.from(request.seasons),serverId:request.serverId ?? undefined};
   const delivery = await adapter.create(scoped,
     homeQuotaRemaining ? async units => {
       if (units > await homeQuotaRemaining(mapping.kind,request.is4k))
@@ -951,7 +964,6 @@ export async function executeSeerrRequest(action: OutboxAction, resolveAccount: 
   if ('covered' in delivery && !joins.length) throw delivery.covered;
   await getDb().transaction(async tx => {
     await assertSeerrAccount(tx,scope);
-    const here = (seasons: number[]) => mapping.season===null ? seasons : [mapping.season];
     const parts = [...(made ? [{...made,joined:false}] : []),...joins.map(one => ({...one,joined:true}))];
     for (const [index,part] of parts.entries()) {
       const externalId=String(part.request.id), state=seerrRequestState(part.request);
@@ -959,7 +971,7 @@ export async function executeSeerrRequest(action: OutboxAction, resolveAccount: 
       const before = part.joined ? (await tx.delete(mediaRequests).where(and(eq(mediaRequests.userId,request.userId),eq(mediaRequests.instanceId,request.instanceId),
         eq(mediaRequests.externalId,externalId),eq(mediaRequests.joined,true),sql`${mediaRequests.id}<>${request.id}`)).returning({seasons:mediaRequests.seasons,removeWatched:mediaRequests.removeWatched,state:mediaRequests.state}))
         .filter(one => one.state!=='cancelled' && one.state!=='declined') : [];
-      const seasons = [...new Set([...before.flatMap(one => Array.from(one.seasons)),...here(part.seasons)])].sort((a,b) => a-b);
+      const seasons = [...new Set([...before.flatMap(one => Array.from(one.seasons)),...part.seasons])].sort((a,b) => a-b);
       const next = {externalId,seasons,joined:part.joined,removeWatched:request.removeWatched||before.some(one => one.removeWatched),state:state==='available' ? 'processing' as const : state,updatedAt:new Date()};
       if (!index) await tx.update(mediaRequests).set(next).where(eq(mediaRequests.id,request.id));
       else await tx.insert(mediaRequests).values({userId:request.userId,mediaId:request.mediaId,instanceId:request.instanceId,serverId:request.serverId,is4k:request.is4k,createdAt:request.createdAt,homeYesBy:request.homeYesBy,...next});
@@ -1087,9 +1099,9 @@ async function joinedRequests(userId: string, instanceId: string, own: ReadonlyS
   const reader = await readerOf(instanceId), found: SeerrRequest[] = [];
   for (const row of all) {
     const remote = await reader.requestDetails(Number(row.externalId)).catch((cause: unknown) => { if (cause instanceof ProviderHttpError && cause.status===404) return undefined; throw cause; });
-    const numbers = remote?.seasons.map(season => season.seasonNumber) ?? [], anthology = row.seasons.length ? (await requestIdentity(row.mediaId))?.season ?? null : null;
+    const numbers = remote?.seasons.map(season => season.seasonNumber) ?? [];
     // It was taken back, or no longer has all this person wants of it.
-    if (!remote || (anthology===null ? row.seasons : [1]).some(season => row.seasons.length && !numbers.includes(season))) await getDb().transaction(tx => askInstead(tx,row.id));
+    if (!remote || row.seasons.some(season => !numbers.includes(season))) await getDb().transaction(tx => askInstead(tx,row.id));
     else found.push(remote);
   }
   return found;
@@ -1103,10 +1115,8 @@ export async function tellAnswer(db: Pick<Database,'select'|'execute'>, request:
     data:{actorId:request.userId,subjectId:request.id,workId:request.mediaId,destination:`/media/${request.mediaId}`}}],db);
 }
 
-/** Seerr numbers the season of a title that is one season of an anthology as its first. */
 async function changeSeasons(adapter: SeerrAdapter, request: RequestRow, seasons: number[]) {
-  const mapping = await requestIdentity(request.mediaId);
-  if (mapping?.kind!=='show' || mapping.season!==null) return Array.from(request.seasons);
+  if ((await requestIdentity(request.mediaId))?.kind!=='show') return Array.from(request.seasons);
   return adapter.change(Number(request.externalId),seasons);
 }
 
@@ -1124,13 +1134,13 @@ async function changeSent(userId: string, request: RequestRow, data: {seasons?:n
   else {
     const mapping = await requestIdentity(request.mediaId);
     if (!mapping) return;
-    const made = await adapter.create({kind:mapping.kind,tmdbId:mapping.id,is4k,serverId:data.serverId,seasons:mapping.season===null ? data.seasons : [1]},
+    const made = await adapter.create({kind:mapping.kind,tmdbId:mapping.id,is4k,serverId:data.serverId,seasons:data.seasons},
       homeQuotaRemaining ? async units => {
         if (units > await homeQuotaRemaining(mapping.kind,is4k)) throw new ProviderActionError(requestDeliveryMessages['request-quota'],'request-quota');
       } : undefined);
     await adapter.manage(old,'cancel');
     const now = seerrRequestState(made.request);
-    next = {externalId:String(made.request.id),is4k,serverId:data.serverId ?? null,seasons:mapping.season===null ? made.seasons : Array.from(request.seasons),state:now==='available' ? 'processing' : now};
+    next = {externalId:String(made.request.id),is4k,serverId:data.serverId ?? null,seasons:made.seasons,state:now==='available' ? 'processing' : now};
   }
   await getDb().transaction(async tx => {
     await assertSeerrAccount(tx,scope);

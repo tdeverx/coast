@@ -19,9 +19,9 @@ export async function publicLibrary(userId:string,url:URL) {
      and (${source}='all' or c.id::text=${source})
  ), edges as (
    select parent_id,child_id from media_relationships where kind in ('contains','collection','sequence')
-   union all select show_id,media_id from episodes where not is_special
+   union all select show_id,media_id from show_episodes where not is_special
    union all select season_id,media_id from episodes where season_id is not null and not is_special
-   union all select show_id,media_id from seasons
+   union all select show_id,media_id from show_seasons
  ), accessible(id) as (
    select id from initial_access
    union select e.parent_id from accessible a join edges e on e.child_id=a.id where exists(select 1 from initial_access)

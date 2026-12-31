@@ -70,7 +70,7 @@ export async function workShelf(userId: string, type: string | null, signal?: Ab
     const reads = which === 'book' || which === 'comic';
     // Someone can have put a book among their comics, so both are looked through.
     const ids = kept ? await collectionIds(userId, reads ? 'reading' : which, which === 'music' ? [of] : reads ? ['book', 'comic'] : [which]) : undefined;
-    const rows = Array.from(await getDb().execute(sql`select found.*,rated.value as stars,${keptOf(userId, sql`found.id`)} as kept from (${sources[which](userId, (id, here) => (ids ? sql`(${among(id, ids)} or ${id} in (${begunBy(userId, which)}))` : here), of)}) found
+    const rows = Array.from(await getDb().execute(sql`select found.*,rated.value as stars,${keptOf(userId, sql`found.id`)} as kept from (${sources[which](userId, (id, here) => (ids ? sql`(${among(id, ids)} or ${id}=any(array(${begunBy(userId, which)})))` : here), of)}) found
       left join ratings rated on rated.media_id=found.id and rated.user_id=${userId} left join tracking_state on tracking_state.media_id=found.id and tracking_state.user_id=${userId} ${shown ?? sql``} order by found.added,found.id`), (row) => row as Found);
     return shelfOf(userId, ids ? outOf(rows, ids) : rows.map((row) => ({ ...row, here: null })), reads ? 'reading' : which);
   });

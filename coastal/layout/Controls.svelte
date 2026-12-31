@@ -59,15 +59,15 @@
   const flips = $derived(hands.full !== undefined && !(screen.phone && social && pages.length > 1) && !(crowds && (social || pages.length > 1)));
   /** The line stands over the buttons where they have no room beside each other. A page on a phone on its side has more of that than of height. */
   const stacks = $derived(screen.narrow && !(going && screen.low && !screen.phone));
-  // What is seen stands equally far apart: a button of glass is all of its circle, one without is only its sign. On a narrow screen the row has all of the width, so what is left of that goes evenly between them.
+  // What is seen stands equally far apart, whatever it goes along: a button of glass is all of its circle, one without is only its sign. On a narrow screen a row with more in it than fits stands closer, all of it alike.
   let sizes = $state.raw({ width: 0, control: 0, icon: 0, gap: 0, nest: 0 });
   const between = $derived.by(() => {
     if (!stacks || !sizes.width) return sizes.gap;
     const round = Number(plays) + 2 * Number(social) + Number(leaves) + Number(over.out), signs = Number(backs) + Number(ons) + Number(skips) + pages.length + Number(player.volume !== undefined) + Number(flips);
     if (!(round + signs)) return sizes.gap;
-    // Where a sign stands at an end and no glass it stays clear of the round corner: all of what is between two before the first one, half of it after the last.
-    const bare = Number(!plays) + Number(!(social || leaves)) / 2;
-    return (sizes.width - round * sizes.control - signs * sizes.icon) / Math.max(1, round + signs - 1 + bare);
+    // Where a sign stands at an end and no glass it is as far in as the name and the line over it.
+    const bare = Number(!plays) + Number(!(social || leaves));
+    return Math.min(sizes.gap, (sizes.width - round * sizes.control - signs * sizes.icon) / Math.max(1, round + signs - 1 + bare));
   });
   $effect(() => { if (between) hands.between = between; });
   // How far the volume comes out at the side of the end buttons, where it stops short of the first of them, and at the side of the line, which makes the room that lacks there.
@@ -138,7 +138,7 @@
         {#if over.what}<Jump round shown={over.out} off={loud} gone={over.joined}><Button bare icon="skip" label={over.what.label} tinted onclick={() => pass(player, over.what!)} /></Jump>{/if}
       </div>
     </div>
-    <div class="some" {@attach follow('--room', () => (loud ? spread.room : 0), 'push')}>
+    <div class="some" class:bare={!(social || leaves)} {@attach follow('--room', () => (loud ? spread.room : 0), 'push')}>
       {#each pages as { id, icon, label, menu, onclick, pressed, disabled }, i (id)}<span class="by" inert={loud} {@attach focus(() => !loud || i < pages.length - 2, 'push')}>{#if menu}<Button bare material="none" {icon} {label} {menu} {pressed} {disabled} />{:else if onclick}<Button bare material="none" {icon} {label} {pressed} {disabled} {onclick} />{:else}<Button bare material="none" {icon} {label} pressed={hands.page === id} onclick={(event) => turn(id, event)} />{/if}</span>{/each}
       {#if player.volume !== undefined}<div class="volume" {@attach follow('--left', () => spread.line, 'push')} {@attach follow('--right', () => spread.ends, 'push')} {@attach around} {@attach share('--loud', () => loud, 'push')}>
         <div class="mute"><Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label="Volume" open={loud} onclick={() => { left = false; sound.set(true); }} /></div>
@@ -149,7 +149,7 @@
     {#if social || leaves}<span class="hole ends" data-more={Number(social) * 2 + Number(leaves)}></span>{/if}
   </div>{/if}
 </div>
-{:else if past}<div class="row rest past">
+{:else if past}<div class="row rest past" data-near>
   <span class="hole"></span>
   <div class="run"><Text lines={1}>{past.name}</Text><span class="way" aria-hidden="true" data-lg-ignore {@attach follow('--done', () => Math.min(1, Math.max(0, (playing.at - past.start) / (past.end - past.start))), 'push', '')}><i></i></span><Text quiet counts>{clock(Math.max(0, past.end - playing.at))}</Text></div>
   <Button bare icon="skip" label={past.label} tinted onclick={() => pass(player, past)} />
@@ -163,6 +163,9 @@
   /* One control high at rest, as every other pill, with less round what is nested in it. */
   .rest { --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); gap: var(--space-nest); height: var(--size-control-small); margin-inline: calc(-1 * var(--space-tight)); }
   .time { --share: 100%; display: flex; gap: var(--space-nest); padding-inline: var(--space-nest); }
+  /* Words at an end are as far from it as from the button at the other. */
+  .time:first-child { padding-inline-start: calc(var(--space-nest) + var(--space-tight)); }
+  .time:last-child { padding-inline-end: calc(var(--space-nest) + var(--space-tight)); }
   /* As wide as a panel, or as a phone has room for, so its line says something. */
   .past { width: calc(min(var(--size-panel), var(--width-page)) - 2 * var(--space-nest) + 2 * var(--space-tight)); }
   .run { --share: 100%; flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-nest); padding-inline: var(--space-nest); }
@@ -177,7 +180,8 @@
   .first > .hole { margin-inline-end: calc(var(--between) / 2); }
   .ends { margin-inline-start: calc(var(--between) / 2); }
   .by, .volume { margin-inline: var(--sign); }
-  .first.bare { padding-inline: calc(var(--between) / 2) 0; }
+  .first.bare { padding-inline-start: calc(var(--between) / 2); }
+  .some.bare { padding-inline-end: calc(var(--between) / 2); }
   /* As wide as it gets, which is what the glass goes to. What is in it goes along with the glass on its way there: play and all that follows it with the one end, the buttons with the other. */
   .all { --between: var(--space-gap); --sign: calc((var(--between) - (var(--size-control) - var(--size-icon))) / 2); --full: calc(var(--broad, min(var(--width-wide), var(--width-page))) - 2 * var(--space-nest)); display: grid; justify-items: end; width: var(--full); }
   .all[data-at='left'] { justify-items: start; }

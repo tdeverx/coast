@@ -116,25 +116,3 @@ run('successful request and management publish the accepted state and baseline',
   expect((await db.select().from(s.syncValues).where(eq(s.syncValues.category,`request:${managed.request.id}`)))[0]).toMatchObject({conflict:false,remote:{value:'approved'},agreed:{value:'approved'}});
 });
 
-run('an anthology request uses the standalone provider show and its native season', async () => {
-  const db = getDb();
-  const show = await ingestMetadata({provider:'tmdb',externalId:'1992000002',kind:'show',title:'Anthology'});
-  const story = await ingestMetadata({
-    provider:'tmdb',externalId:'1992000003:season:1',kind:'season',title:'Second story',seasonNumber:2,
-    externalIds:{'tmdb:anthology':'1992000003'},
-  },{showId:show.id});
-  try {
-    const f=await fixture('seerr.request',false,{mediaId:story.id,seasons:[2]});
-    const delivery=f.execute();
-    await Promise.race([f.ready,delivery]);
-    f.release();
-    await delivery;
-    expect(f.submissions).toMatchObject([{mediaType:'tv',mediaId:1992000003,seasons:[1]}]);
-    const [saved]=await db.select().from(s.mediaRequests).where(eq(s.mediaRequests.id,f.request.id));
-    expect(Array.from(saved.seasons)).toEqual([2]);
-    expect(saved).toMatchObject({externalId:'123',mediaId:story.id});
-  } finally {
-    await db.delete(s.media).where(eq(s.media.id,story.id));
-    await db.delete(s.media).where(eq(s.media.id,show.id));
-  }
-});

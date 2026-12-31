@@ -91,5 +91,24 @@ run('changed items and full scans share what TMDB could not match, until the ite
     await db.update(s.jellyfinCatalogueIssues).set({retryAt:new Date(0)}).where(eq(s.jellyfinCatalogueIssues.externalId,episodes[3]));
     await change('user',episodes);
     expect(asked).toEqual(['6004']);
+
+    // One that was linked and no longer fits is taken away once. No later scan or account asks for it again that day.
+    items[1].ProviderIds={Tvdb:'6001'};
+    const state=async()=>(await db.select().from(s.availability).where(eq(s.availability.providerItemId,linked.id))).map(row=>row.state);
+    await change('user',episodes); await change('user',episodes);
+    expect(asked).toContain('6001');
+    const lost=(await issues()).find(row=>row.externalId===episodes[0])!;
+    expect(lost).toMatchObject({reason:'episode-identity'}); expect(lost.retryAt).not.toBeNull();
+    expect((await state()).every(value=>value==='unavailable')).toBe(true);
+    asked.length=0;
+    await change('user',episodes); await change('library',episodes);
+    await syncJellyfinUser(user.id,connection.id,undefined,context);
+    await scanJellyfinLibrary(user.id,connection.id,true,undefined,context);
+    expect(asked).toEqual([]);
+    expect((await state()).every(value=>value==='unavailable')).toBe(true);
+    items[1].ProviderIds={Tvdb:'7001'};
+    await change('user',episodes);
+    expect(asked).toEqual(['7001']);
+    expect(await state()).toContain('available');
   }finally{connected.mockRestore();}
 },60_000);

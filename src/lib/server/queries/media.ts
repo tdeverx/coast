@@ -10,7 +10,7 @@ import { tmdbArtworkUrl } from '#lib/providers/tmdb/artwork.server.js';
 import type { MakerKind } from '#lib/media/makers.js';
 import type { CastMember, CatalogueFacts } from '#lib/providers/contracts.js';
 import { artworkKeys, type ArtworkImages } from '#lib/artwork.js';
-import { and, asc, desc, eq, getTableColumns, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
 import { getDb } from '../db';
 import * as s from '../db/schema';
@@ -37,6 +37,7 @@ const viewOptionsSchema = v.object({
   editionName: v.optional(v.pipe(v.string(),v.minLength(1),v.maxLength(500))),
   airedProgress: v.optional(v.boolean(), false),
   progressPresentation: v.optional(v.picklist(['continue', 'next', 'paused', 'saved'])),
+  exact: v.optional(v.boolean(), false),
 });
 type CollectionDescendant = {
   rootId: string;
@@ -84,18 +85,19 @@ export function permittedAvailability(userId: string) {
   );
 }
 
+/** Everything someone may play from a source that is connected: each file, and the show and season
+ * it belongs to. Availability keeps those two itself, so this never leaves its own index. Another show that has
+ * the season too is looked up in the few links there are. */
 export function permittedMediaSources(userId: string, source = 'all') {
-  // Expand permitted sources once, rather than searching a user's entire episode
-  // library again for every candidate title in the count and page queries.
-  return sql`select related.media_id, p.name from availability a
+  const each = (of: 'media_id' | 'show_id' | 'season_id', as: SQL = sql.raw(`a.${of}`), through = sql``) => sql`select ${as} as media_id from availability a
+    ${through}
     join provider_connections c on c.id = a.connection_id
     join provider_instances p on p.id = c.instance_id
-    left join episodes e on e.media_id = a.media_id
-    cross join lateral (values (a.media_id), (e.show_id), (e.season_id)) related(media_id)
     where a.user_id = ${userId} and c.user_id = ${userId}
       and a.state = 'available' and c.status = 'connected' and p.enabled
       and ${source === 'all' ? sql`true` : sql`p.id = ${source}`}
-      and related.media_id is not null`;
+      and a.${sql.raw(of)} is not null`;
+  return sql`${each('media_id')} union ${each('show_id')} union ${each('season_id')} union ${each('season_id', sql`linked.root_id`, sql`join linked_seasons linked on linked.season_id=a.season_id`)}`;
 }
 export function hasPermittedMediaSource(userId: string, source = 'all') {
   return sql`${s.media.id} in (select permitted.media_id from (${permittedMediaSources(userId, source)}) permitted)`;
@@ -109,7 +111,7 @@ function cardAvailability(userId: string, ids: string[]) {
     with targets as (select ${scope} as ids), related(media_id, source_id, playable) as (
       select id, id, true from targets cross join lateral unnest(targets.ids) as target(id)
       union all
-      select e.show_id, e.media_id, not e.is_special and e.season_number>0 from targets join episodes e on e.show_id = any(targets.ids)
+      select e.show_id, e.media_id, not e.is_special and e.season_number>0 from targets join show_episodes e on e.show_id = any(targets.ids)
       union all
       select e.season_id, e.media_id, not e.is_special and e.season_number>0 from targets join episodes e on e.season_id = any(targets.ids)
     )
@@ -157,7 +159,7 @@ export async function permittedWorkSources(userId: string, ids: string[], catego
   if (!ids.length) return new Set();
   const own = sql`exists(select 1 from (
       select ${s.works.id} as id
-      union all select e.media_id from episodes e where e.show_id=${s.works.id} or e.season_id=${s.works.id}
+      union all select e.media_id from show_episodes e where e.show_id=${s.works.id} or e.season_id=${s.works.id}
     ) part cross join lateral (
       select 1 from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id
       where a.media_id=part.id and a.user_id=${userId} and c.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled offset 0
@@ -203,6 +205,55 @@ export async function screenWorkSummaries(userId: string, ids: string[], viewerI
   });
 }
 
+/** The link of a season that has no place of its own any more: everything of it is shown as part of the whole show. */
+const onlyTogether = (showId: typeof s.episodes.showId | typeof s.seasons.showId, seasonNumber: typeof s.episodes.seasonNumber | typeof s.seasons.seasonNumber) => and(
+  eq(s.showLinks.partId, showId), eq(s.showLinks.partSeason, seasonNumber), eq(s.showLinks.state, 'linked'), eq(s.showLinks.shown, 'together'),
+  sql`not exists(select 1 from seasons own where own.show_id=${s.showLinks.rootId} and own.season_number=${s.showLinks.seasonNumber})`);
+/** The show that stands in for this one everywhere, when it is only shown as a season of that. */
+export const wholeShow = (id: SQL) => sql<string | null>`(select l.root_id from show_links l where l.part_id=${id} and l.state='linked' and l.shown='together'
+  and not exists(select 1 from seasons own where own.show_id=l.root_id and own.season_number=l.season_number)
+  -- What isn't in the other show would be nowhere without its own page.
+  and not exists(select 1 from seasons rest where rest.show_id=l.part_id and rest.season_number>0 and not exists(
+    select 1 from show_links other where other.part_id=l.part_id and other.part_season=rest.season_number and other.state='linked' and other.shown='together')) limit 1)`;
+export const standsAlone = (id: SQL) => sql`${wholeShow(id)} is null`;
+/** What a season is called that is a title of its own. */
+export const partName = (title: string, season: number) => season > 1 ? `${title}, season ${season}` : title;
+/** The same cards from the page of a show, whose season they can be under another number and name. */
+export async function asPartOf(showId: string, showTitle: string | undefined, views: MediaView[]): Promise<MediaView[]> {
+  const away = views.filter(view => (view.kind === 'episode' || view.kind === 'season') && view.showId && view.showId !== showId);
+  if (!away.length) return views;
+  const links = await getDb().select().from(s.showLinks).where(and(eq(s.showLinks.rootId, showId), eq(s.showLinks.state, 'linked'),
+    inArray(s.showLinks.partId, [...new Set(away.map(view => view.showId!))])));
+  return views.map(view => {
+    const link = links.find(one => one.partId === view.showId && one.partSeason === view.seasonNumber);
+    if (!link) return view;
+    const name = partName(view.showTitle ?? view.title, link.partSeason);
+    return { ...view, seasonNumber: link.seasonNumber, seasonTitle: name, seasonShowId: view.showId, showId, showTitle, ...(view.kind === 'season' ? { title: name } : {}) };
+  });
+}
+
+type Named = Pick<MediaView, 'id' | 'title'>;
+/** The show whose seasons this one has on its page as well, when it is shown that way. Its own progress stays its own. */
+async function wholeOf(id: string): Promise<Named | undefined> {
+  const [root] = await getDb().execute<{ id: string; title: string }>(sql`select r.id, r.title from show_links l join media r on r.id=l.root_id and not r.catalogue_excluded
+    where l.part_id=${id} and l.state='linked' and l.shown='all'
+      and not exists(select 1 from seasons own where own.show_id=l.root_id and own.season_number=l.season_number)
+      -- A season of its own that isn't in the other show would have no place among them.
+      and not exists(select 1 from seasons rest where rest.show_id=l.part_id and rest.season_number>0 and not exists(
+        select 1 from show_seasons there where there.show_id=l.root_id and there.media_id=rest.media_id))
+    order by l.season_number limit 1`);
+  return root && { id: root.id, title: root.title };
+}
+/** What is on the page of a show with all seasons of the one it belongs to: numbered as they are there, and those that aren't its own by their title. */
+async function asWhole(page: Named, root: Named, views: MediaView[]): Promise<MediaView[]> {
+  const own = new Set(views.filter(view => view.showId === page.id).map(view => view.id));
+  return (await asPartOf(root.id, root.title, views)).map(view => {
+    if (view.kind !== 'season' && view.kind !== 'episode' || (view.seasonNumber ?? 0) <= 0) return view;
+    const seasonTitle = own.has(view.id) ? undefined : view.seasonTitle ?? partName(root.title, view.seasonNumber!);
+    return { ...view, seasonTitle, seasonShowId: own.has(view.id) ? undefined : view.seasonShowId ?? root.id, showId: page.id, showTitle: page.title, ...(view.kind === 'season' ? { title: seasonTitle ?? `Season ${view.seasonNumber}` } : {}) };
+  });
+}
+
 /** The address of a picture that lies on somebody's own server. */
 const serverPicture = /^\/api\/v1\/artwork\/[0-9a-f]{8}-[0-9a-f-]{27}\//;
 
@@ -219,6 +270,8 @@ export async function mediaViews(
     editionName?: string;
     airedProgress?: boolean;
     progressPresentation?: ProgressPresentation;
+    /** Every title as itself, also one that is only shown as a season of another. */
+    exact?: boolean;
   } = {},
   viewerId: string | null = userId
 ): Promise<MediaView[]> {
@@ -247,7 +300,7 @@ export async function mediaViews(
   }
   const limit = await homeLimit(viewerId, sql`${s.media.id}`);
   const readRows = (fallback = false) => db
-    .select()
+    .select({ ...getTableColumns(s.media), whole: options.exact ? sql<string | null>`null` : wholeShow(sql`${s.media.id}`) })
     .from(s.media)
     .where(
       and(
@@ -274,6 +327,12 @@ export async function mediaViews(
   let rows = await readRows();
   if (!rows.length && search) rows = await readRows(true);
   if (!rows.length) return [];
+  const wholes = [...new Set(rows.flatMap(({ whole }) => whole ?? []))];
+  if (wholes.length && options.kind !== 'season' && options.kind !== 'episode') {
+    const found = await db.select().from(s.media).where(and(inArray(s.media.id, wholes), eq(s.media.catalogueExcluded, false), limit));
+    const byId = new Map(found.map(row => [row.id, { ...row, whole: null }]));
+    rows = [...new Map(rows.map(row => { const one = (row.whole ? byId.get(row.whole) : undefined) ?? row; return [one.id, one]; })).values()];
+  }
   const ids = rows.map((row) => row.id);
   const resumeContext = options.progressPresentation === 'next' || options.progressPresentation === 'paused';
   const configRead = resumeContext && rows.some(row => row.kind === 'show' || row.kind === 'season') ? getConfig() : undefined;
@@ -311,27 +370,32 @@ export async function mediaViews(
     .filter((row) => row.kind === 'show' || row.kind === 'season')
     .map((row) => row.mediaId);
   const episodeRows = await db
-    .select(getTableColumns(s.episodes))
+    .select({ ...getTableColumns(s.episodes), homeId: s.episodes.showId, partSeason: s.showLinks.partSeason,
+      showId: sql<string>`coalesce(${s.showLinks.rootId},${s.episodes.showId})`,
+      seasonNumber: sql<number>`coalesce(${s.showLinks.seasonNumber},${s.episodes.seasonNumber})` })
     .from(s.episodes)
     .innerJoin(s.media, and(eq(s.media.id, s.episodes.mediaId), eq(s.media.catalogueExcluded, false)))
-    .where(
-      or(
-        inArray(s.episodes.mediaId, hierarchyIds),
-        episodeParents.length ? inArray(s.episodes.showId, episodeParents) : undefined,
-        episodeParents.length ? inArray(s.episodes.seasonId, episodeParents) : undefined
-      )
-    );
-  const seasonRows = await db.select().from(s.seasons).where(inArray(s.seasons.mediaId, ids));
+    .leftJoin(s.showLinks, onlyTogether(s.episodes.showId, s.episodes.seasonNumber))
+    .where(inArray(s.episodes.mediaId, hierarchyIds));
+  const memberRows = episodeParents.length ? await db
+    .select({ mediaId: s.showEpisodes.mediaId, showId: s.showEpisodes.showId, seasonId: s.showEpisodes.seasonId })
+    .from(s.showEpisodes)
+    .innerJoin(s.media, and(eq(s.media.id, s.showEpisodes.mediaId), eq(s.media.catalogueExcluded, false)))
+    .where(or(inArray(s.showEpisodes.showId, episodeParents), inArray(s.showEpisodes.seasonId, episodeParents))) : [];
+  const seasonRows = await db.select({ ...getTableColumns(s.seasons), homeId: s.seasons.showId, partSeason: s.showLinks.partSeason,
+      showId: sql<string>`coalesce(${s.showLinks.rootId},${s.seasons.showId})`,
+      seasonNumber: sql<number>`coalesce(${s.showLinks.seasonNumber},${s.seasons.seasonNumber})` })
+    .from(s.seasons).leftJoin(s.showLinks, onlyTogether(s.seasons.showId, s.seasons.seasonNumber)).where(inArray(s.seasons.mediaId, ids));
   const seasonById = new Map(seasonRows.map((season) => [season.mediaId, season]));
-  const scopeIds = [...new Set([...hierarchyIds, ...episodeRows.map((row) => row.mediaId)])];
+  const scopeIds = [...new Set([...hierarchyIds, ...memberRows.map((row) => row.mediaId)])];
   const artworkIds = [
     ...new Set([
       ...ids,
       ...episodeRows.flatMap((episode) => [
-        episode.showId,
+        episode.showId, episode.homeId,
         ...(episode.seasonId ? [episode.seasonId] : []),
       ]),
-      ...seasonRows.map((season) => season.showId),
+      ...seasonRows.flatMap((season) => [season.showId, season.homeId]),
       ...progressContext.flatMap(entry => [entry.seasonId, entry.episodeId].filter((id): id is string => !!id)),
       ...collectionById.values(),
     ]),
@@ -407,8 +471,8 @@ export async function mediaViews(
           eq(s.externalIds.provider, 'tmdb'),
           inArray(s.externalIds.mediaId, [
             ...ids,
-            ...episodeRows.map((episode) => episode.showId),
-            ...seasonRows.map((season) => season.showId),
+            ...episodeRows.flatMap((episode) => [episode.showId, episode.homeId]),
+            ...seasonRows.flatMap((season) => [season.showId, season.homeId]),
           ])
         )
       ),
@@ -425,9 +489,9 @@ export async function mediaViews(
   const preferenceById = new Map(preferences.map((row) => [row.mediaId, row]));
   const availableById = groupBy(available, (row) => row.mediaId);
   const episodeById = new Map(episodeRows.map((row) => [row.mediaId, row]));
-  const episodesByShow = groupBy(episodeRows, (row) => row.showId);
+  const episodesByShow = groupBy(memberRows, (row) => row.showId);
   const episodesBySeason = groupBy(
-    episodeRows.filter((row) => row.seasonId),
+    memberRows.filter((row) => row.seasonId),
     (row) => row.seasonId!
   );
   const descendantsByRoot = groupBy(descendants, (row) => row.rootId);
@@ -535,18 +599,18 @@ export async function mediaViews(
     const progress = state?.positionSeconds ?? 0;
     const duration = state?.durationSeconds ?? 0;
     const watched = state?.watched ?? false;
-    const parentId = episode?.showId ?? seasonById.get(row.id)?.showId;
-    const matched = tmdbIds.has(row.id) || (parentId && tmdbIds.has(parentId));
+    const placed = episode ?? seasonById.get(row.id), parentId = placed?.showId, homeId = placed?.homeId;
+    const matched = tmdbIds.has(row.id) || (homeId && tmdbIds.has(homeId));
     const fallback = (type: string) =>
       matched ? `/api/v1/artwork/fallback/${row.id}/${type}` : undefined;
     const artwork: ArtworkImages = {};
     const artworkSources: NonNullable<MediaView['artworkSources']> = {};
-    const lineage = [row.id, episode?.seasonId, parentId].filter((id): id is string => Boolean(id));
+    const lineage = [...new Set([row.id, episode?.seasonId, homeId, parentId])].filter((id): id is string => Boolean(id));
     for (const id of lineage) {
       const level = id === row.id ? row.kind : id === episode?.seasonId ? 'season' : 'show';
       const inherited = artworkFor(id, level);
       if (level === 'episode' || level === 'season' || level === 'show')
-        artworkSources[level] = { ...inherited };
+        artworkSources[level] = { ...inherited, ...artworkSources[level] };
       for (const key of artworkKeys) artwork[key] ||= inherited[key];
     }
     const progressEpisode = progressById.get(row.id);
@@ -557,8 +621,10 @@ export async function mediaViews(
     artwork.logo ||= fallback('logo');
     if (row.kind === 'episode')
       artwork.thumb ||= artwork.backdrop || artwork.primary || fallback('thumb');
-    const title = metadata.title ?? row.title;
     const showTitle = parentId ? metadataById.get(parentId)?.title ?? undefined : undefined;
+    const partTitle = homeId && homeId !== parentId ? metadataById.get(homeId)?.title : undefined;
+    const seasonTitle = partTitle ? partName(partTitle, placed?.partSeason ?? 1) : undefined;
+    const title = (row.kind === 'season' ? seasonTitle : undefined) ?? metadata.title ?? row.title;
     const year = metadata.releaseDate ? Number(metadata.releaseDate.slice(0, 4)) : row.year;
     let caption: Pick<MediaView, 'captionTitle' | 'captionTitleHref' | 'captionSubtitle' | 'captionSubtitleHref'> = {};
     if (options.progressPresentation === 'continue' && episode && showTitle) {
@@ -571,12 +637,12 @@ export async function mediaViews(
     } else if (options.progressPresentation === 'next') {
       const seasonId = episode?.seasonId ?? seasonById.get(row.id)?.mediaId ?? progressEpisode?.seasonId;
       const seasonNumber = episode?.seasonNumber ?? seasonById.get(row.id)?.seasonNumber ?? progressEpisode?.seasonNumber;
-      const seasonTitle = (seasonId ? metadataById.get(seasonId)?.title?.trim() : undefined) || (seasonNumber != null ? `Season ${seasonNumber}` : undefined);
+      const seasonName = seasonTitle ?? ((seasonId ? metadataById.get(seasonId)?.title?.trim() : undefined) || (seasonNumber != null ? `Season ${seasonNumber}` : undefined));
       caption = {
         captionTitle: showTitle,
         captionTitleHref: showTitle && parentId ? `/media/${parentId}` : undefined,
-        captionSubtitle: seasonTitle ?? (year ? String(year) : undefined),
-        captionSubtitleHref: seasonTitle && seasonId ? `/media/${seasonId}` : undefined,
+        captionSubtitle: seasonName ?? (year ? String(year) : undefined),
+        captionSubtitleHref: seasonName && seasonId ? `/media/${seasonId}` : undefined,
       };
     } else if (options.progressPresentation === 'paused' || options.progressPresentation === 'saved') {
       const relatedId = options.progressPresentation === 'paused' ? progressEpisode?.episodeId : collectionById.get(row.id);
@@ -651,8 +717,9 @@ export async function mediaViews(
       seasonNumber: episode?.seasonNumber ?? seasonById.get(row.id)?.seasonNumber,
       seasonId: episode?.seasonId ?? undefined,
       episodeNumber: episode?.episodeNumber,
-      showId: episode?.showId ?? seasonById.get(row.id)?.showId,
+      showId: parentId,
       showTitle,
+      seasonTitle,
     };
   });
   const collectionViews = views.filter(item => item.kind==='collection');
@@ -683,7 +750,7 @@ export async function mediaViews(
       select parent.id, count(*)::int total,
         count(*) filter(where case when parent.rewatching then ${effective.watched} else child.watched end)::int completed
       from parents parent join lateral (
-        select media_id from episodes where parent.kind='show' and show_id=parent.id and not is_special
+        select media_id from show_episodes where parent.kind='show' and show_id=parent.id and not is_special
         union all
         select media_id from episodes where parent.kind='season' and season_id=parent.id and not is_special
       ) e on true
@@ -718,12 +785,15 @@ export async function mediaViews(
 }
 
 /** Explicit membership remains complete; each ordered hydration batch stays bounded. */
-export async function mediaViewsForIds(userId: string, ids: string[], viewerId = userId, airedProgress = false, progressPresentation?: ProgressPresentation): Promise<MediaView[]> {
+export async function mediaViewsForIds(userId: string, ids: string[], viewerId = userId, airedProgress = false, progressPresentation?: ProgressPresentation, exact = false): Promise<MediaView[]> {
   const unique = [...new Set(ids)], cards = new Map<string,MediaView>();
   for (let offset=0;offset<unique.length;offset+=PAGE_SIZE)
-    for (const card of await mediaViews(userId,{ids:unique.slice(offset,offset+PAGE_SIZE),limit:PAGE_SIZE,airedProgress,progressPresentation},viewerId))
+    for (const card of await mediaViews(userId,{ids:unique.slice(offset,offset+PAGE_SIZE),limit:PAGE_SIZE,airedProgress,progressPresentation,exact},viewerId))
       cards.set(card.id,card);
-  return unique.flatMap(id => cards.has(id) ? [cards.get(id)!] : []);
+  // One that is only shown as a season of another show came back as that show.
+  const away = unique.filter(id => !cards.has(id)), wholes = new Map(away.length ? (await getDb().select({ id: s.shows.mediaId, whole: wholeShow(sql`${s.shows.mediaId}`) })
+    .from(s.shows).where(inArray(s.shows.mediaId, away))).map(({ id, whole }) => [id, whole]) : []);
+  return [...new Set(unique.map(id => wholes.get(id) ?? id))].flatMap(id => cards.has(id) ? [cards.get(id)!] : []);
 }
 
 export function applySequenceEntry(
@@ -791,20 +861,20 @@ export async function nextPlayable(userId: string, item: MediaView): Promise<Med
   if (item.kind === 'collection')
     return sequenceNextView(userId, { kind: 'collection', id: item.id });
   const {metadataSource} = await getConfig();
-  const id = s.episodes.mediaId;
+  const from = item.kind === 'season' ? s.episodes : s.showEpisodes, id = from.mediaId;
   const state = rewatchFields(userId, sql`${id}`);
   const [candidate] = await getDb()
     .select({ id })
-    .from(s.episodes)
+    .from(from)
     .leftJoin(
       s.trackingState,
       and(eq(s.trackingState.mediaId, id), eq(s.trackingState.userId, userId))
     )
     .where(
       and(
-        eq(item.kind === 'season' ? s.episodes.seasonId : s.episodes.showId, item.id),
-        eq(s.episodes.isSpecial, false),
-        sql`${s.episodes.seasonNumber}>0`,
+        eq(item.kind === 'season' ? from.seasonId : from.showId, item.id),
+        eq(from.isSpecial, false),
+        sql`${from.seasonNumber}>0`,
         episodeHasAired(sql`${id}`, metadataSource),
         sql`exists (select 1 from availability a join provider_connections c on c.id = a.connection_id join provider_instances p on p.id = c.instance_id where a.media_id = ${id} and a.user_id = ${userId} and c.user_id = ${userId} and a.state = 'available' and c.status = 'connected' and p.enabled and (a.source->>'coastPlaybackState') is distinct from 'pending')`,
         await homeLimit(userId, sql`${id}`)
@@ -812,11 +882,12 @@ export async function nextPlayable(userId: string, item: MediaView): Promise<Med
     )
     .orderBy(
       sql`case when not (${state.watched}) and (${state.progress}) > 0 then 0 when not (${state.watched}) then 1 else 2 end`,
-      asc(s.episodes.seasonNumber), asc(s.episodes.episodeNumber), asc(id)
+      asc(from.seasonNumber), asc(from.episodeNumber), asc(id)
     )
     .limit(1);
   if (!candidate) return null;
-  return (await mediaViews(userId, { ids: [candidate.id] }))[0] ?? null;
+  const found = await mediaViews(userId, { ids: [candidate.id] });
+  return (item.kind === 'show' ? await asPartOf(item.id, item.title, found) : found)[0] ?? null;
 }
 
 /** Who was saved with a title, from the first of these that has anyone. `made`: its first network and its first studio. */
@@ -849,13 +920,13 @@ export async function showEpisodes(userId: string, showId: string): Promise<{ ep
   v.parse(uuidSchema, showId);
   const [show] = await mediaViews(userId, { ids: [showId] });
   if (show?.kind !== 'show') throw new AppError(404, 'This title was not found.');
-  const rows = await getDb()
-    .select({ id: s.episodes.mediaId })
-    .from(s.episodes)
-    .innerJoin(s.media, and(eq(s.media.id, s.episodes.mediaId), eq(s.media.catalogueExcluded, false)))
-    .where(eq(s.episodes.showId, showId))
-    .orderBy(sql`(${s.episodes.isSpecial} or ${s.episodes.seasonNumber}<=0)`, asc(s.episodes.seasonNumber), asc(s.episodes.episodeNumber), asc(s.episodes.mediaId));
-  const episodes = await mediaViewsForIds(userId, rows.map(({ id }) => id));
+  const all = s.showEpisodes, root = await wholeOf(show.id), rows = await getDb()
+    .select({ id: all.mediaId })
+    .from(all)
+    .innerJoin(s.media, and(eq(s.media.id, all.mediaId), eq(s.media.catalogueExcluded, false)))
+    .where(root ? or(and(eq(all.showId, root.id), eq(all.isSpecial, false), sql`${all.seasonNumber}>0`), and(eq(all.showId, show.id), or(eq(all.isSpecial, true), sql`${all.seasonNumber}<=0`))) : eq(all.showId, show.id))
+    .orderBy(sql`(${all.isSpecial} or ${all.seasonNumber}<=0)`, asc(all.seasonNumber), asc(all.episodeNumber), asc(all.mediaId));
+  const found = await mediaViewsForIds(userId, rows.map(({ id }) => id)), episodes = root ? await asWhole(show, root, found) : await asPartOf(show.id, show.title, found);
   // The pictures of the show and its seasons would come along with every single one of them.
   return { episodes: episodes.map((one) => (one.backdrop && one.artworkSources ? { ...one, artworkSources: { episode: one.artworkSources.episode } } : one)) };
 }
@@ -864,8 +935,10 @@ export async function detailsData(userId: string, id: string, includeChildren = 
   v.parse(uuidSchema, id);
   const [item] = await mediaViews(userId, { ids: [id], airedProgress: true });
   if (!item) throw new AppError(404, 'This title was not found.');
+  // One that is only shown as a season of another show answers with that show.
+  id = item.id;
   const db = getDb();
-  const contextId = item.showId ?? id;
+  const contextId = item.showId ?? id, root = item.kind === 'show' ? await wholeOf(id) : undefined;
   const [episodeIds, seasonRows, relationships, availability, history, ids] = await Promise.all([
     includeChildren ? db
       .select(getTableColumns(s.episodes))
@@ -874,11 +947,11 @@ export async function detailsData(userId: string, id: string, includeChildren = 
       .where(item.kind === 'season' ? eq(s.episodes.seasonId, id) : sql`false`)
       .orderBy(asc(s.episodes.seasonNumber), asc(s.episodes.episodeNumber)) : [],
     includeChildren ? db
-      .select(getTableColumns(s.seasons))
-      .from(s.seasons)
-      .innerJoin(s.media, and(eq(s.media.id, s.seasons.mediaId), eq(s.media.catalogueExcluded, false)))
-      .where(or(eq(s.seasons.showId, id), eq(s.seasons.mediaId, id)))
-      .orderBy(asc(s.seasons.seasonNumber)) : [],
+      .select({ mediaId: s.showSeasons.mediaId, showId: s.showSeasons.showId, seasonNumber: s.showSeasons.seasonNumber })
+      .from(s.showSeasons)
+      .innerJoin(s.media, and(eq(s.media.id, s.showSeasons.mediaId), eq(s.media.catalogueExcluded, false)))
+      .where(item.kind === 'season' ? and(eq(s.showSeasons.mediaId, id), eq(s.showSeasons.showId, item.showId!)) : root ? or(and(eq(s.showSeasons.showId, root.id), sql`${s.showSeasons.seasonNumber}>0`), and(eq(s.showSeasons.showId, id), sql`${s.showSeasons.seasonNumber}<=0`)) : eq(s.showSeasons.showId, id))
+      .orderBy(asc(s.showSeasons.seasonNumber)) : [],
     db
       .select()
       .from(s.mediaRelationships)
@@ -934,13 +1007,13 @@ export async function detailsData(userId: string, id: string, includeChildren = 
   const childIds = [...episodeIds.map(episode => episode.mediaId), ...seasonRows.map(season => season.mediaId)];
   await readCards([...parentIds, ...childIds]);
   const parents = orderedCards(parentIds);
-  const childViews = orderedCards(childIds);
+  const childViews = root ? await asWhole(item, root, orderedCards(childIds)) : item.kind === 'show' ? await asPartOf(id, item.title, orderedCards(childIds)) : orderedCards(childIds);
   const childById = new Map(childViews.map((child) => [child.id, child]));
   const episodes = episodeIds.flatMap((episode) =>
     childById.get(episode.mediaId) ? [childById.get(episode.mediaId)!] : []
   );
   const [next, related] = await Promise.all([
-    nextPlayable(userId, item),
+    nextPlayable(userId, item).then(async one => one && root ? (await asWhole(item, root, [one]))[0]! : one),
     readCards(
       relationships.filter(relationship => includeChildren || (relationship.childId === id && relationship.kind === 'collection')).map((relationship) =>
         relationship.parentId === contextId ? relationship.childId : relationship.parentId

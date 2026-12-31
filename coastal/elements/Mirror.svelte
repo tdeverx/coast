@@ -7,11 +7,14 @@
   import { frames } from '../materials/linked.svelte';
   import { useMaterialScene } from '../materials/liquid-glass/scene-context';
   import { drew, showsFilm, videoReadable, vouchFor } from '../materials/liquid-glass/vendor/capture/media';
-  let { of, whole = false, seen = $bindable(false), onshape }: {
+  import { lies, looked } from './offered';
+  let { of, whole = false, within, seen = $bindable(false), onshape }: {
     /** The film to show. */
     of?: HTMLVideoElement;
     /** All of it in sight, with room left over where its shape differs. Without it, it is cut to fill. */
     whole?: boolean;
+    /** This is where someone looks at the film now, and they point at it while they point at something in this. A browser with a button of its own for films then shows it here. */
+    within?: HTMLElement;
     /** Its picture is there. Until then, and while it has none for a moment, what lies under it can be seen. */
     seen?: boolean;
     /** How wide it is for its height, once the film says so. */
@@ -33,7 +36,7 @@
       // Once for each picture on the screen, or the film could go on between the glass taking it and the screen showing it.
       const screen = document.timeline.currentTime;
       // A film that is in sight itself says when it has a new picture. Out of sight a browser says that far too seldom.
-      if (!fresh && film.offsetWidth) return;
+      if (!fresh && film.offsetWidth && !lies(film)) return;
       if (film.currentTime === last || (last >= 0 && screen !== null && screen === shown)) return;
       last = film.currentTime;
       shown = screen;
@@ -56,7 +59,7 @@
   };
 </script>
 
-{#key of}<canvas data-cover class:whole class:seen aria-hidden="true" {@attach show}></canvas>{/key}
+{#key of}<canvas data-cover class:whole class:seen aria-hidden="true" {@attach show} {@attach of && within && looked(of, within)}></canvas>{/key}
 
 <style>
   canvas { visibility: hidden; }

@@ -1,4 +1,4 @@
-import { defaultAdminFeatures, serverRights, type AdminFeatures, type ServerFeature, type ServerFeatures } from './auth/rights';
+import { featureRights, type AdminFeatures, type GroupFeature, type ServerFeatures } from './auth/rights';
 
 /** Finite product choices. Permissions, privacy, provider readiness and schedules remain separate. */
 export const featureDefinitions = [
@@ -23,7 +23,6 @@ export const featureDefinitions = [
   ['browseSidebar', 'Browse sidebar', 'Open a left-hand drawer for mediums, pages and shortcuts.'],
   ['rowReflections', 'Artwork reflections', 'Reflect card artwork in the glass of media row selectors.'],
   ['analyticsDashboard', 'Analytics dashboard', 'Show activity widgets in Settings and Admin. Collection is managed separately.'],
-  ['newInterface', 'New interface', 'Use the new Coast. Pages arrive in it one at a time, and /classic brings this one back.'],
   ['api', 'Application API', 'Allow scoped application tokens and webhook delivery.'],
 ] as const;
 export type Feature = typeof featureDefinitions[number][0];
@@ -65,7 +64,7 @@ const experimentFields = {
   parties: 'experimentalParties', planning: 'experimentalPlanning',
   richToasts: 'experimentalRichToasts', cardTasteScores: 'experimentalCardTasteScores',
 } as const;
-const optInExperiments = new Set<Feature>(['homeProfiles', 'browseSidebar', 'rowReflections', 'analyticsDashboard', 'newInterface']);
+const optInExperiments = new Set<Feature>(['homeProfiles', 'browseSidebar', 'rowReflections', 'analyticsDashboard']);
 export const experimentalFeatures = [...Object.keys(experimentFields), ...optInExperiments] as readonly Feature[];
 
 /** The owner's choice for admins overlays the account's grants. Leaving
@@ -74,8 +73,7 @@ export function accountPermissions(config: FeatureConfiguration,
   user: { role?: string; owner?: boolean; access?: { libraryOnly?: boolean } },
   personal: FeaturePermissions | null = {}): FeaturePermissions {
   if (user.role !== 'admin' || user.access?.libraryOnly) return personal ?? {};
-  const shared = user.owner ? { newInterface: true } : config.adminFeatures ?? defaultAdminFeatures;
-  return { ...personal, ...shared };
+  return { ...personal, ...(user.owner ? {} : config.adminFeatures) };
 }
 
 export function featurePreferenceEnabled(key: Feature, choices?: FeatureChoices) {
@@ -94,11 +92,11 @@ export function featureGranted(config: FeatureConfiguration, key: Feature, permi
 }
 
 /** What the server gives whoever has no other answer of their own or from their group. */
-export const everyoneGets = (config: FeatureConfiguration) => Object.fromEntries(serverRights.map(({ id }) => [id, featureGranted(config, id)])) as ServerFeatures;
+export const everyoneGets = (config: FeatureConfiguration) => Object.fromEntries(featureRights.map(({ id }) => [id, featureGranted(config, id)])) as ServerFeatures;
 /** The settings that make it so. */
 export function everyoneSettings(changes: Partial<ServerFeatures>) {
   const patch: Partial<Record<typeof experimentFields[keyof typeof experimentFields] | 'allowPlaybackSharing' | 'enableRequests' | 'homeProfiles', boolean>> & { features?: FeaturePolicy } = {};
-  for (const [key, on] of Object.entries(changes) as [ServerFeature, boolean][]) {
+  for (const [key, on] of Object.entries(changes) as [GroupFeature, boolean][]) {
     if (key === 'sharing') patch.allowPlaybackSharing = on;
     else if (key === 'requests') patch.enableRequests = on;
     else if (key === 'homeProfiles') patch.homeProfiles = on;
@@ -127,5 +125,5 @@ export function featureValues(config: FeatureConfiguration, choices?: FeatureCho
 
 export function hasWithdrawnFeatures(previous:FeatureValues,next:FeatureValues) {
   // Home profiles retires its own sessions when access changes.
-  return featureDefinitions.some(([key])=>!['cardLayouts','homeProfiles','richToasts','cardTasteScores','browseSidebar','rowReflections','analyticsDashboard','newInterface'].includes(key)&&previous[key]&&!next[key]);
+  return featureDefinitions.some(([key])=>!['cardLayouts','homeProfiles','richToasts','cardTasteScores','browseSidebar','rowReflections','analyticsDashboard'].includes(key)&&previous[key]&&!next[key]);
 }

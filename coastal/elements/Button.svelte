@@ -10,6 +10,7 @@
   import Dot from './Dot.svelte';
   import Ring from './Ring.svelte';
   import type { Ends } from './note';
+  import Logo from './Logo.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Stack from '../layout/Stack.svelte';
   import Swap from '../materials/Swap.svelte';
@@ -112,7 +113,7 @@
   <span class="middle"><Shimmer on={lit || undefined} colour={colour ?? (tinted && (danger || tone) ? 'var(--highlight)' : undefined)}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
     {#if sign}<span class="sign" class:own={!disabled && !passed}><Text role={bare ? 'title' : 'body'}>{sign}</Text></span>{/if}
     {#if picture && (bare || !logo)}<Swap what={picture}>{#snippet children(name)}{#if count}<Badge icon={name} {count} />{:else}<Icon {name} {size} {tone} on={pressed} turned={points && name === 'left' ? degrees[points] : isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/if}{/snippet}</Swap>{/if}
-    {#if !bare && changes && !logo}<Changing text={says} role={size === 'small' ? 'small' : 'body'} />{:else if !bare}<Swap id={logo ?? says} what={{ logo, says }}>{#snippet children({ logo, says })}{#if logo}<img class="logo" src={logo} alt={says} draggable="false" />{:else}<Text role={size === 'small' ? 'small' : 'body'}>{says}</Text>{/if}{/snippet}</Swap>{/if}
+    {#if !bare && changes && !logo}<Changing text={says} role={size === 'small' ? 'small' : 'body'} />{:else if !bare}<Swap id={logo ?? says} what={{ logo, says }}>{#snippet children({ logo, says })}{#if logo}<span class="logo"><Logo src={logo} name={says} size="button" /></span>{:else}<Text role={size === 'small' ? 'small' : 'body'}>{says}</Text>{/if}{/snippet}</Swap>{/if}
   </Stack></Shimmer>{#if news}<span class="news"><Dot full /></span>{/if}</span>
 </Surface>
 
@@ -120,7 +121,7 @@
   /* It has colours of its own, like a picture, so it is not ink that steps back, unless it cannot be used or another one is picked. */
   .sign.own { --share: 100%; }
   /* As high as the button lets it, so a small word in it can be read. */
-  .logo { display: block; height: var(--size-control-small); }
+  .logo { display: block; clip-path: inset(calc((var(--size-control-small) - var(--size-control)) / 2)); } /* a glow ends where the button does */
   .news { position: absolute; display: flex; top: calc(var(--space-nest) / -2); right: calc((100% - var(--size-icon) - var(--space-nest)) / 2); }
   .middle { position: relative; display: grid; flex: 1; justify-content: center; min-width: 0; white-space: nowrap; }
 </style>

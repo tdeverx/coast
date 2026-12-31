@@ -1,5 +1,5 @@
 import {afterAll, beforeAll, expect, test} from 'bun:test';
-import {featureRights, serverRights} from '../src/lib/auth/rights';
+import {featureRights} from '../src/lib/auth/rights';
 import {getMetadataEditor, saveMetadataOverrides} from '../src/lib/catalogue/overrides/service.server';
 import {plannedParties} from '../src/lib/planning/parties.server';
 import {handleAudiobooks} from '../src/lib/server/api/audiobooks.server';
@@ -57,7 +57,7 @@ run('someone who was never given anything can plan a party, and a group decides 
 });
 
 run('everything everyone gets can be turned off and on again, one by one', async () => {
-  for (const {id} of serverRights) {
+  for (const {id} of featureRights) {
     const before = (await people(admin)).gets[id];
     expect((await saveEveryone(admin, {[id]:false})).gets[id]).toBe(false);
     for (const who of [owner, admin, member]) expect((await has(who))[id]).toBe(false);

@@ -2,7 +2,7 @@ import {expect, test} from 'bun:test';
 import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {databaseEvent} from '../scripts/container-postgres';
+import {databaseEvent, containerMemory, databaseSettings} from '../scripts/container-postgres';
 
 test('PostgreSQL evidence discards private statements and recognizes only fixed categories', () => {
   expect(databaseEvent('STATEMENT: SELECT PRIVATE')).toBeUndefined();
@@ -58,4 +58,16 @@ test('QUIT escalates a pending fast shutdown and preserves the child result', as
     child.kill('SIGQUIT');
     expect(await child.exited).toBe(24);
   } finally {child.kill(); await child.exited; await rm(directory, {recursive:true,force:true});}
+});
+
+test('the bundled database takes a fifth of the memory, within bounds', () => {
+  const shared = (gigabytes: number) => databaseSettings(gigabytes * 1024 ** 3).shared_buffers;
+  expect([shared(.5), shared(2.5), shared(4), shared(64)]).toEqual(['128MB', '512MB', '819MB', '2048MB']);
+});
+
+test('a container limit counts when there is one', () => {
+  expect(containerMemory(() => '1073741824\n')).toBe(1073741824);
+  const machine = containerMemory(() => 'max\n');
+  expect(machine).toBeGreaterThan(0);
+  expect(containerMemory(() => { throw new Error('no such file'); })).toBe(machine);
 });

@@ -2,7 +2,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { episodeHasAired } from '#lib/catalogue/metadata/release-date.server.js';
 import { getDb } from '#lib/server/db/index.js';
-import { episodes, media, musicWorks } from '#lib/server/db/schema.js';
+import { episodes, media, musicWorks, showEpisodes } from '#lib/server/db/schema.js';
 import { requireFeature } from '#lib/server/features.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { pageNumberSchema } from '#lib/server/queries/pagination.js';
@@ -15,7 +15,7 @@ const uuid = v.pipe(v.string(), v.uuid());
 /** At most one row via the existing per-viewer active index. Group ownership is a leaf probe. */
 export function activeCheckinSql(userId: string, workId: string, scope?: 'show' | 'season' | 'artist') {
   const matches = scope==='artist' ? canonicalArtistTrackSql(workId,sql`c.work_id`) : scope
-    ? sql`exists(select 1 from episodes e where e.media_id=c.work_id
+    ? sql`exists(select 1 from show_episodes e where e.media_id=c.work_id
         and ${scope === 'show' ? sql`e.show_id` : sql`e.season_id`}=${workId}::uuid)`
     : sql`c.work_id=${workId}::uuid`;
   return sql<ActiveCheckin | null>`(
@@ -34,11 +34,11 @@ export async function checkinEpisodes(userId: string, workId: string, requestedP
   const db = getDb();
   const [parent] = await db.select({kind: media.kind}).from(media).where(eq(media.id, workId));
   if (parent?.kind !== 'show' && parent?.kind !== 'season') throw new AppError(404, 'Choose a show or season.');
-  const number = parent.kind === 'show' ? episodes.showId : episodes.seasonId;
-  const items = await db.select({id: episodes.mediaId, title: media.title, seasonNumber: episodes.seasonNumber, episodeNumber: episodes.episodeNumber})
-    .from(episodes).innerJoin(media, eq(media.id, episodes.mediaId))
-    .where(and(eq(number, workId), eq(episodes.isSpecial, false), episodeHasAired(sql`${episodes.mediaId}`, config.metadataSource)))
-    .orderBy(asc(episodes.seasonNumber), asc(episodes.episodeNumber), asc(episodes.mediaId))
+  const all = parent.kind === 'show' ? showEpisodes : episodes, number = parent.kind === 'show' ? all.showId : all.seasonId;
+  const items = await db.select({id: all.mediaId, title: media.title, seasonNumber: all.seasonNumber, episodeNumber: all.episodeNumber})
+    .from(all).innerJoin(media, eq(media.id, all.mediaId))
+    .where(and(eq(number, workId), eq(all.isSpecial, false), episodeHasAired(sql`${all.mediaId}`, config.metadataSource)))
+    .orderBy(asc(all.seasonNumber), asc(all.episodeNumber), asc(all.mediaId))
     .limit(PAGE_SIZE + 1).offset((page - 1) * PAGE_SIZE);
   return { items: items.slice(0, PAGE_SIZE), hasMore: items.length > PAGE_SIZE };
 }

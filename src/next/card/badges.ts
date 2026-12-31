@@ -2,7 +2,7 @@
 import type { CardBadge, Corners, Face, IconName } from 'coastal';
 import type { CardFacts } from '#lib/card-facts.js';
 import type { CardBadgeId, CardKind } from '#lib/card-places.js';
-import { many, time, weekday } from '../when';
+import { many, percent, time, weekday } from '../when';
 import { written } from 'coastal/plain';
 
 /** What is different for you, or now. Everything that is always true of a title is on its page, or in the line under the card. */
@@ -26,6 +26,8 @@ export type Facts = {
   /** How many of its episodes or movies you have seen. */
   seen?: { done: number; of: number };
   request?: 'asked' | 'coming' | 'ready' | 'declined';
+  /** How much of what was asked for is in, from 0 to 1, while it downloads. */
+  done?: number;
   /** The day it comes out, while that is still ahead. */
   comes?: Date;
   watched?: boolean;
@@ -130,11 +132,11 @@ const planOf = (at: Date, now: Date) => { const away = nights(now, at); return `
 const back = (at: Date, now: Date) => `Back ${nights(now, at) < 31 ? dayOf(at, now) : `in ${month(at, now)}`}`;
 
 /** Everything there is to say about it, whether or not it has a corner. `coloured` says which of them someone wants in colour. */
-export function badgesOf({ rating, match = 0, friends, friendly, left, share = 0, takes, behind, seen, request, comes, watched, saved, colour, playing, party, told = {} }: Facts, now = new Date(), coloured: (id: BadgeId) => boolean = colouredAtFirst): (CardBadge & { id: BadgeId })[] {
+export function badgesOf({ rating, match = 0, friends, friendly, left, share = 0, takes, behind, seen, request, done, comes, watched, saved, colour, playing, party, told = {} }: Facts, now = new Date(), coloured: (id: BadgeId) => boolean = colouredAtFirst): (CardBadge & { id: BadgeId })[] {
   const { trophies, page, fresh, ahead, planned, notes, wanted, popular, silent, finale, gaps, stopped, back: next, repeat, unheard } = told;
   const away = comes && comes > now ? nights(now, comes) : 0, ends = takes ? new Date(+now + takes * 60_000) : undefined, plan = planned ? new Date(planned) : undefined, open = trophies ? trophies.of - trophies.got : 0;
   const all: (CardBadge & { id: BadgeId } | false | undefined)[] = [
-    request && { id: 'request', bare: 'tight', ...requests[request] },
+    done !== undefined ? { id: 'request', sign: { value: done }, label: percent(done) } : request && { id: 'request', bare: 'tight', ...requests[request] },
     comes && comes > now && { id: 'comes', icon: 'calendar', label: dayOf(comes, now) },
     !!left && { id: 'left', sign: { value: share }, label: `${long(left)} left` },
     !!behind && { id: 'behind', sign: seen && { as: 'parts', value: seen.done, of: seen.of }, label: `${behind} to go` },

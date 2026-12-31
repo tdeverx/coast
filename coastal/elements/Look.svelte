@@ -75,7 +75,9 @@
     <span class="over sheet" {@attach share('--frosts', () => !!picked, 'refocus', { little: true, hear: (now) => { frosts = now; } })} {@attach share('--gives', () => held, 'carry', { little: true, hear: (now) => { gives = now; } })} {@attach share('--here', () => here, 'refocus', { little: true, hear: (now) => { much = now; }, gone: still })}><Surface material="clear" {frosts} {gives} lit shape={round ? 'round' : 'corner'} size="panel" {much}><span class="high"></span></Surface></span>
   {/if}
   {#if inside && !small}
-    <Plane><span class="foot" class:large class:beside class:raised class:quiets {@attach quiets && focus(() => !hushed)} {@attach large && onroom ? measure : undefined}>{#if large}<Title name={name ?? ''} {logo} as="h3" />{:else}<Text lines={1}>{name}</Text>{/if}{#if line && large}<Text quiet lines={1}>{line}</Text>{:else if line}<span class="more" {@attach share('--near', () => near, 'carry', { little: true })}><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span></Plane>
+    {#snippet foot()}<span class="foot" class:large class:beside class:raised class:quiets {@attach quiets && focus(() => !hushed)} {@attach large && onroom ? measure : undefined}>{#if large}<Title name={name ?? ''} {logo} as="h3" />{:else}<Text lines={1}>{name}</Text>{/if}{#if line && large}<Text quiet lines={1}>{line}</Text>{:else if line}<span class="more" {@attach share('--near', () => near, 'carry', { little: true })}><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span>{/snippet}
+    <!-- What glows round a logo ends where the picture does. -->
+    <Plane>{#if large}<span class="over" data-corner={corner}>{@render foot()}</span>{:else}{@render foot()}{/if}</Plane>
   {/if}
   {#if !small}<span class="over tick" {@attach focus(() => !!picked, 'refocus')}><Icon name="check" size="large" /></span>{/if}
 </span>

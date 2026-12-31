@@ -20,7 +20,9 @@ const list = (now: unknown) => (Array.isArray(now) ? (now as string[]) : []);
 
 /** What someone follows: a title they keep for later, or a show they are in or keep. Not what they dropped. */
 const follows = (db: Sql, person: string, title: Part, show: Part): Part => db`(exists (select 1 from tracking_state t where t.user_id = ${person} and t.media_id in (${title}, ${show}) and t.watchlist)
-    or exists (select 1 from tracking_state t join episodes o on o.media_id = t.media_id where t.user_id = ${person} and o.show_id = ${show} and t.watched))
+    or exists (select 1 from tracking_state t join episodes o on o.media_id = t.media_id where t.user_id = ${person} and t.watched
+      and o.show_id in (select ${show} union all select l.root_id from show_links l where l.part_id = ${show} and l.state = 'linked' and l.shown <> 'own'
+        and not exists (select 1 from tracking_state gone where gone.user_id = ${person} and gone.media_id = l.root_id and gone.dropped))))
   and not exists (select 1 from tracking_state t where t.user_id = ${person} and t.media_id in (${title}, ${show}) and (t.dropped or t.media_id = ${title} and t.watched))`;
 /** What can be played here for the first time. Episodes of one show count once a day, with the first of them. */
 const arrivals = (db: Sql, now: Date, more: Part = db``) => db<{ title: string; whole: string }[]>`select distinct on (coalesce(e.show_id, i.media_id)) i.media_id as title, coalesce(e.show_id, i.media_id) as whole

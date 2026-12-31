@@ -4,7 +4,6 @@ import { sql } from 'drizzle-orm';
 import type { Metadata } from '#lib/providers/contracts.js';
 import { getDb } from '#lib/server/db/index.js';
 import { media, movies, shows, externalIds, metadataSnapshots, workFeatures, mediaRelationships } from '#lib/server/db/schema.js';
-import { anthologyTmdb, anthologyTrakt } from './anthology.server';
 import { CatalogueIdentityConflict, ingestMetadata, insertFreshBranches, lockCatalogueIdentities, mediaValues, snapshotValues } from './service.server';
 
 type Prepared<T> = Map<T, () => Promise<typeof media.$inferSelect | null>>;
@@ -98,8 +97,8 @@ function guideSize<T>(rows: Series<T>[]) {
 }
 
 // A list can introduce many entirely new shows. Reserve every root, alias
-// and season identity together before creating any of them. On contention or
-// an anthology mapping the ordinary resolver handles the entire slice.
+// together before creating any of them. On contention the ordinary resolver
+// handles the entire slice.
 async function insertShows<T>(rows: Series<T>[], results: Prepared<T>): Promise<void> {
   if (!rows.length) return;
   if (rows.length > 1 && guideSize(rows) > 1400) {
@@ -115,14 +114,12 @@ async function insertShows<T>(rows: Series<T>[], results: Prepared<T>): Promise<
     return Object.entries(ids).map(([provider,externalId]) =>
       ({provider,externalId,mediaKind:'show' as const,mediaId:id}));
   });
-  const checks = [...aliases,...aliases.filter(a => a.provider==='tmdb'||a.provider==='trakt')
-    .map(a=>({...a,provider:a.provider==='tmdb'?anthologyTmdb:anthologyTrakt,mediaKind:'season'}))];
-  const keys = checks.map(a=>[a.provider,a.mediaKind,a.externalId].join(':'));
+  const keys = aliases.map(a=>[a.provider,a.mediaKind,a.externalId].join(':'));
   if (new Set(keys).size !== keys.length) return;
   const saved = await getDb().transaction(async tx => {
     await lockCatalogueIdentities(tx, keys);
     const occupied = await tx.execute(sql`select 1 from external_ids where (provider,media_kind,external_id) in
-      (values ${sql.join(checks.map(a=>sql`(${a.provider},${a.mediaKind},${a.externalId})`),sql`,`)}) limit 1`);
+      (values ${sql.join(aliases.map(a=>sql`(${a.provider},${a.mediaKind},${a.externalId})`),sql`,`)}) limit 1`);
     if (occupied.length) return;
     const inserted = await tx.insert(media).values(roots.map(({id,metadata}) =>
       ({id,...mediaValues(metadata.kind,snapshotValues(metadata))}))).returning();

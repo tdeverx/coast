@@ -178,8 +178,8 @@ run('a managed viewer loses hidden credits in answers, discovery, training, expl
   const viewer = crypto.randomUUID();
   await db`insert into users(id,username,settings,access_defaults) values
     (${viewer},'meadow','{"featurePermissions":{"requests":true}}','{"libraryOnly":true}')`;
-  await db`update users set settings='{"features":{"homeProfiles":true,"newInterface":true,"requests":true},
-    "featurePermissions":{"homeProfiles":true,"newInterface":true,"requests":true}}' where id=${second}`;
+  await db`update users set settings='{"features":{"homeProfiles":true,"requests":true},
+    "featurePermissions":{"homeProfiles":true,"requests":true}}' where id=${second}`;
   await db`insert into taste_statements(user_id,trait,name,how) values
     (${viewer},'person:999','Ruby Mist',2),(${viewer},'person:346','Indigo Peak',2)`;
   await db`insert into ratings(user_id,media_id,value) values (${viewer},${other},5)`;

@@ -13,10 +13,10 @@ export function leftOf(userId: string, id: SQL) {
   return sql`coalesce((select greatest(coalesce(nullif(t.duration_seconds,0),lasts.runtime_minutes*60)-t.position_seconds,0)
       from tracking_state t join media lasts on lasts.id=t.media_id
       where t.user_id=${userId} and t.position_seconds>0
-        and (t.media_id=${id} or t.media_id in (select part.media_id from episodes part where part.show_id=${id} and not part.is_special and part.season_number>0))
+        and (t.media_id=${id} or t.media_id in (select part.media_id from show_episodes part where part.show_id=${id} and not part.is_special and part.season_number>0))
         and not ${watched} and ${progress}>0
       order by t.updated_at desc,t.media_id limit 1),
-    (select coalesce(whole.runtime_minutes,(select avg(coalesce(one.runtime_minutes,part.runtime_minutes)) from episodes part join media one on one.id=part.media_id
+    (select coalesce(whole.runtime_minutes,(select avg(coalesce(one.runtime_minutes,part.runtime_minutes)) from show_episodes part join media one on one.id=part.media_id
         where part.media_id=whole.id or (part.show_id=whole.id and part.season_number>0)))*60
       from media whole where whole.id=${id}))`;
 }

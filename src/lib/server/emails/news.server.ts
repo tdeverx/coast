@@ -15,6 +15,7 @@ import { artFor, type Art } from './art.server';
 import { date, dayAt, later, long, momentAt, month, time, weekday } from './times';
 import { knownMinutes, titleOf } from './titles.server';
 import type { News } from './words';
+import { followedAs } from '#lib/catalogue/show-links.server.js';
 
 type Every = 'week' | 'month';
 type Span = { every: Every; reader: Reader; from: Date; to: Date; /** Until when what comes is told. */ until: Date };
@@ -53,7 +54,7 @@ async function arrivedIn(whole: Span) {
     select came.media_id as id,e.show_id as show,e.season_number as season,e.episode_number as episode,m.title as name,
       e.show_id is null or not exists(select 1 from episodes o join provider_items i on i.media_id=o.media_id where o.show_id=e.show_id and i.kind='episode' and (i.arrived_at<${span.from.toISOString()}::timestamptz or i.arrived_at is null and exists(select 1 from availability a where a.provider_item_id=i.id))) as fresh,
       e.show_id is not null and not coalesce(t.dropped,false) and (coalesce(t.watchlist or t.collected or t.watched or t.position_seconds>0 or t.completed_episodes>0,false)
-        or exists(select 1 from episodes o join tracking_state seen on seen.media_id=o.media_id and seen.user_id=${user} where o.show_id=e.show_id and (seen.watched or seen.position_seconds>0))) as follows
+        or exists(select 1 from episodes o join tracking_state seen on seen.media_id=o.media_id and seen.user_id=${user} where o.show_id in ${followedAs(sql`e.show_id`, user)} and (seen.watched or seen.position_seconds>0))) as follows
     from came join mine on mine.media_id=came.media_id join media m on m.id=came.media_id left join episodes e on e.media_id=came.media_id and not e.is_special left join media show on show.id=e.show_id left join tracking_state t on t.user_id=${user} and t.media_id=e.show_id
     where not m.catalogue_excluded and not coalesce(show.catalogue_excluded,false) and (m.kind='movie' or e.media_id is not null) order by came.at desc,m.title`);
   return { fresh: [...new Set(all.filter(({ fresh }) => fresh).map(({ id, show }) => show ?? id))],

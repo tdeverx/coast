@@ -18,6 +18,7 @@ export const pages: readonly Place[] = [
   { id: 'genres', href: '/genres', name: 'Genres', icon: 'layers', also: 'genre theme mood' },
   { id: 'upcoming', href: '/planning?view=releases', name: 'Upcoming', icon: 'calendar', also: 'releases soon guide home calendar month' },
   { id: 'screen', href: '/library?kind=screen', name: 'Movies and shows', icon: 'film', also: 'library together everything' },
+  { id: 'people', href: '/library?kind=people', name: 'People', icon: 'user', also: 'library cast crew actors directors everyone' },
 ];
 const called: Record<LibraryType, Pick<Place, 'name' | 'icon' | 'also'>> = {
   movie: { name: 'Movies', icon: 'film', also: 'library films' }, show: { name: 'Shows', icon: 'tv', also: 'library series tv' }, music: { name: 'Music', icon: 'music', also: 'library albums artists songs tracks' },
@@ -30,7 +31,7 @@ const all = [...pages, ...types];
 export type Has = MediumFeatures & { features: { planning?: boolean; social?: boolean }; planning?: boolean; /** A profile that only gets what its home allows has For You, its library, and nothing else. */ limited?: boolean };
 export const placesFor = (has: Has): Place[] => [
   ...pages.filter(({ id }) => {
-    if (id === 'screen') return libraryTypeEnabled(has, 'movie');
+    if (id === 'screen' || id === 'people') return libraryTypeEnabled(has, 'movie');
     if (has.limited) return id === 'for-you';
     if (id === 'friends') return !!has.features.social;
     if (id === 'upcoming') return has.planning && has.features.planning !== false;
@@ -43,7 +44,7 @@ type Address = { pathname: string; searchParams: Pick<URLSearchParams, 'get'> };
 /** The place this address is. The library without a type is the first there is, which `placesFor` knows. */
 export function placeAt({ pathname, searchParams }: Address, among: readonly Place[] = all): Place | undefined {
   if (pathname === '/for-you' && searchParams.get('view') === 'friends') return among.find(({ id }) => id === 'friends');
-  if (pathname === '/library' && searchParams.get('kind') === 'screen') { const both = among.find(({ id }) => id === 'screen'); if (both) return both; }
+  if (pathname === '/library' && ['screen', 'people'].includes(searchParams.get('kind') ?? '')) { const both = among.find(({ id }) => id === searchParams.get('kind')); if (both) return both; }
   if (pathname === '/library' || pathname === '/discover') { const type = libraryTypeOf(searchParams); return (type && among.find((place) => place.type === type)) ?? among.find((place) => place.type); }
   // What comes and what someone planned are views of one address. The last is not in the menu.
   if (pathname === '/planning') return searchParams.get('view') === 'releases' ? among.find(({ id }) => id === 'upcoming') : undefined;

@@ -4,7 +4,7 @@ import { bumpHours, lastOut, type FollowMode, type RequestAbout, type RequestEnt
 import type { RequestDestination } from '#lib/media/requests.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { seasonsOf, serversFor, startOf, stateOf } from '../card/menu/request';
-import { day, many, time } from '../when';
+import { day, many, percent, time } from '../when';
 
 /** Season 4. Seasons 4 and 5. Seasons 1 to 6, once naming each is more to read than it says. */
 export function said(seasons: readonly number[]): string {
@@ -24,7 +24,6 @@ export const stageOf = ({ state }: Known, moves?: RequestMoves): 0 | 1 | 2 | 3 =
 export const isOut = ({ state }: Known) => state === 'declined' || state === 'failed' || state === 'cancelled';
 /** How sharp its picture is. by hand: each step is one anybody can see */
 export const clearOf = (one: Known, moves?: RequestMoves) => (isOut(one) ? 0 : [0, 0.3, 0.45 + (moves?.done ?? 0) * 0.4, 1][stageOf(one, moves)]!);
-export const percent = (done: number) => `${Math.floor(done * 100)}%`;
 
 const dayOf = (at: Date) => new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
 /** Just now. Today at 14:02. Yesterday at 9:10. 12 March. */
@@ -62,7 +61,7 @@ export const lineOf = (one: RequestEntry, moves?: RequestMoves) => (one.state ==
 export function bumpOf(one: RequestEntry, moves?: RequestMoves, now = new Date()): { can: boolean; line?: string } | undefined {
   if (!one.bumps || one.person || moves || isOut(one) || one.state === 'available') return;
   const from = new Date(one.bumps), out = one.comes ? new Date(one.comes) : undefined;
-  if (one.comes === null || out && out > now && out > from) return { can: false, line: `Not out yet. You can bump it ${out ? `from ${day(out, now)}` : 'once it is'}` };
+  if (one.comes === null || out && out > now && out > from) return { can: false, line: `Not released yet. You can bump it ${out ? `from ${day(out, now)}` : 'once it is'}` };
   if (from <= now) return { can: true, line: `Says you still want it, once every ${bumpHours} hours` };
   return { can: false, line: `${one.bumped ? `Bumped ${low(when(one.bumped, now))}` : 'It’s new'}. You can bump it ${one.bumped ? 'again ' : ''}${dayOf(from) === dayOf(now) ? 'today' : 'tomorrow'} at ${time(from)}` };
 }

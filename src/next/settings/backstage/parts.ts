@@ -38,6 +38,7 @@ export const lines: Line[] = [
   { id: 'server/pictures', part: 'library', label: 'Artwork kept here', icon: 'image', with: 'Facts and artwork', says: 'keep-size' },
   { id: 'server/awards', part: 'library', label: 'Award studio', icon: 'trophy', with: 'Facts and artwork', line: 'Eight awards in 3D, on a canvas' },
   { id: 'services/unmatched', part: 'library', label: 'Titles without a match', icon: 'find', with: 'Facts and artwork' },
+  { id: 'services/split', part: 'library', label: 'Split shows', icon: 'layers', with: 'Facts and artwork' },
   { id: 'requests/missed', part: 'library', label: 'What members miss', icon: 'heart', with: 'Wanted' },
   { id: 'server/plays', part: 'playing', label: 'Playback', icon: 'play', says: 'bitrate' },
   { id: 'server/vr', part: 'playing', label: 'VRChat', icon: 'gamepad' },
@@ -81,7 +82,8 @@ export function trailOf(address: string, about?: (id: string) => PartId | undefi
   if (!address) return [];
   const part = partOf(address, about), [area, kind, id, deeper] = address.split('/');
   const between = area !== 'people' ? [] : deeper ? [`people/person/${id}`] : kind === 'invites' && id ? ['people/invites'] : [];
-  return [...new Set([part, ...between, address])];
+  const split = area === 'services' && kind === 'split' && id ? ['services/split'] : [];
+  return [...new Set([part, ...between, ...split, address])];
 }
 /** From an address of Coast's, what stands after `/backstage`. What used to be a tab is the part that took its place, and nothing it knows is the first page. */
 export function addressOf(path: string[]): string {

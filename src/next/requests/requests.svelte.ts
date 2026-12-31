@@ -7,7 +7,8 @@ import type { RequestDestination } from '#lib/media/requests.js';
 import { changed } from '../card/menu/changed.svelte';
 import { told } from '../notes/told';
 import { shownOf } from '../titles';
-import { furthestOf, percent, stageOf, whatOf, type Wish } from './words';
+import { percent } from '../when';
+import { furthestOf, stageOf, whatOf, type Wish } from './words';
 
 /** Of a title: all there is to ask for, and where it can go. */
 export type Choices = { about: RequestAbout; servers: RequestDestination[] };
@@ -96,8 +97,8 @@ export class Requests {
     const { item, collection } = about, all = more.items ?? (item.kind === 'show' && !seasons.length ? [] : [item.id]), ids: string[] = [], kept: string[] = [], later = this.passes !== item.id;
     let cause: unknown;
     for (const mediaId of all) try {
-      const { id } = await change<{ id: string }>('requests', { mediaId, instanceId: server, is4k: sharp, seasons, undo: true, watchlist: later, removeWatched: more.leaves });
-      ids.push(id); changed.set(mediaId, { request: 'asked' });
+      const { id, also = [] } = await change<{ id: string; also?: string[] }>('requests', { mediaId, instanceId: server, is4k: sharp, seasons, undo: true, watchlist: later, removeWatched: more.leaves });
+      ids.push(id, ...also); changed.set(mediaId, { request: 'asked' });
       if (later && !(mediaId === item.id ? item : collection?.items.find((one) => one.id === mediaId))?.watchlist) kept.push(mediaId);
     } catch (refused) { cause = refused; }
     if (all.length && !ids.length) { told.failed('Your request', cause); return false; }

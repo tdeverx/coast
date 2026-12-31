@@ -1,4 +1,3 @@
-import { INVITE_DOOR } from '../interface.js';
 import * as v from 'valibot';
 import { audiences } from '#lib/social/model.js';
 import { recoveryLetters } from './sign-in.js';
@@ -72,4 +71,4 @@ export type InviteDefaults = v.InferOutput<typeof inviteDefaultsSchema>;
 export type CoastAccess = v.InferOutput<typeof accessSchema>;
 export const emptyInviteDefaults = v.parse(inviteDefaultsSchema, {});
 /** `fresh` when it is made in the new interface: then the one who opens it gets the new way in. */
-export const invitePath = (code: string, fresh = false) => (fresh ? INVITE_DOOR : '/invite') + '#invite=' + encodeURIComponent(code);
+export const invitePath = (code: string) => '/invite#invite=' + encodeURIComponent(code);

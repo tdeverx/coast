@@ -19,6 +19,7 @@ import { interestWorks } from './interests.server';
 import { saidGenres } from './said-genres.server';
 import type { MakerKind } from '#lib/media/makers.js';
 import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowMedium, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
+import { followedFrom } from '#lib/catalogue/show-links.server.js';
 
 const DAY = 86400000, MONTH = 30 * DAY;
 /** By hand: for so many days it says all that is on. A longer time says no more than that. */
@@ -146,7 +147,7 @@ async function ratedTitles(userId: string, stars: number): Promise<RatedAnswer> 
   // A show has no date of its own: it was last watched when an episode of it was.
   const rows = Array.from(await getDb().execute<{ id: string; watched: Date | string | null }>(sql`
     select r.media_id as id,coalesce(t.last_watched_at,(
-      select max(seen.last_watched_at) from episodes e join tracking_state seen on seen.media_id=e.media_id and seen.user_id=${userId} where e.show_id=r.media_id
+      select max(seen.last_watched_at) from show_episodes e join tracking_state seen on seen.media_id=e.media_id and seen.user_id=${userId} where e.show_id=r.media_id
     )) as watched
     from ratings r join media m on m.id=r.media_id and m.kind in ('movie','show') and not m.catalogue_excluded
     left join tracking_state t on t.media_id=r.media_id and t.user_id=${userId}
@@ -195,7 +196,7 @@ async function collectionCovers(userId: string, signal: AbortSignal): Promise<Co
 
 /** A show counts as followed once you kept, collected, started or saw any of it, until you drop it. `t` is what is known of the show itself. */
 const follows = (userId: string, show: Id) => sql`not coalesce(t.dropped,false) and (t.watchlist or t.collected or t.watched or t.position_seconds>0 or t.completed_episodes>0
-  or exists(select 1 from episodes other join tracking_state mine on mine.media_id=other.media_id and mine.user_id=${userId} where other.show_id=${show} and (mine.watched or mine.position_seconds>0)))`;
+  or ${show} in ${followedFrom(sql`select other.show_id from tracking_state mine join episodes other on other.media_id=mine.media_id where mine.user_id=${userId} and (mine.watched or mine.position_seconds>0)`, userId)})`;
 
 type Found = { id: string; on: string; minutes: number; all: { id: string; seen: boolean; watched: Date | string | null }[] };
 /** Movies you want that come out soon and belong to others, with those of them that you can play and that came before. */
@@ -225,14 +226,14 @@ async function showsBefore(userId: string): Promise<Found[]> {
   const db = getDb();
   const soon = Array.from(await db.execute<{ id: string; on: string; season: number }>(sql`
     select back.* from (
-      select distinct on (e.show_id) e.show_id as id,m.release_date::text as on,e.season_number as season from episodes e join media m on m.id=e.media_id and not m.catalogue_excluded
+      select distinct on (e.show_id) e.show_id as id,m.release_date::text as on,e.season_number as season from show_episodes e join media m on m.id=e.media_id and not m.catalogue_excluded
       join media show on show.id=e.show_id and not show.catalogue_excluded left join tracking_state t on t.media_id=e.show_id and t.user_id=${userId}
       where e.episode_number=1 and e.season_number>1 and m.release_date between current_date and current_date+${AHEAD}::int and ${follows(userId, sql`e.show_id`)}
       order by e.show_id,m.release_date
     ) back order by back.on,back.id limit 10`));
   if (!soon.length) return [];
   const left = Array.from(await db.execute<{ id: string; show: string; season: number; minutes: number | null }>(sql`
-    select ${s.media.id} as id,e.show_id as show,e.season_number as season,${s.media.runtimeMinutes} as minutes from ${s.media} join episodes e on e.media_id=${s.media.id}
+    select ${s.media.id} as id,e.show_id as show,e.season_number as season,${s.media.runtimeMinutes} as minutes from ${s.media} join show_episodes e on e.media_id=${s.media.id}
     left join tracking_state t on t.media_id=${s.media.id} and t.user_id=${userId}
     where e.show_id in (${sql.join(soon.map(one => sql`${one.id}`), sql`, `)}) and e.season_number>0 and not coalesce(t.watched,false)
       and ${and(eq(s.media.catalogueExcluded, false), hasPermittedMediaSource(userId))}
@@ -257,8 +258,8 @@ async function beforeNext(userId: string): Promise<BeforeAnswer> {
 type Makers = MakerKind;
 /** The first one that whoever knows the title best names. */
 const makerOf = (media: Id, of: Makers) => sql`(
-  select nullif(btrim(snapshot.raw->'facts'->${of}::text->0->>'name'),'') from metadata_snapshots snapshot
-  where snapshot.media_id=${media} and jsonb_array_length(case when jsonb_typeof(snapshot.raw->'facts'->${of}::text)='array' then snapshot.raw->'facts'->${of}::text else '[]'::jsonb end)>0
+  select nullif(named.${sql.raw(of === 'networks' ? 'network' : 'studio')},'') from title_makers named join metadata_snapshots snapshot on snapshot.media_id=named.work_id and snapshot.id=named.snapshot_id
+  where named.work_id=${media} and named.${sql.raw(of === 'networks' ? 'network' : 'studio')} is not null
   order by (snapshot.provider='tmdb') desc,snapshot.updated_at desc,snapshot.id limit 1
 )`;
 export const networkOf = (show: Id) => sql`coalesce(${makerOf(show, 'networks')},(select nullif(btrim(named.network),'') from shows named where named.media_id=${show}))`;
@@ -335,8 +336,12 @@ async function coming(userId: string, from: string, to: string): Promise<ComingA
     with aired as materialized (
       select snapshot.media_id as id,min((snapshot.raw->>'firstAiredAt')::timestamptz) as at from metadata_snapshots snapshot
       where snapshot.provider='trakt' and snapshot.raw->>'firstAiredAt'>=${day(start - DAY)} group by snapshot.media_id
+    ), soon as materialized (
+      -- Whatever could still be out in time, so the rest of the catalogue is never opened.
+      select id from aired union select id from media where release_date>=${day(start - DAY)}::date union select id from games where release_date>=${day(start - DAY)}::date
+      union select id from music_works where release_date>=${day(start - DAY)}::date union select id from reading_works where release_date>=${day(start - DAY)}::date
     ), dated as (
-      select w.id,w.kind,aired.at,coalesce(m.release_date,g.release_date,a.release_date,b.release_date) as on from works w
+      select w.id,w.kind,aired.at,coalesce(m.release_date,g.release_date,a.release_date,b.release_date) as on from soon join works w on w.id=soon.id
       left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id left join aired on aired.id=w.id
       where w.kind in ('movie','show','episode','game','album','book','comic') and not coalesce(m.catalogue_excluded,false) and ${enabledCategories(sql`w.category`, config)}
         and (aired.at>=${from}::timestamptz or aired.at is null and coalesce(m.release_date,g.release_date,a.release_date,b.release_date)>=${day(start - DAY)}::date)
@@ -387,7 +392,7 @@ async function lovedOf(userId: string) {
     from loves one join friends f on f.id=one.friend join media m on m.id=one.media_id and m.kind in ('movie','show') and not m.catalogue_excluded
     where not exists(select 1 from tracking_state mine where mine.user_id=${userId} and mine.media_id=m.id and (mine.watched or mine.last_watched_at is not null))
       and not exists(select 1 from ratings mine where mine.user_id=${userId} and mine.media_id=m.id)
-      and not exists(select 1 from episodes e join tracking_state mine on mine.media_id=e.media_id and mine.user_id=${userId} and mine.watched where e.show_id=m.id)
+      and not exists(select 1 from show_episodes e join tracking_state mine on mine.media_id=e.media_id and mine.user_id=${userId} and mine.watched where e.show_id=m.id)
     group by one.media_id order by count(*) desc,max(one.at) desc,one.media_id limit ${LOVED}`);
 }
 async function lovedByFriends(userId: string): Promise<LovedAnswer> {

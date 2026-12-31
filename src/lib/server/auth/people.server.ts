@@ -5,7 +5,7 @@
 import * as v from 'valibot';
 import { adminAreas, adminLevels, levelOf, mayChange, mayMakeAdmin, type AdminArea, type AdminAreas } from '#lib/auth/admin-areas.js';
 import { emptyInviteDefaults, inviteDefaultsSchema, inviteDraftSchema, uuid, type CoastAccess, type InviteDefaults } from '#lib/auth/invites.js';
-import { coastOnly, differences, featureRights, laid, serverRights, rightOf, sameValue, type GroupFeature, type RightValue, type ServerFeature, type Sheet } from '#lib/auth/rights.js';
+import { coastOnly, differences, featureRights, laid, rightOf, sameValue, type GroupFeature, type RightValue, type Sheet } from '#lib/auth/rights.js';
 import { changeConfig } from '#lib/application/configuration.server.js';
 import { everyoneGets, everyoneSettings, type FeaturePermissions } from '#lib/features.js';
 import { classifyFailure, logDiagnostic } from '../diagnostics';
@@ -482,7 +482,7 @@ export async function settleAsk(actor: SessionUser | null, id: string, raw: unkn
   return { ok: true };
 }
 
-const everyonePatch = v.partial(v.strictObject(Object.fromEntries(serverRights.map(({ id }) => [id, v.boolean()])) as Record<ServerFeature, v.BooleanSchema<undefined>>));
+const everyonePatch = v.partial(v.strictObject(Object.fromEntries(featureRights.map(({ id }) => [id, v.boolean()])) as Record<GroupFeature, v.BooleanSchema<undefined>>));
 /** What everyone on the server gets, unless their group or they themselves have another answer. */
 export async function saveEveryone(actor: SessionUser | null, raw: unknown) {
   const admin = await requireArea(actor, 'people', 'change'), features = v.parse(everyonePatch, raw);

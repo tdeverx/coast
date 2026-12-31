@@ -1,3 +1,4 @@
+import { wholesOf } from '#lib/server/queries/whole-show.js';
 import { sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import type { DynamicKind, DynamicMedium } from './model';
@@ -22,7 +23,7 @@ export async function libraryKinds(userId: string | null) {
   const rows = await getDb().execute<{kind:DynamicKind}>(sql`
     select distinct w.kind from availability a join provider_connections c on c.id=a.connection_id
     join provider_instances i on i.id=c.instance_id and i.enabled
-    left join episodes e on e.media_id=a.media_id join works w on w.id=coalesce(e.show_id,a.media_id)
+    ${sql.raw(wholesOf('a'))} join works w on w.id=whole.id
     where a.user_id=${userId} and c.user_id=${userId} and c.status='connected' and a.state='available'
       and (i.provider='jellyfin' or (i.provider='steam' and a.source_id='steam-owned'))
       and w.kind in ('movie','show','album','game','book','comic')`);

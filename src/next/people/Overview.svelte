@@ -2,7 +2,7 @@
 <script lang="ts">
   import { Button, Cell, Cells, Dialog, Picker, Rows, Stack, type NoteContent } from 'coastal';
   import type { Snippet } from 'svelte';
-  import { rightOf, says, serverRights, type RightValue } from '#lib/auth/rights.js';
+  import { rightOf, says, featureRights, type RightValue } from '#lib/auth/rights.js';
   import { endOf, labelOf, lengths, nameOf, people as many, reachCount, roleOf, runners, type Ask, type Wish } from './access';
   import type { People } from './roster.svelte';
   import RightLine from './RightLine.svelte';
@@ -44,7 +44,7 @@
   </Cells>
   <Cells title="Members">
     <Cell icon="friends" label="Everyone" value={many(people.everyone.length)} opens onclick={() => onpath(['everyone'])} />
-    <Cell icon="sliders" label="What everyone gets" value={people.gets && `${serverRights.filter(({ id }) => people.gets![id]).length} of ${serverRights.length} on`} opens onclick={() => onpath(['server'])} />
+    <Cell icon="sliders" label="What everyone gets" value={people.gets && `${featureRights.filter(({ id }) => people.gets![id]).length} of ${featureRights.length} on`} opens onclick={() => onpath(['server'])} />
     {#each people.groups as group (group.id)}<Cell icon="sliders" label={group.name} value={many(people.inside(group.id).length)} opens onclick={() => onpath(['group', group.id])} />{/each}
     {#if people.may.change}<Cell icon="plus" label="New group" opens onclick={() => onpath(['group', 'new'])} />{/if}
     <Cell icon="list" label="What changed" opens onclick={() => onpath(['changes'])} />

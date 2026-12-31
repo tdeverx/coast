@@ -3,7 +3,7 @@ import type { LaterAnswer, LaterTitle } from '#lib/screen-pages.js';
 import { api } from '#lib/ui/client.js';
 import { some } from '../for-you/cards';
 import { Cards } from './cards.svelte';
-import { laterOf, type Kept } from './later';
+import { laterOf, type Far, type Kept } from './later';
 import { kept } from './shelf.svelte';
 
 /** by hand: how many are ready to be the one for tonight, and how many stand in a row */
@@ -16,9 +16,10 @@ export class Later {
   #order = $state.raw<string[]>([]);
   #at = $state(0);
   #gone = new AbortController();
-  readonly parts = $derived(laterOf(this.titles ?? []));
+  /** How far a request is, which only the sidebar knows. Set by the page. */
+  farOf = $state.raw<(title: LaterTitle) => Far | undefined>();
+  readonly parts = $derived(laterOf(this.titles ?? [], new Date(), this.farOf));
   readonly coming = $derived(this.parts.coming.slice(0, MANY));
-  readonly soon = $derived(this.parts.soon.slice(0, MANY));
   readonly many = $derived(this.#order.length);
   /** The next of them whose turn it is. */
   readonly #turn = $derived(Array.from({ length: Math.min(AHEAD, this.many) }, (_, i) => this.#order[(this.#at + i) % this.many]!));
@@ -35,7 +36,6 @@ export class Later {
       const here = titles.filter((one) => one.here).map(({ id }) => id), had = this.#order.filter((id) => here.includes(id));
       this.#order = [...had, ...some(here.filter((id) => !had.includes(id)), here.length)];
       this.#ready();
-      this.cards.want([...this.coming, ...this.soon].map(({ id }) => id));
     } catch { if (!this.#gone.signal.aborted) this.failed = true; }
   };
   stop = () => { this.#gone.abort(); this.cards.stop(); };

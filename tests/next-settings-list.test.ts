@@ -22,7 +22,6 @@ const gone: Record<string, string> = {
   'features.richToasts': 'every note is one of the kit’s, always with its picture',
   'features.browseSidebar': 'there is no sidebar on the left any more, the search goes everywhere',
   'features.rowReflections': 'the glass of the new UI always takes what lies under it',
-  'features.newInterface': 'it is the switch to the new UI itself: People hands it out and /classic turns it off',
 };
 
 test('everything someone sets today is somewhere, or said to be gone', () => {

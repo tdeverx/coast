@@ -42,7 +42,7 @@
 {#snippet hero()}
   {#if shelf.failed && !list}<Lost stage={shelf.gone ? 'gone' : 'failed'} what="list" why="It was deleted, or it is somebody else’s." onretry={() => void shelf.load()}><Button material="clear" icon="list" label="Your lists" href="/lists?view=all" /></Lost>
   {:else if none}<Hero full titles={[{ id, name: list!.name, story: list!.description || 'Nothing in it yet.', sky: 'clear' }]}>{#snippet actions()}<Button material="clear" icon="plus" label="Put something in" onclick={() => void making.edit(id)} />{/snippet}</Hero>
-  {:else if top}<Hero titles={[top]} covered={growing.busy} {actions} />
+  {:else if top}<Hero titles={[top]} covered={growing.busy} silent={growing.silent} {actions} />
   {:else}<Hero titles={[{ id, name: list?.name ?? 'Your list', loading: true }]}>{#snippet actions()}<Waiting as="buttons" />{/snippet}</Hero>{/if}
 {/snippet}
 

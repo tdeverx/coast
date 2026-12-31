@@ -17,7 +17,7 @@ What something is called, as large as it can be: its logo when it has one, or el
 
 ## Use
 
-The name of a thing at the top of its own place, like a `Hero`. A logo can be up to two lines high. A name takes the largest of three sizes that needs no more than two lines, and only the longest end in three dots.
+The name of a thing at the top of its own place, like a `Hero`. The lettering of a logo can be up to two lines high, and stands exactly where a name would: see [Logo](Logo.md). A name takes the largest of three sizes that needs no more than two lines, and only the longest end in three dots.
 
 ```svelte
 <Title name="Saltglass" logo={picture} />

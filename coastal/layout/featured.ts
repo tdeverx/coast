@@ -31,6 +31,8 @@ export type Featured = {
   tint?: string;
   /** What it belongs to, like the show of an episode. In parts, each with a comma after it, where some of them lead somewhere like a fact does. */
   path?: string | (string | Fact)[];
+  /** Which part of it this is about, under its logo or name, like the name of an episode under that of its show. */
+  part?: string;
   /** Short, and the most important first. What does not fit on one line is left out. One that leads somewhere looks the same and answers when it is pointed at. */
   facts?: (string | Fact)[];
   /** What it is about, in a few sentences. Three lines of it are shown, and none on a phone. */

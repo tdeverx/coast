@@ -27,7 +27,7 @@ Once per app, round everything. Give each layer its content by name. Leave a lay
 
 The order is in `tokens/layers.ts`, and only there. A layer marked `covers` puts everything under it out of reach while it holds something. The page does not scroll meanwhile, and neither while a side is open that has to close first.
 
-While the stage is filled, every layer under it carries `data-hidden`. Whatever moves by itself down there can look for that and stand still, as the `Sky` does.
+While the stage is filled, every layer under it carries `data-hidden`. Whatever moves by itself down there can look for that and stand still, as the `Sky`, the `Hero` and the `Trailer` do. A browser still says that it is in sight, so that alone is not enough. `under` in `materials/under.ts` tells a piece when it begins and ends.
 
 Over a film, only the hero's own glass, the search, the pill and the players follow it. In a layer marked `still` the glass shows it as a still picture.
 

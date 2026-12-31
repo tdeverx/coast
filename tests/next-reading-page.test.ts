@@ -31,4 +31,5 @@ test('The bar has a part for every issue', () => {
   const line = runLine({ id: 'x', name: 'Tidewatch', kind: 'comic', issues: [issue(1, read), issue(2, half), issue(3)], onlook: () => {} });
   expect(line.playing).toMatchObject({ at: 1.5, length: 3, title: 'Tidewatch' });
   expect(line.playing.what?.(2)).toMatchObject({ name: 'Issue 3', at: '3 of 3', rest: 'The last one' });
+  expect(line).toMatchObject({ playing: { one: 'issue' }, pages: [{ id: 'back', disabled: true }] });
 });

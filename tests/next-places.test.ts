@@ -23,7 +23,7 @@ describe('the places in the menu', () => {
     expect(nameAt('/studios/Sci-Fi')).toBe('Sci-Fi');
   });
   test('the shared places, then one for each type', () => {
-    expect(names(all)).toEqual(['For You', 'Friends', 'Genres', 'Upcoming', 'Movies and shows', 'Movies', 'Shows', 'Music', 'Books', 'Comics', 'Games']);
+    expect(names(all)).toEqual(['For You', 'Friends', 'Genres', 'Upcoming', 'Movies and shows', 'People', 'Movies', 'Shows', 'Music', 'Books', 'Comics', 'Games']);
   });
   test('the ways to see Home honour Social independently of planning', () => {
     const way = (has: Has) => thingAt(new URL('/for-you?view=friends', 'http://coast'), placesFor(has));
@@ -32,13 +32,13 @@ describe('the places in the menu', () => {
     expect(way({ ...all, features: { social: false } })).toBeUndefined();
   });
   test('what is switched off is not there', () => {
-    expect(names(none)).toEqual(['For You', 'Genres', 'Movies and shows', 'Movies', 'Shows']);
+    expect(names(none)).toEqual(['For You', 'Genres', 'Movies and shows', 'People', 'Movies', 'Shows']);
     expect(names({ ...all, features: { screen: false, planning: false, book: false } as Has['features'] })).toEqual(['For You', 'Genres', 'Music', 'Comics', 'Games']);
     expect(names({ ...none, features: { screen: false } as Has['features'] })).not.toContain('Genres');
   });
   test('a profile that only gets what its home allows has For You and its library, and Discover only then', () => {
     const limited = { ...none, limited: true, features: { social: true }, planning: true };
-    expect(names(limited)).toEqual(['For You', 'Movies and shows', 'Movies', 'Shows']);
+    expect(names(limited)).toEqual(['For You', 'Movies and shows', 'People', 'Movies', 'Shows']);
     const thing = (has: Has, discovers: boolean) => thingAt(new URL('/library?kind=movie', 'http://coast'), placesFor(has), discovers)?.ways.map(({ value }) => value);
     expect([thing(limited, true), thing(limited, false)]).toEqual([['discover', 'library'], ['library']]);
     // Theirs is of movies and shows only, whatever else its home lets it have.
@@ -69,6 +69,7 @@ describe('the places in the menu', () => {
     expect(['', '?view=watchlist&kind=movie', '?view=favourites', '?view=watchlist&kind=album', '?view=collection'].map((query) => to(`/lists${query}`))).toEqual([
       `${kept}&yours=later&order=added`, '/library?kind=movie&which=kept&yours=later&order=added', `${kept}&yours=liked&order=added`, '/library?kind=album&which=kept&yours=later', kept,
     ]);
+    expect([to('/media/0b1f/cast'), to('/media/0b1f')]).toEqual(['/library?kind=people&in=0b1f', undefined]);
     // Lists are on a profile, and on For You for someone without one. One list keeps its page.
     expect([to('/lists?view=all', 'robin'), to('/lists?view=all'), to('/lists?view=0b1f', 'robin')]).toEqual(['/profile/robin?section=lists', '/for-you', undefined]);
   });

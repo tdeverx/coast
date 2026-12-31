@@ -1163,6 +1163,48 @@
       "when": 1798653100000,
       "tag": "0167_planning_and_matches_for_everyone",
       "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1798653200000,
+      "tag": "0168_new_interface_for_everyone",
+      "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1798653300000,
+      "tag": "0172_show_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1798653400000,
+      "tag": "0173_linked_stories",
+      "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1798722418413,
+      "tag": "0174_screen_credits",
+      "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1798722453690,
+      "tag": "0175_what_you_can_play",
+      "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1798722473045,
+      "tag": "0176_dates_and_genres_at_hand",
+      "breakpoints": true
     }
   ]
 }

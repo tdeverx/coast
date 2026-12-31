@@ -13,7 +13,7 @@ export function worldLine({ verse, trip, may, orders }: { verse: Verse; trip: Tr
   /** In the middle of the one before or after what is on the screen. */
   const step = (by: number) => { const one = verse.line[at + by]; return one && (() => { trip.line?.go(one === verse.next ? verse.place : verse.from(one) + hours([one]) / 2); trip.line?.go(); }); };
   return {
-    onplay: () => void playTitle(verse.next), play: may ? (begunIn(verse.next) ? 'Resume' : 'Play') : undefined, off: !verse.next.have,
+    onplay: () => void playTitle(verse.next), play: may ? (begunIn(verse.next) ? 'Resume' : 'Play') : undefined, off: !verse.next.have, holds: (to) => verse.line.some(({ item }) => item?.id === to),
     onlook: (to) => trip.line?.go(to), onseek: (to) => { trip.line?.go(to); trip.line?.go(); }, onback: step(-1), onskip: step(1),
     pages: [
       wayBack(!!trip.away, () => trip.line?.back()),

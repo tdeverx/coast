@@ -207,7 +207,12 @@
   const listing = $derived(hub.open && hub.place === 'list');
   $effect(() => { if (listing) untrack(() => { picks.stop(); making.beside(true); }); else untrack(() => making.beside(false)); });
   const rail = $derived(hub.rail && !screen.phone && hub.may().friends);
-  $effect(() => { if (user) return hub.watch(() => rail || page.url.pathname.startsWith('/profile/') || page.url.searchParams.get('view') === 'friends'); });
+  // By what they may see and not by the answer that says so, which is another one on every page: all of it was read again each time.
+  const may = $derived(teller && JSON.stringify(hub.may()));
+  $effect(() => { if (may) return untrack(() => hub.watch(() => rail || page.url.pathname.startsWith('/profile/') || page.url.searchParams.get('view') === 'friends')); });
+  // On another page it is read again when that was a while ago, once the page itself has asked for what it shows.
+  // by hand: long enough for a page's own first questions on a small server, and nothing on the screen waits for it.
+  $effect(() => { void page.url.pathname; if (!may) return; const soon = setTimeout(() => hub.fresh(30_000), 2000); return () => clearTimeout(soon); });
   const you = $derived({ id: user?.id ?? 'you', name, face: user?.settings.profile?.avatar ?? '' });
 
   // Everyone in the home, and the whole screen that asks who is watching. Whoever just came in starts on it, and it lets them go once the page is there.
@@ -245,6 +250,7 @@
   const full = $derived(playback.whole || listening.whole || reading.open || picking.open || !!whole.is);
   // A card only grows on a page that is in view, and its trailer waits for whatever comes over it.
   $effect(() => { growing.covered = full || hub.open || search.open; });
+  $effect(() => { growing.read = !!listening.book && !listening.paused; });
   $effect(() => { void user?.id; return forgetAll; });
   // Over a film the pill is away, so what there is to say stands over the film: the next episode first, then the rest. On a page only what is for right now does, like a seat someone saved you or a plan that starts, and what you just did in the open sidebar.
   const loud = $derived([...hub.going.ready, ...(playback.whole ? [...hub.going.late, ...playback.offer, ...(history?.notes ?? [])] : (history?.notes.filter(history.loud) ?? []))]);
@@ -353,7 +359,7 @@
     document.addEventListener('visibilitychange', seen);
     return () => { stop(); deaf(); clearInterval(timer); window.removeEventListener('coast:auth-expired', expire); document.removeEventListener('visibilitychange', seen); };
   });
-  // Someone who switched the new interface off elsewhere gets the classic one with the next page.
+  // An account that is held to its libraries from now on gets the classic interface, with a fresh page.
   $effect(() => { if (user && !data.capabilities.newInterface) location.reload(); });
 </script>
 
@@ -379,7 +385,7 @@
   <!-- In a party a book can be put away and stay open. -->
   {@const away = reading.there ? undefined : reading.playing}
   {@const small = playback.small ? playback : listening.playing ? listening : undefined}
-  <Player playing={resting ?? playback.away ?? playback.small ?? listening.playing ?? away} reel={playback.aloft.is ? undefined : playback.engine.video} keys={!search.open && !full && !dressed} onmute={listening.mute} onaloft={small === playback ? playback.window : undefined} shown={!alone} aside={hub.open} lasting={playback.rolls} above={goes?.hands.high} bind:width={wide} bind:over host={small === listening ? undefined : away ? reading.host : playback.host} onplay={(small ?? playback).flip} onskip={(small ?? playback).skip} onstop={small?.stop ?? (away ? reading.stop : playback.stop)} onseek={small?.seek ?? (away ? reading.toPage : playback.seek)} onfull={small?.full ?? (away ? reading.again : playback.full)}>
+  <Player playing={resting ?? playback.away ?? playback.small ?? listening.playing ?? away} reel={playback.aloft.is ? undefined : playback.engine.video} keys={!search.open && !full && !dressed} onmute={listening.mute} onaloft={small === playback ? playback.window : undefined} aloft={playback.aloft.is} shown={!alone} aside={hub.open} lasting={playback.rolls} above={goes?.hands.high} bind:width={wide} bind:over host={small === listening ? undefined : away ? reading.host : playback.host} onplay={(small ?? playback).flip} onskip={(small ?? playback).skip} onstop={small?.stop ?? (away ? reading.stop : playback.stop)} onseek={small?.seek ?? (away ? reading.toPage : playback.seek)} onfull={small?.full ?? (away ? reading.again : playback.full)}>
     <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && (!full || picking.open || !!playback.upNext || playback.controls || listening.controls || reading.open || hub.open)} upright={rail} instead={picking.open ? { icon: 'close', label: 'Close', onclick: picking.leave } : undefined} />
   </Player>
 {/snippet}
@@ -395,9 +401,10 @@
 {#snippet sfx()}{#if falling}<Weather kind={falling} strength={amount} shown={!!yours.now('weather') && !season?.mix.paused && !full && !hub.canvas} />{/if}{/snippet}
 {#snippet toast()}<Greys on={isGrey('side')}><Caption notes={loud} above={reading.open ? reading.hands.high : playback.whole ? playback.stands : listening.whole ? listening.stands : goes ? goes.hands.high : hub.open && screen.narrow} aside={hub.open && !screen.narrow} waits={goes ? goes.hands.shows : playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /></Greys><Picking /><Putting />{/snippet}
 
-<Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
-  film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
 <Viewport />
 <Frame {content} stage={picking.there ? who : playback.there ? stage : listening.there ? ears : reading.there ? book : whole.is ? whole.is : dressed ? card : undefined} {bar} {blur} hub={beside} {pill} player={held} {sfx} {toast} />
+<!-- After the frame, so a browser can put its own button for a film over the picture of it. -->
+<Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
+  film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
 <!-- The debug view. Beside the frame, since the glass redraws for what changes in it, and loaded only by whoever turned it on. -->
 {#if yours.now('numbers')}{#await import('coastal/tools') then { FrameRate }}<FrameRate all />{/await}{/if}

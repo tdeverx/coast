@@ -16,7 +16,7 @@ const person = (username:string, role:SessionUser['role'], owner=false):SessionU
 const owner = person('Owner', 'admin', true);
 const admin = person('One', 'admin'), other = person('Two', 'admin'), member = person('Member', 'user');
 const all = Object.fromEntries(featureDefinitions.map(([name]) => [name, true])) as FeatureValues;
-const choices = {newInterface:true, music:true, game:true, book:true, parties:true, homeProfiles:true};
+const choices = {music:true, game:true, book:true, parties:true, homeProfiles:true};
 const personal = {music:true, book:false, parties:true, homeProfiles:true};
 
 beforeAll(async () => {
@@ -34,18 +34,20 @@ async function flags(id:string) {
   const db = getSql();
   const actual = (await getFeatureConfig(id)).features;
   const [sql] = await db`select jsonb_object_agg(name, coast_feature_enabled(${id},name)) as flags
-    from jsonb_object_keys(${all}::jsonb) as keys(name)`;
+    from jsonb_object_keys(${{...all, newInterface:true}}::jsonb) as keys(name)`;
   expect(sql.flags).toEqual(actual);
   expect((await getFeatureConfig(id, db)).features).toEqual(actual);
-  return actual;
+  const {newInterface, ...rest} = actual;
+  expect(newInterface).toBe((await db`select access_defaults->>'libraryOnly' is distinct from 'true' as whole from users where id=${id}`)[0].whole);
+  return rest;
 }
 
-run('the update only grants the interface and cannot turn other personal choices into grants', async () => {
-  expect(await flags(admin.id)).toEqual(featureValues(defaultConfig, choices, {...personal, newInterface:true}));
-  expect(await flags(other.id)).toEqual(featureValues(defaultConfig, choices, {game:true, newInterface:true}));
+run('the new interface is for everyone, and nothing turns other personal choices into grants', async () => {
+  expect(await flags(admin.id)).toEqual(featureValues(defaultConfig, choices, personal));
+  expect(await flags(other.id)).toEqual(featureValues(defaultConfig, choices, {game:true}));
   expect(await flags(member.id)).toEqual(featureValues(defaultConfig, choices, personal, false));
   expect(settingsFeaturePermissions(defaultConfig, admin)).toMatchObject({
-    newInterface:true, homeProfiles:false, game:false, cardLayouts:false, analyticsDashboard:false,
+    homeProfiles:false, game:false, cardLayouts:false, analyticsDashboard:false,
   });
   await expect(updateUserSettings(admin,{features:{game:true}})).rejects.toMatchObject({status:403});
   await expect(updateMemberFeatures(admin,admin.id,{permissions:{game:true}})).rejects.toMatchObject({status:403});
@@ -53,40 +55,39 @@ run('the update only grants the interface and cannot turn other personal choices
 });
 
 run('only the current owner sets the shared permissions, with a record and no general settings write', async () => {
-  const db = getSql(), patch = {features:{game:true, music:false, newInterface:false}};
+  const db = getSql(), patch = {features:{game:true, music:false}};
   await expect(saveAdminAreas(admin, patch)).rejects.toMatchObject({status:403});
   await expect(saveAdminAreas({...admin, owner:true}, patch)).rejects.toMatchObject({status:403});
   await expect(saveAdminAreas(owner, {features:{cardLayouts:true}})).rejects.toThrow();
   await handleSettings({user:admin, method:'POST', path:['settings','system'],
     body:{adminFeatures:{game:true}}} as unknown as ApiContext);
-  expect((await getConfig()).adminFeatures).toEqual({newInterface:true});
+  expect((await getConfig()).adminFeatures).toEqual({});
   await saveAdminAreas(owner, patch);
   expect((await people(admin)).adminFeatures).toEqual(patch.features);
   const events = await db`select actor_id,details from account_audit where event='admins.areas'`;
   expect(events).toEqual([{actor_id:owner.id, details:patch}]);
-  expect(await flags(owner.id)).toMatchObject({game:false, music:true, newInterface:true});
-  expect(await flags(member.id)).toMatchObject({game:false, music:true, newInterface:false});
+  expect(await flags(owner.id)).toMatchObject({game:false, music:true});
+  expect(await flags(member.id)).toMatchObject({game:false, music:true});
   for (const user of [admin, other]) {
-    expect(await flags(user.id)).toMatchObject({game:true, music:false, newInterface:false});
-    await expect(updateUserSettings(user,{features:{newInterface:true}})).rejects.toMatchObject({status:403});
+    expect(await flags(user.id)).toMatchObject({game:true, music:false});
   }
   await updateUserSettings(admin,{features:{game:false}});
   expect((await flags(admin.id)).game).toBe(false);
   expect((await flags(other.id)).game).toBe(true);
-  await saveAdminAreas(owner, {features:{music:null, game:null, newInterface:null}});
-  expect(await flags(admin.id)).toMatchObject({game:false, music:true, newInterface:false});
-  expect(await flags(other.id)).toMatchObject({game:true, music:false, newInterface:false});
+  await saveAdminAreas(owner, {features:{music:null, game:null}});
+  expect(await flags(admin.id)).toMatchObject({game:false, music:true});
+  expect(await flags(other.id)).toMatchObject({game:true, music:false});
   expect((await getConfig()).adminFeatures).toEqual({});
 });
 
 run('membership and library restrictions survive a grant, and promotion does not change personal grants', async () => {
   const db = getSql();
-  await saveAdminAreas(owner,{features:{newInterface:true, game:true, parties:true, sharing:true, requests:true}});
+  await saveAdminAreas(owner,{features:{game:true, parties:true, sharing:true, requests:true}});
   await db`update users set access_defaults='{"sharing":false,"parties":false,"requests":false}' where id=${member.id}`;
   await updateUser(owner, member.id, {role:'admin'});
-  expect(await flags(member.id)).toMatchObject({newInterface:true, game:true, parties:false, sharing:false, requests:false});
+  expect(await flags(member.id)).toMatchObject({game:true, parties:false, sharing:false, requests:false});
   await db`update users set access_defaults='{"libraryOnly":true}' where id=${member.id}`;
-  expect(await flags(member.id)).toMatchObject({newInterface:false, game:false, parties:false, homeProfiles:false});
+  expect(await flags(member.id)).toMatchObject({game:false, parties:false, homeProfiles:false});
   await db`update users set access_defaults='{}' where id=${member.id}`;
   await updateUser(owner, member.id, {role:'user'});
   expect(await flags(member.id)).toEqual(featureValues(defaultConfig,choices,personal,false));
@@ -97,7 +98,7 @@ run('membership and library restrictions survive a grant, and promotion does not
 run('all group features agree for grants, refusals and returning to personal permissions', async () => {
   const db = getSql(), id = crypto.randomUUID();
   const grants = Object.fromEntries(featureRights.map(({id:key}) => [key, true]));
-  expect(Object.keys(grants)).toHaveLength(18);
+  expect(Object.keys(grants)).toHaveLength(17);
   await db`insert into users(id,username,role,settings) values (${id},'Choices','admin',
     ${{features:grants,featurePermissions:{game:true, music:false}}}::jsonb)`;
   for (const choice of [true, false, null]) {

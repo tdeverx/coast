@@ -101,13 +101,13 @@ run('joining a group gives what it says, and changing the group reaches everyone
     expect(await moveToGroup(who.owner, who[name].id, { groupId: group, confirm: look.version })).toMatchObject({ ok: true, missed: [] });
     expect(await fresh(name)).toMatchObject({ groupId: group, access: { requests: false }, permissions: { music: true } });
   }
-  const next = sheet({ requests: false, parties: false }, { music: false, newInterface: true });
+  const next = sheet({ requests: false, parties: false }, { music: false, comic: true });
   const look = await saveGroup(who.owner, { id: group, name: `${tag} friends`, sheet: next }) as { version: string; effects: { username: string; changes: { right: string }[] }[] };
   expect(look.effects.map(({ username }) => username).sort()).toEqual([who.ann.username, who.ben.username]);
-  expect(look.effects[0].changes.map(({ right }) => right).sort()).toEqual(['music', 'newInterface', 'parties']);
+  expect(look.effects[0].changes.map(({ right }) => right).sort()).toEqual(['comic', 'music', 'parties']);
   expect(await saveGroup(who.owner, { id: group, name: `${tag} friends`, sheet: next, confirm: look.version })).toMatchObject({ missed: [] });
   for (const name of ['ann', 'ben'])
-    expect(await fresh(name)).toMatchObject({ access: { requests: false, parties: false }, permissions: { music: false, newInterface: true } });
+    expect(await fresh(name)).toMatchObject({ access: { requests: false, parties: false }, permissions: { music: false, comic: true } });
   // Whoever is in no group has what they had.
   expect(await fresh('cy')).toEqual(untouched);
   // A stale look is refused.
@@ -122,7 +122,7 @@ run('something else for one person stays theirs through a group change and ends 
   expect((await fresh('ben')).access.requests).toBe(false);
   expect((await person(who.owner, who.ann.id)).exceptions).toMatchObject([{ right: 'requests', value: true }]);
   // The group changes around it.
-  const next = sheet({ requests: false, parties: false }, { music: true, newInterface: true });
+  const next = sheet({ requests: false, parties: false }, { music: true, comic: true });
   const look = await saveGroup(who.owner, { id: group, name: `${tag} friends`, sheet: next }) as { version: string };
   await saveGroup(who.owner, { id: group, name: `${tag} friends`, sheet: next, confirm: look.version });
   expect(await fresh('ann')).toMatchObject({ permissions: { requests: true, music: true } });
@@ -143,7 +143,7 @@ run('something else for one person stays theirs through a group change and ends 
     expect((await fresh('ann')).permissions.book).toBeUndefined();
   }
   // What the group stops saying goes back to the server's choice for everyone in it.
-  const less = sheet({ requests: false, parties: false }, { newInterface: true });
+  const less = sheet({ requests: false, parties: false }, { comic: true });
   const again = await saveGroup(who.owner, { id: group, name: `${tag} friends`, sheet: less }) as { version: string; effects: { username: string; changes: { right: string; to: unknown }[] }[] };
   // And the look beforehand names it for each of them, although the group only leaves it to the server.
   expect(again.effects.filter(({ changes }) => changes.some(({ right, to }) => right === 'music' && to === null))).toHaveLength(2);

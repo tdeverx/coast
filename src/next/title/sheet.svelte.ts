@@ -13,7 +13,8 @@ import { changed } from '../card/menu/changed.svelte';
 import type { Clip } from '../card/trailers';
 import type { Along } from '../foot.svelte';
 import { meets } from '../makers/leads.svelte';
-import { castHref, personHref } from '../makers/makers';
+import { peoplePath } from '../library/people';
+import { personHref } from '../makers/makers';
 import { keep, kept } from '../page/kept';
 import { discussions } from '../together/title.svelte';
 import { outsideOf, outsideScores } from './outside';
@@ -38,7 +39,7 @@ import { ofMovie, ofShow } from '../stats/screen';
 import { coast, type Source } from './source';
 
 /** What is kept of it for whoever comes back. */
-type Had = { detail?: Detail; at?: { id: string; season?: number }; reading?: ReadingDetailData };
+type Had = { detail?: Detail; at?: { id: string; season?: string }; reading?: ReadingDetailData };
 /** `from`: where it gets what it says, for a page that is not for someone who is signed in. `came`: the episode of a show someone came here for. */
 export const titled = (id: string, from: Source = coast, came?: string): Fill => (hands) => {
   const visits = !!from.visits, { known: others, gone } = hands;
@@ -51,7 +52,7 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
   const book = visits ? undefined : reads(() => reading)(hands);
   let chosen = $state<string>();
   /** Which season someone came here for. */
-  let asked: number | undefined;
+  let asked: string | undefined;
   /** What Coast says about the show, on the page of one of its episodes. */
   let home = $state.raw<Detail>();
   /** All of a show's episodes. After a change they stay on the screen until they were read again. */
@@ -111,7 +112,7 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
       if (!Array.isArray(episodes)) {
         const own = list.find((one) => one.id === came)?.id;
         opened = own ?? list.find((one) => one.id === detail?.next?.id && !!factsOf(one).left)?.id;
-        watched = own ?? (asked === undefined ? undefined : list.find(({ seasonNumber }) => seasonNumber === asked)?.id);
+        watched = own ?? (asked === undefined ? undefined : list.find(({ seasonId }) => seasonId === asked)?.id);
       }
       episodes = list;
     };
@@ -148,7 +149,7 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
   const item = $derived(detail?.item), known = $derived(item && (item.kind === 'movie' || item.kind === 'show' || item.kind === 'episode' || visits) ? item.id : undefined), playable = $derived(!!item?.available && (hands.can.play || visits));
   /** The show, on its own page and on that of an episode. */
   const series = $derived(item?.kind === 'episode' ? home : item?.kind === 'show' ? detail : undefined), seasons = $derived(series?.seasons ?? []);
-  const list = $derived(Array.isArray(episodes) ? allOf(episodes, seasons, (one) => changed.of(one)) : []), line = $derived(counted(list)), at = $derived(reached(line, series?.next));
+  const list = $derived(Array.isArray(episodes) ? allOf(episodes, seasons, (one) => changed.of(one), undefined, wide) : []), line = $derived(counted(list)), at = $derived(reached(line, series?.next));
   const episode = $derived(item?.kind === 'episode' ? item : undefined);
   const clip = $derived(clips.find((one) => one.id === chosen));
   /** Which part of each trailer is film, once that is known. */
@@ -166,7 +167,7 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
   const pictures = gallery(hands, () => (wide ? item?.id : undefined), () => chosen, choose, { ask: roll, get clips() { return { all: videos, onpick: (which: string) => { measure(which); choose(which); }, onlook: measure }; } }), picture = $derived(pictures.of(chosen));
   const plain = $derived.by((): Featured | undefined => {
     if (!item) return undefined;
-    if (episode) return episodeHero(episode, {}, wide, { season: seasons.find(({ seasonNumber }) => seasonNumber === episode.seasonNumber)?.mediaId ?? detail?.parents.find(({ kind }) => kind === 'season')?.id });
+    if (episode) return episodeHero(episode, {}, wide, { season: detail?.parents.find(({ kind }) => kind === 'season')?.id ?? seasons.find(({ seasonNumber }) => seasonNumber === episode.seasonNumber)?.mediaId });
     const one = heroOf(item, {}, wide), [kind, year, ...rest] = one.facts ?? [], by = detail?.maker, maker = by && (wide ? { label: by.name, href: makerHref(by.kind, by.name) } : by.name), count = seasons.filter(({ seasonNumber }) => seasonNumber > 0).length;
     // Who made it stands with its genres, after what is only said.
     const told = Math.max(0, rest.length - screenTopics(item).length);
@@ -191,7 +192,9 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
   const main = $derived<Act[]>(!goes || !hands.can.play || own.comes || (episode && !visits && !episode.available) ? [] : [{ icon: 'play', label: look !== undefined ? `Play from ${clock(look)}` : halfway ? 'Resume' : again ? 'Watch again' : item?.kind === 'collection' ? `Play ${nameOf(goes)}` : 'Play', onclick: () => start(goes, look) }]);
   /** The line goes along with the row, and says nothing of its own while that is where you are. */
   const looked = $derived.by(() => { const one = watched === undefined ? -1 : line.findIndex(({ item: it }) => it.id === watched); return one < 0 || one === Math.floor(at) ? undefined : one; });
-  const begins = $derived(Math.max(0, list.findIndex(({ item: one }) => one.id === (watched ?? line[Math.min(line.length - 1, Math.floor(at))]?.item.id)) - (watched ? 0 : 2))); // by hand: with the two before it, to see where you came from
+  /** Its own first episode. Seasons of the show it belongs to can stand before that. */
+  const first = $derived(Math.max(0, line.findIndex(({ item: one }) => !one.seasonTitle)));
+  const begins = $derived(Math.max(0, list.findIndex(({ item: one }) => one.id === (watched ?? line[Math.min(line.length - 1, series?.next ? Math.floor(at) : Math.max(first, Math.floor(at)))]?.item.id)) - (watched ? 0 : 2))); // by hand: with the two before it, to see where you came from
 
   const people = $derived(detail ? episode && from.people ? credited ? peopleOf({ cast: credited.cast }, credited.crew) : [] : peopleOf(detail, tmdb?.crew) : []);
   /** What is always true of it, with the way to the page each of those has. */
@@ -208,7 +211,7 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
     stats: numbers.row,
     media: pictures.row,
     // Faces of whoever made it come with what others know, unless the title says who that was.
-    cast: { key: 'cast', name: 'Cast and crew', as: 'people', ask: meet, href: wide && item ? castHref(item.id) : undefined, people: people.map(({ id, name, as, art }) => ({ id, name, line: as || undefined, art: art && cardOf(art), href: wide ? personHref(id) : undefined, onclick: wide ? meets({ id, name, art, line: as || undefined }) : undefined })) },
+    cast: { key: 'cast', name: 'Cast and crew', as: 'people', ask: meet, href: wide && item ? peoplePath(item.id) : undefined, people: people.map(({ id, name, as, art }) => ({ id, name, line: as || undefined, art: art && cardOf(art), href: wide ? personHref(id) : undefined, onclick: wide ? meets({ id, name, art, line: as || undefined }) : undefined })) },
     friends: { key: 'friends', as: 'friends', ask: () => { if (item && wide) others.show([item.id]); }, friends: item && wide ? friendsOf(others.social[item.id], item.kind === 'movie' ? moment !== 'seen' : !!episode && !own.watched) : [], art: item && picturesOf(item, true)[0] },
     // The smallest collection it is in lies open, in order like on the page of that collection, and begins at the one after this. Any others are stacks under it.
     set: { key: 'set', name: set ? nameOf({ kind: 'collection', title: set.title }) : '', href: set && `/media/${set.id}`, as: 'cards', at: set && item ? followingIn(item.id, set.items) : 0, here: item?.id, still: true, guide: true, cards: set ? set.items.map((one, i) => ({ title: shownOf(one), place: i + 1 })) : [] },

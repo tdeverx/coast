@@ -171,7 +171,7 @@ export const kinds: Record<EmailKind, Kind> = {
 /** One title that whoever it is can play. The list of all of them is too long to make for one. */
 function reachable(user: SQL, title: SQL) {
   return sql`exists(select 1 from availability a join provider_connections c on c.id=a.connection_id and c.user_id=a.user_id and c.status='connected' join provider_instances p on p.id=c.instance_id and p.enabled
-    where a.user_id=${user} and a.state='available' and (a.media_id=${title} or a.media_id in (select e.media_id from episodes e where e.show_id=${title})))`;
+    where a.user_id=${user} and a.state='available' and (a.media_id=${title} or a.media_id in (select e.media_id from show_episodes e where e.show_id=${title})))`;
 }
 
 const valueOf = (right: string, value: RightValue) => (right === 'bitrate' && typeof value === 'number' ? `${value} Mbps` : right === 'age' && typeof value === 'number' ? `Up to ${value}` : value === 'all' ? 'All of them' : Array.isArray(value) ? String(value.length) : 'Yes');

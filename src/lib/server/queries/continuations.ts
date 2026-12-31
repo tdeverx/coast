@@ -63,28 +63,29 @@ export function planEpisodeContinuations(episodes: EpisodeEntry[], availableOnly
   return { nextIds: [...nextIds], newSeasonIds: [...newSeasonIds] };
 }
 
-export async function continuationIds(userId: string, startedIds: string[], availableOnly = true, includePrivatePlaylists = true, firstEpisode = false, policy?: CoastConfig['metadataSource'], finishingId?: string, includeUpcoming = false) {
+export async function continuationIds(userId: string, startedIds: string[] | SQL, availableOnly = true, includePrivatePlaylists = true, firstEpisode = false, policy?: CoastConfig['metadataSource'], finishingId?: string, includeUpcoming = false) {
   const db = getDb();
   const metadataSource = policy ?? (await getConfig()).metadataSource;
   // Expand the viewer's tracked show and rewatch keys through the episode indexes
   // before evaluating airtime or rewatch state on the resulting episode IDs.
   const allowedParent = (id: SQL) =>
     sql`not exists (select 1 from tracking_state parent_state where parent_state.media_id = ${id} and parent_state.user_id = ${userId} and (parent_state.dropped or parent_state.paused))`;
-  const startedShows = sql`select seed.show_id from episodes seed where seed.media_id=any(${`{${startedIds.join(',')}}`}::uuid[])
+  // Whoever watched thousands of episodes passes a query for the shows, and never carries them all here and back.
+  const startedShows = sql`${Array.isArray(startedIds) ? sql`select seed.show_id from show_episodes seed where seed.media_id=any(${`{${startedIds.join(',')}}`}::uuid[])` : startedIds}
     union select r.media_id from rewatches r where r.user_id=${userId}`;
-  const eligibleEpisodes = sql`select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number, episode.is_special
+  const eligibleEpisodes = sql`select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number, episode.is_special, episode.home_id
     from started_shows started
-    cross join lateral (select e.* from episodes e where e.show_id=started.show_id offset 0) episode
-    union select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number, episode.is_special
+    cross join lateral (select e.* from show_episodes e where e.show_id=started.show_id offset 0) episode
+    union select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number, episode.is_special, episode.show_id
       from rewatches r join episodes episode on episode.season_id=r.media_id where r.user_id=${userId}
-    union select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number, episode.is_special
+    union select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number, episode.is_special, episode.show_id
       from rewatches r join episodes episode on episode.media_id=r.media_id where r.user_id=${userId}`;
   // Filter blocked show and season branches before resolving episode airtime.
   const scopedEpisodes = sql`(select candidate.* from (${eligibleEpisodes}) candidate
     where not candidate.is_special and candidate.season_number>0
-      and ${allowedParent(sql`candidate.show_id`)} and ${allowedParent(sql`candidate.season_id`)} offset 0)`;
+      and ${allowedParent(sql`candidate.show_id`)} and (candidate.home_id=candidate.show_id or ${allowedParent(sql`candidate.home_id`)}) and ${allowedParent(sql`candidate.season_id`)} offset 0)`;
   const episodeId = sql`e.media_id`;
-  const admittedDate = episodeHasAiredForProgress(episodeId,metadataSource,{releaseDate:sql`item.release_date`,showId:sql`e.show_id`});
+  const admittedDate = episodeHasAiredForProgress(episodeId,metadataSource,{releaseDate:sql`item.release_date`,showId:sql`e.home_id`});
   const episodeDate = includeUpcoming
     ? sql`(${admittedDate} or ${effectiveReleaseDate(episodeId,metadataSource,sql`item.release_date`)} >= (now() at time zone 'UTC')::date)`
     : admittedDate;
@@ -148,7 +149,7 @@ export async function continuationIds(userId: string, startedIds: string[], avai
           union all select rel.child_id,d.path||rel.child_id from descendants d join media_relationships rel on rel.parent_id=d.id
             where rel.kind in ('collection','franchise') and not rel.child_id=any(d.path)
         ) select 1 from descendants d
-          left join episodes e on (e.show_id=d.id or e.season_id=d.id) and not e.is_special and e.season_number>0
+          left join show_episodes e on (e.show_id=d.id or e.season_id=d.id) and not e.is_special and e.season_number>0
           join tracking_state t on t.media_id=coalesce(e.media_id,d.id) and t.user_id=${userId}
           where not t.dropped and (t.watched or t.position_seconds>0))`
           )
@@ -178,5 +179,5 @@ export async function continuationIds(userId: string, startedIds: string[], avai
   // a read, never a watch mutation; availability stays out of episode selection.
   const projected = (episodes as EpisodeEntry[]).map(entry=>entry.id===finishingId?{...entry,watched:true,progress:0}:entry);
   return { ...planEpisodeContinuations(projected, availableOnly, firstEpisode),
-    resumeIds:projected.filter(entry=>active(entry)&&!entry.dropped).map(entry=>entry.id), sequenceNext };
+    resumeIds:[...new Set(projected.filter(entry=>active(entry)&&!entry.dropped).map(entry=>entry.id))], sequenceNext };
 }

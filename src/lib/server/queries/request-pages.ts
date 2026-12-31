@@ -11,7 +11,8 @@ import { ownSeerrSoon } from '#lib/providers/seerr/connection.server.js';
 import { comesOf } from '#lib/providers/seerr/bumps.server.js';
 import { seasonNeeded } from '#lib/providers/seerr/follows.server.js';
 import { habitOf } from '../automations/engine.server';
-import { mediaViewsForIds } from './media';
+import { rootSeasons } from '#lib/catalogue/show-links.server.js';
+import { asPartOf, mediaViewsForIds } from './media';
 
 // by hand: as long as something that came or was turned down is still news, and more than anyone looks through
 const recent = 30, most = 200;
@@ -37,7 +38,7 @@ const rows = (scope: Bun.SQL.Query<unknown>) => getSql()<Row[]>`
 
 /** `people`: with who asked. `home`: which of them whoever looks answers as the owner of that home. */
 async function entries(viewer: string, all: Row[], people = false, home = false): Promise<RequestEntry[]> {
-  const items = new Map((await mediaViewsForIds(viewer, [...new Set(all.map(({ mediaId }) => mediaId))])).map((item) => [item.id, item]));
+  const items = new Map((await mediaViewsForIds(viewer, [...new Set(all.map(({ mediaId }) => mediaId))], viewer, false, undefined, true)).map((item) => [item.id, item]));
   return all.flatMap((row) => {
     const item = items.get(row.mediaId);
     return item ? [{
@@ -62,7 +63,7 @@ export async function ownRequests(userId: string): Promise<RequestEntry[]> {
 /** The shows whose seasons ask for themselves, the newest first. */
 export async function ownFollows(userId: string): Promise<RequestFollow[]> {
   const all = await getSql()<{ mediaId: string; mode: FollowMode }[]>`select media_id as "mediaId", mode from request_follows where user_id = ${userId} order by created_at desc limit ${most}`;
-  const items = new Map((await mediaViewsForIds(userId, all.map(({ mediaId }) => mediaId))).map((item) => [item.id, item]));
+  const items = new Map((await mediaViewsForIds(userId, all.map(({ mediaId }) => mediaId), userId, false, undefined, true)).map((item) => [item.id, item]));
   return all.flatMap(({ mediaId, mode }) => { const item = items.get(mediaId); return item ? [{ item, mode }] : []; });
 }
 
@@ -121,21 +122,22 @@ export async function requestAbout(userId: string, id: string): Promise<RequestA
   const db = getSql();
   // A season or an episode is asked for with its show.
   const [of] = await db<{ show: string }[]>`select show_id as show from seasons where media_id = ${id} union all select coalesce(e.show_id, s.show_id) from episodes e left join seasons s on s.media_id = e.season_id where e.media_id = ${id} limit 1`;
-  const mediaId = of?.show ?? id, [item] = await mediaViewsForIds(userId, [mediaId]);
+  const [item] = await mediaViewsForIds(userId, [of?.show ?? id]);
   if (!item) throw new AppError(404, 'This title is unavailable in your library.');
+  const mediaId = item.id;
   const [{ homeOwnerId }, seasons, asked, [group], [follow], needs] = await Promise.all([
     requireFeature(userId, 'requests'),
     db<{ id: string; number: number; episodes: number; airs: string | null; first: string | null }[]>`select s.media_id as id, s.season_number as number, count(e.media_id)::int as episodes, (array_agg(e.media_id order by e.episode_number, e.media_id))[1] as first, coalesce(min(m.release_date), own.release_date)::text as airs
-      from seasons s join media own on own.id = s.media_id and not own.catalogue_excluded left join episodes e on e.season_id = s.media_id left join media m on m.id = e.media_id
+      from show_seasons s join media own on own.id = s.media_id and not own.catalogue_excluded left join episodes e on e.season_id = s.media_id left join media m on m.id = e.media_id
       where s.show_id = ${mediaId} and s.season_number > 0 group by s.media_id, s.season_number, own.release_date order by s.season_number`,
-    db<{ seasons: number[]; id: string; name: string; avatar: string | null }[]>`select r.seasons, u.id, coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as name, u.settings#>>'{profile,avatar}' as avatar
-      from media_requests r join users u on u.id = r.user_id where r.media_id = ${mediaId} and r.user_id <> ${userId} and r.state in ('pending', 'approved', 'processing') and social_visible(u.id, ${userId}::uuid, 'details')`,
+    db<{ seasons: number[]; id: string; name: string; avatar: string | null }[]>`select ${rootSeasons(db, db`${mediaId}::uuid`)} as seasons, u.id, coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as name, u.settings#>>'{profile,avatar}' as avatar
+      from media_requests r join users u on u.id = r.user_id where (r.media_id = ${mediaId} or exists(select 1 from show_links l where l.root_id = ${mediaId} and l.part_id = r.media_id and l.state = 'linked' and l.shown <> 'own')) and r.user_id <> ${userId} and r.state in ('pending', 'approved', 'processing') and social_visible(u.id, ${userId}::uuid, 'details')`,
     item.kind !== 'movie' ? [] : db<{ id: string; title: string; members: string[] }[]>`select c.id, c.title, array_agg(r.child_id order by r.position) as members from media_relationships mine join media c on c.id = mine.parent_id and not c.catalogue_excluded
       join media_relationships r on r.parent_id = c.id and r.kind = 'collection' where mine.child_id = ${mediaId} and mine.kind = 'collection' group by c.id, c.title having count(*) between 2 and 20 order by count(*) desc limit 1`,
     db<{ mode: FollowMode }[]>`select mode from request_follows where user_id = ${userId} and media_id = ${mediaId}`,
     item.kind === 'show' ? seasonNeeded(userId, mediaId) : undefined,
   ]);
-  const cards = new Map((await mediaViewsForIds(userId, [...seasons.flatMap(({ id, first }) => (first ? [id, first] : [id])), ...(group ? [group.id, ...group.members] : [])])).map((card) => [card.id, card]));
+  const cards = new Map((await asPartOf(mediaId, item.title, await mediaViewsForIds(userId, [...seasons.flatMap(({ id, first }) => (first ? [id, first] : [id])), ...(group ? [group.id, ...group.members] : [])]))).map((card) => [card.id, card]));
   // What a season or an episode has of its own. Everything else on its card is borrowed from the show.
   const wide = (id: string, first: string | null) => { const own = cards.get(id)?.artworkSources?.season; return own?.backdrop ?? own?.thumb ?? (first ? cards.get(first)?.artworkSources?.episode?.thumb : undefined); };
   /** A managed profile doesn't hear who else asked. */
@@ -164,7 +166,7 @@ export async function sizeOf(mediaId: string, is4k: boolean): Promise<Record<str
   const bytes = (minutes: number) => Math.round(minutes * 60 * rate / 8);
   if (movie) return title.minutes ? { all: bytes(title.minutes) } : undefined;
   const seasons = await db<{ number: number; minutes: number | null; many: number }[]>`select e.season_number as number, avg(coalesce(e.runtime_minutes, m.runtime_minutes))::float8 as minutes, count(*)::int as many
-    from episodes e join media m on m.id = e.media_id where (e.show_id = ${mediaId} or e.season_id = ${mediaId}) and e.season_number > 0 group by e.season_number`;
+    from show_episodes e join media m on m.id = e.media_id where (e.show_id = ${mediaId} or e.season_id = ${mediaId} and e.home_id = e.show_id) and e.season_number > 0 group by e.season_number`;
   const each = Object.fromEntries(seasons.flatMap(({ number, minutes, many }) => { const long = minutes ?? title.minutes; return long ? [[number, bytes(long * many)]] : []; }));
   return Object.keys(each).length ? each : undefined;
 }

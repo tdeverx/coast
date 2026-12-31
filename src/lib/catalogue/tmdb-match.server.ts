@@ -9,6 +9,7 @@ import { mapConcurrent } from '#lib/server/utils/async.js';
 import { tmdbReadConcurrency } from '#lib/server/security/request-priority.js';
 import { CatalogueIdentityConflict, snapshotPatch, ingestMetadata, importTmdbTitle, catalogueDetails, loadSeries } from './service.server';
 import { insertMovies, prepareShowGroups, freshGuide } from './fresh-titles.server';
+import { discoverLink, type Sibling } from './show-links.server';
 
 type Tmdb = NonNullable<Awaited<ReturnType<typeof getTmdb>>>;
 type Parent = { showId: string; tmdbId: string; seasonNumber: number };
@@ -140,7 +141,9 @@ export async function misplacedEpisodes(rows: {
     join metadata_snapshots meta on meta.media_id=m.id and meta.provider='tmdb'
       and meta.raw->>'externalId'=i.claim
     join episodes e on e.media_id=m.id
-    where (e.show_id,e.season_number,e.episode_number) is distinct from (i.parent,i.season,i.episode)`);
+    where (e.show_id,e.season_number,e.episode_number) is distinct from (i.parent,i.season,i.episode)
+      -- A season the show doesn't have can be a show of its own. The matcher looks for that.
+      and (i.season<1 or exists(select 1 from episodes own where own.show_id=i.parent and own.season_number=i.season))`);
 }
 
 // The source can contain a second file for an already materialized episode.
@@ -167,7 +170,8 @@ function sameGuidePair(parent: Parent, branch: Metadata, slot: Metadata) {
 }
 
 async function matchChild(item: Candidate, parent: Parent, adapter: () => Promise<Tmdb | null>, direct?: DirectSeasons): Promise<Match> {
-  const number = item.seasonNumber;
+  // A link can say that the library's season is another one of another show.
+  const number = item.seasonNumber === undefined ? undefined : parent.seasonNumber;
   if (number === undefined || number < 0 || !Number.isSafeInteger(number)) return { reason: 'missing-number' };
   const episodeNumber = item.episodeNumber;
   if (item.kind === 'episode' && (episodeNumber === undefined || episodeNumber < 0 || !Number.isSafeInteger(episodeNumber)))
@@ -326,5 +330,10 @@ export function createTmdbCatalogueMatcher(
       await mapConcurrent(reads.slice(i,i+tmdbReadConcurrency), tmdbReadConcurrency, read => read());
     return slots.filter(({item,slot,resolved}) => slotMatches(item,slot,resolved));
   }
-  return Object.assign(match, {prepareRoots, verifySlot, confirmSlots});
+  /** For a season TMDB doesn't have: the show it is on its own, when that is certain. */
+  async function discover(root: Parent, library: readonly Sibling[], title?: string) {
+    const tmdb = await adapter();
+    return tmdb ? discoverLink(tmdb, root, library, title) : undefined;
+  }
+  return Object.assign(match, {prepareRoots, verifySlot, confirmSlots, discover});
 }

@@ -1,3 +1,4 @@
+import { wholesOf } from '#lib/server/queries/whole-show.js';
 import { sql, type SQL } from 'drizzle-orm';
 import { inOrder, type Kept, type Seen, type ShelfAnswer, type ShelfTitle } from '#lib/screen-pages.js';
 import { heardBy } from '#lib/audiobooks/access.server.js';
@@ -20,7 +21,7 @@ export const keptOf = (userId: string, id: SQL) => sql`array_remove(array[case w
 /** What someone began, put in line or keeps track of. Their Collection may leave some of it out, and it is still theirs to go on with. */
 export const begunBy = (userId: string, type: string) => (type === 'movie' || type === 'show' ? sql`
     select mine.media_id from (select t.media_id from tracking_state t where t.user_id=${userId} union select q.media_id from up_next q where q.user_id=${userId}) mine
-    union select part.show_id from episodes part where part.media_id in (select t.media_id from tracking_state t where t.user_id=${userId} union select q.media_id from up_next q where q.user_id=${userId})`
+    union select part.show_id from show_episodes part where part.media_id in (select t.media_id from tracking_state t where t.user_id=${userId} union select q.media_id from up_next q where q.user_id=${userId})`
   : type === 'game' ? sql`select coast_game_root(p.game_id) from game_playthroughs p where p.user_id=${userId}`
   : type === 'book' || type === 'comic' ? sql`select p.work_id from reading_progress p where p.user_id=${userId}` : sql`select null::uuid where false`);
 /** Marks those that are not in the Collection. */
@@ -53,8 +54,8 @@ async function serversOf(userId: string) {
     where c.user_id=${userId} and c.status='connected' and i.enabled and i.provider in ('jellyfin','steam') order by i.name,i.id`));
   if (servers.length < 2) return undefined;
   const rows = await db.execute<{ id: string; server: string }>(sql`
-    select distinct coalesce(e.show_id,coast_game_root(a.media_id)) as id,c.instance_id as server from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id left join episodes e on e.media_id=a.media_id
-    where a.user_id=${userId} and c.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled
+    select distinct whole.id,c.instance_id as server from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id
+    ${sql.raw(wholesOf('a', 'coast_game_root(a.media_id)'))} where whole.id is not null and a.user_id=${userId} and c.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled
     union select coalesce(b.work_id,b.id),b.instance_id from audiobooks b where b.id in (${heardBy(userId)})
     union select credit.artist_id,c.instance_id from music_credits credit join availability a on a.media_id=credit.work_id join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id
     where credit.role='album-artist' and a.user_id=${userId} and c.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled`);

@@ -1,4 +1,5 @@
-import {writeSync} from 'node:fs';
+import {readFileSync, writeSync} from 'node:fs';
+import {totalmem} from 'node:os';
 import {RuntimeAudit} from './runtime-audit';
 import {drainStderr} from './container-stderr';
 
@@ -12,6 +13,28 @@ export function databaseEvent(line: string) {
   if (/LOG:.*database system is ready to accept connections/.test(line)) return {kind: 'database.ready' as const};
   if (/LOG:.*received (?:smart|fast|immediate) shutdown request/.test(line)) return {kind: 'database.shutdown' as const, code: 'shutdown-start'};
   if (/LOG:.*database system is shut down/.test(line)) return {kind: 'database.shutdown' as const, code: 'shutdown-complete'};
+}
+
+const MB = 1024 * 1024;
+/** What this container may use: its own limit, or the machine's memory without one. */
+export function containerMemory(limit = () => readFileSync('/sys/fs/cgroup/memory.max', 'utf8')) {
+  let own = Infinity;
+  try { own = Number(limit().trim()) || Infinity; } catch { /* No limit to read. */ }
+  return Math.min(own, totalmem());
+}
+/** PostgreSQL starts with 128 MB for shared data on any machine, and Coast's pages read far more than that.
+ * It gets a fifth of the memory instead, so a small server keeps most of it for Coast itself. The rest is
+ * for an SSD, and writes the log of changes less often and smaller. */
+export function databaseSettings(memory: number) {
+  const shared = Math.round(Math.min(2048, Math.max(128, memory / MB / 5)));
+  return {
+    shared_buffers: `${shared}MB`,
+    effective_cache_size: `${Math.round(Math.max(256, memory / MB / 2))}MB`,
+    random_page_cost: '1.1',
+    wal_compression: 'lz4',
+    checkpoint_timeout: '15min',
+    max_wal_size: '2GB',
+  };
 }
 
 export async function runPostgres(directory: string, command: string[]) {
@@ -62,5 +85,6 @@ export async function runPostgres(directory: string, command: string[]) {
 
 if (import.meta.main) {
   const [directory, ...command] = process.argv.slice(2);
-  process.exitCode = await runPostgres(directory, command);
+  const settings = Object.entries(databaseSettings(containerMemory())).flatMap(([name, value]) => ['-c', `${name}=${value}`]);
+  process.exitCode = await runPostgres(directory, [...command, ...settings]);
 }

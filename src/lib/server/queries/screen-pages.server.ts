@@ -10,7 +10,7 @@ import { requireFeature } from '../features';
 import { homeLimit } from '../auth/home-limits.server';
 import { libraryScreenSource, libraryTrackingCondition } from './library';
 import { listCandidateIds } from './lists';
-import { mediaViewsForIds } from './media';
+import { mediaViewsForIds, standsAlone } from './media';
 import { PAGE_SIZE } from './pagination';
 import { begunBy, keptOf, outOf, restOf, shelfOf, type Found } from './shelf.server';
 
@@ -18,11 +18,11 @@ const kindSchema = v.picklist(['movie', 'show']);
 const idsSchema = v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.maxLength(PAGE_SIZE));
 const day = sql`current_date`;
 /** How long it takes. Of a show, how long an episode of it does. */
-export const minutes = sql`coalesce(${s.media.runtimeMinutes},(select round(avg(coalesce(part.runtime_minutes,e.runtime_minutes)))::int from episodes e join media part on part.id=e.media_id where ${s.media.kind}='show' and e.show_id=${s.media.id} and e.season_number>0))`;
+export const minutes = sql`coalesce(${s.media.runtimeMinutes},(select round(avg(coalesce(part.runtime_minutes,e.runtime_minutes)))::int from show_episodes e join media part on part.id=e.media_id where ${s.media.kind}='show' and e.show_id=${s.media.id} and e.season_number>0))`;
 /** Of a movie or a show: see `Seen`. */
 export const seenOf = (userId: string) => sql`case when ${libraryTrackingCondition(userId, 'watched')} then 2
           when coalesce(${s.trackingState.watched} or ${s.trackingState.dropped} or ${s.trackingState.playCount}>0 or ${s.trackingState.positionSeconds}>0 or ${s.trackingState.lastWatchedAt} is not null,false)
-            or ${s.media.kind}='show' and exists(select 1 from episodes e join tracking_state part on part.media_id=e.media_id and part.user_id=${userId} where e.show_id=${s.media.id} and (part.watched or part.position_seconds>0)) then 1 else 0 end`;
+            or ${s.media.kind}='show' and exists(select 1 from show_episodes e join tracking_state part on part.media_id=e.media_id and part.user_id=${userId} where e.show_id=${s.media.id} and (part.watched or part.position_seconds>0)) then 1 else 0 end`;
 /** One of these, however many there are. */
 export const among = (id: SQL, ids: string[]) => sql`${id} in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))`;
 export const own = (userId: string) => and(eq(s.trackingState.mediaId, s.media.id), eq(s.trackingState.userId, userId));
@@ -44,7 +44,7 @@ export async function shelfTitles(userId: string, kind: string | null, signal?: 
       select ${s.media.id} as id,${s.media.title} as name,${s.media.year} as year,${minutes} as minutes,${s.media.createdAt} as added,rated.value as stars,
         ${seenOf(userId)} as seen,${restOf} as rest,${keptOf(userId, sql`${s.media.id}`)} as kept${ids ? sql`,${here} as here` : sql``}
       from ${s.media} left join ${s.trackingState} on ${own(userId)} left join ratings rated on rated.media_id=${s.media.id} and rated.user_id=${userId}
-      where ${and(eq(s.media.kind, which), eq(s.media.catalogueExcluded, false), ids ? sql`(${among(sql`${s.media.id}`, ids)} or ${s.media.id} in (${begunBy(userId, which)}))` : here, limit)}`), (row) => row as Found);
+      where ${and(eq(s.media.kind, which), eq(s.media.catalogueExcluded, false), which === 'show' ? standsAlone(sql`${s.media.id}`) : undefined, ids ? sql`(${among(sql`${s.media.id}`, ids)} or ${s.media.id}=any(array(${begunBy(userId, which)})))` : here, limit)}`), (row) => row as Found);
     return shelfOf(userId, ids ? outOf(rows, ids) : rows, 'screen');
   });
 }

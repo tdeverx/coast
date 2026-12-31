@@ -52,7 +52,7 @@ run('whoever just signed in is not asked for their own PIN, and everyone after t
 
   // Into the other profile, with its PIN only.
   await expect(at.ask('who', { id: child.id, pin: '0000' })).rejects.toMatchObject({ status: 403 });
-  expect(await at.ask('who', { id: child.id, pin: '1234' })).toMatchObject({ choosing: false, fresh: false });
+  expect(await at.ask('who', { id: child.id, pin: '1234' })).toMatchObject({ choosing: false, fresh: true });
   // Back again now takes the owner's own.
   const later = await at.ask('who');
   expect(later.me).toBe(child.id);
@@ -91,14 +91,12 @@ run('an account Coast made brings nothing in, one of their own does, and Jellyfi
   await sql`delete from provider_instances where id = ${server!.id}`;
 });
 
-run('a new account wears a picture, starts with the new interface once it may, and the steps are over after that', async () => {
+run('a new account wears a picture, starts in the new interface, and the steps are over after that', async () => {
   const at = new Browser(), sql = getSql();
   await updateConfig(owner, { registrationMode: 'open', registrationProvider: 'none' } as never);
   expect(await at.ask('join', { username: 'arrival-new', displayName: 'New', password, passwordConfirmation: password })).toMatchObject({ to: '/onboarding' });
   const [user] = await sql<{ id: string }[]>`select id from users where username = 'arrival-new'`;
-  // Asking for it is not being allowed to.
-  expect((await getFeatureConfig(user!.id)).features.newInterface).toBe(false);
-  await updateMemberFeatures(owner, user!.id, { permissions: { newInterface: true } });
+  expect((await getFeatureConfig(user!.id)).features.newInterface).toBe(true);
   expect((await at.page('onboarding')).way).toBe('made');
   expect(await at.ask('welcome')).toMatchObject({ complete: false, enough: true });
   await expect(at.ask('welcome/picture', { face: 'https://elsewhere.example/x.png' })).rejects.toBeDefined();
@@ -112,39 +110,39 @@ const group = async (name: string, sheet: object, id?: string) => {
 };
 run('whoever joins by invite is in its group from the start, with what the group gives by then', async () => {
   const db = getSql(), at = new Browser();
-  const id = await group('Arrival friends', { defaults: { access: { parties: false } }, features: { newInterface: true, music: true } });
+  const id = await group('Arrival friends', { defaults: { access: { parties: false } }, features: { music: true } });
   const { code } = await createInvite(owner, { presetId: id });
   // The group says something else by the time the invite is used.
-  await group('Arrival friends', { defaults: { access: {} }, features: { newInterface: true, music: true, comic: true } }, id);
+  await group('Arrival friends', { defaults: { access: {} }, features: { music: true, comic: true } }, id);
   await at.ask('join', { code, username: 'arrival-friend', displayName: 'Friend', password, passwordConfirmation: password });
   const [user] = await db<{ id: string }[]>`select id from users where username = 'arrival-friend'`;
-  expect(await person(owner, user!.id)).toMatchObject({ groupId: id, exceptions: [], now: { defaults: { access: {} }, features: { newInterface: true, music: true, comic: true } } });
+  expect(await person(owner, user!.id)).toMatchObject({ groupId: id, exceptions: [], now: { defaults: { access: {} }, features: { music: true, comic: true } } });
   expect((await moveToGroup(owner, user!.id, { groupId: id }) as { changes: unknown[] }).changes).toEqual([]);
   // Everything the group gives is on, and the way in ends in the new interface.
-  expect((await getFeatureConfig(user!.id)).features).toMatchObject({ newInterface: true, music: true, comic: true });
+  expect((await getFeatureConfig(user!.id)).features).toMatchObject({ music: true, comic: true });
   expect(await at.ask('welcome/open', {})).toMatchObject({ to: '/for-you', fresh: true });
   // And from now on what the group says reaches them.
-  await group('Arrival friends', { defaults: { access: {} }, features: { newInterface: true } }, id);
-  expect((await person(owner, user!.id)).now.features).toEqual({ newInterface: true });
+  await group('Arrival friends', { defaults: { access: {} }, features: {} }, id);
+  expect((await person(owner, user!.id)).now.features).toEqual({});
 });
 
 run('what was said for one invite alone stays theirs, over the group', async () => {
   const db = getSql(), at = new Browser(), old = new Browser();
-  const id = await group('Arrival family', { defaults: { access: {} }, features: { newInterface: true } });
+  const id = await group('Arrival family', { defaults: { access: {} }, features: {} });
   const { id: first } = await createInvite(owner, { presetId: id, defaults: { access: { requests: false } } }), { code } = await regenerateInvite(owner, first);
-  await group('Arrival family', { defaults: { access: { parties: false } }, features: { newInterface: true } }, id);
+  await group('Arrival family', { defaults: { access: { parties: false } }, features: {} }, id);
   await at.ask('join', { code, username: 'arrival-own', displayName: 'Own', password, passwordConfirmation: password });
   const [user] = await db<{ id: string }[]>`select id from users where username = 'arrival-own'`;
-  expect(await person(owner, user!.id)).toMatchObject({ groupId: id, exceptions: [{ right: 'requests', value: false, until: null }], now: { defaults: { access: { parties: false } }, features: { newInterface: true, requests: false } } });
+  expect(await person(owner, user!.id)).toMatchObject({ groupId: id, exceptions: [{ right: 'requests', value: false, until: null }], now: { defaults: { access: { parties: false } }, features: { requests: false } } });
   expect((await moveToGroup(owner, user!.id, { groupId: id }) as { changes: unknown[] }).changes).toEqual([]);
 
   // One from before the update never said what was its own, so whatever it says else than the group is.
   const before = await createInvite(owner, { presetId: id });
   await db`update registration_invites set own_rights = null where id = ${before.id}`;
-  await group('Arrival family', { defaults: { access: { parties: false, requests: false } }, features: { newInterface: true } }, id);
+  await group('Arrival family', { defaults: { access: { parties: false, requests: false } }, features: {} }, id);
   await old.ask('join', { code: before.code, username: 'arrival-before', displayName: 'Before', password, passwordConfirmation: password });
   const [other] = await db<{ id: string }[]>`select id from users where username = 'arrival-before'`;
-  expect((await person(owner, other!.id)).now).toMatchObject({ defaults: { access: { parties: false } }, features: { newInterface: true } });
+  expect((await person(owner, other!.id)).now).toMatchObject({ defaults: { access: { parties: false } }, features: {} });
   expect((await getFeatureConfig(other!.id)).features.requests).toBe(true);
 });
 
@@ -186,7 +184,6 @@ run('an invite shows the picture of who sent it to whoever holds it, and to nobo
 
 run('a profile gets an account through its link, is in at once, and stays in the home', async () => {
   const kid = await saveHomeProfile(owner, { name: 'Juno' });
-  await getSql()`update users set settings = jsonb_set(settings, '{featurePermissions,newInterface}', 'true') where id = (select member_id from home_profiles where id = ${kid.id})`;
   const code = await offerHomePromotion(owner, kid.id), at = new Browser();
   // Also where someone is signed in already, like on a screen everyone uses.
   await at.ask('password', { username: 'arrival-owner', password }); await at.ask('who', { id: primaryProfile });

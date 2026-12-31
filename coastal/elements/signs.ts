@@ -1,5 +1,6 @@
 // The name of a network, a studio or a world as it is drawn: its logo, or else its name in letters. It is part of the drawing it stands on, so the glass over that sees it too.
 import type { Frame } from './leaning';
+import { solidOf } from './solid';
 
 /** A logo, or a name to write in this font. */
 export type Sign = { logo?: HTMLImageElement; name: string; font: string; spacing?: string };
@@ -90,8 +91,10 @@ const again = ({ canvas, pen }: Paper, act: (all: Uint8ClampedArray) => void) =>
 function shapeOf(sign: Sign, made: Made | undefined, width: number, height: number, sharp: number, most: number, ink?: Rgb, carve = false) {
   const sheet = paper(width, height, sharp), { pen } = sheet;
   if (!sign.logo) { pen.fillStyle = paint(ink ?? WHITE); pen.save(); write(pen, sign, width, height, most); pen.restore(); return sheet.canvas; }
-  const room = roomFor(sign.logo.naturalWidth, sign.logo.naturalHeight, width, height);
-  pen.imageSmoothingQuality = 'high'; pen.drawImage(sign.logo, -room.width / 2, -room.height / 2, room.width, room.height);
+  // Its lettering is in the middle, and what glows round it still ends inside the sheet.
+  const { left, top, width: wide, height: high, whole } = solidOf(sign.logo), x = left + wide / 2, y = top + high / 2;
+  const by = Math.min(roomFor(wide, high, width, height).width / wide, width / 2 / Math.max(x, whole.width - x), height / 2 / Math.max(y, whole.height - y));
+  pen.imageSmoothingQuality = 'high'; pen.drawImage(sign.logo, -x * by, -y * by, whole.width * by, whole.height * by);
   if (ink) { pen.globalCompositeOperation = 'source-in'; pen.fillStyle = paint(ink); pen.fillRect(-width / 2, -height / 2, width, height); }
   // Light letters in something darker stay letters: what is light is left out of the window.
   else if (carve && made?.carved) again(sheet, (all) => { for (let i = 0; i < all.length; i += PIXEL) all[i + 3] = all[i + 3]! * (1 - Math.min(1, Math.max(0, (lightness([all[i]!, all[i + 1]!, all[i + 2]!]) - 0.5) / 0.35))); }); // by hand: from half light on it begins to go

@@ -12,13 +12,20 @@ export const fit = (cards: boolean, beside = '', large = false): Attachment<HTML
   // Their usual size where this stands: smaller in a `Side`, unless they are what it is there for.
   const base = (!large && node.parentElement && getComputedStyle(node.parentElement).getPropertyValue('--outer-card').trim()) || 'var(--size-card)';
   const fill = () => {
+    const first = beside ? node.querySelector<HTMLElement>(`:scope > :not(${beside})`) : (node.firstElementChild as HTMLElement | null);
+    if (!first) return;
+    // One of them at its usual size for a moment, before anyone sees it. Worked out from the size it has now it would be off by a rounding, and they would go back and forth without end.
     // As it is laid out, not as it is drawn: a card may still be growing into place.
-    const first = beside ? node.querySelector(`:scope > :not(${beside})`) : node.firstElementChild, one = first ? parseFloat(getComputedStyle(first).width) : 0;
-    if (!one) return;
-    const { paddingInlineStart, paddingInlineEnd, columnGap } = getComputedStyle(node), gap = parseFloat(columnGap), usual = one / times;
-    const room = node.clientWidth - parseFloat(paddingInlineStart) - parseFloat(paddingInlineEnd) + gap;
-    const next = Math.floor((1000 * (room / Math.max(1, Math.round(room / (usual + gap) - fewer)) - gap)) / usual) / 1000;
-    if (Math.abs(next - times) > 0.001) node.style.setProperty('--outer-card', `calc(${(times = next)} * ${base})`);
+    first.style.setProperty('--outer-card', base);
+    const usual = parseFloat(getComputedStyle(first).width);
+    first.style.removeProperty('--outer-card');
+    if (!usual) return;
+    // `clientWidth` is a whole number, and where that is rounded up the last card goes to the next line.
+    const { width, paddingInlineStart, paddingInlineEnd, columnGap } = getComputedStyle(node), gap = parseFloat(columnGap);
+    const room = parseFloat(width) - parseFloat(paddingInlineStart) - parseFloat(paddingInlineEnd) + gap;
+    // by hand: a browser rounds the size of a card to 1/60 or 1/64 px, so each leaves a little more than that
+    const next = Math.floor((1000 * (room / Math.max(1, Math.round(room / (usual + gap) - fewer)) - gap - 1 / 32)) / usual) / 1000;
+    if (next !== times) node.style.setProperty('--outer-card', `calc(${(times = next)} * ${base})`);
     if (beside) node.toggleAttribute('data-over', parseFloat(getComputedStyle(node.querySelector(beside)!).width) + gap + usual * times > room - gap + 1);
   };
   // Right away, not only once it is watched: whoever comes back to a place further down needs all of its height at once.

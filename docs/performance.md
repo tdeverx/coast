@@ -160,6 +160,10 @@ Keep provider logic in its existing adapter/service boundary. Public API and bro
 
 ## Query scope, projection and exact reuse
 
+### Start from what someone keeps
+
+`collectionIds` starts from the titles someone keeps and walks only their links. It does not go through the catalogue and ask of each title whether it is kept. The same holds for the shows in a library, which come from `availability.show_id`. Compare the ids of old and new answers, not only the counts, when changing either.
+
 ### Audit identities, export ordinality and visible-card demand
 
 Audit History materializes its recursive identity scope once for count/page, retaining the canonical recursive UNION, action/user predicates and count **before** the media join. Full audit activity reuses this owner with later bounded hydration. Preserve native timestamp/event-ID ordering, all applied/unapplied observations and empty-page sentinels. Sharing the scope does not remove deep-page sort spills.
@@ -486,6 +490,14 @@ Full music playback queues use one 10,000-track boundary in `music/queue.server.
 An optional administrator-only Jellyfin LAN URL changes the common `instanceFetchConfig` / `instanceTransport` upstream for every server-owned API, sync, artwork, reading, playback and party operation. Preserve the public `baseUrl`, provider identity and account connections. Verify the public server identity on creation, then verify every configured LAN alias against that pin (new instances verify both endpoints); apply the existing administrator allowlist, private-network approval, port, DNS/address and redirect checks. Missing LAN configuration uses the public URL. A configured LAN failure is explicit: do not probe routes per request or silently fall back with credentials. Public/LAN prefixes in playback resources are normalized only for these two verified addresses and the same item. Browser streams and HLS children remain authenticated Coast URLs; never publish the LAN endpoint to ordinary users.
 
 A local Coast→Jellyfin hop is **not evidence that the viewer is local**. It never selects a local quality preset, trusts forwarded IP headers or raises playback limits. Existing server, personal-account, browser and shared-viewer ceilings apply independently of transport; parties retain each participant’s policy. The actual-data LAN verification checks a high-bitrate video at 1 Mbps, account/server reductions with a 50 Mbps-capable viewer, and Coast-only HLS rewriting. These are policy/route checks, not measured WAN throughput or a hard egress-rate shaper. See [the focused delivery report](audits/2026-10-19-reading-performance/server-delivery.md#jellyfin-lan-routing-and-viewer-quality).
+
+### Remember what a provider did not know
+
+A Jellyfin file whose TMDB id leads nowhere is remembered for a day, together with the file's own fingerprint, also when it had a match before. A full sync runs for every account, so one file that is asked about again costs a call for each of them. A changed file is asked about at once.
+
+### Keep a result whose input moved on
+
+Taste is worked out once per interval and account. A quick follow-up run takes only accounts that said something new, have no profile, or waited out the interval. A profile past its interval takes the result it has even if the account's history changed meanwhile, because someone who is watching changes it every few seconds. Permissions, their own ratings and answers, and the scorer still have to be the same.
 
 ### Provider jobs and request scheduling
 

@@ -8,14 +8,16 @@ import {regularProgressItem} from '../src/lib/server/queries/viewing-recency';
 const run=process.env.COAST_DB_TEST==='1'?test:test.skip;
 const source=await Bun.file(new URL('../src/lib/server/queries/progress.ts',import.meta.url)).text();
 const beforeWhere='.where(eq(s.trackingState.userId, userId))';
-const admittedWhere='.where(and(eq(s.trackingState.userId, userId), eq(s.trackingState.dropped, false), eq(s.trackingState.paused, false),\n      regularProgressItem(sql`${s.media.id}`), sql`(${s.trackingState.watched} or ${s.trackingState.positionSeconds}>0 or ${boundary} is not null)`))';
+const admittedWhere='.where(and(eq(s.trackingState.userId, userId), eq(s.trackingState.dropped, false), eq(s.trackingState.paused, false),\n      regularProgressItem(sql`${s.media.id}`), sql`${s.trackingState.mediaId} in (select begun.media_id from tracking_state begun where begun.user_id=${userId} and begun.position_seconds>0\n        union select again.media_id from (${rewatchBoundaries(userId)}) again)`))';
 const boundary=sql`rewatch.started_at`;
 const start=source.indexOf('  const states = await db'),end=source.indexOf('\n  const planned =',start);
 const stateQuery=source.slice(start,end).replace('  const states = await ','').trim().replace(/;$/,'');
-const started=source.match(/states\.filter\(\(row\) => !row\.dropped[\s\S]*?\.map\(\(row\) => row\.id\)/)?.[0];
+// The shows are found in the database, by the rule that was applied to every state before.
+const started='states.filter((row) => !row.dropped && (row.watched || row.progress > 0)).map((row) => row.id)';
+const seen=source.match(/const seen = (rewatchFields\([^;]*\));/)?.[1],startedShows=source.match(/sql`select seed\.show_id[\s\S]*?>0\)`/)?.[0];
 const activeStart=source.indexOf('  const activeIds = states',end),activeEnd=source.indexOf('\n  for (const next of',activeStart);
 const active=source.slice(activeStart,activeEnd).replace('  const activeIds = ','').trim().replace(/;$/,'');
-if(start<0||end<0||!stateQuery.includes(admittedWhere)||!started||activeStart<0||activeEnd<0)
+if(start<0||end<0||!stateQuery.includes(admittedWhere)||!seen||!startedShows||activeStart<0||activeEnd<0)
  throw Error('Continue state admission or its consumers changed; review replay admission before updating this contract.');
 const compile=(expression:string,userId:string)=>{
  const body=new Bun.Transpiler({loader:'ts'}).transformSync(`function project(){return ${expression};}`);
@@ -34,7 +36,7 @@ run('Continue admits direct and inherited replay progress before projecting only
  const rewatches=[5,6,107,208,209,110,111,12,13,16,17].map(n=>({user_id:userId,media_id:id(n),started_at:'2026-10-02T00:00:00Z'}));
  const events=[5,7,8,9,10,13,17].map(n=>({id:id(500+n),user_id:userId,media_id:id(n),action:'progress',applied:true,occurred_at_known:true,occurred_at:'2026-10-03T00:00:00Z',position_seconds:20+n}));
  events.push({...events[events.length-1],id:id(600),action:'watch',occurred_at:'2026-10-04T00:00:00Z'});
- const tables:any={media:[items,'id uuid,kind text'],tracking_state:[states,'user_id uuid,media_id uuid,watched boolean,last_watched_at timestamptz,position_seconds real,duration_seconds real,dropped boolean,paused boolean,updated_at timestamptz'],episodes:[episodes,'media_id uuid,show_id uuid,season_id uuid,season_number int,is_special boolean'],seasons:[seasons,'media_id uuid,show_id uuid,season_number int'],rewatches:[rewatches,'user_id uuid,media_id uuid,started_at timestamptz'],tracking_events:[events,'id uuid,user_id uuid,media_id uuid,action text,applied boolean,occurred_at_known boolean,occurred_at timestamptz,position_seconds real']};
+ const tables:any={media:[items,'id uuid,kind text'],tracking_state:[states,'user_id uuid,media_id uuid,watched boolean,last_watched_at timestamptz,position_seconds real,duration_seconds real,dropped boolean,paused boolean,updated_at timestamptz'],episodes:[episodes,'media_id uuid,show_id uuid,season_id uuid,season_number int,is_special boolean'],show_episodes:[episodes.map(episode=>({...episode,home_id:episode.show_id})),'media_id uuid,show_id uuid,season_id uuid,season_number int,is_special boolean,home_id uuid'],seasons:[seasons,'media_id uuid,show_id uuid,season_number int'],show_seasons:[seasons.map(season=>({...season,home_id:season.show_id})),'media_id uuid,show_id uuid,season_number int,home_id uuid'],rewatches:[rewatches,'user_id uuid,media_id uuid,started_at timestamptz'],tracking_events:[events,'id uuid,user_id uuid,media_id uuid,action text,applied boolean,occurred_at_known boolean,occurred_at timestamptz,position_seconds real']};
  await getSql().begin(async tx=>{
   await tx`SET TRANSACTION READ ONLY`;await tx`SET LOCAL statement_timeout='10s'`;await tx`SET LOCAL lock_timeout='1s'`;
   expect((await tx`select current_setting('transaction_read_only') as read_only,current_setting('statement_timeout') as statement_timeout,current_setting('lock_timeout') as lock_timeout`)[0]).toMatchObject({read_only:'on',statement_timeout:'10s',lock_timeout:'1s'});
@@ -44,11 +46,16 @@ run('Continue admits direct and inherited replay progress before projecting only
    // Name the source projection in its declared order; raw SQL bypasses Drizzle field mapping.
    values[variant]=Array.from(await tx.unsafe(`with ${ctes.join(',')} select id,own_rewatch as "ownRewatch",watched,progress,duration,dropped,kind from (${query.sql}) projected(id,own_rewatch,watched,progress,duration,dropped,kind)`,params));
   }
+  const shows=compile(`(seen=>db.select({id:sql\`show_id\`}).from(sql\`(${'${'}${startedShows}}) started\`))(${seen})`,userId),params=[...shows.params];
+  const ctes=Object.entries(tables).map(([name,[rows,columns]]:any)=>{params.push(JSON.stringify(rows));return `${name} as (select * from jsonb_to_recordset($${params.length}::text::jsonb) x(${columns}))`;});
+  const found=Array.from(await tx.unsafe(`with ${ctes.join(',')} ${shows.sql}`,params),(row:any)=>row.show_id).sort();
+  expect(found).toEqual(episodes.filter(e=>used(values.before).started.includes(e.media_id)).map(e=>e.show_id));
+  expect(found).toEqual([107,108].map(id));
   expect(values.before).toHaveLength(17);
-  expect(values.after.map((row:any)=>row.id)).toEqual([2,3,5,6,7,8,9,10,11,12,14,16,17].map(id));
+  expect(values.after.map((row:any)=>row.id)).toEqual([3,5,6,7,8,9,10,11,12,14,16,17].map(id));
   expect(values.after).toEqual(values.before.filter((row:any)=>values.after.some((admitted:any)=>admitted.id===row.id)));
-  expect(used(values.after)).toEqual(used(values.before));
-  expect(used(values.after)).toEqual({started:[2,3,5,7,8,9,10,14,16,17].map(id),active:[3,5,6,7,8,12].map(id)});
+  expect(used(values.after).active).toEqual(used(values.before).active);
+  expect(used(values.before)).toEqual({started:[2,3,5,7,8,9,10,14,16,17].map(id),active:[3,5,6,7,8,12].map(id)});
   expect(values.after.find((row:any)=>row.id===id(11))).toMatchObject({watched:false,progress:0,ownRewatch:false});
   expect(values.after.find((row:any)=>row.id===id(17))).toMatchObject({watched:true,progress:0,ownRewatch:true});
  });

@@ -7,6 +7,7 @@ import { seerrAllows, seerrIssueKind, seerrIssueOpen, SeerrPermission, type Seer
 import { getSeerr } from '#lib/providers/seerr/connection.server.js';
 import { readerOf } from '#lib/providers/seerr/reader.server.js';
 import { requestIdentity } from '#lib/providers/seerr/requests.server.js';
+import { linkedPlace } from '#lib/catalogue/show-links.server.js';
 import { getConfig } from '#lib/server/config.js';
 import { getDb } from '#lib/server/db/index.js';
 import { classifyFailure, diagnosticErrorCode, logDiagnostic } from '#lib/server/diagnostics/index.js';
@@ -125,14 +126,18 @@ export async function executeReport(action: OutboxAction, resolve: Resolve = get
     if (!mine) return;
     const { adapter, account } = await resolve(row.userId, mine.instanceId, { connectionId: action.connectionId, accountGeneration: action.accountGeneration });
     if (!reports(account.permissions)) return;
-    // Some shows are a title of their own per season here, while Seerr has them as one.
-    const identity = await requestIdentity(row.workId), details = identity && await adapter.details(identity.kind, identity.id), mediaId = details?.mediaInfo?.id;
+    const identity = await requestIdentity(row.workId), special = row.season === 0;
+    // A season that is a show of its own is one there too. Seerr may still only know the show it is a season of.
+    const place = identity?.kind === 'show' ? await linkedPlace(row.workId, row.season ?? undefined) : undefined;
+    let season = special ? 0 : row.season ?? 0, mediaId = place && (await adapter.details('show', Number(place.tmdbId))).mediaInfo?.id;
+    if (place && mediaId) season = place.seasonNumber;
+    else mediaId = identity && (await adapter.details(identity.kind, identity.id)).mediaInfo?.id;
     if (!identity || !mediaId) {
       await off();
       return;
     }
-    const first = (await unsent(db, reportId)).find((word) => word.first), special = row.season === 0;
-    const issue = await adapter.report({ mediaId, kind: kinds[row.about], message: messageOf(row, first?.body), season: identity.season ?? (special ? 0 : row.season ?? 0), episode: special ? 0 : row.episode ?? 0 }, account.id);
+    const first = (await unsent(db, reportId)).find((word) => word.first);
+    const issue = await adapter.report({ mediaId, kind: kinds[row.about], message: messageOf(row, first?.body), season, episode: special ? 0 : row.episode ?? 0 }, account.id);
     await db.transaction(async (tx) => {
       await tx.execute(sql`update title_reports set seerr_instance_id = ${mine.instanceId}, seerr_issue_id = ${issue.id}, seerr_open = ${issue.status === seerrIssueOpen}, seerr_updated = ${issue.updatedAt} where id = ${reportId}`);
       const opener = issue.comments.toSorted((one, other) => one.id - other.id)[0];
