@@ -1,20 +1,23 @@
 // What there is to stick: every title with its stickers, drawn beforehand by `make/`. The titles and their pictures are someone's own library, so they are never in the repository: `make/` puts them in `LIBRARY`, and the page asks for them there.
-export type Kind = 'logo' | 'name' | 'art' | 'cutout' | 'popout' | 'print' | 'pixel' | 'shape' | 'stamp' | 'thing' | 'number' | 'label' | 'colours';
-/** `picked`: ground, front, third, light, dark. `foil`: the three a holo or glitter one shines in. `pulled`: every colour found, with how much of the artwork it is out of a thousand. */
-export type Title = { name: string; medium: string; year?: number; kinds: Kind[]; poor?: 1; mood: Mood; picked: string[]; foil: string[]; pulled: [string, number][]; from_: ('cover' | 'wide' | 'logo' | 'cutout')[] };
+export type Kind = 'logo' | 'name' | 'art' | 'cutout' | 'stand' | 'echo' | 'popout' | 'print' | 'pixel' | 'shape' | 'stamp' | 'thing' | 'number' | 'label' | 'colours';
+/** `pack`: the few it gives, chosen once and kept. `picked`: ground, front, third, light, dark. `foil`: the three a holo or glitter one shines in. `pulled`: every colour found, with how much of the artwork it is out of a thousand. */
+export type Title = { name: string; medium: string; year?: number; kinds: Kind[]; pack: Kind[]; poor?: 1; mood: Mood; picked: string[]; foil: string[]; pulled: [string, number][]; from_: ('cover' | 'wide' | 'logo' | 'cutout')[] };
 export type Mood = 'vibrant' | 'mixed' | 'one' | 'dark' | 'muted' | 'pale' | 'bw' | 'none';
-export type Library = { titles: Title[]; ready: string[]; who: string[]; clean: string[]; failed: [string, string][]; count: { covers: number; cover: number; wide: number; tried: number; why: [string, number][] }; times: Record<Kind, number>; models: [number, number]; all: number; stickers: number };
+/** `versions`: the packs photographed in every finish by `make/versions.cjs`, one line a title in versions.webp. `full`: shows with seven or eight. */
+export type Library = { titles: Title[]; ready: string[]; who: string[]; clean: string[]; failed: [string, string][]; count: { covers: number; cover: number; wide: number; tried: number; why: [string, number][] }; times: Record<Kind, number>; models: [number, number]; all: number; stickers: number; shows: { all: number; full: number }; versions: { at: number; on: string[] }[] };
 export type One = { id: string; finish: string };
 export type Sheet = { name: string; line: string; ones: One[]; at: number };
 /** Where a stuck one is, as a share of the wall from its middle, and how far it is turned. */
 export type Stuck = One & { x: number; y: number; turn: number };
 
-/** In the order a sheet takes them: eight at most, the first eight there are. */
+/** Every kind there is. Which of them a title gives is in its `pack`. */
 export const kinds: [Kind, string, string][] = [
   ['logo', 'Logo', 'The title’s own logo. If any of it would be white on white, one of its colours goes behind it.'],
   ['name', 'Made logo', 'For a title without one: its name, in lettering its genre picks.'],
   ['art', 'Ready-made cutout', 'Your Jellyfin already has it cut out, mostly from Fanart.'],
   ['cutout', 'Cutout', 'The ready-made one without the name. If there is none, lifted off the cover, only if it comes out clean.'],
+  ['stand', 'On a shape', 'The cutout in front of the shape its genre picks, in the title’s colours.'],
+  ['echo', 'Echo', 'The cutout, with its own outline twice behind it in two of its colours.'],
   ['popout', 'Pop out', 'The same one, climbing out of a badge in the title’s colours.'],
   ['print', 'Screen print', 'The same one in four of the title’s colours, light to dark, with dots.'],
   ['thing', 'The thing itself', 'A tape, a TV, a cartridge, a record, a book or an issue, with the title on it.'],
@@ -44,7 +47,7 @@ const odds: [string, number][] = [['plain', 38], ['shiny', 26], ['holo', 18], ['
 export const finishFor = (id: string) => { let at = chance(`${id}!`) * 100; return [odds.find(([, much]) => (at -= much) < 0)?.[0] ?? 'plain', ...(chance(`glitter ${id}`) < 1 / 6 ? ['glitter'] : [])].join('+'); };
 /** The three colours of a title's foil, from 0 to 1. */
 export const tintOf = (library: Library) => (id: string) => library.titles[Number(id.split('/')[0])]?.foil.map((colour) => [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16) / 255));
-export const sheetOf = ({ titles }: Library, at: number): Sheet => { const { name, medium, year, kinds: has } = titles[at]!; return { name, line: [medium, year].filter(Boolean).join(' · '), at, ones: kinds.filter(([kind]) => has.includes(kind)).slice(0, 8).map(([kind]) => ({ id: `${at}/${kind}`, finish: finishFor(`${at}/${kind}`) })) }; };
+export const sheetOf = ({ titles }: Library, at: number): Sheet => { const { name, medium, year, pack } = titles[at]!; return { name, line: [medium, year].filter(Boolean).join(' · '), at, ones: pack.map((kind) => ({ id: `${at}/${kind}`, finish: finishFor(`${at}/${kind}`) })) }; };
 
 const pages = new Map<number, Promise<HTMLImageElement>>();
 const page = (at: number) => { let there = pages.get(at); if (!there) { const image = new Image(); image.src = `${at}.webp`; pages.set(at, there = image.decode().then(() => image)); } return there; };

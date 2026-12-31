@@ -17,7 +17,7 @@
   const kept = (): Stuck[] => { try { const all = JSON.parse(localStorage.getItem(key) ?? 'null'); if (Array.isArray(all)) return all.filter((one) => typeof one?.id === 'string' && titles[Number(one.id.split('/')[0])]?.kinds.includes(kindOf(one.id)) && [one.x, one.y, one.turn].every(Number.isFinite)); } catch { /* none, then */ } return before(); };
   const stuck = kept(), good = titles.map((_, at) => at).filter((at) => titles[at]!.kinds.includes('art') && titles[at]!.kinds.includes('cutout'));
 
-  let many = $state(stuck.length), hand = $state(false), loud = $state(true), dark = $state(false), finish = $state('mixed'), foil = $state('own'), glitter = $state(false), view = $state('wall'), front = $state(0);
+  let many = $state(stuck.length), hand = $state(false), loud = $state(true), dark = $state(false), finish = $state('plain'), foil = $state('own'), glitter = $state(false), view = $state('wall'), front = $state(0);
   // A title at random, never one that was just there.
   let seen: number[] = [];
   const draw = (medium?: string) => { const all = titles.map((_, at) => at).filter((at) => !medium || titles[at]!.medium === medium); let left = all.filter((at) => !seen.includes(at)); if (!left.length) { seen = seen.filter((at) => !all.includes(at)); left = all; } const at = left[Math.floor(Math.random() * left.length)]!; seen.push(at); return sheetOf(library, at); };
@@ -26,17 +26,20 @@
   /** What it is printed on, whether it glitters, and in whose colours it shines: three choices that go together. */
   const print = () => stickers.print((own) => { const [base, ...more] = own.split('+'), on = finish === 'mixed' ? base! : finish, shines = glitter || (finish === 'mixed' && more.includes('glitter')); return [on, ...(foil === 'own' ? ['own'] : []), ...(shines ? ['glitter'] : [])].join('+'); });
   print();
+  const foiled = $derived(glitter || finish === 'holo' || finish === 'mixed');
   const hush = () => { loud = !loud; sound.on = loud; };
   const lights = () => { dark = !dark; stickers.dark(dark); };
-  const open = (at: number) => { view = 'wall'; seen.push(at); void stickers.bring(sheetOf(library, at)); };
+  const open = (at: number, on?: string) => { view = 'wall'; if (on) { finish = on; if (dark !== (on === 'glow')) lights(); print(); } seen.push(at); void stickers.bring(sheetOf(library, at)); };
   let small = $state(narrow.matches), told = $state(!narrow.matches);
   onMount(() => { const hear = () => (small = narrow.matches); narrow.addEventListener('change', hear); return () => narrow.removeEventListener('change', hear); });
 
-  const views = [{ value: 'wall', label: 'Stick' }, { value: 'colours', label: 'Colours' }, { value: 'all', label: 'See all' }];
+  const views = [{ value: 'wall', label: 'Stick' }, { value: 'packs', label: 'Packs' }, { value: 'colours', label: 'Colours' }, { value: 'all', label: 'See all' }];
   const foils = [{ value: 'own', label: 'Artwork’s' }, { value: 'rainbow', label: 'Rainbow' }], roles = ['Ground', 'Front', 'Third', 'Light', 'Dark'], sources = { cover: 'Cover', wide: 'Wide', logo: 'Logo', cutout: 'Cutout' };
   const felt = moods.map(([mood, name, says]) => ({ mood, name, says, of: titles.flatMap((title, at) => (title.mood === mood ? [at] : [])) })).filter(({ of }) => of.length), feels = (at: number) => moods.find(([mood]) => mood === titles[at]!.mood)!;
   const shows = (at: number) => (['logo', 'name', 'popout', 'print', 'thing', 'number', 'colours'] as Kind[]).filter((kind) => titles[at]!.kinds.includes(kind)).slice(0, 5);
-  const finishes = [['mixed', 'Mixed'], ['plain', 'Plain'], ['shiny', 'Shiny'], ['holo', 'Holo'], ['gold', 'Gold'], ['glow', 'Glow']].map(([value, label]) => ({ value: value!, label: label! }));
+  /** Every title by how many stickers its pack has, the fullest first. */
+  const sizes = [...new Set(titles.map(({ pack }) => pack.length))].toSorted((a, b) => b - a).map((n) => ({ n, of: titles.flatMap(({ pack }, at) => (pack.length === n ? [at] : [])) })), called = (kind: Kind) => kinds.find(([k]) => k === kind)![1];
+  const finishes = [['plain', 'Plain'], ['shiny', 'Shiny'], ['holo', 'Holo'], ['gold', 'Gold'], ['glow', 'Glow'], ['mixed', 'Mixed']].map(([value, label]) => ({ value: value!, label: label! }));
   const shown = kinds.map(([kind, name, says]) => ({ kind, name, says, of: titles.flatMap((title, at) => (title.kinds.includes(kind) ? [{ title, at, i: title.kinds.indexOf(kind) }] : [])) }));
   const poor = titles.map((title, at) => ({ title, at })).filter(({ title }) => title.poor), done = count.cover + count.wide, seconds = (ms: number) => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(1)} s`);
 </script>
@@ -57,9 +60,9 @@
       <img src={back} alt="" />
       <div class="hands" role="application" aria-label={`Your profile with ${many} stickers on it. Pull one off the sheet and drop it here`} {@attach (host: HTMLElement) => stickers.on(host)}></div>
     </div>
-    <div class="who" class:hand><Stack gap="nest"><div class="face"><Avatar name={me.name} art={me.face} size="fill" /></div><Text as="h1" role="hero">{me.name}</Text><Text quiet>{many === 1 ? '1 sticker, there for good' : many ? `${many} stickers, there for good` : 'Nothing stuck here yet'}</Text></Stack></div>
+    <div class="who" class:hand class:low={foiled}><Stack gap="nest"><div class="face"><Avatar name={me.name} art={me.face} size="fill" /></div><Text as="h1" role="hero">{me.name}</Text><Text quiet>{many === 1 ? '1 sticker, there for good' : many ? `${many} stickers, there for good` : 'Nothing stuck here yet'}</Text></Stack></div>
   </div>
-  {#if view === 'wall' && told}<div class="made" class:hand><Surface material="glass" size="panel"><div class="inner"><Stack gap="nest"><Stack gap="tight"><Text as="h2" lines={1}>{titles[front]!.name}</Text><Text role="small" quiet>{feels(front)[1]}, {titles[front]!.pulled.length} colours found</Text></Stack>{@render origin(front)}</Stack></div></Surface></div>{/if}
+  {#if view === 'wall' && told}<div class="made" class:hand class:low={foiled}><Surface material="glass" size="panel"><div class="inner"><Stack gap="nest"><Stack gap="tight"><Text as="h2" lines={1}>{titles[front]!.name}</Text><Text role="small" quiet>{feels(front)[1]}, {titles[front]!.pulled.length} colours found</Text></Stack>{@render origin(front)}</Stack></div></Surface></div>{/if}
   {#if view === 'colours'}
     <Page>
       <Section title="How it picks" list="whole">
@@ -70,6 +73,28 @@
         <Section title={`${name} (${of.length})`} list="whole">
           {#snippet end()}<Text quiet>{says}</Text>{/snippet}
           <Stack gap="section">{#each of as at (at)}{@render row(at)}{/each}</Stack>
+        </Section>
+      {/each}
+    </Page>
+  {/if}
+  {#if view === 'packs'}
+    <Page>
+      <Section title="One pack for every title" list="whole">
+        <Stack gap="nest">
+          <Text as="p" role="read" long>A rule picks up to eight of the stickers a title can have, once, and that is its pack. It is the same for everyone and stays the same, also when the cover changes later. The same figure is in it three times at most, each time made another way. Ready-made cutouts and pop outs go first.</Text>
+          <Text as="p" role="read" long>Of the {library.shows.all} shows I have the artwork of, {library.shows.full} fill a pack with seven or eight. The other {library.shows.all - library.shows.full} get six, because nothing on their cover can be cut out. Every show here has a cover and a logo, so none gets fewer. A title without any artwork gets two or three.</Text>
+        </Stack>
+      </Section>
+      {#each library.versions as { at, on }, n (at)}
+        <Section title={titles[at]!.name} mark={String(titles[at]!.pack.length)} list="whole">
+          {#snippet end()}<Text quiet>The same {titles[at]!.pack.length} stickers in five finishes. Which one you get could depend on how you earned it.</Text>{/snippet}
+          <div class="versions">{#each on as value, i (value)}<div class="told"><button class="version" style:background-image="url(versions.webp)" style:background-size={`${on.length * 100}% ${library.versions.length * 100}%`} style:background-position={`${i * 100 / (on.length - 1)}% ${n * 100 / (library.versions.length - 1)}%`} aria-label={`${titles[at]!.name} in ${value}, open its sheet`} onclick={() => open(at, value)}></button><Text role="small" quiet>{finishes.find((one) => one.value === value)!.label}</Text></div>{/each}</div>
+        </Section>
+      {/each}
+      {#each sizes as { n, of } (n)}
+        <Section title={`Packs of ${n} (${of.length})`} list="whole">
+          <Stack gap="section">{#each of as at (at)}{@const left = titles[at]!.kinds.filter((kind) => !titles[at]!.pack.includes(kind))}
+            <Stack gap="nest"><Text as="h3" lines={1}>{titles[at]!.name}</Text><div class="pieces eight">{#each titles[at]!.pack as kind (kind)}{@render piece(at, kind)}{/each}</div>{#if left.length}<Text role="small" quiet>Also possible: {left.map((kind) => called(kind).toLowerCase()).join(', ')}</Text>{/if}</Stack>{/each}</Stack>
         </Section>
       {/each}
     </Page>
@@ -106,7 +131,7 @@
       {/each}
       <Section title="What it would take on your server" list="whole">
         <Stack gap="nest">
-          <Text as="p" role="read" long>Ready-made cutouts cost nothing to find: they are already on your server, from Jellyfin’s Fanart plugin as far as I can tell. The rest is plain drawing: {seconds(Object.values(times).reduce((a, b) => a + b, 0))} for all thirteen kinds of one title, done once and kept. This page’s were drawn in a browser. The app could do the same, or the server with @napi-rs/canvas (MIT). It also needs 15 free typefaces (Open Font License or Apache).</Text>
+          <Text as="p" role="read" long>Ready-made cutouts cost nothing to find: they are already on your server, from Jellyfin’s Fanart plugin as far as I can tell. The rest is plain drawing: {seconds(Object.values(times).reduce((a, b) => a + b, 0))} for all {kinds.length} kinds of one title, done once and kept. This page’s were drawn in a browser. The app could do the same, or the server with @napi-rs/canvas (MIT). It also needs 15 free typefaces (Open Font License or Apache).</Text>
           <Text as="p" role="read" long>Only titles without a ready-made one need cutting: two small models and a program to run them. BiRefNet Lite (MIT, 192 MB) took {models[0].toFixed(1)} s a picture and IS-Net (Apache 2.0, 88 MB) {models[1].toFixed(1)} s, on four cores of the cloud computer I work on. I didn’t try it on your Mac mini. ONNX Runtime runs them (MIT). A third, PaddleOCR (Apache 2.0, 5 MB), finds lettering in a fifth of a second.</Text>
           <Text as="p" role="read" long>A cutout only counts when both models see the same figure, its edge is sharp, no lettering runs across it, and the cover doesn’t cut it off. A few of the {done} that passed still look wrong to me, such as a heart with a piece of lettering on it. They are left in, so you see what the rule really does.</Text>
         </Stack>
@@ -115,17 +140,18 @@
   {/if}
 {/snippet}
 {#snippet from()}<Button icon="image" bare label={told ? 'Hide what it’s made from' : 'What it’s made from'} pressed={told} onclick={() => (told = !told)} />{/snippet}
+{#snippet rest()}<Button icon="moon" bare label={dark ? 'Lights on' : 'Lights off'} pressed={dark} onclick={lights} /><Button icon={loud ? 'volume' : 'muted'} bare label={loud ? 'Sound off' : 'Sound on'} onclick={hush} /><Button icon="refresh" bare label="Empty the wall" onclick={() => stickers.clear()} />{/snippet}
 {#snippet printed()}
   <Segmented label="What they are printed on" options={finishes} bind:value={finish} onchange={print} />
   <Button bare={small} icon="sparkle" label="Glitter" pressed={glitter} onclick={() => { glitter = !glitter; print(); }} />
-  {#if glitter || finish === 'holo' || finish === 'mixed'}<Segmented label="The colours holo and glitter shine in" options={foils} bind:value={foil} onchange={print} />{/if}
-  {#if small}{@render from()}{/if}
+  {#if small}{@render from()}{@render rest()}{/if}
+  {#if foiled}<Segmented label="The colours holo and glitter shine in" options={foils} bind:value={foil} onchange={print} />{/if}
 {/snippet}
 {#snippet pick()}{#each media as medium (medium)}<Cell label={medium} onclick={() => { void stickers.bring(draw(medium)); }} />{/each}{/snippet}
 {#snippet bar()}
   <Dock at="top">
     {#snippet start()}<Stack across><Segmented label="What to look at" options={views} bind:value={view} /></Stack>{/snippet}
-    {#snippet end()}{#if view === 'wall'}<Stack across gap="nest"><Button icon="shuffle" bare={small} label="Another title" menu={pick} />{#if !small}{@render from()}{/if}<Button icon="moon" bare label={dark ? 'Lights on' : 'Lights off'} pressed={dark} onclick={lights} /><Button icon={loud ? 'volume' : 'muted'} bare label={loud ? 'Sound off' : 'Sound on'} onclick={hush} /><Button icon="refresh" bare label="Empty the wall" onclick={() => stickers.clear()} /></Stack>{/if}{/snippet}
+    {#snippet end()}{#if view === 'wall'}<Stack across gap="nest"><Button icon="shuffle" bare={small} label="Another title" menu={pick} />{#if !small}{@render from()}{/if}{#if !small}{@render rest()}{/if}</Stack>{/if}{/snippet}
     {#snippet beside()}{/snippet}
     {#snippet under()}{#if view === 'wall' && small}<div class="foot">{@render printed()}</div>{/if}{/snippet}
   </Dock>
@@ -162,11 +188,15 @@
   .row { display: grid; grid-template-columns: var(--size-panel) minmax(0, 1fr); gap: var(--space-section); align-items: center; }
   .facts { min-width: 0; }
   .pieces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-gap); }
+  .pieces.eight { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--space-nest); }
+  .versions { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-gap); }
+  .version { display: block; width: 100%; aspect-ratio: 340 / 640; padding: 0; border: 0; border-radius: var(--radius); background: no-repeat; cursor: pointer; }
+  .version:focus-visible { outline: var(--size-line) solid var(--ink); }
   .pieces .one { width: 100%; max-width: var(--size-card); height: auto; aspect-ratio: 1; }
   .foot > :global(*) { pointer-events: auto; }
   .one { flex: none; width: var(--size-card); height: var(--size-card); padding: 0; border: 0; border-radius: var(--radius); background: no-repeat; cursor: pointer; }
   .one.still { cursor: default; }
   .one:focus-visible { outline: var(--size-line) solid var(--ink); }
   .told { flex: none; text-align: center; }
-  @media (max-width: 760px) { .foot { max-width: calc(100vw - 2 * var(--space-edge)); } .row { grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); } .made { top: calc(3 * var(--space-section) + 3 * var(--size-control)); right: var(--space-edge); width: auto; } .who { top: calc(2 * var(--space-section) + 3 * var(--size-control)); bottom: auto; } }
+  @media (max-width: 760px) { .versions { grid-template-columns: repeat(5, 45%); overflow-x: auto; scrollbar-width: none; } .pieces.eight { grid-template-columns: repeat(4, minmax(0, 1fr)); } .foot { max-width: calc(100vw - 2 * var(--space-edge)); } .row { grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); } .made { top: calc(3 * var(--space-section) + 3 * var(--size-control)); right: var(--space-edge); width: auto; } .who { top: calc(2 * var(--space-section) + 3 * var(--size-control)); bottom: auto; } .who.low, .made.low { translate: 0 calc(var(--size-control) + var(--space-nest)); } }
 </style>
