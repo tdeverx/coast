@@ -76,19 +76,26 @@ export class Shelf<Item extends ShelfItem = MediaView, All extends Known = Known
   get as() { return Object.values(this.said).join(' '); }
   get heights() { const had = this.#heights.get(this.as) ?? new Map<string, number>(); this.#heights.set(this.as, had); return had; }
   say = (more: Partial<Said>) => { this.shown = {}; this.said = { ...this.said, ...more }; if (this.said.which !== 'here' && !this.#kept) void this.#keep(); if (asksWhere(this.said) && !this.#where) void this.#locate(); };
-  async #keep() {
-    try { this.failed = false; this.#kept = await this.source.kept?.(this.#gone.signal); } catch { if (!this.#gone.signal.aborted) this.failed = true; }
+  /** The last time each was asked for. */
+  #asked: { kept?: Promise<void>; where?: Promise<void> } = {};
+  #keep = () => (this.#asked.kept = this.#readKept());
+  #locate = () => (this.#asked.where = this.#readWhere());
+  async #readKept() {
+    try { this.failed = false; this.#kept = await this.source.kept?.(this.#gone.signal); } catch { this.#asked.kept = undefined; if (!this.#gone.signal.aborted) this.failed = true; }
   }
-  async #locate() {
+  async #readWhere() {
     if (!this.source.where) return;
-    try { this.failed = false; this.#where = new Map((await this.source.where(this.#gone.signal)).map((one) => [one.id, one])); } catch { if (!this.#gone.signal.aborted) this.failed = true; }
+    try { this.failed = false; this.#where = new Map((await this.source.where(this.#gone.signal)).map((one) => [one.id, one])); } catch { this.#asked.where = undefined; if (!this.#gone.signal.aborted) this.failed = true; }
   }
   async load() {
     this.failed = this.gone = false;
+    // A page that opens on what is kept asks for that just before this.
+    const { kept, where } = this.all ? this.#asked : {};
     try {
       const all = await this.source.read(this.#gone.signal), said = this.#begin(all), says = JSON.stringify(said);
       this.all = all;
-      await Promise.all([this.#kept || this.said.which !== 'here' ? this.#keep() : undefined, this.#where || asksWhere(this.said) ? this.#locate() : undefined]);
+      // What was asked for since then is as new as this is, so it is waited for and not asked again.
+      await Promise.all([this.#kept || this.said.which !== 'here' ? (this.#asked.kept === kept ? this.#keep() : this.#asked.kept) : undefined, this.#where || asksWhere(this.said) ? (this.#asked.where === where ? this.#locate() : this.#asked.where) : undefined]);
       if (says !== this.#said) { const first = !this.#said; this.#said = says; if (!first || says !== '{}') this.say(said); }
     } catch (cause) { if (!this.#gone.signal.aborted) { this.failed = true; this.gone = cause instanceof ApiError && [403, 404].includes(cause.status); } }
   }
