@@ -4,6 +4,7 @@ const labels: Record<string, string> = {
   coast: 'Coast',
   jellyfin: 'Jellyfin',
   trakt: 'Trakt',
+  discord: 'Discord',
   seerr: 'Seerr',
   tmdb: 'TMDB',
   igdb: 'IGDB',

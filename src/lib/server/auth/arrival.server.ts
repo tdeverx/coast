@@ -13,6 +13,7 @@ import { getSql } from '../db';
 import { AppError } from '../security/errors';
 import { siteOrigin } from '../security/site';
 import { SESSION_COOKIE, setSessionCookie } from './cookies';
+import { discordSaid } from './discord.server';
 import { chooseHomeProfile, claimHomeProfile, homeProfilePicker, lookAtClaim } from './home-profiles.server';
 import { checkLoginRate, createFirstAdmin, requireAdmin, requireUser, type SessionUser } from './index';
 import { beginOnboardingImports, linkOnboarding, onboardingConnections, onboardingPending, onboardingServices, onboardingStatus, onboardingTraktServices, retryInitialImports, startOnboardingTrakt } from './onboarding';
@@ -44,7 +45,7 @@ export async function arriving(event: From, at: 'login' | 'setup' | 'invite' | '
   } else if (user && !(url.searchParams.has('as') && at === 'login')) redirect(303, next);
   else way = at === 'invite' ? 'invite' : at === 'register' ? 'register' : 'in';
   const [page, arts, who] = await Promise.all([signInPage(event), authArtwork('w1280'), way === 'who' ? whoIsThere(event) : null]);
-  return { ...page, way, arts, who, next, as: url.searchParams.get('as')?.slice(0, 254) ?? null, letters: !!siteOrigin(), me: user && !choosing && way !== 'claim' ? { username: user.username, name: user.settings.profile?.displayName || user.username, face: greets(user.settings.profile?.avatar) } : null };
+  return { ...page, said: discordSaid(url.searchParams.get('discord')), way, arts, who, next, as: url.searchParams.get('as')?.slice(0, 254) ?? null, letters: !!siteOrigin(), me: user && !choosing && way !== 'claim' ? { username: user.username, name: user.settings.profile?.displayName || user.username, face: greets(user.settings.profile?.avatar) } : null };
 }
 
 // Who is watching.

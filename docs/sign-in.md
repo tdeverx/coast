@@ -1,6 +1,6 @@
 # Signing in and security
 
-Coast has its own accounts. There is no sign-in through Google, Jellyfin or another service.
+Coast has its own accounts. There is no sign-in through Google, Jellyfin or another service, except through a Discord account that was linked first.
 
 ## Ways in
 
@@ -10,10 +10,11 @@ Coast has its own accounts. There is no sign-in through Google, Jellyfin or anot
 - **Another device**: the new device shows a code, as a picture to scan and as eight letters to type. Whoever is signed in on their phone scans it, or types it in Settings, Security, Devices. They see what the new device calls itself, its address and the code, confirm it's them as below, and it is in. The code lasts three minutes, works once, and opens nothing by itself: the new device also holds a token that is never shown. It stands behind the `#` of the link, so no server's log has it. No second step is asked, because the device that lets it in passed one. Confirming it's you there doesn't count on the new device: that has to do it itself before it changes how someone gets in, or opens Backstage. If the device that let it in is signed out before the new one went in, for example by a new password, the code is over. It counts as a strange sign-in like any other.
 
   Letting a device in that somebody else sent a code of gives them the account. So the page says to only do it with the device in front of you, and a scanned code alone never does it. An iPhone's camera opens the link in the browser and not in the installed Coast, which has a sign-in of its own; the typed code works there. It is in the new interface only.
+- **Discord**: only for whoever linked their Discord account and turned on **Sign in with Discord** there, which asks to confirm it's you. It never makes an account. A Discord account that isn't linked, or whose switch is off, opens nothing. The button only shows once somebody here turned it on, and only in the new interface. See [Discord](discord.md).
 
 An account needs at least one way in. The last one cannot be turned off.
 
-A **second step** is only asked after a password: a code from an authenticator app, or by email. A passkey or an emailed code is enough by itself. The first second step brings ten recovery codes, which are shown once and work once each. The classic interface asks for the second step too. Places that take a password but have no room for a second step refuse such an account.
+A **second step** is only asked after a password: a code from an authenticator app, or by email. A passkey, an emailed code or Discord is enough by itself. The first second step brings ten recovery codes, which are shown once and work once each. The classic interface asks for the second step too. Places that take a password but have no room for a second step refuse such an account.
 
 If someone loses everything, an admin who may change that account turns its second step off in Backstage, under People on that person’s page (`DELETE /api/v1/admin/users/{id}/second-step`), after checking who is asking some other way. Nobody else can clear the owner's.
 

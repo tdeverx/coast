@@ -27,6 +27,7 @@
 - [Public API](public-api.md): scoped tokens, reads, writes, signed webhooks, pagination and errors.
 - [Emails people choose](emails.md): what Coast tells by email, when, the newsletter, and what it never sends.
 - [Coast as an app on a device](app.md): installing it, notifications while it is closed, and what is there without a connection.
+- [Discord](discord.md): what someone is on, on their Discord profile, and signing in with a linked account.
 - [News of the server in another app](server-webhooks.md): the administrators' webhooks for Discord, ntfy, Gotify, Home Assistant and others.
 
 ## Operations and development

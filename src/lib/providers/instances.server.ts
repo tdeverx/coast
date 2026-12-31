@@ -22,11 +22,13 @@ import { getConfig, parseConfig, type CoastConfig } from '#lib/server/config.js'
 import { jobExecution, jobLeaseValidSql, JobYield } from '#lib/server/queue/execution.js';
 import { JellyfinAdapter } from '#lib/providers/jellyfin/adapter.server.js';
 import { COMIC_VINE_BASE_URL, comicSetupNotice, ComicVineAdapter, comicVineCredentialsSchema } from './comic-vine/adapter.server';
+import { discordSettings } from './discord/activity';
+import { DISCORD_URL, discordAppSchema, verifyDiscordApp } from './discord/api.server';
 import { authenticatedTmdbTransport } from './tmdb/connection.server';
 
 const uuid = v.pipe(v.string(), v.uuid());
 
-const providerSchema = v.picklist(['tmdb', 'jellyfin', 'trakt', 'seerr', 'igdb', 'steam', 'comic-vine']);
+const providerSchema = v.picklist(['tmdb', 'jellyfin', 'trakt', 'seerr', 'igdb', 'steam', 'comic-vine', 'discord']);
 
 const configureSchema = v.object({
   id: v.optional(uuid),
@@ -60,7 +62,7 @@ export async function configureInstance(adminId: string, input: unknown, signal?
         ? IGDB_BASE_URL
         : data.provider === 'steam' ? STEAM_BASE_URL : data.provider === 'trakt'
           ? 'https://api.trakt.tv'
-          : data.baseUrl;
+          : data.provider === 'discord' ? DISCORD_URL : data.baseUrl;
   if (!baseUrl) throw new Error('The server URL is required.');
   const [previous] = data.id
     ? await getDb().select().from(providerInstances).where(eq(providerInstances.id, data.id))
@@ -83,7 +85,7 @@ export async function configureInstance(adminId: string, input: unknown, signal?
       );
   }
   for (const url of [baseUrl, ...(lanUrl ? [lanUrl] : [])]) {
-    if (config.serverAllowlist.length && !['tmdb','trakt','igdb','steam','comic-vine'].includes(data.provider) &&
+    if (config.serverAllowlist.length && !['tmdb','trakt','igdb','steam','comic-vine','discord'].includes(data.provider) &&
       !config.serverAllowlist.some(entry => entry === new URL(url).hostname || entry === url.replace(/\/$/, '')))
       throw new Error('This service is outside the administrator server allowlist.');
     if (data.provider === 'jellyfin')
@@ -189,6 +191,12 @@ export async function configureInstance(adminId: string, input: unknown, signal?
     // IGDB uses an app token acquired server-side; save only its application credentials.
     for (const key of Object.keys(secret))
       if (!['clientId', 'clientSecret'].includes(key)) delete secret[key];
+  }
+  if (data.provider === 'discord') {
+    const parsed = v.safeParse(discordAppSchema, secret);
+    if (!parsed.success) throw new AppError(400, 'Discord requires the client ID and client secret of your Discord app.');
+    await verifyDiscordApp(parsed.output);
+    for (const key of Object.keys(secret)) if (!['clientId', 'clientSecret'].includes(key)) delete secret[key];
   }
   if (data.provider === 'comic-vine') {
     const parsed = v.safeParse(comicVineCredentialsSchema, secret);
@@ -331,6 +339,7 @@ export async function listProviders(userId: string, includeDisabled = false) {
                 liveRead: connection.settings.liveRead,
                 sync: connection.settings.sync,
                 ...(instance.provider === 'trakt' ? { traktAccess: connection.settings.traktAccess, historyPending:connection.settings.historyPending, traktSync: connection.settings.traktSync } : {}),
+                ...(instance.provider === 'discord' ? discordSettings(connection.settings) : {}),
                 importOwned: connection.settings.importOwned,
                 importPlaytime: connection.settings.importPlaytime,
                 importAchievements: connection.settings.importAchievements,
@@ -370,7 +379,7 @@ export function instanceFetchConfig(instance: ServerInstance) {
 }
 
 async function checkedInstanceConfig(instance: ServerInstance, current?: CoastConfig): Promise<ProviderFetchConfig> {
-  const fixed = ['tmdb', 'trakt', 'igdb', 'steam', 'comic-vine'].includes(instance.provider);
+  const fixed = ['tmdb', 'trakt', 'igdb', 'steam', 'comic-vine', 'discord'].includes(instance.provider);
   if (
     fixed &&
     instance.baseUrl !==
@@ -378,7 +387,7 @@ async function checkedInstanceConfig(instance: ServerInstance, current?: CoastCo
         ? 'https://api.themoviedb.org'
         : instance.provider === 'igdb'
           ? IGDB_BASE_URL
-          : instance.provider === 'steam' ? STEAM_BASE_URL : 'https://api.trakt.tv')
+          : instance.provider === 'steam' ? STEAM_BASE_URL : instance.provider === 'discord' ? DISCORD_URL : 'https://api.trakt.tv')
   )
     throw new Error('This global provider URL is not allowed.');
   const baseUrl = instanceServerUrl(instance);

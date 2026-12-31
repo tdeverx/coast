@@ -29,6 +29,7 @@
 
 {#snippet passkey()}{#if arrival.passkeys}<Cell icon="fingerprint" label="Passkey" onclick={arrival.passkey} />{/if}{/snippet}
 {#snippet mail()}{#if arrival.mails}<Cell icon="mail" label="Email code or link" onclick={arrival.letter} />{/if}{/snippet}
+{#snippet discord()}{#if page.discord}<Cell icon="chat" label="Discord" onclick={arrival.discord} />{/if}{/snippet}
 {#snippet scan()}<Cell icon="phone" label="Use another device" opens onclick={() => arrival.go('scan')} />{/snippet}
 {#snippet others()}
   {#if arrival.by !== 'email' && arrival.ways.includes('email')}<Cell icon="mail" label="Email me a code" onclick={() => arrival.instead('email')} />{/if}
@@ -51,10 +52,10 @@
   {#if step === 'how'}
     <Faces as="fan" whole open people={arrival.faces} value={arrival.person.id} label="Who" bind:front={() => arrival.front, arrival.look} onopen={() => {}} />
     {#if arrival.stranger}<Button wide tinted icon="arrow" label="Continue" onclick={() => arrival.go('door')} />
-    {:else}<Cells label="Ways to sign in" disabled={arrival.busy} state={wrong ? 'wrong' : undefined} message={wrong}>{@render passkey()}{@render mail()}{@render scan()}<Cell icon="key" label="Password" opens onclick={() => arrival.go('password')} /></Cells>{/if}
+    {:else}<Cells label="Ways to sign in" disabled={arrival.busy} state={wrong ? 'wrong' : undefined} message={wrong}>{@render passkey()}{@render mail()}{@render discord()}{@render scan()}<Cell icon="key" label="Password" opens onclick={() => arrival.go('password')} /></Cells>{/if}
   {:else if step === 'door'}
     {@render fields()}
-    <Cells title="Or" disabled={arrival.busy}>{@render passkey()}{@render mail()}{@render scan()}</Cells>
+    <Cells title="Or" disabled={arrival.busy}>{@render passkey()}{@render mail()}{@render discord()}{@render scan()}</Cells>
     {#if page.registrationMode === 'open'}<Cells label="New here"><Cell icon="user" label="Make an account" opens href="/register" /></Cells>{/if}
   {:else if step === 'password'}
     <Profile name={arrival.person.name} art={arrival.person.face} line={`@${arrival.person.id}`} />
