@@ -10,7 +10,6 @@
   import Trouble from '../Trouble.svelte';
   import { makerHref } from '#lib/media/makers.js';
   import { labelPath } from '#lib/topics.js';
-  import { getProviderGenre } from '#lib/recommendations/row-catalog.js';
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
   import { picturesOf } from '../pictures';
@@ -20,8 +19,9 @@
   import type { DynamicMedium } from '#lib/recommendations/model.js';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import { explains, suggests, taste } from '../taste/taste.svelte';
-  import { aboutOf, makes, type Kind } from './spread';
+  import { aboutOf, makes } from './spread';
   import type { Line } from './visit.svelte';
+  import { foundOf, genreWords, kinds, now, plain, topicOf, upper, type Words } from './words';
   import { clock } from '../when';
   import { written } from 'coastal/plain';
   let { line, known, keeps, onretry }: {
@@ -41,17 +41,9 @@
   const point = (one: One) => (is: boolean) => { if (is) over = one; else if (own.row === 'loved' && over === one) over = undefined; };
   const open = (id: string) => void goto(`/media/${id}`);
   const wideOf = (item: ShelfItem) => picturesOf(item, true)[0];
-  const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-  const kinds: Record<Kind, string> = { movie: 'movies', show: 'shows', album: 'albums', book: 'books', comic: 'comics', game: 'games' };
   const media: Record<DynamicMedium, string> = { screen: 'movies and shows', music: 'music', reading: 'books and comics', game: 'games' };
-  const now = (kind: Kind) => (kind === 'book' || kind === 'comic' ? 'to read now' : 'to play now');
-  /** What is out there, by what the catalogue calls it. */
-  const foundOf = (kind: Kind, variant: string, genre?: string) => {
-    const of = genre ? `${(getProviderGenre(genre)?.label ?? genre).toLowerCase()} ${kinds[kind]}` : kinds[kind];
-    return variant.endsWith('upcoming') ? `${upper(of)} coming soon` : variant.endsWith('rated') ? `Top rated ${of}` : variant.endsWith('popular') ? `Popular ${of}` : variant === 'library' ? `${upper(of)} ${now(kind)}` : `Discover ${of}`;
-  };
-  const topic = $derived('genre' in own && own.genre ? getProviderGenre(own.genre)?.label ?? own.genre : '');
-  const genre = $derived(own.row === 'genre' ? [upper(topic), own.kind && kinds[own.kind], own.here && now(own.kind ?? 'movie')].filter(Boolean).join(' ') : own.row === 'by' ? own.name : '');
+  /** A genre or whoever made it is the one name in these titles. The words round it stay plain. */
+  const words = $derived<Words | undefined>(own.row === 'by' ? { before: 'From', name: own.name } : genreWords(own, doingsOf(cards)));
   const shown = $derived(over ?? cards[0]);
   /** The same row in other words, for one they said they like. */
   const alike = $derived(own.row === 'because' ? 'Because you liked' : 'More like');
@@ -63,11 +55,9 @@
       case 'top': return own.kind === 'movie' ? 'Top 10 movies' : 'Top 10 shows';
       case 'because': case 'like': return `${alike} ${nameOf(own.seed.item)}`;
       case 'meets': return all?.meet ? all.meet.map(nameOf).join(' meets ') : 'Between two you know';
-      case 'genre': return genre;
-      case 'by': return `From ${own.name}`;
+      case 'genre': case 'by': case 'mixed': return words ? plain(words) : '';
       case 'here': return `${upper(kinds[own.kind])} ${now(own.kind)}`;
-      case 'found': return foundOf(own.kind, own.variant, own.genre);
-      case 'mixed': return `${getProviderGenre(own.genre)?.label ?? own.genre} to ${doingsOf(cards).join(', ').replace(/, ([^,]*)$/, ' and $1')}`;
+      case 'found': return upper(plain(words ?? foundOf(own.kind, own.variant)));
       case 'newest': return `The newest ${kinds[own.kind]}`;
       case 'out': return own.section === 'recent' ? `Just out: ${media[own.medium]}` : `Popular right now: ${media[own.medium]}`;
       case 'friendly': return `${upper(media[own.medium])} your friends are into`;
@@ -90,7 +80,7 @@
   });
   /** Only words that lead to a page this person may open are cut out. */
   const leads = $derived(canOf(page.data).all);
-  const says = $derived(own.row === 'loved' ? (cards.length ? lovedSays : undefined) : own.row === 'like' || own.row === 'because' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : topic || own.row === 'by' ? (cards.length && leads ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
+  const says = $derived(own.row === 'loved' ? (cards.length ? lovedSays : undefined) : own.row === 'like' || own.row === 'because' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : words ? (cards.length && leads ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
   /** People stand in circles. */
   const circles = $derived(own.row === 'music' && own.of === 'artists');
   const later = () => line.choose(ends.all[(ends.all.indexOf(Number(choice)) + 1) % ends.all.length]!);
@@ -102,7 +92,7 @@
 {#snippet beforeSays()}<Text role="title">Before</Text>{#if all?.next}{@render named(all.next)}{/if}{/snippet}
 {#snippet beforeEnd()}{#if all?.on}{@const when = untilOf(all.on)}{@const first = all.ready ? 'You’re ready' : all.minutes ? `${long(all.minutes)} to go` : ''}<Text quiet>{first ? `${first}, ${when.charAt(0).toLowerCase()}${when.slice(1)}` : when}</Text>{/if}{/snippet}
 {#snippet meetSays()}{#if all?.meet}{@render named(all.meet[0])}<Text role="title" quiet>meets</Text>{@render named(all.meet[1])}{/if}{/snippet}
-{#snippet genreSays()}{#if own.row === 'by'}<Text role="title">From</Text>{/if}{#if shown}<Swap id={shown.title.id} what={shown.title.wide} fit>{#snippet children(art)}<Cutout text={own.row === 'by' ? genre : name} {art} onclick={() => void goto(own.row === 'by' ? makerHref(`${own.of}s`, own.name) : labelPath(topic))} />{/snippet}</Swap>{/if}{/snippet}
+{#snippet genreSays()}{#if words && shown}{#if words.before}<Text role="title">{words.before}</Text>{/if}<Swap id={shown.title.id} what={shown.title.wide} fit>{#snippet children(art)}<Cutout text={words.name} {art} onclick={() => void goto(own.row === 'by' ? makerHref(`${own.of}s`, own.name) : labelPath(topicOf(own)))} />{/snippet}</Swap>{#if words.after}<Text role="title">{words.after}</Text>{/if}{/if}{/snippet}
 {#snippet starsSay()}<Text role="title">You gave these</Text><Rating label="Which rating" bind:value={() => Number(choice), (value) => { if (value) line.choose(value); }} />{/snippet}
 {#snippet timeSays()}<Text role="title">Over by</Text><Button icon="clock" label={clock(Number(choice))} onclick={later} />{/snippet}
 
