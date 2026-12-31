@@ -3,12 +3,29 @@
   "baseline": "c1b737f49368d8ea00482536114b32656cf01270",
   "blanketAcceptance": false,
   "review": [
-    "Long episode lists: an episode is never opened to look for more inside, lists read 500 at a time, and a slice far away in a row is one empty element. Nothing about what is shown changes."
+    "Long episode lists: an episode is never opened to look for more inside, lists read 500 at a time, and a slice far away in a row is one empty element. Nothing about what is shown changes.",
+    "A downloaded subtitle is waited for up to five minutes, and in a party another sound track or quality loads for one person while the others play on. Tried in Chrome with a real Jellyfin and a party of two; not in Safari, on a phone or with a real OpenSubtitles download."
   ],
   "files": {
+    "docs/synced-experiences.md": {
+      "previous": "29b09adf45a451bb2e19c7b9ae8ab4e077e1ef80426198ea034f53f51ff33d9e",
+      "current": "e63f2d892a2681c17583455129755ed6cf4cd880e5563caeae667c0f5766db3b"
+    },
     "package.json": {
       "previous": "e53b29b77213742901d744461b1b277f453799c6a6ef4eec42e30cf4ca1842d0",
       "current": "ae53d6c35c0ee5ed8d401aca1d4a0ccc717843e3d4516988834810269e5cd84f"
+    },
+    "src/lib/playback/client.svelte.ts": {
+      "previous": "40a4a8040ba522a7b09518136ff21600a9fc51e1715ca33474a07be8a3c53502",
+      "current": "a62045ce9faff6ccee95c5cc81171986047afcd7b54caf8aae3e850a3d99da79"
+    },
+    "src/lib/playback/engine.svelte.ts": {
+      "previous": "aa42626257132243fcad6d2825c2a802200feee51a5e2814f148a6c869127984",
+      "current": "bdb4b6e305183f694b59c1ffdfb07baeb95d9a881ec1caa73b059eed471146b6"
+    },
+    "src/lib/playback/synced/client.svelte.ts": {
+      "previous": "9335991952aa21f0d34ba4c9f7ee7fe6986dfb46b5596f90adf2ed39cc2165bf",
+      "current": "385e5380b7b249f9f3187c0f65f64dc8ce33888c087bb34c1a4e28355a399715"
     },
     "src/lib/server/queries/media-actions.ts": {
       "previous": "ae3a32f9a4ee2035a24ddcbefe53e251c18ded2bbd63cc627db8fe3d07ce094f",
@@ -22,9 +39,21 @@
       "previous": "4686d5e5f298cd121b115f0e1966e567ef5210b3b2145b2a7e906e3844b21803",
       "current": "48446d5b532846a59fdc0575645429b0bea7a98d7cdfbf855cd45124ed9a5b32"
     },
+    "src/lib/ui/components/PlaybackQualityMenu.svelte": {
+      "previous": "21c1b7c7c798cf4e5c6262a58447ae57f5abe7ae2fcdb1bfe099e0e6034ee1fc",
+      "current": "aa273c45b416d3fed8a6e9cd2bd1aa21c167b0d5ff49f91d5ba3f39370b4e986"
+    },
     "tests/performance-audit-register.test.ts": {
       "previous": "1dca836be57269079a44bf14c2c7cadc4491351a87abdbf06846ffd6cf5401fc",
       "current": "4e24a2ac8ec91611b8791682a160a1aeab50e68a62c63e99b284c99aba6674b5"
+    },
+    "tests/subtitle-playback.test.ts": {
+      "previous": "5689a7833bf755ce877ec3257f6256769b1ddcf0c5d60edac5afd82089a838fd",
+      "current": "69a8d5e65ca2d0dc22da5f7101900ecfad4071c0664d5fbb0e6b9bc1fa1cfba0"
+    },
+    "tests/synced-client.test.ts": {
+      "previous": "5be8764d85497f73b3b6f742d56b8c923d9ea14cc3133761d70caf437b932e5d",
+      "current": "8bc6b266e68cb13d14f294c3c9241a461790aa31033000371aab4514535a946c"
     }
   }
 }
