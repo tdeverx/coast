@@ -7,6 +7,8 @@ export const fit = (cards: boolean, beside = '', large = false): Attachment<HTML
   // by hand: large ones are never small to fit one more in
   const fewer = large ? 0.4 : 0;
   let times = 1;
+  // It may have been fitted before, by one that is gone. From its usual size it comes out the same each time, and a list that measures it comes to rest.
+  node.style.removeProperty('--outer-card');
   // Their usual size where this stands: smaller in a `Side`, unless they are what it is there for.
   const base = (!large && node.parentElement && getComputedStyle(node.parentElement).getPropertyValue('--outer-card').trim()) || 'var(--size-card)';
   const fill = () => {

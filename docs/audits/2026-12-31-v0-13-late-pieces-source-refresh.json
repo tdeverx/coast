@@ -9,7 +9,8 @@
     "Record what match explanations and About now say",
     "Record the row titles with only their genre cut out",
     "Record the logos of networks and studios",
-    "Record the pages that moved into Library, For You, profiles and Upcoming"
+    "Record the pages that moved into Library, For You, profiles and Upcoming",
+    "Record the cards that are fitted from their usual size"
   ],
   "files": {
     "docs/social.md": {
