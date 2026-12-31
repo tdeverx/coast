@@ -148,7 +148,7 @@
 {#snippet held()}<Whole {playback} {reading} {talk} you={link.people.find((one) => one.you) ?? link.you} part="pill" covered={!!says && screen.narrow} beside={!!says && !screen.narrow} aside={!!says || (up && link.open)} above={!over && saying ? stands : 0} shown={!link.asks} />{/snippet}
 {#snippet toast()}<Caption notes={[...begins, ...notes]} above={reading.open ? reading.hands.high : playback.stands} aside={link.open && !screen.narrow} waits={playback.hands.shows} onleave={(one) => { if (one.id === 'begins') joins = false; else leave(one); }} bind:saying bind:stands />{/snippet}
 
-<Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
-  film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
 <Viewport />
 <Frame {content} stage={playback.there ? film : reading.there ? book : ends ? end : undefined} {blur} hub={side} {pill} player={held} {toast} />
+<Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
+  film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />

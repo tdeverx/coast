@@ -163,6 +163,7 @@
   /** The glass of the pill itself, not of what hangs out of it. */
   const pill = $derived(stand?.querySelector('[data-lg-whole]')?.closest('[data-coast-liquid-material]'));
 
+  let hold = $state<HTMLElement>();
   let held = false, touched = false, timer: ReturnType<typeof setTimeout> | undefined;
   const room: Attachment<HTMLElement> = (node) => {
     const screen = node.closest<HTMLElement>('[data-layer]') ?? node;
@@ -204,13 +205,13 @@
 <svelte:window onkeydown={key} />
 
 <div class="player" class:small class:here {@attach room}>
-  <div class="hold" class:held={afloat.held} {@attach whole} {@attach afloat.drags} {@attach listen} {@attach share('--out', () => here, 'push', { hear: (share) => { inside = !share; stir(); }, gone: () => { inside = true; if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; stir(); }, carries: () => (here && !apart ? pill : undefined) })} {@attach follow('--apart', () => Number(apart), 'push', '')} {@attach share('--there', () => apart || !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--song', () => (here ? Number(song) : undefined), 'push', '')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
+  <div class="hold" bind:this={hold} class:held={afloat.held} {@attach whole} {@attach afloat.drags} {@attach listen} {@attach share('--out', () => here, 'push', { hear: (share) => { inside = !share; stir(); }, gone: () => { inside = true; if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; stir(); }, carries: () => (here && !apart ? pill : undefined) })} {@attach follow('--apart', () => Number(apart), 'push', '')} {@attach share('--there', () => apart || !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--song', () => (here ? Number(song) : undefined), 'push', '')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
     <div class="frame" {@attach lone}>
     {#if what}
       <div class="glass" class:flat={flat || idle} inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { if (opened && onfull) onfull(); else open = true; }}>
           <div class="picture" data-corner data-body bind:this={picture} {@attach fade(() => (flies(flight.out) ? HELD : here), 'push')}>
-            <div class="film" bind:this={film}><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img data-cover {@attach unbroken} src={art} alt="" draggable="false" />{/if}{/snippet}</Swap>{#if reel && what.kind === 'film' && !what.sky}<div class="moving"><Mirror of={reel} /></div>{/if}</div>
+            <div class="film" bind:this={film}><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img data-cover {@attach unbroken} src={art} alt="" draggable="false" />{/if}{/snippet}</Swap>{#if reel && what.kind === 'film' && !what.sky}<div class="moving"><Mirror of={reel} within={here ? hold : undefined} /></div>{/if}</div>
             <div class="dark"><Shade edge="bottom" /></div>
             <!-- The picture covers the glass, so it takes the same answer to a pointer as the glass does. -->
             <div class="tint" data-tint></div>
