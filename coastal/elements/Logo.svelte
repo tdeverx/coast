@@ -36,7 +36,7 @@
   .title { width: min(100%, var(--width-name), 2lh * var(--long), var(--own)); }
   .button { width: calc(var(--size-control-small) * var(--long)); }
   img { display: block; width: calc(100% * var(--whole)); max-width: none; height: auto; margin: calc(-100% * var(--above)) 0 calc(-100% * var(--below)) calc(-100% * var(--left)); }
-  /* All of it is there down to the foot of the lettering. By where the words begin only a little is left, and further on nothing, so they can be read. */
-  .fades > img { --foot: calc(100% * var(--ends)); mask-image: linear-gradient(var(--canvas) var(--foot), color-mix(in srgb, var(--canvas) var(--opacity-shimmer), transparent) calc(var(--foot) + var(--space-gap)), transparent calc(var(--foot) + var(--space-section))); }
+  /* All of it is there down to the foot of the lettering. By where the words begin only a little is left, and right after that nothing, so they can be read. */
+  .fades > img { --foot: calc(100% * var(--ends)); mask-image: linear-gradient(var(--canvas) var(--foot), transparent calc(var(--foot) + var(--space-gap) + var(--space-tight))); }
   .waits { visibility: hidden; height: 0; overflow: hidden; }
 </style>
