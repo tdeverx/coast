@@ -32,7 +32,7 @@ test('each list is a page of its own, so there is a way back from one to all of 
   expect(trailed([], at('/library?kind=movie'), '/library?kind=show', [])).toEqual([]);
 });
 
-type Making = { id?: string; name: string; layout: string; chapters: { id: string; name: string }[]; entries: { id: string; work: string; chapter?: string }[]; begin(entries?: object[]): void; edit(id: string): Promise<void>; put(one: object): void; take(id: string): void; move(entry: object, to: number): void; addChapter(name: string): void; dropChapter(id: string): void; flip(work: string, title: object): void; make(): Promise<string | undefined>; beside(is: boolean): void; on: boolean };
+type Making = { id?: string; name: string; layout: string; chapters: { id: string; name: string }[]; entries: { id: string; work: string; chapter?: string }[]; begin(entries?: object[]): void; edit(id: string): Promise<void>; put(one: object): void; take(id: string): void; move(entry: object, to: number): void; addChapter(name: string): void; dropChapter(id: string): void; says(story: string): void; flip(work: string, title: object): void; make(): Promise<string | undefined>; beside(is: boolean): void; on: boolean };
 /** The list as the app has it, with a server that writes down what it was asked. */
 async function made(titles: { id: string; work: string; name: string }[] = []) {
   const asked: [string, unknown][] = [], shared = globalThis as unknown as Record<string, unknown>;
@@ -61,6 +61,13 @@ test('what is changed in a list that is there is kept one after the other, with 
   await making.edit('l'); making.put(one('c')); making.move(making.entries[2]!, 0); making.take('t-b'); await Bun.sleep(5);
   expect(asked).toEqual([['lists/l/items', { mediaId: 'c' }], ['lists/l/arrange', { chapters: [], entries: [{ id: 'real-c', chapter: undefined }, { id: 't-a', chapter: undefined }, { id: 't-b', chapter: undefined }] }], ['lists/l/items', { entryId: 't-b' }]]);
   making.beside(true); making.beside(false); expect(making.on).toBe(false);
+});
+test('what a list is about goes along with its name, and can go again', async () => {
+  const { asked, making } = await made([one('a')]);
+  making.begin([one('a')]); making.name = 'Rain'; making.says('  For a wet evening '); await making.make();
+  expect(asked).toEqual([['lists', { name: 'Rain', description: 'For a wet evening', playlist: false, layout: 'letters', mediaIds: ['a'] }]]);
+  await making.edit('l'); making.says('Only at night'); making.says(' '); await Bun.sleep(5);
+  expect(asked.slice(1)).toEqual([['lists/l', { name: 'Rain', description: 'Only at night' }], ['lists/l', { name: 'Rain', description: null }]]);
 });
 test('put away while changes still wait, they go out with the id the server gave', async () => {
   const { asked, making } = await made([one('a')]);

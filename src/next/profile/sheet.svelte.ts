@@ -18,6 +18,7 @@ import { nightOf, type One } from '../for-you/cards';
 import { didRow, people, saidOn, starred } from '../together/feed';
 import { together, type Feed } from '../together/model';
 import { Editing } from './edit.svelte';
+import { copyProfile } from './link';
 import { keepsOf, type Keeps } from './kept';
 import { bestOf, didSeen, featured, moreFrom, saidSeen, type OpenProfile } from './rows';
 
@@ -178,21 +179,22 @@ export const profile = (username: string): Fill => hands => {
     return watchArtworkColour(picturesOf(painting.picture, true).map(unmarked), colour => { tint = colour; });
   });
   const top = $derived(painting && [featured(painting, friend, tint, score)]);
+  const link = (name: string, title?: string) => ({ icon: 'link' as const, label: 'Copy link to profile', onclick: () => void copyProfile(name, title) });
   const acts = (): Acts => {
     if (away) return { main: [{ icon: 'eye', label: 'Back to yours', onclick: () => seeAs(false) }] };
     if (one?.edit) return {
       main: [{ icon: 'settings', label: 'Make it yours', onclick: () => edit(one!) }],
-      more: hub.friends.accounts.length ? [{ icon: 'eye', label: 'See it as a friend does', onclick: () => seeAs(true) }] : [],
+      more: hub.friends.accounts.length ? [{ icon: 'eye', label: 'See it as a friend does', onclick: () => seeAs(true) }, link(username)] : [link(username)],
     };
     if (answer?.closed) return { main: [{
       icon: 'eye', label: answer.asked ? 'Asked' : 'Ask to see it', disabled: answer.asked, busy: asking, whenBusy: { label: 'Asking' }, onclick: () => void ask(),
     }] };
     const who = friend;
-    if (!who) return {};
+    if (!who) return one ? { more: [link(one.name, one.name)] } : {};
     const join = () => who.joins ? void hub.going.along(who.id) : hub.meet(who.id);
     return {
       main: hub.may().parties ? [{ icon: 'party', label: who.joins ? 'Join' : 'Watch together', onclick: join }] : [],
-      more: [{ icon: 'pin', label: 'Pin to the top', pressed: hub.friends.pinned(who), onclick: () => hub.friends.pin(who) }],
+      more: [{ icon: 'pin', label: 'Pin to the top', pressed: hub.friends.pinned(who), onclick: () => hub.friends.pin(who) }, link(who.name, who.name)],
     };
   };
 

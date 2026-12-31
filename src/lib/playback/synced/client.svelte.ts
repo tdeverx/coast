@@ -207,6 +207,12 @@ export async function leaveSynced(keepPlaying=syncPreferences.keepPlaying){
 let hurry:ReturnType<typeof setTimeout>|undefined;
 /** This player began to load. The sooner Coast hears of it, the less the others go back. */
 export function loadingInParty(){void pollSynced();}
+/** It can play again. The others may be waiting for just this, and a heartbeat under way left too early to say it. */
+let again=false;
+export function readyInParty(){
+  const r=syncedPlayer.room;if(!r?.bufferingPaused||r.paused)return;
+  if(polling)again=true;else void pollSynced();
+}
 export async function pollSynced(){
   const r=syncedPlayer.room;if(!r||polling||syncedPlayer.busy||syncedPlayer.changing)return;
   polling=true;const started=Date.now(), epoch=generation;
@@ -247,6 +253,8 @@ export async function pollSynced(){
   }catch(cause){if(epoch!==generation||syncedPlayer.room?.id!==r.id)return;syncedPlayer.notice=message(cause);if(isFeatureDisabled(cause)){await leaveSynced(true);return;}if(cause instanceof ApiError&&[401,403,404].includes(cause.status)){await leaveSynced(reader.session?.shared?true:syncPreferences.keepPlaying);alignPlayback({positionSeconds:0,paused:true});}else if(Date.now()-lastResponse>15000)alignPlayback({positionSeconds:playbackSnapshot()?.positionSeconds||0,paused:true});}
   finally{
     polling=false;followLine();
+    const now=again;again=false;
+    if(now)readyInParty();
     // While everyone waits, each moment until the next heartbeat is one they all sit through.
     if(syncedPlayer.room?.bufferingPaused&&!syncedPlayer.room.paused&&!hurry)hurry=setTimeout(()=>{hurry=undefined;void pollSynced();},500);
   }

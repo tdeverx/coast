@@ -18,7 +18,9 @@ export type RoomState = {
   settings:PartySettings;
   participants:{userId:string;username:string;avatar:string|null;joined:boolean;buffering:boolean;online:boolean;ready:boolean;unavailable:boolean;
     /** Coming to the party's place. Nobody waits for them until they are there. */
-    coming?:boolean}[];
+    coming?:boolean;
+    /** The party stands still until this person is there again. */
+    awaited?:boolean}[];
   /** This person's line stops the party again and again: ask for a lower bitrate. */
   lower?:boolean;
 };
@@ -34,19 +36,22 @@ export function timelinePosition(room:Pick<RoomState,'positionSeconds'|'paused'|
 /** An iPhone takes seconds from a jump until the picture moves again, and jumping once more only puts it further behind. */
 const slowLandingSeconds=1,longestLandingSeconds=8,chaseSeconds=6,jumpCountsMs=60_000;
 type Follower={currentSeconds:number;seeking:boolean;
+  /** Whether a jump under way can be sent somewhere else. */
+  redirects?:boolean;
   /** How long this player's last jump took until its picture moved, and how long ago that jump was. */
   landingSeconds?:number;sinceJumpMs?:number};
 type Followed={positionSeconds:number;force?:boolean;close?:boolean;paused?:boolean};
 /**
  * What a player does to follow the party. A jump set while another is still under way can be lost by the browser's own
  * player, which then reads on from where it was and never arrives, so the party waits for it for ever. The player waits
- * for the jump it is in, and is asked again once it has landed. After a jump it plays a little faster for what is left
+ * for the jump it is in, and is asked again once it has landed. Where Coast loads the pieces itself (`redirects`), a place
+ * somebody chose is taken at once. After a jump it plays a little faster for what is left
  * (`chase`), and where it landed too far ahead it holds until the party is there.
  */
 export function alignStep(player:Follower,party:Followed):'seek'|'wait'|'stay'|'chase'|'hold' {
   const behind=party.positionSeconds-player.currentSeconds,landing=player.landingSeconds??0;
   if(!party.force&&Math.abs(behind)<=(party.close&&landing<slowLandingSeconds?linedUpSeconds:inSyncSeconds))return 'stay';
-  if(player.seeking)return 'wait';
+  if(player.seeking)return party.force&&player.redirects?'seek':'wait';
   if(party.force||party.paused||(player.sinceJumpMs??Infinity)>jumpCountsMs)return 'seek';
   if(behind<0&&-behind<=landing+inSyncSeconds)return 'hold';
   return behind>0&&behind<=chaseSeconds&&landing>=slowLandingSeconds?'chase':'seek';

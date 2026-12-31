@@ -1,5 +1,5 @@
 import { noteNear } from '#lib/social/near.server.js';
-import {classifyCredits,type PlaybackSegment,type PlaybackChapter} from './credits';
+import {classifyCredits,creditsFromChapters,type PlaybackSegment,type PlaybackChapter} from './credits';
 import {providerCache} from '#lib/server/utils/provider-cache.js';
 import { homePlaybackBudget } from '#lib/sharing/home-budget.server.js';
 import {providerVideoCrop} from './provider-crop.server';
@@ -283,7 +283,8 @@ async function readPlaybackMarkers(session:Awaited<ReturnType<typeof verifyPlayb
       optionalMarkerRead(()=>adapter.mediaSegments(item.externalId,signal).catch(cause=>{if(cause instanceof ProviderHttpError&&cause.status===404)return [];throw cause;}),signal),
       optionalMarkerRead(()=>adapter.playbackChapters(item.externalId,connection.externalUserId!,signal),signal),
     ]);
-    return {segments:segments??[],chapters,complete:!!segments&&!!chapters};
+    // A server that did not answer may still have marked them, so only its answer lets a chapter stand in.
+    return {segments:segments?creditsFromChapters(session.durationSeconds??0,segments,chapters):[],chapters,complete:!!segments&&!!chapters};
   }catch{return {segments:[],complete:false};} // Optional provider evidence must never prevent a progress save.
 }
 /** `waitMs`: how long whoever asks can wait. The read goes on, for the next one who asks. */

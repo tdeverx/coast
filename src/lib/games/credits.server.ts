@@ -9,7 +9,7 @@ export async function storedGameCredits(ids:string[]){
  const rows=await getDb().select({person:{imdbId:gamePeople.imdbId,name:gamePeople.name,tmdbId:gamePeople.tmdbId,portrait:gamePeople.portrait},characters:gameCredits.characters}).from(gameCredits).innerJoin(gamePeople,eq(gamePeople.imdbId,gameCredits.personImdbId)).where(inArray(gameCredits.gameId,ids)).orderBy(gamePeople.name);
  const unique=new Map<string,{person:typeof rows[number]['person'];roles:Set<string>}>();
  for(const row of rows){let old=unique.get(row.person.imdbId);if(!old){old={person:row.person,roles:new Set()};unique.set(row.person.imdbId,old);}for(const character of row.characters)old.roles.add(character);}
- return [...unique.values()].map(({person,roles})=>{const character=creditRoles([...roles].join(' / '));return {id:`imdb:${person.imdbId}`,kind:'person' as const,title:person.name,poster:person.portrait??undefined,href:person.tmdbId?`/people/${person.tmdbId}`:`https://www.imdb.com/name/${person.imdbId}/`,captionSubtitle:character.preview||'Voice',imdbId:person.imdbId};});
+ return [...unique.values()].map(({person,roles})=>{const character=creditRoles([...roles].join(' / '));return {id:`imdb:${person.imdbId}`,kind:'person' as const,title:person.name,poster:person.portrait??undefined,href:person.tmdbId?`/people/${person.tmdbId}`:`https://www.imdb.com/name/${person.imdbId}/`,captionSubtitle:character.preview||'Voice',imdbId:person.imdbId,person:person.tmdbId??undefined};});
 }
 export async function storedProviderCredits(igdbId:string){
  const found=await getDb().select({id:gameExternalIds.gameId}).from(gameExternalIds).where(and(eq(gameExternalIds.provider,'igdb'),eq(gameExternalIds.externalId,igdbId)));

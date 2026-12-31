@@ -30,6 +30,8 @@ class Making {
   /** The one that is there already. */
   id = $state<string>();
   name = $state('');
+  /** What it is about, in someone's own words. */
+  story = $state('');
   layout = $state<ListLayout>('letters');
   playlist = $state(false);
   chapters = $state.raw<Chapter[]>([]);
@@ -48,7 +50,7 @@ class Making {
 
   readonly parts = $derived(chaptersOf(this.layout === 'chapters' ? this.chapters : [], this.entries));
   has = (work: string) => this.entries.some((one) => one.work === work);
-  #clear() { this.#turn += 1; this.cards.stop(); this.cards = new Cards<ShelfItem>('lists/cards', ({ entryId }) => entryId); this.id = this.into = undefined; this.name = ''; this.layout = 'letters'; this.playlist = this.loading = this.failed = this.busy = false; this.chapters = []; this.entries = []; this.#ids = new Map(); }
+  #clear() { this.#turn += 1; this.cards.stop(); this.cards = new Cards<ShelfItem>('lists/cards', ({ entryId }) => entryId); this.id = this.into = undefined; this.name = this.story = ''; this.layout = 'letters'; this.playlist = this.loading = this.failed = this.busy = false; this.chapters = []; this.entries = []; this.#ids = new Map(); }
   /** A new one. Whatever was in one that is not made yet stays, and this comes to it. */
   begin = (entries: Entry[] = []) => {
     if (!this.on || this.id) this.#clear();
@@ -70,7 +72,7 @@ class Making {
     try {
       const { list, titles } = await api<ListAnswer>(`lists/${id}/whole`, undefined, 'GET');
       if (turn !== this.#turn) return;
-      this.name = list.name; this.layout = list.layout; this.playlist = list.playlist; this.chapters = list.chapters;
+      this.name = list.name; this.story = list.description ?? ''; this.layout = list.layout; this.playlist = list.playlist; this.chapters = list.chapters;
       this.entries = titles.map(({ id, work, name, year, chapter }) => ({ id, work, name, line: year ? String(year) : undefined, chapter }));
       if (!this.into || !list.chapters.some((one) => one.id === this.into)) this.into = list.chapters.at(-1)?.id;
     } catch { if (turn === this.#turn) this.failed = true; }
@@ -122,6 +124,8 @@ class Making {
   dropChapter(id: string) { this.chapters = this.chapters.filter((one) => one.id !== id); if (this.into === id) this.into = this.chapters.at(-1)?.id; this.#set(this.entries.map((one) => (one.chapter === id ? { ...one, chapter: undefined } : one))); this.#arranged(); }
 
   called(name: string) { const { id } = this, to = name.trim(); if (!to) return; this.name = to; if (id) this.#keep(() => change(`lists/${id}`, { name: to }, 'PATCH')); }
+  /** Without words it says nothing about itself any more. */
+  says(story: string) { const { id, name } = this, to = story.trim(); this.story = to; if (id) this.#keep(() => change(`lists/${id}`, { name, description: to || null }, 'PATCH')); }
   shows(layout: ListLayout) { const { id, name } = this; if (this.layout === layout) return; this.layout = layout; if (id) this.#keep(() => change(`lists/${id}`, { name, layout }, 'PATCH')); }
 
   /** Makes the new one, and says which it is. */
@@ -130,8 +134,8 @@ class Making {
     if (this.id || this.busy || !name) return;
     this.busy = true;
     try {
-      const { playlist, layout, chapters } = this, entries = this.entries;
-      const { id } = await change<{ id: string }>('lists', { name, playlist, layout, mediaIds: entries.map(({ work }) => work) });
+      const { playlist, layout, chapters } = this, description = this.story.trim() || undefined, entries = this.entries;
+      const { id } = await change<{ id: string }>('lists', { name, description, playlist, layout, mediaIds: entries.map(({ work }) => work) });
       if (chapters.length) {
         // The places it gave them come in the same order.
         const { titles } = await api<ListAnswer>(`lists/${id}/whole`, undefined, 'GET');

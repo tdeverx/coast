@@ -67,4 +67,7 @@ test('a player follows the party by jumping, but never sets a jump while another
  // In the middle of a jump it waits for that one to land, whatever the party asks.
  expect(alignStep({currentSeconds:2261.886,seeking:true},{positionSeconds:2263.866})).toBe('wait');
  expect(alignStep({currentSeconds:100,seeking:true},{positionSeconds:100.2,force:true})).toBe('wait');
+ // Where Coast loads the pieces itself, a chosen place is taken on the way. The party's own progress is not worth starting over.
+ expect(alignStep({currentSeconds:100,seeking:true,redirects:true},{positionSeconds:400,force:true})).toBe('seek');
+ expect(alignStep({currentSeconds:100,seeking:true,redirects:true},{positionSeconds:103})).toBe('wait');
 });

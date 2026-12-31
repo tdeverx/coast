@@ -962,8 +962,8 @@ test('Jellyfin scenes keep each name and picture with its own place among them',
 });
 
 test('Jellyfin playback chapters verify requested item identity and retain only timing evidence',async()=>{
- const adapter=new JellyfinAdapter(async(path)=>{expect(path).toBe('/Users/viewer/Items/item?Fields=Chapters');return {Id:'item',Chapters:[{StartPositionTicks:123000000,Name:'generic chapter'}]};},'device','token');
- expect(await adapter.playbackChapters('item','viewer')).toEqual([{start:12.3}]);
+ const adapter=new JellyfinAdapter(async(path)=>{expect(path).toBe('/Users/viewer/Items/item?Fields=Chapters');return {Id:'item',Chapters:[{StartPositionTicks:123000000,Name:'generic chapter'},{StartPositionTicks:456000000,Name:'End Credits'}]};},'device','token');
+ expect(await adapter.playbackChapters('item','viewer')).toEqual([{start:12.3},{start:45.6,credits:true}]);
  const unrelated=new JellyfinAdapter(async()=>({Id:'other',Chapters:[]}),'device','token');
  await expect(unrelated.playbackChapters('item','viewer')).rejects.toThrow('unexpected item');
 });

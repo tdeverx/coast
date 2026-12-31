@@ -1,7 +1,7 @@
 import {getDb} from '#lib/server/db/index.js';
 import {gameExternalIds} from '#lib/server/db/schema.js';
 import {and,eq,inArray} from 'drizzle-orm';
-import {igdbVersions} from '#lib/providers/igdb/service.server.js';
+import {igdbInstance,igdbVersions} from '#lib/providers/igdb/service.server.js';
 import { requireFeature } from '#lib/server/features.js';
 import { searchIgdb, igdbDetails, importIgdbGame } from '#lib/providers/igdb/service.server.js';
 import * as games from '#lib/core/games/service.server.js';
@@ -33,9 +33,12 @@ export async function handleGames(context: ApiContext): Promise<Response | undef
         const item=await games.gameDetails(uid,uuid(path[1]));
         const [root]=await getDb().select().from(gameExternalIds).where(and(eq(gameExternalIds.gameId,item.id),eq(gameExternalIds.provider,'igdb')));
         if(!root)return Response.json({items:[]});
-        const items=await igdbVersions(uuid(url.searchParams.get('instanceId')),root.externalId,url.searchParams.get('features')==='true',context.request.signal);
+        // A page that has no choice of catalogue leaves it to Coast.
+        const asked=url.searchParams.get('instanceId'),source=asked?uuid(asked):await igdbInstance();
+        if(!source)return Response.json({items:[]});
+        const items=await igdbVersions(source,root.externalId,url.searchParams.get('features')==='true',context.request.signal);
         const local=items.length?await getDb().select().from(gameExternalIds).where(and(eq(gameExternalIds.provider,'igdb'),inArray(gameExternalIds.externalId,items.map(item=>item.externalId)))):[];
-        result={items:items.map(item=>({id:local.find(row=>row.externalId===item.externalId)?.gameId,externalId:item.externalId,title:item.title,label:item.catalogueFacts?.editionTitle??item.title,platforms:item.platforms,detail:item.editionFeatures.join(' · ')||undefined}))};
+        result={source,items:items.map(item=>({id:local.find(row=>row.externalId===item.externalId)?.gameId,externalId:item.externalId,title:item.title,label:item.catalogueFacts?.editionTitle??item.title,platforms:item.platforms,detail:item.editionFeatures.join(' · ')||undefined}))};
       }
       else if(path.length===3&&path[2]==='page'&&method==='GET')result=await gamePage(uid,uuid(path[1]),context.request.signal);
       else if(path.length===3&&path[2]==='insights'&&method==='GET')result=await gameInsights(uid,uuid(path[1]),url.searchParams.get('version'),context.request.signal);

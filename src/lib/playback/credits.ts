@@ -1,5 +1,5 @@
 export type PlaybackSegment={type:string;start:number;end:number};
-export type PlaybackChapter={start:number};
+export type PlaybackChapter={start:number;/** It is named after the credits. */credits?:true};
 export type CreditsBoundary={completionAt:number;autoplayAt:number;outros:{start:number;end:number}[];reason:'none'|'terminal'|'later-content'|'ambiguous'};
 // Sampling/tick noise is not a new scene. Longer tails and separate phases are.
 const tolerance=2,maxSegments=256,maxChapters=512;
@@ -32,4 +32,26 @@ export function classifyCredits(duration:number,segments?:readonly PlaybackSegme
  if(validChapters===undefined||last.ambiguous||last.end<=last.start)
   return {completionAt,autoplayAt:duration,outros,reason:'ambiguous'};
  return {completionAt,autoplayAt:last.start,outros,reason:'terminal'};
+}
+/** What people call the chapter their credits are in: "Credits", "End Credits", "12. Closing credits". One about a scene in or after them is not that. */
+export const namesCredits=(name?:string|null)=>/^(?:\d+\s*[.:)-]\s*)?(?:(?:end|ending|closing|final)\s+)?credits$/i.test(name?.trim()??'');
+// by hand: how far in the closing credits begin at the earliest, as those at the start can have the same name
+const closing=.75;
+/** The credits as a chapter names them, up to the chapter after it, for a file its server marked none in. */
+export function creditsFromChapters(duration:number,segments:readonly PlaybackSegment[],chapters:readonly PlaybackChapter[]=[]):PlaybackSegment[]{
+ if(!Number.isFinite(duration)||duration<=0||segments.some(({type})=>type==='Outro'))return [...segments];
+ const ordered=[...chapters].sort((a,b)=>a.start-b.start),at=ordered.findLastIndex(({credits,start})=>!!credits&&start>=duration*closing&&start<duration);
+ return at<0?[...segments]:[...segments,{type:'Outro',start:ordered[at]!.start,end:Math.min(duration,ordered[at+1]?.start??duration)}];
+}
+// by hand: seconds after the credits that are still the end of the file and not a scene
+const tail=10;
+/**
+ * The closing credits someone is in now, and where they stop. Unlike `terminal` these may have a scene after them: then they stop there, and
+ * nothing may go on by itself. Credits with an intro or a recap after them belong to the first of a few episodes in one file.
+ */
+export function closingCredits(credits:CreditsBoundary,at:number,duration:number,segments:readonly PlaybackSegment[]=[]):{start:number;end:number}|undefined{
+ const last=credits.outros.at(-1);
+ if(!last||last.start<=0||at<last.start||at>=duration||segments.some(s=>(s.type==='Intro'||s.type==='Recap')&&s.start>=last.start))return;
+ const end=duration-last.end<=tail?duration:last.end;
+ return at<end?{start:last.start,end}:undefined;
 }

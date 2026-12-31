@@ -2,6 +2,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { Button, Empty, Kept, Rank, Section, Stub, Waiting } from 'coastal';
+  import NoneLike from '../library/NoneLike.svelte';
   import Trouble from '../Trouble.svelte';
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
@@ -72,6 +73,8 @@
   <Prompt ask={piece.ask} />
 {:else if piece.as === 'empty'}
   <Section title="Friends">{#snippet instead()}<Empty sky="clear" title="No friends yet" line="Find someone to watch with."><Button material="clear" icon="friends" label="Find friends" onclick={() => hub.meet()} /></Empty>{/snippet}{#snippet children()}{/snippet}</Section>
+{:else if piece.as === 'none'}{@const { clear } = piece}
+  <Section title="From friends">{#snippet instead()}<NoneLike onclear={clear} />{/snippet}{#snippet children()}{/snippet}</Section>
 {:else}
   <Section title="From friends" instead={piece.again ? failed : waiting}>{#snippet children()}{/snippet}</Section>
 {/if}

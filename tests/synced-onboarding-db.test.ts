@@ -153,7 +153,7 @@ run('private friend membership, own source, revision control, buffering and revo
  await expect(commandRoom(ids[1],r.id,{action:'play',revision:r.revision})).rejects.toThrow('host');
  const old=r.revision;r=await commandRoom(ids[0],r.id,{action:'play',revision:r.revision});
  await expect(commandRoom(ids[0],r.id,{action:'pause',revision:old})).rejects.toThrow('changed');
- r=await roomState(ids[1],r.id,{buffering:true});expect(r.bufferingPaused).toBe(true);
+ r=await roomState(ids[1],r.id,{buffering:true});expect(r.bufferingPaused).toBe(true);expect(r.participants.map(p=>p.awaited)).toEqual([false,true]);
  r=await roomState(ids[1],r.id,{buffering:false});expect(r.bufferingPaused).toBe(false);
  r=await commandRoom(ids[0],r.id,{action:'policy',policy:'catch-up',revision:r.revision});
  r=await roomState(ids[1],r.id,{buffering:true});expect(r.bufferingPaused).toBe(false);
@@ -303,8 +303,8 @@ run('party settings authorize joined controllers without granting owner powers',
 });
 run('ready checks wait for each joined member and report unavailable playback',async()=>{
  let r=await settingsParty();
- r=await commandRoom(ids[0],r.id,{action:'settings',settings:{...r.settings,readyCheck:true},revision:r.revision});expect(r.bufferingPaused).toBe(true);
- r=await commandRoom(ids[0],r.id,{action:'ready',ready:true,revision:r.revision});expect(r.bufferingPaused).toBe(true);
+ r=await commandRoom(ids[0],r.id,{action:'settings',settings:{...r.settings,readyCheck:true},revision:r.revision});expect(r.bufferingPaused).toBe(true);expect(r.participants.map(p=>p.awaited)).toEqual([true,true]);
+ r=await commandRoom(ids[0],r.id,{action:'ready',ready:true,revision:r.revision});expect(r.bufferingPaused).toBe(true);expect(r.participants.map(p=>p.awaited)).toEqual([false,true]);
  r=await commandRoom(ids[1],r.id,{action:'ready',ready:true,revision:r.revision});expect(r.bufferingPaused).toBe(false);
  r=await roomState(ids[1],r.id,{buffering:false,unavailable:true});expect(r.bufferingPaused).toBe(false);expect(r.participants.find(p=>p.userId===ids[1])?.unavailable).toBe(true);
  r=await roomState(ids[0],r.id,{buffering:false,unavailable:true});expect(r.bufferingPaused).toBe(true);
@@ -318,7 +318,7 @@ run('host disconnect policy waits, gives bounded grace, or transfers to an eligi
  expect(r.settings.hostDisconnect).toBe('transfer');
  r=await commandRoom(ids[0],r.id,{action:'settings',settings:{...r.settings,hostDisconnect:'wait'},revision:r.revision});
  await getSql()`UPDATE synced_participants SET heartbeat_at=NOW()-INTERVAL '20 seconds' WHERE room_id=${r.id} AND user_id=${ids[0]}`;
- r=await roomState(ids[1],r.id,{buffering:false});expect(r.bufferingPaused).toBe(true);
+ r=await roomState(ids[1],r.id,{buffering:false});expect(r.bufferingPaused).toBe(true);expect(r.participants.map(p=>p.awaited)).toEqual([true,false]);
  r=await commandRoom(ids[0],r.id,{action:'settings',settings:{...r.settings,hostDisconnect:'continue'},revision:r.revision});expect(r.bufferingPaused).toBe(false);
  await getSql()`UPDATE synced_participants SET heartbeat_at=NOW()-INTERVAL '70 seconds' WHERE room_id=${r.id} AND user_id=${ids[0]}`;
  r=await roomState(ids[1],r.id,{buffering:false});expect(r.bufferingPaused).toBe(true);

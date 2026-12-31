@@ -76,6 +76,7 @@ export function comingAlong(roomId: string, userId: string) {
 }
 export function needsLower(roomId: string, userId: string) { return !!rooms.get(roomId)?.get(userId)?.lower; }
 
+export type Gathered = { waits: boolean; awaited?: string[]; positionSeconds?: number };
 function stopped(person: Person) {
   const now = Date.now();
   person.stops = [...person.stops.filter(at => now - at < stopsMs), now];
@@ -86,8 +87,8 @@ function stopped(person: Person) {
   if (!person.lower) person.lower = true;
   else person.aloneUntil = now + aloneMs;
 }
-/** Whether the party waits, and the place it goes back to when it begins to. */
-export function gather(roomId: string, here: Here[], now: Now): { waits: boolean; positionSeconds?: number } {
+/** Whether the party waits, for whom, and the place it goes back to when it begins to. */
+export function gather(roomId: string, here: Here[], now: Now): Gathered {
   if (!here.length) return { waits: false };
   const able = here.filter(person => !person.unavailable).map(({ userId, buffering }) => {
     const person = personOf(roomId, userId);
@@ -102,19 +103,20 @@ export function gather(roomId: string, here: Here[], now: Now): { waits: boolean
     }
     // Too far to take the others back: they come to the party instead.
     else if (!person.coming && !now.waiting && !now.paused && behind !== null && behind > tooFarSeconds) person.coming = true;
-    return { person, buffering, place, behind, along: !person.coming && person.aloneUntil <= Date.now() };
+    return { userId, person, buffering, place, behind, along: !person.coming && person.aloneUntil <= Date.now() };
   });
   // Nobody left who can play.
-  if (!able.length) return { waits: true };
+  if (!able.length) return { waits: true, awaited: here.map(({ userId }) => userId) };
   const along = able.filter(one => one.along), there = able.filter(one => one.person.thereSince), waited = along.length ? along : there.length ? there : able;
   if (now.waiting) {
     // Go on once everybody has what they need and stands at the same place. A browser that doesn't say where it is is believed.
-    return { waits: !waited.every(one => !one.buffering && (one.person.position === null || one.behind !== null && Math.abs(one.behind) <= inSyncSeconds)) };
+    const missing = waited.filter(one => one.buffering || one.person.position !== null && (one.behind === null || Math.abs(one.behind) > inSyncSeconds));
+    return missing.length ? { waits: true, awaited: missing.map(({ userId }) => userId) } : { waits: false };
   }
   const late = waited.filter(one => one.buffering || !now.paused && one.behind !== null && one.behind > inSyncSeconds);
   if (!late.length) return { waits: false };
   // When all of them load at once it is not one person's line.
   if (!now.paused && late.length < waited.length && Date.now() - (moved.get(roomId) ?? 0) > settlesMs) for (const { person } of late) stopped(person);
   const places = late.flatMap(one => one.behind !== null && one.behind <= tooFarSeconds ? [one.place!] : []);
-  return { waits: true, positionSeconds: Math.max(0, Math.min(now.positionSeconds, ...places)) };
+  return { waits: true, awaited: late.map(({ userId }) => userId), positionSeconds: Math.max(0, Math.min(now.positionSeconds, ...places)) };
 }

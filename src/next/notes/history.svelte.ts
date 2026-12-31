@@ -44,11 +44,13 @@ export type Ways = {
 };
 type Meanwhile = 'film' | 'busy';
 type Group = { id: string; at: number; told: Told; unread: string[]; fresh: boolean; /** It stands in a row with others, so it is none by itself. */ part?: boolean };
+/** A part of it that someone looks for. */
+type Sought = { side: Side; query: Record<string, string>; asks: boolean; entries?: NotificationEntry[]; next: NotificationResult['next']; failed?: boolean; going: AbortController };
 /** Answered here. It says so for as long as this page is open, also once the server let go of it. */
 type Answered = Pick<Group, 'id' | 'at' | 'told' | 'part'> & { note: NoteContent; waits?: boolean };
 
-// by hand: as often as Coast looks at everything else, how many the server takes at once, and how many pages to go through for something to show
-const DAY = 86_400_000, AGAIN = 60_000, MOST = 60, PAGES = 3;
+// by hand: as often as Coast looks at everything else, how many the server takes at once, and how many pages to go through for something to show, and how many rows fill a side
+const DAY = 86_400_000, AGAIN = 60_000, MOST = 60, PAGES = 3, FILLS = 12;
 const timeOf = (text: string) => new Date(text).getTime();
 
 export class History {
@@ -88,29 +90,42 @@ export class History {
   #onced = new Set<string>();
   #sent: Sent;
 
-  readonly #groups = $derived.by((): Group[] => {
+  readonly #groups = $derived.by((): Group[] => this.#grouped(this.#entries, this.#asks));
+  #grouped(entries: readonly NotificationEntry[], asks: readonly FriendEntry[]): Group[] {
     const can = { runs: this.ways.runs(), plays: !!this.ways.onplay, starts: !!this.ways.onstart, joins: !!this.ways.onalong };
     const all = new Map<string, { at: number; told: Told[]; unread: string[]; times: number[] }>();
-    for (const entry of this.#entries) {
+    for (const entry of entries) {
       const told = noteOf(entry, can), id = told.same ?? entry.id, one = all.get(id) ?? { at: timeOf(entry.createdAt), told: [], unread: [], times: [] };
       one.told.push(told); one.times.push(timeOf(entry.createdAt));
       if (!entry.readAt) one.unread.push(entry.id);
       all.set(id, one);
     }
-    for (const ask of this.#asks) all.set(`ask ${ask.id}`, { at: timeOf(String((ask as { createdAt?: string }).createdAt ?? 0)) || this.#opened, told: [askOf(ask)], unread: [], times: [] });
+    for (const ask of asks) all.set(`ask ${ask.id}`, { at: timeOf(String((ask as { createdAt?: string }).createdAt ?? 0)) || this.#opened, told: [askOf(ask)], unread: [], times: [] });
     return [...all].map(([id, { at, told, unread, times }]) => ({ id, at, told: together(told, times, this.now), unread, fresh: at > this.#seen[told[0]!.side] }));
-  });
+  }
+  #one = (group: Group): One => ({ id: group.id, told: group.told, moment: this.#moment(group), parts: this.#parts(group) });
+  #answered = ({ id, told, at, note, waits }: Answered): One => ({ id, told, answered: true, moment: { at, waits, note } });
   readonly #shown = $derived.by((): One[] => {
     const done = Object.values(this.#done).filter(({ part }) => !part);
     return [
-      ...this.#groups.filter(({ id, told }) => !told.out && !this.#done[id]).map((group) => ({ id: group.id, told: group.told, moment: this.#moment(group), parts: this.#parts(group) })),
-      ...done.map(({ id, told, at, note, waits }) => ({ id, told, answered: true, moment: { at, waits, note } })),
+      ...this.#groups.filter(({ id, told }) => !told.out && !this.#done[id]).map(this.#one),
+      ...done.map(this.#answered),
     ].sort((a, b) => b.moment.at - a.moment.at);
   });
   readonly moments = $derived<Moment[]>(this.#shown.map(({ moment }) => moment));
   /** What is about you and your friends, and what is about the server. */
   readonly own = $derived<Moment[]>(this.#rows('activity'));
   readonly backstage = $derived<Moment[]>(this.#rows('backstage'));
+  /** What someone looks for in one of them, and what of it was found. It is a list of its own, so what is new, and what was read, stays as it is in the whole. */
+  #sought = $state.raw<Sought>();
+  /** What was found, once there is an answer. */
+  readonly found = $derived.by((): Moment[] | undefined => {
+    const { side, entries, asks } = this.#sought ?? {};
+    if (!entries) return;
+    const groups = this.#grouped(entries, asks ? this.#asks : []).filter(({ told }) => told.side === side && !told.out).sort((a, b) => b.at - a.at);
+    return gather(groups.map((group) => { const done = this.#done[group.id]; return done && !done.part ? this.#answered(done) : this.#one(group); }), [], this.#open, this.#flip);
+  });
+  readonly missed = $derived.by(() => !!this.#sought?.failed);
   /** Each thing that is about you and your friends, by itself, for whoever puts it in words of their own. */
   readonly each = $derived<readonly One[]>(this.#shown.filter(({ told }) => told.side === 'activity'));
   /** The same as in Activity, for a list that is not it: several of a kind open there. `said` is what another row already says. */
@@ -216,6 +231,7 @@ export class History {
         for (const id of [...new Set([...ids, ...asks.filter(({ id }) => fresh.has(id)).map(({ id }) => `ask ${id}`)])].reverse()) this.#announce(id);
       }
       this.#once();
+      if (this.#sought) void this.#seek(true);
       if (!this.moments.length) await this.#before('activity');
     } catch (cause) {
       if (!signal.aborted) this.failed = message(cause);
@@ -224,6 +240,37 @@ export class History {
       if (this.#again && !signal.aborted) { this.#again = false; void this.refresh(); }
     }
   }
+  /** Looks for a part of it, all the way back: `asks` is what the server is asked. Without that it is the whole again. `friends`: whoever asks to be one belongs to it. */
+  seek(side: Side, asks?: Record<string, string>, friends = false) {
+    this.#sought?.going.abort();
+    this.#sought = asks && { side, query: asks, asks: friends, next: null, going: new AbortController() };
+    if (asks) void this.#seek(true);
+  }
+  /** What was found from before that. */
+  further = () => this.#seek();
+  /** As many as fill a side, or as far as is looked in one go. */
+  async #seek(first = false) {
+    const sought = this.#sought;
+    if (!sought || (!first && (this.#seeking === sought.going || !sought.next))) return;
+    const { signal } = sought.going, now = () => (this.#sought?.going === sought.going ? this.#sought : undefined);
+    this.#seeking = sought.going;
+    try {
+      const had = first ? 0 : (this.found?.length ?? 0);
+      for (let page = 0, next = first ? null : sought.next; page < PAGES; page++) {
+        const { items, hasMore, next: then } = await api<NotificationResult>(`notifications?${new URLSearchParams({ ...sought.query, ...next })}`, undefined, 'GET', { signal });
+        const is = now();
+        if (!is) return;
+        // The newest goes over what was found before, as with the whole.
+        const known = is.entries ?? [], ids = new Set(items.map(({ id }) => id)), end = items.at(-1)?.createdAt, starts = first && !page;
+        const older = starts && hasMore && end ? known.filter(({ id, createdAt }) => !ids.has(id) && createdAt <= end) : [];
+        next = hasMore ? then : null;
+        this.#sought = { ...is, failed: false, entries: starts ? [...items, ...older] : [...known, ...items.filter(({ id }) => !known.some((one) => one.id === id))], next: older.length ? is.next : next };
+        if (older.length || !next || (this.found?.length ?? 0) >= had + FILLS) return;
+      }
+    } catch { const is = now(); if (is && !signal.aborted) this.#sought = { ...is, failed: true }; }
+    finally { if (this.#seeking === sought.going) this.#seeking = undefined; }
+  }
+  #seeking?: AbortController;
   /** Goes further back, for whoever reached the top of what is there, which they have seen by then. Says whether there was anything. */
   async more(side: Side = 'activity') {
     if (this.busy || !this.#next) return false;
@@ -271,7 +318,7 @@ export class History {
     this.#saying = this.#saying.filter((other) => !ids.includes(other) && other !== id); this.#local = this.#local.filter((note) => note.id !== id);
     if (one && one.told.from && !one.moment.waits && !this.#done[one.id]) this.#fewer(one.told.from, one.told.words.faces);
   };
-  stop() { this.#going.abort(); clearInterval(this.#clock); clearTimeout(this.#letting); this.#end(); }
+  stop() { this.#going.abort(); this.#sought?.going.abort(); clearInterval(this.#clock); clearTimeout(this.#letting); this.#end(); }
 
   /** Asks whoever sends the same thing away for the third time in a day. */
   #fewer(from: From, faces: NoteContent['faces']) {

@@ -344,6 +344,25 @@ test('a player that falls behind stays there and tells Coast, and one that comes
  }finally{playback.standAt(10);sync.syncedPlayer.room=null;}
 });
 
+test('whoever can play again says so at once while everyone waits, also when a heartbeat is under way',async()=>{
+ sync.syncedPlayer.userId='guest';
+ const waits:any={...room,revision:5,paused:false,bufferingPaused:true,bufferingPolicy:'together',participants:[{userId:'host',joined:true},{userId:'guest',joined:true}]};
+ const answers:(()=>void)[]=[];let told=0;
+ client.delivery(()=>{told++;return new Promise(resolve=>answers.push(()=>resolve(waits)));});
+ sync.syncedPlayer.room={...waits,bufferingPaused:false};
+ try{
+  // Nobody waits, so the ordinary heartbeat is soon enough.
+  sync.readyInParty();expect(told).toBe(0);
+  sync.syncedPlayer.room=waits;
+  const under=sync.pollSynced();expect(told).toBe(1);
+  // That one left before the picture was there.
+  sync.readyInParty();sync.readyInParty();expect(told).toBe(1);
+  answers.shift()!();await under;await Bun.sleep(1);expect(told).toBe(2);
+  answers.shift()!();await Bun.sleep(1);expect(told).toBe(2);
+  sync.readyInParty();expect(told).toBe(3);
+  sync.syncedPlayer.room=null;answers.shift()!();await Bun.sleep(1);expect(told).toBe(3);
+ }finally{sync.syncedPlayer.room=null;}
+});
 test('someone whose line is too slow loads the film once more with fewer bits, and keeps that for the party',async()=>{
  const playback=await import(playbackUrl);
  const video={...room,id:'slow-room',revision:5,mediaType:'video',paused:false,bufferingPaused:false,lower:true,participants:[{userId:'host',joined:true},{userId:'guest',joined:true}]};

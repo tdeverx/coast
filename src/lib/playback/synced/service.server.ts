@@ -9,7 +9,7 @@ import {requireFriend} from '#lib/social/service.server.js';
 import {notify} from '#lib/server/notifications/index.js';
 import {closeOthers,closePerson,closeRoom,publishRoom,publishState,roomFacts,seenPerson} from './lines.server';
 import {forgetRoom,leftOtherParties,leftParty,seenInParty} from './transcodes.server';
-import {cameIn,comingAlong,forgetGathering,gather,heardFrom,movedParty,needsLower,startAfresh,wentOut} from './gathering.server';
+import {cameIn,comingAlong,forgetGathering,gather,heardFrom,movedParty,needsLower,startAfresh,wentOut,type Gathered} from './gathering.server';
 import {compatibleSource,defaultPartySettings} from './model';
 import type {RoomState,PartySettings} from './model';
 const uuid=v.pipe(v.string(),v.uuid());
@@ -216,9 +216,10 @@ async function readRoom(userId:string,id:string,input?:unknown):Promise<RoomStat
     const clock=Math.min(r.duration_seconds,r.position_seconds+(!r.paused&&!r.buffering_paused?Math.max(0,now.getTime()-new Date(r.updated_at).getTime())/1000:0));
     // Someone whose player gave up may never come back, so the others don't wait for them, unless nobody is left who can play.
     const here=members.filter(p=>p.joined&&p.online);
-    const gathered:{waits:boolean;positionSeconds?:number}=r.buffering_policy==='together'&&r.media_id?gather(id,here,{revision:r.revision,positionSeconds:clock,paused:r.paused,waiting:r.buffering_paused}):{waits:false};
+    const gathered:Gathered=r.buffering_policy==='together'&&r.media_id?gather(id,here,{revision:r.revision,positionSeconds:clock,paused:r.paused,waiting:r.buffering_paused}):{waits:false};
     for(const person of members)person.coming=person.joined&&comingAlong(id,person.userId);
     const blocked=(!hostOnline&&!grace)||(r.settings.readyCheck&&members.some(p=>p.joined&&!p.ready))||gathered.waits;
+    for(const person of members)person.awaited=blocked&&(!!gathered.awaited?.includes(person.userId)||r.settings.readyCheck&&person.joined&&!person.ready||!hostOnline&&!grace&&person.userId===r.host_id);
     if(!r.ended_at&&(blocked!==r.buffering_paused||new Date(r.created_at).getTime()<Date.now()-86400000)){
       const pos=gathered.positionSeconds??clock;
       const expired=new Date(r.created_at).getTime()<Date.now()-86400000;

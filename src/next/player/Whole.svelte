@@ -14,6 +14,8 @@
   import type { Reading } from '../reading/reading.svelte';
   import type { Listening } from '../listening/listening.svelte';
   import Parts from '../listening/Parts.svelte';
+  import type { After } from './after';
+  import Finish from './Finish.svelte';
   import Nap from './Nap.svelte';
   import Queue from './Queue.svelte';
   import Sets from './Sets.svelte';
@@ -81,13 +83,16 @@
       // Whoever reads along does not go anywhere, but how their own page is set is theirs.
       pages: reading.playing.loading ? [] : [...(host ? [] : [{ id: 'contents', icon: 'list' as const, label: parts ? 'Contents' : 'Pages', content: contents }]), ...(reading.text ? [...(host ? [] : [{ id: 'find', icon: 'search' as const, label: 'Search', content: finds }]), { id: 'look', icon: 'uppercase' as const, label: 'Text', content: looks }] : [])] };
   });
+  /** The film in a window of its own, for while someone does something else. */
+  const window = $derived(playback.window && !screen.phone ? [{ id: 'aloft', icon: 'aloft' as const, label: 'Picture in picture', onclick: playback.window }] : []);
   const film = $derived.by((): Held | undefined => {
     if (!playback.whole || !now) return;
     const song = now.kind === 'song';
-    return { hands, playing: now, beside, host: playback.host, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: playback.flip, onstop: playback.stop, onseek: playback.seek,
+    // While what comes next has the screen the way past the credits would lie over its button.
+    return { hands, playing: playback.upNext ? { ...now, segments: undefined } : now, beside, host: playback.host, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: playback.flip, onstop: playback.stop, onseek: playback.seek,
       onback: song ? playback.back : undefined, // While the next one has the screen, that has the button to go on.
       onskip: song || (playback.next?.available && !playback.upNext) ? playback.skip : undefined, onvolume: loud, onmute: () => setPlaybackMuted(!engine.player.muted),
-      pages: song ? [...(table.has && !engine.sharedMode ? [{ id: 'lyrics', icon: 'subtitles' as const, label: 'Lyrics', pressed: table.wanted, onclick: table.flip }] : []), ...line, ...naps] : [...flag, ...choices, ...(screen.phone ? [] : naps), ...line] };
+      pages: song ? [...(table.has && !engine.sharedMode ? [{ id: 'lyrics', icon: 'subtitles' as const, label: 'Lyrics', pressed: table.wanted, onclick: table.flip }] : []), ...line, ...naps] : [...flag, ...choices, ...window, ...(screen.phone ? [] : naps), ...line] };
   });
   const book = $derived.by((): Held | undefined => {
     if (!listening?.whole || !listening.playing) return;
@@ -95,7 +100,10 @@
       pages: [...((listening.book?.chapters.length ?? 0) > 1 ? [{ id: 'chapters', icon: 'list' as const, label: 'Chapters', content: parts }] : []), ...naps] };
   });
   /** The bar of a page, with a button that says when someone is done who starts now. */
-  const ends = $derived(along?.ends ?? []), page = $derived<Held | undefined>(along && ends.length ? { ...along, pages: [...(along.pages ?? []), { id: 'ends', icon: 'clock', label: 'When you finish', menu: finish }] } : along);
+  const ends = $derived(along?.ends ?? []), page = $derived<Held | undefined>(along && ends.length ? { ...along, pages: [...(along.pages ?? []), { id: 'ends', icon: 'clock', label: 'When you finish', menu: done }] } : along);
+  /** What was found to watch after it. Its buttons stay with it while it leaves. */
+  let after = $state.raw<After>();
+  $effect.pre(() => { if (playback.upNext) after = playback.finish; });
   const held = $derived(read ?? film ?? book ?? page);
 </script>
 
@@ -105,10 +113,12 @@
   <Cell icon="subtitles" label="Subtitles" opens onclick={tell} />
   {#if tracks}<Cell icon="headphones" label="Sound" menu={sound} />{/if}
   {#if sharp}<Cell icon="hd" label="Quality" menu={sharpness} />{/if}
+  {#if playback.window}<Cell icon="aloft" label="Picture in picture" onclick={playback.window} />{/if}
   {#if sleep?.can}<Cell icon="moon" label="Sleep timer" menu={nap} />{/if}
 {/snippet}
 {#snippet nap()}{#if sleep}<Nap {sleep} />{/if}{/snippet}
-{#snippet finish()}<Ends {ends} />{/snippet}
+{#snippet done()}<Ends {ends} />{/snippet}
+{#snippet finish()}{#if after}<Finish {playback} {after} />{/if}{/snippet}
 {#snippet contents()}{#if reading}<Contents {reading} />{/if}{/snippet}
 {#snippet finds()}{#if reading}<Find {reading} />{/if}{/snippet}
 {#snippet looks()}{#if reading}<Look {reading} />{/if}{/snippet}
@@ -118,7 +128,7 @@
 {#if part === 'stage'}
   {#if now}
     <FullPlayer playing={now} reel={engine.video} open={playback.whole} fresh={playback.fresh} {covered} {beside} quiet={playback.writes} {under} host={playback.host} words={covered && playback.tells ? undefined : playback.shows} lines={table.lines} record={table.record} look={playback.look} {hands}
-      next={playback.upNext} onnext={playback.skip} onstay={playback.stay}
+      next={playback.upNext} onnext={after ? (after.play ? playback.onward : undefined) : playback.skip} ways={after ? finish : undefined} onstay={playback.stay} onaloft={playback.window}
       bind:volume={() => (screen.phone ? undefined : volume), (to) => loud(to ?? 0)} bind:muted={() => engine.player.muted, (to) => setPlaybackMuted(to)}
       onclose={playback.leave} ongone={() => (playback.there = false)} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek}
       onback={now.kind === 'song' ? playback.back : undefined} onskip={now.kind === 'song' || playback.next ? playback.skip : undefined} bind:controls={playback.controls} bind:stands={playback.stands} />

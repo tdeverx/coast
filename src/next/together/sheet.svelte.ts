@@ -3,16 +3,20 @@ import type { Highlights } from '#lib/social/highlights.js';
 import type { WordCards } from '#lib/social/words.js';
 import { api } from '#lib/ui/client.js';
 import { useHub } from '../hub/hub.svelte';
+import { narrows } from '../narrows.svelte';
 import type { Fill, Spec } from '../page/sheet';
 import { homeRows, pastRows, saidOn, weeksOf } from './feed';
 import { nightsOf } from './moments';
 import { together, type Feed } from './model';
+import { sifting } from './sifting.svelte';
 
 /** Friends is a way of Home with no hero. Activity and conversations each have their own end. */
 export const friends: Fill = hands => {
   const hub = useHub();
   const now = Date.now();
   const circle = $derived(hub.friends.accounts.map(one => one.id).sort().join());
+  const sift = sifting(hands, () => hub.friends.accounts, now);
+  narrows(() => (hands.social ? sift.narrow : undefined));
   let highlights = $state.raw<Highlights>();
   let words = $state.raw<WordCards[]>([]);
   let events = $state.raw<Feed[]>([]);
@@ -75,6 +79,8 @@ export const friends: Fill = hands => {
   const rows = $derived.by((): Spec[] => {
     const user = hub.user();
     if (!user || !hands.social) return [];
+    // Someone looks for something in what they did, so what is not that makes way.
+    if (sift.on) return sift.rows;
     const me = { name: user.username, art: user.settings.profile?.avatar ?? undefined };
     const plan = hub.planning.can;
     const { all } = hub.friends;
@@ -86,5 +92,5 @@ export const friends: Fill = hands => {
     if (!top) return [together('loading', { as: 'more' })];
     return [...top.rows, ...past];
   });
-  return { name: 'Friends', get rows() { return rows; }, onend: () => void read() };
+  return { name: 'Friends', get rows() { return rows; }, onend: () => (sift.on ? sift.more() : void read()) };
 };

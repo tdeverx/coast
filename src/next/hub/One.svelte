@@ -7,6 +7,7 @@
   import { syncedCommand, syncedPlayer, canInviteToParty, isSyncHost } from '#lib/playback/synced/client.svelte.js';
   import type { Friends, Known } from './friends.svelte';
   import type { Going } from './going.svelte';
+  import { copyProfile } from '../profile/link';
   let { friend, friends, going, onplan, whole, ongone }: {
     friend: Known; friends: Friends;
     /** Parties, when whoever looks may have them. */
@@ -43,5 +44,5 @@
       <Cell icon="logout" label={there.joined ? 'Take out of the party' : 'Take back the invite'} danger onclick={() => void syncedCommand('kick', { userId: friend.id })} />
     </Cells>
   {/if}
-  <Cells label="More"><Cell icon="minus" label="Remove friend" danger onclick={() => friends.remove(friend, ongone)} /></Cells>
+  <Cells label="More"><Cell icon="link" label="Copy link to profile" onclick={() => void copyProfile(name, name)} /><Cell icon="minus" label="Remove friend" danger onclick={() => friends.remove(friend, ongone)} /></Cells>
 </Stack>

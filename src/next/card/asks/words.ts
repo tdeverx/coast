@@ -149,13 +149,13 @@ export const listened = ({ items, page, pages }: Listened): PastPage => ({ page,
 export const opened = ({ items, page, pages }: Opened): PastPage => ({ page, pages, items: items.map((one) => ({ id: one.id, what: join([displayLabel(one.state), !!one.page && `Page ${one.page}${one.totalPages ? ` of ${one.totalPages}` : ''}`]), when: one.occurredAt })) });
 export const played = ({ sessions, page, pages }: Played): PastPage => ({ page, pages, items: sessions.map((one) => ({ id: one.id, what: `${one.minutesPlayed} minutes played`, when: one.playedAt, note: one.note ?? undefined })) });
 export const pastLine = ({ when, from, note }: Past) => join([when ? `${fullDay(when, 'short')}, ${time(when)}` : 'Date unknown', from, note]);
-/** Where one entry is taken out, and what goes along. `before` is when the server read the history: it refuses when that changed. */
-export function removalOf(kind: PastKind, target: string, entry: string, before: string): [path: string, body: object] {
-  if (kind === 'screen') return [`media/${target}/history`, { eventIds: [entry], all: false, excludedIds: [], expectedCount: 1, before }];
-  return [kind === 'game' ? `game-playthroughs/${target}/sessions/${entry}` : `${kind}/${target}/history/${entry}`, {}];
+/** Where entries are taken out, and what goes along. What was watched goes in one, so all of it does or none. The rest goes one by one. `before` is when the server read the history: it refuses when that changed. */
+export function removalsOf(kind: PastKind, target: string, entries: string[], before: string): { path: string; body: object }[] {
+  if (kind === 'screen') return [{ path: `media/${target}/history`, body: { eventIds: entries, all: false, excludedIds: [], expectedCount: entries.length, before } }];
+  return entries.map((entry) => ({ path: kind === 'game' ? `game-playthroughs/${target}/sessions/${entry}` : `${kind}/${target}/history/${entry}`, body: {} }));
 }
 export type Removed = { removed?: number | boolean; queued?: number };
-export const removedSays = (kind: PastKind, { removed, queued }: Removed) => (kind === 'screen' ? `Removed ${many(Number(removed ?? 0), 'entry', 'entries')} from history.${queued ? ' Connected-service updates queued.' : ''}` : 'History entry removed. Current progress is preserved.');
+export const removedSays = (kind: PastKind, { removed, queued }: Removed) => (kind === 'screen' ? `Removed ${many(Number(removed ?? 0), 'entry', 'entries')} from history.${queued ? ' Connected-service updates queued.' : ''}` : `${Number(removed) > 1 ? `${removed} history entries` : 'History entry'} removed. Current progress is preserved.`);
 
 // Subtitles that are not there yet.
 type Language = (typeof subtitleLanguages)[number];

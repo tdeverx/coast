@@ -46,6 +46,12 @@ Without a chosen picture and without favourites, the picture is the movie or sho
 
 The owner can see their own profile as a friend does. The server decides what is shared for the friend who uses the most kinds of media, and every card stays the owner's own. Nothing about that friend, their progress or their settings is in the answer. Progress is left out there when only part of it is shared. A home member has the same visibility rules as any other account. Managed profiles cannot take part.
 
+## Narrowing Friends and Activity
+
+Friends can be narrowed by who, which kind, what they did and when, from the filter button in the search. The choices go to `GET /api/v1/social/feed`, so all of the past is searched and not only what the page has already. The choice stays for the visit.
+
+Activity, and an administrator's activity in Backstage, can be narrowed by what it is about, which kind and when. It is a list of its own next to the usual one, so looking for something never marks anything as read. The choice is gone once Activity closes.
+
 ## Someone's history
 
 `/profile/{username}?view=history` is everything someone watched, heard, read and played, newest first and by month, in the same grid as the library. Episodes of one show, songs of one album and sessions of one game on one day are one card. The reader's own time zone decides what a day is. It can be narrowed to a type, a genre, this month, this year or a year before, and to first times or repeats.

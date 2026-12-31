@@ -14,7 +14,7 @@
 </script>
 
 {#snippet content()}<Behind />{/snippet}
-{#snippet pill()}<Player {...rest} playing={playing ? now : undefined} bind:pinned={() => options.pinned, (pinned) => change('pinned', pinned)} bind:open={() => !!options.open, (open) => change('open', open)}
+{#snippet pill()}<Player keys {...rest} playing={playing ? now : undefined} bind:pinned={() => options.pinned, (pinned) => change('pinned', pinned)} bind:open={() => !!options.open, (open) => change('open', open)}
   onplay={() => (own = { ...own, paused: !now.paused })} onskip={() => (own = {})} onstop={() => (playing = false)} onseek={(at) => (own = { ...own, at })}>
   <Pill label="Your hub" onclick={() => (playing = true)}><Icon name="play" /></Pill>
 </Player>{/snippet}
