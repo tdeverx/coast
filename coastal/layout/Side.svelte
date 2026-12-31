@@ -114,6 +114,9 @@
   givesBack(() => open);
   givesBack(() => page?.id);
   givesBack(() => deeper?.id);
+  /** The page that waits under something deeper. One that comes along with that is made once what was there is out of sight: made on the way, it would stand there in full until the end. */
+  let below = $state.raw(untrack(() => page)), lies = $state(false);
+  $effect.pre(() => { const next = page, on = !!deeper, may = lies; untrack(() => { if (!on) lies = false; if (!on || may || next?.id === below?.id) below = next; }); });
   let first = $state<HTMLElement>();
   /** Glides the content to its top, or to where the `Arrives` of that name stands right under the header. A hand on it stops that. */
   export function glide(to?: string) {
@@ -148,10 +151,10 @@
     <Plane past><div class="wide"><Fade edge="top" late past much={stands ? 1 : runs}><Fade edge="bottom" late past much={runs}>
       <!-- Goes out of focus as a whole while the header has the side. What a button of the frame opens takes the place of the content the same way, and what is deeper slides over both. -->
       <div class="all" inert={covered} {@attach focus(() => !covered)}>
-        <div class="level" inert={!!deeper} {@attach under(() => (deeper ? -1 : 0))}>
+        <div class="level" inert={!!deeper} {@attach under(() => (deeper ? -1 : 0), undefined, undefined, () => { if (deeper) lies = true; })}>
           <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (it scrolls, so the keyboard has to reach it, and Escape closes the side) -->
-          <div class="column first" bind:this={first} onclick={press} role="group" aria-label={label} tabindex="0" inert={!!page} {@attach focus(() => !page)}>{@render children()}</div>
-          <Swap id={page?.id} what={page}>{#snippet children(page, here)}{@render column(page, here && !deeper)}{/snippet}</Swap>
+          <div class="column first" bind:this={first} onclick={press} role="group" aria-label={label} tabindex="0" inert={!!below} {@attach focus(() => !below)}>{@render children()}</div>
+          <Swap id={below?.id} what={below}>{#snippet children(page, here)}{@render column(page, here && !deeper)}{/snippet}</Swap>
         </div>
         <Swap id={deeper?.id} what={deeper} by="push">{#snippet children(page, here)}{@render column(page, here)}{/snippet}</Swap>
       </div>
