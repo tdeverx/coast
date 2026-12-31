@@ -124,7 +124,7 @@ A badge says something that is different for this person, or now: their rating, 
 ```
 
 - `across` is the feature row as a card: a `large` one that takes the whole width of what it stands in, at the page's usual distance from its sides, with its corners, its lift and its menu like every card. Its picture is cut to fit. It stands alone in a `Section` with `list="whole"`.
-- `nest` stands at its far end, from the foot up, a panel wide. When two panels cannot fit side by side, `above` is true and the latest message fits above the name and its button. Give previews a line limit and open the full message on a press.
+- `nest` stands at its far end, from the foot up, a panel wide. Put a `Stack` and a `Group` with `end` in it, so bubbles and their times line up on that side; with `above` they begin at the left, like the name. When two panels cannot fit side by side, `above` is true and the latest message fits above the name and its button. Give previews a line limit and open the full message on a press.
 - On a card of the usual size `nest` stands in the foot of its picture, over its whole width: the one thing someone said about it, as the `Bubble` it is everywhere, with the name under the picture.
 
 ```svelte

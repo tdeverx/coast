@@ -21,10 +21,10 @@
 {/snippet}
 {#snippet end()}<Button icon="chat" label="Comment" onclick={read} />{/snippet}
 {#snippet nest(above: boolean)}
-  <Stack gap="nest">
+  <Stack gap="nest" end={!above}>
     {#each places(above) as [place, lines] (place)}
       <Text quiet>{place}</Text>
-      <Group down gap="nest">
+      <Group down end={!above} gap="nest">
         {#each lines as word (word.id)}<Bubble line={lineOf(word)} lines={above ? 3 : 2} you={face(word)} onclick={read} />{/each}
       </Group>
     {/each}
