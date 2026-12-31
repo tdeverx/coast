@@ -14,7 +14,8 @@
     "A split show can have every season on both pages; each one's progress stays its own.",
     "The media bar and the small player have one spacing for every kind of media, and a button for picture in picture.",
     "Split shows are shown with every season on both pages unless an admin says otherwise.",
-    "The title over a linked season's number leads to that show."
+    "The title over a linked season's number leads to that show.",
+    "Universes in search have their artwork."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -363,7 +364,7 @@
     },
     "src/next/search/bar.svelte.ts": {
       "previous": "c00f753cdc46864b2462f6a55cdef125782f3546138524d47ae941293c8fa739",
-      "current": "ee1cb123b970b5d4486bbcf53365ed4bc42bd6576534a056b0924cccac6382a8"
+      "current": "b21b86564b7e390df935881ea82be29e60d633a75261b27296ceae17957436c6"
     },
     "src/next/search/found.ts": {
       "previous": "126042ebf99d9288181eb8a2bdc23b03f424c89636d342fd413da99575d10f36",
