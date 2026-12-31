@@ -9,8 +9,8 @@ import type { Activity } from './activity';
 export const DISCORD_URL = 'https://discord.com';
 export const discordAppSchema = v.object({ clientId: v.pipe(v.string(), v.trim(), v.regex(/^\d{15,22}$/)), clientSecret: v.pipe(v.string(), v.trim(), v.minLength(8), v.maxLength(200)) });
 export type DiscordApp = v.InferOutput<typeof discordAppSchema>;
-/** For a status, and to know who it is. Signing in needs only the second. */
-export const linkScopes = 'openid sdk.social_layer_presence', signInScopes = 'identify';
+/** To know who it is, which is all that signing in needs, and for a status. */
+export const signInScopes = 'identify', statusScope = 'sdk.social_layer_presence', linkScopes = `openid ${signInScopes} ${statusScope}`;
 
 /** `wait`: seconds Discord asked for. */
 type Answer = { status: number; body: Record<string, unknown>; wait: number | null };

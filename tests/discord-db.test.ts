@@ -15,7 +15,7 @@ import * as transport from '../src/lib/server/security/provider-fetch';
 const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip, origin = 'https://coast.example', password = 'A long password!', app = { clientId: '100000000000000001', clientSecret: 'a-made-up-secret' };
 
 /** A pretend Discord. `who` is signed in there. */
-const discord = { who: { id: '200000000000000001', username: 'sam' }, calls: [] as { path: string; body: any; auth: string }[], scope: 'openid sdk.social_layer_presence', buttons: true, stale: new Set<string>(), gone: false, down: false, n: 0, during: undefined as undefined | (() => Promise<void>) };
+const discord = { who: { id: '200000000000000001', username: 'sam' }, calls: [] as { path: string; body: any; auth: string }[], asked: '', scope: 'identify sdk.social_layer_presence', buttons: true, stale: new Set<string>(), gone: false, down: false, n: 0, during: undefined as undefined | (() => Promise<void>) };
 const said = (path: string) => discord.calls.filter((call) => call.path === path);
 async function answer(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers), auth = headers.get('authorization') ?? '', form = headers.get('content-type')?.includes('urlencoded'), text = String(init.body ?? ''), body = form ? Object.fromEntries(new URLSearchParams(text)) : text ? JSON.parse(text) : undefined;
@@ -29,7 +29,8 @@ async function answer(path: string, init: RequestInit = {}): Promise<Response> {
       if (discord.gone || body.code === 'used') return says({ error: 'invalid_grant' }, 400);
       return says({ access_token: `access-${++discord.n}`, refresh_token: `refresh-${discord.n}`, expires_in: 604800, scope: discord.scope });
     }
-    case '/users/@me': return says(discord.who);
+    // As in its docs: only with this permission.
+    case '/users/@me': return discord.asked.split(' ').includes('identify') ? says(discord.who) : says({ message: '401: Unauthorized' }, 401);
     case '/users/@me/headless-sessions': {
       if (discord.stale.has(token)) return says({}, 401);
       if (!discord.buttons && body.activities[0].buttons) return says({}, 400);
@@ -57,7 +58,7 @@ class Browser {
   }
   async page(search = '') { return arriving(await this.event(`/login${search}`), 'login'); }
   /** Says yes at Discord and comes back. */
-  async back(url: string, more: Record<string, string> = { code: 'good' }) { return landDiscord(await this.event(`/connections/discord/callback?${new URLSearchParams({ state: new URL(url).searchParams.get('state')!, ...more })}`)); }
+  async back(url: string, more: Record<string, string> = { code: 'good' }) { discord.asked = new URL(url).searchParams.get('scope')!; return landDiscord(await this.event(`/connections/discord/callback?${new URLSearchParams({ state: new URL(url).searchParams.get('state')!, ...more })}`)); }
   async prove() { await getSql()`update sessions set proved_at = now(), proved_by = user_id where token_hash = ${await hashToken(this.jar.get('coast_session')!)}`; }
 }
 const signedIn = async (username: string) => { const at = new Browser(); await at.ask('password', { username, password }); return at; };
@@ -89,7 +90,7 @@ beforeAll(async () => {
   await sql`insert into provider_items(instance_id, media_id, external_id, kind) values(${jellyfin}, ${movie}, 'dune', 'movie')`;
   for (const user of [sam, kim]) await sql`insert into provider_connections(user_id, instance_id, external_user_id, status) values(${user}, ${jellyfin}, ${user}, 'connected')`;
 });
-beforeEach(() => { discord.calls = []; discord.gone = discord.down = false; discord.buttons = true; discord.during = undefined; discord.scope = 'openid sdk.social_layer_presence'; });
+beforeEach(() => { discord.calls = []; discord.gone = discord.down = false; discord.buttons = true; discord.during = undefined; discord.scope = 'identify sdk.social_layer_presence'; });
 afterAll(async () => { if (on) await closeDb(); });
 
 run('the server only takes an app that Discord knows, and keeps its secret sealed', async () => {
@@ -105,7 +106,7 @@ run('the server only takes an app that Discord knows, and keeps its secret seale
 
 run('an account is linked once, only by the browser that left for it, and starts with nothing shown', async () => {
   const at = await signedIn('sam'), { url } = await at.send('providers/discord/start', { instanceId: instance }), asked = new URL(url).searchParams;
-  expect(Object.fromEntries(asked)).toMatchObject({ client_id: app.clientId, redirect_uri: `${origin}/connections/discord/callback`, code_challenge_method: 'S256', scope: 'openid sdk.social_layer_presence', response_type: 'code' });
+  expect(Object.fromEntries(asked)).toMatchObject({ client_id: app.clientId, redirect_uri: `${origin}/connections/discord/callback`, code_challenge_method: 'S256', scope: 'openid identify sdk.social_layer_presence', response_type: 'code' });
   // Someone else opens the link that came back, or kim is signed in where sam began.
   await expect((await signedIn('kim')).back(url)).rejects.toMatchObject({ status: 410 });
   expect(await at.back(url)).toBe(`/settings/connections?service=${instance}`);
@@ -124,7 +125,7 @@ run('stopping at Discord, a used code or a permission left out links nothing', a
   const at = await signedIn('kim'), start = async () => (await at.send('providers/discord/start', { instanceId: instance })).url as string;
   await at.back(await start(), { error: 'access_denied' });
   await expect(at.back(await start(), { code: 'used' })).rejects.toMatchObject({ status: 410 });
-  discord.scope = 'openid';
+  discord.scope = 'openid identify';
   await expect(at.back(await start())).rejects.toMatchObject({ status: 400 });
   expect(await connection(kim)).toBeUndefined();
 });

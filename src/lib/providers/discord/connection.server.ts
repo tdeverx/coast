@@ -15,7 +15,7 @@ import { classifyFailure, logDiagnostic } from '#lib/server/diagnostics/index.js
 import { connectionFor, saveConnection } from '../connections.server';
 import { getInstance } from '../instances.server';
 import { discordStart, discordSwitches } from './activity';
-import { discordAppSchema, DiscordGone, DISCORD_URL, dropStatus, linkScopes, refreshTokens, revoke, signInScopes, tradeCode, whoAtDiscord, type DiscordApp, type DiscordTokens } from './api.server';
+import { discordAppSchema, DiscordGone, DISCORD_URL, dropStatus, linkScopes, refreshTokens, revoke, signInScopes, statusScope, tradeCode, whoAtDiscord, type DiscordApp, type DiscordTokens } from './api.server';
 import { discordCallback } from './callback';
 
 type Connection = typeof providerConnections.$inferSelect;
@@ -64,7 +64,7 @@ export async function meet(trip: DiscordTrip, code: string) {
 export async function linkDiscord(userId: string, trip: DiscordTrip, code: string) {
   const { app, scope, tokens, who } = await meet(trip, code).catch((cause) => { throw cause instanceof DiscordGone ? new AppError(410, 'That took too long. Start linking again.') : cause; });
   // Someone can leave things out at Discord, and then there is nothing to link it for.
-  if (!linkScopes.split(' ').every((one) => scope.split(' ').includes(one))) throw new AppError(400, 'Discord didn’t give Coast what it needs to show what you’re on. Start linking again.');
+  if (!scope.split(' ').includes(statusScope)) throw new AppError(400, 'Discord didn’t give Coast what it needs to show what you’re on. Start linking again.');
   try {
     return await saveConnection(userId, trip.instanceId, who.id, who.name, tokens, { ...discordStart }, false, async (tx, { id }) => {
       // Held by the lock every link waits for, so two that link the same one at once don't both.
