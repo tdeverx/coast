@@ -1,7 +1,8 @@
 <!-- The award studio of Backstage: a canvas like that of an automation, with one of the eight awards on it. Its options stand in the sidebar. Only for an admin, which whoever draws it sees to. -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
-  import { Button, Page, Section, Stack, screen } from 'coastal';
+  import { Section, screen } from 'coastal';
+  import CanvasPage from '../CanvasPage.svelte';
   import Trouble from '../Trouble.svelte';
   import { levelOf, openAreas } from '#lib/auth/admin-areas.js';
   import { useHub } from '../hub/hub.svelte';
@@ -16,16 +17,9 @@
   const beside = $derived(set && hub.open && !hub.place);
   const flip = () => { if (beside) return hub.close(); if (set) { hub.home(); hub.open = true; } else set = true; };
   useWhole(() => whole);
-  // Both are for as long as this is the page, and the next one may be there before this has gone.
-  $effect(() => { const mine = corner; hub.corner = mine; return () => { if (hub.corner === mine) { hub.corner = undefined; hub.canvas = false; } }; });
-  $effect(() => { if (hub.corner === corner) hub.canvas = flat && !screen.narrow; });
-  /** The way out, along with the menu: first what is open over it, then this. */
-  const onkeydown = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented && !hub.open && !whole && !(event.target instanceof Element && event.target.closest('input, textarea, [role=menu], [role=dialog]'))) onback(); };
 </script>
 
-<svelte:window {onkeydown} />
-
-{#snippet corner()}<Stack across="wrap"><Button icon="left" label="Back" onclick={onback} />{#if may}<Button icon="sliders" label="Options" pressed={beside} onclick={flip} />{/if}</Stack>{/snippet}
 {#snippet closed()}<Trouble stage="closed" />{/snippet}
 {#snippet hero()}<Award {lab} {set} open={hub.open} onset={(to) => { if (to) set = true; else hub.close(); }} onbeside={(to) => (hub.beside = to)} onclose={() => (set = false)} onwhole={(to) => (whole = to)} onflat={(to) => (flat = to)} />{/snippet}
-{#if may}<Page {hero} />{:else}<Page><Section title="Award studio" list instead={closed}>{''}</Section></Page>{/if}
+{#if may}<CanvasPage {flat} options={{ icon: 'sliders', label: 'Options', on: beside, onclick: flip }} held={!!whole} {onback} {hero} />
+{:else}<CanvasPage flat={false} {onback}><Section title="Award studio" list instead={closed}>{''}</Section></CanvasPage>{/if}

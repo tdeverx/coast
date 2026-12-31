@@ -6,7 +6,7 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { getDb, type Database } from '../../server/db';
 import { listItems, lists, media, works, games, musicWorks, readingWorks } from '../../server/db/schema';
-import { chaptersOf, listLayouts, type Arrangement } from '#lib/list-pages.js';
+import { listLayouts, type Arrangement, type ListLayout } from '#lib/list-pages.js';
 import { DomainError } from '../errors';
 import { enqueueCollectionProjectionInTransaction, enqueueTraktListChangeInTransaction } from '../../sync/changes.server';
 
@@ -24,8 +24,7 @@ const createListInputSchema = v.object({
   mediaIds: v.optional(v.pipe(v.array(uuidSchema), v.maxLength(500))),
 });
 const arrangementSchema = v.object({
-  chapters: v.pipe(v.array(v.object({ id: uuidSchema, name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(120)) })), v.maxLength(100)),
-  entries: v.pipe(v.array(v.object({ id: uuidSchema, chapter: v.nullish(uuidSchema) })), v.maxLength(10000)),
+  entries: v.pipe(v.array(v.object({ id: uuidSchema })), v.maxLength(10000)),
 });
 const moveListItemInputSchema = v.object({
   entryId: uuidSchema,
@@ -100,6 +99,8 @@ export async function deleteList(userId: string, listId: string) {
     await enqueueCollectionProjectionInTransaction(tx,userId);
   });
 }
+/** Lists could once stand in chapters. Their places went along with those, so one that still says so shows its places. */
+export const layoutOf = (layout: typeof lists.$inferSelect['layout']): ListLayout => (layout === 'chapters' ? 'ranked' : layout);
 export async function getLists(userId: string) {
   v.parse(uuidSchema, userId);
   return getDb()
@@ -302,28 +303,25 @@ export async function moveListItem(userId: string, listId: string, raw: unknown)
   });
 }
 
-/** All of a list at once: its chapters, and each entry in its place and its chapter. Places follow the chapters, so what plays next is what stands next. */
+/** All of a list at once, each entry in its place. What was kept of its chapters, when lists had those, stays as it is. */
 export async function arrangeList(userId: string, listId: string, raw: Arrangement) {
-  const { chapters, entries } = v.parse(arrangementSchema, raw), known = new Set(chapters.map(({ id }) => id));
-  const config = await getFeatureConfig(userId), limit = await homeLimit(userId, sql`${works.id}`);
-  if (known.size !== chapters.length) throw new DomainError('Each chapter can only be there once.');
-  const placed = chaptersOf(chapters, entries.map(({ id, chapter }) => ({ id, chapter: chapter ?? undefined }))).flatMap(({ chapter, entries }) => entries.map(({ id }) => ({ id, chapter: chapter?.id ?? null })));
+  const placed = v.parse(arrangementSchema, raw).entries.map(({ id }) => id), config = await getFeatureConfig(userId), limit = await homeLimit(userId, sql`${works.id}`);
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
-    const list = await ownedList(tx, userId, listId);
-    const existing = await tx.select({ id: listItems.id, position: listItems.position, chapter: listItems.chapter, shown: sql<boolean>`coalesce(${and(enabledCategories(sql`${works.category}`, config), limit)},false)` }).from(listItems).innerJoin(works, eq(works.id, listItems.mediaId)).where(eq(listItems.listId, listId)).orderBy(asc(listItems.position), asc(listItems.id));
+    await ownedList(tx, userId, listId);
+    const existing = await tx.select({ id: listItems.id, position: listItems.position, shown: sql<boolean>`coalesce(${and(enabledCategories(sql`${works.category}`, config), limit)},false)` }).from(listItems).innerJoin(works, eq(works.id, listItems.mediaId)).where(eq(listItems.listId, listId)).orderBy(asc(listItems.position), asc(listItems.id));
     // Whoever switched books off does not see those that are in it, and a managed profile not what its home no longer allows, so they stay, after the rest.
-    const named = new Set(placed.map(({ id }) => id));
-    placed.push(...existing.filter(({ id, shown }) => !shown && !named.has(id)).map(({ id, chapter }) => ({ id, chapter: chapter && known.has(chapter) ? chapter : null })));
-    if (!isExactPermutation(existing.map(({ id }) => id), placed.map(({ id }) => id)))
+    const named = new Set(placed);
+    placed.push(...existing.filter(({ id, shown }) => !shown && !named.has(id)).map(({ id }) => id));
+    if (!isExactPermutation(existing.map(({ id }) => id), placed))
       throw new DomainError('Reordering must include every list item exactly once. Reload the list and try again.', 409, 'list_changed');
-    const had = new Map(existing.map((entry) => [entry.id, entry])), moved = placed.some(({ id }, position) => had.get(id)!.position !== position);
-    if (!moved && placed.every(({ id, chapter }) => had.get(id)!.chapter === chapter) && JSON.stringify(list.chapters.map(({ id, name }) => [id, name])) === JSON.stringify(chapters.map(({ id, name }) => [id, name]))) return;
+    const had = new Map(existing.map(({ id, position }) => [id, position]));
+    if (placed.every((id, position) => had.get(id) === position)) return;
     // Only changed rows write, as with an order on its own.
-    if (placed.length) await tx.execute(sql`update ${listItems} as target set position=proposed.position,chapter=proposed.chapter
-      from jsonb_to_recordset(${JSON.stringify(placed.map((entry, position) => ({ ...entry, position })))}::jsonb) as proposed(id uuid,chapter uuid,position int)
-      where target.list_id=${listId}::uuid and target.id=proposed.id and (target.position,target.chapter) is distinct from (proposed.position,proposed.chapter)`);
-    await tx.update(lists).set({ chapters, updatedAt: new Date() }).where(eq(lists.id, listId));
-    if (moved) await enqueueTraktListChangeInTransaction(tx, userId, listId);
+    await tx.execute(sql`update ${listItems} as target set position=proposed.position
+      from jsonb_to_recordset(${JSON.stringify(placed.map((id, position) => ({ id, position })))}::jsonb) as proposed(id uuid,position int)
+      where target.list_id=${listId}::uuid and target.id=proposed.id and target.position is distinct from proposed.position`);
+    await tx.update(lists).set({ updatedAt: new Date() }).where(eq(lists.id, listId));
+    await enqueueTraktListChangeInTransaction(tx, userId, listId);
   });
 }

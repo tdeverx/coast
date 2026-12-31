@@ -22,7 +22,7 @@
 {#snippet waiting()}<Waiting caption />{/snippet}
 {#snippet hero()}
   {#if away}<Lost stage="failed" onretry={() => void lists.load()} />
-  {:else}<Hero full titles={[{ id: 'lists-none', name: 'No lists yet', story: 'Put titles together under a name of your own: from A to Z, ranked, or in chapters.', sky: 'clear' }]}>{#snippet actions()}<Button material="clear" icon="plus" label="New list" onclick={() => making.begin()} />{/snippet}</Hero>{/if}
+  {:else}<Hero full titles={[{ id: 'lists-none', name: 'No lists yet', story: 'Put titles together under a name of your own: from A to Z, or ranked.', sky: 'clear' }]}>{#snippet actions()}<Button material="clear" icon="plus" label="New list" onclick={() => making.begin()} />{/snippet}</Hero>{/if}
 {/snippet}
 
 <Page hero={none || away ? hero : undefined}>
