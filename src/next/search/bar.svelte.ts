@@ -578,7 +578,7 @@ export class Bar {
     ...(['genres', 'studios', 'networks'] as const).flatMap((of) => this.inList(of) ?? []),
     ...this.genres.map(this.asGenre), ...this.walls.studios.map(this.asMaker('studios')), ...this.walls.networks.map(this.asMaker('networks')),
   ];
-  asWorld = ({ id, name, titles, have, seen }: WorldTile): Item => ({ id: `world-${id}`, name, icon: 'orbit', also: 'world universe timeline watch order', note: worldSays({ titles, have, seen }), kind: 'page', fit: 'half', to: `/worlds/${id}` });
+  asWorld = ({ id, name, titles, have, seen, item }: WorldTile): Item => ({ id: `world-${id}`, name, icon: 'orbit', also: 'world universe timeline watch order', note: worldSays({ titles, have, seen }), kind: 'page', fit: 'row', art: item ? picturesOf(item, true)[0] : undefined, to: `/worlds/${id}` });
   /** A direct path to your page, even before you have any friends. */
   profiles = (): Item[] => {
     const me = page.data.user;
