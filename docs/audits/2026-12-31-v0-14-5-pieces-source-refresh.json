@@ -5,7 +5,8 @@
   "review": [
     "An answer about a genre, theme, studio or person keeps a direct pull next to the fitted one: half of it at twelve ratings, then six divided by the number of ratings. The twelfth rating used to cut an answer's weight at once. Comparisons with single titles can cool a match towards 50 and no longer take it below. Only the person's own fit can call something a dislike. The version of the personal match goes up, so every profile is fitted again at the next refresh. The stored shape stays the same.",
     "Every comparison with single titles stops at 50, those with studios, people and stories too.",
-    "Discord is a service like the others: linked accounts, a status the server keeps, and signing in for accounts that were linked first and switched it on. Migration 0179 adds one table."
+    "Discord is a service like the others: linked accounts, a status the server keeps, and signing in for accounts that were linked first and switched it on. Migration 0179 adds one table.",
+    "How much progressive blur there is belongs to a theme and is kept with it. The choices are the same."
   ],
   "files": {
     "docs/README.md": {
@@ -86,7 +87,15 @@
     },
     "src/next/Shell.svelte": {
       "previous": "b4673d6d86102777274de3b8f4ea030711a2545fbbe576bfc95cc2b86fa64086",
-      "current": "25f6165ea592b4e9a796d4a3cc18bf035fd94bfa14b44c6df4862367d947620f"
+      "current": "0febebdc6088cfbf3d67aae3a977b7dbbbe5bfb84c496208d2c154f1b633a5b9"
+    },
+    "src/next/search/doors.ts": {
+      "previous": "c4dd3886421e2f5eda2380ef12c63d10c2152e36369ac4a9c297b262276f600a",
+      "current": "e4b04f056f4300dc8360bc094faa822bd754eb9042046f209663d64ac93cfd58"
+    },
+    "src/next/settings/yours.ts": {
+      "previous": "3042f4310b52b9f500f47e585ee3f3c15d8a75b457ba9c993020c0fe46ade008",
+      "current": "412b7c4daa5c0e7add0c04e8c7848e237ec12abd92727e4f02d13a77b86cda02"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "5fe7dd7bae50adb5de70fe03b24d92514f9a1dd31acf3d5e48f7cdbfef583b91",
