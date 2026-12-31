@@ -13,12 +13,13 @@
     "Record the cards that are fitted from their usual size",
     "Record what someone began beside their Collection",
     "Record what someone began beside their Collection",
-    "Every permission has a switch in Backstage, planning and matches are on for everyone, and titles and artwork is a part of the server the owner can close."
+    "Every permission has a switch in Backstage, planning and matches are on for everyone, and titles and artwork is a part of the server the owner can close.",
+    "A party takes a late heartbeat for when it was measured, and rows keep still while something plays."
   ],
   "files": {
     "docs/behaviour.md": {
       "previous": "192099742ceea842cf62e4db4948c92fa9c7c2f055275553bf9bef207aca9278",
-      "current": "590a5efcde0e7f7733fb619172f15d87ac670b29d55e826cc92a5db7b513212d"
+      "current": "a4a3bc193b211897908f636ec85b86aeee8ffcddaf75d7a22cd9ed54d7412f86"
     },
     "docs/experimental-features.md": {
       "previous": "4b44539be85e605b24768fb7db5e3f3af43a0806196c954c4832ecb0b34d381b",
@@ -27,6 +28,10 @@
     "docs/social.md": {
       "previous": "fcd824a7a245dd66a7ff93978f0126fc2462d57d9a31c9b715f72ad34ef9faf5",
       "current": "33f74366a546b49e1361a5ba408b7f84241fd9de056b4448f2431df19f695844"
+    },
+    "docs/synced-experiences.md": {
+      "previous": "e0e9ea30870738565ac69943ea17edc58f4951c901d9263cfb28925dba699ee8",
+      "current": "564df9a1e45b32fb96bbf219837576ee39f15669e0aa2d16a57d4d031f90b62a"
     },
     "docs/taste-match.md": {
       "previous": "5d3046212e6a699bce6791dd6cec6c98493958d51b98ecd01c974ffb0b3e104d",
@@ -55,6 +60,18 @@
     "src/lib/media/details.ts": {
       "previous": "5dafa6862ad45b7f75895fc336d0e6bc9961d0c34013b54ebcf3a5393b7d2f62",
       "current": "55ed83649ed8d3bc96a9e7d912f666621102885b10f72bb3c4fcc9b0f291b743"
+    },
+    "src/lib/playback/engine.svelte.ts": {
+      "previous": "5496c8849cb84d06b3ae896723d8d7acfe1629280dc153ef87afa4ddc4808372",
+      "current": "8222898cd1bedcf72a1eb09f576d506b8d09218e8b3d0aba4c40b5dcf6ab9ec9"
+    },
+    "src/lib/playback/synced/client.svelte.ts": {
+      "previous": "214b00356153b403798904aefcc603ebfa85eb467f2e21cf3a2362ac54717d4d",
+      "current": "9335991952aa21f0d34ba4c9f7ee7fe6986dfb46b5596f90adf2ed39cc2165bf"
+    },
+    "src/lib/playback/synced/service.server.ts": {
+      "previous": "5d6f3f2d984c00dc190922a9c4a5470690bdbb38e9bc0505b49e3e3870e95bb3",
+      "current": "bbb69442320e4fc7080af71a1043ed6248d86c8bbd2f1ce8a9251edd6928ae6e"
     },
     "src/lib/providers/tmdb/details.server.ts": {
       "previous": "2aa7195829f5b5ebe81c435a88aad5712a5d8d6b6b551c3008dd30e511b639b7",
@@ -120,6 +137,10 @@
       "previous": "5bba98d4f022aa01850b1832560b8a8621854661ff6ccca56dddceecbccc68f1",
       "current": "d842b0741bfd1a20b33248763ee5720a4d4faea75b6e7cc5177b09b32b2da081"
     },
+    "src/lib/ui/content-revision.svelte.ts": {
+      "previous": "e44a5a0cc9111849054f1f860e3783570d4f4e7b617eb6a02448ec586774b4d2",
+      "current": "9b76a0e98d134e44ae732fad90a7932d50b4e6f0870ca598a03ac8c1dda30a08"
+    },
     "src/lib/ui/work-menu/CatalogueActions.svelte": {
       "previous": "f532c325bbec4f3e622bd499168b07a108f2087dc2a829024f0a7398859d2e9e",
       "current": "41e1810d63f5335d76f95c90c4d7f851902dcf4823482540f226b5c0364d94c5"
@@ -130,7 +151,7 @@
     },
     "src/next/Shell.svelte": {
       "previous": "0a56584e6fa21f8f62e927c59f98e02be6762a3601bbe506cd24f3d351c2a216",
-      "current": "bdf49b900a4cbc2ecc51af57f917833d2ce5b68bb42e19764f0bcd36392ae616"
+      "current": "f8546c1f47d32404e6f7a11bbab1aa32ac9cc788a0f8202d31ac6549cfaf1cf8"
     },
     "src/next/card/menu/TitleMenu.svelte": {
       "previous": "f466572e6da72ab3ecfd03a21ebcaf16cd9dc5197e3dd161b67e2ce2644b8abd",
@@ -275,6 +296,10 @@
     "tests/playback-continuation-db.test.ts": {
       "previous": "e09b71d25226c53e5dee34f95664b8af442ed404bbc7badd4983b7d3be9de4d9",
       "current": "d8a2b160521ed0f13e3d5d7dfe9b2be1f9ac4816d70c68c591b849a9adf12ee4"
+    },
+    "tests/synced-client.test.ts": {
+      "previous": "f770d78589d1a5867f1b8d38ab4347e6a359cbfd4a8cb1d8b99e9481601736c2",
+      "current": "5be8764d85497f73b3b6f742d56b8c923d9ea14cc3133761d70caf437b932e5d"
     },
     "tests/taste-cache-db.test.ts": {
       "previous": "dce9db9e0f9dc66b5b2f977405abaec7bf936d5211d476e70323f52a80c7b0c3",
