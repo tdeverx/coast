@@ -25,7 +25,10 @@ export const traktPlurals = {
 } as const;
 
 type IdentityInput = {mediaId: string; kind: TraktKind};
-type TraktTarget = { kind: TraktKind; ids: TraktIds };
+/** `also`: the same title on Trakt under the show it is a season of. What Trakt already has there counts, and a change goes to both. */
+type TraktTarget = { kind: TraktKind; ids: TraktIds; also?: TraktIds };
+/** Trakt's name for an episode or a season it keeps under the root of a link. */
+export const linkedTrakt = 'trakt:linked';
 /** Read bounded identity batches; results retain input order and missing entries. */
 export async function exportTargets(items: readonly IdentityInput[], requireUniqueIds = false): Promise<(TraktTarget | null)[]> {
   const result: (TraktTarget | null)[] = [];
@@ -59,7 +62,13 @@ export async function exportTargets(items: readonly IdentityInput[], requireUniq
         continue;
       }
       const relevant = mappings[0]?.storyEpisode ? mappings.filter(mapping => mapping.provider === 'tmdb') : mappings;
-      result.push({ kind: item.kind, ids: identityMappings(relevant, requireUniqueIds) });
+      const linked = mappings.filter(mapping => mapping.provider === linkedTrakt).map(mapping => Number(mapping.externalId)).sort((a, b) => a - b)[0];
+      // Known only there, that is where it stays. Two places would make it count twice.
+      if (linked && !relevant.some(mapping => mapping.provider === 'trakt')) {
+        result.push({ kind: item.kind, ids: { trakt: linked } });
+        continue;
+      }
+      result.push({ kind: item.kind, ids: identityMappings(relevant, requireUniqueIds), ...(linked ? { also: { trakt: linked } } : {}) });
     }
   }
   return result;
@@ -85,7 +94,7 @@ export async function resolveTraktHistoryTarget(adapter: TraktAdapter, mediaId: 
     ));
     if (otherOwner) return;
   }
-  return { kind, id };
+  return { kind, id, also: target.also?.trakt as number | undefined };
 }
 
 export async function resolveTraktShowTarget(adapter: TraktAdapter, mediaId: string, kind: 'show' | 'season') {

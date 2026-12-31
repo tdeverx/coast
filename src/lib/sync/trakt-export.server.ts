@@ -77,16 +77,16 @@ async function readTargetValue(adapter: TraktAdapter, item: ExportItem, category
     const entry = traktEntry(record);
     return (
       entry?.kind === target.kind &&
-      Object.entries(identity).some(
+      [identity, target.also ?? {}].some(ids => Object.entries(ids).some(
         ([provider, id]) =>
           String(entry.item.ids[provider as keyof typeof entry.item.ids]) === String(id)
-      )
+      ))
     );
   };
   if (category === 'collection' && item.kind === 'episode') {
     if(identity.trakt){
       for await(const page of adapter.collectionEpisodePages())
-        if(page.some(record=>record.episode.ids.trakt===identity.trakt))return {value:true};
+        if(page.some(record=>record.episode.ids.trakt===identity.trakt||target.also&&record.episode.ids.trakt===target.also.trakt))return {value:true};
       return {value:false};
     }
     const [episode] = await getDb()
@@ -169,7 +169,8 @@ export async function executeTraktExport(
     if (item?.kind !== 'movie' && item?.kind !== 'episode') return {skipped:1};
     history = await resolveTraktHistoryTarget(context.adapter, mediaId, item.kind);
     if (!history) return {skipped:1};
-    remote = { value: (await context.adapter.historyFor(history.kind, history.id)).length > 0 };
+    remote = { value: (await context.adapter.historyFor(history.kind, history.id)).length > 0 ||
+      !!history.also && (await context.adapter.historyFor(history.kind, history.also)).length > 0 };
   } else {
     if (!item || item.kind === 'collection') throw new PermanentActionError('Unsupported Trakt value.');
     const target = show ?? await exportTarget(mediaId, item.kind);
@@ -448,7 +449,7 @@ async function dispatchTraktExport(
     history ??= await resolveTraktHistoryTarget(adapter, item.id, item.kind);
     if (!history || history.kind !== item.kind) return {skipped:1};
   }
-  const target = history ? { kind: history.kind, ids: { trakt: history.id } } : await exportTarget(item.id, item.kind);
+  const target: Awaited<ReturnType<typeof exportTarget>> = history ? { kind: history.kind, ids: { trakt: history.id } } : await exportTarget(item.id, item.kind);
   if (!target) return;
   const { ids } = target;
   if (!Object.keys(ids).length)
@@ -508,7 +509,7 @@ async function dispatchTraktExport(
       throw new PermanentActionError('This Trakt watch needs an exact event identity.');
     return;
   }
-  await adapter.write(data.category, { [plural]: [record] }, data.remove);
+  await adapter.write(data.category, { [plural]: [record, ...(target.also ? [{ ...record, ids: target.also }] : [])] }, data.remove);
 }
 
 /** A pause is only a passing position. Failing its job would hold back the finished

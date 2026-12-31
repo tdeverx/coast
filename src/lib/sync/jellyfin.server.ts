@@ -1344,13 +1344,13 @@ async function runJellyfinScan(
   // Restrict recomputation to parents touched by this metadata pass or its children.
   if (scope === 'library') await db.execute(sql`update provider_items parent set snapshot=parent.snapshot || jsonb_build_object('membershipComplete',
     (parent.snapshot->>'expectedMembers')::integer=(select count(distinct child.media_id) from provider_items child
-      join episodes e on e.media_id=child.media_id where child.instance_id=parent.instance_id
+      join show_episodes e on e.media_id=child.media_id where child.instance_id=parent.instance_id
       and (parent.kind='show' and e.show_id=parent.media_id or parent.kind='season' and e.season_id=parent.media_id)))
     where parent.instance_id=${instance.id} and parent.kind in ('show','season')
       and parent.snapshot->'membershipEvidence'->>'connectionId'=${connectionId}
       and parent.snapshot->'membershipEvidence'->>'accountGeneration'=${connection.accountGeneration}
       and parent.snapshot->>'expectedMembers' is not null
-      and (parent.last_seen_at>=${startedAt}::timestamptz or exists(select 1 from provider_items child join episodes e on e.media_id=child.media_id
+      and (parent.last_seen_at>=${startedAt}::timestamptz or exists(select 1 from provider_items child join show_episodes e on e.media_id=child.media_id
         where child.instance_id=parent.instance_id and child.last_seen_at>=${startedAt}::timestamptz
         and (parent.kind='show' and e.show_id=parent.media_id or parent.kind='season' and e.season_id=parent.media_id)))`);
   if(scope === 'user' && featureConfig.features.screen && (await ensureConnected()).settings.reconcileTracking===true){
