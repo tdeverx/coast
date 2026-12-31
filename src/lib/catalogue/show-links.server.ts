@@ -191,7 +191,9 @@ export const rootSeasons = (db: Bun.SQL, root: Bun.SQL.Query<unknown>) => db`cas
 export async function heldSeasons(userId: string, showId: string) {
   return Array.from(await getDb().execute<{ number: number; sharp: boolean }>(sql`select e.season_number as number,bool_and(coalesce(has.sharp,false)) as sharp
     from show_links l join episodes e on e.show_id=l.part_id and e.season_number=l.part_season join media m on m.id=e.media_id and not m.catalogue_excluded
-    left join lateral (select coalesce(bool_or(a.width>=3800),false) as sharp from availability a where a.media_id=e.media_id and a.user_id=${userId}::uuid and a.state='available' having count(*)>0) has on true
+    left join lateral (select coalesce(bool_or(a.width>=3800),false) as sharp from availability a
+      join provider_connections c on c.id=a.connection_id and c.user_id=a.user_id and c.status='connected' join provider_instances i on i.id=c.instance_id and i.enabled
+      where a.media_id=e.media_id and a.user_id=${userId}::uuid and a.state='available' having count(*)>0) has on true
     where l.part_id=${showId}::uuid and l.state='linked' and m.release_date<=current_date
     group by e.season_number having bool_and(has is not null)`));
 }

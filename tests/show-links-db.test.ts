@@ -13,7 +13,7 @@ import { exportTraktToAdapter } from '../src/lib/sync/trakt-export.server';
 import { importTraktFromAdapter } from '../src/lib/sync/trakt-import.server';
 import { trackWithExports } from '../src/lib/sync/changes.server';
 import { importTmdb, ingestMetadata } from '../src/lib/catalogue/service.server';
-import { discoverLink, linkLibrarySeries, linkSameSeries } from '../src/lib/catalogue/show-links.server';
+import { discoverLink, heldSeasons, linkLibrarySeries, linkSameSeries } from '../src/lib/catalogue/show-links.server';
 import { changeSplit, makeSplit, removeSplit, splitSeasons, splitShows } from '../src/lib/server/split-shows.server';
 import { detailsData, mediaViews, mediaViewsForIds, showEpisodes } from '../src/lib/server/queries/media';
 import { continueHeroId, createScreenProgressPlanning } from '../src/lib/server/queries/progress';
@@ -206,6 +206,18 @@ run('unless an admin says otherwise the season’s own page has the others too, 
   await changeSplit(w.actor, id, { shown: 'both' });
   expect((await w.page(part)).seasons).toHaveLength(1);
   expect((await showEpisodes(w.user.id, part)).episodes).toHaveLength(2);
+});
+
+run('a season is only held while its source is connected and on', async () => {
+  const w = await world({ layout: 'inside' });
+  await w.scan();
+  const held = async () => heldSeasons(w.user.id, await w.partId()), source = eq(s.providerInstances.id, w.instance.id), account = eq(s.providerConnections.id, w.connection.id);
+  expect(await held()).toEqual([{ number: 1, sharp: false }]);
+  await getDb().update(s.providerInstances).set({ enabled: false }).where(source);
+  expect(await held()).toEqual([]);
+  await getDb().update(s.providerInstances).set({ enabled: true }).where(source);
+  await getDb().update(s.providerConnections).set({ status: 'disconnected' }).where(account);
+  expect(await held()).toEqual([]);
 });
 
 run('a link taken away stays away, the files are without a title again, and by hand it comes back', async () => {
