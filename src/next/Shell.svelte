@@ -211,6 +211,7 @@
   const may = $derived(teller && JSON.stringify(hub.may()));
   $effect(() => { if (may) return untrack(() => hub.watch(() => rail || page.url.pathname.startsWith('/profile/') || page.url.searchParams.get('view') === 'friends')); });
   // On another page it is read again when that was a while ago, once the page itself has asked for what it shows.
+  // by hand: long enough for a page's own first questions on a small server, and nothing on the screen waits for it.
   $effect(() => { void page.url.pathname; if (!may) return; const soon = setTimeout(() => hub.fresh(30_000), 2000); return () => clearTimeout(soon); });
   const you = $derived({ id: user?.id ?? 'you', name, face: user?.settings.profile?.avatar ?? '' });
 
