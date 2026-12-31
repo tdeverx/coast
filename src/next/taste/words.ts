@@ -17,10 +17,10 @@ export const doubtSays = ({ how, word, many: count, stars }: TasteAnswer['doubts
 export const goneSays = (gone: number) => (gone ? `${many(gone, 'other suggestion')} ${gone === 1 ? 'goes' : 'go'} too` : 'Others move down, none go');
 /** by hand: as many reasons on either side as someone reads */
 const FEW = 4;
-export function sidesOf(reasons: readonly Reason[]) {
+export function sidesOf(reasons: readonly Reason[], few = FEW) {
   // What has no name of its own only speaks where nothing else does.
   const named = reasons.filter(({ minor }) => !minor), all = named.length ? named : reasons;
-  return { good: all.filter(({ good }) => good).slice(0, FEW), bad: all.filter(({ good }) => !good).slice(0, FEW) };
+  return { good: all.filter(({ good }) => good).slice(0, few), bad: all.filter(({ good }) => !good).slice(0, few) };
 }
 /** by hand: as many on the side of the number as are read, and on the other. All of them are where it leads */
 const TOLD = { with: 3, against: 2 };
@@ -39,12 +39,16 @@ function starred({ many: all, stars, usual, best, worst }: Ratings, one: string,
   const edge = good ? best : worst, far = Math.abs(stars - usual) >= 0.25 && (stars > usual) === good; // by hand: closer than that is no difference
   return `${starsOf(stars)} on average over ${many(all, one)}${whole && far ? `, ${good ? 'above' : 'below'} your usual ${starsOf(usual)}` : ''}${whole && edge.stars !== stars ? `. ${edge.title} is your ${good ? 'highest' : 'lowest'} with ${starsOf(edge.stars)}` : ''}`;
 }
+/** What they said of it themselves, unless it now stands on the other side. */
+const saidOf = ({ how, told, good, but }: Reason) => how ?? (told && (but || told > 0 === good) ? told : undefined);
+/** Someone is not a thing. */
+const them = (trait?: string) => (trait && /^(person|by):/.test(trait) ? 'them' : 'it');
 /** One reason as a sentence of its own, without its capital and its full stop: what they said or did, never only that it counts. */
 function sentence(one: Reason, to: (one: Pick<Reason, 'trait' | 'name'>) => SaidPart, medium: string, whole: boolean): Part[] {
-  const { did, one: thing } = does(medium), { good, how, ratings, seen, but } = one, name = to(one), fits = agrees(one);
+  const { did, one: thing } = does(medium), { good, ratings, seen, but } = one, how = saidOf(one), name = to(one), fits = agrees(one), it = them(one.trait);
   if (how) return [
     `you ${saidWords[how]} `, name,
-    ...(ratings && fits ? [ratings.many === 1 ? ` and gave ${ratings.best.title} ${stars(ratings.stars)}` : ` and rate it ${starred(ratings, thing, good, whole)}`] : []),
+    ...(ratings && fits && !but ? [ratings.many === 1 ? ` and gave ${ratings.best.title} ${stars(ratings.stars)}` : ` and rate ${it} ${starred(ratings, thing, good, whole)}`] : []),
     ...(but ? [', but ', to(but), ' is an exception for you'] : []),
   ];
   if (one.as === 'pair') { const [a, b] = one.name.split(' + '); return a && b ? [plain(a), ' and ', plain(b), good ? ' together usually work for you' : ' together rarely work for you'] : [name, good ? ' works for you' : ' rarely works for you']; }
@@ -58,15 +62,28 @@ function sentence(one: Reason, to: (one: Pick<Reason, 'trait' | 'name'>) => Said
   return [name, good ? ' usually works for you' : ' usually works less well for you'];
 }
 /** What they only said, with nothing they did to show for it, is one sentence: a list of things they love, then of what they like. */
-const bare = (one: Reason) => !!one.how && !one.but && !(one.ratings && agrees(one));
-function told(all: Reason[], to: (one: Pick<Reason, 'trait' | 'name'>) => SaidPart): Part[] {
-  const strongest = [...all].sort((a, b) => Math.abs(b.how!) - Math.abs(a.how!)), hows = [...new Set(strongest.map(({ how }) => how!))];
-  return hows.flatMap((how, i) => { const names = all.filter((one) => one.how === how); return [i ? ' and ' : 'you ', `${saidWords[how]} `, ...names.flatMap((one, at) => [...(at ? [at === names.length - 1 ? ' and ' : ', '] : []), to(one)])]; });
+const bare = (one: Reason) => !!saidOf(one) && !one.but && !(one.ratings && agrees(one));
+function onlySaid(all: Reason[], to: (one: Pick<Reason, 'trait' | 'name'>) => SaidPart): Part[] {
+  const strongest = [...all].sort((a, b) => Math.abs(saidOf(b)!) - Math.abs(saidOf(a)!)), hows = [...new Set(strongest.map((one) => saidOf(one)!))];
+  return hows.flatMap((how, i) => { const names = all.filter((one) => saidOf(one) === how); return [i ? ' and ' : 'you ', `${saidWords[how]} `, ...names.flatMap((one, at) => [...(at ? [at === names.length - 1 ? ' and ' : ', '] : []), to(one)])]; });
 }
 /** Each reason as a sentence, and those that were only said as one of them, where the first of them stands. */
 function sentences(all: Reason[], to: (one: Pick<Reason, 'trait' | 'name'>) => SaidPart, medium: string, whole: boolean): Part[][] {
-  const only = all.filter(bare);
-  return all.flatMap((one, i) => (!bare(one) || only.length < 2 ? [sentence(one, to, medium, whole && !i)] : one === only[0] ? [told(only, to)] : []));
+  const only = all.filter(bare), also = all.filter((one, i) => i && starry(one));
+  return all.flatMap((one, i) => {
+    if (bare(one) && only.length > 1) return one === only[0] ? [onlySaid(only, to)] : [];
+    if (!also.includes(one) || !starry(all[0]!)) return [sentence(one, to, medium, whole && !i)];
+    // After the first with all there is to say, the others only need their number.
+    return one === also[0] ? [['you also rate ', ...also.flatMap((other, at) => [...(at ? [at === also.length - 1 ? ' and ' : ', '] : []), to(other), ` ${starsOf(other.ratings!.stars)}`])]] : [];
+  });
+}
+const starry = (one: Reason) => !saidOf(one) && !!one.ratings && one.ratings.many > 1 && agrees(one);
+/** The ones worth reading, the strongest first. What they said themselves is always among them, and what only compares or adds up comes after what has a name. */
+function worth(side: Reason[], most: number) {
+  // A decade or an age rating is not why anyone watches something.
+  const rank = ({ trait, as }: Reason) => (trait || as === 'pair' ? 0 : as ? 1 : 2), best = Math.min(...side.map(rank)), named = side.filter((one) => rank(one) < 2 || best === 2).sort((one, other) => rank(one) - rank(other));
+  const first = named.slice(0, most), own = named.find((one) => saidOf(one));
+  return !own || first.some((one) => saidOf(one)) ? first : [...first.slice(0, -1), own];
 }
 const stars = (much: number) => `${starsOf(much)} ${much === 1 ? 'star' : 'stars'}`;
 /** Half of two things that count together. A topic is written small, a name as it is. */
@@ -75,16 +92,16 @@ const plain = (name: string) => { const topic = pageTopic(name); return topic ? 
 export function whySays(score: number, reasons: readonly Reason[], leads: (reason: Pick<Reason, 'trait' | 'name'>, text: string) => SaidPart = (_, text) => ({ text }), kind = 'movie'): SaidPart[] {
   const to = (reason: Pick<Reason, 'trait' | 'name'>) => leads(reason, reason.trait ? wordOf(reason.trait, reason.name) : reason.name);
   // What moves the number by less than one is not why it is what it is. An exception is worth saying even when it leaves nothing of what they said.
-  const heard = reasons.filter(({ points, but }) => points === undefined || Math.abs(points) >= 0.5 || but), sides = sidesOf(heard.length ? heard : reasons.filter(({ points }) => points !== 0));
+  const heard = reasons.filter(({ points, but }) => points === undefined || Math.abs(points) >= 0.5 || but), but = reasons.find((one) => one.but && saidOf(one)), sides = sidesOf((heard.length ? heard : reasons.filter(({ points }) => points !== 0)).filter((one) => one !== but), Infinity);
   const medium = mediumForTasteKind(screen[kind] ?? kind) ?? 'movie', fits = score >= 50, [first, second] = fits ? [sides.good, sides.bad] : [sides.bad, sides.good];
-  const ahead = sentences(first.slice(0, TOLD.with), to, medium, true), against = sentences(second.slice(0, TOLD.against), to, medium, false);
-  return joined([...ahead, ...against.map((one, i) => (i || !ahead.length ? one : [fits ? 'against it, ' : 'still, ', ...one]))].flatMap((one, i) => [...(i ? [' '] : []), ...capital(one), '.']));
+  const ahead = sentences(worth(first, TOLD.with), to, medium, true), against = sentences(worth(second, TOLD.against), to, medium, false);
+  return joined([...ahead, ...against.map((one, i) => (i || !ahead.length ? one : [fits ? 'against it, ' : 'still, ', ...one])), ...(but ? [sentence(but, to, medium, false)] : [])].flatMap((one, i) => [...(i ? [' '] : []), ...capital(one), '.']));
 }
 /** What someone thinks of what a whole page is about: a studio, a network, a genre, a theme or a person. */
-export function tasteSays(name: string, { how, ratings }: TasteFor): SaidPart[] {
-  const rates = ratings && (ratings.many === 1 ? `gave ${ratings.best.title} ${stars(ratings.stars)}` : `rate it ${starred(ratings, 'title', ratings.stars >= ratings.usual, true)}`);
-  const said = how ? `You ${saidWords[how]} ` : '';
-  return !said && !rates ? [] : [...(said ? [said, { text: name }] : []), said ? (rates ? ` and ${rates}.` : '.') : `You ${rates}.`];
+export function tasteSays({ trait, name }: Pick<TasteChoice, 'trait' | 'name'>, { how, ratings }: TasteFor): SaidPart[] {
+  const it = { text: wordOf(trait, name) }, average = ratings && ratings.many > 1 && starred(ratings, 'title', ratings.stars >= ratings.usual, true), one = ratings && !average && `gave ${ratings.best.title} ${stars(ratings.stars)}`;
+  if (how) return [`You ${saidWords[how]} `, it, average ? ` and rate ${them(trait)} ${average}.` : one ? ` and ${one}.` : '.'];
+  return average ? ['You rate ', it, ` ${average}.`] : one ? [`You ${one}.`] : [];
 }
 /** What the number of a collection is made of: its titles, and the ones that fit most and least. */
 export function collectionSays({ members, breakdown }: CollectionTaste): SaidPart[] {

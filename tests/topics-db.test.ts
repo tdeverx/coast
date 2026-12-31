@@ -1,6 +1,6 @@
 import {afterAll, beforeAll, expect, test} from 'bun:test';
 import {closeDb, getSql} from '../src/lib/server/db';
-import {genericRecommendationRows, searchableTopics, catalogueTopics} from '../src/lib/recommendations/generic.server';
+import {genericRecommendationRows, searchableTopics, catalogueTopics, topicHere} from '../src/lib/recommendations/generic.server';
 import {topicsFor, topicEvidence} from '../src/lib/catalogue/topics.server';
 import {libraryData} from '../src/lib/server/queries/library';
 import {listGames} from '../src/lib/core/games/service.server';
@@ -178,4 +178,20 @@ run('shelf and single title resolve the same preferred snapshot and respect an e
   expect((await topicsFor([id])).get(id)?.names).toEqual([]);
   expect(await has(preferred!)).toBe(false);
   expect(await has('Comedy')).toBe(false);
+});
+
+run('a genre counts what its viewer can play, and nothing for anyone else', async () => {
+  const sql = getSql(), counted = crypto.randomUUID(), other = crypto.randomUUID();
+  await sql`insert into users(id,username) values (${counted},'Counted'),(${other},'Elsewhere')`;
+  const [instance] = await sql`insert into provider_instances(provider,name,base_url) values('jellyfin','Counted','https://counted.invalid') returning id`;
+  const [connection] = await sql`insert into provider_connections(user_id,instance_id,external_user_id,status) values(${counted},${instance!.id},'counted','connected') returning id`;
+  for (const id of shows.slice(0, 2)) {
+    const [item] = await sql`insert into provider_items(instance_id,media_id,external_id,kind) values(${instance!.id},${id},${id},'show') returning id`;
+    await sql`insert into availability(user_id,connection_id,provider_item_id,media_id) values(${counted},${connection!.id},${item!.id},${id})`;
+  }
+  // One of the two is about a spaceship, the other about a dragon.
+  expect(await topicHere(counted, 'Science fiction')).toEqual({here:[{kind:'show',total:1}],since:undefined});
+  expect(await topicHere(other, 'Science fiction')).toEqual({here:[],since:undefined});
+  await sql`delete from provider_instances where id=${instance!.id}`;
+  await sql`delete from users where id in (${counted},${other})`;
 });

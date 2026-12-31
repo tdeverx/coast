@@ -32,7 +32,7 @@
   $effect(() => { const path = views; void taste.revision; if (path) untrack(() => void view.load((signal) => api(path, undefined, 'GET', { signal }))); });
   $effect(() => view.dispose);
   const match = $derived(answer.data.match);
-  const said = $derived(about ? (view.ready && views ? tasteSays(about.name, view.data) : []) : !fits || !answer.ready || !match ? [] : 'members' in match ? collectionSays(match as CollectionTaste) : !('pending' in match) ? [] : match.pending ? ['Updating your match…']
+  const said = $derived(about ? (view.ready && views ? tasteSays(about, view.data) : []) : !fits || !answer.ready || !match ? [] : 'members' in match ? collectionSays(match as CollectionTaste) : !('pending' in match) ? [] : match.pending ? ['Updating your match…']
     : whySays(match.score ?? fits.score, match.reasons ?? [], ({ trait, name }, text) => ({ text, href: can.all && trait ? traitHref(trait, name) : undefined, onclick: fits.onwhy }), fits.kind));
   const rate = async (it: Catalogue, stars: number) => { const done = await it.rate(stars); if (!done.ok && done.why) told.failed(it.thing.name, new Error(done.why)); };
   const facts = $derived<FactContent[]>([

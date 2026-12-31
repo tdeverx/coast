@@ -20,6 +20,8 @@ export type MatchReason = Omit<Reason,'trait'> & {
   made?:boolean;
   /** It adds up things that have no name of their own. It counts, but says nothing to anyone. */
   minor?:boolean;
+  /** What they said of it, where what they did counts for more. */
+  told?:Reason['how'];
   /** What they said does not hold for this one, because of something narrower. */
   but?:{trait:Trait; name:string};
 };
@@ -119,7 +121,7 @@ export function measuredReasons(match:Match, stated:readonly Reason[], pulls:Rea
     const change = total ? (pulls.get(trait) ?? 0) / total * changeInScore : 0;
     const points = change + (learned?.points ?? 0);
     if (learned && Math.abs(change) <= Math.abs(learned.points!)) {
-      reasons.set(trait,{...learned,...told,points,good:points>0,source:change ? 'both' : 'learned'});
+      reasons.set(trait,{...learned,...told,told:reason.how,points,good:points>0,source:change ? 'both' : 'learned'});
     } else {
       reasons.set(trait,{...reason,...told,seen:learned?.seen,key:trait,points,source:learned ? 'both' : 'said',
         line:change ? reason.line : match.pending ? 'Updating your match…' : 'No change to this match'});

@@ -3,6 +3,7 @@ import type { Fact, FactContent, IconName } from 'coastal';
 import { makerHref } from '#lib/media/makers.js';
 import type { Trait } from '#lib/social/taste-said.js';
 import { labelPath, pageTopic } from '#lib/topics.js';
+import { long } from '../card/badges';
 import { day } from '../when';
 import type { Line } from './sheet';
 
@@ -32,17 +33,25 @@ const facts: { label: string; icon: IconName; was?: string[]; each?: true; date?
   { label: 'Your copy', icon: 'hd' }, { label: 'In your library', icon: 'library' }, { label: 'The oldest', icon: 'history' }, { label: 'The newest', icon: 'calendar' }, { label: 'With you since', icon: 'heart' }, { label: 'Source', icon: 'file', was: ['Metadata'] },
 ];
 const places = new Map(facts.flatMap((one, at) => [one.label, ...(one.was ?? [])].map((label) => [label.toLowerCase(), { ...one, at }] as const)));
+/** What says nothing: that something is out already has its day, and that a game is a game. */
+const plain = new Set(['Status Released', 'Game type Main game', 'Game type Main Game']);
+/** `20h` as it is written everywhere else. */
+const hours = (said: string) => { const [, much] = /^([\d.]+)h$/.exec(said) ?? []; return much ? long(Math.round(Number(much) * 60)) : said; };
 const isDay = /^\d{4}-\d{2}-\d{2}/;
 /** The same names, the same order and the same way to write a day, whoever it comes from. What is not known here comes last, as it is. */
 export function inOrder(lines: readonly Line[]): Line[] {
   const all = lines.flatMap((one): { at: number; line: Line }[] => {
     const place = places.get(one.label.toLowerCase()), said = one.value ?? one.line;
     if (one.onclick || !place) return [{ at: facts.length + (one.onclick ? 1 : 0), line: one }];
+    if (plain.has(`${place.label} ${said}`)) return [];
+    if (place.label === 'Length' && said) return [{ at: place.at, line: { ...one, label: place.label, icon: one.icon ?? place.icon, value: hours(said), line: undefined } }];
     const names = place.each && !one.href && said ? said.split(', ') : [], made = { ...one, label: place.label, icon: one.icon ?? place.icon };
     if (names.length > 1 && names.length <= FEW) return names.map((value) => ({ at: place.at, line: { ...made, value, line: undefined } }));
     return [{ at: place.at, line: place.date && said && isDay.test(said) ? { ...made, value: day(`${said.slice(0, 10)}T12:00:00`), line: undefined } : made }];
   });
-  return all.sort((one, other) => one.at - other.at).map(({ line }) => line);
+  // Two who know it can say the same thing.
+  const seen = new Set<string>(), key = ({ label, value, line }: Line) => `${label} ${value ?? line ?? ''}`;
+  return all.sort((one, other) => one.at - other.at).flatMap(({ line }) => (seen.has(key(line)) ? [] : (seen.add(key(line)), [line])));
 }
 export const factOf = ({ icon, label, value, line, href, away }: Line): FactContent => ({ icon: icon ?? places.get(label.toLowerCase())?.icon ?? 'info', label, value: value ?? line, href, away });
 /** Resolved names from the same catalogue as the page itself. */

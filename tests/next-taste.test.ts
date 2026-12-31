@@ -178,8 +178,14 @@ describe('why it fits, in a sentence', () => {
     expect(read(80, { ...learned('studio:a24', 'A24', ''), like: undefined, ratings: rated(1, 5, 'Lady Bird') })).toBe('[A24] is also behind Lady Bird, which you gave 5 stars.');
     expect(read(20, { ...learned('genre:horror', 'Horror', '', false), like: undefined, seen: { many: 4, done: 1, again: 0, left: 3 } })).toBe('You dropped 3 of the 4 movies with [horror].');
   });
+  test('after the first, others need only their number, and what they said is always among them', () => {
+    const by = (trait: Trait, name: string, stars: number, points: number): MatchReason => ({ trait, name, good: true, short: '', line: '', points, ratings: rated(6, stars, 'Kiki') });
+    const more = [by('person:1', 'Hayao Miyazaki', 4.7, 9), by('genre:fantasy', 'Fantasy', 4.6, 7), by('tag:witches', 'Witches', 4.5, 5)];
+    expect(read(89, ...more)).toBe('You rate [Hayao Miyazaki] 4.7 on average over 6 movies, above your usual 3.6. Kiki is your highest with 5. You also rate [fantasy] 4.6 and [witches] 4.5.');
+    expect(read(89, ...more, { ...ghibli, points: 3 }, { ...by('tag:anime', 'Anime', 3.5, 1), told: -2, but: { trait: 'studio:studio ghibli', name: 'Studio Ghibli' } })).toEndWith('You also rate [fantasy] 4.6. You love [Studio Ghibli]. You hate [anime], but [Studio Ghibli] is an exception for you.');
+  });
   test('an exception is said as one', () => {
-    expect(read(77, { ...ghibli, ratings: rated(3, 4.7, 'Spirited Away') }, { ...own('tag:anime', 'Anime', -2), but: { trait: 'studio:studio ghibli', name: 'Studio Ghibli' } })).toEndWith('Against it, you hate [anime], but [Studio Ghibli] is an exception for you.');
+    expect(read(77, { ...ghibli, ratings: rated(3, 4.7, 'Spirited Away') }, { ...own('tag:anime', 'Anime', -2), but: { trait: 'studio:studio ghibli', name: 'Studio Ghibli' } })).toEndWith('Spirited Away is your highest with 5. You hate [anime], but [Studio Ghibli] is an exception for you.');
   });
   test('things without a name are only spoken of when there is nothing else', () => {
     const other: MatchReason = { name: 'Other themes', good: true, short: '', line: '', minor: true };
@@ -187,8 +193,9 @@ describe('why it fits, in a sentence', () => {
     expect(read(80, other)).toBe('The smaller things in it are ones you tend to like.');
   });
   test('a studio, a genre or someone says what you think of it', () => {
-    const say = (one: Parameters<typeof tasteSays>[1]) => tasteSays('A24', one).map((part) => (typeof part === 'string' ? part : `[${part.text}]`)).join('');
+    const say = (one: Parameters<typeof tasteSays>[1]) => tasteSays({ trait: 'studio:a24', name: 'A24' }, one).map((part) => (typeof part === 'string' ? part : `[${part.text}]`)).join('');
     expect(say({ how: 2, ratings: rated(4, 4.5, 'Lady Bird') })).toBe('You love [A24] and rate it 4.5 on average over 4 titles, above your usual 3.6. Lady Bird is your highest with 5.');
+    expect(say({ ratings: rated(1, 4, 'Lady Bird', 4) })).toBe('You gave Lady Bird 4 stars.');
     expect(say({ how: -1 })).toBe('You dislike [A24].');
     expect(say({})).toBe('');
   });
@@ -206,7 +213,8 @@ test('every kind says the same things under the same names, in the same order', 
   const say = (...lines: Line[]) => inOrder(lines).map(({ label, value, line }) => `${label}: ${value ?? line}`);
   expect(say({ label: 'Metadata', line: 'Open Library' }, { label: 'Genre', value: 'Fantasy' }, { label: 'Pages', line: '312' }, { label: 'Authors', line: 'One, Two' }, { label: 'First published', line: '1968' }))
     .toEqual(['Released: 1968', 'Pages: 312', 'Author: One', 'Author: Two', 'Genre: Fantasy', 'Source: Open Library']);
-  expect(say({ label: 'Developers', line: 'One, Two, Three' }, { label: 'Odd', value: 'x' }, { label: 'Released', line: '2017-02-24' }, { label: 'Typical playtime', line: '20h' })).toEqual([`Released: ${day('2017-02-24T12:00:00')}`, 'Length: 20h', 'Developer: One, Two, Three', 'Odd: x']);
+  expect(say({ label: 'Author', line: 'Jo' }, { label: 'Authors', line: 'Jo' })).toEqual(['Author: Jo']);
+  expect(say({ label: 'Developers', line: 'One, Two, Three' }, { label: 'Odd', value: 'x' }, { label: 'Released', line: '2017-02-24' }, { label: 'Typical playtime', line: '20h' })).toEqual([`Released: ${day('2017-02-24T12:00:00')}`, 'Length: 20 hr', 'Developer: One, Two, Three', 'Odd: x']);
 });
 test('a match stands with what is always true of a title, and leaves its own note alone', () => {
   const top = { id: 'a', name: 'A', facts: ['Movie', '2001', '2 h', 'PG'] };
