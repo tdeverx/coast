@@ -334,6 +334,8 @@ export interface SurfaceFrame {
   readonly within?: number;
   /** Coast: which of two whole pages it is on while one covers the other. Glass on one never shows in glass on the other. */
   readonly sheet?: string;
+  /** Coast: which of several things that stand apart on the page it is part of, like the cards of a row (`data-lg-apart`). */
+  readonly apart?: number;
   /** Where the surface's border box is on screen now (after CSS transforms). */
   readonly screen: Rect;
   /** The surface's border box size before transforms; shapes are in these units. */
