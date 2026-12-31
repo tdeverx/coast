@@ -63,14 +63,15 @@ export function planEpisodeContinuations(episodes: EpisodeEntry[], availableOnly
   return { nextIds: [...nextIds], newSeasonIds: [...newSeasonIds] };
 }
 
-export async function continuationIds(userId: string, startedIds: string[], availableOnly = true, includePrivatePlaylists = true, firstEpisode = false, policy?: CoastConfig['metadataSource'], finishingId?: string, includeUpcoming = false) {
+export async function continuationIds(userId: string, startedIds: string[] | SQL, availableOnly = true, includePrivatePlaylists = true, firstEpisode = false, policy?: CoastConfig['metadataSource'], finishingId?: string, includeUpcoming = false) {
   const db = getDb();
   const metadataSource = policy ?? (await getConfig()).metadataSource;
   // Expand the viewer's tracked show and rewatch keys through the episode indexes
   // before evaluating airtime or rewatch state on the resulting episode IDs.
   const allowedParent = (id: SQL) =>
     sql`not exists (select 1 from tracking_state parent_state where parent_state.media_id = ${id} and parent_state.user_id = ${userId} and (parent_state.dropped or parent_state.paused))`;
-  const startedShows = sql`select seed.show_id from episodes seed where seed.media_id=any(${`{${startedIds.join(',')}}`}::uuid[])
+  // Whoever watched thousands of episodes passes a query for the shows, and never carries them all here and back.
+  const startedShows = sql`${Array.isArray(startedIds) ? sql`select seed.show_id from episodes seed where seed.media_id=any(${`{${startedIds.join(',')}}`}::uuid[])` : startedIds}
     union select r.media_id from rewatches r where r.user_id=${userId}`;
   const eligibleEpisodes = sql`select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number, episode.is_special, episode.home_id
     from started_shows started

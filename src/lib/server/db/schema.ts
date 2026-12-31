@@ -364,6 +364,8 @@ export const media = pgTable(
     index('media_title_idx').on(t.title),
     index('media_search_document_idx').using('gin', sql`coast_search_document(${t.title},${t.originalTitle})`),
     index('media_kind_idx').on(t.kind),
+    // What comes out soon or just did, without going through every title.
+    index('media_release_idx').on(t.releaseDate).where(sql`${t.releaseDate} is not null`),
     check('media_kind_check', sql`${t.kind} in ('movie','show','season','episode','collection')`),
   ]
 );
@@ -492,6 +494,8 @@ export const mediaRelationships = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.parentId, t.childId, t.kind] }),
+    // What a title is part of, whatever the link is. Without it every such question reads the whole table.
+    index('media_relationships_child_idx').on(t.childId, t.kind, t.parentId),
     index('media_relationships_contains_child_idx').on(t.childId, t.position, t.parentId).where(sql`${t.kind} = 'contains'`),
     check('media_relationship_not_self', sql`${t.parentId} <> ${t.childId}`),
   ]
@@ -662,7 +666,11 @@ export const metadataSnapshots = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
-    index('metadata_snapshots_media_idx').on(t.mediaId),
+    // Each holds what choosing a source needs, so a long list never opens the snapshots themselves.
+    // The migration includes these as plain columns, for which Drizzle has no word.
+    index('metadata_snapshots_dates_idx').on(t.mediaId, t.provider, t.updatedAt, t.id, t.releaseDate),
+    index('metadata_snapshots_genres_idx').on(t.mediaId, t.provider, t.updatedAt, t.id, t.genres).where(sql`cardinality(${t.genres})>0`),
+    index('metadata_snapshots_aired_idx').on(t.mediaId).where(sql`${t.raw}->>'firstAiredAt' is not null`),
     index('metadata_snapshots_loaded_idx').on(t.mediaId, t.region, t.updatedAt).where(sql`${t.provider}='tmdb' and ${t.raw}->>'detailLoaded'='true'`),
     index('metadata_snapshots_retry_idx').on(t.mediaId, t.region).where(sql`${t.provider}='tmdb' and ${t.raw}->>'maintenanceRetryAt' is not null`),
     index('metadata_snapshots_search_document_idx').using('gin', sql`coast_search_document(${t.title},${t.originalTitle})`),

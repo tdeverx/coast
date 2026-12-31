@@ -258,7 +258,7 @@ async function beforeNext(userId: string): Promise<BeforeAnswer> {
 type Makers = MakerKind;
 /** The first one that whoever knows the title best names. */
 const makerOf = (media: Id, of: Makers) => sql`(
-  select nullif(named.${sql.raw(of === 'networks' ? 'network' : 'studio')},'') from title_makers named join metadata_snapshots snapshot on snapshot.id=named.snapshot_id
+  select nullif(named.${sql.raw(of === 'networks' ? 'network' : 'studio')},'') from title_makers named join metadata_snapshots snapshot on snapshot.media_id=named.work_id and snapshot.id=named.snapshot_id
   where named.work_id=${media} and named.${sql.raw(of === 'networks' ? 'network' : 'studio')} is not null
   order by (snapshot.provider='tmdb') desc,snapshot.updated_at desc,snapshot.id limit 1
 )`;

@@ -52,7 +52,7 @@ type Labels = {
 };
 type Group = { kind: string; ids: string[]; labels: Labels };
 type Index = { titles: Map<string, Labels>; groups: Group[]; bytes: number };
-const cache = new BoundedStore<Index>(48 * 1024 * 1024, 5 * 60_000);
+const cache = new BoundedStore<Index>(48 * 1024 * 1024, 15 * 60_000);
 const pending = new Map<string, Promise<Index>>();
 
 async function readTopics(policy: MetadataPolicy, source: DynamicMedium | string[]): Promise<Index> {
@@ -84,12 +84,13 @@ async function readTopics(policy: MetadataPolicy, source: DynamicMedium | string
   return {titles, groups, bytes};
 }
 
-/** Only catalogue metadata is shared. The caller always selects permitted
+/** The list only changes with a title, genre or tag, which the database counts on their own.
+ * Any other change to the catalogue leaves it as it is. Only catalogue metadata is shared. The caller always selects permitted
  * IDs separately before counting or returning any names to a viewer. */
 async function indexFor(category: DynamicMedium, policy: MetadataPolicy) {
   const db = getSql();
   const [row] = await trackReadQuery(() => db<{revision:string}[]>`
-    select revision::text from content_revisions where scope='global' and domain='tracking'`);
+    select revision::text from content_revisions where scope='global' and domain='topics'`);
   const key = [category, ...sourceOrder(policy, 'details'), row?.revision ?? '0'].join(':');
   const held = cache.get(key);
   if (held) return held;

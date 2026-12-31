@@ -51,8 +51,9 @@ export function episodeHasAiredForProgress(
       and (timing.raw->'airSchedule'->>'timeZone') in (select name from pg_timezone_names)
       and coalesce((timing.raw->'airSchedule'->>'weekday')::int,extract(dow from resolved.air_date))=extract(dow from resolved.air_date)
     order by ${snapshotRank(policy,'release',sql`timing.provider`)},timing.updated_at desc,timing.id limit 1)`;
-  // Read episode dates and timestamps in one indexed snapshot lookup. A series
-  // schedule only needs checking around the air date, including across UTC midnight.
+  // Dates come from their own index, and so do the few snapshots with an exact time. Together they
+  // would open the whole snapshot of every episode. A series schedule only needs checking around
+  // the air date, including across UTC midnight.
   return sql<boolean>`(${admitted} and (select case
     when resolved.first_aired is not null and resolved.override_date is null then resolved.first_aired::timestamptz<=now()
     when resolved.air_date is null then false
@@ -63,9 +64,9 @@ export function episodeHasAiredForProgress(
       coalesce(manual.override_date,snapshot_timing.air_date,${fallback}) as air_date,snapshot_timing.first_aired
       from (select ${overrideDate(id)} as override_date offset 0) manual
       cross join (select
-        (array_agg(snapshot.release_date order by ${datePreference(policy)}) filter(where snapshot.release_date is not null))[1] as air_date,
-        (array_agg(snapshot.raw->>'firstAiredAt' order by ${datePreference(policy)})
-          filter(where snapshot.raw->>'firstAiredAt' is not null))[1] as first_aired
-        from metadata_snapshots snapshot where snapshot.media_id=${id}) snapshot_timing
+        (select snapshot.release_date from metadata_snapshots snapshot where snapshot.media_id=${id} and snapshot.release_date is not null
+          order by ${datePreference(policy)} limit 1) as air_date,
+        (select snapshot.raw->>'firstAiredAt' from metadata_snapshots snapshot where snapshot.media_id=${id} and snapshot.raw->>'firstAiredAt' is not null
+          order by ${datePreference(policy)} limit 1) as first_aired) snapshot_timing
     ) resolved))`;
 }
