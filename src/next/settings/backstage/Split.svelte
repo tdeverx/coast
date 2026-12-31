@@ -35,7 +35,7 @@
       <Cell icon="layers" label="Season" busy={busy === 'season'}><Field kind="number" min={1} max={999} value={String(one.root.season)} ondone={number('season', one.root.season)} /></Cell>
     </Cells>
     <Cells title={one.part.title} disabled={off}>
-      <Cell icon="tv" label="Its own season" busy={busy === 'partSeason'}><Field kind="number" min={1} max={999} value={String(one.part.season)} ondone={number('partSeason', one.part.season)} /></Cell>
+      {#if one.seasons > 1 || one.part.season > 1}<Cell icon="tv" label="Its own season" busy={busy === 'partSeason'}><Field kind="number" min={1} max={999} value={String(one.part.season)} ondone={number('partSeason', one.part.season)} /></Cell>{/if}
       {#if !still}<Cell icon="minusCircle" label="Take it out" danger busy={busy === 'remove'} onclick={remove} />{/if}
     </Cells>
   {/if}

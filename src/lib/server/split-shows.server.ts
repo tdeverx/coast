@@ -12,6 +12,8 @@ import { importTmdb, searchMedia } from '#lib/catalogue/service.server.js';
 export type SplitSide = { id: string; title: string; year: number | null; season: number };
 export type SplitShow = { id: string; state: 'linked' | 'suggested'; shown: ShowLinkShown; by: 'coast' | 'admin'; reason: string; root: SplitSide; part: SplitSide;
   episodes: number;
+  /** How many seasons TMDB has for the part. With one there is nothing to choose. */
+  seasons: number;
   /** The root has a season of this number itself, so that one is shown. */
   taken: boolean };
 /** A season of the library that TMDB doesn't have under its show. */
@@ -25,6 +27,7 @@ export async function splitShows(actor: SessionUser | null): Promise<{ links: Sp
         jsonb_build_object('id', r.id, 'title', r.title, 'year', r.year, 'season', l.season_number) as root,
         jsonb_build_object('id', p.id, 'title', p.title, 'year', p.year, 'season', l.part_season) as part,
         (select count(*)::int from episodes e where e.show_id = l.part_id and e.season_number = l.part_season) as episodes,
+        (select count(*)::int from seasons e where e.show_id = l.part_id and e.season_number > 0) as seasons,
         exists(select 1 from seasons own where own.show_id = l.root_id and own.season_number = l.season_number) as taken
       from show_links l join media r on r.id = l.root_id join media p on p.id = l.part_id
       where l.state <> 'removed' order by lower(r.title), r.id, l.season_number, l.created_at limit 500`,
