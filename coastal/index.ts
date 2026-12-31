@@ -102,6 +102,7 @@ export { wording } from './tokens/words';
 export { default as Title } from './elements/Title.svelte';
 export { default as Trailer } from './elements/Trailer.svelte';
 export { default as Reel } from './elements/Reel.svelte';
+export { Aloft } from './elements/aloft.svelte';
 export { default as Mirror } from './elements/Mirror.svelte';
 export { filled, type Part } from './elements/crop';
 export { default as Icon } from './elements/Icon.svelte';

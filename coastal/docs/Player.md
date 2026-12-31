@@ -21,6 +21,9 @@ The small player. It opens out from behind the pill, which then stands in its co
 | `onstop` | `() => void` | required |  |
 | `onseek` | `(seconds: number) => void` | required | Go there, in seconds. |
 | `onfull` | `() => void` |  | Pressing its picture asks for the whole screen, for a `FullPlayer`. Opened out only, as the first tap opens it. |
+| `onmute` | `() => void` |  | Its sound off and on again, for its key. |
+| `onaloft` | `() => void` |  | Into a window of its own and back, for its key, see `Aloft`. |
+| `keys` | `boolean` | `false` | What plays listens to the keyboard wherever that is on the page, with the keys of a `FullPlayer`. Leave it off while something else needs them. |
 | `reel` | `HTMLVideoElement` |  | The film itself, from a `Reel`. It then moves in the frame, over its still. |
 | `children` | `Snippet` | required | The `Pill`. |
 
@@ -58,5 +61,7 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 - A finger drags it too, so on a phone it can stand anywhere between the bar and the foot. There it opens with a tap first.
 - `shown={false}` folds it back into the pill, for when the side shows what is playing. Where the pill goes over to the side, what is left of the frame goes along. Back in the pill its glass is not drawn at all, until it sets off again.
 - The pill tells how much room it takes through `layout/corner.ts`, so nothing has to be passed from one to the other.
+- With `keys` it listens wherever the keyboard is on the page, with the keys of a [FullPlayer](FullPlayer.md): Space or K plays and pauses, the arrows go 10 seconds back and 30 on, M mutes (`onmute`), F asks for the whole screen (`onfull`), P for a window of its own (`onaloft`). A field, a menu and a dialog come first, Space on a button presses that, and what goes along with the arrows itself, like a row, a line or this player's own picture, keeps them (`data-arrows` says so). A book has none of them, and with `host` only M, F and P are left.
+- While the film is in a window of its own leave out `reel`, so its still stands here, and say so in its `line`.
 - `onfull`: pressing the opened picture asks for the whole screen. The picture then goes over to a `FullPlayer`, the frame goes back into the pill, and both come back when that closes.
 - `loading` is for while it starts: light passes through its name and the button is busy. `wrong` says why it does not play, in place of its line, and the button then tries again. It opens out by itself to say so, on a phone too. With a `sky` that takes the place of the picture.

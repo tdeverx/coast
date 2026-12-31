@@ -30,10 +30,10 @@
   import type { Featured } from './featured';
   import { useFlight, type Spot } from './flight.svelte';
   import type { Hands } from './hands.svelte';
-  import { handKeys } from './keyboard';
+  import { handKeys, pressed, type Keys } from './keyboard';
   import { useAnyMenu } from './menus.svelte';
 
-  let { playing, open, onclose, ongone, onplay, onseek, host, words, lines, record, look, volume = $bindable(), muted = $bindable(false), covered = false, beside = false, quiet = false, under = 0, fresh = false, hands, reel, next, onnext, ways, onstay, controls = $bindable(false), stands = $bindable(0) }: {
+  let { playing, open, onclose, ongone, onplay, onseek, host, words, lines, record, look, volume = $bindable(), muted = $bindable(false), covered = false, beside = false, quiet = false, under = 0, fresh = false, hands, reel, next, onnext, ways, onstay, onaloft, controls = $bindable(false), stands = $bindable(0) }: {
     /** What is playing. */
     playing: Playing;
     /** Whether it has the whole screen. While it goes back into the small player it is still drawn, until `ongone`. */
@@ -86,6 +86,8 @@
     ways?: Snippet;
     /** Someone wants what plays back on the whole screen: Escape. Leave out `next` from then on, and do that too when the picture in the small player is pressed. */
     onstay?: () => void;
+    /** Into a window of its own and back, for its key, see `Aloft`. */
+    onaloft?: () => void;
     /** Whether the controls are there, for what comes and goes along with them, like the pill. */
     controls?: boolean;
     /** How high the controls are, in px, or 0 while they are away. Out by itself, for the way past an intro, the pill counts too. For what stands above them, like a `Caption`. */
@@ -173,21 +175,15 @@
 
   const go = (by: number) => onseek(Math.min(playing.length, Math.max(0, playing.at + by)));
   const back = () => { if (aside) onstay?.(); else if (hands.page) hands.page = undefined; else onclose(); };
-  const free: Record<string, () => void> = {
-    Escape: back, m: () => { if (volume !== undefined) muted = !muted; }, z: () => { whole = !whole; }, f: () => { if (can) flip(); },
-  };
-  const led: Record<string, () => void> = { ' ': () => onplay(), k: () => onplay(), ArrowLeft: () => go(-hops.back), ArrowRight: () => go(hops.on) };
+  const free: Keys = $derived({
+    Escape: back, m: () => { if (volume !== undefined) muted = !muted; }, z: () => { whole = !whole; }, f: () => { if (can) flip(); }, p: onaloft,
+  });
+  const led: Keys = { ' ': () => onplay(), k: () => onplay(), ArrowLeft: () => go(-hops.back), ArrowRight: () => go(hops.on) };
   function key(event: KeyboardEvent) {
     if (!open || covered || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || menu()) return;
-    const on = event.target as Element;
-    if (on.closest('input, textarea, [contenteditable]')) return;
+    if ((event.target as Element).closest('input, textarea, [contenteditable]')) return;
     wake();
-    const name = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-    // What has the keyboard comes first: a button is pressed, a line is moved, a row scrolls.
-    if (name === ' ' && on.closest('button, a')) return;
-    if (name.startsWith('Arrow') && on.closest('[role=slider], [data-more]')) return;
-    const act = free[name] ?? (host ? undefined : led[name]);
-    if (act) { event.preventDefault(); act(); }
+    pressed(event, host ? free : { ...free, ...led });
   }
   /** A finger on the picture brings the controls, or sends them away. */
   let last = '', busy = false;

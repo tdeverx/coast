@@ -3,7 +3,7 @@
 // being made, once, and hand `reel` the elements.
 import { untrack } from 'svelte';
 import { page } from '$app/state';
-import { Hands, type Chapter, type Featured, type NoteContent, type Playing } from 'coastal';
+import { Aloft, Hands, type Chapter, type Featured, type NoteContent, type Playing } from 'coastal';
 import { advanceMusic, playMedia, playMusic, playMusicArtist, playMusicQueue } from '#lib/playback/client.svelte.js';
 import { createPlaybackEngine } from '#lib/playback/engine.svelte.js';
 import { closingCredits } from '#lib/playback/credits.js';
@@ -57,6 +57,10 @@ export class Playback {
   readonly hands = new Hands();
   /** Whether those controls are there, and how high they stand, in px. */
   controls = $state(false);
+  /** The film in a window of its own, over other apps too. */
+  readonly aloft: Aloft;
+  /** Into that window and back. A song has no picture to put there, and a shared link no small player to find it back in. */
+  readonly window = $derived.by(() => (this.aloft.can && !this.engine.sharedMode && this.#now?.kind === 'film' ? this.aloft.flip : undefined));
   /** What comes one after the other: these songs, or these movies and episodes. */
   readonly queue: Queue;
   readonly between = BETWEEN;
@@ -93,6 +97,10 @@ export class Playback {
 
   constructor() {
     this.turntable = new Turntable(this);
+    this.aloft = new Aloft(() => this.engine.video, () => this.words);
+    // Its picture is seen in one place: it leaves the whole screen for that window, and whoever asks for the whole screen has it back there.
+    $effect(() => { if (this.aloft.is) untrack(this.leave); });
+    $effect(() => { if (this.whole || this.engine.audioMode) void untrack(this.aloft.back); });
     this.queue = new Queue(this);
     // The end of one goes on to the next, when that is how this person has it.
     $effect(() => {
@@ -149,7 +157,7 @@ export class Playback {
       const { active, player } = this.engine;
       if (active) return;
       if (player.loading) return;
-      const none = setTimeout(() => (this.whole = false), BETWEEN);
+      const none = setTimeout(() => { this.whole = false; void this.aloft.back(); }, BETWEEN);
       return () => clearTimeout(none);
     });
     // What was asked for elsewhere and starts by itself, like a seat in a party, is seen like anything someone started.
@@ -188,6 +196,8 @@ export class Playback {
   get last(): Playing | undefined { return this.#now ?? this.#last; }
   /** What the small player shows. Between one and the next, while that already has the screen, the last one stays there. */
   readonly small = $derived.by((): Playing | undefined => this.#now ?? (this.upNext && this.#last && { ...this.#last, loading: true }));
+  /** What it says while its picture is somewhere else. */
+  readonly away = $derived.by((): Playing | undefined => this.small && this.aloft.is ? { ...this.small, line: 'In its own window' } : undefined);
   /** What is being said right now. */
   readonly words = $derived(this.engine.captions.map((cue) => cue.text.replace(/<[^>]+>/g, '')).join('\n') || undefined);
   /** What stands where it says it. While someone sets how that looks there is always something to see, also where nobody talks. */

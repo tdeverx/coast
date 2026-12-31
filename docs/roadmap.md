@@ -52,14 +52,14 @@ Beside that, without an order:
 
 High priority, not started and without a version yet: a screen after finishing a movie or a show, and a personal channel that replays finished titles like television.
 
-Also left without a version: keyboard shortcuts and picture-in-picture for the player, scrubber pictures from what is loaded, saying who a party waits for, and faster jumps in a party.
+Also left without a version: scrubber pictures from what is loaded. Built for 0.13: the player's keys on every page, picture in picture, saying who a party waits for, and faster jumps in a party.
 
 ## Suggested for 1.0, not decided
 
 The table above says where each part goes. Whether each gap is built is still open.
 
 - **Close the last gaps to the classic interface.** Each of these is built or deliberately dropped: a statistics page for people and administrators; seeing and cancelling your own plans; ordering favourites; a personal title and artwork; playtime, full cast and other versions of a game; list descriptions, copying a profile link, adding a season by hand, removing many history entries, and filters on friends' activity and notifications.
-- **Tried for real.** Safari, Firefox and physical phones; Trakt, Steam and Seerr with intentional accounts; signing up by invitation; music from a real server; VRChat players; an iPhone joining a running party. Jumps in a party still take 15 to 20 seconds. Nothing may be cut off on a narrow phone.
+- **Tried for real.** Safari, Firefox and physical phones; Trakt, Steam and Seerr with intentional accounts; signing up by invitation; music from a real server; VRChat players; an iPhone joining a running party. Jumps in a party are faster since 0.13, measured in Chrome with a slow test server and not yet at home. Nothing may be cut off on a narrow phone.
 - **A proper release.** Versions tagged on GitHub, a stable image beside `preview`, release notes, updates that keep people's data and are tried on a copy, a fresh installation by someone else, an export of a person's own history, ratings and lists, and a guide that describes the new interface.
 - Movies and shows, friends, parties and requests carry 1.0. Music, games, books and comics stay marked as experiments and do not hold it up.
 

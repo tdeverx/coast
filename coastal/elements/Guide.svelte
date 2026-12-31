@@ -138,7 +138,7 @@
 <svelte:window onresize={look} />
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-{#if whole}<div class="view" role="region" aria-label="Guide" tabindex="0" bind:this={view} onscroll={look}>{@render guide()}</div>{:else}{@render guide()}{/if}
+{#if whole}<div class="view" data-arrows role="region" aria-label="Guide" tabindex="0" bind:this={view} onscroll={look}>{@render guide()}</div>{:else}{@render guide()}{/if}
 
 <style>
   /* by hand: how wide a step is, so that half of one still has room for a name */

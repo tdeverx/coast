@@ -33,6 +33,7 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `onnext` | `() => void` |  | On to the next one now, with Play now. Leave it out when that is nothing that can play. |
 | `ways` | `Snippet` |  | What stands beside Play now: `Button`s, like one to rate what was watched. |
 | `onstay` | `() => void` |  | Someone wants what plays back on the whole screen: Escape. Leave out `next` from then on, and do that too when the picture in the small player is pressed. |
+| `onaloft` | `() => void` |  | Into a window of its own and back, for its key, see `Aloft`. |
 | `controls` | `boolean` | `$bindable(false)` | Whether the controls are there, for what comes and goes along with them, like the pill. |
 | `stands` | `number` | `$bindable(0)` | How high the controls are, in px, or 0 while they are away. Out by itself, for the way past an intro, the pill counts too. For what stands above them, like a `Caption`. |
 
@@ -70,7 +71,7 @@ In the stage layer, while something has the whole screen, next to a `Player` in 
 - Keep `next` until that one is `playing`. The picture then grows out of the small player over it.
 - `size` is how large those are: the sizes of a `title`, a `long` text and a `hero`, so no size of their own.
 - Under a song stand the blur and the dark of an `Edge`. A film has neither.
-- Keys: Space or K plays and pauses, the arrows go 10 seconds back and 30 on, M mutes, Z fills, F takes the whole display, Escape goes back. Escape first closes what is open in it.
+- Keys: Space or K plays and pauses, the arrows go 10 seconds back and 30 on, M mutes, Z fills, F takes the whole display, P puts it in a window of its own where there is an `onaloft`, Escape goes back. Held down only the arrows go on. The rules for what has the keyboard first are those of `pressed` in `layout/keyboard.ts`. Escape first closes what is open in it.
 - With `host`, whatever changes it for everyone is off, and its line says who has the controls. Volume, subtitles and going back still work.
 - Take the pills along: `shown={controls}`. What there is to say meanwhile goes in a `Caption` with `above={stands}`, whose own height goes back as `under`, like the next episode in a party. With `waits={hands.shows}` it makes way while someone is on the line. Keep its height in `under` meanwhile, or the subtitles come up in its place.
 - `covered` while the side is open: the controls leave and their keys wait.
