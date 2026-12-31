@@ -13,6 +13,7 @@ type Kept = {
   set: { name: string; story: string; ids: string[] }; cast: Record<string, Named[]>; scenes: { name: string; art: string }[];
   /** By name, where a build was handed any. */
   logos?: Record<string, string>;
+  next?: { name: string; line: string; href: string };
   books?: Work[]; comics?: Work[]; games?: Work[]; artists?: Named[];
   albums: { name: string; by: string; art: string; year?: number }[]; show: { seasons: { art: string; episodes: Episode[] }[] }; going: { episodes: Episode[] };
 };
@@ -20,6 +21,9 @@ type Kept = {
 export type Work = { id: string; name: string; line: string; art: string; wide?: string };
 export type Episode = { name: string; art: string; out?: string };
 const kept = real?.pages?.rows as Kept | undefined;
+
+/** The page that goes on with new uses, where a build was handed its address. */
+export const next = kept?.next;
 
 export const screen = all.filter(({ medium, tall, wide }) => medium === 'watch' && (tall || wide));
 const lying = screen.filter(({ wide }) => wide);

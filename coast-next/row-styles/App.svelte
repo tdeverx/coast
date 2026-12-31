@@ -72,7 +72,7 @@
 {#snippet blur()}<Edge at="right" shade shown={open} />{/snippet}
 {#snippet hub()}
   <Side label="Rows" {open} onclose={small ? () => (open = false) : undefined} page={beside}>
-    <Stack>{#each Object.entries(parts) as [part, { name }] (part)}<Cells title={name}>{#each styles.filter((style) => style.part === part) as { id, n, name } (id)}<Cell label={name} value={String(n)} href="#{id}" />{/each}</Cells>{/each}</Stack>
+    <Stack>{#if pool.next}<Cells><Cell icon="sparkle" label={pool.next.name} line={pool.next.line} href={pool.next.href} away /></Cells>{/if}{#each Object.entries(parts) as [part, { name }] (part)}<Cells title={name}>{#each styles.filter((style) => style.part === part) as { id, n, name } (id)}<Cell label={name} value={String(n)} href="#{id}" />{/each}</Cells>{/each}</Stack>
   </Side>
 {/snippet}
 {#snippet pill()}
