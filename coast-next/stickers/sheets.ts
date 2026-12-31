@@ -3,8 +3,10 @@ export type Kind = 'logo' | 'name' | 'art' | 'cutout' | 'stand' | 'echo' | 'popo
 /** `pack`: the few it gives, chosen once and kept. `picked`: ground, front, third, light, dark. `foil`: the three a holo or glitter one shines in. `pulled`: every colour found, with how much of the artwork it is out of a thousand. */
 export type Title = { name: string; medium: string; year?: number; kinds: Kind[]; pack: Kind[]; poor?: 1; mood: Mood; picked: string[]; foil: string[]; pulled: [string, number][]; from_: ('cover' | 'wide' | 'logo' | 'cutout')[] };
 export type Mood = 'vibrant' | 'mixed' | 'one' | 'dark' | 'muted' | 'pale' | 'bw' | 'none';
+/** One of everything, drawn by `make/examples.cjs`: `at` is where in examples.webp, ten across. `borrowed`: no title of that genre was there, so another one stands in. */
+export type Examples = { all: number; fonts: { name: string; picks: string[]; borrowed: boolean; of: string[]; at: number[] }[]; shapes: { name: string; picks: string[]; borrowed: boolean[]; of: string[]; at: number[] }[]; kinds: { kind: Kind; name?: string; of: string; at: number }[]; finishes: string[] };
 /** `versions`: the packs photographed in every finish by `make/versions.cjs`, one line a title in versions.webp. `full`: shows with seven or eight. */
-export type Library = { titles: Title[]; ready: string[]; who: string[]; clean: string[]; failed: [string, string][]; count: { covers: number; cover: number; wide: number; tried: number; why: [string, number][] }; times: Record<Kind, number>; models: [number, number]; all: number; stickers: number; shows: { all: number; full: number }; versions: { at: number; on: string[] }[] };
+export type Library = { titles: Title[]; ready: string[]; who: string[]; clean: string[]; failed: [string, string][]; count: { covers: number; cover: number; wide: number; tried: number; why: [string, number][] }; times: Record<Kind, number>; models: [number, number]; all: number; stickers: number; shows: { all: number; full: number }; versions: { at: number; on: string[] }[]; examples: Examples };
 export type One = { id: string; finish: string };
 export type Sheet = { name: string; line: string; ones: One[]; at: number };
 /** Where a stuck one is, as a share of the wall from its middle, and how far it is turned. */

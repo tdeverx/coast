@@ -33,7 +33,7 @@
   let small = $state(narrow.matches), told = $state(!narrow.matches);
   onMount(() => { const hear = () => (small = narrow.matches); narrow.addEventListener('change', hear); return () => narrow.removeEventListener('change', hear); });
 
-  const views = [{ value: 'wall', label: 'Stick' }, { value: 'packs', label: 'Packs' }, { value: 'colours', label: 'Colours' }, { value: 'all', label: 'See all' }];
+  const views = [{ value: 'wall', label: 'Stick' }, { value: 'packs', label: 'Packs' }, { value: 'examples', label: 'Examples' }, { value: 'colours', label: 'Colours' }, { value: 'all', label: 'See all' }];
   const foils = [{ value: 'own', label: 'Artwork’s' }, { value: 'rainbow', label: 'Rainbow' }], roles = ['Ground', 'Front', 'Third', 'Light', 'Dark'], sources = { cover: 'Cover', wide: 'Wide', logo: 'Logo', cutout: 'Cutout' };
   const felt = moods.map(([mood, name, says]) => ({ mood, name, says, of: titles.flatMap((title, at) => (title.mood === mood ? [at] : [])) })).filter(({ of }) => of.length), feels = (at: number) => moods.find(([mood]) => mood === titles[at]!.mood)!;
   const shows = (at: number) => (['logo', 'name', 'popout', 'print', 'thing', 'number', 'colours'] as Kind[]).filter((kind) => titles[at]!.kinds.includes(kind)).slice(0, 5);
@@ -41,6 +41,9 @@
   const sizes = [...new Set(titles.map(({ pack }) => pack.length))].toSorted((a, b) => b - a).map((n) => ({ n, of: titles.flatMap(({ pack }, at) => (pack.length === n ? [at] : [])) })), called = (kind: Kind) => kinds.find(([k]) => k === kind)![1];
   const finishes = [['plain', 'Plain'], ['shiny', 'Shiny'], ['holo', 'Holo'], ['gold', 'Gold'], ['glow', 'Glow'], ['mixed', 'Mixed']].map(([value, label]) => ({ value: value!, label: label! }));
   const shown = kinds.map(([kind, name, says]) => ({ kind, name, says, of: titles.flatMap((title, at) => (title.kinds.includes(kind) ? [{ title, at, i: title.kinds.indexOf(kind) }] : [])) }));
+  const { examples } = library, printedOn: Record<string, [string, string]> = { plain: ['Plain', 'Matt paper'], shiny: ['Shiny', 'Gloss over all of it'], 'holo+own': ['Holo, artwork’s', 'Shines in the title’s own colours'], holo: ['Holo, rainbow', 'Shines in every colour'], gold: ['Gold', 'Metal where it is light'], glow: ['Glow', 'Gives light in the dark'], 'plain+own+glitter': ['Glitter, artwork’s', 'Goes on any of the others too'], 'plain+glitter': ['Glitter, rainbow', 'Goes on any of the others too'] };
+  /** A movie or a show with none of these genres falls back on what its medium has. */
+  const picked = (picks: string[]) => picks.map((one) => ({ Movies: 'any other movie', Shows: 'any other show', Music: 'Music', Books: 'Books' })[one] ?? one).join(', '), lent = 'Shown on a title of another genre';
   const poor = titles.map((title, at) => ({ title, at })).filter(({ title }) => title.poor), done = count.cover + count.wide, seconds = (ms: number) => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(1)} s`);
 </script>
 
@@ -97,6 +100,26 @@
             <Stack gap="nest"><Text as="h3" lines={1}>{titles[at]!.name}</Text><div class="pieces eight">{#each titles[at]!.pack as kind (kind)}{@render piece(at, kind)}{/each}</div>{#if left.length}<Text role="small" quiet>Also possible: {left.map((kind) => called(kind).toLowerCase()).join(', ')}</Text>{/if}</Stack>{/each}</Stack>
         </Section>
       {/each}
+    </Page>
+  {/if}
+  {#if view === 'examples'}
+    <Page>
+      <Section title="Fonts" mark={String(examples.fonts.length)} list="whole">
+        {#snippet end()}<Text quiet>The genre picks one. It is used for a made logo and for the number. A title that has a logo of its own keeps that, so these made logos are only here to show the font.</Text>{/snippet}
+        <div class="pairs flat">{#each examples.fonts as { name, picks, borrowed, of, at } (name)}<div class="pair"><div class="two">{#each at as i (i)}{@render still('examples.webp', `${name}, ${of[0]}`, i, 10, examples.all)}{/each}</div><Text as="h3">{name}</Text><Text role="small" quiet>{picked(picks)}</Text>{#if borrowed}<Text role="small" quiet>{lent}</Text>{/if}</div>{/each}</div>
+      </Section>
+      <Section title="Shapes" mark={String(examples.shapes.length)} list="whole">
+        {#snippet end()}<Text quiet>The genre picks this too. On the left the cover cut into it, on the right a cutout in front of it.</Text>{/snippet}
+        <div class="pairs">{#each examples.shapes as { name, picks, borrowed, of, at } (name)}<div class="pair"><div class="two">{#each at as i, n (i)}{@render still('examples.webp', `${name}, ${of[n]}`, i, 10, examples.all)}{/each}</div><Text as="h3">{name}</Text><Text role="small" quiet>{picked(picks)}</Text>{#if borrowed.some(Boolean)}<Text role="small" quiet>{borrowed.every(Boolean) ? lent.replace('a title', 'titles') : `${lent}: ${of[borrowed.indexOf(true)]}`}</Text>{/if}</div>{/each}</div>
+      </Section>
+      <Section title="Types" mark={String(kinds.length)} list="whole">
+        {#snippet end()}<Text quiet>All from {examples.kinds[0]!.of}, so only the way it is made differs. The thing itself has six forms and the colours two, from other titles.</Text>{/snippet}
+        <div class="each">{#each examples.kinds as { kind, name, of, at } (at)}<div class="pair">{@render still('examples.webp', `${called(kind)}, ${of}`, at, 10, examples.all)}<Text as="h3">{name ? `${called(kind)}: ${name.toLowerCase().replace('tv', 'TV')}` : called(kind)}</Text><Text role="small" quiet>{kinds.find(([k]) => k === kind)![2]}</Text></div>{/each}</div>
+      </Section>
+      <Section title="Finishes" mark={String(examples.finishes.length)} list="whole">
+        {#snippet end()}<Text quiet>The same sticker each time. They move with the light on the wall, these are photographs.</Text>{/snippet}
+        <div class="each">{#each examples.finishes as on, i (on)}<div class="pair"><div class:night={on === 'glow'}>{@render still('finishes.webp', printedOn[on]![0], i, examples.finishes.length, examples.finishes.length)}</div><Text as="h3">{printedOn[on]![0]}</Text><Text role="small" quiet>{printedOn[on]![1]}</Text></div>{/each}</div>
+      </Section>
     </Page>
   {/if}
   {#if view === 'all'}
@@ -190,6 +213,13 @@
   .pieces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-gap); }
   .pieces.eight { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--space-nest); }
   .versions { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-gap); }
+  .pairs, .each { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-section) var(--space-gap); }
+  .each { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .pair { min-width: 0; text-align: center; }
+  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-nest); }
+  .pair .one { width: 100%; height: auto; aspect-ratio: 1; }
+  .flat .one { margin-block: -5%; }
+  .night { border-radius: var(--radius); background: var(--fill-shade); }
   .version { display: block; width: 100%; aspect-ratio: 340 / 640; padding: 0; border: 0; border-radius: var(--radius); background: no-repeat; cursor: pointer; }
   .version:focus-visible { outline: var(--size-line) solid var(--ink); }
   .pieces .one { width: 100%; max-width: var(--size-card); height: auto; aspect-ratio: 1; }
@@ -198,5 +228,5 @@
   .one.still { cursor: default; }
   .one:focus-visible { outline: var(--size-line) solid var(--ink); }
   .told { flex: none; text-align: center; }
-  @media (max-width: 760px) { .versions { grid-template-columns: repeat(5, 45%); overflow-x: auto; scrollbar-width: none; } .pieces.eight { grid-template-columns: repeat(4, minmax(0, 1fr)); } .foot { max-width: calc(100vw - 2 * var(--space-edge)); } .row { grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); } .made { top: calc(3 * var(--space-section) + 3 * var(--size-control)); right: var(--space-edge); width: auto; } .who { top: calc(2 * var(--space-section) + 3 * var(--size-control)); bottom: auto; } .who.low, .made.low { translate: 0 calc(var(--size-control) + var(--space-nest)); } }
+  @media (max-width: 760px) { .pairs { grid-template-columns: minmax(0, 1fr); } .each { grid-template-columns: repeat(2, minmax(0, 1fr)); } .versions { grid-template-columns: repeat(5, 45%); overflow-x: auto; scrollbar-width: none; } .pieces.eight { grid-template-columns: repeat(4, minmax(0, 1fr)); } .foot { max-width: calc(100vw - 2 * var(--space-edge)); } .row { grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); } .made { top: calc(3 * var(--space-section) + 3 * var(--size-control)); right: var(--space-edge); width: auto; } .who { top: calc(2 * var(--space-section) + 3 * var(--size-control)); bottom: auto; } .who.low, .made.low { translate: 0 calc(var(--size-control) + var(--space-nest)); } }
 </style>

@@ -31,7 +31,7 @@ const shapes = {
   coffin: (g, r) => poly(g, [[-r * 0.34, -r], [r * 0.34, -r], [r * 0.7, -r * 0.42], [r * 0.38, r], [-r * 0.38, r], [-r * 0.7, -r * 0.42]]),
   diamond: (g, r) => { g.beginPath(); g.moveTo(0, -r * 0.5); g.save(); g.rotate(PI / 4); g.beginPath(); g.roundRect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4, r * 0.12); g.restore(); },
   cloud: (g, r) => { g.beginPath(); for (const [x, y, k] of [[-0.55, 0.12, 0.42], [-0.3, -0.36, 0.46], [0.24, -0.44, 0.5], [0.58, 0.06, 0.41], [0.3, 0.44, 0.44], [-0.24, 0.46, 0.44], [0, 0, 0.62]]) { g.moveTo((x + k) * r, y * r); g.arc(x * r, y * r, k * r, 0, 7); } },
-  speech: (g, r) => { g.beginPath(); g.ellipse(0, -r * 0.1, r * 0.98, r * 0.8, 0, 0, 7); g.moveTo(-r * 0.62, r * 0.3); g.lineTo(-r * 0.66, r * 0.98); g.lineTo(-r * 0.02, r * 0.6); g.closePath(); },
+  speech: (g, r) => { g.beginPath(); g.ellipse(0, -r * 0.1, r * 0.98, r * 0.8, 0, 0, 7); g.moveTo(-r * 0.62, r * 0.3); g.lineTo(-r * 0.02, r * 0.6); g.lineTo(-r * 0.66, r * 0.98); g.closePath(); },
   keyhole: (g, r) => { g.beginPath(); g.arc(0, -r * 0.34, r * 0.62, 0, 7); g.moveTo(-r * 0.3, 0); g.lineTo(r * 0.3, 0); g.lineTo(r * 0.62, r * 0.98); g.lineTo(-r * 0.62, r * 0.98); g.closePath(); },
   plus: (g, r) => { const a = r * 0.96, b = r * 0.4; g.beginPath(); g.roundRect(-a, -b, 2 * a, 2 * b, r * 0.12); g.roundRect(-b, -a, 2 * b, 2 * a, r * 0.12); },
   ribbon: (g, r) => poly(g, [[-r * 0.62, -r], [r * 0.62, -r], [r * 0.62, r], [0, r * 0.66], [-r * 0.62, r]]),
@@ -100,8 +100,9 @@ const kinds = {
   colours(t) { const [c, g] = start(), p = t.colours; if (hash(t.id) % 2) { for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(0, 130, 280 - i * 44, PI, 0); g.lineTo(280 - i * 44, 168); g.lineTo(-280 + i * 44, 168); g.closePath(); g.fillStyle = p[i]; g.fill(); } g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(0, 130, 60, PI, 0); g.lineTo(60, 190); g.lineTo(-60, 190); g.fill(); return cut(c); }
     g.save(); g.beginPath(); g.arc(0, 0, 272, 0, 7); g.clip(); g.fillStyle = p[4]; g.fillRect(-C, -C, S, S); const at = [-272, -70, 20, 92, 152, 206]; for (let i = 0; i < 5; i++) { g.fillStyle = p[i]; g.fillRect(-C, at[i], S, at[i + 1] - at[i]); } g.fillStyle = p[4]; for (let i = 0; i < 4; i++) g.fillRect(-C, 6 + i * 60, S, 5 + i * 6); g.restore(); return cut(c); },
 };
+const ready = async (t, as) => { t.im = t.art ? await load(t.art) : undefined; t.artIm = t.ready ? await load(t.ready) : undefined; const own = t.ready ? t.who : t.cut; t.cutIm = own ? await load(own) : undefined; t.logoIm = t.logo ? await load(t.logo) : undefined; return Object.assign(t, look(t), as); };
 window.go = async (t) => {
-  t.im = t.art ? await load(t.art) : undefined; t.artIm = t.ready ? await load(t.ready) : undefined; const own = t.ready ? t.who : t.cut; t.cutIm = own ? await load(own) : undefined; t.logoIm = t.logo ? await load(t.logo) : undefined; Object.assign(t, look(t));
+  await ready(t);
   await Promise.all([t.font, 'Inter'].map((f) => document.fonts.load(`900 40px ${f}`, 'abc 123')));
   const made = {}, took = {}; for (const [k, f] of Object.entries(kinds)) { const at = performance.now(), c = f(t); if (!c) continue; c.getContext('2d').getImageData(0, 0, 1, 1); took[k] = performance.now() - at; made[k] = c; }
   const names = Object.keys(made), n = 420, sheet = canvas(n * 4, n * Math.ceil(names.length / 4)), g = sheet.getContext('2d'); g.imageSmoothingQuality = 'high'; names.forEach((k, i) => g.drawImage(made[k], i % 4 * n, Math.floor(i / 4) * n, n, n));
@@ -109,3 +110,10 @@ window.go = async (t) => {
 };
 /** One picture that is cut out already, with a sticker's edge, for a title that has no sheet on the page. */
 window.only = async (src) => { const n = 420, o = canvas(n), g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(kinds.art({ artIm: await load(src) }), 0, 0, n, n); return o.toDataURL('image/webp', 0.9); };
+/** Every lettering and shape there is, and which genres and media pick it. */
+window.all = () => ['font', 'shape'].map((what, i) => { const by = {}; for (const row of looks) (by[row[i + 1]] ??= []).push(row[0]); for (const [medium, pair] of Object.entries(byMedium)) if (!(by[pair[i]] ??= []).includes(medium)) by[pair[i]].push(medium); return by; });
+/** One sticker by itself, in a lettering or a shape of our choice, as an example. A made logo is drawn even if the title has a real one. */
+window.example = async (t, kind, as = {}) => {
+  await ready(t, as); if (kind === 'name') t.logoIm = undefined; await Promise.all([t.font, 'Inter'].map((f) => document.fonts.load(`900 40px ${f}`, 'abc 123')));
+  const c = kinds[kind](t), n = 420, o = canvas(n), g = o.getContext('2d'); if (!c) return; g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, n, n); return o.toDataURL('image/png');
+};

@@ -1,7 +1,7 @@
 """Which titles stand on the page: ten of every medium by a fixed draw, every title without any picture, and some more with a ready-made cutout. Then the pictures, by number."""
 import json,random,shutil,os,glob
 from PIL import Image,ImageOps
-S='/tmp/w/site-data/';VER=open(S+'versions.webp','rb').read() if os.path.exists(S+'versions.webp') else None;shutil.rmtree(S,ignore_errors=True);os.makedirs(S)
+S='/tmp/w/site-data/';KEPT={n:open(S+n,'rb').read() for n in('versions.webp','finishes.webp') if os.path.exists(S+n)};shutil.rmtree(S,ignore_errors=True);os.makedirs(S)
 plan={p['id']:p for p in json.load(open('/tmp/w/plan.json'))};made=json.load(open('/tmp/w/made.json'));KEEP=json.load(open('/tmp/w/left-out.json')) if os.path.exists('/tmp/w/left-out.json') else []
 r=random.Random(31);pick=[]
 for m in ['Movies','Shows','Games','Comics','Music','Books']:
@@ -13,7 +13,8 @@ for m in ['Movies','Shows','Games','Comics','Music','Books']:
 poor=[i for i,p in plan.items() if not p.get('art')]
 # those with a ready-made cutout come last, so the numbers before them stay what they were
 PACKS=json.load(open('/tmp/w/packs.json'));R=json.load(open('/tmp/w/ready.json'));late=[i for i,p in plan.items() if p.get('ready') and p['medium']=='Shows' and i not in pick and i not in KEEP];more=[i for i,p in plan.items() if p.get('ready') and i not in pick and i not in KEEP and i not in late];r2=random.Random(31);r2.shuffle(more);more.sort(key=lambda i:not plan[i].get('who'))
-if VER: open(S+'versions.webp','wb').write(VER)
+for n,b in KEPT.items(): open(S+n,'wb').write(b)
+shutil.copy('/tmp/w/examples.webp',S)
 out=[]
 for n,i in enumerate(pick+[i for i in poor if i not in pick]+more[:14]+late):
     p=plan[i];shutil.copy(f'/tmp/w/out/{i}.webp',f'{S}{n}.webp');out.append(dict(name=p['title'],medium=p['medium'],year=p['year'],kinds=made[i]['names'],pack=PACKS[i],mood=p['mood'],picked=[p[k] for k in('ground','pop','third','light','dark')],foil=p['foil'],pulled=[[c,max(1,round(s*1000))] for c,s in p['pulled']],from_=[k for k,_ in p['sources']],**({'poor':1} if i in poor else {})))
@@ -42,5 +43,5 @@ for m in made.values():
     for k,t in m['took'].items(): took[k].append(t)
 med=lambda l:sorted(l)[len(l)//2]
 times={k:round(med(v)) for k,v in took.items()};ta,tb=json.load(open('/tmp/w/models.json'));q=json.load(open('/tmp/w/alone.json'));times={k:round(v) for k,v in q.items()}
-json.dump(dict(titles=out,ready=[o['title'] for o in R],who=[o['title'] for o in W2],clean=[plan[i]['title'] for i in clean],failed=[[plan[i]['title'],v['why'][0]] for i,v in some],count=dict(covers=len(V),cover=len(ok),wide=len(wide),tried=sum(1 for _,v,w in V if not v['ok'] and w),why=why.most_common()),times=times,models=[ta,tb],all=len(plan),shows=dict(all=sum(p['medium']=='Shows' for p in plan.values()),full=sum(p['medium']=='Shows' and len(PACKS[i])>6 for i,p in plan.items())),versions=[dict(at=next(n for n,o in enumerate(out) if o['name']==name),on=['plain','shiny','holo','gold','glow']) for name in json.load(open('/tmp/w/shown.json'))],stickers=sum(len(m['names']) for m in made.values())),open(S+'data.json','w'),ensure_ascii=False,separators=(',',':'))
+json.dump(dict(titles=out,ready=[o['title'] for o in R],who=[o['title'] for o in W2],clean=[plan[i]['title'] for i in clean],failed=[[plan[i]['title'],v['why'][0]] for i,v in some],count=dict(covers=len(V),cover=len(ok),wide=len(wide),tried=sum(1 for _,v,w in V if not v['ok'] and w),why=why.most_common()),times=times,models=[ta,tb],all=len(plan),shows=dict(all=sum(p['medium']=='Shows' for p in plan.values()),full=sum(p['medium']=='Shows' and len(PACKS[i])>6 for i,p in plan.items())),examples=json.load(open('/tmp/w/examples.json')),versions=[dict(at=next(n for n,o in enumerate(out) if o['name']==name),on=['plain','shiny','holo','gold','glow']) for name in json.load(open('/tmp/w/shown.json'))],stickers=sum(len(m['names']) for m in made.values())),open(S+'data.json','w'),ensure_ascii=False,separators=(',',':'))
 print(len(out),len(ok),len(wide),len(V),why,times,ta,tb,sum(os.path.getsize(f) for f in glob.glob(S+'*'))/1e6)
