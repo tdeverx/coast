@@ -7,7 +7,8 @@
     "A control that joins its glass group is counted without its own effect hearing of the count, which looped before.",
     "Settings opened from the hub slide over the hub's own rows: a page under something deeper is made once what was there is out of sight.",
     "Cards that lie down show thumb art; TMDB's titled backdrop is kept as the thumbnail.",
-    "What comes out of what someone follows and what they kept for later are one row on For You, Still to come."
+    "What comes out of what someone follows and what they kept for later are one row on For You, Still to come.",
+    "The glass on one card is never stacked on the glass of the next, so moving across cards costs less."
   ],
   "files": {
     "docs/behaviour.md": {
