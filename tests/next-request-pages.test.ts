@@ -30,9 +30,9 @@ test('a request stands where it is, and its picture gets sharper on the way', ()
   expect([placeOf(all[0]!), placeOf(ask({ state: 'approved', comes: null })), placeOf(all[2]!), placeOf(all[2]!, moves), placeOf(all[3]!)]).toEqual([0.5, 2.5, 3.5, 4.5, 5.99]);
 });
 
-test('its steps say who and when, and nothing that is not known', () => {
+test('its steps say when, not who approved it, and nothing that is not known', () => {
   const steps = stepsOf(ask({ state: 'approved', answer: { at: at(5, 10, 14, 20), by: 'Morgan' } }), { done: 0.679, ends: at(5, 10, 18, 21) }, now);
-  expect(steps.map(({ name, line }) => [name, line])).toEqual([['You asked', 'Today at 14:02'], ['Morgan said yes', 'Today at 14:20'], ['Released', undefined], ['Processing', undefined], ['Downloading', '67%, about 20 minutes'], ['Available', undefined]]);
+  expect(steps.map(({ name, line }) => [name, line])).toEqual([['You asked', 'Today at 14:02'], ['Approved', 'Today at 14:20'], ['Released', undefined], ['Processing', undefined], ['Downloading', '67%, about 20 minutes'], ['Available', undefined]]);
   const at2 = (more: Partial<RequestEntry>) => stepsOf(ask({ state: 'processing', ...more }), undefined, now).slice(2, 4).map(({ name, line }) => [name, line]);
   expect(at2({ comes: '2026-06-20' })).toEqual([['Waiting for release', '20 June'], ['Processing', undefined]]);
   expect(at2({ comes: null })[0]).toEqual(['Waiting for release', 'No date yet']);

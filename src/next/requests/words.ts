@@ -46,12 +46,12 @@ export function untilOf(ends: string | undefined, now = new Date()): string | un
   return hours < 48 ? `about ${many(hours, 'hour')}` : `about ${many(Math.round(hours / 24), 'day')}`;
 }
 const movesSaid = (moves?: RequestMoves, now?: Date) => (moves ? [percent(moves.done), untilOf(moves.ends, now)].filter(Boolean).join(', ') : undefined);
-/** Each step with who took it and when. */
+/** Each step and when it was. */
 export function stepsOf(one: RequestEntry, moves?: RequestMoves, now = new Date()): Step[] {
   const at = stageOf(one, moves, now), { answer } = one, out = aheadOf(one, now);
   return [
     { name: 'You asked', line: when(one.asked, now), icon: 'send' },
-    { name: at < 1 ? 'An answer' : answer?.by ? `${answer.by} said yes` : 'Approved', line: at < 1 ? one.held === 'home' ? 'Whoever runs your home says yes first' : one.held ? 'Coast holds on to it for now' : undefined : answer && when(answer.at, now), icon: 'check' },
+    { name: at < 1 ? 'An answer' : 'Approved', line: at < 1 ? one.held === 'home' ? 'Whoever runs your home says yes first' : one.held ? 'Coast holds on to it for now' : undefined : answer && when(answer.at, now), icon: 'check' },
     { name: at > 1 ? 'Released' : stages[1], line: at === 1 ? out ? day(out, now) : 'No date yet' : undefined, icon: 'calendar' },
     { name: stages[2], line: at === 2 ? 'Coast is looking for it' : undefined, icon: 'search' },
     { name: stages[3], line: at === 3 ? movesSaid(moves, now) : undefined, icon: 'download' },

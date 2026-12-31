@@ -7,7 +7,7 @@
   import type { Shown } from '../examples';
   let { options }: Shown = $props();
   const steps: Step[] = [
-    { name: 'You asked', line: 'Today at 14:02', icon: 'send' }, { name: 'Morgan said yes', line: 'Today at 14:20', icon: 'check' },
+    { name: 'You asked', line: 'Today at 14:02', icon: 'send' }, { name: 'Approved', line: 'Today at 14:20', icon: 'check' },
     { name: 'Downloading', line: 'About 20 minutes', icon: 'download' }, { name: 'Available', icon: 'play' },
   ];
 </script>

@@ -19,7 +19,7 @@ For something that takes a while and that someone waits for, like a request. In 
 ```svelte
 <Steps label="How far it is" at={2.6} steps={[
   { name: 'You asked', line: 'Today at 14:02', icon: 'send' },
-  { name: 'Morgan said yes', line: 'Today at 14:20', icon: 'check' },
+  { name: 'Approved', line: 'Today at 14:20', icon: 'check' },
   { name: 'Downloading', line: '60%, about 20 minutes', icon: 'download' },
   { name: 'Available', icon: 'play' },
 ]} />
