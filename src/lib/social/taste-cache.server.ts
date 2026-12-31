@@ -286,7 +286,8 @@ export async function refreshTasteCaches(){
     snapshot.reuse?loadPublishedProfiles(user.id,snapshot.revision):buildLifetimeProfiles(user.id,config,snapshot.region),
     interestWorks(user.id)]):[new Map(),[]];
   const personal=await import('./taste-personal-publish.server');
-  const matches=snapshot.freshMatches?null:await personal.buildPersonalMatches(user.id,config,snapshot.region,votes);
+  const trial=snapshot.freshMatches?undefined:await (await import('./taste-trial.server')).tasteTrial(user.id,config);
+  const matches=snapshot.freshMatches?null:await personal.buildPersonalMatches(user.id,config,snapshot.region,votes,trial);
   const { warmTasteScores } = await import('./taste-shortlist.server');
   const scores = needsShortlist ? await warmTasteScores(user.id, snapshot.region, config, evidence, profiles, matches) : [];
   // Recheck revisions after calculation; concurrent imports invalidate the result, not history.
@@ -300,6 +301,7 @@ export async function refreshTasteCaches(){
    // see and what they said themselves still has to be the same.
    const applied=!!current&&(current.revision===snapshot.revision||current.late&&sameSay(current.revision,snapshot.revision))&&(!needsShortlist || (profiles.size > 0 && current.shortlist === snapshot.shortlist));
    if(applied&&matches)await personal.savePersonalMatches(tx,user.id,snapshot.revision+':'+personalMatchVersion,matches);
+   if(applied)await trial?.save(tx);
    if(applied&&needsShortlist){
     await tx.execute(query`delete from user_taste_scores where user_id=${user.id}::uuid`);
     // Publish the complete enabled-medium set. An old disabled medium must not satisfy a later refresh.

@@ -17,6 +17,7 @@ import {scorePersonalTaste,preparePersonalCatalogue,type PersonalTasteObservatio
 import {fitWithTitleAnswers,type TasteV2Catalogue} from './taste-v2';
 import {comparisonDonors,selectedWork,type SelectedDonor,type SelectedWork} from './taste-selected-rules';
 import {buildFamilyAliases,familyFold,familyKeys,matchMetadata,packDonor,type MatchEvidence,type MatchMetadata} from './taste-personal-evidence.server';
+import type {TasteTrial} from './taste-trial.server';
 
 type Tx=Parameters<Parameters<Database['transaction']>[0]>[0];
 type Member={id:string;medium:TasteMedium;fold:number};
@@ -148,7 +149,7 @@ async function addTitleVotes(userId: string, config: FeatureConfig, region: stri
   }
 }
 
-export async function buildPersonalMatches(userId:string,config:FeatureConfig,region:string,votes?:PrivateTitleVote[]):Promise<Publication>{
+export async function buildPersonalMatches(userId:string,config:FeatureConfig,region:string,votes?:PrivateTitleVote[],trial?:TasteTrial):Promise<Publication>{
   const media=tasteMedia.filter(m=>categoryEnabled(config,m.category));
   const history=new Map<TasteMedium,PersonalTasteObservation[]>(media.map(m=>[m.value,[]]));
   await visitTasteObservations(userId,[...new Set(media.map(m=>m.category))],config.metadataSource,region,
@@ -180,6 +181,7 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
       for(const [i,m] of batch)metadata.set(i,m);
     }
     const pub=await prepareMedium(medium,observations,metadata,counts.get(medium)??preparePersonalCatalogue(medium,[]),asOf,statements);
+    await trial?.watch(medium,observations,metadata);
     // prepareMedium has resolved the transitive family aliases for these works.
     shared?.absorb(medium, observations);
     result.members.push(...pub.members);
