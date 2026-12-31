@@ -43,6 +43,7 @@ export type FeaturePermissions = Partial<Record<Feature, boolean>>;
 export type FeatureChoices = Partial<Record<PersonalFeature, boolean>>;
 export const administratorFeatures = ['screen','personalisation','cardLayouts','social','presence','playback','reader','api'] as const satisfies readonly Feature[];
 export type AdministratorFeature = typeof administratorFeatures[number];
+const isPolicy = (key: Feature): key is AdministratorFeature => administratorFeatures.includes(key as AdministratorFeature);
 export type FeaturePolicy = Partial<Record<AdministratorFeature, boolean>>;
 export function featurePolicyEnabled(policy: FeaturePolicy | undefined, key: AdministratorFeature) {
   return key === 'cardLayouts' ? policy?.[key] === true : policy?.[key] !== false;
@@ -98,10 +99,10 @@ export const everyoneGets = (config: FeatureConfiguration) => Object.fromEntries
 export function everyoneSettings(changes: Partial<ServerFeatures>) {
   const patch: Partial<Record<typeof experimentFields[keyof typeof experimentFields] | 'allowPlaybackSharing' | 'enableRequests' | 'homeProfiles', boolean>> & { features?: FeaturePolicy } = {};
   for (const [key, on] of Object.entries(changes) as [ServerFeature, boolean][]) {
-    if (key === 'screen') patch.features = { screen: on };
-    else if (key === 'sharing') patch.allowPlaybackSharing = on;
+    if (key === 'sharing') patch.allowPlaybackSharing = on;
     else if (key === 'requests') patch.enableRequests = on;
     else if (key === 'homeProfiles') patch.homeProfiles = on;
+    else if (isPolicy(key)) patch.features = { ...patch.features, [key]: on };
     else patch[experimentFields[key]] = on;
   }
   return patch;

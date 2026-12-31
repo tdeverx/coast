@@ -1,5 +1,6 @@
 // What someone may do with a title, as its menu has to know it. The server decides; this reads what it said when the page loaded,
 // so that a menu never offers what would be refused.
+import { mayTitles, type AdminAreas } from '#lib/auth/admin-areas.js';
 import type { HomeParts } from '#lib/features.js';
 
 export type Can = {
@@ -32,11 +33,13 @@ export type Can = {
   suggest: boolean;
   /** The Admin part: feature, refresh, edit, taste score. */
   admin: boolean;
+  /** Change its name, artwork and the rest for everyone. */
+  titles: boolean;
 };
 
 /** What the page knows about whoever is signed in. */
 export type Signed = {
-  user?: { role?: string; access?: { libraryOnly?: boolean } | null } | null;
+  user?: { role?: string; owner?: boolean; areas?: AdminAreas; access?: { libraryOnly?: boolean } | null } | null;
   capabilities?: Partial<Record<'playback' | 'social' | 'presence' | 'requests' | 'personalisation', boolean>>;
   /** There is a server they can ask for titles. Not known counts as yes. */
   asks?: boolean;
@@ -53,6 +56,6 @@ export function canOf({ user, capabilities, asks, experiments, experimentalParti
   const plan = use && !!experiments?.planning, all = use && !user?.access?.libraryOnly, part = (which: keyof HomeParts) => all || use && !!homeParts?.[which];
   return {
     use, all, keep: part('later'), rate: part('ratings'), lists: part('lists'), trailers: part('trailers'), play: on('playback'), subtitles: on('playback') && !user?.access?.libraryOnly, checkIn: on('presence'), social: on('social'),
-    plan, parties: plan && !!experimentalParties, request: on('requests') && asks !== false, report: all, links: use && !!playbackSharing, suggest: part('taste') && capabilities?.personalisation === true, admin: use && user?.role === 'admin',
+    plan, parties: plan && !!experimentalParties, request: on('requests') && asks !== false, report: all, links: use && !!playbackSharing, suggest: part('taste') && capabilities?.personalisation === true, admin: use && user?.role === 'admin', titles: use && mayTitles(user),
   };
 }

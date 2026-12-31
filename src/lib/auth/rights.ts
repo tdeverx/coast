@@ -14,14 +14,16 @@ export type Right = {
   kind: 'feature' | 'libraries' | 'age' | 'bitrate' | 'switch' | 'hours';
   /** Only for an account on Jellyfin that Coast made, because Jellyfin is where it is kept. */
   managed?: true;
+  /** What else has to be on for it to do anything. */
+  needs?: string;
   read(sheet: Sheet): RightValue;
   write(sheet: Sheet, value: RightValue): Sheet;
 };
 
 const deniable = ['sharing', 'social', 'requests', 'parties'] as const;
 type Deniable = (typeof deniable)[number];
-const feature = <K extends Feature>(key: K, label: string): Right & { id: K } => ({
-  id: key, label, section: 'In Coast', kind: 'feature',
+const feature = <K extends Feature>(key: K, label: string, needs?: string): Right & { id: K } => ({
+  id: key, label, needs, section: 'In Coast', kind: 'feature',
   read: ({ defaults, features }) => (deniable.includes(key as Deniable) && defaults.access[key as Deniable] === false ? false : features[key] ?? null),
   write(sheet, value) {
     const access = { ...sheet.defaults.access }, features = { ...sheet.features }, defaults = { ...sheet.defaults, access };
@@ -41,8 +43,9 @@ const megabit = 1_000_000;
 
 export const featureRights = [
   feature('screen', 'Movies and shows'), feature('music', 'Music'), feature('book', 'Books'), feature('comic', 'Comics'), feature('game', 'Games'),
-  feature('parties', 'Parties'), feature('sharing', 'Sharing links'), feature('requests', 'Requests'), feature('homeProfiles', 'Home profiles'),
-  feature('newInterface', 'New interface'),
+  feature('playback', 'Playing'), feature('reader', 'Reading books and comics'), feature('social', 'Friends'), feature('presence', 'Online status', 'Needs Friends'), feature('parties', 'Parties', 'Needs Friends'),
+  feature('planning', 'Planning and Upcoming'), feature('sharing', 'Sharing links', 'Needs Playing'), feature('requests', 'Requests'), feature('personalisation', 'Recommendations'), feature('cardTasteScores', 'Matches on cards', 'Needs Recommendations'),
+  feature('homeProfiles', 'Home profiles'), feature('api', 'Keys for apps'), feature('newInterface', 'New interface'),
 ] as const;
 /** What the server itself gives everyone, which “As the server” means. The new interface is given to groups and people. */
 export const serverRights = featureRights.filter((right): right is Exclude<typeof featureRights[number], { id: 'newInterface' }> => right.id !== 'newInterface');

@@ -2,6 +2,7 @@
   import { menuCondition, useMenuPreview } from '#lib/ui/controls/menu-preview.js';
   import { useRetention } from '#lib/ui/retention.js';
   import { reportFailure } from '#lib/ui/client-context.js';
+  import { mayTitles } from '#lib/auth/admin-areas.js';
   import { page } from '$app/state';
   import { onDestroy, untrack, type Snippet } from 'svelte';
   import PlanAction from '#lib/planning/PlanAction.svelte';
@@ -324,7 +325,7 @@
       {#if canAdmin}
         <Button menu label="Admin" icon="shield" panel disabled={busy}>
           {#if refreshGame}<Button item icon="refresh" onclick={() => mutation.run(refreshGame!, 'Metadata refreshed.')}>Refresh metadata</Button>{/if}
-          <Button item icon="settings" onclick={() => { editOpen = true; }}>Edit metadata…</Button>
+          {#if preview || mayTitles(page.data.user)}<Button item icon="settings" onclick={() => { editOpen = true; }}>Edit metadata…</Button>{/if}
           {@render tasteAction?.(workId, item.rating)}
         </Button>
       {/if}

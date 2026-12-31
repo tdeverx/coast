@@ -5,8 +5,8 @@ import { experimentalPathFeature, requireExperimentalFeature } from '../src/lib/
 import { mediaTypeOptions } from '../src/lib/ui/filter-options';
 import {experimentalFeatures, featureGranted, featurePreferenceEnabled, featureValues, hasWithdrawnFeatures, resolveFeatures} from '../src/lib/features';
 
-test('appearance experiments default off and explicit user grants override installation defaults',()=>{
-  expect(parseConfig({}).experimentalCardTasteScores).toBe(false);
+test('matches start on and explicit user grants override installation defaults',()=>{
+  expect(parseConfig({}).experimentalCardTasteScores).toBe(true);
   expect(experimentalFeatures).toContain('cardTasteScores');
   expect(experimentalFeatures).not.toContain('settingsSidebar');
   const config = parseConfig({experimentalCardTasteScores:true});

@@ -2,7 +2,7 @@ import * as v from 'valibot';
 import { metadataSourceSchema } from '#lib/catalogue/metadata/resolve.js';
 import { defaultAdminFeatures, featureRights, type GroupFeature } from '#lib/auth/rights.js';
 import type { CoastAccess } from '#lib/auth/invites.js';
-import { adminAreas, adminLevels, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
+import { adminAreas, adminLevels, openAreas, type AdminArea, type AdminAreas } from '#lib/auth/admin-areas.js';
 import { administratorFeatures, type FeatureChoices, type FeaturePermissions } from '#lib/features.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { diagnosticLevels } from '../diagnostics';
@@ -21,9 +21,9 @@ export const configSchema = v.object({
   experimentalBooks: v.optional(v.boolean(),false),
   experimentalComics: v.optional(v.boolean(),false),
   experimentalParties: v.optional(v.boolean(),false),
-  experimentalPlanning: v.optional(v.boolean(),false),
+  experimentalPlanning: v.optional(v.boolean(),true),
   experimentalRichToasts: v.optional(v.boolean(),false),
-  experimentalCardTasteScores: v.optional(v.boolean(),false),
+  experimentalCardTasteScores: v.optional(v.boolean(),true),
   allowPlaybackSharing: v.optional(v.boolean(),false),
   allowVrchatHevc: v.optional(v.boolean(),false),
   vrchatViewerIdleMinutes: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(120)),30),
@@ -54,8 +54,9 @@ export const configSchema = v.object({
   enableRequests: v.boolean(),
   /** Everyone may have profiles in their home, unless their group or they themselves have another answer. */
   homeProfiles: v.optional(v.boolean(), false),
-  /** What admins get to, set by the owner. */
-  adminAreas: v.optional(v.strictObject(Object.fromEntries(adminAreas.map(area => [area, v.picklist(adminLevels)])) as Record<AdminArea, v.PicklistSchema<typeof adminLevels, undefined>>), openAreas),
+  /** What admins get to, set by the owner. Titles came later, so settings from before it leave them as open as they were. */
+  adminAreas: v.optional(v.pipe(v.custom<Partial<AdminAreas>>(value => !!value && typeof value === 'object'), v.transform(value => ({titles:openAreas.titles,...value})),
+    v.strictObject(Object.fromEntries(adminAreas.map(area => [area, v.picklist(adminLevels)])) as Record<AdminArea, v.PicklistSchema<typeof adminLevels, undefined>>)), openAreas),
   /** Omitted keys follow the normal account policy. Only a missing object gets the upgrade default. */
   adminFeatures: v.optional(v.partial(v.strictObject(Object.fromEntries(featureRights.map(({id}) =>
     [id, v.boolean()])) as Record<GroupFeature, v.BooleanSchema<undefined>>)), defaultAdminFeatures),
@@ -72,9 +73,9 @@ export const defaultConfig: CoastConfig = {
   siteAccess:'private',
   experimentalMusic: false, experimentalGaming: false, experimentalParties: false,
   experimentalBooks: false, experimentalComics: false,
-  experimentalPlanning:false,
+  experimentalPlanning:true,
   experimentalRichToasts:false,
-  experimentalCardTasteScores:false,
+  experimentalCardTasteScores:true,
   allowPlaybackSharing:false,
   allowVrchatHevc:false,
   vrchatViewerIdleMinutes:30,

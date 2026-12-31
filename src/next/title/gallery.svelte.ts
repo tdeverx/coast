@@ -21,7 +21,7 @@ function from(of: () => string | undefined, hands: Hands) {
     try { await change(`media/${of()}/gallery`, { assetId: one.id, ...body }); told.say({ icon, title, line, art: one.art }); } catch (cause) { told.failed(one.name, cause); } finally { busy = false; }
   }
   const uses: Uses = {
-    get busy() { return busy; }, get targets() { return hands.can.admin ? answer?.targets ?? [] : []; },
+    get busy() { return busy; }, get targets() { return hands.can.titles ? answer?.targets ?? [] : []; },
     avatar: (one) => void send({ action: 'avatar' }, 'user', 'New profile picture', one),
     background: (one) => void send({ action: 'background' }, 'image', 'New profile background', one),
     put: (one, target, slot) => void send({ action: 'shared', targetId: target.id, slot }, 'image', 'New picture for everyone', one, target.title),

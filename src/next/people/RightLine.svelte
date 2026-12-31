@@ -16,7 +16,7 @@
     onreset?: () => void;
     onchange: (value: RightValue) => void;
   } = $props();
-  const icon = $derived(iconOf(right)), { label, kind } = $derived(right);
+  const icon = $derived(iconOf(right)), { label, kind, needs } = $derived(right);
   const some = $derived(Array.isArray(value) ? value : []), shelves = $derived((libraries ?? []).map(({ ItemId, Name }) => ({ value: ItemId, label: Name ?? 'A library' })));
   /** In the order of the server, so the same ones are always the same. */
   const those = (ids: string[]) => [...shelves.map(({ value }) => value).filter((id) => ids.includes(id)), ...ids.filter((id) => !shelves.some(({ value }) => value === id))];
@@ -28,4 +28,4 @@
 {:else if kind === 'libraries' && libraries && !disabled}
   <Picker {icon} {label} {line} long {onreset} options={shelves} all="Every one now" empty={says(right, value === 'all' ? 'all' : [])} more={whole} bind:value={() => some, (ids) => onchange(those(ids as string[]))} />
 {:else if kind === 'hours' || kind === 'libraries'}<Cell {icon} {label} {line} long {onreset} {disabled} value={says(right, value, names)} />
-{:else}<Picker {icon} {label} {line} long {onreset} {disabled} options={choices(right, value, server)} bind:value={() => picked(value), (to) => onchange(valueOf(right, to as string))} />{/if}
+{:else}<Picker {icon} {label} line={line ?? needs} long {onreset} {disabled} options={choices(right, value, server)} bind:value={() => picked(value), (to) => onchange(valueOf(right, to as string))} />{/if}

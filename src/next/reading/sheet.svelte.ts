@@ -2,7 +2,6 @@
 // Its series stands in the order to read it, with where you are, and the bar at the foot goes along the same. No looks in here.
 import { untrack } from 'svelte';
 import { goto } from '$app/navigation';
-import { page } from '$app/state';
 import type { AudiobookAnswer } from '#lib/audiobooks/model.js';
 import type { ReadingCredit } from '#lib/reading/model.js';
 import type { RunAnswer } from '#lib/reading/pages.js';
@@ -47,7 +46,7 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
   const sound = $derived.by(() => { const path = on && kind === 'book' ? `audiobooks/of/${on}` : ''; return untrack(() => (path ? new Asked<{ audiobook?: AudiobookAnswer }>(path) : undefined)); });
   $effect(() => { const mine = sound; void hands.revision; untrack(() => void mine?.load(mine.stage === 'ready')); return () => mine?.stop(); });
   const heard = $derived(sound?.answer?.audiobook), playing = $derived(heard && plays.ears?.heard(heard.id));
-  // A wrong pair is wrong for everyone here, so only who runs Coast takes it apart. The audiobook then has its own page, to choose the right one.
+  // A wrong pair is wrong for everyone here, so only who may change titles takes it apart. The audiobook then has its own page, to choose the right one.
   let busy = $state(false);
   async function apart({ id }: AudiobookAnswer) {
     busy = true;
@@ -72,7 +71,7 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
   const facts = $derived.by((): Line[] => (!detail ? [] : [
     ...(credits?.answer?.length ? [...Map.groupBy(credits.answer, ({ role }) => role)].map(([role, all]) => ({ label: role.charAt(0).toUpperCase() + role.slice(1), line: all.map(({ name }) => name).join(', '), long: true })) : []),
     ...detailsWithTopics(readingFacts(detail.item).filter(({ label }) => label !== 'Series' && label !== 'Issue' && !(label === 'Authors' && credits?.answer?.length)), detail.item.topics ?? [], hands.can.all),
-    ...(heard && page.data.user?.role === 'admin' ? [{ icon: 'headphones' as const, label: 'The audiobook is another book', line: 'Takes it off this page, for everyone here', disabled: busy, onclick: () => void apart(heard) }] : []),
+    ...(heard && hands.can.titles ? [{ icon: 'headphones' as const, label: 'The audiobook is another book', line: 'Takes it off this page, for everyone here', disabled: busy, onclick: () => void apart(heard) }] : []),
   ]));
   // They are about the one that is up, like the rest of the page.
   const numbers = stats(hands, () => on || undefined, (all, crowd) => (card && top ? ofReading({ kind, card, pages: top.pages, id: on }, run, all, crowd) : []));

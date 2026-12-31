@@ -1,5 +1,6 @@
 // What someone may do with a game, a book, a comic, a volume or music, as the classic menu decides it.
 // What the server would refuse at this moment is left out as well, like logging a session of a game that is finished.
+import { mayTitles, type AdminAreas } from '#lib/auth/admin-areas.js';
 import { categoryEnabled } from '#lib/experimental.js';
 import type { FeatureValues } from '#lib/features.js';
 import type { WorkActionState } from '#lib/media/work-actions.js';
@@ -20,7 +21,7 @@ export type Thing = {
 };
 /** What the page knows about whoever is signed in: `page.data`, as it is. */
 export type Viewer = {
-  user?: { role?: string; access?: { libraryOnly?: boolean } | null; settings?: { profile?: { backgroundMediaId?: string | null } } } | null;
+  user?: { role?: string; owner?: boolean; areas?: AdminAreas; access?: { libraryOnly?: boolean } | null; settings?: { profile?: { backgroundMediaId?: string | null } } } | null;
   capabilities?: Partial<FeatureValues>;
   experiments?: { planning?: boolean } | null;
   experimentalMusic?: boolean; experimentalGaming?: boolean; experimentalBooks?: boolean; experimentalComics?: boolean; experimentalParties?: boolean;
@@ -81,7 +82,7 @@ export function offersOf(viewer: Viewer, { kind, workId, connectionId, available
     link: (known && kind === 'track' && !!available || read) && !!viewer.playbackSharing,
     plan, party: plan && kind === 'track' && !!viewer.experimentalParties,
 
-    admin, metadata: admin && known, refresh: admin && known && game, taste: admin && can.personalisation === true && (known || kind === 'volume'),
+    admin, metadata: use && known && mayTitles(user), refresh: admin && known && game, taste: admin && can.personalisation === true && (known || kind === 'volume'),
   };
 }
 export type Offers = ReturnType<typeof offersOf>;

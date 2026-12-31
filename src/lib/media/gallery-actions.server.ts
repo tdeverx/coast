@@ -4,6 +4,8 @@ import sharp from 'sharp';
 import {getDb} from '#lib/server/db/index.js';
 import * as s from '#lib/server/db/schema.js';
 import {artworkKeys} from '#lib/artwork.js';
+import {levelOf,type AdminAreas} from '#lib/auth/admin-areas.js';
+import {getConfig} from '#lib/server/config.js';
 import {AppError} from '#lib/server/security/errors.js';
 import {secureProviderFetch} from '#lib/server/security/provider-fetch.js';
 import {requireWorkFeature} from '#lib/server/features.js';
@@ -36,14 +38,15 @@ export async function saveGalleryArtwork(userId:string,id:string,raw:unknown,req
  const data=v.parse(input,raw);
  const [actor]=await getDb().select().from(s.users).where(eq(s.users.id,userId));
  if(!actor||actor.disabled)throw new AppError(403,'Account unavailable.');
- if(data.action==='shared'&&actor.role!=='admin')throw new AppError(403,'Administrator access required.');
+ const refuse=(user:typeof actor|undefined,areas:AdminAreas)=>{if(levelOf(user,areas,'titles')!=='change')throw new AppError(403,'You can’t change titles for everyone.');};
+ if(data.action==='shared')refuse(actor,(await getConfig()).adminAreas);
  const {asset,gallery}=await selectedGalleryAsset(userId,id,data.assetId,request.signal);
  const image=asset.kind==='image'?asset.url:asset.image;
  if(data.action==='shared'){
   if(!gallery.targets.some(target=>target.id===data.targetId))throw new AppError(400,'Choose this title or one of its parents.');
   await getDb().transaction(async tx=>{
    const [current]=await tx.select().from(s.users).where(eq(s.users.id,userId)).for('update');
-   if(current?.role!=='admin'||current.disabled)throw new AppError(403,'Administrator access required.');
+   refuse(current?.disabled?undefined:current,(await getConfig(tx)).adminAreas);
    await requireWorkFeature(tx,userId,data.targetId);
    const fields={artwork:{[data.slot]:image},...data.slot==='primary'?{posterPath:image}:data.slot==='backdrop'?{backdropPath:image}:{},updatedBy:userId,updatedAt:new Date()};
    await tx.insert(s.metadataOverrides).values({mediaId:data.targetId,...fields}).onConflictDoUpdate({target:s.metadataOverrides.mediaId,set:{...fields,artwork:sql`${s.metadataOverrides.artwork}||${fields.artwork}::jsonb`}});

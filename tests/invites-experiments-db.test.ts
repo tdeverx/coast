@@ -82,7 +82,7 @@ run('recommendations are standard features even with obsolete disabled flags sav
  await getSql()`insert into tracking_state(user_id,media_id,watched) values(${ownerId},${seed},true)`;
  const result=await recommendationRows(ownerId,'recommendations',new URL('http://fixture.test'));expect(result.items.map(item=>item.id)).toContain(movie);expect(result.items[0].captionSubtitle??'').not.toContain('Shared genres with');
  expect((await dynamicFeed(ownerId,new URL('http://fixture.test'))).rows.length).toBeGreaterThan(0);
- expect((await getConfig()).experimentalPlanning).toBe(false);
+ expect((await getConfig()).experimentalPlanning).toBe(true);
  const [personal]=await getSql()`select count(*)::int as total from tracking_state where user_id=${ownerId} and media_id=${movie}`;expect(personal.total).toBe(0);
 });
 run('planning queues a bounded reminder, separates completion/cancellation and rejects another owner',async()=>{

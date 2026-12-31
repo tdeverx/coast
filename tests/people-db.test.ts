@@ -85,7 +85,7 @@ run('what admins get to is the owner’s to say', async () => {
   expect((await refused(people(who.admin)))?.status).toBe(403);
   expect((await people(who.owner)).you.owner).toBe(true);
   await saveAdminAreas(who.owner, { areas: { people: 'change' } }); await reread();
-  expect((await getConfig(sql as never)).adminAreas).toEqual({ people: 'change', requests: 'change', automations: 'change', services: 'change', server: 'change' });
+  expect((await getConfig(sql as never)).adminAreas).toEqual({ people: 'change', requests: 'change', automations: 'change', services: 'change', server: 'change', titles: 'change' });
 });
 
 let group = '';
@@ -235,7 +235,7 @@ run('someone with a limit asks for a higher quality, whoever looks after people 
 });
 
 /** An admin on a request carries what the owner lets admins get to. */
-const looks = (level: 'view' | 'hidden'): SessionUser => ({ ...who.admin, areas: { people: level, requests: level, automations: level, services: level, server: level } });
+const looks = (level: 'view' | 'hidden'): SessionUser => ({ ...who.admin, areas: { people: level, requests: level, automations: level, services: level, server: level, titles: level } });
 const letAdmins = async (level: 'view' | 'hidden' | 'change') => { await saveAdminAreas(who.owner, { areas: { people: level } }); await reread(); };
 
 run('a password, an email and the speed of someone else', async () => {

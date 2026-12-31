@@ -1,5 +1,6 @@
 <script lang="ts">
  import {page} from '$app/state';
+ import {mayTitles} from '#lib/auth/admin-areas.js';
  import Button from '#lib/ui/components/Button.svelte';
  import {useClient,reportFailure} from '#lib/ui/client-context.js';
  import {createMutation} from '#lib/ui/mutation.svelte.js';
@@ -19,7 +20,7 @@
  <Button item icon="user" onclick={()=>save('avatar')}>Set as profile picture</Button>
  <Button item icon="image" onclick={()=>save('background')}>Set as profile background</Button>
 </Button>
-{#if page.data.user?.role==='admin'&&targets.length}
+{#if mayTitles(page.data.user)&&targets.length}
  <div class="menu-divider" role="separator"></div>
  <Button menu panel label="Admin" icon="shield" disabled={mutation.busy}>
   {#each targets as target(target.id)}
