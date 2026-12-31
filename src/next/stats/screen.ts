@@ -17,7 +17,7 @@ export const ofMovie = (item: MediaView, stats: Stats, crowd: Crowd, cost?: { co
 export function ofShow(item: MediaView, all: One[], at: number, stats: Stats, crowd: Crowd) {
   const art = wideOf(item), many = new Set(all.map(({ item: one }) => one.seasonNumber)).size > 1;
   // One that nobody has begun yet shows and tells nothing of what is in it, here as in its row.
-  const parts = all.map(({ item: one, sealed, seen }, i) => { const number = `${many ? `Season ${one.seasonNumber}, episode` : 'Episode'} ${one.episodeNumber ?? i + 1}`; return { id: one.id, name: sealed ? number : `${number}: ${one.title}`, art: sealed ? art : wideOf(one) ?? art, seen, minutes: ((one.duration || (one.runtimeMinutes ?? item.runtimeMinutes ?? 0) * 60) - (seen ? 0 : one.progress)) / 60, season: one.seasonNumber, out: !factsOf(one).comes }; });
+  const parts = all.map(({ item: one, sealed, seen }, i) => { const number = `${many ? `${one.seasonTitle ?? `Season ${one.seasonNumber}`}, episode` : 'Episode'} ${one.episodeNumber ?? i + 1}`; return { id: one.id, name: sealed ? number : `${number}: ${one.title}`, art: sealed ? art : wideOf(one) ?? art, seen, minutes: ((one.duration || (one.runtimeMinutes ?? item.runtimeMinutes ?? 0) * 60) - (seen ? 0 : one.progress)) / 60, season: one.seasonNumber, out: !factsOf(one).comes }; });
   const left = parts.slice(Math.floor(at)).filter(({ seen, out }) => !seen && out), begun = at > 0 || parts.some(({ seen }) => seen), whole = nights(left), season = left[0]?.season;
   const own = parts.filter(({ seen }) => seen).flatMap((one) => one.art ?? []);
   return some([

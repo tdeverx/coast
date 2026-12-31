@@ -216,7 +216,7 @@
       <div class="picture" class:still class:landed class:waits class:bare={lies && !waits} data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); filled = up && share >= 1; if (up && share >= 1) lead = undefined; } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => still || up || !!from, 'push')}>
         <div class="own">{@render cover(song ? playing.art : large)}</div>
         {#if song && record}<div class="ground" {@attach fade(() => up, 'push')}><Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<Blurred {art} hides />{/snippet}</Swap><span class="shade"></span></div>{/if}
-        {#if reel && !song}<div class="moving" {@attach fade(() => !waits, 'push')}><Mirror of={reel} bind:seen onshape={(shape) => { ratio = shape; }} /></div>{/if}
+        {#if reel && !song}<div class="moving" {@attach fade(() => !waits, 'push')}><Mirror of={reel} within={filled && open && !aside && !waits ? element : undefined} bind:seen onshape={(shape) => { ratio = shape; }} /></div>{/if}
       </div>
     </div>
   </Plane>

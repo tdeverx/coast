@@ -16,7 +16,7 @@ import { getDb } from '#lib/server/db/index.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
 import { logDiagnostic } from '#lib/server/diagnostics/index.js';
 import { works, musicWorks, readingWorks, providerItems, providerConnections, providerInstances } from '#lib/server/db/schema.js';
-import { mediaViews, screenWorkSummaries } from '#lib/server/queries/media.js';
+import { mediaViews, screenWorkSummaries, wholeShow } from '#lib/server/queries/media.js';
 import { profileUser } from '#lib/server/queries/profile-user.js';
 import { PAGE_SIZE, pageNumberSchema, pagination, requestedPageInterval } from '#lib/server/queries/pagination.js';
 import type { MediaCardPresentation, MediaView, WorkSummary } from '#lib/ui/types.js';
@@ -70,14 +70,14 @@ export function collectionCTE(ownerId: string | SQL, viewerId: string | SQL, sou
   // link in the library first costs about a second. Every other scope needs them all and builds them once.
   const parentsOf=(id:SQL)=>sql`select parent_id from game_variants where game_id=${id} and kind is not null
       union all select parent_id from media_relationships where child_id=${id} and kind in ('contains','collection','sequence')
-      union all select show_id from episodes where media_id=${id} and not is_special
+      union all select show_id from show_episodes where media_id=${id} and not is_special
       union all select season_id from episodes where media_id=${id} and season_id is not null and not is_special
-      union all select show_id from seasons where media_id=${id}`;
+      union all select show_id from show_seasons where media_id=${id}`;
   const childrenOf=(id:SQL)=>sql`select game_id as child_id from game_variants where parent_id=${id} and kind is not null
       union all select child_id from media_relationships where parent_id=${id} and kind in ('contains','collection','sequence')
-      union all select media_id from episodes where show_id=${id} and not is_special
+      union all select media_id from show_episodes where show_id=${id} and not is_special
       union all select media_id from episodes where season_id=${id} and not is_special
-      union all select media_id from seasons where show_id=${id}`;
+      union all select media_id from show_seasons where show_id=${id}`;
   const closure = Array.isArray(scope) ? sql`assessment_roots(id) as (
     ${seeds}
     union select e.parent_id from assessment_roots r cross join lateral (${parentsOf(sql`r.id`)}) e
@@ -89,9 +89,9 @@ export function collectionCTE(ownerId: string | SQL, viewerId: string | SQL, sou
   )` : sql`edges as (
     select parent_id,game_id as child_id from game_variants where kind is not null
     union select parent_id,child_id from media_relationships where kind in ('contains','collection','sequence')
-    union select show_id,media_id from episodes where not is_special
+    union select show_id,media_id from show_episodes where not is_special
     union select season_id,media_id from episodes where season_id is not null and not is_special
-    union select show_id,media_id from seasons
+    union select show_id,media_id from show_seasons
   ), assessment_roots(id) as (
     ${seeds}
     union select e.parent_id from assessment_roots r join edges e on e.child_id=r.id
@@ -109,11 +109,11 @@ export function collectionCTE(ownerId: string | SQL, viewerId: string | SQL, sou
       social_visible(${ownerId}::uuid,${viewerId}::uuid,'ratings',category) as ratings_visible
     from (select distinct category from works) categories
   ), ${closure}, scoped_works as (select w.* from works w where exists(select 1 from descendants d where d.id=w.id)), observed_shows as materialized (
-    select distinct e.show_id as id from episodes e join tracking_state t on t.media_id=e.media_id and t.user_id=${ownerId}
+    select distinct e.show_id as id from show_episodes e join tracking_state t on t.media_id=e.media_id and t.user_id=${ownerId}
     where not e.is_special${scopedParent(sql`e.show_id`)} and (t.watched or t.position_seconds>0)
   ), active_shows as materialized (
     select observed.id from observed_shows observed cross join lateral (
-      select 1 from episodes remaining left join tracking_state rt on rt.media_id=remaining.media_id and rt.user_id=${ownerId}
+      select 1 from show_episodes remaining left join tracking_state rt on rt.media_id=remaining.media_id and rt.user_id=${ownerId}
       where remaining.show_id=observed.id and not remaining.is_special
         and ${canAdvance(sql`remaining.media_id`,sql`rt`)} limit 1) one
   ), observed_albums as materialized (
@@ -230,7 +230,7 @@ export function collectionCTE(ownerId: string | SQL, viewerId: string | SQL, sou
   ), next_episodes as (
     select show.id as show_id,next.media_id from scoped_works show
     join lateral (
-      select e.media_id from episodes e
+      select e.media_id from show_episodes e
       left join tracking_state t on t.media_id=e.media_id and t.user_id=${ownerId}
       left join tracking_state season on season.media_id=e.season_id and season.user_id=${ownerId}
       where e.show_id=show.id and not e.is_special and not coalesce(season.dropped or season.paused,false)
@@ -274,6 +274,8 @@ export function collectionCTE(ownerId: string | SQL, viewerId: string | SQL, sou
     from reasons group by id
   ), collection as (
     select a.*,r.reasons from assessments a join reason_groups r on r.id=a.id
+    -- One that is only shown as a season of another show is that show here, once.
+    where a.kind<>'show' or not exists(select 1 from reason_groups whole where whole.id=${wholeShow(sql`a.id`)})
   )`;
 }
 const mapAssessment = (row: Record<string, any>): WorkAssessment => ({ id: row.id, category: row.category, kind: row.kind, title: row.title, releaseDate: row.release_date, availability: row.availability, stale: row.stale, reasons: row.reasons, active: row.active, completed: row.completed, dropped: row.dropped, nextId: row.next_id });

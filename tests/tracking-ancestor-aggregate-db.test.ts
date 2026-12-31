@@ -2,7 +2,7 @@ import {afterAll,expect,test} from 'bun:test';
 import {and,eq,inArray,sql} from 'drizzle-orm';
 import {drizzle} from 'drizzle-orm/bun-sql';
 import {closeDb,getSql} from '../src/lib/server/db';
-import {episodes,media,trackingState} from '../src/lib/server/db/schema';
+import {episodes,media,showEpisodes,trackingState} from '../src/lib/server/db/schema';
 
 const run=process.env.COAST_DB_TEST==='1'?test:test.skip;
 const source=await Bun.file(new URL('../src/lib/core/tracking/service.server.ts',import.meta.url)).text();
@@ -19,7 +19,7 @@ function consumer(start:number,collection=false){
  const body='function project(){'+source.slice(a,b)+'return '+source.slice(setStart,setEnd)+';}';
  return new Function('children','existing','rebuilding','relationships','Date',"source = 'coast'","preserveTrackingStatus = rebuilding || (source !== 'coast' && source !== 'playback')",new Bun.Transpiler({loader:'ts'}).transformSync(body)+';return project();');
 }
-if(episodeStart<0||episodeEnd<episodeStart||collectionStart<0||collectionEnd<collectionStart||queryStart<10||queryEnd<queryStart||!episodeQuery.includes('.from(episodes)')||!collectionQuery.includes('.from(trackingState)')||!episodeQuery.includes('minimumPlayCount')||!collectionQuery.includes('minimumPlayCount'))throw Error('Review both real ancestor aggregate statements before updating this contract.');
+if(episodeStart<0||episodeEnd<episodeStart||collectionStart<0||collectionEnd<collectionStart||queryStart<10||queryEnd<queryStart||!source.slice(0,episodeStart).trimEnd().endsWith("const members = kind === 'show' ? showEpisodes : episodes;")||!episodeQuery.includes('.from(members)')||!collectionQuery.includes('.from(trackingState)')||!episodeQuery.includes('minimumPlayCount')||!collectionQuery.includes('minimumPlayCount'))throw Error('Review both real ancestor aggregate statements before updating this contract.');
 const episodeConsumer=consumer(episodeEnd),collectionConsumer=consumer(collectionEnd,true);
 const compile=(expression:string,values:Record<string,unknown>)=>{
  const names=['tx','episodes','media','trackingState','and','eq','inArray','sql',...Object.keys(values)];
@@ -30,7 +30,9 @@ const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const userId=id(900),otherUser=id(901),oldDate=new Date('2026-10-01T00:00:00Z'),early='2026-10-02T00:00:00Z',late='2026-10-03T00:00:00Z',clock=Date.UTC(2026,9,18);
 class ObservationDate extends Date{constructor(){super(clock);}}
 const existing={watched:false,playCount:7,lastWatchedAt:oldDate,dropped:true};
-const tables=(rows:unknown[],episodeRows: {media_id:string;show_id:string;season_id:string;is_special:boolean}[] = [])=>({
+const tables=(rows:unknown[],episodeRows: {media_id:string;show_id:string;season_id:string;is_special:boolean}[] = [],linkedRows: typeof episodeRows = [])=>({
+ show_episodes:[[...episodeRows,...linkedRows].map(row=>({...row,season_number:row.media_id===id(10)?0:1})),
+   'media_id uuid,show_id uuid,season_id uuid,is_special boolean,season_number int'],
  episodes:[episodeRows.map(row=>({...row,season_number:row.media_id===id(10)?0:1})),
    'media_id uuid,show_id uuid,season_id uuid,is_special boolean,season_number int'],
  media:[episodeRows.map(row=>({id:row.media_id,catalogue_excluded:row.media_id===id(9)})),'id uuid,catalogue_excluded boolean'],
@@ -61,12 +63,16 @@ run('ancestor episode aggregates preserve empty, missing, partial, complete and 
  const cases=[{parent:100,total:0,completed:0,min:0,watched:false,date:null},{parent:101,total:2,completed:0,min:0,watched:false,date:null},{parent:102,total:3,completed:1,min:0,watched:false,date:late},{parent:103,total:2,completed:2,min:2,watched:true,date:late}];
  await readOnly(async tx=>{
   for(const kind of ['show','season'])for(const c of cases){
-   const parentId=id(c.parent+(kind==='season'?100:0)),children=await execute(tx,compile(episodeQuery,{userId,parentId,kind}),tables(states,episodeRows));
+   const parentId=id(c.parent+(kind==='season'?100:0)),children=await execute(tx,compile(episodeQuery,{userId,parentId,kind,members:kind==='show'?showEpisodes:episodes}),tables(states,episodeRows));
    expect(children).toEqual({total:c.total,completed:c.completed,minimumPlayCount:c.min,lastWatchedAt:c.date?new Date(c.date):null});
    for(const rebuilding of [false,true])expect(episodeConsumer(children,existing,rebuilding,[],ObservationDate)).toEqual({totalEpisodes:c.total,completedEpisodes:c.completed,watched:c.watched,dropped:rebuilding,playCount:rebuilding?c.min:c.watched?8:7,lastWatchedAt:c.date?new Date(c.date):rebuilding?null:oldDate,updatedAt:new Date(clock)});
    expect(episodeConsumer(children,existing,false,[],ObservationDate,true).dropped).toBe(true);
    if(c.watched)expect(episodeConsumer(children,{...existing,watched:true},false,[],ObservationDate).playCount).toBe(7);
   }
+  // Episodes of a linked show count for the show they are linked to, and once for their own season.
+  const linked=[7,8].map(n=>({media_id:id(n),show_id:id(104),season_id:id(203),is_special:false}));
+  for(const [kind,parentId] of [['show',id(104)],['show',id(103)],['season',id(203)]] as const)
+   expect(await execute(tx,compile(episodeQuery,{userId,parentId,kind,members:kind==='show'?showEpisodes:episodes}),tables(states,episodeRows,linked))).toEqual({total:2,completed:2,minimumPlayCount:2,lastWatchedAt:new Date(late)});
  });
 });
 

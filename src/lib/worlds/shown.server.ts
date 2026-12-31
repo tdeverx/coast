@@ -15,7 +15,7 @@ export const chosen = (id: SQL) => sql`(select (o.value->>${id})::boolean from s
 export const playable = sql`with matched as materialized (select t.id, ${titleMedia(sql`t`)} as media_id from universe_titles t)
   select distinct e.universe_id, e.title_id from universe_entries e join matched m on m.id=e.title_id
   where exists(select 1 from availability a where a.media_id=m.media_id and a.state='available')
-    or exists(select 1 from episodes p join availability a on a.media_id=p.media_id and a.state='available' where p.show_id=m.media_id)`;
+    or exists(select 1 from show_episodes p join availability a on a.media_id=p.media_id and a.state='available' where p.show_id=m.media_id)`;
 
 /** All of them, those the library has most of first. */
 export async function everyWorld(actor: SessionUser): Promise<WorldChoice[]> {

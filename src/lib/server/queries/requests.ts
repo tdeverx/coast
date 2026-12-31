@@ -61,7 +61,7 @@ export async function requestList(userId: string, requestedPage = 1, requestId?:
     (
       await mediaViewsForIds(
         userId,
-        rows.map((row) => row.request.mediaId)
+        rows.map((row) => row.request.mediaId), userId, false, undefined, true
       )
     ).map((item) => [item.id, item])
   );

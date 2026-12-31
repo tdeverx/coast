@@ -26,7 +26,7 @@ export async function yoursAmong(userId: string, ids: string[]): Promise<string[
   if (!known.length) return [];
   const rows = await getDb().execute<{ id: string }>(sql`
     with asked as (select value::uuid as id from jsonb_array_elements_text(${JSON.stringify(known)}::text::jsonb)),
-    parts as (select id, id as part from asked union all select e.show_id, e.media_id from episodes e where e.show_id in (select id from asked)
+    parts as (select id, id as part from asked union all select e.show_id, e.media_id from show_episodes e where e.show_id in (select id from asked)
       union all select r.parent_id, r.child_id from media_relationships r where r.kind='contains' and r.parent_id in (select id from asked) union all select c.artist_id, c.work_id from music_credits c where c.artist_id in (select id from asked))
     select parts.id from parts where exists(select 1 from tracking_state t where t.user_id=${userId} and t.media_id=parts.part
         and (t.watched or t.play_count>0 or t.position_seconds>0 or t.watchlist or t.favourite or t.collected or t.paused or t.dropped or t.last_watched_at is not null))

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { getDb, getSql } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
+import { decideLink } from '../src/lib/catalogue/show-links.server';
 import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { SeerrAdapter, SeerrPermission } from '../src/lib/providers/seerr/adapter.server';
 import * as readers from '../src/lib/providers/seerr/reader.server';
@@ -24,7 +25,7 @@ type Who = { user: SessionUser; scope: SeerrAccountScope; connection: typeof s.p
 let ann: Who, ben: Who, boss: Who, seerr: typeof s.providerInstances.$inferSelect, show: string, movie: string, restore = () => {};
 const episodes: Record<string, string> = {};
 /** What Seerr has. */
-type Held = { id: number; status: number; is4k: boolean; type: string; requestedBy: { id: number }; seasons: { seasonNumber: number; status: number }[]; serverId: number };
+type Held = { id: number; status: number; is4k: boolean; type: string; requestedBy: { id: number }; seasons: { seasonNumber: number; status: number }[]; serverId: number; tmdb?: number };
 let held: Held[] = [], calls: string[] = [], number = 500;
 
 async function person(name: string, role: 'user' | 'admin', jellyfin: string, external: string, permissions: number): Promise<Who> {
@@ -40,12 +41,13 @@ function seerrFor(who: Who) {
     const method = init?.method ?? 'GET', at = path.replace('/api/v1', '').split('?')[0]!, id = Number(at.split('/')[2]), one = held.find((entry) => entry.id === id);
     if (at === '/auth/me') return account;
     if (at === '/movie/1994000002') return { id: 1994000002, seasons: [], mediaInfo: { id: 2, status: 2, requests: held.filter(({ type }) => type === 'movie') } };
-    if (at === '/tv/1994000001') return { id: 1994000001, seasons: [1, 2, 3, 4].map((seasonNumber) => ({ seasonNumber, episodeCount: 6 })), mediaInfo: { id: 1, status: 2, requests: held.filter(({ type }) => type === 'tv') } };
+    if (at === '/tv/1994000001') return { id: 1994000001, seasons: [1, 2, 3, 4].map((seasonNumber) => ({ seasonNumber, episodeCount: 6 })), mediaInfo: { id: 1, status: 2, requests: held.filter(({ type, tmdb }) => type === 'tv' && tmdb !== 1994000003) } };
+    if (at === '/tv/1994000003') return { id: 1994000003, seasons: [{ seasonNumber: 1, episodeCount: 2 }], mediaInfo: { id: 3, status: 2, requests: held.filter(({ tmdb }) => tmdb === 1994000003) } };
     if (at.endsWith('/quota')) return { movie: { restricted: false }, tv: { restricted: false } };
     if (at.startsWith('/service/')) return [{ id: 0, name: 'Main', is4k: false, isDefault: true }];
     if (method !== 'GET') calls.push(`${method} ${at}`);
     if (method === 'POST' && at === '/request') {
-      const body = JSON.parse(String(init!.body)), made: Held = { id: ++number, status: 1, is4k: false, type: body.mediaType, requestedBy: { id: me }, serverId: 0, seasons: (body.seasons ?? []).map((seasonNumber: number) => ({ seasonNumber, status: 1 })) };
+      const body = JSON.parse(String(init!.body)), made: Held = { id: ++number, status: 1, is4k: false, type: body.mediaType, tmdb: body.mediaId, requestedBy: { id: me }, serverId: 0, seasons: (body.seasons ?? []).map((seasonNumber: number) => ({ seasonNumber, status: 1 })) };
       held.push(made); return made;
     }
     if (method === 'DELETE') { held = held.filter((entry) => entry.id !== id); return {}; }
@@ -368,4 +370,45 @@ run('one that Seerr has sent again or lost meanwhile isn’t sent twice', async 
     expect(calls).toEqual([]);
     expect((await theirs(ann))[0]!.state).toBe(state);
   }
+});
+
+run('a season that is a show of its own is asked for as that show, and what is here needs no asking', async () => {
+  const db = getDb(), { id: part } = await ingestMetadata({ provider: 'tmdb', externalId: '1994000003', kind: 'show', title: 'The Undertow' });
+  try {
+    const { id: seasonId } = await ingestMetadata({ provider: 'tmdb', externalId: '1994000003:season:1', kind: 'season', title: 'Season 1', seasonNumber: 1 }, { showId: part }), ids: string[] = [];
+    for (const episode of [1, 2]) {
+      const [row] = await db.insert(s.media).values({ kind: 'episode', title: `Episode ${episode}`, sortTitle: `episode ${episode}`, releaseDate: `2025-01-0${episode}` } as never).returning();
+      await db.insert(s.episodes).values({ mediaId: row.id, showId: part, seasonId, seasonNumber: 1, episodeNumber: episode }); ids.push(row.id);
+    }
+    expect(await decideLink({ rootId: show, seasonNumber: 5, partId: part, partSeason: 1 }, 'both')).toBe(true);
+    const seasons = async (who: Who, id = show) => (await requestOptions(who.user.id, id))[0]!.variants.standard!.seasons.map(({ number, joins, requested, available }) => [number, !!joins, !!requested, !!available]);
+    expect((await seasons(ann)).at(-1)).toEqual([5, false, false, false]);
+    // Both at once: one goes to the show, the other to the title it really is.
+    const made = await want(ann, [2, 5]); await deliver();
+    expect(made.also).toHaveLength(1);
+    expect(held.map(({ tmdb, seasons: asked }) => [tmdb, asked.map(({ seasonNumber }) => seasonNumber)])).toEqual([[1994000001, [2]], [1994000003, [1]]]);
+    expect((await seasons(ann)).at(-1)).toEqual([5, false, true, false]);
+    expect(await seasons(ann, part)).toEqual([[1, false, true, false]]);
+    // Someone else can join it from either side, and is one request with it.
+    expect((await seasons(ben)).at(-1)).toEqual([5, true, true, false]);
+    await want(ben, [5]); await deliver();
+    expect(held).toHaveLength(2);
+    await want(ben, [1], part).catch(() => {}); await deliver();
+    expect(held).toHaveLength(2); expect(await theirs(ben)).toMatchObject([{ joined: true, seasons: [1] }]);
+    // Following the whole show doesn't ask for it again.
+    await followShow(ann.user.id, { mediaId: show, on: true, mode: 'auto', instanceId: seerr.id });
+    await getSql()`insert into tracking_state(user_id, media_id, watched) values(${ann.user.id}, ${episodes['3.1']!}, true)`;
+    await askAhead(); await deliver();
+    expect(held.filter(({ tmdb }) => tmdb === 1994000003)).toHaveLength(1);
+    // With its files here there is nothing to ask for, from neither side.
+    held = []; for (const table of ['outbox_actions', 'media_requests', 'request_follows']) await getSql().unsafe(`delete from ${table}`);
+    const [jellyfin] = await db.select().from(s.providerConnections).where(eq(s.providerConnections.id, ann.scope.linkedConnectionId!));
+    for (const mediaId of ids) {
+      const [item] = await db.insert(s.providerItems).values({ instanceId: jellyfin.instanceId, externalId: `${tag}-${mediaId}`, kind: 'episode', mediaId, snapshot: {} } as never).returning();
+      await db.insert(s.availability).values({ userId: ann.user.id, connectionId: jellyfin.id, mediaId, providerItemId: item.id, state: 'available', source: 'jellyfin' } as never);
+    }
+    expect((await seasons(ann)).at(-1)?.[3]).toBe(true);
+    expect((await seasons(ann, part))[0]?.[3]).toBe(true);
+    await expect(want(ann, [5])).rejects.toBeDefined();
+  } finally { await db.delete(s.works).where(eq(s.works.id, part)); }
 });

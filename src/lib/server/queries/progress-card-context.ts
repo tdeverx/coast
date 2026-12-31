@@ -28,7 +28,7 @@ export async function progressEpisodes(
       coalesce(choice.season_number, fallback.season_number) as "seasonNumber"
     from jsonb_to_recordset(${JSON.stringify(targets)}::text::jsonb) root(id uuid, kind text)
     left join lateral (
-      select e.media_id, e.season_id, e.season_number from episodes e
+      select e.media_id, e.season_id, e.season_number from show_episodes e
       ${resume ? sql`left join tracking_state tracking on tracking.media_id = e.media_id and tracking.user_id = ${userId}` : sql``}
       where not e.is_special and e.season_number>0
         and ((root.kind = 'show' and e.show_id = root.id) or (root.kind = 'season' and e.season_id = root.id))
@@ -37,7 +37,7 @@ export async function progressEpisodes(
         e.season_number, e.episode_number, e.media_id limit 1
     ) choice on true
     left join lateral (
-      select s.media_id, s.season_number from seasons s
+      select s.media_id, s.season_number from show_seasons s
       where choice.season_id is null and root.kind = 'show' and s.show_id = root.id and s.season_number > 0
       order by s.season_number, s.media_id limit 1
     ) fallback on true`);

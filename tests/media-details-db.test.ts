@@ -256,12 +256,10 @@ run('refreshing a moved episode follows its TMDB ID and reorders the season with
 run('TMDB recommendations keep the first position when provider IDs share a Coast title', async () => {
   const db = getDb();
   const parent = await ingestMetadata({ provider: 'tmdb', externalId: '820001', kind: 'show', title: 'Parent' });
-  const anthologyIds = { tvdb: '820010' };
-  const repeated = await ingestMetadata({ provider: 'tmdb', externalId: '820002', kind: 'show', title: 'Anthology', externalIds: anthologyIds });
+  const repeated = await ingestMetadata({ provider: 'tmdb', externalId: '820002', kind: 'show', title: 'Shared recommendation' });
   const other = await ingestMetadata({ provider: 'tmdb', externalId: '820004', kind: 'show', title: 'Other recommendation' });
   ids.push(parent.id, repeated.id, other.id);
-  const alias = await ingestMetadata({ provider: 'tmdb', externalId: '820003', kind: 'show', title: 'Anthology alias', externalIds: anthologyIds });
-  expect(alias.id).toBe(repeated.id);
+  await db.insert(s.externalIds).values({ mediaId: repeated.id, provider: 'tmdb', externalId: '820003', mediaKind: 'show' });
   const connection = spyOn(tmdb, 'getTmdb').mockImplementation(async () => new TmdbAdapter(async () => ({
     id: 820001, name: 'Parent', recommendations: { results: [
       { id: 820002, name: 'Shared recommendation' },

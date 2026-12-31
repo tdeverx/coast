@@ -13,7 +13,7 @@ export function viewingRecency(userId: string, root: SQL = sql`${media.id}`) {
     from (select ${root} as id) root
     cross join lateral (
       select root.id
-      union all select e.media_id from episodes e
+      union all select e.media_id from show_episodes e
         cross join lateral (select 1 from media child where child.id=e.media_id and not child.catalogue_excluded offset 0) kept
         where (e.show_id=root.id or e.season_id=root.id) and not e.is_special and e.season_number>0
     ) related
