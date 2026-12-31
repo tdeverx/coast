@@ -16,7 +16,7 @@ import { SESSION_COOKIE, setSessionCookie } from './cookies';
 import { chooseHomeProfile, claimHomeProfile, homeProfilePicker, lookAtClaim } from './home-profiles.server';
 import { checkLoginRate, createFirstAdmin, requireAdmin, requireUser, type SessionUser } from './index';
 import { beginOnboardingImports, linkOnboarding, onboardingConnections, onboardingPending, onboardingServices, onboardingStatus, onboardingTraktServices, retryInitialImports, startOnboardingTrakt } from './onboarding';
-import { enter, greets, opened, ownPath, signInPage, startsFresh } from './sign-in.server';
+import { enter, greets, opened, ownPath, signInPage } from './sign-in.server';
 import { visitorOf } from './visitor.server';
 
 type From = Pick<RequestEvent, 'cookies' | 'request' | 'url' | 'getClientAddress' | 'locals'>;
@@ -142,7 +142,7 @@ export async function handleArrival(event: From, path: string[], body: () => Pro
   switch (at) {
     case 'GET who': return Response.json(await whoIsThere(event));
     case 'POST who': { const { rest, next } = await body(); return Response.json(await goInAs(event, rest, next)); }
-    case 'POST setup/account': { const { user } = await makeOwner(event, async () => (await body()).rest); await startsFresh(user.id); await opened(event, user.id, null); return Response.json({ username: user.username, face: greets(user.settings.profile?.avatar) }); }
+    case 'POST setup/account': { const { user } = await makeOwner(event, async () => (await body()).rest); await opened(event, user.id, null); return Response.json({ username: user.username, face: greets(user.settings.profile?.avatar) }); }
     case 'POST setup/tmdb': { await useTmdb(event, (await body()).rest.key); return Response.json({ arts: await authArtwork('w1280') }); }
     case 'POST setup/open': { const user = requireAdmin(locals.user); return Response.json(await opened(event, user.id, null)); }
     case 'GET welcome': return Response.json(await welcome(requireUser(locals.user)));
@@ -160,7 +160,6 @@ export async function handleArrival(event: From, path: string[], body: () => Pro
     case 'POST claim': {
       checkLoginRate(`claim:${event.getClientAddress()}`, 60);
       const session = await claimHomeProfile((await body()).rest, visitorOf(event));
-      await startsFresh(session.user.id);
       return Response.json({ went: await enter(event, session, null) });
     }
     case 'POST welcome/open': {

@@ -19,11 +19,11 @@ const config: CoastConfig = {
   cacheTmdbArtwork:true, cacheServerArtwork:true, artworkCopiesGiB:10, worlds: false, metadataSource:'local-preferred',
   notificationLevel:'normal', allowNotificationSilencing:true,
   subtitleDefault:'preferred', subtitleLanguages:['en'], enableTrakt:true, enableRequests:true, homeProfiles:false,
-  adminAreas:{people:'change',requests:'change',automations:'change',services:'change',server:'change',titles:'change'}, adminFeatures:{newInterface:true}, adminsMakeAdmins:false, automationsPaused:'',
+  adminAreas:{people:'change',requests:'change',automations:'change',services:'change',server:'change',titles:'change'}, adminFeatures:{}, adminsMakeAdmins:false, automationsPaused:'',
 };
 const settings = { profile:{displayName:'Alex'}, featurePermissions:{homeProfiles:true,analyticsDashboard:true} };
 const user = { id, username:'alex', email:null, role:'admin' as const, settings };
-const capabilities = featureValues(config,{homeProfiles:true,analyticsDashboard:true},settings.featurePermissions);
+const capabilities = {...featureValues(config,{homeProfiles:true,analyticsDashboard:true},settings.featurePermissions),newInterface:false};
 const connection = {
   id, username:'alex', accountGeneration:id, status:'connected' as const,
   settings:{

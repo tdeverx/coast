@@ -45,7 +45,7 @@ run('what everyone gets counts at once, and only for whoever has no other answer
 
 run('only whoever looks after people says what everyone gets', async () => {
   await expect(saveEveryone(member, { music: true })).rejects.toMatchObject({ status: 403 });
-  await expect(saveEveryone(owner, { newInterface: true })).rejects.toThrow();
+  await expect(saveEveryone(owner, { newInterface: true } as never)).rejects.toThrow();
   await areas('view');
   try { await expect(saveEveryone(admin, { music: true })).rejects.toMatchObject({ status: 403 }); } finally { await areas('change'); }
   expect((await getConfig()).experimentalMusic).toBe(false);

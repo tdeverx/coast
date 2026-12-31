@@ -1,4 +1,3 @@
-import { invalidateFeatureSubject } from '#lib/server/config.js';
 import * as v from 'valibot';
 import type { RequestEvent } from '@sveltejs/kit';
 import { digitsSchema, emailSchema, recoverySchema, type SecondStep, type SignInMethod } from '#lib/auth/sign-in.js';
@@ -47,16 +46,11 @@ export function ownPath(next: string | null, url: URL) {
 }
 /** A picture for someone who is not all the way in yet. */
 export const greets = (avatar: string | null | undefined) => profileArtwork(avatar)?.image;
-/** Whoever makes their account in the new way in starts with the new interface, once they may use it. */
-export async function startsFresh(userId: string) {
-  await getSql()`update users set settings = settings || jsonb_build_object('features', coalesce(settings->'features', '{}'::jsonb) || '{"newInterface":true}'::jsonb) where id = ${userId}`;
-  invalidateFeatureSubject(userId);
-}
 /** Someone is in. Says where they go, and whether that is a page of the new interface, which this browser is told right away so that its next page is the right one. */
 export async function opened({ cookies, url }: Pick<From, 'cookies' | 'url'>, userId: string, next: string | null): Promise<{ to: string; choosing: boolean; fresh: boolean }> {
   const fresh = (await getFeatureConfig(userId)).features.newInterface, at = { path: '/', httpOnly: false, sameSite: 'lax' } as const;
-  if (fresh) cookies.set(INTERFACE_COOKIE, 'next', { ...at, secure: url.protocol === 'https:', maxAge: 60 * 60 * 24 * 400 });
-  else cookies.delete(INTERFACE_COOKIE, { ...at, secure: false });
+  if (fresh) cookies.delete(INTERFACE_COOKIE, { ...at, secure: false });
+  else cookies.set(INTERFACE_COOKIE, 'classic', { ...at, secure: url.protocol === 'https:', maxAge: 60 * 60 * 24 * 400 });
   return { to: ownPath(next, url), choosing: false, fresh };
 }
 export type Entered = { to: string; choosing: boolean; fresh: boolean } | { step: { token: string; ways: SecondStep[] } };
@@ -172,7 +166,6 @@ export async function handleSignIn(event: From, path: string[]): Promise<Respons
     }
     case 'join': {
       const session = await registerAccount(rest, client, false, visitorOf(event), url);
-      await startsFresh(session.user.id);
       return Response.json(await enter(event, session, null));
     }
     default: throw new AppError(404, 'Action not found.');

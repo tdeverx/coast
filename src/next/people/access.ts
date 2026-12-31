@@ -59,7 +59,7 @@ export const runners = (everyone: Someone[]) => everyone.filter(({ role }) => ro
 export const people = (count: number) => many(count, 'person', 'people');
 
 const icons: Record<string, IconName> = {
-  screen: 'film', music: 'music', book: 'book', comic: 'comic', game: 'gamepad', parties: 'party', sharing: 'share', requests: 'ticket', homeProfiles: 'home', newInterface: 'layers',
+  screen: 'film', music: 'music', book: 'book', comic: 'comic', game: 'gamepad', parties: 'party', sharing: 'share', requests: 'ticket', homeProfiles: 'home',
   playback: 'play', reader: 'file', social: 'friends', presence: 'broadcast', planning: 'calendar', personalisation: 'sparkle', cardTasteScores: 'star', api: 'key',
   libraries: 'library', age: 'shield', bitrate: 'hd', convert: 'refresh', hours: 'clock',
 };

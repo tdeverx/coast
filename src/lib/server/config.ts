@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { metadataSourceSchema } from '#lib/catalogue/metadata/resolve.js';
-import { defaultAdminFeatures, featureRights, type GroupFeature } from '#lib/auth/rights.js';
+import { featureRights, type GroupFeature } from '#lib/auth/rights.js';
 import type { CoastAccess } from '#lib/auth/invites.js';
 import { adminAreas, adminLevels, openAreas, type AdminArea, type AdminAreas } from '#lib/auth/admin-areas.js';
 import { administratorFeatures, type FeatureChoices, type FeaturePermissions } from '#lib/features.js';
@@ -59,7 +59,7 @@ export const configSchema = v.object({
     v.strictObject(Object.fromEntries(adminAreas.map(area => [area, v.picklist(adminLevels)])) as Record<AdminArea, v.PicklistSchema<typeof adminLevels, undefined>>)), openAreas),
   /** Omitted keys follow the normal account policy. Only a missing object gets the upgrade default. */
   adminFeatures: v.optional(v.partial(v.strictObject(Object.fromEntries(featureRights.map(({id}) =>
-    [id, v.boolean()])) as Record<GroupFeature, v.BooleanSchema<undefined>>)), defaultAdminFeatures),
+    [id, v.boolean()])) as Record<GroupFeature, v.BooleanSchema<undefined>>)), {}),
   /** Whether admins may make a member an admin as well. */
   adminsMakeAdmins: v.optional(v.boolean(), false),
   /** Who paused every automation. An admin's pause leaves the locked ones going. */
@@ -104,7 +104,7 @@ export const defaultConfig: CoastConfig = {
   enableRequests: true,
   homeProfiles: false,
   adminAreas: openAreas,
-  adminFeatures: defaultAdminFeatures,
+  adminFeatures: {},
   adminsMakeAdmins: false,
   automationsPaused: '',
 };

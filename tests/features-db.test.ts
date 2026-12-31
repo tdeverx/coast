@@ -27,32 +27,32 @@ run('SQL and application policies agree for two users, guest, all gates and prer
   await db`update users set settings=${{featurePermissions:grants,features:choices}}::jsonb where id=${a}`;
   const expected=featureValues(config,choices,grants);
   for(const [key] of featureDefinitions){const [row]=await db`select coast_feature_enabled(${a}::uuid,${key}) as enabled`;expect(row.enabled).toBe(expected[key]);}
-  expect((await getFeatureConfig(a)).features).toEqual(expected);
-  expect((await getFeatureConfig(b)).features).toEqual(featureValues(config,{},grants,false));
+  expect((await getFeatureConfig(a)).features).toEqual({...expected,newInterface:true});
+  expect((await getFeatureConfig(b)).features).toEqual({...featureValues(config,{},grants,false),newInterface:true});
  }
  await db`update users set settings=${{featurePermissions:grants}}::jsonb where id=${a}`;
 });
 run('admin grants never bypass membership, disabled accounts or other experiment permissions', async () => {
   const db = getSql();
-  const all = Object.fromEntries(featureDefinitions.map(([key]) => [key, true])) as FeatureValues;
+  const all = Object.fromEntries(featureDefinitions.map(([key]) => [key, true])) as FeatureValues, seen = { ...all, newInterface: true };
   const none = Object.fromEntries(featureDefinitions.map(([key]) => [key, false])) as FeatureValues;
   const access = { requests: false, sharing: false, social: false, parties: false } as const;
   const settings = { featurePermissions: none, features: all };
-  async function check(expected: FeatureValues) {
+  async function check(expected: FeatureValues & { newInterface: boolean }) {
     expect((await getFeatureConfig(a)).features).toEqual(expected);
     expect((await getFeatureConfig(a, db)).features).toEqual(expected);
     const [row] = await db`select jsonb_object_agg(name, coast_feature_enabled(${a},name)) as flags
-      from jsonb_object_keys(${all}::jsonb) as keys(name)`;
+      from jsonb_object_keys(${seen}::jsonb) as keys(name)`;
     expect(row.flags).toEqual(expected);
   }
   try {
     await db`update users set access_defaults=${access}::jsonb, settings=${settings}::jsonb where id=${a}`;
-    expect(settingsFeaturePermissions(config, { ...actor, access, settings })).toEqual({...none, newInterface:true});
+    expect(settingsFeaturePermissions(config, { ...actor, access, settings })).toEqual(none);
+    // The new interface is nobody's to give or to take.
     await check({...none, newInterface:true});
-    await updateUserSettings(actor, {features:{newInterface:false}});
-    await check(none);
+    await expect(updateUserSettings(actor, {features:{newInterface:false}} as never)).rejects.toThrow();
     await db`update users set disabled=true, settings=${{featurePermissions:all,features:all}}::jsonb where id=${a}`;
-    await check(none);
+    await check({...none, newInterface:false});
   } finally {
     await db`update users set disabled=false,access_defaults='{}',settings=${{featurePermissions:grants}}::jsonb where id=${a}`;
   }

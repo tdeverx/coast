@@ -353,7 +353,7 @@
     document.addEventListener('visibilitychange', seen);
     return () => { stop(); deaf(); clearInterval(timer); window.removeEventListener('coast:auth-expired', expire); document.removeEventListener('visibilitychange', seen); };
   });
-  // Someone who switched the new interface off elsewhere gets the classic one with the next page.
+  // An account that is held to its libraries from now on gets the classic interface, with a fresh page.
   $effect(() => { if (user && !data.capabilities.newInterface) location.reload(); });
 </script>
 
