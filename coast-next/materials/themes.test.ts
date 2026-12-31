@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { doing } from '../../coastal/materials/theme';
+import { doing } from 'coastal';
 import { keptIn, presets } from '../../src/next/settings/themes';
 
 test('there are two themes, and plain is the one Coast comes with', () => {
