@@ -1,7 +1,12 @@
 import { sql } from 'drizzle-orm';
 import { getDb } from '../db';
+import { notificationJobSql } from '../notifications';
 
-/** Only transient records. History, playback evidence and the outbox are deliberately retained. */
+/** Jobs that only look again at what a service says, every few minutes. What they found is kept where it belongs. */
+const rereads = ['jellyfin.reconcile','jellyfin.delta','jellyfin.updates','jellyfin.live','jellyfin.streams','jellyfin.library','steam.live','trakt.live','seerr.sync'];
+const FINISHED = 5000;
+
+/** Only transient records. History, playback evidence and jobs that changed something are deliberately retained. */
 export async function pruneTransientRecords() {
   return getDb().transaction(async tx => {
     const [lock] = await tx.execute<{ acquired: boolean }>(sql`select pg_try_advisory_xact_lock(hashtextextended('coast:transient-retention',0)) as acquired`);
@@ -25,6 +30,13 @@ export async function pruneTransientRecords() {
     // terminal observations; account effects and history remain permanent.
     const staging = await tx.execute(sql`delete from trakt_import_stages where id in (select s.id from trakt_import_stages s join outbox_actions a on a.id=s.action_id where s.updated_at < now()-interval '30 days' and a.state in ('succeeded','cancelled') order by s.updated_at limit 500 for update of s skip locked) returning id`);
     const snapshots=await tx.execute(sql`delete from provider_job_snapshots where action_id in (select s.action_id from provider_job_snapshots s join outbox_actions a on a.id=s.action_id where s.updated_at < now()-interval '30 days' and a.state in ('succeeded','cancelled') order by s.updated_at limit 500 for update of s skip locked) returning action_id`);
+    // The newest of each stays, for when it last ran and how that went. So does one a notification is about, which is read as finished only while its job is there.
+    const jobs = await tx.execute(sql`delete from outbox_actions where id in (select a.id from outbox_actions a
+      where a.state in ('succeeded','cancelled') and a.kind in (${sql.join(rereads.map(kind => sql`${kind}`), sql`,`)}) and a.created_at < now()-interval '30 days' and a.updated_at < now()-interval '30 days'
+        and (a.connection_id is null or exists(select 1 from outbox_actions newer where newer.connection_id=a.connection_id and newer.kind=a.kind and newer.state=a.state
+          and newer.account_generation is not distinct from a.account_generation and newer.updated_at>a.updated_at))
+        and a.id not in (select job from (select ${sql.raw(notificationJobSql('n'))} as job from notifications n) named where job is not null)
+      limit ${FINISHED} for update of a skip locked) returning id`);
     // Keep the newest edition bookmark in the current and restorable read.
     const reading=await tx.execute(sql`delete from reading_sessions where id in (
       select s.id from reading_sessions s where s.expires_at < now()-interval '30 days' and (
@@ -42,6 +54,6 @@ export async function pruneTransientRecords() {
     const commands=await tx.execute(sql`update task_control_commands set target_ids=null,outcomes=null,compacted_at=now()
       where id in (select id from task_control_commands where status<>'incomplete' and compacted_at is null and updated_at < now()-interval '30 days'
         order by updated_at,id limit 500 for update skip locked) returning id`);
-    return { busy: false, removed: sessions.length + challenges.length + previews.length + invites.length + rooms.length + said.length + diagnostics.length + staging.length + snapshots.length + reading.length, expired: expired.length, compacted:commands.length, more: [sessions, challenges, previews, invites, expired, rooms, said, diagnostics, staging, snapshots,reading,commands].some(rows => rows.length === 500) };
+    return { busy: false, removed: sessions.length + challenges.length + previews.length + invites.length + rooms.length + said.length + diagnostics.length + staging.length + snapshots.length + reading.length + jobs.length, expired: expired.length, compacted:commands.length, more: [sessions, challenges, previews, invites, expired, rooms, said, diagnostics, staging, snapshots,reading,commands].some(rows => rows.length === 500) || jobs.length === FINISHED };
   });
 }

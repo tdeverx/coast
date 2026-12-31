@@ -364,6 +364,8 @@ export const media = pgTable(
     index('media_title_idx').on(t.title),
     index('media_search_document_idx').using('gin', sql`coast_search_document(${t.title},${t.originalTitle})`),
     index('media_kind_idx').on(t.kind),
+    // What comes out soon or just did, without going through every title.
+    index('media_release_idx').on(t.releaseDate).where(sql`${t.releaseDate} is not null`),
     check('media_kind_check', sql`${t.kind} in ('movie','show','season','episode','collection')`),
   ]
 );
@@ -492,6 +494,8 @@ export const mediaRelationships = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.parentId, t.childId, t.kind] }),
+    // What a title is part of, whatever the link is. Without it every such question reads the whole table.
+    index('media_relationships_child_idx').on(t.childId, t.kind, t.parentId),
     index('media_relationships_contains_child_idx').on(t.childId, t.position, t.parentId).where(sql`${t.kind} = 'contains'`),
     check('media_relationship_not_self', sql`${t.parentId} <> ${t.childId}`),
   ]
@@ -662,7 +666,11 @@ export const metadataSnapshots = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
-    index('metadata_snapshots_media_idx').on(t.mediaId),
+    // Each holds what choosing a source needs, so a long list never opens the snapshots themselves.
+    // The migration includes these as plain columns, for which Drizzle has no word.
+    index('metadata_snapshots_dates_idx').on(t.mediaId, t.provider, t.updatedAt, t.id, t.releaseDate),
+    index('metadata_snapshots_genres_idx').on(t.mediaId, t.provider, t.updatedAt, t.id, t.genres).where(sql`cardinality(${t.genres})>0`),
+    index('metadata_snapshots_aired_idx').on(t.mediaId).where(sql`${t.raw}->>'firstAiredAt' is not null`),
     index('metadata_snapshots_loaded_idx').on(t.mediaId, t.region, t.updatedAt).where(sql`${t.provider}='tmdb' and ${t.raw}->>'detailLoaded'='true'`),
     index('metadata_snapshots_retry_idx').on(t.mediaId, t.region).where(sql`${t.provider}='tmdb' and ${t.raw}->>'maintenanceRetryAt' is not null`),
     index('metadata_snapshots_search_document_idx').using('gin', sql`coast_search_document(${t.title},${t.originalTitle})`),
@@ -964,6 +972,9 @@ export const availability = pgTable(
     mediaId: uuid('media_id')
       .notNull()
       .references(() => works.id, { onDelete: 'cascade' }),
+    /** What an episode belongs to. Database triggers keep both in step with the episode. */
+    showId: uuid('show_id'),
+    seasonId: uuid('season_id'),
     sourceId: text('source_id').notNull().default('default'),
     edition: text('edition'),
     container: text('container'),
@@ -989,6 +1000,8 @@ export const availability = pgTable(
       t.sourceId
     ),
     index('availability_user_media_idx').on(t.userId, t.mediaId),
+    // Holds all it takes to answer what someone can play.
+    index('availability_playable_idx').on(t.userId, t.connectionId, t.mediaId, t.showId, t.seasonId).where(sql`${t.state}='available'`),
     index('availability_expiry_idx').on(t.userId,t.connectionId,t.verifiedAt).where(sql`${t.state}='available' or (${t.state}='unavailable' and ${t.source}->>'authoritative'='true')`),
   ]
 );
@@ -2274,6 +2287,21 @@ export const workFeatures=pgTable('work_features',{
  workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),provider:text('provider').notNull(),
  features:jsonb('features').$type<import('#lib/social/taste-profile.js').TasteFeatures>().notNull().default({}),updatedAt:updatedAt(),
 },t=>[primaryKey({columns:[t.workId,t.provider]}),index('work_features_lookup_idx').using('gin',t.features)]);
+/** Everyone a movie or show names, one row for each role in each source. Database
+ * triggers keep it in step with metadata_snapshots and work_features. */
+export const screenCredits=pgTable('screen_credits',{
+ /** The snapshot it comes from, or the title itself for its taste features. */
+ originId:uuid('origin_id').notNull(),workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),
+ personId:bigint('person_id',{mode:'number'}).notNull(),role:text('role').$type<'Actor'|'Director'|'Creator'>().notNull(),
+ name:text('name').notNull(),portrait:text('portrait'),
+},t=>[primaryKey({columns:[t.originId,t.personId,t.role]}),index('screen_credits_work_idx').on(t.workId),index('screen_credits_person_idx').on(t.personId),
+ index('screen_credits_name_idx').using('gin',sql`lower(${t.name}) gin_trgm_ops`)]);
+/** The studio and network each snapshot names first, so no list by maker unpacks its metadata.
+ * Empty when the snapshot names one without a name. Database triggers keep it in step. */
+export const titleMakers=pgTable('title_makers',{
+ snapshotId:uuid('snapshot_id').primaryKey().references(()=>metadataSnapshots.id,{onDelete:'cascade'}),
+ workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),studio:text('studio'),network:text('network'),
+},t=>[index('title_makers_work_idx').on(t.workId)]);
 /** A verified provider parent is presentation metadata, never full-game ownership. */
 export const gameVariants=pgTable('game_variants',{
  gameId:uuid('game_id').primaryKey().references(()=>games.id,{onDelete:'cascade'}),

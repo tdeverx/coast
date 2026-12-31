@@ -15,7 +15,8 @@
     "The media bar and the small player have one spacing for every kind of media, and a button for picture in picture.",
     "Split shows are shown with every season on both pages unless an admin says otherwise.",
     "The title over a linked season's number leads to that show.",
-    "Universes in search have their artwork."
+    "Universes in search have their artwork.",
+    "Who a title names, its first studio and network, and the show and season of a playable file are kept in step by the database, so pages stop opening whole metadata. Finished rereads go after 30 days, space is given back, and taste is worked out once per interval. A change of what someone may see or said themselves still throws a result away."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -25,6 +26,18 @@
     "docs/code-organization.md": {
       "previous": "7dc2bad1a5b978495cf6a21e68dc10d20da5e1df938d641bdebc44ee337de038",
       "current": "10ab6422b744ec8c5d2b44e6a8dab67d874d34bdccf6f47b6cefa3b620ba89d6"
+    },
+    "docs/deployment.md": {
+      "previous": "dc1cddd939ba43e32be1e1f25def2c581737b4e3d228f13d3ef3d81dc1d2a299",
+      "current": "c141e2f0273e7e5782a1ec3fc8e5deb97e20749642fe14e614aa36d405357697"
+    },
+    "docs/experimental-features.md": {
+      "previous": "dd281971bfcfe058542a8a373f0931d1ff09c909d5dc34b5968bae82ae725624",
+      "current": "e4a6547381f88a0b9491c6a3c8c0a7f80cb1c17932bf00fb7fc2ddc26b4f43e0"
+    },
+    "docs/performance.md": {
+      "previous": "ac246da680736e3985fe61e10724bf6d3d445edd0c43ddbea8c5bcbcdc982d5c",
+      "current": "9d76eca20bfde7562a4969544f832027cc9281f69ec943ad908e8722e8d7a426"
     },
     "docs/providers.md": {
       "previous": "a613e1fd6efc77bb3c70757ec7151918eda373a76487be0ee9256ca4b443dd12",
@@ -40,7 +53,7 @@
     },
     "drizzle/meta/_journal.json": {
       "previous": "faf51c51967635a3c622713b76571db6b2e4d61ac3d34a710d4dd495cd24afa5",
-      "current": "bc6771d1b5f47895401931793dfc6397ec9e716704b97634d1c9b18aeb6020f8"
+      "current": "3bc00a58c9db57572f2b9162adf3124477d78c5e4a39f4f457f3c6d856a8a307"
     },
     "package.json": {
       "previous": "5be5205e9ae370bd04fde37f86f13dba2c084cae500fd0de37b04df9801971a4",
@@ -66,9 +79,13 @@
       "previous": "06bb847749d6fe50fd312d87d8ece72e2342cd93c79e1882b50fb25ca64c4b6d",
       "current": "60f3e2f18e5767193edb8cfcc2c2ae7319e79f3e9c3cb51daca7b76ab4cfe607"
     },
+    "src/lib/catalogue/metadata/release-date.server.ts": {
+      "previous": "8f434d990147bee50354267a3f44830bbc493aacd3eef40cadbae6d4d21d0fa8",
+      "current": "9109096bbb744c871aa9d64e26870f0b68aa01aacab87af005d15db45408220b"
+    },
     "src/lib/catalogue/screen-credits.server.ts": {
       "previous": "ea6c5bc060627dcc233a371d5bb8fb52499237d375fc35f2dd35cf7e26b7858a",
-      "current": "9eaeed62b328d21eba3328173c372b3032ab7bf7be874412fd327ca9e8660d27"
+      "current": "369e0b442c160706bf48e9a9e7bc2f17867e68a3d7501be15673397634410c25"
     },
     "src/lib/catalogue/service.server.ts": {
       "previous": "9a9a25c9b1ba0f34f7b25707c142e6637cadcd1bb436062cb160ad635213345f",
@@ -77,6 +94,10 @@
     "src/lib/catalogue/tmdb-match.server.ts": {
       "previous": "caa4dfcf9b6d28f40a65440c049ac03d8773e01167d8ad4e0c5ac104d83694a7",
       "current": "dd187ecd07a7f81907e3e9e60eb7e9380b50469693ee612dae363f761aa0366e"
+    },
+    "src/lib/catalogue/topics.server.ts": {
+      "previous": "7a199ae29a86c90cdb29b1dcabc9281858385f616179b2f4e57d66b338a4076a",
+      "current": "83f8c1b6f19122007877197898f62ec60fb594968a639d4d0456d7c25f04b8fa"
     },
     "src/lib/catalogue/trakt-batch.server.ts": {
       "previous": "da6708a90b5ca59312d7ab53476b6cbb47e5960b00af2165d1a90f44cac41b91",
@@ -96,7 +117,7 @@
     },
     "src/lib/collection/query.server.ts": {
       "previous": "671427162819c3d8b5adfe0b82d866042039d3f9900a325b082c8163a3463245",
-      "current": "dcf204eef99db638ae563b0feaa530101513f08acfead240a6c63ea6c5028eec"
+      "current": "dac6bd96e969d3407d31e0d17c17fe10e100fafef325f4724c33063bb29ec0eb"
     },
     "src/lib/core/lists/sequence.server.ts": {
       "previous": "47807a9d680523dc60d4d061cd61b9622883313524d0b1e2f81816b937c5e690",
@@ -126,6 +147,10 @@
       "previous": "83da2abb15dade497ac6c41804a1f1c39a3e79e09d12e28c0beb0b9abfe85457",
       "current": "98cb07ee245450daca6da16b11482c8e6a8cbeda7d62968f9de432aa0c9a65b1"
     },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "bd2f842c482dc9c868f5b0a38aeb1b6f6f766a0789975ca6644c06ede97dcedc",
+      "current": "699293797d382cffbd2f25ff11167cf4e2fd9c85d6e94f289fa8626afa6f7643"
+    },
     "src/lib/providers/seerr/requests.server.ts": {
       "previous": "1bc2b4990b237f781afa53b9cab938599a4616ce1cbaf36d9ce6f8ebf4fcb412",
       "current": "047e84ab12d73cc22f5cfb691a4e49e5e20b10aebe118b3973adbfa7def9dad5"
@@ -138,9 +163,13 @@
       "previous": "3491b04b4834c022ddce476669219fa780e747a32b5d52f7e309015f0916dfff",
       "current": "62f5f8e34d0255b22955e0f7eeab61e63c0bb207f5f2f6582c4dbd70e44c5513"
     },
+    "src/lib/recommendations/query.server.ts": {
+      "previous": "bc71b92e39190c29eb44b00c4896199a72039acdbdbd138dafd375baba62961f",
+      "current": "21f091db42211cbe20f967a4eb4258742d9d55986f9e86959ac3f2826a959024"
+    },
     "src/lib/recommendations/your-rows.server.ts": {
       "previous": "1f13c67f14beefa6b6eb1a050b90d7367c83233d7b0677d111ce4eec2f471057",
-      "current": "5e6507aecf7b38b6d1acaa9d5484fae507e7fe011cde355b00006bd2da1d6dd1"
+      "current": "e6f9323a165d16b779c0ba41ae851d40cdc4853aa439f0c0e46dcbb2370e840a"
     },
     "src/lib/server/api/admin.server.ts": {
       "previous": "f7a1da5b4b8718cd6da2f3f3589ad1a27d3813dd627972dbfc51dba1785e45ef",
@@ -176,7 +205,7 @@
     },
     "src/lib/server/db/schema.ts": {
       "previous": "d6368a2e5ea49f1930fc7af5adc9b778e177299328aac67646445086ba829b8c",
-      "current": "e9e95e73463153b4ed96d3abe2794385194a2f420ea2092503542745756fbb3f"
+      "current": "2f368560071f20955f17c7e9f112ec01aaf4ac8fa8dab7e0d82839b35b12b8ae"
     },
     "src/lib/server/emails/news.server.ts": {
       "previous": "55e406ff07fa1a5145407de5ffdf64b824d7cd26204292e517c62a129f2c561c",
@@ -188,7 +217,7 @@
     },
     "src/lib/server/queries/continuations.ts": {
       "previous": "f80ef3651aef6e7b2ec3090c0cbb03c63745947aad95ead82493574f3f6fd245",
-      "current": "4fbf512210115d99a93c7e63475927a9e13b25e906ab9f646c727ebe5ef1a310"
+      "current": "ffc66587e99efe4377b57715ffbed7b789a24c8c86324b44cefef873757b49a7"
     },
     "src/lib/server/queries/library-segments.ts": {
       "previous": "ad6f7208993dd5a9ef998f6b4bcd7249866da41883c43a0e475008577508e887",
@@ -196,7 +225,7 @@
     },
     "src/lib/server/queries/library.ts": {
       "previous": "fe16da2f17534ea6f4127c38e8327195e118f5d0ceccfdcef5313f9541532e16",
-      "current": "5f993df3b66114f3e517cd864a545bbef044ff2ed0d33294086aa20f823a4634"
+      "current": "cde8052f0653df4390012658e730d3b398e09d2d3bb2563c3489d02d74641fcf"
     },
     "src/lib/server/queries/lists.ts": {
       "previous": "6ddb11ccd2909bc14092d16501e9c110102dd478f7c533815b769d29e0eab8b5",
@@ -208,7 +237,7 @@
     },
     "src/lib/server/queries/media.ts": {
       "previous": "70db5cf48e09a5b7b24d8f56007c1d3bc64bed96196579796febb3b242753fce",
-      "current": "9dec7040142bbf76f30dc0ce4f27117d5d0ca8944f1c7f9ef74f6b0e80ee0c6f"
+      "current": "08cfca830414ce646ca7553c0dc4c1ea913dbab8a58afa55f3ceceb61285fc8c"
     },
     "src/lib/server/queries/paused-progress.ts": {
       "previous": "5868489a26d8a7c35fc392925091171701f56dc8f6ab9a0747f76da8dd0b55a2",
@@ -228,7 +257,11 @@
     },
     "src/lib/server/queries/progress.ts": {
       "previous": "5348e1721dd45c176e8607f07aba5c1c4a392c145306ee9d128d91e1a83a90d2",
-      "current": "df7ab57657a6cc0f283edcace434ef38879c556811bd44a34577428c707c0266"
+      "current": "616ddab266d949ba3a447e59269c68f3d5beb2f430e076e93fc6d093169e529c"
+    },
+    "src/lib/server/queries/recent-library.ts": {
+      "previous": "ad9be9029b4208fb381919802f6c5c5745edac0355f65f7f824c0751c48d9482",
+      "current": "72b61fa351ddeab2ad424ee8c00905555e6845518a9045c8994cf798e2ed0a6b"
     },
     "src/lib/server/queries/requests.ts": {
       "previous": "be4423d23c28a0d1bb7ae3a21352b69fd771ac0bb9b72cea72f3b48b3c9aa43d",
@@ -236,7 +269,7 @@
     },
     "src/lib/server/queries/screen-pages.server.ts": {
       "previous": "fba31f02885b21247fa2127b9b6c055fb0f01078b15bcf3d2bbf6d69034f568c",
-      "current": "8b9cae58cec92a8700410d7747d517e166f98517147ec7457d3fa725eda34d2f"
+      "current": "1605faa658b1eb4c6c29cb4ee4b34ea6e008317a2d52882461238d6f0b88e9ef"
     },
     "src/lib/server/queries/search-content.ts": {
       "previous": "b83bfdf62d8e9502cec55bcabc485a14281ad362a65bda4dad23e479f239d998",
@@ -244,7 +277,7 @@
     },
     "src/lib/server/queries/shelf.server.ts": {
       "previous": "4c6282f515ec5979c1e422414bd7df0cfc05458d6524f495c5f3024f8b94dfcb",
-      "current": "dc658639f852eb15d0a52bab09c1188e61abd6f7229f32152fa112c1cdb16455"
+      "current": "98710bd7fe6fc403823220d4d5c031e7c42a45c5b331a04d0a7d1548c9e2cb0b"
     },
     "src/lib/server/queries/show-next.ts": {
       "previous": "2c122d4597281b0c354f1fdca82596a640cc173006c1a62f0e678f1937b5dfb5",
@@ -253,6 +286,14 @@
     "src/lib/server/queries/viewing-recency.ts": {
       "previous": "6169a1248eac70db63e911adb88f8c1c2b6547672a45dfa723459ff459f3a490",
       "current": "2b314313c9d3becd09bf8dae810ebea7b7132a55635438ec8e5f9f06140600b1"
+    },
+    "src/lib/server/queries/work-shelves.server.ts": {
+      "previous": "71c9f40e6f7da7daf645673ee492c981f215411d65f41de67ac2d65095ea911f",
+      "current": "38a59d1016a2ef1dccd1352baee15a0ef67a058cfc2f13b4ac94cc38728b0b20"
+    },
+    "src/lib/server/storage/retention.server.ts": {
+      "previous": "803913bf8712b48a6e5c31aa8e75ca86162301f31e4701a1d9b3af912da89683",
+      "current": "00210e69e9b17a2020072985a42f83aaf1c9e54b379a7e59a7936e7b6f46d3b6"
     },
     "src/lib/settings/redesign/SettingsEditor.svelte": {
       "previous": "fb3ae5e3255e3b14ad24434874d649963ca7ddeab5bfac986f820cc26ff48594",
@@ -282,17 +323,25 @@
       "previous": "bbba81b1d199fdd192269f773f9493efbfe9552c5fb242f5d43ffbc22ad29f7d",
       "current": "e4d84d2f60a3731f4c3fc21d6345c27dd05cc7343490960b4592714077e9488b"
     },
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "feaa4c9d6e46c53e2de9c7073690b9e74c11740f70bf541004e68fd3c937ea5b",
+      "current": "14a19ff7418a7de084ae60cb9a97fc3b389110a9e0d710af4eb4d23079836ec2"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "6c62d4eb959b0761b6e230aed89db43b255bb3658345d4aa70b000acc6a72985",
+      "current": "550da3c16d71e30ac2e5c505409fc10716cd8fdf19957bd325da21db481c452c"
+    },
     "src/lib/sync/changes.server.ts": {
       "previous": "ed13fc8d80f639412a953d82107ccbcac8a6156b7de439d2a0d093afb267af18",
       "current": "18c71fae4368a3d7ba67628c73ba17d409d890176e58a7523680e8dc9c077ad4"
     },
     "src/lib/sync/jellyfin-catalogue.server.ts": {
       "previous": "6277020c33198f0e6745e4b7c42c77a2c6ff75ca24eb1b9b00c788d75e050676",
-      "current": "c82ab446b7d3ec7555c2b9c1d89ae539c5bdd326ff7d0741e72511b0ef81e83e"
+      "current": "91348ad42af6c3399ef92b58661721eac0e48a5689ce13f5f5551029bf5226c5"
     },
     "src/lib/sync/jellyfin.server.ts": {
       "previous": "47c8da42cbde31c3417227bf622b320583ef3dda44e48f4b9df3d1dc2209c307",
-      "current": "ded48c8029a15ef545699615b13f52199c53eb6d2b576589350790bc36840c48"
+      "current": "997424c926552c0cf61cc7c666b1e9c78d1394e1ee1fd1ed9fe54b42141c8c8b"
     },
     "src/lib/sync/trakt-export.server.ts": {
       "previous": "aae9c56b3382308f5fdf73d6cda70f40057994ff1bc2df3e6c2c53e677480370",
@@ -332,7 +381,7 @@
     },
     "src/next/Shell.svelte": {
       "previous": "f8546c1f47d32404e6f7a11bbab1aa32ac9cc788a0f8202d31ac6549cfaf1cf8",
-      "current": "01391fbf972a8a7b9151358a65d0dd6eb8438247743f3bf79754669ec9449bb4"
+      "current": "b4673d6d86102777274de3b8f4ea030711a2545fbbe576bfc95cc2b86fa64086"
     },
     "src/next/card/menu/TitleMenu.svelte": {
       "previous": "704fbe3dd7a6fc3979017ad4446225cfd7b9f713492616dc5872ac15f1048f86",
@@ -345,6 +394,10 @@
     "src/next/library/sentence.ts": {
       "previous": "428dbab8dff954f294aba62487c728449494ceb4edb058d9f4b494849c149c69",
       "current": "ca5798fec6f35871ed3617e07f0f6e47471a1936dc0762d20453bf3a5d1d38ec"
+    },
+    "src/next/library/shelf.svelte.ts": {
+      "previous": "19809141756e354ac933d11830059dc87aa867ce7de24fed1899b4099ef08c0b",
+      "current": "9d34623fad1ef54aa37d5f7f70080f9b4d322829897dc8edaa2ddbc74f9ec22f"
     },
     "src/next/page/Sheet.svelte": {
       "previous": "efb1c667aabe3d56829517bba6fab4b1c7ad20ed0d1afa12f425cc4af5e96b76",
@@ -428,11 +481,15 @@
     },
     "tests/progress-state-admission-db.test.ts": {
       "previous": "ed31c7aca22cd7a1fa0a7ce93ddb66754c1ee65b9a7dcff14d639619836aa2ad",
-      "current": "3189b3c2364eb0c7292c48d341d64582b06e0b9c6b2fe8dd5e9d2d572a2c5d56"
+      "current": "13a2379629e34f1fce1f59f0cef9250d7189d2f08db4eec7d2a7a1c31e2f41fe"
     },
     "tests/request-availability.test.ts": {
       "previous": "c04c65da956fe066a88cd2ae42938630cc7760109404089e58afc086e9e8bebc",
       "current": "c674fa7381b54ec362fd322c543be8c7e7fa6c9028b7c623211aed2adbd45c50"
+    },
+    "tests/retention-db.test.ts": {
+      "previous": "54150a4e211b2f152d37334a06c0f1e52ed9bf65b7c8665e7bf4763c4266b6b6",
+      "current": "deffebd07b246be7dade20826908611a16356a2a8ec213a3c86f8b92648be7d0"
     },
     "tests/seerr-delivery-db.test.ts": {
       "previous": "018392ddb52587930d424a4778c8d87c33e6e839673f25c7fa53684b9f0e91ec",
@@ -441,6 +498,10 @@
     "tests/taste-actors-db.test.ts": {
       "previous": "5283c41fecf7fe9045c4c237cbc849e0c2b24699e03730eaec0e9efa5b0da760",
       "current": "ed5da946ec89d93745437a80bb5630bfb14b11bd33eb6f245757da38a75d0df9"
+    },
+    "tests/taste-cache-db.test.ts": {
+      "previous": "cfdcb843be50c02b4ed72b125e78e72cad91d8a42ea8cafc8d08f1d13056c336",
+      "current": "0d52fde0277a010f3a92d9df0583344229221222772b82b4c7b17583363a8e53"
     },
     "tests/tracking-ancestor-aggregate-db.test.ts": {
       "previous": "4427193407414021563f588466ce9703c79f83aeb58908718a08b4856f6eebfd",

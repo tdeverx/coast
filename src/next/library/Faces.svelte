@@ -11,6 +11,6 @@
   $effect(() => crowd.comes(group));
 </script>
 
-<Marked mark={group.mark} says={group.says} many={group.many} art={smallOf(there.find(({ art }) => art)?.art)} onend={crowd.further(group)}>{#each there as { id, name, art, line } (id)}
+<Marked mark={group.mark} says={group.says} many={group.many} coming={{ many: crowd.coming(group), shape: 'circle' }} art={smallOf(there.find(({ art }) => art)?.art)} onend={crowd.further(group)}>{#each there as { id, name, art, line } (id)}
   <Card shape="circle" caption {name} {line} art={smallOf(art)} icon="user" href={personHref(id)} onclick={meets({ id, name, art, line })} />
 {/each}</Marked>

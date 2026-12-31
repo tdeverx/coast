@@ -44,7 +44,7 @@ export async function shelfTitles(userId: string, kind: string | null, signal?: 
       select ${s.media.id} as id,${s.media.title} as name,${s.media.year} as year,${minutes} as minutes,${s.media.createdAt} as added,rated.value as stars,
         ${seenOf(userId)} as seen,${restOf} as rest,${keptOf(userId, sql`${s.media.id}`)} as kept${ids ? sql`,${here} as here` : sql``}
       from ${s.media} left join ${s.trackingState} on ${own(userId)} left join ratings rated on rated.media_id=${s.media.id} and rated.user_id=${userId}
-      where ${and(eq(s.media.kind, which), eq(s.media.catalogueExcluded, false), which === 'show' ? standsAlone(sql`${s.media.id}`) : undefined, ids ? sql`(${among(sql`${s.media.id}`, ids)} or ${s.media.id} in (${begunBy(userId, which)}))` : here, limit)}`), (row) => row as Found);
+      where ${and(eq(s.media.kind, which), eq(s.media.catalogueExcluded, false), which === 'show' ? standsAlone(sql`${s.media.id}`) : undefined, ids ? sql`(${among(sql`${s.media.id}`, ids)} or ${s.media.id}=any(array(${begunBy(userId, which)})))` : here, limit)}`), (row) => row as Found);
     return shelfOf(userId, ids ? outOf(rows, ids) : rows, 'screen');
   });
 }

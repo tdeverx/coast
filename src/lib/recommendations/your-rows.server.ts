@@ -258,8 +258,8 @@ async function beforeNext(userId: string): Promise<BeforeAnswer> {
 type Makers = MakerKind;
 /** The first one that whoever knows the title best names. */
 const makerOf = (media: Id, of: Makers) => sql`(
-  select nullif(btrim(snapshot.raw->'facts'->${of}::text->0->>'name'),'') from metadata_snapshots snapshot
-  where snapshot.media_id=${media} and jsonb_array_length(case when jsonb_typeof(snapshot.raw->'facts'->${of}::text)='array' then snapshot.raw->'facts'->${of}::text else '[]'::jsonb end)>0
+  select nullif(named.${sql.raw(of === 'networks' ? 'network' : 'studio')},'') from title_makers named join metadata_snapshots snapshot on snapshot.media_id=named.work_id and snapshot.id=named.snapshot_id
+  where named.work_id=${media} and named.${sql.raw(of === 'networks' ? 'network' : 'studio')} is not null
   order by (snapshot.provider='tmdb') desc,snapshot.updated_at desc,snapshot.id limit 1
 )`;
 export const networkOf = (show: Id) => sql`coalesce(${makerOf(show, 'networks')},(select nullif(btrim(named.network),'') from shows named where named.media_id=${show}))`;

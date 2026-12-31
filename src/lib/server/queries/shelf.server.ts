@@ -1,3 +1,4 @@
+import { wholesOf } from '#lib/server/queries/whole-show.js';
 import { sql, type SQL } from 'drizzle-orm';
 import { inOrder, type Kept, type Seen, type ShelfAnswer, type ShelfTitle } from '#lib/screen-pages.js';
 import { heardBy } from '#lib/audiobooks/access.server.js';
@@ -53,8 +54,8 @@ async function serversOf(userId: string) {
     where c.user_id=${userId} and c.status='connected' and i.enabled and i.provider in ('jellyfin','steam') order by i.name,i.id`));
   if (servers.length < 2) return undefined;
   const rows = await db.execute<{ id: string; server: string }>(sql`
-    select distinct coalesce(e.show_id,coast_game_root(a.media_id)) as id,c.instance_id as server from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id left join show_episodes e on e.media_id=a.media_id
-    where a.user_id=${userId} and c.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled
+    select distinct whole.id,c.instance_id as server from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id
+    ${sql.raw(wholesOf('a', 'coast_game_root(a.media_id)'))} where whole.id is not null and a.user_id=${userId} and c.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled
     union select coalesce(b.work_id,b.id),b.instance_id from audiobooks b where b.id in (${heardBy(userId)})
     union select credit.artist_id,c.instance_id from music_credits credit join availability a on a.media_id=credit.work_id join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id
     where credit.role='album-artist' and a.user_id=${userId} and c.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled`);

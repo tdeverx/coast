@@ -285,6 +285,7 @@ async function screenProgressInputs(userId: string, viewerId: string, firstEpiso
   const {metadataSource} = await getConfig();
   const started = performance.now();
   const boundary = sql`rewatch.started_at`;
+  // Only what is under way. What was watched to the end only says which shows were started, which the database finds by itself.
   const states = await db
     .select({
       id: s.trackingState.mediaId,
@@ -298,13 +299,18 @@ async function screenProgressInputs(userId: string, viewerId: string, firstEpiso
     .innerJoin(s.media, eq(s.media.id, s.trackingState.mediaId))
     .leftJoin(sql`(${rewatchBoundaries(userId)}) rewatch`, sql`rewatch.media_id=${s.media.id}`)
     .where(and(eq(s.trackingState.userId, userId), eq(s.trackingState.dropped, false), eq(s.trackingState.paused, false),
-      regularProgressItem(sql`${s.media.id}`), sql`(${s.trackingState.watched} or ${s.trackingState.positionSeconds}>0 or ${boundary} is not null)`))
+      regularProgressItem(sql`${s.media.id}`), sql`${s.trackingState.mediaId} in (select begun.media_id from tracking_state begun where begun.user_id=${userId} and begun.position_seconds>0
+        union select again.media_id from (${rewatchBoundaries(userId)}) again)`))
     .orderBy(desc(s.trackingState.updatedAt), s.media.id);
   reportSlowProgress('progress-seeds', started, states.length);
   const continuationStarted = performance.now();
+  const seen = rewatchFields(userId, sql`seed.media_id`, sql`tracking_state`, boundary);
   const planned = await continuationIds(
     userId,
-    states.filter((row) => !row.dropped && (row.watched || row.progress > 0)).map((row) => row.id),
+    sql`select seed.show_id from tracking_state join episodes seed on seed.media_id=tracking_state.media_id
+      left join (${rewatchBoundaries(userId)}) rewatch on rewatch.media_id=seed.media_id
+      where tracking_state.user_id=${userId} and not tracking_state.dropped and not tracking_state.paused
+        and not seed.is_special and seed.season_number>0 and (${seen.watched} or ${seen.progress}>0)`,
     false,
     viewerId === userId,
     firstEpisode,

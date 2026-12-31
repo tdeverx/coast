@@ -55,6 +55,17 @@ export async function collectionRead(statement:SQL){
   }
 }
 
+/** The links between a title and its parts, looked up for one title. */
+const parentsOf=(id:SQL)=>sql`select parent_id from game_variants where game_id=${id} and kind is not null
+  union all select parent_id from media_relationships where child_id=${id} and kind in ('contains','collection','sequence')
+  union all select show_id from show_episodes where media_id=${id} and not is_special
+  union all select season_id from episodes where media_id=${id} and season_id is not null and not is_special
+  union all select show_id from show_seasons where media_id=${id}`;
+const childrenOf=(id:SQL)=>sql`select game_id as child_id from game_variants where parent_id=${id} and kind is not null
+  union all select child_id from media_relationships where parent_id=${id} and kind in ('contains','collection','sequence')
+  union all select media_id from show_episodes where show_id=${id} and not is_special
+  union all select media_id from episodes where season_id=${id} and not is_special
+  union all select media_id from show_seasons where show_id=${id}`;
 /** All personal predicates and access assessment happen before the 60-item card query. */
 export function collectionCTE(ownerId: string | SQL, viewerId: string | SQL, source = 'all', scope: 'all' | 'personal' | string[] = 'all', category = 'all', metadataSource: CoastConfig['metadataSource'] = 'local-preferred') {
   // Personal shelves only traverse their relationships and ancestors. Full inventory
@@ -66,18 +77,8 @@ export function collectionCTE(ownerId: string | SQL, viewerId: string | SQL, sou
     : scope.length ? sql`select id from works where id in (${sql.join(scope.map(id => sql`${id}::uuid`), sql`,`)})` : sql`select id from works where false`;
   const canAdvance=(episode:SQL,state:SQL)=>sql`not coalesce(${state}.dropped,false) and not coalesce(${state}.paused,false)
     and not (${rewatchFields(ownerId,episode,state).watched}) and ${episodeHasAiredForProgress(episode,metadataSource)}`;
-  // The links between a title and its parts. For a few titles they are looked up per title, since building every
-  // link in the library first costs about a second. Every other scope needs them all and builds them once.
-  const parentsOf=(id:SQL)=>sql`select parent_id from game_variants where game_id=${id} and kind is not null
-      union all select parent_id from media_relationships where child_id=${id} and kind in ('contains','collection','sequence')
-      union all select show_id from show_episodes where media_id=${id} and not is_special
-      union all select season_id from episodes where media_id=${id} and season_id is not null and not is_special
-      union all select show_id from show_seasons where media_id=${id}`;
-  const childrenOf=(id:SQL)=>sql`select game_id as child_id from game_variants where parent_id=${id} and kind is not null
-      union all select child_id from media_relationships where parent_id=${id} and kind in ('contains','collection','sequence')
-      union all select media_id from show_episodes where show_id=${id} and not is_special
-      union all select media_id from episodes where season_id=${id} and not is_special
-      union all select media_id from show_seasons where show_id=${id}`;
+  // For a few titles their links are looked up per title, since building every link in the library first costs
+  // about a second. Every other scope needs them all and builds them once.
   const closure = Array.isArray(scope) ? sql`assessment_roots(id) as (
     ${seeds}
     union select e.parent_id from assessment_roots r cross join lateral (${parentsOf(sql`r.id`)}) e
@@ -107,7 +108,7 @@ export function collectionCTE(ownerId: string | SQL, viewerId: string | SQL, sou
       social_visible(${ownerId}::uuid,${viewerId}::uuid,'progress',category) as progress_visible,
       social_visible(${ownerId}::uuid,${viewerId}::uuid,'favourites',category) as favourites_visible,
       social_visible(${ownerId}::uuid,${viewerId}::uuid,'ratings',category) as ratings_visible
-    from (select distinct category from works) categories
+    from (values ('screen'),('music'),('game'),('book'),('comic')) categories(category)
   ), ${closure}, scoped_works as (select w.* from works w where exists(select 1 from descendants d where d.id=w.id)), observed_shows as materialized (
     select distinct e.show_id as id from show_episodes e join tracking_state t on t.media_id=e.media_id and t.user_id=${ownerId}
     where not e.is_special${scopedParent(sql`e.show_id`)} and (t.watched or t.position_seconds>0)
@@ -487,10 +488,20 @@ async function collectionPage(viewerId: string, raw: unknown={}, username?: stri
   return {ownerId,assessments,total,page,pages,...(interval ? { interval: pageInterval(pages,page,interval.firstPage) } : {}),filters:input,username:owner?.username??null,owner:ownerId===viewerId};
 }
 
-/** Everything of these kinds that is in someone's own Collection, whether it can be played or not. */
+/** Everything of these kinds that is in someone's own Collection, whether it can be played or not: what they did
+ * something with, whatever that is part of, and all that is in what they collected. Those are the reasons of a
+ * Collection without the count of its parts, so nothing here opens a title or builds every link of the library. */
 export async function collectionIds(userId: string, category: 'screen' | 'music' | 'reading' | 'game', kinds: string[]): Promise<string[]> {
   const rows = await collectionRead(sql`${collectionCTE(userId, userId, 'all', 'personal', category, (await getConfig()).metadataSource)}
-    select c.id from collection c where c.id=coast_game_root(c.id) and c.kind in (${sql.join(kinds.map(kind => sql`${kind}`), sql`,`)})`);
+, own as materialized (
+      select d.id,d.relationship from direct d join works w on w.id=d.id where ${selectedCategory(sql`w.category`,category)}
+    ), above(id) as (
+      select id from own union select e.parent_id from above a cross join lateral (${parentsOf(sql`a.id`)}) e
+    ), below(id) as (
+      select id from own where relationship='collected' union select e.child_id from below b cross join lateral (${childrenOf(sql`b.id`)}) e
+    ), kept as materialized (select id from above union select id from below)
+    select w.id from kept join works w on w.id=kept.id where w.id=coast_game_root(w.id) and w.kind in (${sql.join(kinds.map(kind => sql`${kind}`), sql`,`)})
+      and (w.kind<>'show' or (${wholeShow(sql`w.id`)} in (select id from kept)) is not true)`);
   return Array.from(rows, row => String(row.id));
 }
 /** Public identity consumers retain the exact shared Collection eligibility and paging. */
