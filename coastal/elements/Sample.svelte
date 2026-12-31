@@ -19,15 +19,15 @@
   } = $props();
   const answer = useAnswer(() => true, () => false);
   let near = $state(false);
-  /** A round is one material alone, whichever glass it is drawn with. */
-  const only = (finish: Finish): Theme => ({ primary: finish, secondary: finish, controls: finish });
+  /** A round is one material alone, whichever glass it is drawn with. What comes up under a hand does all that glass does, whatever is off elsewhere. */
+  const only = (finish: Finish, slot: Slot): Theme => ({ primary: finish, secondary: finish, controls: finish, does: slot === 'controls' ? undefined : theme.does });
 </script>
 
 <!-- They are three and stay three: the secondary on top, the primary and what comes up under a finger below. -->
 {#snippet round(slot: Slot)}
   <span class="round" data-slot={slot}>
     <span class="hole"><span class="whole"><Media size="fill" shape="square" {art} name="" /></span><span class="tint" data-tint></span></span>
-    {#if near}<Themed theme={only(theme[slot])}><Surface material={slot === 'secondary' ? 'glass' : 'clear'} shape="circle" /></Themed>{/if}
+    {#if near}<Themed theme={only(theme[slot], slot)}><Surface material={slot === 'secondary' ? 'glass' : 'clear'} shape="circle" /></Themed>{/if}
   </span>
 {/snippet}
 

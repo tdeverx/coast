@@ -26,3 +26,8 @@ test('patterns fade out before another fades in', () => {
   expect(mixOptics(a, b, 0.5).frostTexture).toBe(0);
   expect(mixOptics(a, b, 0.6)).toMatchObject({ textureStyle: 4 });
 });
+test('a colour laid on it comes and goes by its strength alone', () => {
+  const laid = { ...clear, cover: [0.2, 0.4, 0.6, 0.5] as const };
+  expect(mixOptics(clear, laid, 0.5).cover).toEqual([0.2, 0.4, 0.6, 0.25]);
+  expect(mixOptics(laid, clear, 0.5).cover).toEqual([0.2, 0.4, 0.6, 0.25]);
+});

@@ -6,7 +6,7 @@
   import type { Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { sigmas, tables, way } from './content-blur';
-  import { across as from, fade, late as runsOut, type Edge } from './materials';
+  import { across as from, blursOnPage, fade, late as runsOut, type Edge } from './materials';
   import { useMotion } from './linked.svelte';
   import { resized } from './resized';
   import { runOut } from './run-out';
@@ -44,7 +44,7 @@
     return { x: edge === 'right' ? wide - last : 0, y: edge === 'bottom' ? high - last : 0, width: across ? last : wide, height: across ? high : last };
   });
   // A mask on all of it would keep a plain body in it from blurring what is behind it, and so would a filter. Then each part runs out by itself.
-  const made = useTheme(), parted = $derived(late && Object.values(made()).some(({ kind, blur }) => kind === 'plain' && blur > 0));
+  const made = useTheme(), parted = $derived(late && blursOnPage(made()));
   let whole = $state<HTMLElement>(), reach = $state<HTMLElement>();
   $effect(() => { if (parted && much > 0 && whole && reach) return runOut(whole, reach, edge, () => much); });
   const on = $derived(blurs && !parted && stretch.width > 0 && stretch.height > 0);
