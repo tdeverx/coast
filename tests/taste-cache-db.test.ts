@@ -413,6 +413,10 @@ run('concurrent changes retry promptly and large backlogs continue in bounded ba
  for(const outcome of [{checked:4,refreshed:0,deferred:4},{checked:10,refreshed:10,deferred:0}]){
   await sql`delete from outbox_actions where kind='taste.refresh'`;
   await sql`insert into outbox_actions(user_id,kind,state,payload,updated_at) values(${user},'taste.refresh','succeeded',${JSON.stringify({_jobOutcome:outcome})}::text::jsonb,now()-interval '2 minutes')`;
+  // Only history changed, and it was worked out within the hour. That waits for its turn.
+  await sql`update user_taste_profiles set updated_at=now()`;
+  expect((await getDb().transaction(tx=>scheduleTasteRefresh(tx))).queued).toBe(0);
+  await sql`update user_taste_profiles set updated_at=now()-interval '61 minutes' where user_id=${user}`;
   expect((await getDb().transaction(tx=>scheduleTasteRefresh(tx))).queued).toBe(1);
  }
  await sql`delete from outbox_actions where kind='taste.refresh'`;
@@ -500,6 +504,30 @@ run('taste jobs defer concurrent personal edits once and commit the frozen curso
   expect(saved.checkpoint).toEqual({...checkpoint,next:1,checked:1,deferred:1});
   expect(await db`select medium,revision,profile,updated_at from user_taste_profiles where user_id=${user} order by medium`).toEqual(before);
  }finally{reads.mockRestore();await db`delete from outbox_actions where id=${job}`;}
+});
+
+run('a late profile takes the result of someone who keeps watching, but never over what they said meanwhile',async()=>{
+ const db=getSql(),original=featureReads.workTasteFeatures,checkpoint={task:'taste-refresh',users:[user],next:0,checked:0,refreshed:0,deferred:0};
+ const attempt=async(edit:()=>Promise<unknown>)=>{
+  const job=crypto.randomUUID();let changed=false;
+  await db`update user_taste_profiles set updated_at=now()-interval '2 hours' where user_id=${user}`;
+  await db`insert into outbox_actions(id,user_id,kind,state,attempts,payload) values(${job},${user},'taste.refresh','running',1,${{_checkpoint:checkpoint}}::jsonb)`;
+  const reads=spyOn(featureReads,'workTasteFeatures').mockImplementation(async workIds=>{const result=await original(workIds);if(!changed){changed=true;await edit();}return result;});
+  try{return await jobExecution.run({id:job,attempts:1,purpose:'scheduled',started:performance.now(),checkpoints:0},()=>refreshTasteCaches());}
+  finally{reads.mockRestore();await db`delete from outbox_actions where id=${job}`;}
+ };
+ const history=()=>db`update tracking_state set dropped=not dropped where user_id=${user} and media_id=${ids[0]}`;
+ await history();
+ expect(await attempt(async()=>{await history();})).toEqual({checked:1,refreshed:1,deferred:0});
+ const [published]=await db`select min(updated_at)>now()-interval '1 minute' as fresh from user_taste_profiles where user_id=${user}`;
+ expect(published.fresh).toBe(true);
+ // It is still known to be behind, so its next turn brings it up to date.
+ await db`delete from outbox_actions where kind='taste.refresh'`;
+ await db`update user_taste_profiles set updated_at=now()-interval '61 minutes' where user_id=${user}`;
+ expect((await getDb().transaction(tx=>scheduleTasteRefresh(tx))).queued).toBe(1);
+ await db`delete from outbox_actions where kind='taste.refresh'`;
+ await history();
+ expect(await attempt(()=>db`select coast_bump_content_revision(${user}::text,'taste')`)).toEqual({checked:1,refreshed:0,deferred:1});
 });
 
 run('lifetime profiles include retained history and all affinities across pages',async()=>{

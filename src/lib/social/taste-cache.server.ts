@@ -11,7 +11,7 @@ import {trainTasteMedium} from './taste-training';
 import {createTasteSelectionTrainer,summarizeTasteSelection,type TasteSelection} from './taste-selection';
 import {addTasteOpportunities} from './taste-selection.server';
 import * as v from 'valibot';
-import {assertJobLease,jobCheckpoint,readJobCheckpoint,saveJobCheckpoint} from '#lib/server/queue/execution.js';
+import {assertJobLease,jobExecution,jobCheckpoint,readJobCheckpoint,saveJobCheckpoint} from '#lib/server/queue/execution.js';
 type Tx=Parameters<Parameters<Database['transaction']>[0]>[0];
 // A private edit invalidates the next fit, but does not revoke permission
 // to see the previous one. A withdrawn source still takes effect on read.
@@ -70,6 +70,12 @@ export const personalMatchRevision=query`${tasteRevisionSql}||':'||${personalMat
 const hasFreshMatches=query`exists(select 1 from user_taste_match_models m where m.user_id=u.id and m.fold=-1
  and m.revision=${personalMatchRevision} and m.published_at>now()-interval '7 days')`;
 const tasteRefreshDue=query`(not ${hasFreshTasteProfile} or not ${hasFreshShortlist} or not ${hasFreshMatches})`;
+/** Whose turn it is. A quick follow-up run is for those it is about: who said something new, has no profile yet, or
+ * waited out the interval. Everyone else's history changes all day, and is worked out once per interval. */
+const tasteTurn=(minutes:number)=>query`coalesce((select min(p.updated_at)<=now()-make_interval(mins=>${minutes})
+ or bool_or(split_part(p.revision,':',1)<>${tastePolicySql} or split_part(p.revision,':',2)<>${feedbackRevisionSql}
+  or split_part(p.revision,':',-1)<>${shortlistScoreFormat}::text)
+ from user_taste_profiles p where p.user_id=u.id),true)`;
 const tasteUserEligible=query`not u.disabled and coast_feature_enabled(u.id,'personalisation') and exists(
  select 1 from unnest(array['screen','music','game','book','comic']) as medium where coast_category_enabled(u.id,medium))`;
 
@@ -201,7 +207,7 @@ export async function scheduleTasteRefresh(tx:Tx,force=false,feedbackUser?:strin
  }
  // Feedback writes queue in the same transaction. Its revision is flushed at commit.
  const [needed]=await tx.execute<{userId:string}>(query`select u.id as "userId" from users u where ${tasteUserEligible}
-  and ${feedbackUser ? query`u.id=${feedbackUser}::uuid` : tasteRefreshDue} order by u.created_at,u.id limit 1`);
+  and ${feedbackUser ? query`u.id=${feedbackUser}::uuid` : force ? tasteRefreshDue : query`${tasteRefreshDue} and ${tasteTurn(schedule.intervalMinutes)}`} order by u.created_at,u.id limit 1`);
  if(!needed)return {queued:0,active:0};
  // An automation may let it wait while people watch. What someone just rated never waits.
  if(!force&&!feedbackUser&&waits?.('taste.refresh',undefined,Date.now()))return {queued:0,active:0};
@@ -245,6 +251,8 @@ async function buildLifetimeProfiles(userId:string,config:FeatureConfig,region:s
  return profiles;
 }
 
+/** The same permissions, the same words of their own and the same scorer, whatever happened to their history. */
+const sameSay=(one:string,other:string)=>[one,other].map(revision=>revision.split(':')).map(parts=>[parts[0],parts[1],parts.at(-1)].join(':')).every((said,_,all)=>said===all[0]);
 async function loadPublishedProfiles(userId:string,revision:string){
  const rows=await getSql()<Array<{medium:TasteMedium;profile:LifetimeTasteProfile;reference:TasteReference}>>`
   select medium,profile,scoring as reference from user_taste_profiles where user_id=${userId} and revision=${revision}`;
@@ -254,8 +262,10 @@ async function loadPublishedProfiles(userId:string,revision:string){
 export async function refreshTasteCaches(){
  const parsed=v.safeParse(refreshCheckpointSchema,await readJobCheckpoint());
  let checkpoint:RefreshCheckpoint|null=parsed.success?parsed.output:null;
+ const {minutes}=await tasteTiming();
  if(!checkpoint){
-  const stale=await getDb().execute<{id:string}>(query`select u.id from users u where ${tasteUserEligible} and ${tasteRefreshDue} order by (select min(updated_at) from user_taste_profiles where user_id=u.id) asc nulls first,u.id limit 10`);
+  const turn=jobExecution.getStore()?.purpose==='scheduled'?query`and ${tasteTurn(minutes)}`:query``;
+  const stale=await getDb().execute<{id:string}>(query`select u.id from users u where ${tasteUserEligible} and ${tasteRefreshDue} ${turn} order by (select min(updated_at) from user_taste_profiles where user_id=u.id) asc nulls first,u.id limit 10`);
   checkpoint={task:'taste-refresh',users:stale.map(user=>user.id),next:0,checked:0,refreshed:0,deferred:0};
   await saveJobCheckpoint(checkpoint);
  }
@@ -282,9 +292,13 @@ export async function refreshTasteCaches(){
   // Recheck revisions after calculation; concurrent imports invalidate the result, not history.
   const progress:RefreshCheckpoint=checkpoint;
   checkpoint=await getDb().transaction<RefreshCheckpoint>(async(tx):Promise<RefreshCheckpoint>=>{
-   const [current]=await tx.execute<{revision:string;shortlist:string}>(query`select ${tasteRevisionSql} as revision,${shortlistRevisionSql} as shortlist from users u where u.id=${user.id}::uuid and not u.disabled and coast_feature_enabled(u.id,'personalisation') for update of u`) as {revision:string;shortlist:string}[];
+   const [current]=await tx.execute<{revision:string;shortlist:string;late:boolean}>(query`select ${tasteRevisionSql} as revision,
+    coalesce((select min(p.updated_at)<now()-make_interval(mins=>${minutes}+5) from user_taste_profiles p where p.user_id=u.id),false) as late,${shortlistRevisionSql} as shortlist from users u where u.id=${user.id}::uuid and not u.disabled and coast_feature_enabled(u.id,'personalisation') for update of u`) as {revision:string;shortlist:string;late:boolean}[];
    await assertJobLease(tx,true);
-   const applied=!!current&&current.revision===snapshot.revision&&(!needsShortlist || (profiles.size > 0 && current.shortlist === snapshot.shortlist));
+   // Someone who is watching changes their history every few seconds, so a profile past its time takes what was just
+   // worked out. It keeps the revision it was made from, and is brought up to date at the next turn. What they may
+   // see and what they said themselves still has to be the same.
+   const applied=!!current&&(current.revision===snapshot.revision||current.late&&sameSay(current.revision,snapshot.revision))&&(!needsShortlist || (profiles.size > 0 && current.shortlist === snapshot.shortlist));
    if(applied&&matches)await personal.savePersonalMatches(tx,user.id,snapshot.revision+':'+personalMatchVersion,matches);
    if(applied&&needsShortlist){
     await tx.execute(query`delete from user_taste_scores where user_id=${user.id}::uuid`);
