@@ -321,7 +321,7 @@ const movedSources: Readonly<Record<string, SourceRefresh & { path: string }>> =
 async function expectCurrentSource(path: string, historicalHash: string, detail: string): Promise<void> {
   // Walk only exact predecessor pins. Dated hosted receipts keep their own epoch.
   const expected = sourceRefreshes.reduce((hash, files) => files[path]?.previous === hash ? files[path].current : hash, historicalHash);
-  const retired: Readonly<Record<string, string>> = {...tasteProfileEntrySourceRefresh.retiredFiles, ...personalMatchSourceRefresh.retiredFiles, ...inlineFieldRefresh.retiredFiles, ...settingsDefaultRefresh.retiredFiles, ...detailRouteRefresh.retiredFiles, ...dependencyUpgradeRefresh.retiredFiles, ...homeSelfManagementRefresh.retiredFiles, ...pillReaderRefresh.retiredFiles};
+  const retired: Readonly<Record<string, string>> = {...tasteProfileEntrySourceRefresh.retiredFiles, ...personalMatchSourceRefresh.retiredFiles, ...inlineFieldRefresh.retiredFiles, ...settingsDefaultRefresh.retiredFiles, ...detailRouteRefresh.retiredFiles, ...dependencyUpgradeRefresh.retiredFiles, ...homeSelfManagementRefresh.retiredFiles, ...pillReaderRefresh.retiredFiles, ...versionFourteenPiecesRefresh.retiredFiles};
   if (retired[path] === expected) {
     expect(await Bun.file(path).exists(), `${path}: covered by a reviewed source retirement`).toBe(false);
     return;

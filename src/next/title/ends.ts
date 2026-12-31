@@ -36,7 +36,7 @@ export function showEnds(all: One[], which: MediaView | undefined, since?: Since
   const items = all.map(({ item }) => item), number = which?.seasonNumber ?? undefined, seasons = new Set(items.map(({ seasonNumber }) => seasonNumber)).size > 1;
   return told([
     which && ending(which.id, placeOf(which, seasons), [which], 'episode', since, now),
-    seasons && number !== undefined ? ending('season', seasonName(number), items.filter(({ seasonNumber }) => seasonNumber === number), 'episode', since, now) : undefined,
+    seasons && number !== undefined ? ending('season', seasonName(number, which?.seasonTitle), items.filter(({ seasonNumber }) => seasonNumber === number), 'episode', since, now) : undefined,
     ending('show', 'The whole show', items, 'episode', since, now),
   ]);
 }

@@ -18,7 +18,7 @@ const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'frida
 const whole = (db: Sql, title: string) => db`(select coalesce((select show_id from episodes where media_id = ${title} limit 1), (select show_id from seasons where media_id = ${title} limit 1), ${title}::uuid))`;
 /** Whether someone can play it, or any episode of it. */
 export const playableBy = async (db: Sql, person: string, title: string, uhd = false) => (await db`select 1 from availability a where a.user_id = ${person} and a.state = 'available'
-  and (a.media_id = ${title} or a.media_id in (select media_id from episodes where show_id = ${title} or season_id = ${title})) ${uhd ? db`and (a.width >= 3200 or a.height >= 2000)` : db``} limit 1`).length > 0;
+  and (a.media_id = ${title} or a.media_id in (select media_id from show_episodes where show_id = ${title} or season_id = ${title})) ${uhd ? db`and (a.width >= 3200 or a.height >= 2000)` : db``} limit 1`).length > 0;
 /** Whether they watch, also while it is paused for a moment. */
 export const watchesNow = async (db: Sql, person: string, now: Date) => (await db`select 1 from playback_sessions where user_id = ${person} and share_id is null
   and (state = 'active' and updated_at > ${new Date(now.getTime() - 2 * minute)} or state = 'paused' and updated_at > ${new Date(now.getTime() - 10 * minute)}) limit 1`).length > 0;

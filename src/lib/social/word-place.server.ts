@@ -19,14 +19,14 @@ export function wordPlaces(reader: string, titles: SQL | WordTitle) {
     screens as (
       select id as work_id, id as part from titles where kind in ('movie','show')
       union all
-      select t.id, e.media_id from titles t join episodes e on e.show_id = t.id
+      select t.id, e.media_id from titles t join show_episodes e on e.show_id = t.id
         join media m on m.id = e.media_id and not m.catalogue_excluded where t.kind = 'show'
     ), viewing as materialized (
       select m.work_id, nullif(m.part, m.work_id) as place_id, s.media_id, s.updated_at,
         s.position_seconds, s.watched or s.play_count > 0 and (m.part <> m.work_id or t.kind = 'movie') as completed,
         floor(${screen.progress})::int as mark, coalesce(${screen.watched}, false)
         and (again.since is null or m.part <> m.work_id or not exists (
-          select 1 from episodes e join media ep on ep.id = e.media_id and not ep.catalogue_excluded
+          select 1 from show_episodes e join media ep on ep.id = e.media_id and not ep.catalogue_excluded
           left join tracking_state t on t.media_id = e.media_id and t.user_id = ${reader}
           where e.show_id = m.work_id and not e.is_special and e.season_number > 0
             and (t.last_watched_at >= again.since and t.watched) is not true
@@ -59,7 +59,7 @@ export function wordPlaces(reader: string, titles: SQL | WordTitle) {
       -- episode the reader has never seen, and only that. Plays of the show itself don't know which end they mean.
       select t.id as work_id, coalesce(min(coalesce(ep.release_date::timestamp, '-infinity')) filter (
         where seen.media_id is null), 'infinity') as until
-      from titles t join episodes e on e.show_id = t.id and not e.is_special and e.season_number > 0
+      from titles t join show_episodes e on e.show_id = t.id and not e.is_special and e.season_number > 0
       join media ep on ep.id = e.media_id and not ep.catalogue_excluded
       left join tracking_state seen on seen.media_id = e.media_id and seen.user_id = ${reader}
         and (seen.watched or seen.play_count > 0)

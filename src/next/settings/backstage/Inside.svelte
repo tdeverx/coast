@@ -36,7 +36,10 @@
   import { canvasOf, isCanvas, lineOf, lines, partOf, sees, type Line, type PartId } from './parts';
   import type { Rest } from './rest.svelte';
   import type { Running } from './running.svelte';
+  import Linking from './Linking.svelte';
   import Speed from './Speed.svelte';
+  import Split from './Split.svelte';
+  import Splits from './Splits.svelte';
   import Unmatched from './Unmatched.svelte';
   import Until from './Until.svelte';
   import Watched from './Watched.svelte';
@@ -47,19 +50,20 @@
   import Writing from './Writing.svelte';
   let { hub, running, rest, at }: { hub: Hub; running: Running; rest: Rest; /** Its address. */ at: string } = $props();
   // One that leaves goes on showing what it was, so all of it goes by the address it was made for.
-  const address = untrack(() => at), [area, kind = '', id] = address.split('/'), part = partOf(address, untrack(() => running).about) === address ? (address as PartId) : undefined;
-  const { kept, settings, watching } = untrack(() => running), { people, connections, webhooks, joining } = untrack(() => rest);
+  const address = untrack(() => at), [area, kind = '', id, deeper] = address.split('/'), part = partOf(address, untrack(() => running).about) === address ? (address as PartId) : undefined;
+  const { kept, settings, watching } = untrack(() => running), { people, connections, webhooks, joining, splits } = untrack(() => rest);
   // The areas the owner closed for admins are not shown. What an admin may only look at, the server refuses to change and says so.
   const me = $derived(hub.user()), may = (area: AdminArea) => levelOf(me, me?.areas ?? openAreas, area), there = (address: string) => sees(address, may);
 
   // Each page asks for what it shows, and what is known already stays while that is read again.
-  const wants = { settings: (part && part !== 'now' && part !== 'people') || ['server', 'services'].includes(area!) || address === 'people/joining', kept: area === 'automations' || (part && part !== 'people'), people: area === 'people', services: part === 'library' || area === 'services', webhooks: part === 'messages' || kind.startsWith('webhook') };
+  const wants = { settings: (part && part !== 'now' && part !== 'people') || ['server', 'services'].includes(area!) || address === 'people/joining', kept: area === 'automations' || (part && part !== 'people'), people: area === 'people', services: part === 'library' || area === 'services', webhooks: part === 'messages' || kind.startsWith('webhook'), splits: area === 'services' && ['split', 'unmatched'].includes(kind) };
   $effect(() => untrack(() => {
     if (wants.settings && may('server') !== 'hidden') running.look(settings);
     if (wants.kept && may('automations') !== 'hidden') running.look(kept);
     if (wants.people && may('people') !== 'hidden') running.look(people);
     if (wants.services && may('services') !== 'hidden') running.look(connections);
     if (wants.webhooks && may('services') !== 'hidden') running.look(webhooks);
+    if (wants.splits && may('services') !== 'hidden') running.look(splits);
   }));
   $effect(() => (wants.kept ? kept.watch() : undefined));
 
@@ -131,7 +135,14 @@
 {:else if area === 'people'}<People {people} path={address.split('/').slice(1)} onpath={(to) => toPeople(...to)} onmade={(to) => instead(['people', ...to].join('/'))} ongone={hub.out} {hours}>{@render joins()}</People>
 {:else if address === 'server/jobs'}<Jobs still={may('server') !== 'change'} />
 {:else if address === 'server/speed'}<Speed />
-{:else if address === 'services/unmatched'}<Unmatched />
+{:else if address === 'services/unmatched'}<Unmatched {splits} onlink={may('services') === 'change' ? (show, season) => go(`services/split/new/${show}/${season}`) : undefined} />
+{:else if area === 'services' && kind === 'split'}<Until stage={splits.stage} what="The split shows" again={() => void splits.load()}>
+    {@const split = id && id !== 'new' ? splits.one(id) : undefined}{@const still = may('services') !== 'change'}
+    {#if !id}<Splits {splits} {still} onopen={(path) => go(`services/split/${path}`)} />
+    {:else if id === 'new' && !still}<Linking {splits} show={deeper} season={address.split('/')[4]} ondone={hub.out} />
+    {:else if split}<Split one={split} {splits} {still} onback={hub.out} />
+    {:else}{@render gone('link', 'Split shows', 'services/split')}{/if}
+  </Until>
 {:else if address === 'requests/missed'}<Missed />
 {:else if address === 'server/watched'}<Watched {running} {watching} />
 {:else if area === 'automations'}<Until stage={kept.stage} what="Automations" again={() => void kept.load()}>

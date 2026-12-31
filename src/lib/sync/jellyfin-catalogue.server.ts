@@ -26,7 +26,7 @@ export const episodePlacement = (id: ReturnType<typeof sql>) => sql<string | nul
 
 type PageParent = { source: string; showId: string; tmdbId: string };
 
-// Only share positive, explicit parent aliases. A missing hint, anthology,
+// Only share positive, explicit parent aliases. A missing hint,
 // changed owner or indirect parent still needs the hierarchy-aware matcher.
 function pageAncestors(instanceId: string, sources: string[]) {
   return sql`select p.external_id as source,p.media_id as "showId",(
@@ -34,8 +34,6 @@ function pageAncestors(instanceId: string, sources: string[]) {
       where p.kind='show' and p.snapshot ? 'catalogueMatch'
         and root.media_id=p.media_id and root.provider='tmdb' and root.media_kind='show'
         and root.external_id=p.snapshot->'externalIds'->>'tmdb'
-        and not exists(select 1 from external_ids story where story.provider='tmdb:anthology'
-          and story.external_id=root.external_id and story.media_kind='season')
     ) as "tmdbId" from provider_items p
     where p.instance_id=${instanceId} and p.external_id in (${sql.join(sources.map(source => sql`${source}`), sql`,`)})`;
 }
@@ -167,7 +165,9 @@ export async function childEvidence(instanceId:string,items:AvailableItem[],look
       (select jsonb_agg(jsonb_build_array(m.id,m.branch_hash,m.content_hash,m.updated_at) order by m.id)
          from metadata_snapshots m where m.provider='tmdb' and m.media_id in (i.parent,s.media_id,e.media_id)),
       (select jsonb_agg(jsonb_build_array(x.provider,x.external_id) order by x.id) from external_ids x
-         where x.media_id=e.media_id and x.provider in ('tvdb','imdb','tmdb')))::text) hash,
+         where x.media_id=e.media_id and x.provider in ('tvdb','imdb','tmdb')),
+      -- A link that comes or goes makes an earlier miss worth another look.
+      (select jsonb_build_array('links',jsonb_agg(l.part_id)) from show_links l where l.root_id=i.parent and l.season_number=i.season and l.state='linked'))::text) hash,
       case when (i.imdb is not null or i.tvdb is not null)
         and (i.imdb is null or exists(select 1 from external_ids x where x.media_id=e.media_id and x.media_kind='episode' and x.provider='imdb' and x.external_id=i.imdb))
         and (i.tvdb is null or exists(select 1 from external_ids x where x.media_id=e.media_id and x.media_kind='episode' and x.provider='tvdb' and x.external_id=i.tvdb))
@@ -244,8 +244,6 @@ export async function linkCataloguePage(
           and root.external_id=p.snapshot->'externalIds'->>'tmdb'
         where s.media_id=m.id and s.season_number=i.season and s.show_id=i.owner and root.external_id=i.root
           and p.snapshot ? 'catalogueMatch'
-          and not exists(select 1 from external_ids story where story.provider='tmdb:anthology'
-            and story.external_id=root.external_id and story.media_kind='season')
       )) or (i.kind='episode' and i.episode>0 and i.season>=0 and exists(
         select 1 from episodes ep join provider_items parent on parent.media_id=ep.show_id
           and parent.kind='show' and parent.instance_id=${instanceId} and parent.external_id=i.parent
@@ -271,8 +269,6 @@ export async function linkCataloguePage(
                 and branch.content_hash=coast_catalogue_content(i.branch)
               where s.media_id=ep.season_id and s.show_id=ep.show_id and s.season_number=i.season
             )))
-          and not exists(select 1 from external_ids story where story.provider='tmdb:anthology'
-            and story.external_id=root.external_id and story.media_kind='season')
       )))`);
   const byId = new Map(items.map((item) => [item.id, item]));
   const seen = new Set<string>(),
@@ -422,7 +418,7 @@ async function writeIssues(tx: CatalogueTransaction, pending: (typeof jellyfinCa
       tmdbTitle: sql`excluded.tmdb_title`, seasonNumber: sql`excluded.season_number`,
       episodeNumber: sql`excluded.episode_number`, providerIds: sql`excluded.provider_ids`,
       resolutionHash:sql`excluded.resolution_hash`,retryAt:sql`excluded.retry_at`,
-      reason: sql`excluded.reason`, updatedAt: sql`excluded.updated_at`
+      showId: sql`excluded.show_id`, reason: sql`excluded.reason`, updatedAt: sql`excluded.updated_at`
     }
   });
 }

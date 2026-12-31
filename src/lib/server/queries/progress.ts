@@ -354,7 +354,7 @@ async function screenProgressMembership(
     .innerJoin(s.media,eq(s.media.id,s.trackingState.mediaId))
     .where(and(eq(s.trackingState.userId,userId),eq(s.trackingState.watchlist,true),eq(s.trackingState.watched,false),eq(s.trackingState.dropped,false),inArray(s.media.kind,['movie','show','collection']),
       sql`(${s.media.kind}<>'show' or (${s.trackingState.positionSeconds}=0 and ${s.trackingState.completedEpisodes}=0 and not exists(
-        select 1 from episodes e join media episode on episode.id=e.media_id and not episode.catalogue_excluded
+        select 1 from show_episodes e join media episode on episode.id=e.media_id and not episode.catalogue_excluded
         join tracking_state child on child.media_id=e.media_id and child.user_id=${userId}
         where e.show_id=${s.media.id} and not e.is_special and e.season_number>0 and (child.watched or child.position_seconds>0))))`)) : [];
   const candidateIds = [
@@ -384,7 +384,7 @@ async function screenProgressMembership(
               (${options.view === 'next'} and ${s.media.kind} = 'episode'))`,
         sql`case ${s.media.kind}
           when 'episode' then ${aired(sql`${s.media.id}`)}
-          when 'show' then exists(select 1 from episodes e where e.show_id=${s.media.id} and not e.is_special and e.season_number>0 and ${aired(sql`e.media_id`)})
+          when 'show' then exists(select 1 from show_episodes e where e.show_id=${s.media.id} and not e.is_special and e.season_number>0 and ${aired(sql`e.media_id`)})
           when 'season' then exists(select 1 from episodes e where e.season_id=${s.media.id} and not e.is_special and e.season_number>0 and ${aired(sql`e.media_id`)})
           else true end`,
         options.kind === 'movie'
@@ -429,7 +429,7 @@ export async function screenProgressPlan(userId: string, options: import('#lib/p
   let ids = options.view === 'watching' ? matched : candidateIds.filter(id => eligible.has(id));
   if(options.view==='next' && ids.length) {
     // An exact next episode represents its saved parent without a duplicate show card.
-    const represented=await db.select({id:s.episodes.showId}).from(s.episodes).where(inArray(s.episodes.mediaId,ids));
+    const represented=await db.select({id:s.showEpisodes.showId}).from(s.showEpisodes).where(inArray(s.showEpisodes.mediaId,ids));
     const parents=new Set(represented.map(row=>row.id));
     ids=ids.filter(id=>!parents.has(id));
   }

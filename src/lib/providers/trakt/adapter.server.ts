@@ -495,6 +495,17 @@ export class TraktAdapter {
     }
     return traktId;
   }
+  /** The IDs of an episode by its place in a show. */
+  async episodeAt(showId: number, season: number, number: number) {
+    try {
+      const { ids } = v.parse(v.object({ season: v.literal(season), number: v.literal(number), ids: v.looseObject({ trakt: v.pipe(v.number(), v.safeInteger(), v.minValue(1)), tmdb: v.nullish(v.number()) }) }),
+        await this.call(`/shows/${showId}/seasons/${season}/episodes/${number}`));
+      return ids;
+    } catch (error) {
+      if ((error as { status?: number }).status === 404) return;
+      throw error;
+    }
+  }
   /** Read a complete inclusive time window. A short page alone cannot prove absence. */
   async *historyWindow(start?: number, end?: number, title?:{kind:'movie'|'episode';id:number}) {
     const stamp = await this.lastActivity('history');

@@ -12,6 +12,7 @@ import * as s from '../server/db/schema';
 import { requireFeature } from '../server/features';
 import { BoundedStore } from '../social/taste-store';
 import { libraryScreenSource } from '../server/queries/library';
+import { standsAlone } from '../server/queries/media';
 import { viewingRecency } from '../server/queries/viewing-recency';
 import { DID, readCredits } from './screen-credits.server';
 
@@ -67,7 +68,7 @@ export async function libraryPeople(userId: string, params: URLSearchParams, sig
     const titles = Array.from(await getDb().execute(sql`
       select ${s.media.id} as work,coalesce((select revision::text from content_revisions where scope='global' and domain='tracking'),'0') as revision,
         ${order === 'last' ? viewingRecency(userId) : sql`null`} as last
-      from ${s.media} where ${and(of ? eq(s.media.kind, of) : inArray(s.media.kind, ['movie', 'show']), eq(s.media.catalogueExcluded, false), libraryScreenSource(userId, 'all', true), await homeLimit(userId, sql`${s.media.id}`))} order by 1`), (row) => row as Title);
+      from ${s.media} where ${and(of ? eq(s.media.kind, of) : inArray(s.media.kind, ['movie', 'show']), eq(s.media.catalogueExcluded, false), libraryScreenSource(userId, 'all', true), of === 'movie' ? undefined : standsAlone(sql`${s.media.id}`), await homeLimit(userId, sql`${s.media.id}`))} order by 1`), (row) => row as Title);
     const key = createHash('sha256').update(JSON.stringify([who, order, order === 'last' && zone, titles])).digest('hex');
     let found = crowd.get(key);
     if (!found) crowd.set(key, found = await crowdOf(titles, said, signal));

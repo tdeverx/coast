@@ -143,7 +143,7 @@ export async function localPeople(userId:string, options:{text?:string; sample?:
       select distinct coalesce(e.show_id,a.media_id) as id from availability a
       join provider_connections pc on pc.id=a.connection_id and pc.user_id=a.user_id and pc.status='connected'
       join provider_instances pi on pi.id=pc.instance_id and pi.enabled
-      left join episodes e on e.media_id=a.media_id where a.user_id=${userId} and a.state='available'
+      left join show_episodes e on e.media_id=a.media_id where a.user_id=${userId} and a.state='available'
     ) mine on mine.id=m.id
     left join ratings r on r.user_id=${userId} and r.media_id=m.id
     where m.kind in ('movie','show') and not m.catalogue_excluded
