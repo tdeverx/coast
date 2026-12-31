@@ -9,12 +9,21 @@
     "Cards that lie down show thumb art; TMDB's titled backdrop is kept as the thumbnail.",
     "What comes out of what someone follows and what they kept for later are one row on For You, Still to come.",
     "The glass on one card is never stacked on the glass of the next, so moving across cards costs less.",
-    "Coming up on Discover has everything Coast knows a day for, within what a home allows, whoever follows it."
+    "Coming up on Discover has everything Coast knows a day for, within what a home allows, whoever follows it.",
+    "Facts of a game that became a list are whole again and can't become one (migration 0178)."
   ],
   "files": {
     "docs/behaviour.md": {
       "previous": "76f2e3bffc001dc19ae13a19a16e086c6efeb9cb2979a10760455e6f8023d617",
       "current": "3330b4ec0646a84f772605930b38c355f77949e7c5d2ce5b1a66e6ac7421f858"
+    },
+    "docs/games.md": {
+      "previous": "389efd830a6d37186169831bbf17acd340e54efcc3af963d29d3fa0da931bda8",
+      "current": "33a4ff386b3d92dc5d0a74a27f64f8ef3d694e79182ecc33a6a9f5ce19db632e"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "5056a6c213e6086bcc59de7512e0754307289aeb9a292fe5cc4298ba1cf24745",
+      "current": "36e26cf2025a53baf169a713ec3751427268651cdf4a4774e549dd4fd2370126"
     },
     "package.json": {
       "previous": "ae53d6c35c0ee5ed8d401aca1d4a0ccc717843e3d4516988834810269e5cd84f",
@@ -31,6 +40,10 @@
     "src/lib/server/api/index.server.ts": {
       "previous": "62bea1aa798e04421164f0c722324a613ebbd630fb5d2d288ecc9fb6d6555c32",
       "current": "c2906ff22cc10b12e1d2e16639602de36f10d41cfe27b6d696fc0b3560f6d951"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "2f368560071f20955f17c7e9f112ec01aaf4ac8fa8dab7e0d82839b35b12b8ae",
+      "current": "893197a32889ae42df1988dbcf7d523ff78027ccffa610e8113a6ad0483d8de5"
     },
     "src/next/card/Title.svelte": {
       "previous": "2b3a75e3597d5fd8b25ea80b56a2dbe3071417214c81c285e69ffbc531beea79",
