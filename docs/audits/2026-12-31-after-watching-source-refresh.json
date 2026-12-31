@@ -1,0 +1,19 @@
+{
+  "epoch": "after-watching-2026-12-31",
+  "baseline": "5c727f45cf9e9c13c565600cd3e3c3d998e8b81b",
+  "blanketAcceptance": false,
+  "review": [
+    "Only the usage counts change: the new interface shows what to watch after a movie or a last episode, with the stars and buttons it already had.",
+    "That is looked up once for each thing that plays, in its last 15 minutes: the page of that title, and at most two lists of suggestions."
+  ],
+  "files": {
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "7e2fdbf8d819c28603b7cfef074adbc4e9652e94b8162019230f03f20f41669a",
+      "current": "68843408121c8a0ef71eff778a60692986bb27666ac4c84cf7892887d11b0df5"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "e5d042e3957d80eac3e63efa805514b6fb5a761de0cf3943b3dffccfe379692a",
+      "current": "1280ff5c8616408bb0e442af20fd7cab1e2db7b22eb8e59efc4c0dd38e2c31c2"
+    }
+  }
+}

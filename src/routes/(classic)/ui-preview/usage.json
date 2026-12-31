@@ -217,7 +217,7 @@
     "src/next/card/menu/Reactions.svelte": 3,
     "src/next/card/menu/SeenBy.svelte": 2,
     "src/next/card/menu/TitleAsk.svelte": 1,
-    "src/next/card/menu/TitleMenu.svelte": 4,
+    "src/next/card/menu/TitleMenu.svelte": 5,
     "src/next/card/Picking.svelte": 1,
     "src/next/card/Title.svelte": 29,
     "src/next/card/Where.svelte": 2,
@@ -301,6 +301,7 @@
     "src/next/player/AddFilms.svelte": 1,
     "src/next/player/AddSongs.svelte": 1,
     "src/next/player/Beside.svelte": 2,
+    "src/next/player/Finish.svelte": 1,
     "src/next/player/Looks.svelte": 2,
     "src/next/player/Nap.svelte": 1,
     "src/next/player/Queue.svelte": 1,
@@ -876,7 +877,7 @@
     "--white": 58
   },
   "materials": {
-    "clear": 54,
+    "clear": 55,
     "glassDark": 4
   },
   "charts": {

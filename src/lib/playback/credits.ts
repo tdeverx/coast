@@ -33,3 +33,15 @@ export function classifyCredits(duration:number,segments?:readonly PlaybackSegme
   return {completionAt,autoplayAt:duration,outros,reason:'ambiguous'};
  return {completionAt,autoplayAt:last.start,outros,reason:'terminal'};
 }
+// by hand: seconds after the credits that are still the end of the file and not a scene
+const tail=10;
+/**
+ * The closing credits someone is in now, and where they stop. Unlike `terminal` these may have a scene after them: then they stop there, and
+ * nothing may go on by itself. Credits with an intro or a recap after them belong to the first of a few episodes in one file.
+ */
+export function closingCredits(credits:CreditsBoundary,at:number,duration:number,segments:readonly PlaybackSegment[]=[]):{start:number;end:number}|undefined{
+ const last=credits.outros.at(-1);
+ if(!last||last.start<=0||at<last.start||at>=duration||segments.some(s=>(s.type==='Intro'||s.type==='Recap')&&s.start>=last.start))return;
+ const end=duration-last.end<=tail?duration:last.end;
+ return at<end?{start:last.start,end}:undefined;
+}
