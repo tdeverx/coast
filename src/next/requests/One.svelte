@@ -18,7 +18,7 @@
   let busy = $state(false);
   /** Of a show there may be more to ask for, in the quality this one has. What was read a moment ago is good enough: anything you change yourself makes it read again. */
   let more = $state(false);
-  const show = $derived(one && !isOut(one) && stage < 3 && one.item.kind !== 'movie' ? one.item.id : undefined), sharp = $derived(!!one?.is4k);
+  const show = $derived(one && !isOut(one) && stage < 4 && one.item.kind !== 'movie' ? one.item.id : undefined), sharp = $derived(!!one?.is4k);
   $effect(() => {
     const wanted = show, quality = sharp;
     let left = false;
@@ -32,7 +32,7 @@
   {#if one && title}
     <Card size="alone" shape="poster" name={title.name}>{#snippet picture()}<Media name={title.name} art={title.talls} clear={clearOf(one, moves)} />{/snippet}</Card>
     <Stack center gap="tight"><Text role="title">{isOut(one) ? 'Not this time' : stages[stage]}</Text><Text quiet>{isOut(one) && one.answer?.reason ? one.answer.reason : whatOf(one)}</Text></Stack>
-    {#if stage === 3}<Button tinted wide tone="success" icon="play" label="Play" onclick={() => void plays.media(one.item.id)} />
+    {#if stage === 4}<Button tinted wide tone="success" icon="play" label="Play" onclick={() => void plays.media(one.item.id)} />
     {:else if bump || (stage === 0 || one.cancels) && !isOut(one)}<Stack across gap="nest" center>{#if bump}<Button icon="send" label="Bump" disabled={!bump.can} {busy} onclick={async () => { busy = true; try { await requests.bump(id); } finally { busy = false; } }} />{/if}{#if stage === 0 && !one.joined}<Button label="Change" onclick={() => go(`change:${id}`)} />{/if}{#if stage === 0 || one.cancels}<Button tinted danger label="Cancel" onclick={() => { void requests.cancel([id]); onout(); }} />{/if}</Stack>
       {#if bump?.line}<Stack center><Text quiet>{bump.line}</Text></Stack>{/if}{/if}
     {#if more}<Button wide icon="plus" label="Ask for more" onclick={() => onmore(one.item.id)} />{/if}

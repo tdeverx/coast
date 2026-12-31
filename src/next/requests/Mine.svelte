@@ -14,10 +14,10 @@
     const { name, wide } = shownOf(one.item), moves = requests.moves[one.id], stage = stageOf(one, moves), fresh = requests.fresh?.ids.includes(one.id), ends = fresh ? requests.fresh!.ends : undefined;
     const cancel = { text: `Cancel ${name}`, icon: 'close', tone: 'danger', run: () => void requests.cancel([one.id]) } as const;
     return {
-      id: one.id, title: name, line: fresh ? `${whatOf(one)}. Asked just now` : lineOf(one, moves), art: wide || undefined, big, done: stage === 2 ? moves?.done : undefined, ends,
+      id: one.id, title: name, line: fresh ? `${whatOf(one)}. Asked just now` : lineOf(one, moves), art: wide || undefined, big, done: stage === 3 ? moves?.done : undefined, ends,
       open: isOut(one) ? undefined : () => go(`one:${one.id}`),
       actions: one.state === 'failed' ? [{ text: 'Ask again', run: () => void requests.again(one.id) }] : isOut(one) ? [{ text: 'Ask again', run: () => { requests.meant = { id: one.item.id, seasons: one.seasons.length ? one.seasons : undefined, sharp: one.is4k }; go(one.seasons.length ? `pick:${one.item.id}` : `ask:${one.item.id}`); } }]
-        : stage === 3 ? [{ text: 'Play', tone: 'success', run: () => void plays.media(one.item.id) }]
+        : stage === 4 ? [{ text: 'Play', tone: 'success', run: () => void plays.media(one.item.id) }]
         : fresh && stage === 0 ? [...(one.joined ? [] : [{ text: 'Change', run: () => go(`change:${one.id}`) }]), ends ? { text: 'Undo', icon: 'undo', runs: true, run: () => void requests.undo() } : { ...cancel, text: 'Cancel' }]
         : bumpOf(one, moves)?.can ? [{ text: 'Bump', run: () => void requests.bump(one.id) }, ...(stage === 0 ? [cancel] : [])]
         : stage === 0 ? [cancel] : undefined,
