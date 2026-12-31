@@ -1,3 +1,4 @@
+import { wholesOf } from '#lib/server/queries/whole-show.js';
 import { topicEvidence } from '#lib/catalogue/topics.server.js';
 import { topicAt } from '#lib/topics.js';
 import { homeScreenLimit } from '#lib/server/auth/home-limits.server.js';
@@ -66,10 +67,9 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
   cross join lateral unnest(s.items) with ordinality item(id,position)
   where (s.connection_id is null and e.id is not null or ${workId}::uuid is null and c.user_id=${userId} and ${config.enableTrakt}) group by item.id
  ), available_works as (
-  ${available ? sql`select coalesce(e.show_id,av.media_id) as id from availability av
+  ${available ? sql`select whole.id from availability av ${sql.unsafe(wholesOf('av'))}
     join provider_connections pc on pc.id=av.connection_id join provider_instances pi on pi.id=pc.instance_id
-    left join episodes e on e.media_id=av.media_id
-    where av.user_id=${userId} and pc.user_id=${userId} and av.state='available' and pc.status='connected' and pi.enabled
+    where whole.id is not null and av.user_id=${userId} and pc.user_id=${userId} and av.state='available' and pc.status='connected' and pi.enabled
       and (pi.provider='jellyfin' or (pi.provider='steam' and av.source_id='steam-owned'))` : sql`select null::uuid as id where false`}
  ), candidates as (
   select w.id,topics.genres as genres,coalesce(b.authors,'{}'::text[]) as authors,b.series_title as series,coalesce(p.score,0) as provider_score,case when ts.revision=${revision?.revision??''} then ts.score end as learned,case when ts.revision=${revision?.revision??''} then coalesce((ts.score-50)*ts.confidence/100*.6,0) else 0 end as taste_score,ts.confidence,

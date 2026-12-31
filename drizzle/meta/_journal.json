@@ -1191,6 +1191,13 @@
       "when": 1798722418413,
       "tag": "0174_screen_credits",
       "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1798722453690,
+      "tag": "0175_what_you_can_play",
+      "breakpoints": true
     }
   ]
 }

@@ -85,18 +85,19 @@ export function permittedAvailability(userId: string) {
   );
 }
 
+/** Everything someone may play from a source that is connected: each file, and the show and season
+ * it belongs to. Availability keeps those two itself, so this never leaves its own index. Another show that has
+ * the season too is looked up in the few links there are. */
 export function permittedMediaSources(userId: string, source = 'all') {
-  // Expand permitted sources once, rather than searching a user's entire episode
-  // library again for every candidate title in the count and page queries.
-  return sql`select related.media_id, p.name from availability a
+  const each = (of: 'media_id' | 'show_id' | 'season_id', as: SQL = sql.raw(`a.${of}`), through = sql``) => sql`select ${as} as media_id from availability a
+    ${through}
     join provider_connections c on c.id = a.connection_id
     join provider_instances p on p.id = c.instance_id
-    left join show_episodes e on e.media_id = a.media_id
-    cross join lateral (values (a.media_id), (e.show_id), (e.season_id)) related(media_id)
     where a.user_id = ${userId} and c.user_id = ${userId}
       and a.state = 'available' and c.status = 'connected' and p.enabled
       and ${source === 'all' ? sql`true` : sql`p.id = ${source}`}
-      and related.media_id is not null`;
+      and a.${sql.raw(of)} is not null`;
+  return sql`${each('media_id')} union ${each('show_id')} union ${each('season_id')} union ${each('season_id', sql`linked.root_id`, sql`join linked_seasons linked on linked.season_id=a.season_id`)}`;
 }
 export function hasPermittedMediaSource(userId: string, source = 'all') {
   return sql`${s.media.id} in (select permitted.media_id from (${permittedMediaSources(userId, source)}) permitted)`;

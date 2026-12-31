@@ -1,3 +1,4 @@
+import { wholesOf } from '#lib/server/queries/whole-show.js';
 import {createHash} from 'node:crypto';
 import {sql as query, type SQL} from 'drizzle-orm';
 import {getConfig} from '#lib/server/config.js';
@@ -201,7 +202,7 @@ export const about=(genre?:string|null)=>new Set(genre?traitsOf({genres:[genre],
 /** Titles that stand for what there is to pick from: what they have first, then whatever Coast knows. For a managed profile only what it may see, so no genre, studio or person is there because of another title. */
 async function sampleOf(userId:string){
  const config=await getFeatureConfig(userId),limit=await homeLimit(userId,query`w.id`),kinds=['movie','show','album','game','book','comic'].filter(kind=>categoryEnabled(config,kind==='movie'||kind==='show'?'screen':kind==='album'?'music':kind as 'game'|'book'|'comic'));
- const rows=await getDb().execute<{id:string;here:boolean}>(query`with mine as (select distinct coalesce(e.show_id,av.media_id) as id from availability av left join episodes e on e.media_id=av.media_id where av.user_id=${userId} and av.state='available')
+ const rows=await getDb().execute<{id:string;here:boolean}>(query`with mine as (select distinct whole.id from availability av ${query.raw(wholesOf('av'))} where av.user_id=${userId} and av.state='available')
   select w.id,mine.id is not null as here from works w left join mine on mine.id=w.id
   left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
   where w.kind=any(${`{${kinds.join(',')}}`}::text[]) and not coalesce(m.catalogue_excluded,false) and (a.id is not null or coalesce(m.poster_path,g.poster_path,b.cover_url) is not null)

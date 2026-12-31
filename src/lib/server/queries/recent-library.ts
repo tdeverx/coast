@@ -1,3 +1,4 @@
+import { wholesOf } from '#lib/server/queries/whole-show.js';
 import * as v from 'valibot';
 import {and,eq,inArray,sql,type SQL} from 'drizzle-orm';
 import {recentLibrarySchema,type LibraryFeedContent} from '#lib/library-feed.js';
@@ -62,15 +63,16 @@ async function recentLibraryRead(userId:string,raw:unknown,signal?:AbortSignal):
       where ${where} group by ${category==='game'?sql`coalesce(game.group_root_id,${s.works.id})`:sql`${s.works.id}`}
     ), added as (
       select eligible.id, ${category==='screen' ? sql`coalesce(
-        max((item.snapshot->>'addedAt')::timestamptz) filter(where e.show_id is not null),
-        max((item.snapshot->>'addedAt')::timestamptz) filter(where e.show_id is null))`
+        max((item.snapshot->>'addedAt')::timestamptz) filter(where a.show_id is not null),
+        max((item.snapshot->>'addedAt')::timestamptz) filter(where a.show_id is null))`
         : sql`max((item.snapshot->>'addedAt')::timestamptz)`} as added_at
       from availability a
       join provider_connections c on c.id=a.connection_id and c.user_id=a.user_id
       join provider_instances p on p.id=c.instance_id
       join provider_items item on item.id=a.provider_item_id and item.instance_id=p.id
-      ${category==='screen'?sql`left join episodes e on e.media_id=a.media_id`:category==='game'?sql`left join games source_game on source_game.id=a.media_id`:undefined}
-      join eligible on eligible.id=${category==='screen'?sql`coalesce(e.show_id,a.media_id)`:category==='game'?sql`coalesce(source_game.group_root_id,a.media_id)`:sql`a.media_id`}
+      ${category==='game'?sql`left join games source_game on source_game.id=a.media_id`:undefined}
+      ${category==='screen'?sql.raw(wholesOf('a')):undefined}
+      join eligible on eligible.id=${category==='screen'?sql`whole.id`:category==='game'?sql`coalesce(source_game.group_root_id,a.media_id)`:sql`a.media_id`}
       where a.user_id=${userId} and a.state='available' and c.status='connected' and p.enabled
         and p.provider=${category==='game'?'steam':'jellyfin'} and item.snapshot ? 'addedAt'
       group by eligible.id

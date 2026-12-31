@@ -1,3 +1,4 @@
+import { wholesOf } from '#lib/server/queries/whole-show.js';
 import { homeScreenLimit } from '#lib/server/auth/home-limits.server.js';
 import type {PersonDetails} from '#lib/media/details.js';
 import {getSql} from '#lib/server/db/index.js';
@@ -69,10 +70,10 @@ export async function localPeople(userId:string, options:{text?:string; sample?:
         ${sample ? sql`and c.work_id=any(${sql.array(sample,'UUID')}::uuid[])` : sql``}
       group by c.person_id, c.work_id
     ), mine as materialized (
-      select distinct coalesce(e.show_id,a.media_id) as id from availability a
+      select distinct whole.id from availability a
       join provider_connections pc on pc.id=a.connection_id and pc.user_id=a.user_id and pc.status='connected'
       join provider_instances pi on pi.id=pc.instance_id and pi.enabled
-      left join show_episodes e on e.media_id=a.media_id where a.user_id=${userId} and a.state='available'
+      ${sql.unsafe(wholesOf('a'))} where a.user_id=${userId} and a.state='available'
     ), titles as materialized (
       select m.id, m.title, r.media_id is not null as rated, mine.id is not null as here
       from (select distinct work_id from found) named join media m on m.id=named.work_id and not m.catalogue_excluded

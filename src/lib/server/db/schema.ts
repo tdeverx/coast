@@ -964,6 +964,9 @@ export const availability = pgTable(
     mediaId: uuid('media_id')
       .notNull()
       .references(() => works.id, { onDelete: 'cascade' }),
+    /** What an episode belongs to. Database triggers keep both in step with the episode. */
+    showId: uuid('show_id'),
+    seasonId: uuid('season_id'),
     sourceId: text('source_id').notNull().default('default'),
     edition: text('edition'),
     container: text('container'),
@@ -989,6 +992,8 @@ export const availability = pgTable(
       t.sourceId
     ),
     index('availability_user_media_idx').on(t.userId, t.mediaId),
+    // Holds all it takes to answer what someone can play.
+    index('availability_playable_idx').on(t.userId, t.connectionId, t.mediaId, t.showId, t.seasonId).where(sql`${t.state}='available'`),
     index('availability_expiry_idx').on(t.userId,t.connectionId,t.verifiedAt).where(sql`${t.state}='available' or (${t.state}='unavailable' and ${t.source}->>'authoritative'='true')`),
   ]
 );
@@ -2283,6 +2288,12 @@ export const screenCredits=pgTable('screen_credits',{
  name:text('name').notNull(),portrait:text('portrait'),
 },t=>[primaryKey({columns:[t.originId,t.personId,t.role]}),index('screen_credits_work_idx').on(t.workId),index('screen_credits_person_idx').on(t.personId),
  index('screen_credits_name_idx').using('gin',sql`lower(${t.name}) gin_trgm_ops`)]);
+/** The studio and network each snapshot names first, so no list by maker unpacks its metadata.
+ * Empty when the snapshot names one without a name. Database triggers keep it in step. */
+export const titleMakers=pgTable('title_makers',{
+ snapshotId:uuid('snapshot_id').primaryKey().references(()=>metadataSnapshots.id,{onDelete:'cascade'}),
+ workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),studio:text('studio'),network:text('network'),
+},t=>[index('title_makers_work_idx').on(t.workId)]);
 /** A verified provider parent is presentation metadata, never full-game ownership. */
 export const gameVariants=pgTable('game_variants',{
  gameId:uuid('game_id').primaryKey().references(()=>games.id,{onDelete:'cascade'}),
