@@ -1,5 +1,4 @@
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
-import { anthologyTmdb, isAnthologyRoot } from '#lib/catalogue/anthology.server.js';
 import type { Database } from '#lib/server/db/index.js';
 import { outboxActions, providerConnections, socialLiveState } from '#lib/server/db/schema.js';
 import { traktJobFeatures, traktJobKinds, traktPreferences, trackingFeatures, type TraktDirection, type TraktFeature } from './access';
@@ -136,10 +135,8 @@ export async function enqueueExistingTraktShowTracking(
         union all
         select media_id, 'rewatch', started_at from rewatches where ${seedRewatch} and user_id=${userId}
       ) edit join media on media.id=edit.media_id
-      where not ${isAnthologyRoot(sql`edit.media_id`)}
-        and exists (select 1 from external_ids identity where identity.media_id=edit.media_id and
-          ((media.kind='show' and identity.media_kind='show' and identity.provider in ('trakt','tmdb','tvdb','imdb'))
-            or (media.kind='season' and identity.media_kind='season' and identity.provider=${anthologyTmdb})))
+      where media.kind='show' and exists (select 1 from external_ids identity where identity.media_id=edit.media_id
+          and identity.media_kind='show' and identity.provider in ('trakt','tmdb','tvdb','imdb'))
         and not exists (select 1 from sync_values review where review.connection_id=${connectionId}
           and review.media_id=edit.media_id and review.category=edit.category and review.conflict)
     `);

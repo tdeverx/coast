@@ -594,7 +594,7 @@ export async function profileProgress(
       count(*) filter(where not coalesce(t.watched,false) and not coalesce(t.dropped,false) and t.position_seconds>0)::int partial,
       avg(case when t.watched then 1.0 when not coalesce(t.dropped,false) and t.position_seconds>0 and t.duration_seconds>0
         then least(t.position_seconds/t.duration_seconds,0.999) else 0 end)::float fraction
-    from episodes e left join tracking_state t on t.media_id=e.media_id and t.user_id=${userId}
+    from show_episodes e left join tracking_state t on t.media_id=e.media_id and t.user_id=${userId}
     where e.show_id in (${sql.join(
       showIds.map((id) => sql`${id}::uuid`),
       sql`,`

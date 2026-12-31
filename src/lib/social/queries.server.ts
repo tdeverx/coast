@@ -21,7 +21,7 @@ export async function activityFeed(userId:string,raw:unknown={},activityIds?:str
  if(o.relationship!==undefined)v.parse(v.literal(true),!o.profileId&&!!(o.workId||o.artistId||o.readingGroupId));
  const scoped=!!(o.profileId||o.workId||o.artistId||o.readingGroupId)||activityIds!==undefined;
  const activityScope=sql`and (${activityIds===undefined} or a.id in (${activityIds?.length?sql.join(activityIds.map(id=>sql`${id}::uuid`),sql`, `):sql`null::uuid`}))`;
- const workScope=o.workId?sql`and (a.work_id=${o.workId}::uuid or e.show_id=${o.workId}::uuid or e.season_id=${o.workId}::uuid or se.show_id=${o.workId}::uuid or exists(select 1 from games variant where variant.id=a.work_id and variant.group_root_id=${o.workId}::uuid) or exists(select 1 from media_relationships member where member.parent_id=${o.workId}::uuid and member.child_id in (a.work_id,e.show_id,e.season_id,se.show_id) and member.kind='contains'))`:sql``;
+ const workScope=o.workId?sql`and (a.work_id=${o.workId}::uuid or e.show_id=${o.workId}::uuid or e.season_id=${o.workId}::uuid or se.show_id=${o.workId}::uuid or exists(select 1 from show_episodes part where part.show_id=${o.workId}::uuid and part.media_id=a.work_id) or exists(select 1 from show_seasons part where part.show_id=${o.workId}::uuid and part.media_id=a.work_id) or exists(select 1 from games variant where variant.id=a.work_id and variant.group_root_id=${o.workId}::uuid) or exists(select 1 from media_relationships member where member.parent_id=${o.workId}::uuid and member.child_id in (a.work_id,e.show_id,e.season_id,se.show_id) and member.kind='contains'))`:sql``;
  const artistScope=o.artistId?sql`and (a.work_id=${o.artistId}::uuid and exists(select 1 from music_works artist where artist.id=a.work_id and artist.kind='artist')
   or exists(select 1 from music_credits credit where credit.work_id=a.work_id and credit.artist_id=${o.artistId}::uuid))`:sql``;
  const readingGroupScope=o.readingGroupId?sql`and exists(select 1 from reading_group_members member where member.group_id=${o.readingGroupId}::uuid and member.work_id=a.work_id)`:sql``;
@@ -32,9 +32,9 @@ export async function activityFeed(userId:string,raw:unknown={},activityIds?:str
   union select child_id from media_relationships where parent_id=${o.workId}::uuid and kind='contains'
  ), admitted_work_ids as materialized (
   select work_id from admitted_work_roots
-  union select media_id from episodes where show_id in(select work_id from admitted_work_roots)
+  union select media_id from show_episodes where show_id in(select work_id from admitted_work_roots)
   union select media_id from episodes where season_id in(select work_id from admitted_work_roots)
-  union select media_id from seasons where show_id in(select work_id from admitted_work_roots)
+  union select media_id from show_seasons where show_id in(select work_id from admitted_work_roots)
   union select id from games where group_root_id in(select work_id from admitted_work_roots)
  ), `:sql``;
  // Materialize only admitted event rows before policy and enrichment. A
@@ -197,8 +197,8 @@ export function workFriends(userId:string,id:string,signal?:AbortSignal):Promise
   if(!all.length)return [];
   const list=sql.join(all.map(friend=>sql`${friend.userId}::uuid`),sql`,`);
   const seen=await getDb().execute<{userId:string;episodes:number}>(sql`select t.user_id as "userId",count(*)::int as episodes
-   from episodes e join tracking_state t on t.media_id=e.media_id and t.watched
-   where ${id}::uuid in (e.show_id,e.season_id) and not e.is_special and t.user_id in (${list}) and social_visible(t.user_id,${userId}::uuid,'activity','screen')
+   from show_episodes e join tracking_state t on t.media_id=e.media_id and t.watched
+   where (e.show_id=${id}::uuid or e.season_id=${id}::uuid and e.home_id=e.show_id) and not e.is_special and t.user_id in (${list}) and social_visible(t.user_id,${userId}::uuid,'activity','screen')
    group by t.user_id`);
   const episodes=new Map(Array.from(seen).map(row=>[row.userId,row.episodes]));
   return all.map(({userId:friend,username,avatar,rating,watched,progress,how})=>({id:friend,username,avatar,rating,watched:watched||how.includes('consumed')&&!episodes.has(friend),episodes:episodes.get(friend)??0,started:progress>0||how.includes('progress'),saved:how.includes('watchlist')}))
@@ -214,9 +214,9 @@ async function readWorkSocial(userId:string,ids:string[],most=3) {
    select id,id from roots
    union select d.root,child.id from descendants d cross join lateral (
      select child_id as id from media_relationships where parent_id=d.id and kind='contains'
-     union all select media_id from episodes where show_id=d.id
+     union all select media_id from show_episodes where show_id=d.id
      union all select media_id from episodes where season_id=d.id
-     union all select media_id from seasons where show_id=d.id
+     union all select media_id from show_seasons where show_id=d.id
    ) child
  ), ancestors(root,id) as (
    select id,id from roots

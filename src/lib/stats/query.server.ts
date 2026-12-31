@@ -55,19 +55,19 @@ async function movie(userId: string, id: string, friends: Friend[]): Promise<Tol
 
 async function show(userId: string, id: string, friends: Friend[]): Promise<Told> {
   // What a watch without a known length lasted is as long as the show says an episode is.
-  const watched = sql`select e.show_id,greatest(t.play_count,1)*coalesce(nullif(e.runtime_minutes,0),nullif(m.runtime_minutes,0),nullif(s.runtime_minutes,0),0) as minutes from tracking_state t join episodes e on e.media_id=t.media_id join media m on m.id=e.media_id join media s on s.id=e.show_id where t.user_id=${userId} and (t.watched or t.play_count>0)`;
+  const watched = sql`select e.media_id,greatest(t.play_count,1)*coalesce(nullif(e.runtime_minutes,0),nullif(m.runtime_minutes,0),nullif(s.runtime_minutes,0),0) as minutes from tracking_state t join episodes e on e.media_id=t.media_id join media m on m.id=e.media_id join media s on s.id=e.show_id where t.user_id=${userId} and (t.watched or t.play_count>0)`;
   const [years, rounds, theirs, rated, stars, [share], [size], on] = await Promise.all([
     rows<{ year: number; times: number }>(sql`select extract(year from occurred_at at time zone 'UTC')::int as year,count(*)::int as times from (${recordedWatches(userId, id)}) w where occurred_at_known and kind='episode' group by 1 order by 1`),
     // The first time of each episode is the first time through, the second of each the second.
     rows<{ from: Date | string; to: Date | string; many: number }>(sql`select min(occurred_at) filter(where occurred_at_known) as "from",max(occurred_at) filter(where occurred_at_known) as "to",count(*)::int as many from (
       select w.*,row_number() over(partition by media_id order by occurred_at) as round from (${recordedWatches(userId, id)}) w join episodes e using(media_id) where not e.is_special) one group by round order by round limit ${TIMES}`),
-    rows<{ who: string; from: Date | string; to: Date | string; many: number }>(sql`select t.user_id as who,min(t.occurred_at) as "from",max(t.occurred_at) as "to",count(distinct t.media_id)::int as many from tracking_events t join episodes e on e.media_id=t.media_id
+    rows<{ who: string; from: Date | string; to: Date | string; many: number }>(sql`select t.user_id as who,min(t.occurred_at) as "from",max(t.occurred_at) as "to",count(distinct t.media_id)::int as many from tracking_events t join show_episodes e on e.media_id=t.media_id
       where e.show_id=${id} and not e.is_special and t.action='watch' and t.applied and t.merged_into is null and t.occurred_at_known and t.user_id=any(${who(friends, 'activity')}) group by 1`),
-    rows<{ id: string; value: number }>(sql`select r.media_id as id,r.value from ratings r join episodes e on e.media_id=r.media_id where r.user_id=${userId} and e.show_id=${id}`),
+    rows<{ id: string; value: number }>(sql`select r.media_id as id,r.value from ratings r join show_episodes e on e.media_id=r.media_id where r.user_id=${userId} and e.show_id=${id}`),
     starsOf(userId, id, friends),
-    rows<{ mine: number; all: number }>(sql`select coalesce(sum(minutes) filter(where show_id=${id}),0)::int as mine,coalesce(sum(minutes),0)::int as "all" from (${watched}) one`),
-    rows<{ many: number; ended: boolean }>(sql`select count(*) filter(where m.release_date is null or m.release_date<=now())::int as many,coalesce((select lower(status) in ('ended','canceled','cancelled') from shows where media_id=${id}),false) as ended from episodes e join media m on m.id=e.media_id where e.show_id=${id} and not e.is_special`),
-    rows<{ who: string; in: string }>(sql`select distinct on(t.user_id) t.user_id as who,e.media_id as "in" from tracking_state t join episodes e on e.media_id=t.media_id
+    rows<{ mine: number; all: number }>(sql`select coalesce(sum(minutes) filter(where media_id in (select part.media_id from show_episodes part where part.show_id=${id})),0)::int as mine,coalesce(sum(minutes),0)::int as "all" from (${watched}) one`),
+    rows<{ many: number; ended: boolean }>(sql`select count(*) filter(where m.release_date is null or m.release_date<=now())::int as many,coalesce((select lower(status) in ('ended','canceled','cancelled') from shows where media_id=${id}),false) as ended from show_episodes e join media m on m.id=e.media_id where e.show_id=${id} and not e.is_special`),
+    rows<{ who: string; in: string }>(sql`select distinct on(t.user_id) t.user_id as who,e.media_id as "in" from tracking_state t join show_episodes e on e.media_id=t.media_id
       where e.show_id=${id} and not e.is_special and t.watched and t.user_id=any(${who(friends, 'activity')}) order by t.user_id,e.season_number desc,e.episode_number desc`),
   ]);
   const all = size?.many ?? 0, done = (many: number) => many >= all, dated = rounds.filter(({ from, many }, i) => from && (!i || many > all / 2)); // by hand: one that was only looked at again is no second time through

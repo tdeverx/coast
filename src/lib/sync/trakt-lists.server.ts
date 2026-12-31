@@ -136,7 +136,6 @@ export async function exportTraktListToAdapter(
   const exportable = local.flatMap(({ item }) => item.kind === 'collection' ? [] : [{ mediaId: item.id, kind: item.kind }]);
   const targets = await exportTargets(exportable);
   const desired = targets.map(target => {
-    if (!target) throw new PermanentActionError('Add the individual seasons to export a grouped anthology to Trakt.');
     if (!Object.keys(target.ids).length)
       throw new PermanentActionError('This list contains a title with no identity Trakt can match.');
     return target;

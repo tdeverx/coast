@@ -13,13 +13,13 @@ export function rewatchBoundary(userId: string | SQL, mediaId: SQL) {
     and r.media_id=any(array(
       select ${mediaId}::uuid
       union all
-      select parent.id from episodes rewatch_episode
+      select parent.id from show_episodes rewatch_episode
         cross join lateral (values (rewatch_episode.show_id), (rewatch_episode.season_id)) parent(id)
         where rewatch_episode.media_id=${mediaId}
       union all
-      select rewatch_season.media_id from seasons rewatch_season where rewatch_season.show_id=${mediaId}
+      select rewatch_season.media_id from show_seasons rewatch_season where rewatch_season.show_id=${mediaId}
       union all
-      select rewatch_parent.show_id from seasons rewatch_parent where rewatch_parent.media_id=${mediaId}
+      select rewatch_parent.show_id from show_seasons rewatch_parent where rewatch_parent.media_id=${mediaId}
     )))`;
 }
 export function rewatchFields(
@@ -45,13 +45,13 @@ export function rewatchBoundaries(userId: string) {
     from rewatches r cross join lateral (
       select r.media_id as id
       union all
-      select child.media_id from episodes child where child.show_id=r.media_id
+      select child.media_id from show_episodes child where child.show_id=r.media_id
       union all
       select child.media_id from episodes child where child.season_id=r.media_id
       union all
-      select child.media_id from seasons child where child.show_id=r.media_id
+      select child.media_id from show_seasons child where child.show_id=r.media_id
       union all
-      select child.show_id from seasons child where child.media_id=r.media_id
+      select child.show_id from show_seasons child where child.media_id=r.media_id
     ) target
     where r.user_id=${userId}
     group by target.id`;
@@ -108,7 +108,7 @@ export async function writeRewatchBoundary(
   if (kind === 'show')
     await tx.delete(rewatches).where(and(
       eq(rewatches.userId, userId),
-      sql`${rewatches.mediaId} in (select media_id from seasons where show_id=${mediaId} union select media_id from episodes where show_id=${mediaId})`
+      sql`${rewatches.mediaId} in (select media_id from show_seasons where show_id=${mediaId} union select media_id from show_episodes where show_id=${mediaId})`
     ));
   await tx.insert(trackingState).values({ userId, mediaId }).onConflictDoNothing();
   await tx.insert(rewatches).values({ userId, mediaId, startedAt })
