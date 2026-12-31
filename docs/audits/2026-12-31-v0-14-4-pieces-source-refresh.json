@@ -1,0 +1,18 @@
+{
+  "epoch": "v0-14-4-pieces-2026-12-31",
+  "baseline": "0a602ce87c2f1c09d594c590fff5e8f3597ea673",
+  "blanketAcceptance": false,
+  "review": [
+    "With flow together on, glass draws a group in Plain only while its pieces touch. Checked in Chromium without a graphics card, not on a Mac."
+  ],
+  "files": {
+    "package.json": {
+      "previous": "ae53d6c35c0ee5ed8d401aca1d4a0ccc717843e3d4516988834810269e5cd84f",
+      "current": "0a18fd54120ed1aaa50a9624ea5cb684057730820215563ee815a623a3094d3d"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "4e24a2ac8ec91611b8791682a160a1aeab50e68a62c63e99b284c99aba6674b5",
+      "current": "5fe7dd7bae50adb5de70fe03b24d92514f9a1dd31acf3d5e48f7cdbfef583b91"
+    }
+  }
+}
