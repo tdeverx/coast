@@ -8,7 +8,8 @@
     "The page before stays, at most 600 ms, while the next one has nothing to show.",
     "Record what match explanations and About now say",
     "Record the row titles with only their genre cut out",
-    "Record the logos of networks and studios"
+    "Record the logos of networks and studios",
+    "Record the pages that moved into Library, For You, profiles and Upcoming"
   ],
   "files": {
     "docs/social.md": {
@@ -37,11 +38,15 @@
     },
     "src/lib/server/api/index.server.ts": {
       "previous": "2259c78cb25257e3a660f445ea6b3327df787df8d2c24cf79850086edbcb97ad",
-      "current": "daf954d62a5d521a886a0bf8ac945e9b441e434568a7976a11526fc1dd2ee343"
+      "current": "61d456665916dc6d8b9c4a62f91463de4c3b504a9f5e0376a283a71f9d760280"
     },
     "src/lib/server/api/profile.server.ts": {
       "previous": "e0aed1b18305351ab0f435da89884448b80a601ba7282c649c8307d98a940535",
       "current": "501808e178c2a3d43112ed08a2ba005b8f4d0284576a04c9b354dc5b9304308e"
+    },
+    "src/lib/server/auth/managed-library.server.ts": {
+      "previous": "250777552ab0c1711bd193365c8d8a93ca2f878910b1612297a8bae298544634",
+      "current": "e5d4a5fcd26aa7c74b3ec1e2ff3ec3922b466a13aa21148d0ecc261aa1f66a09"
     },
     "src/lib/server/db/schema.ts": {
       "previous": "d89a92dbe18c010081c19d79225d36aaa7ccec513c6dd5fe4c1872ae106911df",
@@ -95,6 +100,14 @@
       "previous": "2addeb36d95180ad7174743ade79128501707510fbc047bdfdd9f7d540d203a1",
       "current": "a1cfb5765c44926f6355e169fac387a7ef4450f3f04e9f04ddf12f04ebae48d0"
     },
+    "src/next/library/sentence.ts": {
+      "previous": "2c83fffe4c88b15e3a526d0cc77143379be90635ce698348debd27b4c03a6558",
+      "current": "5d727c51f95482a33a48994e3f4a69ca22e5551c35c2ded7471ab746f169e58e"
+    },
+    "src/next/library/shelf.svelte.ts": {
+      "previous": "70a2b55e0a493cfd79e08a6a51a6ed94b2812274fd6ddc5ab437846c82f8de62",
+      "current": "b14afcfa1289cdeabbe9b59f7a7c9b904487385902c2fb0f26f80b85878ffc83"
+    },
     "src/next/makers/sheet.svelte.ts": {
       "previous": "c52d1aa49c3a4d501777b799b27efffca382babef76515f6296c4b2cbdd0fc7c",
       "current": "a142d3b4f7ed764141010be768cf57fe6cff9589ac53c7a56856b76a73f68103"
@@ -117,11 +130,31 @@
     },
     "src/next/page/sheet.ts": {
       "previous": "942dba063560a9462ecb201d0fa096313dee6b5d3a7faf682bc3a7885724b33c",
-      "current": "cc12b48b13612ae7be776d6646413e0585c09442c788e18831123115a3d21132"
+      "current": "fca0a987854bfafdbdd779ca0106dd6d5435fd632615b0e8eaeca5a896f0cb5c"
+    },
+    "src/next/places.ts": {
+      "previous": "fd6f4a05af1ecdd55ca141b3ef80099fd0eba3b52c9b58858bcf81a1c083121f",
+      "current": "9eb4f1cca2798709e980fddd53ee4b91a0d4d624e5f0e9aaf46eaee404c1edbf"
+    },
+    "src/next/progress/views.ts": {
+      "previous": "f6edd444ebf54ba19304676d4ba12846093c71914da73cde51d28a8dabd33fcf",
+      "current": "0b3c3fb058e87de55710ccb992d501451e7bc151f0a1a50fa06b31fd0f3b9903"
     },
     "src/next/reading/sheet.svelte.ts": {
       "previous": "1e0134511d1fc08d3cab61dd09f0380ed0fc32948fdbeb2dbc5ee225b4da2b35",
       "current": "334f8825bdfca45e088eed23e9c49d560c2786cbc44f3e4f76ba212097dde361"
+    },
+    "src/next/search/bar.svelte.ts": {
+      "previous": "80b7521ce3d8f498839a8e21e2eeaa48d719c6dddae2ec4f65886135c2ece6cc",
+      "current": "c00f753cdc46864b2462f6a55cdef125782f3546138524d47ae941293c8fa739"
+    },
+    "src/next/search/doors.ts": {
+      "previous": "237984cbd1301cbeba4fa3954c331c27464b54faf54cd1d15d44ba3d58687d5f",
+      "current": "c4dd3886421e2f5eda2380ef12c63d10c2152e36369ac4a9c297b262276f600a"
+    },
+    "src/next/search/found.ts": {
+      "previous": "cd63462835cadc9ed4ecadc4901bd2661d1dd36931f03168dd187b948bb792c2",
+      "current": "126042ebf99d9288181eb8a2bdc23b03f424c89636d342fd413da99575d10f36"
     },
     "src/next/taste/words.ts": {
       "previous": "67831141315ec4a35439b02d5652cdf9a7a8c013da02eece0ef23ac65c043bdb",
@@ -133,7 +166,19 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "f197b79fe9560b2a0a76a1a1da459b09afc035c96033f184e35b3f4b031ac108",
-      "current": "52c0fccd1a266235eb3435b2a1bc5022af37ecde831baf11e3e2aec17ceda257"
+      "current": "bc9d379193d986294ea2ce94a147c913696cf54d3239c3278e67010c2444e108"
+    },
+    "tests/home-new-coast-db.test.ts": {
+      "previous": "03f8b0f7e8907c24937d032766d39ee2751645924e6ad53373122d3a9bfaeb03",
+      "current": "fe36504af5a93a68b8b52b77b9000f942292f412317e687abbfa796504d1d695"
+    },
+    "tests/next-places.test.ts": {
+      "previous": "dd81122c83369749ad729463e027a36f05925a4d7379c2bffd7fcf77beb4d60e",
+      "current": "7c89be511c556425a046dd19006291118ec08a472ea50f97305ade524d9b8423"
+    },
+    "tests/next-search-doors.test.ts": {
+      "previous": "863414c6d9e68fc0370db275a3cd4fe7bc1b25730022737e1db4ddda983a6de9",
+      "current": "5d1b7e75383cd1fca3399ddcf0d9173261aa248adb9d7e7d6518752dd404c2bd"
     },
     "tests/next-taste.test.ts": {
       "previous": "f4ae686c12e170915aaa1325a8691a487ab9409b3a59ef1665538076c87bc666",
