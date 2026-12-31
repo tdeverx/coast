@@ -4,7 +4,8 @@
   "blanketAcceptance": false,
   "review": [
     "With flow together on, glass draws a group in Plain only while its pieces touch. Checked in Chromium without a graphics card, not on a Mac.",
-    "A control that joins its glass group is counted without its own effect hearing of the count, which looped before."
+    "A control that joins its glass group is counted without its own effect hearing of the count, which looped before.",
+    "Settings opened from the hub slide over the hub's own rows: a page under something deeper is made once what was there is out of sight."
   ],
   "files": {
     "package.json": {
