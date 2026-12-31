@@ -13,7 +13,10 @@ BEGIN
       facts := '{}';
       FOR part IN EXECUTE format('SELECT e.value FROM %I w CROSS JOIN LATERAL jsonb_array_elements(CASE jsonb_typeof(w.catalogue_facts)
           WHEN ''array'' THEN w.catalogue_facts ELSE jsonb_build_array(w.catalogue_facts) END) WITH ORDINALITY e(value,place) WHERE w.id=$1 ORDER BY e.place',source) USING work.id LOOP
-        IF jsonb_typeof(part)='string' AND (part#>>'{}') IS JSON OBJECT THEN part := (part#>>'{}')::jsonb; END IF;
+        -- A database on its way from PostgreSQL 15 comes through here too, and that version doesn't know IS JSON.
+        IF jsonb_typeof(part)='string' THEN
+          BEGIN part := (part#>>'{}')::jsonb; EXCEPTION WHEN data_exception THEN CONTINUE; END;
+        END IF;
         CONTINUE WHEN jsonb_typeof(part)<>'object';
         -- As in mergedIgdbFacts: without its logos, a gallery doesn't take the place of a whole one.
         IF part->'detailsIncomplete' ? 'logos' AND facts ? 'gallery' THEN part := part-'gallery'; END IF;
