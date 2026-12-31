@@ -12,5 +12,5 @@
 </script>
 
 <Stub {wide} day={when} line={!shown ? undefined : startsAt ? `Over at ${time(new Date(new Date(startsAt).getTime() + long * 60_000))}` : spoken(long)} art={shown?.wide || undefined} faces={faces.slice(0, 5)} {onclick}>
-  <Card shape="wide" caption="inside" art={shown?.wides} icon={cover ? iconOf(cover.kind) : 'plus'} name={called || (shown ? whatOf(party) : 'Pick something')} line={called && shown ? whatOf(party) : shown?.line} {onclick} />
+  <Card shape="wide" caption="inside" art={shown?.thumbs} icon={cover ? iconOf(cover.kind) : 'plus'} name={called || (shown ? whatOf(party) : 'Pick something')} line={called && shown ? whatOf(party) : shown?.line} {onclick} />
 </Stub>

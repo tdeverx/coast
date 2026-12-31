@@ -47,7 +47,7 @@
 </script>
 
 {#snippet waiting()}<Waiting caption shape={wide ? 'square' : 'poster'} />{/snippet}
-{#snippet card(it: One, row: Is<'cards'>)}<Title title={it.title} {known} wide={it.wide} large={row.large} caption={row.caption} still={row.still} why={row.why} guide={row.guide} here={!!row.here && row.here === it.title.id} onpoint={row.onlook && ((is) => { if (is) row.onlook!(it.title.id); })} onopen={row.onpick && (() => row.onpick!(it.title.id))} />{/snippet}
+{#snippet card(it: One, row: Is<'cards'>)}<Title title={it.title} {known} wide={it.wide} whole={it.whole} large={row.large} caption={row.caption} still={row.still} why={row.why} guide={row.guide} here={!!row.here && row.here === it.title.id} onpoint={row.onlook && ((is) => { if (is) row.onlook!(it.title.id); })} onopen={row.onpick && (() => row.onpick!(it.title.id))} />{/snippet}
 
 {#if one.as === 'cards'}
   <Section title={one.name} href={one.href} bind:this={row} at={one.at} size={one.large ? 'large' : 'normal'} instead={one.cards.length ? undefined : waiting} onnear={near}>

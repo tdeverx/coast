@@ -12,8 +12,8 @@ export function cardOf(title: WorldTitle): Shown | undefined {
   if (!item) return undefined;
   const shown = shownOf(item), comes = out ? new Date(`${out}T12:00`) : undefined;
   // Whether that season is there is not said by its show.
-  const talls = picturedAs(shown.talls, { available: have }), wides = picturedAs(shown.wides, { available: have });
-  return { ...shown, talls, wides, tall: talls[0] ?? '', wide: wides[0] ?? '', name: nameOf(title), line: season === null ? shown.line : [seasonName(season), out?.slice(0, 4)].filter(Boolean).join(', '), away: !have, facts: { ...factsOf(item), watched: seen, comes: comes && comes > new Date() ? comes : undefined, ...(season !== null && item.kind !== 'season' && { behind: undefined }) } };
+  const talls = picturedAs(shown.talls, { available: have }), wides = picturedAs(shown.wides, { available: have }), thumbs = picturedAs(shown.thumbs, { available: have });
+  return { ...shown, talls, wides, thumbs, tall: talls[0] ?? '', wide: wides[0] ?? '', name: nameOf(title), line: season === null ? shown.line : [seasonName(season), out?.slice(0, 4)].filter(Boolean).join(', '), away: !have, facts: { ...factsOf(item), watched: seen, comes: comes && comes > new Date() ? comes : undefined, ...(season !== null && item.kind !== 'season' && { behind: undefined }) } };
 }
 /** As the one you are at, large. */
 export function featuredOf(title: WorldTitle, more: Pick<Featured, 'path' | 'note'>): Featured {

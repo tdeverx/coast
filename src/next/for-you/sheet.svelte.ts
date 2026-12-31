@@ -29,36 +29,38 @@ export const forYou = (data: () => Begins): Fill => (hands) => {
   /** Whether the progress row has anything in it. Not known at first. */
   let going = $state<boolean>();
   /** Nothing at all to show: an account that has not started, on a server with nothing on it yet. */
-  const bare = $derived(!picked().length && (going === false || !data().screen) && (!visit || visit.planned && !visit.items.length) && !Object.values(bar.counts).some((one) => one?.total));
+  const bare = $derived(!picked().length && (going === false || !data().screen) && (!visit || visit.planned && !visit.items.length && !visit.plan?.releases) && !Object.values(bar.counts).some((one) => one?.total));
   /** Until then it has the rows Discover has for movies. */
   let lent = $state.raw<Sheet>();
   $effect(() => { const lends = bare && data().screen; untrack(() => { lent = lends ? discover('movie', () => ({ heroes: [], featured: false }))(hands) : undefined; }); });
   const loans = $derived((lent?.rows ?? []).filter(({ as }) => as === 'visit')), lending = $derived(loans.some((one) => one.as === 'visit' && one.visit().items.some(({ one: row, line }) => (isFixed(row) ? !!one.fixed?.(row) && there(one.fixed(row)!) : typeof line?.filled === 'object'))));
   $effect(() => { if (data().arrives !== 'coming') return; const looks = setInterval(() => void invalidate('coast:hero'), LOOK); return () => clearInterval(looks); });
-  // What was kept for later: one of it for tonight, and what of it still has to come.
+  // What was kept for later: one of it for tonight, and what of it still has to come, together with what comes out of what you follow.
   const later = untrack(() => keptBy(hands.me));
-  $effect(() => { void hands.revision; untrack(() => { if (later.titles) void later.load(); }); });
+  const ask = () => later.load(hands.can.all && hands.can.plan);
+  $effect(() => { void hands.revision; untrack(() => { if (later.titles) void ask(); }); });
   untrack(() => { later.farOf = ({ id, kind }) => { const { own = [], moves } = hub.requests, one = furthestOf(own, { id, kind }, moves); return one && { state: one.state as Far['state'], moves: moves[one.id] }; }; });
-  $effect(() => { const ids = later.coming.map(({ id }) => id); untrack(() => later.cards.want(ids)); });
-  const cards = (kept: readonly Kept[]) => kept.flatMap(({ id, line, mark, done }) => {
-    const item = later.cards.at(id); if (!item) return [];
-    const shown = shownOf(item);
-    // What downloads looks like what you are in the middle of: its wide picture, and how far it is on it.
-    return [{ title: { ...shown, ...(line && { line }), ...(done !== undefined && { facts: { ...shown.facts, done } }) }, wide: done !== undefined, ...mark }];
+  $effect(() => { const ids = later.unknown; untrack(() => later.cards.want(ids)); });
+  const cards = (kept: readonly Kept[]) => kept.flatMap(({ id, line, mark, done, item = later.cards.at(id) }) => {
+    if (!item) return [];
+    const shown = shownOf(item, true);
+    // What downloads looks like what you are in the middle of: its wide picture, and how far it is on it. All others have a poster, an episode that of its show.
+    return [{ title: { ...shown, ...(line && { line }), ...(done !== undefined && { facts: { ...shown.facts, done } }) }, wide: done !== undefined, whole: true, ...mark }];
   });
   const kept = $derived<Spec[]>(!data().screen || !hands.can.keep ? [] : [
-    { key: 'tonight', as: 'across', item: later.pick, over: 'One for tonight', ask: later.load, acts: [
+    { key: 'tonight', as: 'across', item: later.pick, over: 'One for tonight', acts: [
       ...(hands.can.play ? [{ icon: 'play' as const, label: 'Play', onclick: () => { if (later.pick) void plays.media(later.pick.id); } }] : []),
       ...(later.many > 1 ? [{ icon: 'shuffle' as const, label: 'Another one', bare: true, onclick: later.another }] : []),
     ] },
-    { key: 'coming', as: 'cards', name: 'Still to come', caption: true, cards: cards(later.coming) },
   ]);
+  /** It holds its place until its cards are there, as what stands under it is there already. */
+  const coming = $derived<Spec[]>(!data().screen || !hands.can.keep ? [] : [{ key: 'coming', as: 'cards', name: 'Still to come', caption: true, ask, waits: !later.ready, cards: later.ready ? cards(later.coming) : [] }]);
   const progress = $derived<Spec[]>(data().screen ? [{ key: 'progress', as: 'progress', filter: { type: 'all', here: false }, onfilled: (filled) => { going = filled; } }] : []);
   /** On their own, since a new one asks for all of it again. */
   const saved = $derived<Spec[]>((hands.can.all ? keptFor(bar.places) : []).map((list) => ({ key: list.id, as: 'list', list })));
   const rows = $derived.by((): Spec[] => (bare ? [...progress, ...loans] : [
     ...progress,
-    { key: 'places', as: 'places' }, ...(visit ? [{ key: 'yours', as: 'visit' as const, visit: () => visit, had }] : []),
+    { key: 'places', as: 'places' }, ...coming, ...(visit ? [{ key: 'yours', as: 'visit' as const, visit: () => visit, had }] : []),
     ...kept, ...saved,
   ]));
   return {

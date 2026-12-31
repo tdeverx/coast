@@ -70,6 +70,8 @@ export type WorldsAnswer = { worlds: World[] };
 export type ItemsAnswer = { items: MediaView[] };
 /** `at`: when it starts. */
 export type Airing = { network: string; at: string; item: MediaView };
+/** What comes out, whoever follows it. `on`: its day. `many`: how many episodes of the show come that day. */
+export type ComingUpAnswer = { coming: { item: MediaView; on: string; many: number }[] };
 export type TonightAnswer = { airing: Airing[] };
 /** Something you follow. `at`: when it starts. Where nobody knows the hour, only `on`, its day. `network`: of an episode or a show, where it has one. */
 export type Coming = { at?: string; on?: string; network?: string; item: ShelfItem };

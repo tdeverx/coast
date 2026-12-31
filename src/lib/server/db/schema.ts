@@ -1466,7 +1466,9 @@ export const games = pgTable('games', {
   publishers: text('publishers').array().notNull().default([]),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
-}, (t) => [index('games_group_root_idx').on(t.groupRootId),index('games_title_idx').on(t.title), index('games_search_document_idx').using('gin', sql`coast_search_document(${t.title})`)]);
+}, (t) => [index('games_group_root_idx').on(t.groupRootId),index('games_title_idx').on(t.title), index('games_search_document_idx').using('gin', sql`coast_search_document(${t.title})`),
+  // Added to anything else, new facts make a list that grows with every refresh.
+  check('games_catalogue_facts_object', sql`jsonb_typeof(${t.catalogueFacts}) = 'object'`)]);
 
 export const gameExternalIds = pgTable('game_external_ids', {
   gameId: uuid('game_id').notNull().references(() => games.id, { onDelete: 'cascade' }),
@@ -1585,6 +1587,7 @@ export const readingWorks = pgTable('reading_works', {
   check('reading_works_page_count_check', sql`${t.pageCount} is null or ${t.pageCount} between 1 and 1000000`),
   check('reading_works_metadata_bounds_check', sql`length(${t.title}) between 1 and 500 and cardinality(${t.authors})<=50 and cardinality(${t.subjects})<=100`),
   check('reading_works_edition_ids_check', sql`cardinality(${t.editionIds})<=100`),
+  check('reading_works_catalogue_facts_object', sql`jsonb_typeof(${t.catalogueFacts}) = 'object'`),
 ]);
 /** Verified provider containers are distinct from editions of an individual work. */
 export const readingGroups=pgTable('reading_groups',{

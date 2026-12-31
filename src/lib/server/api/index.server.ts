@@ -281,7 +281,7 @@ export const handler: RequestHandler = async (event) => {
         if(action==='checkins'){
           const live=await (await import('#lib/social/presence.server.js')).presence(uid);
           const cards=await workCardsById(uid,uid,live.map((item:{workId:string})=>item.workId));
-          return Response.json(live.map((item:{workId:string;category:string})=>{const card=cards.get(item.workId);return {...item,artwork:card?.backdrop||card?.poster,available:card?.available,canOpen:card&&'canOpen' in card?card.canOpen:undefined,collected:card?.collected};}));
+          return Response.json(live.map((item:{workId:string;category:string})=>{const card=cards.get(item.workId);return {...item,artwork:(item.category==='screen'?card?.artwork?.thumb:undefined)||card?.backdrop||card?.poster,available:card?.available,canOpen:card&&'canOpen' in card?card.canOpen:undefined,collected:card?.collected};}));
         }
       } else if(method==='POST') {
         const input=await readBody(request);

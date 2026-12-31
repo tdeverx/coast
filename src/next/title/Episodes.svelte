@@ -36,7 +36,7 @@
 {#snippet waiting()}{#if all === 'failed'}<Trouble what="The episodes" caption />{:else if all}<Text>No episodes yet.</Text>{:else}<Waiting shape="wide" caption />{/if}{/snippet}
 {#snippet slice(one: One)}
   {@const shown = shownOf(one.item)}{@const id = one.item.id}{@const wide = opened === id}
-  <Strip name={shown.name} line={one.line} short={one.short} art={shown.wides} open={wide} sealed={one.sealed}>
+  <Strip name={shown.name} line={one.line} short={one.short} art={shown.thumbs} open={wide} sealed={one.sealed}>
     {#snippet children(picture)}<Title guide wide slim={!wide} {picture} title={shown} onpoint={(is) => { if (is && !one.sealed) widen(id); }} onopen={wide ? undefined : () => press(one)} />{/snippet}
   </Strip>
 {/snippet}

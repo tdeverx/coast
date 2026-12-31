@@ -13,7 +13,7 @@ export const mediumOf = (kind: Kind) => (Object.keys(kindsOf) as DynamicMedium[]
 export const idOf = (item: ShelfItem) => ('workId' in item && item.workId) || item.id;
 
 export type Own =
-  | { row: 'collection'; day: number } | { row: 'miss' } | { row: 'releases' } | { row: 'before'; at: number } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
+  | { row: 'collection'; day: number } | { row: 'miss' } | /** What comes out, whoever follows it. */ { row: 'releases'; kind: Watched } | { row: 'before'; at: number } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
   | { row: 'in-time' } | { row: 'tonight' } | { row: 'networks' } | { row: 'studios' } | { row: 'nights' } | { row: 'worlds' } | { row: 'loved' }
   | { row: 'top'; kind: 'movie' | 'show' }
   | { row: 'because'; seed: RowSeed<ShelfItem> } | { row: 'like'; seed: RowSeed<ShelfItem> } | { row: 'meets'; seeds: RowSeed[] }
@@ -99,7 +99,8 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
     ...when(plan.collections, { row: 'collection' as const, day }),
     ...when(plan.loved, { row: 'loved' as const }),
     { row: 'tonight' },
-    ...when(plan.releases, { row: 'releases' as const }),
+    { row: 'releases', kind: 'movie' },
+    { row: 'releases', kind: 'show' },
     ...when(plan.before, { row: 'before' as const, at: 0 }),
     ...(one ? [one] : []),
     ...when(plan.popular, { row: 'top' as const, kind: 'show' as const }),
@@ -117,13 +118,12 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
 
 /**
  * For You: only what someone saved, follows or is in the middle of, and what they did. Nothing to find out about, which is what Discover is for.
- * What is out soon, what to watch before it, the collection someone is in, the evenings with friends and what they rated.
+ * What to watch before the next one comes out, the collection someone is in, the evenings with friends and what they rated.
  */
 export function yours(plan: RowPlan | undefined, day = dayOf(), hour = new Date().getHours()): Own[] {
   if (!plan) return [];
   const when = <Item>(is: unknown, item: Item): Item[] => (is ? [item] : []);
   return [
-    ...when(plan.releases, { row: 'releases' as const }),
     ...when(hour >= EVENING[0] && hour < EVENING[1], { row: 'in-time' as const }),
     ...Array.from({ length: plan.before ?? 0 }, (_, at) => ({ row: 'before' as const, at })),
     ...when(plan.collections, { row: 'collection' as const, day }),

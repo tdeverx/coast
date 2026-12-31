@@ -506,7 +506,7 @@ run('Discover has only what is allowed, with every row there is', async () => {
   }) as never);
   try {
     const found: string[] = [], filled: string[] = [];
-    for (const address of ['discover?surface=watch', 'discover?surface=watch&section=recent', 'discover/feed?category=screen&seed=a', ...['movie', 'show'].flatMap((kind) => [`discover/recommendations?category=screen&kind=${kind}&seed=a`, `discover/recommendations?category=screen&kind=${kind}&available=true&seed=a`, `discover/row?category=screen&kind=${kind}&genre=Drama&reason=liked&seed=a`,
+    for (const address of ['discover?surface=watch', 'discover?surface=watch&section=recent', 'discover/feed?category=screen&seed=a', ...['movie', 'show'].flatMap((kind) => [`discover/recommendations?category=screen&kind=${kind}&seed=a`, `discover/recommendations?category=screen&kind=${kind}&available=true&seed=a`, `discover/row?category=screen&kind=${kind}&genre=Drama&reason=liked&seed=a`, `for-you/coming-up?kind=${kind}&from=2020-01-01`,
       ...['library', 'provider-popular', 'provider-rated', 'provider-genre&genre=drama', 'upcoming', 'provider-upcoming'].map((variant) => `discover/browse?category=screen&kind=${kind}&variant=${variant}&seed=a`)])]) {
       const { status, text } = await call(child, 'GET', address);
       // A row that isn't there for anyone says so.

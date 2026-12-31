@@ -1,6 +1,4 @@
 {
-  "id": "daa9279b-8760-4f87-96cc-e04b1c02e995",
-  "prevId": "731db387-4f6a-42db-9f29-924d74611965",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5799,7 +5797,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "games_catalogue_facts_object": {
+          "name": "games_catalogue_facts_object",
+          "value": "jsonb_typeof(\"games\".\"catalogue_facts\") = 'object'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.history_previews": {
@@ -12916,6 +12919,10 @@
         "reading_works_edition_ids_check": {
           "name": "reading_works_edition_ids_check",
           "value": "cardinality(\"reading_works\".\"edition_ids\")<=100"
+        },
+        "reading_works_catalogue_facts_object": {
+          "name": "reading_works_catalogue_facts_object",
+          "value": "jsonb_typeof(\"reading_works\".\"catalogue_facts\") = 'object'"
         }
       },
       "isRLSEnabled": false
@@ -18299,109 +18306,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.taste_trial": {
-      "name": "taste_trial",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "work_id": {
-          "name": "work_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "medium": {
-          "name": "medium",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "stars": {
-          "name": "stars",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "today": {
-          "name": "today",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "trial": {
-          "name": "trial",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "growing": {
-          "name": "growing",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ratings": {
-          "name": "ratings",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "taste_trial_user_id_users_id_fk": {
-          "name": "taste_trial_user_id_users_id_fk",
-          "tableFrom": "taste_trial",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "taste_trial_work_id_works_id_fk": {
-          "name": "taste_trial_work_id_works_id_fk",
-          "tableFrom": "taste_trial",
-          "tableTo": "works",
-          "columnsFrom": [
-            "work_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "taste_trial_user_id_work_id_pk": {
-          "name": "taste_trial_user_id_work_id_pk",
-          "columns": [
-            "user_id",
-            "work_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.title_makers": {
       "name": "title_makers",
       "schema": "",
@@ -22239,8 +22143,10 @@
     }
   },
   "_meta": {
-    "columns": {},
     "schemas": {},
-    "tables": {}
-  }
+    "tables": {},
+    "columns": {}
+  },
+  "id": "62ae612e-dd00-4354-8cfe-28cff57160ca",
+  "prevId": "731db387-4f6a-42db-9f29-924d74611965"
 }

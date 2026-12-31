@@ -76,7 +76,7 @@ A `page` takes the place of the content, for what one button in the header or th
 
 Each page scrolls by itself and is made anew when it opens, so what is in it can scroll to where it wants to start as it is made (`onMount`), and hears when it goes: its snippet is handed `here`, which turns false the moment it is left. It is handed the page too, for a snippet that draws several of them: go by its `id`, so one that slides away keeps showing what it was.
 
-What a line in the content or in a page leads to is `deeper`, a page too. It comes from the right on push while what it came from steps left under it, and leaves the same way back. As deep as it takes: hand over another `id`, and the one before to go back a step. So a button of the frame changes what is there, and a line in it goes further in.
+What a line in the content or in a page leads to is `deeper`, a page too. It comes from the right on push while what it came from steps left under it, and leaves the same way back. As deep as it takes: hand over another `id`, and the one before to go back a step. So a button of the frame changes what is there, and a line in it goes further in. What was there steps left, also when a `page` comes along with what is deeper: that page is only made once it is out of sight, for on the way back. So hand over a `page` only where the way back leads to it.
 
 With a [Rail](Rail.md) it is never quite gone: a slim strip of what is in it stays while it is closed.
 

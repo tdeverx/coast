@@ -63,6 +63,6 @@
 {#snippet menu()}{@render stars()}<Divider />{@render sees()}{@render keeps()}{/snippet}
 <Studio id="card" title={kinds.find(({ id }) => id === kind)!.label} full {art} ground={stood} {open} {onbeside} {onclose} {options}>
   <Swap id={`${kind} ${shown?.id ?? ''} ${which} ${shape}`} what={{ kind, shown, line, shape, badges }} fit>{#snippet children(now, here)}
-    <Card name={now.shown?.name ?? names[now.kind]} art={now.shape === 'poster' ? now.shown?.talls : now.shown?.wides} icon={iconOf(now.kind)} shape={now.shape} line={now.line} caption={places.caption(now.kind)} badges={here ? badges : now.badges} corners={places.now[now.kind]} action={action && { ...action, onclick: () => {} }} {menu} onclick={() => {}} />
+    <Card name={now.shown?.name ?? names[now.kind]} art={now.shape === 'poster' ? now.shown?.talls : now.shown?.thumbs} icon={iconOf(now.kind)} shape={now.shape} line={now.line} caption={places.caption(now.kind)} badges={here ? badges : now.badges} corners={places.now[now.kind]} action={action && { ...action, onclick: () => {} }} {menu} onclick={() => {}} />
   {/snippet}</Swap>
 </Studio>

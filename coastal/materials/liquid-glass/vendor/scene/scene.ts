@@ -515,6 +515,17 @@ const sheetOf = (element: Element): { sheet?: string } => {
   return sheet ? { sheet } : {};
 };
 
+/** Coast: `data-lg-apart` on something that stands by itself beside others like it, a card in a row. */
+const standing = new WeakMap<Element, number>();
+let stands = 0;
+const apartOf = (element: Element): { apart?: number } => {
+  const one = element.closest('[data-lg-apart]');
+  if (!one) return {};
+  let apart = standing.get(one);
+  if (apart === undefined) standing.set(one, (apart = ++stands));
+  return { apart };
+};
+
 const sameBox = (a: Box | null, b: Box | null): boolean =>
   a === b ||
   (a !== null &&
@@ -2428,6 +2439,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           rank: record.rank,
           ...(record.surfaceParent && { within: record.surfaceParent.id }),
         ...sheetOf(record.element),
+        ...apartOf(record.element),
           screen: (aheadX || aheadY) && ridesPage(record.element) ? { ...record.screen, x: record.screen.x - aheadX, y: record.screen.y - aheadY } : record.screen,
           size: record.size,
           // At nothing the renderer would leave out what stands on it too.
@@ -2462,6 +2474,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         rank: record.rank,
         ...(record.surfaceParent && { within: record.surfaceParent.id }),
         ...sheetOf(record.element),
+        ...apartOf(record.element),
         screen: (aheadX || aheadY) && ridesPage(record.element) ? { ...record.screen, x: record.screen.x - aheadX, y: record.screen.y - aheadY } : record.screen,
         size: record.size,
         opacity: record.opacity,
