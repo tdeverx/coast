@@ -12,7 +12,7 @@ export class Themes {
   constructor(kept?: Kept, private keep: (kept: Kept) => void = () => {}) { if (kept) this.#kept = kept; }
   readonly now: Named = $derived(this.all.find(({ id }) => id === this.#kept.id)!);
   /** What a theme is made of on the page now, with what someone turned on or off in it. */
-  worn = (one: Named): Theme => ({ ...one[scheme.now], does: this.#kept.does?.[one.id] });
+  worn = (one: Named): Theme => ({ ...one[scheme.now], does: { ...one[scheme.now].does, ...this.#kept.does?.[one.id] } });
   /** What the one in use does. */
   readonly does: Required<Does> = $derived(doing(this.now.dark.primary, this.worn(this.now)));
   /** Turns one of those on or off in the theme in use. Back to how the theme comes, nothing is kept. */
