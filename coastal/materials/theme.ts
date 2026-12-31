@@ -24,7 +24,7 @@ export type Finish = {
 };
 export type Slot = 'primary' | 'secondary' | 'controls';
 /**
- * What glass does that a plain body doesn't, each on or off by itself. Left out, it is as the finish has it: on for glass and off for what is plain. A plain body that has any of the first four on is drawn by the glass, in its own blur and colour, and costs what glass costs.
+ * What glass does that a plain body doesn't, each on or off by itself. Left out, it is as the finish has it: on for glass and off for what is plain. What is plain and has one of the first four on is drawn by the glass for as long as that shows, in its own blur and colour, and costs what glass costs then: a card in use, a group while two of it touch, and all of it for the other two.
  */
 export type Does = {
   /** The clear sheet over a card that is pointed at or picked bends the picture, and more while it is held. */

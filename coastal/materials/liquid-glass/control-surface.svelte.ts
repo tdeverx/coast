@@ -109,6 +109,7 @@ export function controlSurface(
   let before: { handle: GlassSurfaceHandle; timer: ReturnType<typeof setTimeout> } | undefined;
   const forget = () => { if (!before) return; clearTimeout(before.timer); before.handle.remove(); before = undefined; };
   $effect(() => forget);
+  $effect(() => (joins ? group?.flowing() : undefined));
   provideSurface(() => active);
   let awake = true;
   let fallbackFrame = 0;
@@ -152,7 +153,7 @@ export function controlSurface(
     const scene = read?.();
     if (!element) return;
     injectStyles(element.ownerDocument);
-    const shared = joins && group && !group.plain ? group : undefined;
+    const shared = joins && group && !group.flat ? group : undefined;
     // Two of the same kind on one node would be in each other's way.
     if (before && before.handle.id < 0 === !!shared) forget();
     const initial = untrack(options);

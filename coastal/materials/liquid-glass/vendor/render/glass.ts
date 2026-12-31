@@ -22,6 +22,7 @@ import {
   uniforms,
 } from "./gl";
 import { type Box, expand, fromRect, union, EMPTY } from "./rect";
+import { MERGE_MAX_RADIUS, gapBetween, meltsFrom } from "../core/melt";
 import cornerSource from "./shaders/corners.glsl?raw";
 import fullscreenVertex from "./shaders/fullscreen.vert.glsl?raw";
 import glassFragment from "./shaders/glass.frag.glsl?raw";
@@ -29,10 +30,6 @@ import lightingSource from "./shaders/lighting.glsl?raw";
 import tabDispersion from "./shaders/tab-dispersion.frag.glsl?raw";
 
 export const MAX_SHAPES = 12;
-
-/** Merging, in CSS px: shapes start melting 7.33 px apart and fully merge at a 24 px radius. */
-const MERGE_START_GAP = 7.33;
-const MERGE_MAX_RADIUS = 24;
 
 const UNIFORMS = [
   "uFragToLocal",
@@ -178,14 +175,7 @@ function visible(shape: Shape): boolean {
 function mergeRadius(a: Shape, b: Shape): number {
   const largest = Math.min(a.merge, b.merge, MERGE_MAX_RADIUS * 4);
   if (largest <= 0) return 0;
-  const start = (MERGE_START_GAP * largest) / MERGE_MAX_RADIUS;
-  const dx =
-    Math.abs(a.rect.x + a.rect.width / 2 - (b.rect.x + b.rect.width / 2)) -
-    (a.rect.width + b.rect.width) / 2;
-  const dy =
-    Math.abs(a.rect.y + a.rect.height / 2 - (b.rect.y + b.rect.height / 2)) -
-    (a.rect.height + b.rect.height) / 2;
-  const gap = Math.max(dx, dy);
+  const start = meltsFrom(largest), gap = gapBetween(a.rect, b.rect);
   if (a.taperMerge && b.taperMerge && gap > 0) {
     // At the midpoint the smooth minimum is gap/2 - radius/4. The bridge
     // breaks at radius = 2*gap. Approach that threshold quadratically so

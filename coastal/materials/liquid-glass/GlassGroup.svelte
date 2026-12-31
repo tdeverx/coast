@@ -8,10 +8,12 @@
   import { easedOptions } from './eased-options.svelte';
   import { computedRadii } from './vendor/scene/surface';
   import { sameShapes } from './vendor/motion/shape';
+  import { anyMelts } from './vendor/core/melt';
+  import { RESERVE_AFTER_MS } from './vendor/scene/reserve';
   import { useMaterialScene, useRunning } from './scene-context';
   import { ANY_MATERIAL, CLEAR_SHEET } from './plain';
   import type { Made } from '../materials';
-  import { groupRect, joinedTo, morphScale, provideMaterialGroup, provideSurface, shapeWithin, thread } from './surface-context';
+  import { groupRect, joinedTo, morphScale, provideMaterialGroup, provideSurface, readied, shapeWithin, thread } from './surface-context';
   import { resized } from '../resized';
 
   /** How much further a piece on its way stays attached than two that only stand close. */
@@ -21,6 +23,8 @@
   type Props = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & GroupLook & {
     /** With `plain` nothing flows together: each member draws the body it says, in its own place. */
     options?: Made;
+    /** What its members are while none of them touch, when the page can draw that. It looks the same, so the glass takes over only while something flows. */
+    apart?: Made;
     spacing?: number;
     /** Off, those that come close overlap and stay what they are. */
     flows?: boolean;
@@ -29,12 +33,15 @@
   };
 
   let {
-    options, spacing = 7.33, flows = true, children, element = $bindable(),
+    options, apart, spacing = 7.33, flows = true, children, element = $bindable(),
     material, tint, appearance, floating, labelsInGlass = false, liftable, adaptive, ...attrs
   }: Props = $props();
   const appearanceOptions = $derived({ material, tint, appearance, floating, labelsInGlass, liftable, adaptive, keepsTone: undefined, ...options });
   const shown = easedOptions(() => appearanceOptions, () => element, useLink());
-  const readScene = useMaterialScene(), running = useRunning(), flat = $derived(!!options?.plain);
+  const readScene = useMaterialScene(), running = useRunning();
+  /** Whether any of them touch now, and whether the glass that draws that is on the screen. */
+  let near = $state(false), there = $state(false), flowing = $state(0);
+  const flat = $derived(!!options?.plain || (!!apart?.plain && !near && !flowing));
   type Member = {
     options: SurfaceOptions;
     layers: Map<string, readonly Shape[]>;
@@ -108,7 +115,10 @@
   };
   provideSurface(() => parent);
   provideMaterialGroup({
-    get plain() { return options?.plain; },
+    get plain() { return options?.plain ?? (flat || !there ? apart?.plain : undefined); },
+    get flat() { return flat; },
+    touch,
+    flowing() { flowing += 1; return () => { flowing -= 1; }; },
     addSurface(node, initial = {}) {
       const member: Member = { options: initial, layers: new Map(), size: { width: 0, height: 0 } };
       members.set(node, member);
@@ -124,11 +134,44 @@
         onTone(listener) { return parent?.onTone(listener) ?? (() => {}); },
         setShapes(shapes, layer = 'default') { member.layers.set(layer, shapes); touch(); },
         update(next) { member.options = { ...member.options, ...next }; member.radii = undefined; touch(); },
-        // Turned into something that is no glass it stays one of the group, and its markup said so before this runs.
-        remove() { members.delete(node); if (!node.dataset.plain) node.removeAttribute('data-lg-member'); touch(); },
+        // A piece of the kit says so in its markup, and stays one of the group when it turns into something that is no glass.
+        remove() { members.delete(node); if (!node.hasAttribute('data-coast-liquid-material')) node.removeAttribute('data-lg-member'); touch(); },
       };
       return handle;
     },
+  });
+
+  /** How far one of them flows. A piece that can connect pulls a longer thread, which thins until it snaps. Its neighbours answer in kind. */
+  function mergeOf(node: HTMLElement, connects: boolean) {
+    const reach = flows ? Math.max(0, spacing) * (24 / 7.33) : 0, piece = node.closest<HTMLElement>('[data-lg-piece]');
+    return connects ? reach * (piece ? (morphScale.get(piece) ?? 1) * thread(joinedTo.get(piece) ?? 0) : REACH) : reach;
+  }
+  const connecting = (host: HTMLElement) => !!host.querySelector('[data-lg-piece]');
+  const unseen = (box: { width: number; height: number }, wide: number) => !box.width || !box.height || box.width <= wide * 0.001;
+  /** The same for those the page draws. */
+  function touches(host: HTMLElement) {
+    const connects = connecting(host), bodies = [];
+    for (const node of host.querySelectorAll<HTMLElement>('[data-lg-member]')) {
+      if (node.closest('[data-lg-group]') !== host || node.hasAttribute('data-lg-hidden')) continue;
+      const rect = groupRect(node, host);
+      if (!unseen(rect, node.offsetWidth)) bodies.push({ rect, merge: mergeOf(node, connects) });
+    }
+    return { bodies, melts: anyMelts(bodies) };
+  }
+
+  $effect(() => {
+    const scene = readScene?.();
+    if (!scene || !element || !flat || !apart || options?.plain) return;
+    const host = element, still = resized(touch, host);
+    const stop = scene.animate(() => {
+      if (!dirty && !scene.layoutChanged) return false;
+      dirty = false;
+      const { bodies, melts } = touches(host);
+      if (melts || (bodies.length && !readied.has(scene))) { readied.add(scene); near = true; }
+      return false;
+    }, { movesLayout: false });
+    touch();
+    return () => { still(); stop(); };
   });
 
   $effect(() => {
@@ -136,8 +179,9 @@
     if (!scene || !element) return;
     const host = element;
     if (flat) {
-      if (!running() || host.parentElement?.closest(ANY_MATERIAL)) return;
-      const sheet = scene.addSurface(host, CLEAR_SHEET);
+      if ((!running() && !apart) || host.parentElement?.closest(ANY_MATERIAL)) return;
+      // Held ready, as the lens of a bar of choices is: it draws nothing, and the renderer stays.
+      const sheet = scene.addSurface(host, apart ? { ...CLEAR_SHEET, lensHeight: 1 } : CLEAR_SHEET);
       parent = sheet;
       return () => { sheet.remove(); parent = undefined; };
     }
@@ -146,14 +190,16 @@
     let previous: readonly Shape[] = [];
     const still = resized(touch, host);
     const heard = scene.onAway((away) => { fallback = away; });
+    // Heard before the screen shows it, so the page takes its bodies away with the picture that has the glass.
+    const came = new MutationObserver(() => { there = host.hasAttribute('data-lg-entered'); touch(); });
+    came.observe(host, { attributeFilter: ['data-lg-entered'] });
+    let rest: ReturnType<typeof setTimeout> | undefined;
     const stop = scene.animate(() => {
       if (!dirty && !scene.layoutChanged) return false;
       const changed = dirty;
       dirty = false;
       const ownOptions = readOptions();
-      const near = flows ? Math.max(0, spacing) * (24 / 7.33) : 0;
-      // A piece that can connect pulls a longer thread, which thins until it snaps. Its neighbours answer in kind.
-      const connects = !!host.querySelector('[data-lg-piece]');
+      const connects = connecting(host);
       const shapes: Shape[] = [];
       let wide = 0, high = 0;
       const tints = [...members.values()].map(({ options: { tint } }) => (tint ? parseColor(tint) : null));
@@ -165,10 +211,9 @@
         const own = tints[at++] ?? none;
         if (!node.isConnected || node.hasAttribute('data-lg-hidden')) continue;
         const box = groupRect(node, host);
-        const piece = node.closest<HTMLElement>('[data-lg-piece]');
-        const merge = connects ? near * (piece ? (morphScale.get(piece) ?? 1) * thread(joinedTo.get(piece) ?? 0) : REACH) : near;
+        const merge = mergeOf(node, connects);
         const size = sizeOf(node, member);
-        if (!box.width || !box.height || box.width <= size.width * 0.001) continue;
+        if (unseen(box, size.width)) continue;
         const local = [...member.layers.values()].flat();
         const body = !node.hasAttribute('data-lg-group-shaped');
         if (member.options.body !== false && body && !local.some((s) => s.role === 'body')) {
@@ -202,14 +247,21 @@
       if (!sameShapes(previous, shapes)) {
         previous = shapes;
         handle.setShapes(shapes, 'members');
+        clearTimeout(rest); rest = undefined;
       }
+      // Everything stands clear again, and has for a moment: the page draws it from here on.
+      if (anyMelts(shapes.filter(({ role }) => role === 'body'))) { clearTimeout(rest); rest = undefined; }
+      else if (untrack(() => near && there)) rest ??= setTimeout(() => { near = false; }, RESERVE_AFTER_MS);
       return false;
     }, { movesLayout: false });
     return () => {
       heard();
       still();
       stop();
+      came.disconnect();
+      clearTimeout(rest);
       handle.remove();
+      there = false;
     };
   });
 
