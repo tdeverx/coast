@@ -8,6 +8,6 @@ export function tuned(): readonly Named[] {
   let was: unknown;
   try { was = JSON.parse(localStorage.getItem(key) ?? ''); } catch { return presets; }
   if (!Array.isArray(was)) return presets;
-  const filled = (from: Partial<Named['dark']> | undefined, start: Named['dark']): Named['dark'] => ({ primary: { ...start.primary, ...from?.primary }, secondary: { ...start.secondary, ...from?.secondary }, controls: { ...start.controls, ...from?.controls } });
+  const filled = (from: Partial<Named['dark']> | undefined, start: Named['dark']): Named['dark'] => ({ ...start, primary: { ...start.primary, ...from?.primary }, secondary: { ...start.secondary, ...from?.secondary }, controls: { ...start.controls, ...from?.controls } });
   return presets.map((one) => { const had = (was as (Partial<Named> | null)[]).find((it) => it?.id === one.id); return { ...one, dark: filled(had?.dark, one.dark), light: filled(had?.light, one.light) }; });
 }

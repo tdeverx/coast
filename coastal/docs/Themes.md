@@ -27,5 +27,5 @@ Give it every theme there is, on a picture that shows what the materials do: not
 ```
 
 - The rounds are real glass, so a theme never looks better here than in use. Standing still they are not drawn again, and far from the screen there is only the picture.
-- Picking one does not set anything by itself. Set `theme` in `onpick`.
+- Picking one does not set anything by itself. Set `theme` in `onpick`, `does` too: a theme may come with some of it on, as Coast's Plain does with `cards` and `flows`.
 - `menu` is for what can be done with one, like copying it. Have the same somewhere in sight too.
