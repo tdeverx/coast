@@ -6,9 +6,14 @@
     "With flow together on, glass draws a group in Plain only while its pieces touch. Checked in Chromium without a graphics card, not on a Mac.",
     "A control that joins its glass group is counted without its own effect hearing of the count, which looped before.",
     "Settings opened from the hub slide over the hub's own rows: a page under something deeper is made once what was there is out of sight.",
-    "Cards that lie down show thumb art; TMDB's titled backdrop is kept as the thumbnail."
+    "Cards that lie down show thumb art; TMDB's titled backdrop is kept as the thumbnail.",
+    "What comes out of what someone follows and what they kept for later are one row on For You, Still to come."
   ],
   "files": {
+    "docs/behaviour.md": {
+      "previous": "76f2e3bffc001dc19ae13a19a16e086c6efeb9cb2979a10760455e6f8023d617",
+      "current": "c37437119cb68a261a3900ac7737d073110a3cd83e1af2810a8137fe67fa3100"
+    },
     "package.json": {
       "previous": "ae53d6c35c0ee5ed8d401aca1d4a0ccc717843e3d4516988834810269e5cd84f",
       "current": "0a18fd54120ed1aaa50a9624ea5cb684057730820215563ee815a623a3094d3d"
@@ -23,7 +28,11 @@
     },
     "src/next/card/Title.svelte": {
       "previous": "2b3a75e3597d5fd8b25ea80b56a2dbe3071417214c81c285e69ffbc531beea79",
-      "current": "1780d4a985686a5a57f4b79425c5adb3a3d6c516653009ab4421ebdd11baabd9"
+      "current": "1efe2d163d452f513394141d34f4b71a5d7855ac237700c4e6228ae97708a9cf"
+    },
+    "src/next/for-you/cards.ts": {
+      "previous": "677c8fe4f1f21bfed169d72c39372f455f0427ba64ab8810549a78887fff4727",
+      "current": "6c0bb447105cacaf9b0df3bc5ceb6014bc5fc8857a4247d311631ae4049bf082"
     },
     "src/next/titles.ts": {
       "previous": "ca2fdb2cc2e18147fa58516498d16c1d885b0d434d5414d1717b603173c6fd8a",
