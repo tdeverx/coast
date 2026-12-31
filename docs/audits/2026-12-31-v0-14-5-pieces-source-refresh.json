@@ -1,0 +1,113 @@
+{
+  "epoch": "v0-14-5-pieces-2026-12-31",
+  "baseline": "bfc216f0790f16804270f0e974df2cfcc0a1dd21",
+  "blanketAcceptance": false,
+  "review": [
+    "An answer about a genre, theme, studio or person keeps a direct pull next to the fitted one: half of it at twelve ratings, then six divided by the number of ratings. The twelfth rating used to cut an answer's weight at once. Comparisons with single titles can cool a match towards 50 and no longer take it below. Only the person's own fit can call something a dislike. The version of the personal match goes up, so every profile is fitted again at the next refresh. The stored shape stays the same.",
+    "Every comparison with single titles stops at 50, those with studios, people and stories too.",
+    "Discord is a service like the others: linked accounts, a status the server keeps, and signing in for accounts that were linked first and switched it on. Migration 0179 adds one table.",
+    "How much progressive blur there is belongs to a theme and is kept with it. The choices are the same."
+  ],
+  "files": {
+    "docs/README.md": {
+      "previous": "bee69ab2d61a826455068ca4cf392bd789fcba1dda512b5d37835433d6529abb",
+      "current": "a52f8cff4ccec76ee28abbc1115df078ef0ded5d58579cec4211aaf68d9667ca"
+    },
+    "docs/providers.md": {
+      "previous": "eb5129f7680a73b87d8b251a8e53de728a87bf55ed4058b1caf46a757b913c37",
+      "current": "39e4cfeb6115cd62b1d9c40126fe7628eacd92d9297f547c98ac2405a174c236"
+    },
+    "docs/roadmap.md": {
+      "previous": "82a4210f177e9ee19058ed6e4bb2023e3b4e3fb36fbf4b620e63d15d5f17784f",
+      "current": "df4807b743e6961e119ffa22960948e934e703b9c37e8f390b0f04bbe6a478fe"
+    },
+    "docs/taste-match.md": {
+      "previous": "8f0853f955c4a5179dcd7d96557f1d0279604df5dd0298ab14e48de646cf3151",
+      "current": "e4a387b52d25af54fa0c55e749b97997c6383b82777e1804d95e77e0830b0833"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "36e26cf2025a53baf169a713ec3751427268651cdf4a4774e549dd4fd2370126",
+      "current": "976075e32dadd8688483ff1d06ebb458cd8785e259ae79a06e7b7b38030c00be"
+    },
+    "package.json": {
+      "previous": "0a18fd54120ed1aaa50a9624ea5cb684057730820215563ee815a623a3094d3d",
+      "current": "74e880044e0db3e75bf03368dfd5e586f626473713c0c997dcb7a7ac5c97df80"
+    },
+    "src/hooks.server.ts": {
+      "previous": "b7d7c01e7ba713892d5d17ce3d5909b799cfebe7b4ff53358ffc6940db34b8c1",
+      "current": "43e71c41e9eba7d5041a3fc95593a1ad42fbbba73244b86f37e1a1fd6932127c"
+    },
+    "src/lib/diagnostics.ts": {
+      "previous": "c38b9285f20c070f635a10de46be39184f552c29a40f100595f3cfae63702197",
+      "current": "b534287fa055be0786ebe32b86aa6ab7678849fd31676391d894e4634fc1286f"
+    },
+    "src/lib/providers/instances.server.ts": {
+      "previous": "52b6f4cfc1b46a8ceec1a3c17d1d777f8eda57c49bacc7255d9caf20668a488a",
+      "current": "4eee0a9fc100639ebf6b71b1fa4710a3a4a794ce5d2362d7337e3642506bbee1"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "c2906ff22cc10b12e1d2e16639602de36f10d41cfe27b6d696fc0b3560f6d951",
+      "current": "b3dbf0dc9916b0a3613c5e13bb5bd3856cc9dad0fb2dea16677ab060fcbdfb0b"
+    },
+    "src/lib/server/api/providers.server.ts": {
+      "previous": "5e3e61f33c106bf3a4392079aef5c7453be944148b5822a8daebe1f1bca993a7",
+      "current": "5e8601729df53d4b00f261c8913d0047b952810141b79c9f99e52972e1292e90"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "893197a32889ae42df1988dbcf7d523ff78027ccffa610e8113a6ad0483d8de5",
+      "current": "b02128d2605d1f062f2caca4e3db7e6b9138471bd457212cf0dcab7bac18a1ed"
+    },
+    "src/lib/server/security/provider-fetch.ts": {
+      "previous": "ff4656392af8b6138416d44aaffe767d7adabd55ef3e7b371ee5a336b4212cd4",
+      "current": "9eb7aeea5c849b927ea505fe8843586278cafdb5d2d7b6bb2fc54625b0c33dea"
+    },
+    "src/lib/server/startup.ts": {
+      "previous": "7cd225c9d7bb1ee47a0ddc9b8f470b9c127e38fe6da4d7ff857e2b7d1bc56474",
+      "current": "1d6c06657f929daa3fe8cd4bab5aed5be90a6cc174a36156abf1fe7223e87335"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "0a82f536229f4bb20b36c944c2adfdd0832fa1d386ab3d2644dd0f3024dfe0fb",
+      "current": "300e2738f729be436fc84f13ded9cde58c0ede849536a28f1fc3e43a793911a2"
+    },
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "14a19ff7418a7de084ae60cb9a97fc3b389110a9e0d710af4eb4d23079836ec2",
+      "current": "1010d8c5bed100f81dd8fcf26625b71e25d018e48702c030a525ee7c97ed6a07"
+    },
+    "src/lib/social/taste-feedback.ts": {
+      "previous": "726ef06c1ba2983a22cc84d58532de38d3baa1fb43ba23766b680ef87300966d",
+      "current": "9f8c7c7d98dc431006af3de850ff1f74737dc1a96b492921471290d4f5b3b2e6"
+    },
+    "src/lib/social/taste-selected-rules.ts": {
+      "previous": "6c30bc4b6bb6a16df074e1555e249a621be93c23d22ff53fb0ed845eb8476753",
+      "current": "b8b079222079900da37149e526eff0184fb30251d61e543cacc96e0bce572353"
+    },
+    "src/lib/ui/labels.ts": {
+      "previous": "d79004f3a3989eb9545d5fe0918518b17ef72416d25fc97fc10ef1a6d95b1e76",
+      "current": "690c1c10847c077dd0b5cb48cd8ffd09800f76a392017c297c019aa67e130090"
+    },
+    "src/next/Shell.svelte": {
+      "previous": "b4673d6d86102777274de3b8f4ea030711a2545fbbe576bfc95cc2b86fa64086",
+      "current": "0febebdc6088cfbf3d67aae3a977b7dbbbe5bfb84c496208d2c154f1b633a5b9"
+    },
+    "src/next/search/doors.ts": {
+      "previous": "c4dd3886421e2f5eda2380ef12c63d10c2152e36369ac4a9c297b262276f600a",
+      "current": "e4b04f056f4300dc8360bc094faa822bd754eb9042046f209663d64ac93cfd58"
+    },
+    "src/next/settings/yours.ts": {
+      "previous": "3042f4310b52b9f500f47e585ee3f3c15d8a75b457ba9c993020c0fe46ade008",
+      "current": "412b7c4daa5c0e7add0c04e8c7848e237ec12abd92727e4f02d13a77b86cda02"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "5fe7dd7bae50adb5de70fe03b24d92514f9a1dd31acf3d5e48f7cdbfef583b91",
+      "current": "f6a6f2f2d6bd536989cff6a49c9d00948a7bdc1770093899dafc8945bc55140a"
+    },
+    "tests/taste-feedback.test.ts": {
+      "previous": "f8c071a51c6adfe9b220d2efe68cdcbd0f96e66fc38847c1b80d843e6dfcb9bd",
+      "current": "fa31e3163bb533c0f6180d69858276428f522053da34e2e803a26fc569016917"
+    },
+    "tests/taste-selected-rules.test.ts": {
+      "previous": "3cd21860a3f164bf16fa47b8f82e72557b903baa291692e19c0be9fdcfbebece",
+      "current": "ba0155772279e76439023ff2a8adc949a0c990737942ce712a65c51c5b67e33d"
+    }
+  }
+}

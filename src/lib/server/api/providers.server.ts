@@ -1,6 +1,7 @@
 
 import * as v from 'valibot';
 import { requireAdmin } from '#lib/server/auth/index.js';
+import { askerOf, requireOwn } from '#lib/server/auth/security.server.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { listProviders, configureInstance } from '#lib/providers/instances.server.js';
 import { setInstanceEnabled, deleteInstance } from '#lib/application/provider-sources.server.js';
@@ -54,6 +55,13 @@ export async function handleProviders(context: ApiContext): Promise<Response | u
         );
       else if (path[1] === 'steam' && path[2] === 'start' && method === 'POST')
         result = await (await import('#lib/providers/steam/connection.server.js')).startSteam(uid,uuid(body.instanceId),url.origin);
+      else if (path[1] === 'discord' && path[2] === 'start' && method === 'POST') {
+        const link = askerOf(context.locals), instanceId = uuid(body.instanceId);
+        // A managed profile has nobody but its owner to answer for what it shows out there.
+        await requireOwn(link);
+        if ((await listProviders(uid)).some(({ id, connection }) => id === instanceId && connection?.status === 'connected')) throw new AppError(409, 'Disconnect the Discord account that is linked before linking another.');
+        result = await (await import('#lib/providers/discord/connection.server.js')).leaveForDiscord(context, instanceId, { link });
+      }
       else if (path[1] === 'trakt' && path[2] === 'start' && method === 'POST')
         result = await startTraktAuthorization(uid, uuid(body.instanceId),{origin:url.origin,sessionId:context.locals.home?.sessionId??'',returnTo:'/settings/connections'},body.traktSync);
       else if (path[2] === 'music' && path.length === 5 && path[4] === 'artwork' && method === 'GET')
@@ -87,6 +95,8 @@ export async function handleProviders(context: ApiContext): Promise<Response | u
         result = await (await import('#lib/providers/connections.server.js')).updateLiveRead(uid,uuid(path[1]),body);
       else if (path[2] === 'steam-imports' && method === 'POST')
         result = await (await import('#lib/providers/steam/connection.server.js')).updateSteamImports(uid,uuid(path[1]),body);
+      else if (path[2] === 'discord' && method === 'POST')
+        result = await (await import('#lib/providers/discord/connection.server.js')).setDiscord(askerOf(context.locals), uuid(path[1]), body);
       else if (path[2] === 'sync' && method === 'POST')
         result = await updateSyncPreferences(uid, uuid(path[1]), body);
       else if (['disable', 'enable'].includes(path[2]) && method === 'POST') {

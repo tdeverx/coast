@@ -57,8 +57,8 @@
 {#snippet asks({ id, label, icon, kind, optional, hint }: Asks)}
   <Cell {icon} label={says(label)}><Field {kind} required={!optional} placeholder={locked ? 'Kept, type a new one' : hint ?? (optional && 'Optional')} autocomplete="off" bind:value={() => written[id] ?? '', (value) => { written[id] = value; }} /></Cell>
 {/snippet}
-<!-- Trakt only sends people back to an address it was told. -->
-{#snippet returns()}{#if service.id === 'trakt'}<Cell icon="link" label="Redirect address" line="Fill this in at Trakt"><Field readonly value={`${page.url.origin}/connections/trakt/callback`} /></Cell>{/if}{/snippet}
+<!-- Trakt and Discord only send people back to an address they were told. -->
+{#snippet returns()}{#if service.id === 'trakt' || service.id === 'discord'}<Cell icon="link" label="Redirect address" line={`Fill this in at ${service.name}`}><Field readonly value={`${page.url.origin}/connections/${service.id}/callback`} /></Cell>{/if}{/snippet}
 
 {#if one}
   <Stack>

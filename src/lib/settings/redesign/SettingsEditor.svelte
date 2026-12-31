@@ -113,7 +113,7 @@
   let undoReset = $state<Record<string, unknown>>();
   const draftForm = 'coast-settings-draft';
   const connectionProviders = $derived(data.providers.filter(provider =>
-    provider.enabled && !['tmdb', 'igdb'].includes(provider.provider)));
+    provider.enabled && !['tmdb', 'igdb', 'discord'].includes(provider.provider)));
   const connection = $derived(connectionProviders.find(provider => provider.id === location.service));
   const integration = $derived(data.providers.find(provider => provider.id === location.integration));
   const headingLocation = $derived({
@@ -341,7 +341,7 @@
   const conflictOptions = $derived.by(() => {
     const options = choices<string>([['manual', 'Review each conflict'], ['coast', 'Prefer Coast']], 'refresh');
     for (const provider of data.providers) {
-      if (!provider.enabled || ['tmdb', 'igdb'].includes(provider.provider) || provider.connection?.status !== 'connected') continue;
+      if (!provider.enabled || ['tmdb', 'igdb', 'discord'].includes(provider.provider) || provider.connection?.status !== 'connected') continue;
       const account = provider.connection.username ? ` · ${provider.connection.username}` : '';
       options.push({ id: provider.connection.id, label: `Prefer ${provider.name}${account}`, icon: 'link' });
     }
@@ -1251,7 +1251,7 @@
             {#await loadIntegrations()}{@render loadingSection()}
             {:then { default: IntegrationSettings }}
               <IntegrationSettings editId={location.integration} onreturn={() => onsection('/settings/integrations', { replace: true })}
-                providers={data.providers} experimentalGaming={data.integrationMedia.gaming} experimentalComics={data.integrationMedia.comics} />
+                providers={data.providers.filter(({ provider }) => provider !== 'discord')} experimentalGaming={data.integrationMedia.gaming} experimentalComics={data.integrationMedia.comics} />
             {:catch}{@render failedSection()}{/await}
             {#if !location.integration}
               <AuthSurface>{@render pageLink('Catalogue review', '/settings/integrations?view=catalogue-review', 'library')}</AuthSurface>

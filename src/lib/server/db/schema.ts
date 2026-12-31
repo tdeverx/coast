@@ -519,7 +519,7 @@ export const externalIds = pgTable(
 
 export const providerInstances = pgTable('provider_instances', {
   id: uuid('id').primaryKey().defaultRandom(),
-  provider: text('provider').$type<'jellyfin' | 'trakt' | 'tmdb' | 'seerr' | 'igdb' | 'steam' | 'comic-vine'>().notNull(),
+  provider: text('provider').$type<'jellyfin' | 'trakt' | 'tmdb' | 'seerr' | 'igdb' | 'steam' | 'comic-vine' | 'discord'>().notNull(),
   name: text('name').notNull(),
   baseUrl: text('base_url').notNull(),
   serverIdentity: text('server_identity'),
@@ -568,6 +568,18 @@ export const providerConnections = pgTable(
     index('connections_instance_status_idx').on(t.instanceId, t.status),
   ]
 );
+
+/** What stands on someone's Discord profile now, so that it can be changed and taken down after a restart too. */
+export const discordStatuses = pgTable('discord_statuses', {
+  connectionId: uuid('connection_id').primaryKey().references(() => providerConnections.id, { onDelete: 'cascade' }),
+  /** What Discord calls it, encrypted. Empty when the last try did not work. */
+  token: text('token'),
+  shown: jsonb('shown').$type<import('../../providers/discord/activity').Activity>(),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  failures: integer('failures').notNull().default(0),
+  /** Nothing is asked of Discord before that. */
+  waitsUntil: timestamp('waits_until', { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const userIdentities = pgTable('user_identities', {
   instanceId: uuid('instance_id').notNull().references(() => providerInstances.id, { onDelete: 'cascade' }),

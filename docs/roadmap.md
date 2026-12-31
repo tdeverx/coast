@@ -42,7 +42,8 @@ Alpha means features are still going in. Beta starts once they are all in and th
 
 Beside that, without an order:
 
-- A Discord connection, and other Jellyfin and Seerr apps connecting through Coast.
+- More of Discord: Coast inside a call, a bot, messages. [The status, linking and signing in](discord.md) are there.
+- Other Jellyfin and Seerr apps connecting through Coast.
 - What changed since your last visit, once versions are steady.
 - Parties: voice, sharing transcodes between people, playing together with VRChat.
 - Reading: exact editions, author pages and release dates, MOBI and AZW, music while reading, audiobooks beside their words, comics panel by panel.

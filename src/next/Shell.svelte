@@ -4,7 +4,7 @@
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Pages, Weather, blurs, device, grey, onGlassStop, screen, softer, watchDevice, type NoteContent } from 'coastal';
+  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Pages, Weather, device, grey, onGlassStop, screen, softer, watchDevice, type NoteContent } from 'coastal';
   import { greyAreaAt, isGreyIn, type GreyArea } from '#lib/media/grey-areas.js';
   import Picking from './card/Picking.svelte';
   import Viewport from './Viewport.svelte';
@@ -34,6 +34,7 @@
   import { telling } from './reports/telling';
   import { askFor, asking } from './requests/asking';
   import { leftToAsk } from './requests/words';
+  import { asker } from './ask.svelte';
   import { Hub, provideHub } from './hub/hub.svelte';
   import { Yours } from './settings/yours.svelte';
   import { onDevice, wearThemes } from './settings/themes.svelte';
@@ -58,7 +59,6 @@
   import { Sleep } from './player/sleep.svelte';
   import { partyHere, Talk } from './player/talk.svelte';
   import { closeReading, reader } from '#lib/reading/client.svelte.js';
-  import { MediaQuery } from 'svelte/reactivity';
   import { making } from './lists/making.svelte';
   import Putting from './lists/Putting.svelte';
   import { leads } from './makers/leads.svelte';
@@ -169,6 +169,12 @@
     if (first === 'search') { if (page.url.pathname !== '/search') void search.seek(searchParams); return true; }
     if (first === 'planning' && hub.planning.can && searchParams.has('party')) { void hub.planning.read(); hub.plan(`party:${searchParams.get('party')}`); return true; }
     // What an email or another app leads to.
+    // Join the party on someone's Discord profile. A browser only plays after a press, so it asks here.
+    if (first === 'for-you' && searchParams.has('join')) {
+      const who = searchParams.get('join')!;
+      if (hub.may().parties && who !== user?.id) asker.now = { title: 'Join the party?', message: 'You watch along from where they are.', yes: 'Join', run: () => void hub.going.along(who) };
+      return true;
+    }
     if (first === 'for-you' && searchParams.has('friends') && hub.may().friends) { hub.meet(); return true; }
     if (first === 'for-you' && searchParams.has('notifications')) { hub.hear('activity'); return true; }
     // An address in Backstage someone came to with a PIN.
@@ -300,14 +306,6 @@
 
   // One watch for a device that cannot keep up, for every page.
   $effect(() => watchDevice());
-  // What someone chose for a slow device reaches every blur in the kit. Until then there is none. On Automatic a device held in the hand fades what scrolls away and keeps every blur that stands, and so does one that struggles.
-  const handheld = new MediaQuery('pointer: coarse');
-  $effect(() => {
-    const chosen = yours.now('progressive');
-    blurs.none = chosen === 'none';
-    blurs.progressive = chosen !== 'off';
-    blurs.away = chosen === 'on' || (chosen !== 'off' && !handheld.current && !device.struggles);
-  });
   // How many pictures this browser keeps is set for the browser and not for the account.
   const keeps = $derived(yours.now('kept-pictures') as number);
   $effect(() => { if (user) void keepPictures(user.id, keeps); });

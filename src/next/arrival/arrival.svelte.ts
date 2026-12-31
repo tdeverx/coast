@@ -81,6 +81,7 @@ export class Arrival {
     else if (way === 'claim') { this.trail = ['claim']; this.#link = link; void this.claims(); }
     else if (way === 'made') { this.trail = ['ready']; void this.#welcome(); }
     else this.trail = [way === 'titles' ? 'titles' : way === 'waits' ? 'waits' : 'you'];
+    if (page.said) this.error = page.said;
   }
 
   readonly step = $derived(this.trail.at(-1)!);
@@ -219,6 +220,8 @@ export class Arrival {
     void look();
     return () => { gone = true; clearTimeout(timer); this.scan = undefined; };
   };
+  /** They sign in at Discord and come back. */
+  discord = () => this.#does(async () => { location.assign((await api<{ url: string }>('sign-in/discord', this.#next())).url); });
   letter = () => {
     const { step } = this;
     if (step === 'safe') return this.#does(() => this.#join('email'));

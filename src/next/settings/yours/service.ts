@@ -18,6 +18,8 @@ export type Login = {
   managedReconnect?: boolean;
   connection: { id: string; accountGeneration: string; username: string | null; status: string; settings: Kept } | null;
 };
+/** All it has to set, whichever group it is in. */
+export const settingsOf = (login: Login | undefined): Setting[] => (login ? known(login.provider)?.groups.flatMap(({ settings }) => settings) ?? [] : []);
 export const isOn = (login: Login | undefined) => login?.connection?.status === 'connected';
 
 /** One of your accounts, as a line in the list. `id` is what its page is asked for by. */
@@ -34,7 +36,7 @@ export const entryOf = (all: Entry[], id: string | undefined) => all.find((one) 
 /** Whose word counts when two accounts differ: yours, Coast's, or that of an account that is connected. `now` is what is chosen, which may be gone. */
 export function winners(providers: Login[], now?: string): Choice[] {
   const all: Choice[] = [{ value: 'manual', label: 'Ask you' }, { value: 'coast', label: 'Coast' }];
-  for (const { login } of entries(providers)) if (isOn(login)) all.push({ value: login.connection!.id, label: login.name, line: login.connection!.username ?? undefined });
+  for (const { login } of entries(providers)) if (isOn(login) && login.provider !== 'discord') all.push({ value: login.connection!.id, label: login.name, line: login.connection!.username ?? undefined });
   if (now && !all.some(({ value }) => value === now)) all.push({ value: now, label: 'An account that is gone', line: 'Coast asks you instead' });
   return all;
 }
@@ -59,6 +61,7 @@ const sides = ({ keeps }: Setting) => ({ from: keeps.find((key) => key.startsWit
 const flags: Record<string, [field: string, first: boolean]> = {
   'jellyfin.importActivity': ['importPlayback', true], 'jellyfin.fillMissing': ['reconcileTracking', false], 'jellyfin.syncRemovals': ['syncWatchRemovals', false], 'jellyfin.live': ['liveRead', true],
   'steam.owned': ['importOwned', true], 'steam.playtime': ['importPlaytime', true], 'steam.achievements': ['importAchievements', true], 'steam.live': ['liveRead', true],
+  'discord.status': ['statusOn', false], 'discord.screen': ['showScreen', true], 'discord.music': ['showMusic', true], 'discord.reading': ['showReading', true], 'discord.join': ['showJoin', true], 'discord.signIn': ['signsIn', false],
 };
 const flag = (kept: Kept, key: string) => { const [field, first] = flags[key]!; return first ? kept[field] !== false : kept[field] === true; };
 
@@ -79,6 +82,8 @@ export type Saved = {
   kept: Kept;
   /** Someone has to see first what it does with all they ever watched, and Coast wants to know which preview that was. */
   asks?: true;
+  /** One more way in, so Coast asks who they are first. */
+  proves?: true;
 };
 /** What a setting of a connected account sends. The settings of a collection on Trakt go through `collected`. */
 export function write(setting: Setting, value: Value, kept: Kept, { id, accountGeneration }: { id: string; accountGeneration: string }): Saved {
@@ -88,6 +93,7 @@ export function write(setting: Setting, value: Value, kept: Kept, { id, accountG
     return { path: to('sync'), body: { traktSync, accountGeneration }, kept: { ...rest, traktSync, ...(traktSync.export.history ? {} : { historyApproved: false }) }, ...(traktSync.export.history && kept.historyApproved !== true ? { asks: true as const } : {}) };
   }
   const [field] = flags[key]!, next = { ...kept, [field]: value };
+  if (key.startsWith('discord.')) return { path: to('discord'), body: { [field]: value }, kept: next, ...(key === 'discord.signIn' && value ? { proves: true as const } : {}) };
   switch (key) {
     case 'jellyfin.importActivity': return { path: to('playback-import'), body: { enabled: value }, kept: next };
     case 'jellyfin.syncRemovals': return { path: to('watch-removals'), body: { enabled: value, accountGeneration }, kept: next };
@@ -112,7 +118,8 @@ export const previewed = (provider: string, { eligible, existing, undated, confl
 
 /** Titles that are only in a collection on Trakt because of the account that goes. */
 export type Impact = { id: string; accounts: { removals: { title: string }[]; unresolved: string[]; uncertain: boolean }[] };
-export function goes(impact?: Impact) {
+export function goes(impact?: Impact, provider?: string) {
+  if (provider === 'discord') return 'Coast takes your status down and forgets the account. You can’t sign in with it any more.';
   const all = impact?.accounts.flatMap(({ removals }) => removals.map(({ title }) => title)) ?? [], unsure = impact?.accounts.some(({ uncertain, unresolved }) => uncertain || unresolved.length);
   // by hand: two titles still read at a glance
   const said = all.length > 3 ? `${all.slice(0, 2).join(', ')} and ${all.length - 2} more` : all.join(', ');

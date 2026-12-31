@@ -1,5 +1,5 @@
 import type { TasteFeature, TasteMedium } from './taste-profile';
-import { distinctStatements, narrower, traitsOf, type Statement, type Trait } from './taste-said';
+import { distinctStatements, narrower, statementRatingMinimum, traitsOf, type Statement, type Trait } from './taste-said';
 import { fitPatterns, type TastePatterns } from './taste-patterns';
 import { majorRole, screenRoles } from './taste-people';
 import { pageTopic } from '../topics';
@@ -64,6 +64,11 @@ function fit(rows: readonly Sample[], positive: boolean, prior: number, weight =
   return {coefficient:estimate(error), standalone:estimate(preference)};
 }
 
+/** An answer keeps a direct pull next to what the ratings make of it. Half of it is
+ * left at the first fit, then less with every rating, so the twelfth rating
+ * cannot make an answer count for much less overnight. */
+export const statementShare = (ratings: number) => Math.min(.5, statementRatingMinimum / 2 / Math.max(1, ratings));
+
 export function fitStatements(medium: TasteMedium, statements: readonly Statement[],
   rows: readonly TasteV2Observation[], predict: (row: TasteV2Observation) => number | null, patterns?: TastePatterns): StatementFit {
   statements = distinctStatements(statements);
@@ -80,9 +85,9 @@ export function fitStatements(medium: TasteMedium, statements: readonly Statemen
   }
   const model: StatementFit = {};
   for (const {trait, how, sure} of statements) {
-    const rows = samples.get(trait)!;
+    const matching = samples.get(trait)!;
     const groups = new Map<Trait, Sample[]>();
-    for (const row of rows) for (const child of row.traits) {
+    for (const row of matching) for (const child of row.traits) {
       if (!narrower(child, trait) && !patterns?.[trait]?.[child]) continue;
       if (!groups.has(child)) groups.set(child, []);
       groups.get(child)!.push(row);
@@ -90,17 +95,21 @@ export function fitStatements(medium: TasteMedium, statements: readonly Statemen
     const exceptions = new Set<string>(how < 0 ? Object.keys(patterns?.[trait] ?? {}) : []);
     // Repeatedly watching a single maker does not identify the wider preference.
     // Otherwise all the ratings inform the main effect, even inside a subgroup.
-    let broad = new Set(rows.map(row => row.family)).size >= 2;
+    let broad = new Set(matching.map(row => row.family)).size >= 2;
     for (const [child, group] of groups) {
       if (new Set(group.map(row => row.family)).size < 2) continue;
       const direction = group.reduce((sum, row) => sum + row.target - 50, 0);
       if (direction * how >= 0) continue;
-      if (group.length === rows.length) broad = false;
+      if (group.length === matching.length) broad = false;
       // A narrower exception can cancel a statement, never reverse it.
       exceptions.add(child);
     }
     const prior = how * (ratingUtility(4) - ratingUtility(3)) / 100;
-    model[trait] = {...fit(broad ? rows : [], how > 0, prior, sure ? 2 : 1), exceptions:[...exceptions]};
+    const fitted = fit(broad ? matching : [], how > 0, prior, sure ? 2 : 1);
+    // Both use a share of the room left, so together they never pass the end of the scale.
+    const pull = prior * statementShare(rows.length);
+    const together = (coefficient: number) => coefficient + pull * (1 - Math.abs(coefficient));
+    model[trait] = {coefficient:together(fitted.coefficient), standalone:together(fitted.standalone), exceptions:[...exceptions]};
   }
   return model;
 }

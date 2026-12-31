@@ -2,6 +2,7 @@ import { compressed } from '#lib/server/compression.js';
 import { redirect, error, isRedirect, isHttpError } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
+import { discordCallback } from '#lib/providers/discord/callback.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import {managedNextRoute, managedRoute} from '#lib/server/auth/managed-library.server.js';
 import {onboardingPending} from '#lib/server/auth/onboarding.js';
@@ -88,7 +89,7 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   if (!session && Number(event.request.headers.get('content-length')) > 512 * 1024)
     return Response.json({ error: 'This request is too large.' }, { status: 413 });
   // Someone else may sign in over whoever is here, whatever is still asked of that one.
-  const signsIn = event.url.pathname === '/api/v1/sign-in' || event.url.pathname.startsWith('/api/v1/sign-in/');
+  const signsIn = event.url.pathname === discordCallback || event.url.pathname === '/api/v1/sign-in' || event.url.pathname.startsWith('/api/v1/sign-in/');
   // The new way in asks who is watching on the page where people sign in.
   const classic = classicOf(event), door = classic !== 'once' && !(event.isDataRequest && event.route.id?.startsWith('/(classic)')), asksWho = door && event.url.pathname === '/login';
   // A link for an account of their own opens over whoever is here too: the profile it is for may be the one that is open.
@@ -130,8 +131,8 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
     if (event.url.pathname.startsWith('/api/'))
       return Response.json({ error: 'Your session has expired. Sign in to continue.' }, { status: 401 });
     if (event.url.pathname === '/classic') event.cookies.set(INTERFACE_COOKIE, 'once', { ...hint, maxAge: 60 });
-    // Links from before the new way in had these addresses to itself. The code behind the # stays with the browser.
-    redirect(303, event.locals.setup ? '/setup' : ['/next/invite', CLAIM_DOOR].includes(event.url.pathname) ? event.url.pathname.slice('/next'.length) : '/login');
+    // Whoever pressed Join the party somewhere else still gets there. Links from before the new way in had these addresses to itself. The code behind the # stays with the browser.
+    redirect(303, event.locals.setup ? '/setup' : ['/next/invite', CLAIM_DOOR].includes(event.url.pathname) ? event.url.pathname.slice('/next'.length) : event.url.pathname === '/for-you' && event.url.searchParams.has('join') ? `/login?${new URLSearchParams({ next: event.url.pathname + event.url.search })}` : '/login');
   }
 
   if (event.locals.setup && !signsIn && event.url.pathname !== '/setup') redirect(303, '/setup');

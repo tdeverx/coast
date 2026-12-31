@@ -21,6 +21,7 @@ import { checkLoginRate, logout, newSession, publicUser, verifyPassword, type Se
 import { previewInvite, showsInviter } from './invites.server';
 import { onboardingPending, registerAccount } from './onboarding';
 import { askJoinPasskey, askPasskey, passkeyPlace, whoByPasskey } from './passkeys.server';
+import { askDiscord, signsInByDiscord } from './discord.server';
 import { askScan, takeScan } from './scan.server';
 import { facesOf, keptOf, secondStepsOf, token, useApp, useRecovery } from './security.server';
 
@@ -35,8 +36,8 @@ async function requireWelcome(userId: string): Promise<SessionUser> {
 /** What the sign-in page shows: the ways that work here, and who was in this browser before. */
 export async function signInPage({ cookies, url }: Pick<From, 'cookies' | 'url'>) {
   const device = cookies.get(DEVICE_COOKIE);
-  const [mail, faces, { registrationMode }] = await Promise.all([mailReady(), facesOf(device ? { device, agent: null, address: null } : null), getConfig()]);
-  return { mail, passkeys: passkeyPlace(url)?.host ?? null, faces, registrationMode };
+  const [mail, faces, { registrationMode }, discord] = await Promise.all([mailReady(), facesOf(device ? { device, agent: null, address: null } : null), getConfig(), signsInByDiscord()]);
+  return { mail, discord: !!discord, passkeys: passkeyPlace(url)?.host ?? null, faces, registrationMode };
 }
 
 /** Only a page of Coast's own, so nobody is sent anywhere else by a link. */
@@ -68,7 +69,7 @@ export async function enter({ cookies, url }: Pick<From, 'cookies' | 'url'>, ses
   }
   return opened({ cookies, url }, id, to);
 }
-async function open(from: From, userId: string, visitor: Visitor, method: SignInMethod, next: string | null) {
+export async function open(from: From, userId: string, visitor: Visitor, method: SignInMethod, next: string | null) {
   return enter(from, await newSession(await requireWelcome(userId), visitor, method), next);
 }
 
@@ -155,6 +156,7 @@ export async function handleSignIn(event: From, path: string[]): Promise<Respons
     case 'passkey/answer': { checkLoginRate(`passkey-answer:${client}`, 30); const visitor = visitorOf(event); return Response.json(await open(event, await whoByPasskey(url, rest), visitor, 'passkey', next)); }
     case 'scan': return Response.json(await askScan(event));
     case 'scan/wait': { const userId = await takeScan(rest); return Response.json(userId ? await open(event, userId, visitorOf(event), 'scan', next) : { waits: true }); }
+    case 'discord': return Response.json(await askDiscord(event, next));
     case 'invite': return Response.json(await previewInvite(rest.code, client));
     case 'join/passkey': {
       checkLoginRate(`register-passkey:${client}`);

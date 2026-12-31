@@ -113,10 +113,8 @@ export const yours: Tab[] = [
     ] },
   ] },
   { id: 'appearance', label: 'Appearance', icon: 'sparkle', groups: [
-    // New: Coast has no such preference yet. What everything is made of is a page of its own, `yours/Theme.svelte`, and is kept on the device, as the blur is.
+    // New: Coast has no such preference yet. What everything is made of is a page of its own, `yours/Theme.svelte`, and is kept on the device.
     { id: 'theme', name: 'Theme', settings: [] },
-    // New: Coast has no such preference yet. Simple and None are for a slow device: one strength under a fade, or only the dark on that curve.
-    { id: 'blur', name: 'Blur', settings: [one('progressive', 'Progressive blur', 'layers', choices({ auto: 'Automatic', on: 'On', off: 'Simple', none: 'None' }), { keeps: 'progressiveBlur', start: 'none', line: 'Automatic fades on a phone', also: 'performance slow potato glass fade speed device' })] },
     { id: 'layout', name: 'Layout', settings: [
       onOff('wide', 'Use the full width', 'fullscreen', false, { keeps: 'fullWidth', also: 'layout wide screen' }),
       // New: Coast has no such preference yet.

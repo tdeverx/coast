@@ -8,7 +8,7 @@ import { hashToken, randomToken } from './index';
  * What Coast asked and waits for the answer to. The browser that asked holds a token, so a code only works there, and
  * whoever reads a letter over someone's shoulder needs both. A link carries its own token and works in any browser.
  */
-export type ChallengeKind = 'email' | 'step' | 'prove' | 'address' | 'app' | 'passkey' | 'passkey-prove' | 'passkey-new' | 'passkey-join' | 'scan';
+export type ChallengeKind = 'email' | 'step' | 'prove' | 'address' | 'app' | 'passkey' | 'passkey-prove' | 'passkey-new' | 'passkey-join' | 'scan' | 'discord';
 export type Challenge = { id: string; userId: string | null; data: Record<string, unknown>; codeHash: string | null; expiresAt: Date };
 /** How often one question takes a wrong answer. A new question starts over, but how many of those there are is limited too. */
 const TRIES = 5;

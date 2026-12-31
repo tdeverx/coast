@@ -52,6 +52,18 @@ export const logins: Service[] = [
       onOff('steam-won', 'Achievements', 'star', true, { keeps: 'steam.achievements' }), onOff('steam-live', 'What you play now', 'broadcast', true, { keeps: 'steam.live' }),
     ] },
   ] },
+  { id: 'discord', name: 'Discord', icon: 'chat', for: 'Your status and signing in', asks: [], groups: [
+    { id: 'discord', name: 'On your profile', message: 'Discord decides who sees it, not Coast. What you hide in Coast stays hidden there too.', settings: [
+      onOff('discord-status', 'Show what you’re on', 'broadcast', false, { keeps: 'discord.status', also: 'discord status activity presence' }),
+      onOff('discord-screen', 'Movies and shows', 'film', true, { keeps: 'discord.screen', needs: 'discord-status', also: 'discord watching' }),
+      onOff('discord-music', 'Music', 'music', true, { keeps: 'discord.music', needs: 'discord-status', also: 'discord listening' }),
+      onOff('discord-reading', 'Books and comics', 'book', true, { keeps: 'discord.reading', needs: 'discord-status', also: 'discord reading' }),
+      onOff('discord-join', 'Join the party button', 'party', true, { keeps: 'discord.join', needs: 'discord-status', line: 'While your status is Open. It shows where your Coast is', also: 'discord watch together' }),
+    ] },
+    { id: 'discord-in', name: 'Signing in', settings: [
+      onOff('discord-signs-in', 'Sign in with Discord', 'key', false, { keeps: 'discord.signIn', also: 'discord login' }),
+    ] },
+  ] },
   { id: 'seerr', name: 'Seerr', icon: 'ticket', for: 'Requests', by: 'Jellyfin', as: 'morgan', seen: 'Now', asks: [], groups: [] },
   { id: 'comicvine', name: 'Comic Vine', icon: 'layers', for: 'Comics', asks: [secret()], groups: [] },
 ];
@@ -72,6 +84,7 @@ export const connected: Service[] = [
     ] },
   ] },
   { id: 'trakt', name: 'Trakt', icon: 'history', for: 'History, ratings and lists', asks: client.slice(0, 1), groups: [] },
+  { id: 'discord', name: 'Discord', icon: 'chat', for: 'Statuses and signing in', asks: client, groups: [] },
   { id: 'igdb', name: 'IGDB', icon: 'gamepad', for: 'Games', asks: client, groups: [] },
   { id: 'steam', name: 'Steam', icon: 'gamepad', for: 'Games people own', asks: [secret()], groups: [] },
   { id: 'comicvine', name: 'Comic Vine', icon: 'layers', for: 'Comics', asks: [secret()], groups: [] },
