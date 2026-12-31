@@ -14,7 +14,7 @@ const spring = (at, stiff, damp) => ({ at, to: at, speed: 0, step(dt) { this.spe
 export class Stickers {
   /** @param first the two sheets to begin with. more: the next one, once a sheet is empty. art: the picture of a sticker. tint: the three colours its foil can have. told: hears about what is stuck, whether one is in the hand, and whose sheet is in front */
   constructor({ first, more, art, tint, stuck, told }) {
-    this.first = first; this.more = more; this.art = art; this.tint = tint; this.stuck = stuck.map((one) => ({ ...one })); this.told = told; this.maps = new Map(); this.finish = (own) => own; this.night = spring(0, 60, 1);
+    this.first = first; this.more = more; this.art = art; this.tint = tint; this.stuck = stuck.map((one) => ({ ...one })); this.told = told; this.maps = new Map(); this.finish = (own) => own; this.change = (id) => id; this.night = spring(0, 60, 1);
     this.live = []; this.packs = []; this.pointer = { x: 0, y: 0, vx: 0, vy: 0, down: false }; this.kick = { x: spring(0, 900, 0.32), y: spring(0, 900, 0.32) };
   }
   on(host) {
@@ -70,6 +70,7 @@ export class Stickers {
 
   /* The sheets */
   async addPack(sheet, left = new Set(sheet.ones.keys())) {
+    sheet = { ...sheet, ones: sheet.ones.map((one) => ({ ...one, id: this.change(one.id) })) };
     await this.need(sheet.ones);
     const { size, pad, cols } = this, wide = cols * size + 2 * pad, high = Math.ceil(sheet.ones.length / cols) * size + 2 * pad + this.head, group = new THREE.Group();
     const paper = await drawSheet(sheet.ones.map(({ id }) => this.maps.get(id).image), wide, high, pad, size, cols, this.by, this.head, [sheet.name, sheet.line], this.shared); group.add(paper.mesh); this.scene.add(group);
@@ -106,6 +107,13 @@ export class Stickers {
   }
   /** What everything still on a sheet is printed on, made from what each has of its own. */
   print(finish) { this.finish = finish; for (const one of this.live) if (one.sheet && one.on === 'sheet') { one.finish = finish(one.sheet.sheet.ones[one.slot].finish); one.vinyl.dress(one.finish); } if (this.ready) this.wake(); }
+  /** Another picture for everything still on a sheet: `change` turns an id into the one it should be. The sheets stay where they are. */
+  async layer(change) {
+    this.change = change; if (!this.ready) return; await this.building; const run = this.layering = (this.layering ?? 0) + 1;
+    for (const old of [...this.packs]) { const pack = await this.addPack(old.sheet, new Set(old.left)), at = this.packs.indexOf(old); if (run !== this.layering || at < 0 || old.left.size !== pack.left.size || this.pulling?.sheet === old || this.inHand?.sheet === old) { this.dropPack(pack); continue; }
+      for (const spring of ['x', 'y', 'turn', 'rx', 'ry']) pack[spring] = old[spring]; pack.placed = true; this.packs[at] = pack; this.dropPack(old); this.place(); }
+    this.say(); this.wake();
+  }
   dark(is) { this.night.to = is ? 1 : 0; if (this.ready) this.wake(); }
 
   /* The hand */

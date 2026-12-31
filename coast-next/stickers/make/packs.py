@@ -3,20 +3,12 @@ import json,os,collections
 W='/tmp/w/';F=W+'packs.json';kept=json.load(open(F)) if os.path.exists(F) else {}
 made=json.load(open(W+'made.json'));plan=json.load(open(W+'plan.json'))
 chance=lambda s:sum(ord(c)*(i+7) for i,c in enumerate(s))
-def facts(p): return sum(bool(p.get(k)) for k in('runtime','pages','by','year','cert'))+bool(p.get('genres'))
 def pack(p):
     has=made[p['id']]['names'];figure='cutout' in has;out=['logo' if 'logo' in has else 'name']
-    # Whoever is on it: at most three times, each time made another way. The ready-made one and the pop out are the best, so they go first; the plain cutout is in no pack, since every title that has one has something better.
-    if figure or 'art' in has:
-        out+=(['art'] if 'art' in has else [])+(['popout'] if figure else ['stand'])+['pixel' if figure and (p['medium']=='Games' or chance(p['id'])%3==0) else 'print']
-        if 'art' not in has: out.append('echo')
-    # The cover: once next to a figure, and not in the shape that figure stands on, twice without one, and only where there is a cover.
-    if p.get('art'): out+=['stamp'] if 'stand' in out else ['shape'] if len(out)>1 else ['shape','stamp']
-    out.append('thing')
-    if 'number' in has: out.append('number')
-    if facts(p)>=3: out.append('label')
-    if len(out)<6 and p.get('art'): out.append('colours')
-    return [k for k in out if k in has][:8]
+    # The ready-made cutout and the pop out are the best, so they go first. The plain cutout, the facts and the colours are the weakest and are in no pack. A screen print and pixels are no stickers of their own but a layer on any of these.
+    if figure or 'art' in has: out+=['art','popout','echo']
+    if p.get('art'): out+=['shape','stamp']
+    return [k for k in out+['thing','number'] if k in has][:8]
 new=0
 for p in plan:
     if p['id'] not in kept: kept[p['id']]=pack(p);new+=1

@@ -1,5 +1,7 @@
 // What there is to stick: every title with its stickers, drawn beforehand by `make/`. The titles and their pictures are someone's own library, so they are never in the repository: `make/` puts them in `LIBRARY`, and the page asks for them there.
-export type Kind = 'logo' | 'name' | 'art' | 'cutout' | 'stand' | 'echo' | 'popout' | 'print' | 'pixel' | 'shape' | 'stamp' | 'thing' | 'number' | 'label' | 'colours';
+import { bareId, layered, layerOf } from './layers.js';
+
+export type Kind = 'logo' | 'name' | 'art' | 'cutout' | 'popout' | 'echo' | 'shape' | 'stamp' | 'thing' | 'number' | 'label' | 'colours';
 /** `pack`: the few it gives, chosen once and kept. `picked`: ground, front, third, light, dark. `foil`: the three a holo or glitter one shines in. `pulled`: every colour found, with how much of the artwork it is out of a thousand. */
 export type Title = { name: string; medium: string; year?: number; kinds: Kind[]; pack: Kind[]; poor?: 1; mood: Mood; picked: string[]; foil: string[]; pulled: [string, number][]; from_: ('cover' | 'wide' | 'logo' | 'cutout')[] };
 export type Mood = 'vibrant' | 'mixed' | 'one' | 'dark' | 'muted' | 'pale' | 'bw' | 'none';
@@ -12,21 +14,18 @@ export type Sheet = { name: string; line: string; ones: One[]; at: number };
 /** Where a stuck one is, as a share of the wall from its middle, and how far it is turned. */
 export type Stuck = One & { x: number; y: number; turn: number };
 
-/** Every kind there is. Which of them a title gives is in its `pack`. */
+/** Every kind there is, the three weakest last: those are in no pack. Which of them a title gives is in its `pack`. */
 export const kinds: [Kind, string, string][] = [
   ['logo', 'Logo', 'The title’s own logo. If any of it would be white on white, one of its colours goes behind it.'],
   ['name', 'Made logo', 'For a title without one: its name, in lettering its genre picks.'],
   ['art', 'Ready-made cutout', 'Your Jellyfin already has it cut out, mostly from Fanart.'],
-  ['cutout', 'Cutout', 'The ready-made one without the name. If there is none, lifted off the cover, only if it comes out clean.'],
-  ['stand', 'On a shape', 'The cutout in front of the shape its genre picks, in the title’s colours.'],
+  ['popout', 'Pop out', 'The cutout, climbing out of the shape its genre picks, in the title’s colours. Rays or dots behind it, and in a round one the name round it.'],
   ['echo', 'Echo', 'The cutout, with its own outline twice behind it in two of its colours.'],
-  ['popout', 'Pop out', 'The same one, climbing out of a badge in the title’s colours.'],
-  ['print', 'Screen print', 'The same one in four of the title’s colours, light to dark, with dots.'],
   ['thing', 'The thing itself', 'A tape, a TV, a cartridge, a record, a book or an issue, with the title on it.'],
-  ['pixel', 'Pixels', 'The same one, or else the cover, in 12 colours and about 40 pixels.'],
   ['shape', 'Shape', 'The artwork in a shape its genre picks: a coffin, a heart, a keyhole.'],
   ['number', 'Number', 'How long, how many pages, which part, or from when.'],
   ['stamp', 'Postage stamp', 'The artwork, worth the year it came out.'],
+  ['cutout', 'Cutout', 'The ready-made one without the name. If there is none, lifted off the cover, only if it comes out clean.'],
   ['label', 'Facts', 'What is in it, like on a packet.'],
   ['colours', 'Colours', 'Five colours of its artwork, as a sunset or a rainbow.'],
 ];
@@ -41,7 +40,7 @@ export const moods: [Mood, string, string][] = [
   ['bw', 'Black and white', 'Greys only. No colour is made up.'],
   ['none', 'No artwork', 'Nothing to look at, so its name picks them.'],
 ];
-export const kindOf = (id: string) => id.split('/')[1] as Kind;
+export const kindOf = (id: string) => bareId(id).split('/')[1] as Kind;
 
 const chance = (text: string) => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h ^ (h >>> 13)) >>> 0) / 2 ** 32; };
 /** How rare each one is when nobody picks: out of a hundred. Glitter comes on top of one in six, whatever it is printed on. */
@@ -55,6 +54,6 @@ const pages = new Map<number, Promise<HTMLImageElement>>();
 const page = (at: number) => { let there = pages.get(at); if (!there) { const image = new Image(); image.src = `${at}.webp`; pages.set(at, there = image.decode().then(() => image)); } return there; };
 /** The picture of one sticker, cut from the page its title has. */
 export const artOf = (library: Library) => async (id: string) => {
-  const [at, kind] = id.split('/'), i = library.titles[Number(at)]?.kinds.indexOf(kind as Kind) ?? -1; if (i < 0) throw new Error(id);
-  const from = await page(Number(at)), canvas = document.createElement('canvas'), size = 420; canvas.width = canvas.height = size; canvas.getContext('2d')!.drawImage(from, (i % 4) * size, Math.floor(i / 4) * size, size, size, 0, 0, size, size); return canvas;
+  const [at, kind] = bareId(id).split('/'), i = library.titles[Number(at)]?.kinds.indexOf(kind as Kind) ?? -1; if (i < 0) throw new Error(id);
+  const from = await page(Number(at)), canvas = document.createElement('canvas'), size = 420; canvas.width = canvas.height = size; canvas.getContext('2d', { willReadFrequently: true })!.drawImage(from, (i % 4) * size, Math.floor(i / 4) * size, size, size, 0, 0, size, size); return layered(canvas, layerOf(id), library.titles[Number(at)]!.picked);
 };

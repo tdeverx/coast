@@ -6,6 +6,8 @@ export class Stickers {
   bring(sheet: Sheet): Promise<void>;
   /** What everything still on a sheet is printed on, made from what each has of its own. */
   print(finish: (own: string) => string): void;
+  /** Another picture for everything still on a sheet: turns an id into the one it should be. */
+  layer(change: (id: string) => string): Promise<void>;
   dark(is: boolean): void;
   /** Takes everything off the wall. Only a demo can. */
   clear(): void;
