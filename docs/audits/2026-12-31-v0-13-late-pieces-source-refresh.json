@@ -4,7 +4,8 @@
   "blanketAcceptance": false,
   "review": [
     "Chapters is no longer a way to show a list: a list that used it shows as Ranked in the same order. What was saved stays in the database, only types and comments of the schema change. The automation canvas and the award studio share one frame.",
-    "One new row of numbers on the pages of movies, shows, albums, books, comics and games, read through a new route that only names friends for what they share and stays closed for managed profiles. A collection across the page takes the picture of a title that is there. Who may see what stays as it was."
+    "One new row of numbers on the pages of movies, shows, albums, books, comics and games, read through a new route that only names friends for what they share and stays closed for managed profiles. A collection across the page takes the picture of a title that is there. Who may see what stays as it was.",
+    "The page before stays, at most 600 ms, while the next one has nothing to show."
   ],
   "files": {
     "docs/social.md": {
@@ -35,6 +36,10 @@
       "previous": "b2fc49f79e5f1a3a659af87f9b34f405ab2e1704c73e99eee7a4634543946747",
       "current": "b4ba4ea942e0bda7b7d7110b229bd43c77f63326ceb6ee7789af53172cc25dbc"
     },
+    "src/next/Shell.svelte": {
+      "previous": "0a56584e6fa21f8f62e927c59f98e02be6762a3601bbe506cd24f3d351c2a216",
+      "current": "bdf49b900a4cbc2ecc51af57f917833d2ce5b68bb42e19764f0bcd36392ae616"
+    },
     "src/next/discover/sheet.svelte.ts": {
       "previous": "39b328b820bbf36b2243817f4109e79f4129afdb31998c6c19210dce5ee3bd9e",
       "current": "eeaf4c21a72c27a08ebb503208027ba1db4dc3793e195c56173709267ab5d39f"
@@ -50,6 +55,10 @@
     "src/next/music/sheet.svelte.ts": {
       "previous": "7e59f8e9f9441e11b6d29caacc9a0adf1e21c12c4e0e036ff7a3eeedf94285e0",
       "current": "81bbe5c591a9d94c6423e79775d988c9aa86668a0f48adcf12619bd7f5404c21"
+    },
+    "src/next/page/Sheet.svelte": {
+      "previous": "829af1a2af0bab9f8e77493d7faa2d972f3b3e6c1499ae766480ab0bd5a82a38",
+      "current": "efb1c667aabe3d56829517bba6fab4b1c7ad20ed0d1afa12f425cc4af5e96b76"
     },
     "src/next/page/sheet.ts": {
       "previous": "942dba063560a9462ecb201d0fa096313dee6b5d3a7faf682bc3a7885724b33c",
