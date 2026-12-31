@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { addListItem, arrangeList, createList, updateList } from '../src/lib/core/lists/service.server';
 import { closeDb, getDb } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
@@ -30,7 +30,7 @@ afterAll(async () => { if (on) await closeDb(); });
 
 run('a list begins with several titles, and says what it knows of each', async () => {
   const { id } = await createList(me, { name: 'Magic', mediaIds: [low, dark, low, away] }), { list, titles, genres } = await wholeList(me, id);
-  expect(list).toMatchObject({ name: 'Magic', layout: 'letters', playlist: false, many: 3, seen: 1, chapters: [] });
+  expect(list).toMatchObject({ name: 'Magic', layout: 'letters', playlist: false, many: 3, seen: 1 });
   expect(genres.map((name) => name.toLowerCase())).toEqual(['drama', 'comedy']);
   expect(titles.map(({ work, seen, stars, minutes, here, genres }) => [work, seen, stars, minutes, here, genres])).toEqual([[low, 2, 4.5, undefined, true, [0, 1]], [dark, 0, undefined, 100, true, [0]], [away, 0, undefined, undefined, false, []]]);
   const { items } = await listCards(me, titles.map(({ id }) => id).reverse().join(','));
@@ -43,18 +43,20 @@ run('a playlist keeps a title twice and shows places', async () => {
   expect([list.layout, titles.map(({ work }) => work)]).toEqual(['ranked', [dark, low, dark]]);
   expect((await listCards(me, titles.map(({ id }) => id).join(','))).items.map((item) => 'sequence' in item && !!item.sequence)).toEqual([true, true, true]);
 });
-run('chapters hold their titles, places go along, and what is new waits at the end', async () => {
-  const { id } = await createList(me, { name: 'Rain', layout: 'chapters', mediaIds: [low, dark] }), one = crypto.randomUUID(), two = crypto.randomUUID(), [a, b] = (await wholeList(me, id)).titles.map(({ id }) => id) as [string, string];
-  await arrangeList(me, id, { chapters: [{ id: one, name: 'For one' }, { id: two, name: 'With tea' }], entries: [{ id: a, chapter: two }, { id: b, chapter: one }] });
+run('a list that once stood in chapters shows its places, and what was kept of them stays', async () => {
+  const db = getDb(), { id } = await createList(me, { name: 'Rain', mediaIds: [low, dark] }), one = crypto.randomUUID(), two = crypto.randomUUID(), chapters = [{ id: one, name: 'For one' }, { id: two, name: 'With tea' }];
   await addListItem(me, id, away);
+  await db.update(s.lists).set({ layout: 'chapters', chapters }).where(eq(s.lists.id, id));
+  await db.update(s.listItems).set({ chapter: one }).where(and(eq(s.listItems.listId, id), eq(s.listItems.mediaId, low))); await db.update(s.listItems).set({ chapter: two }).where(and(eq(s.listItems.listId, id), eq(s.listItems.mediaId, dark)));
   const { list, titles } = await wholeList(me, id);
-  expect(list.chapters.map(({ name }) => name)).toEqual(['For one', 'With tea']);
-  expect(titles.map(({ work, chapter }) => [work, chapter])).toEqual([[dark, one], [low, two], [away, undefined]]);
-  // One that is taken away leaves its titles without one.
-  await arrangeList(me, id, { chapters: [{ id: two, name: 'With tea' }], entries: titles.map(({ id, chapter }) => ({ id, chapter })) });
-  expect((await wholeList(me, id)).titles.map(({ work, chapter }) => [work, chapter])).toEqual([[low, two], [dark, undefined], [away, undefined]]);
-  expect(arrangeList(me, id, { chapters: [], entries: [{ id: a }] })).rejects.toThrow('every list item'); expect(arrangeList(other, id, { chapters: [], entries: [] })).rejects.toThrow();
-  expect(arrangeList(me, id, { chapters: [{ id: one, name: 'a' }, { id: one, name: 'b' }], entries: [] })).rejects.toThrow('once');
+  expect(list.layout).toBe('ranked'); expect((await listRows(me)).lists.find((it) => it.id === id)!.layout).toBe('ranked');
+  expect(titles.map(({ work }) => work)).toEqual([low, dark, away]);
+  await arrangeList(me, id, { entries: titles.map(({ id }) => ({ id })).reverse() });
+  expect((await wholeList(me, id)).titles.map(({ work }) => work)).toEqual([away, dark, low]);
+  expect((await db.select().from(s.listItems).where(eq(s.listItems.listId, id)).orderBy(s.listItems.position)).map(({ chapter }) => chapter)).toEqual([null, two, one]);
+  expect((await db.select().from(s.lists).where(eq(s.lists.id, id)))[0]).toMatchObject({ layout: 'chapters', chapters });
+  await updateList(me, id, { name: 'Rain', layout: 'ranked' }); expect((await db.select().from(s.lists).where(eq(s.lists.id, id)))[0]).toMatchObject({ layout: 'ranked', chapters });
+  expect(arrangeList(me, id, { entries: [{ id: titles[0]!.id }] })).rejects.toThrow('every list item'); expect(arrangeList(other, id, { entries: [] })).rejects.toThrow();
 });
 run('what is switched off is not in it, and stays when the rest is put in order', async () => {
   const db = getDb(), book = crypto.randomUUID();
@@ -62,7 +64,7 @@ run('what is switched off is not in it, and stays when the rest is put in order'
   const { id } = await createList(me, { name: 'Mixed', mediaIds: [low, dark] });
   await db.insert(s.listItems).values({ listId: id, mediaId: book, position: 1 });
   const { titles } = await wholeList(me, id); expect(titles.map(({ work }) => work)).toEqual([low, dark]);
-  await arrangeList(me, id, { chapters: [], entries: titles.map(({ id }) => ({ id })).reverse() });
+  await arrangeList(me, id, { entries: titles.map(({ id }) => ({ id })).reverse() });
   expect((await db.select().from(s.listItems).where(eq(s.listItems.listId, id)).orderBy(s.listItems.position)).map(({ mediaId }) => mediaId)).toEqual([dark, low, book]);
   await db.delete(s.lists).where(eq(s.lists.id, id));
 });

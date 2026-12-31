@@ -1,4 +1,4 @@
-<!-- One list someone made: what it is on top, and then all of it, on the grid of the library or in chapters. -->
+<!-- One list someone made: what it is on top, and then all of it, on the grid of the library. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { page } from '$app/state';
@@ -13,7 +13,6 @@
   import { listOf } from '../library/shelf.svelte';
   import { isWide, picturesOf } from '../pictures';
   import { plays } from '../plays.svelte';
-  import Chapters from './Chapters.svelte';
   import { making } from './making.svelte';
   import { factsOf } from './words';
   let { id, known, onname }: { id: string; known?: Known; onname?: (name: string) => void } = $props();
@@ -46,5 +45,5 @@
 {/snippet}
 
 <Page {hero}>
-  {#if list && !none}{#if list.layout === 'chapters'}<Chapters {shelf} {known} />{:else}<Grid {shelf} name={list.name} settings={settingsOf(shelf, { genres: shelf.all?.genres, parts: partsIn(order), own: true })} all="Show all of it" {known} />{/if}{/if}
+  {#if list && !none}<Grid {shelf} name={list.name} settings={settingsOf(shelf, { genres: shelf.all?.genres, parts: partsIn(order), own: true })} all="Show all of it" {known} />{/if}
 </Page>

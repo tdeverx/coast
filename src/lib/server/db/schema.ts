@@ -872,10 +872,10 @@ export const lists = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     playlist: boolean('playlist').notNull().default(false),
-    /** How its page shows it: by letter, as places, or in chapters its owner made. */
-    layout: text('layout').$type<import('#lib/list-pages.js').ListLayout>().notNull().default('letters'),
-    /** In their order. An entry says which one it stands in; one that is not here any more counts as none. */
-    chapters: jsonb('chapters').$type<import('#lib/list-pages.js').Chapter[]>().notNull().default([]),
+    /** How its page shows it: by letter or as places. `chapters` is what lists that once stood in chapters still say, and those show their places. */
+    layout: text('layout').$type<import('#lib/list-pages.js').ListLayout | 'chapters'>().notNull().default('letters'),
+    /** Kept from when lists had chapters. Nothing reads or writes it. */
+    chapters: jsonb('chapters').$type<{ id: string; name: string }[]>().notNull().default([]),
     playbackStartedAt: timestamp('playback_started_at', { withTimezone: true }),
     source: text('source').notNull().default('coast'),
     externalId: text('external_id'),
@@ -903,6 +903,7 @@ export const listItems = pgTable(
       .notNull()
       .references(() => works.id, { onDelete: 'cascade' }),
     position: integer('position').notNull(),
+    /** Kept from when lists had chapters, like those of the list. */
     chapter: uuid('chapter'),
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
   },

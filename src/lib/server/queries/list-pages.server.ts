@@ -2,7 +2,7 @@ import * as v from 'valibot';
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { ListAnswer, ListEntry, ListHead, ListsAnswer } from '#lib/list-pages.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
-import { getListHeader } from '#lib/core/lists/service.server.js';
+import { getListHeader, layoutOf } from '#lib/core/lists/service.server.js';
 import { getDb } from '../db';
 import { withReadCancellation } from '../db/read-cancellation';
 import * as s from '../db/schema';
@@ -37,17 +37,17 @@ const from = (userId: string, config: Config, where: SQL) => sql`from ${s.listIt
 export async function wholeList(userId: string, id: string, signal?: AbortSignal): Promise<ListAnswer> {
   const list = await getListHeader(userId, id), config = await getFeatureConfig(userId), limit = await homeLimit(userId, sql`${s.works.id}`);
   return withReadCancellation(signal, async () => {
-    type Placed = Found & { work: string; kind: string; chapter: string | null };
+    type Placed = Found & { work: string; kind: string };
     const rows = Array.from(await getDb().execute(sql`select ${s.listItems.id} as id,${s.works.id} as work,${s.works.kind} as kind,coalesce(${s.media.title},${s.games.title},${s.musicWorks.title},${s.readingWorks.title}) as name,
       coalesce(${s.media.year},extract(year from ${s.games.releaseDate})::int,${s.musicWorks.year},${s.readingWorks.publishedYear}) as year,coalesce(${minutes},round(${s.musicWorks.durationSeconds}/60)::int) as minutes,
-      ${s.listItems.addedAt} as added,rated.value as stars,${seen(userId)} as seen,case when ${s.media.id} is null then ${away(userId)} else ${restOf} end as rest,${keptOf(userId, sql`${s.works.id}`)} as kept,case when ${s.media.id} is not null then ${libraryScreenSource(userId, 'all', true)} end as here,${s.listItems.chapter} as chapter
+      ${s.listItems.addedAt} as added,rated.value as stars,${seen(userId)} as seen,case when ${s.media.id} is null then ${away(userId)} else ${restOf} end as rest,${keptOf(userId, sql`${s.works.id}`)} as kept,case when ${s.media.id} is not null then ${libraryScreenSource(userId, 'all', true)} end as here
       ${from(userId, config, and(eq(s.listItems.listId, id), limit)!)} order by ${s.listItems.position},${s.listItems.addedAt},${s.listItems.id}`), (row) => row as Placed);
     const { genres, at } = await genresOf(rows.map(row => row.work));
-    const titles = rows.map(({ work, kind, chapter, ...row }): ListEntry => ({ ...titleOf(row), work, kind, chapter: chapter ?? undefined, genres: at(work) }));
-    return { list: { ...headOf(list), many: titles.length, seen: titles.filter((one) => one.seen === 2).length, chapters: list.chapters }, titles, genres };
+    const titles = rows.map(({ work, kind, ...row }): ListEntry => ({ ...titleOf(row), work, kind, genres: at(work) }));
+    return { list: { ...headOf(list), many: titles.length, seen: titles.filter((one) => one.seen === 2).length }, titles, genres };
   });
 }
-const headOf = ({ id, name, description, playlist, layout }: Pick<typeof s.lists.$inferSelect, 'id' | 'name' | 'description' | 'playlist' | 'layout'>): Omit<ListHead, 'many' | 'seen'> => ({ id, name, description: description ?? undefined, playlist, layout });
+const headOf = ({ id, name, description, playlist, layout }: Pick<typeof s.lists.$inferSelect, 'id' | 'name' | 'description' | 'playlist' | 'layout'>): Omit<ListHead, 'many' | 'seen'> => ({ id, name, description: description ?? undefined, playlist, layout: layoutOf(layout) });
 
 /** Every list someone made with the start of each. One with nothing in it is there too. */
 export async function listRows(userId: string, signal?: AbortSignal): Promise<ListsAnswer> {
