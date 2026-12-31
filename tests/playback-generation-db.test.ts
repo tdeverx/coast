@@ -512,6 +512,18 @@ run('a busy server still says where the credits are, a progress save never waits
  expect(await playbackSegments(user,other.id)).toMatchObject({segments:markerSegments,complete:true});
 });
 
+run('a chapter named after the credits counts as them only when the server answers that it marked none',async()=>{
+ markerSegments=[];markerChapters=[{start:0},{start:100,credits:true}];
+ const first=await startPlayback(user,{mediaId:movie,browser,fromStart:true});
+ expect(await playbackSegments(user,first.id)).toMatchObject({segments:[{type:'Outro',start:100,end:first.durationSeconds}],complete:true});
+ markerSegments=[{type:'Outro',start:95,end:120}];
+ const other=await startPlayback(user,{mediaId:movie,browser,fromStart:true});
+ expect(await playbackSegments(user,other.id)).toMatchObject({segments:markerSegments,complete:true});
+ onMarkers=async()=>{throw Error('Synthetic outage');};
+ const third=await startPlayback(user,{mediaId:movie,browser,fromStart:true});
+ expect(await playbackSegments(user,third.id)).toMatchObject({segments:[],complete:false});
+});
+
 run('credits qualification survives pause, rewind and same-viewing source handoff without finalizing the old session',async()=>{
  const db=getSql();markerSegments=[{type:'Outro',start:80,end:120}];
  await db`UPDATE tracking_state SET watched=false,position_seconds=0 WHERE user_id=${user} AND media_id=${movie}`;
