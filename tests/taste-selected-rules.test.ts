@@ -41,6 +41,9 @@ test('an independent disliked story needs a unique closest synopsis and its lead
   const near=row('plot',2,.5), fav=row('favourite',5,.45);
   const ref=buildSelectedReference(comparisonDonors([tag,person,near,fav]));
   expect(scoreSelected(ref,t,80,abstain)).toEqual({score:76,rule:'story-credit'});
+  // Without a close liked plot to limit it, the comparison stops at neutral.
+  const alone=buildSelectedReference(comparisonDonors([tag,person,near,row('faint',4,.01)]));
+  expect(scoreSelected(alone,t,80,abstain)).toEqual({score:50,rule:'story-credit'});
   expect(scoreSelected(ref,{...t,synopsis:undefined},80,abstain).score).toBe(80);
   expect(scoreSelected(buildSelectedReference([tag,person,near,{...fav,synopsis:near.synopsis}]),t,80,abstain).score).toBe(80);
 });
@@ -68,6 +71,7 @@ test('separate people and company evidence uses the weaker genre margin and a ma
   const predict=(genres:string[])=>scoreSelected(buildSelectedReference(comparisonDonors([...voters,work('studio-high','companies',5,genres)])),target,80,abstain);
   expect(predict(['drama','comedy'])).toEqual({score:55,rule:'person-company'});
   expect(predict(['drama'])).toEqual({score:80,rule:'personal'});
+  expect(predict(['comedy'])).toEqual({score:50,rule:'person-company'});
 });
 
 test('comparisons cool a match towards neutral and never turn it into a dislike',()=>{

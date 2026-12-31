@@ -3,7 +3,8 @@
   "baseline": "bfc216f0790f16804270f0e974df2cfcc0a1dd21",
   "blanketAcceptance": false,
   "review": [
-    "An answer about a genre, theme, studio or person keeps a direct pull next to the fitted one: half of it at twelve ratings, then six divided by the number of ratings. The twelfth rating used to cut an answer's weight at once. Comparisons with single titles can cool a match towards 50 and no longer take it below. Only the person's own fit can call something a dislike. The version of the personal match goes up, so every profile is fitted again at the next refresh. The stored shape stays the same."
+    "An answer about a genre, theme, studio or person keeps a direct pull next to the fitted one: half of it at twelve ratings, then six divided by the number of ratings. The twelfth rating used to cut an answer's weight at once. Comparisons with single titles can cool a match towards 50 and no longer take it below. Only the person's own fit can call something a dislike. The version of the personal match goes up, so every profile is fitted again at the next refresh. The stored shape stays the same.",
+    "Every comparison with single titles stops at 50, those with studios, people and stories too."
   ],
   "files": {
     "docs/taste-match.md": {
@@ -24,7 +25,7 @@
     },
     "src/lib/social/taste-selected-rules.ts": {
       "previous": "6c30bc4b6bb6a16df074e1555e249a621be93c23d22ff53fb0ed845eb8476753",
-      "current": "8b7a362723df6cb4a47f62d1ee95b7e2a766bf165b8fe443ee36dbcaad29e224"
+      "current": "b8b079222079900da37149e526eff0184fb30251d61e543cacc96e0bce572353"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "5fe7dd7bae50adb5de70fe03b24d92514f9a1dd31acf3d5e48f7cdbfef583b91",
@@ -36,7 +37,7 @@
     },
     "tests/taste-selected-rules.test.ts": {
       "previous": "3cd21860a3f164bf16fa47b8f82e72557b903baa291692e19c0be9fdcfbebece",
-      "current": "47559bc0ce006b98e676900599f1977fda62ef5bc878212cfc4508eef9fc905f"
+      "current": "ba0155772279e76439023ff2a8adc949a0c990737942ce712a65c51c5b67e33d"
     }
   }
 }
