@@ -5,7 +5,7 @@
   import type { SplitChoice, SplitSeason, SplitShow } from '#lib/server/split-shows.server.js';
   import { message } from '#lib/ui/client.js';
   import { shownAs } from './splits';
-  import type { Splits } from './splits.svelte';
+  import type { Splits } from './linked.svelte';
   type Side = 'root' | 'part';
   let { splits, show, season: number, ondone }: { splits: Splits; /** The show a season is missing from, and which. */ show?: string; season?: string; ondone: () => void } = $props();
   const loose = untrack(() => splits.loose.find((one) => one.showId === show && String(one.season) === number));

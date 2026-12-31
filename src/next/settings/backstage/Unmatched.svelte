@@ -7,7 +7,7 @@
   import { told } from '../../notes/told';
   import { Reading } from './reading.svelte';
   import { looseLine } from './splits';
-  import type { Splits } from './splits.svelte';
+  import type { Splits } from './linked.svelte';
   import { nameOf, whyOf } from './unmatched';
   import Until from './Until.svelte';
   let { splits, onlink }: { splits: Splits; /** Someone knows which show a season is. */ onlink?: (show: string, season: number) => void } = $props();

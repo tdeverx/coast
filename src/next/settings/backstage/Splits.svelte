@@ -3,7 +3,7 @@
   import { Cell, Cells, Stack } from 'coastal';
   import type { SplitShow } from '#lib/server/split-shows.server.js';
   import { byRoot, looseLine, placeOf, wordOf } from './splits';
-  import type { Splits } from './splits.svelte';
+  import type { Splits } from './linked.svelte';
   let { splits, still = false, onopen }: { splits: Splits; /** They may only be looked at. */ still?: boolean; onopen: (path: string) => void } = $props();
 </script>
 

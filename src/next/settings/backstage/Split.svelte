@@ -6,7 +6,7 @@
   import { told } from '../../notes/told';
   import { many } from '../../when';
   import { shownAs, whyOf } from './splits';
-  import type { Change, Splits } from './splits.svelte';
+  import type { Change, Splits } from './linked.svelte';
   let { one, splits, still = false, onback }: { one: SplitShow; splits: Splits; still?: boolean; onback: () => void } = $props();
   let busy = $state('');
   const linked = $derived(one.state === 'linked'), off = $derived(still || !!busy);

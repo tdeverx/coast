@@ -4,7 +4,7 @@ import { nameOf } from '../../people/access';
 import { People } from '../../people/roster.svelte';
 import { connected } from '../services';
 import { Connections } from './connections.svelte';
-import { Splits } from './splits.svelte';
+import { Splits } from './linked.svelte';
 import { Webhooks } from './webhooks.svelte';
 
 export class Rest {
