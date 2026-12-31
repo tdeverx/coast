@@ -50,10 +50,9 @@ const disney: House = { kind: 'Network', name: 'Disney+', story: 'Where the big 
 export const houseOn = (on: PlaceId, look: string): House => (on === 'movie' ? marvel : on === 'show' ? disney : look === 'network' ? hbo : pixar);
 
 export type World = { name: string; story: string; facts: string[]; titles: Title[]; books: Made[] };
-const middle: World = { name: pool.worlds[0]!.name, story: 'You stopped in the second season. The rest of it, in the order it happens.', facts: ['Universe', 'Movies, a show and a book'], titles: pick(['the-lord-of-the-rings-the-rings-of-power', 'the-hobbit-the-desolation-of-smaug', 'the-lord-of-the-rings-the-fellowship-of-the-ring']), books: books.filter(({ name }) => name === 'The Hobbit') };
 const marvels: World = { name: 'Marvel', story: 'Where this one belongs, in the order it happens.', facts: ['Universe'], titles: pick(['the-avengers', 'avengers-age-of-ultron', 'avengers-infinity-war', 'avengers-endgame', 'loki', 'agatha-all-along', 'visionquest', 'avengers-doomsday']), books: [] };
 const set: World = { name: pool.set.name, story: pool.set.story, facts: ['Collection', `${pool.set.ids.length} movies`], titles: pick(pool.set.ids), books: [] };
-export const worldOn = (on: PlaceId, look: string): World => (look === 'set' || on === 'movie' ? set : on === 'show' ? marvels : middle);
+export const worldOn = (on: PlaceId, look: string): World => (look === 'set' || on === 'movie' ? set : marvels);
 
 export type Time = { name: string; place: string; story: string; titles: Title[] };
 export const timeOn = (on: PlaceId): Time => on === 'person' ? { name: 'Sandra Bullock in the nineties', place: '90s', story: 'A bus, a computer, a sister with a temper.', titles: pick(['speed', 'practical-magic', 'net', 'time-to-kill', 'demolition', 'prince-of-egypt']) }
@@ -101,7 +100,7 @@ export const plainOf = (on: PlaceId, turn: number): { title: Says; items: Item[]
 export const footOf = (id: string, look: string, on: PlaceId): { title: Says; items: Item[]; people?: Person[]; votes?: boolean } => {
   if (id === 'ranked') { const list = listOn(on); return { title: list.name, items: items(list.titles, (_, i) => `Number ${i + 1}`), votes: true }; }
   if (id === 'maker') { const house = houseOn(on, look); return { title: ['Best of', house.name], items: items(house.titles, years), people: on === 'movie' ? castOn(on) : undefined }; }
-  if (id === 'world') { const world = worldOn(on, look); return { title: ['The order of', world.name], items: [...items(world.titles, (title) => (title.kind === 'show' ? 'Show' : years(title))), ...things(world.books, 'book', () => 'Book')], people: world === middle ? undefined : castOn('movie') }; }
+  if (id === 'world') { const world = worldOn(on, look); return { title: ['The order of', world.name], items: [...items(world.titles, (title) => (title.kind === 'show' ? 'Show' : years(title))), ...things(world.books, 'book', () => 'Book')], people: castOn('movie') }; }
   if (id === 'decade') return { title: ['Begin with', look === 'genre' ? 'Animation' : timeOn(on).name], items: items(look === 'genre' ? genreOn.titles : timeOn(on).titles, years) };
   if (id === 'friend') { const { face, titles } = friendOn(on); return { title: ['Five stars from', face.name], items: items(titles) }; }
   if (id === 'artist') { const { name, albums } = artistOn(look); return { title: ['Albums by', name], items: things(albums, 'album', madeIn) }; }
