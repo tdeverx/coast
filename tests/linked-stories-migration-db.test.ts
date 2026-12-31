@@ -1,4 +1,4 @@
-// Migration 0169 on data as earlier versions left it: a show with a new story every season as seasons of one show, and a show folded into another.
+// Migration 0173 on data as earlier versions left it: a show with a new story every season as seasons of one show, and a show folded into another.
 import { expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { getDb, getSql } from '../src/lib/server/db';
@@ -6,7 +6,7 @@ import * as s from '../src/lib/server/db/schema';
 import { detailsData } from '../src/lib/server/queries/media';
 
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip, tag = crypto.randomUUID().slice(0, 8);
-const migrate = async () => { const text = await Bun.file(new URL('../drizzle/0169_linked_stories.sql', import.meta.url)).text(); await getSql().begin(async (tx) => { await tx.unsafe(text); }); };
+const migrate = async () => { const text = await Bun.file(new URL('../drizzle/0173_linked_stories.sql', import.meta.url)).text(); await getSql().begin(async (tx) => { await tx.unsafe(text); }); };
 const work = async (kind: string, title: string, releaseDate?: string) => (await getDb().insert(s.media).values({ kind, title, sortTitle: title.toLowerCase(), releaseDate } as never).returning())[0].id;
 
 run('stories kept as seasons become shows of their own, and everything about them stays', async () => {
