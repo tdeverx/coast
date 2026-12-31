@@ -62,7 +62,7 @@ export const lineOf = (one: RequestEntry, moves?: RequestMoves) => (one.state ==
 export function bumpOf(one: RequestEntry, moves?: RequestMoves, now = new Date()): { can: boolean; line?: string } | undefined {
   if (!one.bumps || one.person || moves || isOut(one) || one.state === 'available') return;
   const from = new Date(one.bumps), out = one.comes ? new Date(one.comes) : undefined;
-  if (one.comes === null || out && out > now && out > from) return { can: false, line: `Not out yet. You can bump it ${out ? `from ${day(out, now)}` : 'once it is'}` };
+  if (one.comes === null || out && out > now && out > from) return { can: false, line: `Not released yet. You can bump it ${out ? `from ${day(out, now)}` : 'once it is'}` };
   if (from <= now) return { can: true, line: `Says you still want it, once every ${bumpHours} hours` };
   return { can: false, line: `${one.bumped ? `Bumped ${low(when(one.bumped, now))}` : 'It’s new'}. You can bump it ${one.bumped ? 'again ' : ''}${dayOf(from) === dayOf(now) ? 'today' : 'tomorrow'} at ${time(from)}` };
 }

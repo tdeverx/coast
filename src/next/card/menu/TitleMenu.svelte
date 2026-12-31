@@ -154,7 +154,7 @@
     {@const all = (run: () => unknown, message: string) => sure(`Mark all of ${name} as watched?`, message, 'Mark as watched', run)}
     <Cell icon="check" label="Now" opens={it.group} disabled={it.busy} onclick={() => (it.group ? all(() => it.watched('now'), `${parts} is marked as watched now. What you watched before stays in your history.`) : void it.watched('now'))} />
     {#if it.released}<Cell icon="clock" label={['show', 'season', 'episode'].includes(active.kind) ? 'On air date' : 'On release date'} opens={it.group} disabled={it.busy}
-      onclick={() => (it.group ? all(() => it.watched('release'), 'Each is marked as watched on the day it came out. What is not out yet, or has no date, is left as it is. Your history stays.') : void it.watched('release'))} />{/if}
+      onclick={() => (it.group ? all(() => it.watched('release'), 'Each is marked as watched on the day it came out. What is not released yet, or has no date, is left as it is. Your history stays.') : void it.watched('release'))} />{/if}
     <Cell icon="calendar" label="Choose a date" opens onclick={() => open('watched')} />
   {/snippet}
   {#snippet agains()}

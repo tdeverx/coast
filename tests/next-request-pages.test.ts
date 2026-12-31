@@ -90,8 +90,8 @@ test('a bump says when it can be used', () => {
 
 test('what isn’t out yet can’t be bumped, and says from when it can', () => {
   const old = at(5, 9, 14, 2);
-  expect(bumpOf(ask({ bumps: old, comes: at(5, 20, 0, 0) }), undefined, now)).toEqual({ can: false, line: 'Not out yet. You can bump it from 20 June' });
-  expect(bumpOf(ask({ bumps: old, comes: null }), undefined, now)).toEqual({ can: false, line: 'Not out yet. You can bump it once it is' });
+  expect(bumpOf(ask({ bumps: old, comes: at(5, 20, 0, 0) }), undefined, now)).toEqual({ can: false, line: 'Not released yet. You can bump it from 20 June' });
+  expect(bumpOf(ask({ bumps: old, comes: null }), undefined, now)).toEqual({ can: false, line: 'Not released yet. You can bump it once it is' });
   expect(bumpOf(ask({ bumps: old, comes: at(5, 9, 0, 0) }), undefined, now)!.can).toBe(true);
   // Out before a day has passed since asking: then the day is what it waits for.
   expect(bumpOf(ask({ bumps: at(5, 11, 14, 2), comes: at(5, 11, 0, 0) }), undefined, now)!.line).toBe('It’s new. You can bump it tomorrow at 14:02');
