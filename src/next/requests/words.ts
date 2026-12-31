@@ -20,8 +20,8 @@ export const whatOf = ({ seasons, is4k }: Pick<RequestEntry, 'seasons' | 'is4k'>
 /** Where a request is on its way, from asked to there. */
 export const stages = ['Waiting for a yes', 'Waiting for release', 'Processing', 'Downloading', 'Available'] as const;
 type Known = Pick<RequestEntry, 'state' | 'comes'>;
-/** The day the first of it is out, while that is still ahead, or null when nobody knows one. Nothing once some of it is out. */
-const aheadOf = ({ comes }: Known, now: Date) => { const out = comes ? dateOf(comes) : comes; return out && out <= now ? undefined : out; };
+/** The day the first of it is out, while that is still ahead, or null when nobody knows one. Nothing once some of it is out. A day begins when it does for the server, in UTC, or a bump is offered that it turns down; the day that is said stays the one it has. */
+const aheadOf = ({ comes }: Known, now: Date) => (comes ? new Date(comes) <= now ? undefined : dateOf(comes) : comes);
 /** It only downloads when Seerr's own queue has it. What Seerr calls processing is no more than let through, so until then what counts is whether it is out. */
 export const stageOf = (one: Known, moves?: RequestMoves, now = new Date()): 0 | 1 | 2 | 3 | 4 => (one.state === 'available' ? 4 : moves ? 3 : one.state !== 'approved' && one.state !== 'processing' ? 0 : aheadOf(one, now) === undefined ? 2 : 1);
 /** Turned down, or it never got through. */
@@ -66,7 +66,7 @@ export const lineOf = (one: RequestEntry, moves?: RequestMoves) => (one.state ==
 export function bumpOf(one: RequestEntry, moves?: RequestMoves, now = new Date()): { can: boolean; line?: string } | undefined {
   if (!one.bumps || one.person || moves || isOut(one) || one.state === 'available') return;
   const from = new Date(one.bumps), out = aheadOf(one, now);
-  if (out === null || out && out > from) return { can: false, line: `Not released yet. You can bump it ${out ? `from ${day(out, now)}` : 'once it is'}` };
+  if (out === null || out && new Date(one.comes!) > from) return { can: false, line: `Not released yet. You can bump it ${out ? `from ${day(out, now)}` : 'once it is'}` };
   if (from <= now) return { can: true, line: `Says you still want it, once every ${bumpHours} hours` };
   return { can: false, line: `${one.bumped ? `Bumped ${low(when(one.bumped, now))}` : 'It’s new'}. You can bump it ${one.bumped ? 'again ' : ''}${dayOf(from) === dayOf(now) ? 'today' : 'tomorrow'} at ${time(from)}` };
 }

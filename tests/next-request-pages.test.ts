@@ -104,6 +104,20 @@ test('what isn’t out yet can’t be bumped, and says from when it can', () => 
   expect(bumpOf(ask({ bumps: at(5, 11, 14, 2), comes: at(5, 11, 0, 0) }), undefined, now)!.line).toBe('It’s new. You can bump it tomorrow at 14:02');
 });
 
+test('it is out when the server says so, wherever someone lives', () => {
+  const zone = process.env.TZ, one = ask({ state: 'approved', bumps: '2026-06-08T00:00:00.000Z', comes: '2026-06-10' });
+  try {
+    for (const place of ['Pacific/Auckland', 'America/Los_Angeles']) {
+      process.env.TZ = place;
+      const before = new Date('2026-06-09T18:00:00Z'), after = new Date('2026-06-10T01:00:00Z');
+      expect(bumpOf(one, undefined, before)!.can).toBe(false);
+      expect(stageOf(one, undefined, before)).toBe(1);
+      expect(bumpOf(one, undefined, after)!.can).toBe(true);
+      expect(stageOf(one, undefined, after)).toBe(2);
+    }
+  } finally { process.env.TZ = zone ?? 'UTC'; }
+});
+
 test('what was asked for leads to the request that is furthest from done', () => {
   const show = (id: string, more: object) => ask({ id, item: { id: 's', kind: 'show', title: 'Tidefall' }, ...more } as never), whole = { id: 's', kind: 'show' }, season = (seasonNumber: number) => ({ id: `s${seasonNumber}`, kind: 'season', showId: 's', seasonNumber });
   const all = [show('ready', { state: 'available', seasons: [1] }), show('coming', { state: 'processing', seasons: [2] }), show('looking', { state: 'processing', seasons: [3] }), show('no', { state: 'declined', seasons: [4] })];
