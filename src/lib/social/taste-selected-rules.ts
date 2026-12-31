@@ -217,7 +217,7 @@ export function scoreSelected(ref:Reference,t:SelectedWork,native:number,lower:(
   }
   if(score>=50) {
     const studio=personCompany(ref,t,score);
-    const next=studio??storyCredit(ref,t,score);
+    const next=Math.max(floor,studio??storyCredit(ref,t,score));
     if(next!==score) {
       score=next;
       rule=studio===undefined ? 'story-credit' : 'person-company';
