@@ -108,10 +108,10 @@ test('what changes, who it did not reach and what admins get to, in words', () =
   expect(missedWords([{ id: 'a', username: 'joss', message: 'Wait.' }])).toEqual({ what: 'The change for joss', why: 'Wait.' });
   expect(missedWords([{ id: 'a', username: 'joss', message: 'Wait.' }, { id: 'b', username: 'pip', message: 'No.' }]).what).toBe('The change for 2 people');
   expect(reach(openAreas)).toBe('Everything');
-  expect(reach({ ...openAreas, server: 'hidden', services: 'view' })).toBe('People, Requests, Automations');
-  expect([openAreas, { ...openAreas, server: 'view' as const }].map(reachCount)).toEqual(['Everything', '4 of 5 parts']);
-  expect(reach({ people: 'view', requests: 'hidden', automations: 'hidden', services: 'hidden', server: 'hidden' })).toBe('Only looks');
-  expect(reach({ people: 'hidden', requests: 'hidden', automations: 'hidden', services: 'hidden', server: 'hidden' })).toBe('Nothing');
+  expect(reach({ ...openAreas, server: 'hidden', services: 'view' })).toBe('People, Requests, Automations, Titles and artwork');
+  expect([openAreas, { ...openAreas, server: 'view' as const }].map(reachCount)).toEqual(['Everything', '5 of 6 parts']);
+  expect(reach({ people: 'view', requests: 'hidden', automations: 'hidden', services: 'hidden', server: 'hidden', titles: 'hidden' })).toBe('Only looks');
+  expect(reach({ people: 'hidden', requests: 'hidden', automations: 'hidden', services: 'hidden', server: 'hidden', titles: 'hidden' })).toBe('Nothing');
 });
 test('what changed, without what was written down twice', () => {
   const at = (seconds: number) => new Date(now.getTime() + seconds * 1000).toISOString(), did = (id: string, event: string, seconds: number, details?: Did['details'], subjectName = 'joss'): Did => ({ id, event, createdAt: at(seconds), subjectName, details });

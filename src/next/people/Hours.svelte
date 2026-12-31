@@ -31,7 +31,7 @@
   const now = (one: Window): Window => (wrong?.id === one.id ? { ...one, ...wrong } : one);
 </script>
 
-<Cells title="When" message={windows.length ? 'Outside these nothing plays. With hours, requests, parties and sharing are off.' : undefined}>
+<Cells title="When" message={windows.length ? 'Outside these nothing plays. With hours, requests, parties, Upcoming, recommendations and sharing are off.' : undefined}>
   {#if !windows.length}<Cell icon="check" label="Any time" />{/if}
   {#each windows as one (one.id)}
     {#snippet details()}

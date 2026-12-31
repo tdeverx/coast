@@ -56,7 +56,7 @@ run('only the current owner sets the shared permissions, with a record and no ge
   const db = getSql(), patch = {features:{game:true, music:false, newInterface:false}};
   await expect(saveAdminAreas(admin, patch)).rejects.toMatchObject({status:403});
   await expect(saveAdminAreas({...admin, owner:true}, patch)).rejects.toMatchObject({status:403});
-  await expect(saveAdminAreas(owner, {features:{api:true}})).rejects.toThrow();
+  await expect(saveAdminAreas(owner, {features:{cardLayouts:true}})).rejects.toThrow();
   await handleSettings({user:admin, method:'POST', path:['settings','system'],
     body:{adminFeatures:{game:true}}} as unknown as ApiContext);
   expect((await getConfig()).adminFeatures).toEqual({newInterface:true});
@@ -94,10 +94,10 @@ run('membership and library restrictions survive a grant, and promotion does not
   expect(user.settings.featurePermissions).toEqual(personal);
 });
 
-run('all ten group features agree for grants, refusals and returning to personal permissions', async () => {
+run('all group features agree for grants, refusals and returning to personal permissions', async () => {
   const db = getSql(), id = crypto.randomUUID();
   const grants = Object.fromEntries(featureRights.map(({id:key}) => [key, true]));
-  expect(Object.keys(grants)).toHaveLength(10);
+  expect(Object.keys(grants)).toHaveLength(18);
   await db`insert into users(id,username,role,settings) values (${id},'Choices','admin',
     ${{features:grants,featurePermissions:{game:true, music:false}}}::jsonb)`;
   for (const choice of [true, false, null]) {

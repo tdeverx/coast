@@ -1,3 +1,4 @@
+import { openAreas } from '../src/lib/auth/admin-areas';
 import { expect, test } from 'bun:test';
 import type { RequestDestination } from '../src/lib/media/requests';
 import { canOf } from '../src/next/card/menu/can';
@@ -56,9 +57,12 @@ test('nobody signed in, or only looking, can do nothing', () => {
 
 test('what is switched off is not offered, and the rest follows the classic menu', () => {
   const member = canOf({ user: { role: 'user' }, capabilities: { playback: true, social: false, requests: false }, experiments: { planning: true }, experimentalParties: true, playbackSharing: false });
-  expect(member).toEqual({ use: true, all: true, keep: true, rate: true, lists: true, trailers: true, play: true, subtitles: true, checkIn: true, social: false, plan: true, parties: true, request: false, report: true, links: false, suggest: false, admin: false });
+  expect(member).toEqual({ use: true, all: true, keep: true, rate: true, lists: true, trailers: true, play: true, subtitles: true, checkIn: true, social: false, plan: true, parties: true, request: false, report: true, links: false, suggest: false, admin: false, titles: false });
   const admin = canOf({ user: { role: 'admin' }, capabilities: {}, experiments: null, experimentalParties: true, playbackSharing: true });
-  expect(admin).toMatchObject({ admin: true, plan: false, parties: false, links: true, request: true });
+  expect(admin).toMatchObject({ admin: true, titles: true, plan: false, parties: false, links: true, request: true });
+  const closed = { ...openAreas, titles: 'hidden' as const };
+  expect(canOf({ user: { role: 'admin', areas: closed } })).toMatchObject({ admin: true, titles: false });
+  expect(canOf({ user: { role: 'admin', owner: true, areas: closed } }).titles).toBe(true);
   expect(canOf({ user: { role: 'user', access: { libraryOnly: true } }, capabilities: {} })).toMatchObject({ play: true, request: true, report: false, subtitles: false, all: false, keep: false, rate: false, lists: false, trailers: false });
   const home = { user: { role: 'user', access: { libraryOnly: true } }, capabilities: {}, homeParts: { later: true, ratings: false, lists: true, trailers: true, taste: true, friends: true, discover: false, music: false, reading: false } };
   expect(canOf(home)).toMatchObject({ all: false, keep: true, rate: false, lists: true, trailers: true, suggest: false, report: false });

@@ -638,6 +638,7 @@ run('card score batches are viewer-only, bounded and independent of profile rebu
   const expected=(await selectedItemMatches(viewer,[ids[2]],true)).get(ids[2]),before=await revision();
   expect(expected?.score).toBeGreaterThan(50);
   expect((await request(null,[ids[2]])).status).toBe(401);
+  await db`update system_settings set value=jsonb_set(value,'{experimentalCardTasteScores}','false') where key='coast'`;
   expect((await request(viewer,[ids[2]])).status).toBe(403);
   expect((await explanation()).status).toBe(403);
   await db`update system_settings set value=jsonb_set(value,'{experimentalCardTasteScores}','true') where key='coast'`;
