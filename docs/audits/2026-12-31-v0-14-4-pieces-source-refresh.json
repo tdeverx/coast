@@ -3,7 +3,8 @@
   "baseline": "0a602ce87c2f1c09d594c590fff5e8f3597ea673",
   "blanketAcceptance": false,
   "review": [
-    "With flow together on, glass draws a group in Plain only while its pieces touch. Checked in Chromium without a graphics card, not on a Mac."
+    "With flow together on, glass draws a group in Plain only while its pieces touch. Checked in Chromium without a graphics card, not on a Mac.",
+    "A control that joins its glass group is counted without its own effect hearing of the count, which looped before."
   ],
   "files": {
     "package.json": {

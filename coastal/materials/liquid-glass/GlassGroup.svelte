@@ -118,7 +118,8 @@
     get plain() { return options?.plain ?? (flat || !there ? apart?.plain : undefined); },
     get flat() { return flat; },
     touch,
-    flowing() { flowing += 1; return () => { flowing -= 1; }; },
+    // Called from the control's own effect, which must not hear of the count it changes.
+    flowing() { untrack(() => { flowing += 1; }); return () => { flowing -= 1; }; },
     addSurface(node, initial = {}) {
       const member: Member = { options: initial, layers: new Map(), size: { width: 0, height: 0 } };
       members.set(node, member);
