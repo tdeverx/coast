@@ -42,3 +42,10 @@ test('profile progress asks for the right person across all media, leaving the H
   expect(get('Sea Air').get('view')).toBe('watchlist');
   expect(get('Sea Air').has('category')).toBe(false);
 });
+
+test('a managed profile goes by its name at home, and says when it rests', () => {
+  expect(featured({ ...me, username: 'home-1', name: 'Robin', home: true })).toMatchObject({ name: 'Robin', face: { name: 'Robin' } });
+  expect(featured({ closed: true, username: 'home-1', resting: 'Robin' })).toEqual({
+    id: 'top home-1', name: 'Robin', face: { name: 'Robin' }, story: 'This page is closed outside the hours set at home.', facts: [],
+  });
+});

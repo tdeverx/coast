@@ -61,6 +61,7 @@ import { streamComicCover } from '#lib/providers/comic-vine/artwork.server.js';
 import {streamGameLogo} from '#lib/games/artwork.server.js';
 import { isHttpError, type RequestHandler } from '@sveltejs/kit';
 import * as v from 'valibot';
+import { homePage } from '#lib/profile/home.server.js';
 import { guardManagedAddress, guardManagedBody } from '#lib/server/auth/managed-library.server.js';
 import { getDb, getSql } from '#lib/server/db/index.js';
 import { requireUser, requireAdmin } from '#lib/server/auth/index.js';
@@ -148,12 +149,15 @@ export const handler: RequestHandler = async (event) => {
       uid = user.id;
     if (user.access?.libraryOnly) await guardManagedAddress(uid, path, url.searchParams, method);
     if (path[0] === 'security') return await handleSecurity(event, path.slice(1));
-    const subjectId =
+    // The page of a managed profile is no account's, so it is only found by whoever may open it.
+    const home = method === 'GET' && url.searchParams.has('username') && ['progress/experiment', 'profile/kept'].includes(path.join('/'))
+      ? await homePage(uid, url.searchParams.get('username')!) : undefined;
+    const subjectId = home?.owner.id ?? (
       method === 'GET' &&
       (['progress', 'collection'].includes(path[0]) || (path[0] === 'profile' && ['activity', 'section', 'kept'].includes(path[1]))) &&
       url.searchParams.has('username')
         ? (await profileUser(url.searchParams.get('username')!)).id
-        : uid;
+        : uid);
     if (path[0]==='admin' && path[1]==='members') {
       if (method==='POST' && path[2]==='access') return Response.json(await changeMemberAccess(user,await readBody(request)));
       if (method==='GET' && path.length===3) return Response.json(await accountDetails(user,path[2]));
@@ -294,9 +298,9 @@ export const handler: RequestHandler = async (event) => {
       throw new AppError(404,'Social action not found.');
     }
     // Collection, Progress and mixed favourites enforce actual category privacy in their read models.
-    if(subjectId!==uid && !['collection','progress'].includes(path[0]) && !(path[0]==='profile'&&path[1]==='section'&&url.searchParams.get('section')==='favourites'))
+    if(subjectId!==uid && !home && !['collection','progress'].includes(path[0]) && !(path[0]==='profile'&&path[1]==='section'&&url.searchParams.get('section')==='favourites'))
       await requireVisible(subjectId,uid,path[1]==='activity'?'activity':'insights','screen');
-    if(path[0]==='profile'&&path[1]==='kept'&&path.length===2&&method==='GET')return Response.json(await keptUp(subjectId,uid,request.signal));
+    if(path[0]==='profile'&&path[1]==='kept'&&path.length===2&&method==='GET')return Response.json(await keptUp(subjectId,uid,request.signal,home));
     // The pages of the new interface for an album or an artist, and the rows above all there is.
     if (path[0] === 'music' && method === 'GET' && (path[1] === 'rows' && path.length === 2 || path[2] === 'page' && path.length === 3)) {
       const pages = await import('#lib/music/pages.server.js');
@@ -377,7 +381,9 @@ export const handler: RequestHandler = async (event) => {
       return Response.json(await recentLibraryData(uid,{action:url.searchParams.get('action')??undefined,kind:url.searchParams.get('kind')??undefined,page:url.searchParams.has('page')?Number(url.searchParams.get('page')):undefined,preview:url.searchParams.get('preview')==='true'},request.signal));
     if (path[0] === 'progress' && path[1] === 'experiment' && path.length === 2 && method === 'GET') {
       const segments=url.searchParams.get('segments')==='true' ? url.searchParams.has('username')?'profile':'overview' : undefined;
-      return Response.json(await progressExperimentData(subjectId,progressExperimentParameters(url),{preview:url.searchParams.get('preview')==='true',signal:request.signal,viewerId:uid,segments,heard:url.searchParams.get('heard')==='true'}));
+      // Its parts and their numbers can't be fitted to the limits of a second profile, so another one in the home doesn't get them.
+      if (home && (!home.parts || subjectId !== uid && user.access?.libraryOnly)) throw new AppError(404,'This content is private or unavailable.');
+      return Response.json(await progressExperimentData(subjectId,progressExperimentParameters(url),{preview:url.searchParams.get('preview')==='true',signal:request.signal,viewerId:home?subjectId:uid,cardsFor:uid,segments,heard:url.searchParams.get('heard')==='true'}));
     }
     if (path[0] === 'progress' && path.length === 1 && method === 'GET') {
       const segments=url.searchParams.get('segments');

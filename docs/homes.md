@@ -70,7 +70,16 @@ A profile reads a book in Coast without getting downloads in Jellyfin: when its 
 
 Switching one off closes it and keeps what is in it, so it is there again when it is switched back on. Marking as watched, history, the collection, people, genres, comments, parties, sending titles and reporting a problem need an account.
 
-**Friends at home** is only for the home: its owner, the linked accounts in it and the other managed profiles. One of them asks and the other accepts, in Friends. Nobody outside the home finds a managed profile, and it finds nobody outside. The owner sees it by the name it has at home, in their friends in the sidebar, and there is no page, party or comparison with it. It needs the owner to have friends switched on themselves. A profile sees that a friend is on something only when it may see that title. When it gets an account, they stay friends as any two accounts are.
+**Friends at home** is only for the home: its owner, the linked accounts in it and the other managed profiles. One of them asks and the other accepts, in Friends. Nobody outside the home finds a managed profile, and it finds nobody outside. The owner sees it by the name it has at home, in their friends in the sidebar, which leads to its page. There is no party or comparison with it. It needs the owner to have friends switched on themselves. A profile sees that a friend is on something only when it may see that title. When it gets an account, they stay friends as any two accounts are.
+
+Every managed profile has **a page of its own** in new Coast, at `/profile/{username}`, with the same layout as anyone's. It is for the profile itself, the owner of its home, and its friends at home. For everyone else, admins included, there is no such page.
+
+- The page is read as the profile itself sees it, and then only has what the reader may see too. So its age limit, tags and libraries hold for whoever looks, and a sibling with stricter limits sees less.
+- With Later switched off it has nothing that was liked or kept for later, with Ratings off no stars count or show, and its lists are only for the profile itself, with Lists on.
+- It has no comments, reviews, history, comparison or parties. Another managed profile doesn't see the Progress row, since its parts can't be held to a second set of limits.
+- The profile chooses the top of the page itself, from what it may see. Its name and picture are set where they always were.
+- Outside the hours its home gave it Coast can't tell what it may see, so the page is closed until they begin again.
+- A profile opens no page of an account, not even that of the owner.
 
 The server holds every page and address to the limits of the profile, so a link leads no further than the interface does:
 

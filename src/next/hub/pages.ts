@@ -23,9 +23,9 @@ function reportedOf({ reports }: Hub, at: string) {
 
 export type HubPageOf = Pick<SidePage, 'id' | 'title' | 'href' | 'named' | 'art' | 'faces' | 'from'>;
 export function pageOf(hub: Hub): HubPageOf | undefined {
-  if (hub.friend) { const friend = hub.friends.of(hub.friend); return { id: `friends/${hub.friend}`, title: friend?.name ?? '', href: friend && !friend.home ? profilePath(friend.name) : undefined, named: true }; }
+  if (hub.friend) { const friend = hub.friends.of(hub.friend); return { id: `friends/${hub.friend}`, title: friend?.name ?? '', href: friend?.page && profilePath(friend.page), named: true }; }
   switch (hub.place) {
-    case 'top': return hub.editing && hub.may().social ? { id: 'top', title: 'The top of your page' } : undefined;
+    case 'top': return hub.editing ? { id: 'top', title: 'The top of your page' } : undefined;
     case 'talk': {
       const topic = hub.topic;
       if (!topic || (!hub.may().social && topic.view !== 'outside')) return;

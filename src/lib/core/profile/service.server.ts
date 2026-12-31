@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import { backgrounds } from '#lib/profile/top.js';
-import { requireFeatureInTransaction } from '#lib/server/features.js';
+import { getFeatureConfig } from '#lib/server/features.js';
 import { users, works, trackingState, type ProfileSettings } from '#lib/server/db/schema.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { avatarRequestLimit, chosenAvatar, pruneAvatars, saveChosenAvatar } from './avatar-storage.server';
@@ -56,15 +56,15 @@ export async function updateProfile(userId: string, input: unknown) {
   const data = v.parse(profileInput, input);
   const chosen=data.action==='edit'?chosenAvatar(data.avatar):null;
   let previousAvatar:string|null|undefined;
+  if (data.action === 'top') {
+    const { homeOwnerId, homeParts } = await getFeatureConfig(userId);
+    if (homeOwnerId && !homeParts) throw new AppError(403, 'This profile has no page.');
+  }
   const result = await getDb().transaction(async (tx) => {
-    if (data.action === 'top') await requireFeatureInTransaction(tx, userId, 'social');
     const [user] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
     if (!user) throw new AppError(404, 'Account not found.');
     const profile: ProfileSettings = { ...user.settings.profile };
     if (data.action === 'top') {
-      const [managed] = await tx.execute(sql`select 1 from home_profiles h join users u on u.id = h.member_id
-        where h.member_id = ${userId} and u.password_hash is null`);
-      if (managed) throw new AppError(403, 'This profile cannot be shared.');
       if (data.mediaId && (data.mediaId !== profile.backgroundMediaId || profile.backgroundMode === 'activity')) {
         const [choice] = await tx.execute(sql`select 1 from tracking_state s join works w on w.id = s.media_id
           where s.user_id = ${userId} and w.id = ${data.mediaId} and s.favourite

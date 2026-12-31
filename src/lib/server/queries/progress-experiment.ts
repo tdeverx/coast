@@ -23,16 +23,16 @@ import {profileProgressPresence,screenProgressHistoryIds} from './profile';
 import {progressOrder} from './progress-order';
 import {pausedProgressPage,pausedProgressPresent} from './paused-progress';
 
-type ReadOptions={preview?:boolean;signal?:AbortSignal;viewerId?:string;segments?:'overview'|'profile';/** Audiobooks that are no book Coast knows too. Only new Coast has a page for those, and only their owner sees them. */heard?:boolean};
+type ReadOptions={preview?:boolean;signal?:AbortSignal;viewerId?:string;/** Whose cards they are, where that isn't `viewerId`: the page of a managed profile is read as that profile. */cardsFor?:string;segments?:'overview'|'profile';/** Audiobooks that are no book Coast knows too. Only new Coast has a page for those, and only their owner sees them. */heard?:boolean};
 
 /** Shared Progress row: select eligible IDs across enabled media before hydrating one page. */
-export async function progressExperimentData(userId:string, raw:unknown, {preview=false,signal,viewerId=userId,segments,heard=false}:ReadOptions={}):Promise<ProgressExperimentContent> {
-  return withReadCancellation(signal,()=>progressExperimentRead(userId,raw,{preview,signal,viewerId,segments,heard:heard&&userId===viewerId}));
+export async function progressExperimentData(userId:string, raw:unknown, {preview=false,signal,viewerId=userId,cardsFor=viewerId,segments,heard=false}:ReadOptions={}):Promise<ProgressExperimentContent> {
+  return withReadCancellation(signal,()=>progressExperimentRead(userId,raw,{preview,signal,viewerId,cardsFor,segments,heard:heard&&userId===viewerId&&cardsFor===viewerId}));
 }
-async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,viewerId,segments,heard}:ReadOptions&{preview:boolean;viewerId:string}):Promise<ProgressExperimentContent>{
+async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,viewerId,cardsFor,segments,heard}:ReadOptions&{preview:boolean;viewerId:string;cardsFor:string}):Promise<ProgressExperimentContent>{
   signal?.throwIfAborted();
   const requested=v.parse(progressExperimentSchema,raw);
-  if(!segments&&requested.view==='paused')return {...requested,...await pausedProgressPage(userId,viewerId,requested,preview,signal)};
+  if(!segments&&requested.view==='paused')return {...requested,...await pausedProgressPage(userId,viewerId,requested,preview,signal,cardsFor)};
   const config=await getFeatureConfig(viewerId);
   signal?.throwIfAborted();
   const planning=segments?createScreenProgressPlanning(userId,viewerId,true):undefined;
@@ -43,8 +43,9 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
     : requested;
   const segmentSummary=availableViews?{availableViews}:{};
   if(availableViews?.length===0)return {...options,...segmentSummary,items:[],total:0,page:1,pages:1};
-  if(options.view==='paused')return {...options,...segmentSummary,...await pausedProgressPage(userId,viewerId,options,preview,signal)};
+  if(options.view==='paused')return {...options,...segmentSummary,...await pausedProgressPage(userId,viewerId,options,preview,signal,cardsFor)};
   const saved=options.view==='watchlist'||options.view==='favourites';
+  if(saved&&!keepsLater(config))return {...options,...segmentSummary,items:[],total:0,page:1,pages:1};
   const history=options.view==='finished'||options.view==='dropped';
   const view=options.view==='continue'?'watching':'up-next';
   const base=v.parse(progressOptionsSchema,{view:history?options.view:view,scope:options.scope});
@@ -72,7 +73,7 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
     sharedCategory(section),
     options.view==='next'?sharedCategory('collection'):undefined,
     options.kind==='all'?undefined:options.kind==='show'?inArray(s.works.kind,['show','season','episode']):eq(s.works.kind,options.kind),
-    options.scope==='available'?hasPermittedWorkSource(viewerId,options.category):undefined,
+    options.scope==='available'?hasPermittedWorkSource(cardsFor,options.category):undefined,
     await homeLimit(viewerId,sql`${s.works.id}`),
   );
   const found=sql`(select ${s.works.id} as id,null::timestamptz as heard_at from ${s.works} left join ${s.media} on ${s.media.id}=${s.works.id} where ${where}${alone?sql` union all ${alone}`:sql``}) found`;
@@ -98,8 +99,8 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
   signal?.throwIfAborted();
   const presentation = options.view==='continue' || options.view==='next' ? options.view : options.view==='dropped' ? undefined : 'saved';
   const visibleIds=visible.map(row=>row.id);
-  const [cards,playable]=await Promise.all([workCards(userId,viewerId,visibleIds,!saved,presentation),
-    options.scope==='available'||options.category==='reading'?undefined:permittedWorkSources(viewerId,visibleIds,options.category)]);
+  const [cards,playable]=await Promise.all([workCards(userId,cardsFor,visibleIds,!saved,presentation),
+    options.scope==='available'||options.category==='reading'?undefined:permittedWorkSources(cardsFor,visibleIds,options.category)]);
   // What is no book Coast knows has a card of its own.
   const byId=new Map(cards.map(card=>[('workId' in card?card.workId:undefined)??card.id,card]));
   const audio=alone?await audiobookCards(userId,visibleIds.filter(id=>!byId.has(id))):[];
@@ -134,6 +135,9 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
   return {...options,...segmentSummary,items,total:count.total,page,pages};
 }
 
+/** Whether they keep things for later at all. A home can leave that out for a profile. */
+const keepsLater=(config:Awaited<ReturnType<typeof getFeatureConfig>>)=>!config.homeOwnerId||!!config.homeParts?.later;
+
 async function progressExperimentPresence(
   userId:string,viewerId:string,category:ProgressExperimentContent['category'],config:Awaited<ReturnType<typeof getFeatureConfig>>,
   planning:ReturnType<typeof createScreenProgressPlanning>,segments:'overview'|'profile',heard=false,
@@ -145,7 +149,7 @@ async function progressExperimentPresence(
     nonScreenProgressPresence(userId,viewerId,category,config,segments==='profile',heard),
     pausedProgressPresent(userId,viewerId,category),
     screen&&segments==='profile'?profileProgressPresence(userId,viewerId):undefined,
-    savedProgressPresence(userId,viewerId,category??'all',config,segments==='overview'),
+    keepsLater(config)?savedProgressPresence(userId,viewerId,category??'all',config,segments==='overview'):undefined,
   ]);
   const present:Partial<Record<ProgressExperimentContent['view'],boolean>>={
     continue:continuing||other.continue,next:next||other.next,paused,finished:history?.finished||other.finished,dropped:history?.dropped||other.dropped,...saved,

@@ -15,8 +15,8 @@ import { many, time } from '../when';
 
 export function people(all: Known[], name = 'Friends'): Spec {
   return {
-    key: 'friends', as: 'people', name, people: all.map(({ id, name, doing, art, status, seen }) => ({
-      id, name, art, href: profilePath(name), line: doing ? `On ${doing.name}` : seen ?? status?.label ?? 'Offline',
+    key: 'friends', as: 'people', name, people: all.map(({ id, name, page = name, doing, art, status, seen }) => ({
+      id, name, art, href: profilePath(page), line: doing ? `On ${doing.name}` : seen ?? status?.label ?? 'Offline',
     })),
   };
 }

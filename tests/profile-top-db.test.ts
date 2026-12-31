@@ -1,6 +1,7 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { updateProfile } from '../src/lib/core/profile/service.server';
 import { askProfile } from '../src/lib/profile/ask.server';
+import { profileLately } from '../src/lib/profile/lately.server';
 import { profileRows } from '../src/lib/profile/rows.server';
 import { profileTop } from '../src/lib/profile/top.server';
 import { getSql } from '../src/lib/server/db';
@@ -142,4 +143,24 @@ run('a hidden favourite never becomes a profile picture, colour or poster throug
   await db`update users set password_hash = null where id = ${owner}`;
   await expect(read(friend)).rejects.toThrow('Profile not found');
   await expect(updateProfile(owner, top)).rejects.toThrow();
+});
+
+run('without Social everyone still has their own page, which nobody else sees', async () => {
+  const db = getSql(), name = 'fixture-owner';
+  await db`update users set password_hash = 'fixture', settings = ${{ features: { social: false }, profile: { displayName: 'Fixture' } }}::jsonb where id = ${owner}`;
+  const own = await read(owner);
+  expect(own).toMatchObject({ mine: true, friend: false, name: 'Fixture', friends: undefined, since: expect.any(String) });
+  if (own.closed) throw new Error('Missing owner access');
+  expect(own.favourites.map(item => item.id).sort()).toEqual([first, second].sort());
+  expect((await profileRows(owner, name)).best.map(item => item.id)).toContain(first);
+  expect((await profileLately(owner, name)).items.length).toBeGreaterThan(0);
+  await updateProfile(owner, { ...top, as: 'wall', bio: 'Mine' });
+  expect(await read(owner)).toMatchObject({ as: 'wall', story: 'Mine' });
+  // Neither a friend from before nor a stranger, however open they once left it.
+  await db`update users set settings = jsonb_set(settings, '{social}', '{"audience":"public"}') where id = ${owner}`;
+  for (const viewer of [friend, home]) for (const ask of [read, (who: string) => profileRows(who, name), (who: string) => profileLately(who, name)]) await expect(ask(viewer)).rejects.toThrow();
+  // And they see nobody else's.
+  await expect(profileTop(owner, 'fixture-friend')).rejects.toThrow();
+  await expect(profileLately(owner, 'fixture-friend')).rejects.toThrow();
+  await expect(profileTop(owner, name, undefined, true)).rejects.toThrow();
 });

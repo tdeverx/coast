@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { workCards } from '#lib/collection/query.server.js';
 import { ROW_BATCH_SIZE } from '#lib/page-window.js';
 import type { ProgressExperimentOptions } from '#lib/progress-experiment.js';
+import { homeLimit } from '../auth/home-limits.server';
 import { getDb } from '../db';
 import { enabledCategories, selectedCategory } from '../experimental';
 import { getFeatureConfig } from '../features';
@@ -20,9 +21,10 @@ const pausedCandidates=(userId:string,category?:string)=>sql`
 `;
 
 export async function pausedProgressPresent(userId:string,viewerId:string,category?:string) {
+  const limit=await homeLimit(viewerId,sql`works.id`);
   const [result]=await getDb().execute<{present:boolean}>(sql`select exists(
     select 1 from (${pausedCandidates(userId,category)}) paused join works on works.id=paused.id
-    where social_visible(${userId}::uuid,${viewerId}::uuid,'progress',works.category)
+    where social_visible(${userId}::uuid,${viewerId}::uuid,'progress',works.category) ${limit?sql`and ${limit}`:sql``}
   ) as present`);
   return result.present;
 }
@@ -34,15 +36,17 @@ export async function pausedProgressPage(
   options: Pick<ProgressExperimentOptions, 'kind' | 'scope' | 'page' | 'order'> & { category?: string },
   preview = false,
   signal?: AbortSignal,
+  /** Whose cards they are, where that isn't whoever it is read as. */
+  cardsFor = viewerId,
 ) {
   signal?.throwIfAborted();
-  const config = await getFeatureConfig(viewerId);
+  const [config, limit] = await Promise.all([getFeatureConfig(viewerId), homeLimit(viewerId, sql`works.id`)]);
   const { category, scope } = options;
   const conditions = sql`${enabledCategories(sql`works.category`, config)}
     and ${selectedCategory(sql`works.category`, category ?? 'all')}
     and (${options.kind} = 'all' or works.kind = ${options.kind})
     and social_visible(${userId}::uuid, ${viewerId}::uuid, 'progress', works.category)
-    ${scope === 'available' ? sql`and ${hasPermittedWorkSource(viewerId, category)}` : sql``}`;
+    ${scope === 'available' ? sql`and ${hasPermittedWorkSource(cardsFor, category)}` : sql``} ${limit ? sql`and ${limit}` : sql``}`;
   const size = preview ? ROW_BATCH_SIZE : PAGE_SIZE;
   signal?.throwIfAborted();
   const [result] = await getDb().execute<{ total: number; ids: string[] }>(sql`
@@ -54,7 +58,7 @@ export async function pausedProgressPage(
     select total, array(select id from eligible order by ${progressOrder(options.order, userId, sql`eligible.id`) ?? sql`updated_at desc`}, id limit ${size}
       offset (least(${options.page}, greatest(1, ceil(counts.total::numeric / ${size})::int)) - 1) * ${size}) as ids from counts`);
   signal?.throwIfAborted();
-  const items = result.ids.length ? await workCards(userId, viewerId, result.ids, true, 'paused') : [];
+  const items = result.ids.length ? await workCards(userId, cardsFor, result.ids, true, 'paused') : [];
   signal?.throwIfAborted();
   return { ...pagination(result.total, options.page, size), total: result.total, items };
 }

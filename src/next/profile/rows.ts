@@ -27,6 +27,10 @@ export function featured(one: ProfileTop, friend?: Known, tint?: string, score?:
   const since = one.since && written(new Date(one.since), { month: 'long', year: 'numeric' });
   const facts = since ? [`${mine ? 'Here' : 'Friends'} since ${since}`] : [];
   const id = `top ${one.username}`;
+  if (one.closed && one.resting) return {
+    id, name: one.resting, face: { name: one.resting }, facts,
+    story: 'This page is closed outside the hours set at home.',
+  };
   if (one.closed) return {
     id, name: one.username, face: { name: one.username }, facts,
     story: `${one.username} keeps this page closed for now.`,
@@ -37,7 +41,7 @@ export function featured(one: ProfileTop, friend?: Known, tint?: string, score?:
   const posters = one.as === 'wall' ? one.favourites.flatMap(item => picturesOf(item, false).slice(0, 1)) : [];
   return {
     id, name: one.name, story: one.story, facts,
-    face: { name: one.username, art: one.avatar ?? undefined, status: friend?.status },
+    face: { name: one.home ? one.name : one.username, art: one.avatar ?? undefined, status: friend?.status },
     note: one.now && friend?.doing ? `Watching ${friend.doing.name}` : undefined,
     tint: one.as === 'glow' ? tint : undefined,
     art: one.as === 'picture' && one.picture ? picturesOf(one.picture, true, 'whole') : undefined,

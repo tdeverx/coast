@@ -26,7 +26,7 @@ import { bestOf, didSeen, featured, moreFrom, saidSeen, type OpenProfile } from 
 /** by hand: as many of the last things someone did as a row takes */
 const LATELY = 30;
 
-/** One fixed top. Only open profiles ask for rows, and the owner alone asks for lists. */
+/** One fixed top. Only open profiles ask for rows, and the owner alone asks for lists. What needs friends in Coast, such as words and nights, is only there for those who have them, and never on the page of a managed profile. */
 export const profile = (username: string): Fill => hands => {
   const hub = useHub();
   const name = encodeURIComponent(username);
@@ -66,12 +66,12 @@ export const profile = (username: string): Fill => hands => {
     }
   }
   const one = $derived(answer && !answer.closed ? answer : undefined);
-  const friend = $derived(one?.friend && hub.friends.accounts.find(person => person.id === one?.id) || undefined);
+  const friend = $derived(one?.friend && hub.friends.all.find(person => person.id === one?.id) || undefined);
   // The first roster and the profile arrive independently. Only a later change in membership needs a new read.
   let membership: boolean | undefined;
   $effect(() => {
     if (!hub.friends.ready) return;
-    const isFriend = hub.friends.accounts.some(person => person.name.toLowerCase() === username.toLowerCase());
+    const isFriend = hub.friends.all.some(person => person.page?.toLowerCase() === username.toLowerCase());
     if (membership !== undefined && membership !== isFriend) {
       pages = [];
       answer = undefined;
@@ -114,8 +114,8 @@ export const profile = (username: string): Fill => hands => {
       keeps = [];
       been = [];
       if (top.closed) return;
-      if (top.mine) void lists.load();
-      if (top.mine || top.friend) void words(top.id, true);
+      if (top.mine && hands.can.lists) void lists.load();
+      if (hands.social && !top.home && (top.mine || top.friend)) void words(top.id, true);
       if (top.canCompare) {
         void get<{ score: number | null }>(`social/insights?friendId=${top.id}`)
           .then(value => { if (!signal.aborted) score = value.score; })
@@ -123,12 +123,12 @@ export const profile = (username: string): Fill => hands => {
       }
       // Each of these only adds a row. What they don't share is refused, and then there is none.
       const maybe = <T>(path: string, take: (value: T) => void) => void get<T>(path).then(value => { if (!signal.aborted) take(value); }, () => {});
-      maybe<Feed>(`social/feed?profileId=${top.id}`, ({ items }) => {
+      maybe<Pick<Feed, 'items'>>(`profile/lately?username=${name}`, ({ items }) => {
         const done = items.filter(item => item.captionActivity);
         did = starred(top.shares ? didSeen(done, top.shares) : done).slice(0, LATELY);
       });
       if (!top.shares || top.shares.activity.includes('screen') && top.shares.insights.includes('screen')) maybe<KeptAnswer>(`profile/kept?username=${name}`, ({ kept }) => { keeps = keepsOf(kept); });
-      if (hub.planning.can && !top.shares && (top.mine || top.friend)) maybe<NightsAnswer>('for-you/nights', ({ nights }) => {
+      if (hub.planning.can && hands.social && !top.home && !top.shares && (top.mine || top.friend)) maybe<NightsAnswer>('for-you/nights', ({ nights }) => {
         been = nights.filter(night => night.with.length && (top.mine || night.with.some(who => who.username === top.username))).map(nightOf);
       });
       const rows = await get<ProfileRows>(`profile/rows?username=${name}${as}`);
@@ -146,11 +146,6 @@ export const profile = (username: string): Fill => hands => {
   $effect(() => {
     void hands.socialRevision;
     void revision;
-    if (!hands.social) {
-      answer = undefined;
-      stage = 'gone';
-      return;
-    }
     const controller = reading = new AbortController();
     untrack(() => void read(controller.signal));
     return () => controller.abort();
@@ -185,17 +180,18 @@ export const profile = (username: string): Fill => hands => {
     if (away) return { main: [{ icon: 'eye', label: 'Back to yours', onclick: () => seeAs(false) }] };
     if (one?.edit) return {
       main: [{ icon: 'settings', label: 'Make it yours', onclick: () => edit(one!) }],
-      more: hub.friends.accounts.length ? [{ icon: 'eye', label: 'See it as a friend does', onclick: () => seeAs(true) }, link(username)] : [link(username)],
+      more: hands.social && !one.home && hub.friends.accounts.length ? [{ icon: 'eye', label: 'See it as a friend does', onclick: () => seeAs(true) }, link(username)] : [link(username)],
     };
+    if (answer?.closed && answer.resting) return {};
     if (answer?.closed) return { main: [{
       icon: 'eye', label: answer.asked ? 'Asked' : 'Ask to see it', disabled: answer.asked, busy: asking, whenBusy: { label: 'Asking' }, onclick: () => void ask(),
     }] };
     const who = friend;
-    if (!who) return one ? { more: [link(one.name, one.name)] } : {};
+    if (!who) return one ? { more: [link(one.username, one.name)] } : {};
     const join = () => who.joins ? void hub.going.along(who.id) : hub.meet(who.id);
     return {
-      main: hub.may().parties ? [{ icon: 'party', label: who.joins ? 'Join' : 'Watch together', onclick: join }] : [],
-      more: [{ icon: 'pin', label: 'Pin to the top', pressed: hub.friends.pinned(who), onclick: () => hub.friends.pin(who) }, link(who.name, who.name)],
+      main: hub.may().parties && !who.home ? [{ icon: 'party', label: who.joins ? 'Join' : 'Watch together', onclick: join }] : [],
+      more: [{ icon: 'pin', label: 'Pin to the top', pressed: hub.friends.pinned(who), onclick: () => hub.friends.pin(who) }, link(username, who.name)],
     };
   };
 
@@ -207,21 +203,22 @@ export const profile = (username: string): Fill => hands => {
     const rows: Spec[] = [];
     const next = !loading && !failed && pages.at(-1)?.more ? more : undefined;
     if (one.now && friend?.doing) rows.push(together('now', { as: 'watching', people: [friend], onProfile: true }));
-    if (did.length) rows.push(didRow('lately', 'Lately', did, now, 'person', away ? undefined : historyPath(one.username)));
+    if (did.length) rows.push(didRow('lately', 'Lately', did, now, 'person', away || one.home ? undefined : historyPath(one.username)));
     if (said.reviews.length) rows.push(together('reviews', { as: 'words', name: 'Reviews', said: said.reviews, on: 'person', more: next }));
     if (said.comments.length) rows.push(together('comments', { as: 'words', name: 'Comments', said: said.comments, on: 'person', more: next }));
     if (said.waiting.size) rows.push(together('waiting', { as: 'waiting', items: [...said.waiting.values()], more: next }));
     if (failed) rows.push(together('retry', { as: 'more', again }));
-    if (!one.shares || one.shares.whole) rows.push({ key: 'progress', as: 'progress', username: one.username, filter: { type: 'all', here: false } });
+    // Another profile at home has limits of its own, which this row can't be fitted to.
+    if ((!one.shares || one.shares.whole) && (!one.home || one.mine || hands.can.all)) rows.push({ key: 'progress', as: 'progress', username: one.username, filter: { type: 'all', here: false } });
     rows.push(...favourites ?? []);
     if (keeps.length) rows.push(together('keeps', { as: 'keeps', name: one.mine ? 'What you keep up' : `What ${one.name} keeps up`, keeps }));
-    if (one.mine) rows.push(...listsRow(lists));
+    if (one.mine && hands.can.lists) rows.push(...listsRow(lists));
     if (further) rows.push(...moreFrom(one.name, further));
-    const nights = hub.planning.can && !one.shares ? hub.planning.parties.filter(party =>
+    const nights = hub.planning.can && !one.home && !one.shares ? hub.planning.parties.filter(party =>
       one!.mine || party.host.id === one!.id || party.asked.some(person => person.id === one!.id && person.answer !== 'no')) : [];
     if (nights.length) rows.push(together('plans', { as: 'nights', name: 'Planned together', nights }));
     if (been.length) rows.push(together('been', { as: 'been', name: one.mine ? 'Nights with friends' : 'Nights together', nights: been }));
-    if (one.mine) rows.push(people(hub.friends.accounts));
+    if (one.mine) rows.push(people(hub.friends.all.filter(person => person.page)));
     return rows;
   });
   // A link to someone's lists goes to that row, once what stands over it is there.
@@ -233,7 +230,7 @@ export const profile = (username: string): Fill => hands => {
   });
   const waits = $derived<Sheet['waits']>(answer ? undefined : { stage, what: 'profile', again });
   return {
-    get name() { return one?.name ?? answer?.username; },
+    get name() { return one?.name ?? (answer?.closed && answer.resting || answer?.username); },
     get waits() { return waits; }, get top() { return top; }, acts,
     get rows() { return rows; },
   };

@@ -10,7 +10,8 @@ const inputSchema = v.strictObject({ username: v.pipe(v.string(), v.minLength(1)
 /** Tells a friend who keeps their profile closed that someone would like to see it. They alone decide, and nobody hears it when they do nothing. */
 export async function askProfile(viewer: string, raw: unknown) {
   const { username } = v.parse(inputSchema, raw);
-  const { owner } = await profileFor(viewer, username);
+  const { owner, home } = await profileFor(viewer, username);
+  if (home) throw new AppError(404, 'Profile not found.');
   return getSql().begin(async db => {
     const [access] = await db<{ closed: boolean; asker: string }[]>`select not social_visible(${owner.id}::uuid, ${viewer}::uuid, 'details') as closed, asker.username as asker
       from friendships f join users asker on asker.id = ${viewer}::uuid

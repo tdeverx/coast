@@ -3,7 +3,11 @@
   import { Cell, Cells, Field, Segmented, Stack, Switch } from 'coastal';
   import { picturesOf } from '../pictures';
   import type { Editing } from './edit.svelte';
-  let { editing }: { editing: Editing } = $props();
+  let { editing, friends }: {
+    editing: Editing;
+    /** Whether they have friends in Coast at all. */
+    friends: boolean;
+  } = $props();
   const look = $derived(editing.look);
   const behind = $derived(editing.owner.favourites);
 </script>
@@ -26,7 +30,9 @@
   </Cells>
   <Cells label="Under your name">
     <Cell icon="calendar" label="How long you are here"><Switch label="How long you are here" bind:on={() => look.since, since => editing.set({ since })} /></Cell>
-    <Cell icon="friends" label="How many friends"><Switch label="How many friends" bind:on={() => look.friends, friends => editing.set({ friends })} /></Cell>
-    <Cell icon="play" label="What you are on right now"><Switch label="What you are on right now" bind:on={() => look.now, now => editing.set({ now })} /></Cell>
+    {#if friends}
+      <Cell icon="friends" label="How many friends"><Switch label="How many friends" bind:on={() => look.friends, friends => editing.set({ friends })} /></Cell>
+      <Cell icon="play" label="What you are on right now"><Switch label="What you are on right now" bind:on={() => look.now, now => editing.set({ now })} /></Cell>
+    {/if}
   </Cells>
 </Stack>
