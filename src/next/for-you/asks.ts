@@ -5,7 +5,7 @@ import type { MusicRows } from '#lib/music/pages.js';
 import { makerHref } from '#lib/media/makers.js';
 import type { DynamicMedium, DynamicRow } from '#lib/recommendations/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
-import { isWide, picturedAs, picturesOf } from '../pictures';
+import { isWide, picturedAs, picturesOf, setPictures } from '../pictures';
 import type { Detail } from '../title/pages';
 import { isBucket } from '#lib/topics.js';
 import { heroOf, nameOf, screenTopics, shownOf } from '../titles';
@@ -173,7 +173,7 @@ export class Asks {
       }
       case 'collection': {
         for (const item of featuredOf(await this.#sets(), own.day)) {
-          const { members } = await this.#get<Detail>(`media/${item.id}`), wide = [item, ...members].filter(isWide).flatMap((one) => picturesOf(one, true, 'whole').slice(0, 1));
+          const { members } = await this.#get<Detail>(`media/${item.id}`), wide = setPictures(item, members);
           if (members.length < ENOUGH || !wide.length) continue;
           // It starts at the first one they have not seen.
           return { over: { ...heroOf(item), art: wide, facts: ['Collection', `${members.length} titles`] }, at: Math.max(0, members.findIndex(({ watched }) => !watched)), cards: members.map((one) => card(one, undefined)) };

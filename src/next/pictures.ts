@@ -7,6 +7,8 @@ import type { MediaView } from '#lib/ui/types.js';
 export type Standing = { available?: boolean; canOpen?: boolean; kind?: string; collected?: boolean; listens?: boolean };
 /** It cannot be played, read or opened from here. A game someone has counts as there, wherever it runs. */
 export const isMissing = ({ available, canOpen, kind, collected, listens }: Standing) => !listens && (available === false || canOpen === false) && !(kind === 'game' && collected);
+/** What is there before what is missing, and otherwise as they were: for what fills the page with one of several, so it is only grey when all of them are. */
+export const hereFirst = <Item extends Standing>(items: readonly Item[]): Item[] => [...items.filter((one) => !isMissing(one)), ...items.filter(isMissing)];
 /** These pictures, for this title. Every picture of one that is missing carries the kit's mark, and the setting decides whether that is seen. For a title that borrows them from another. */
 export const picturedAs = (arts: string | readonly string[] | null | undefined, item: Standing): string[] => { const all = arts ? [arts].flat() : []; return all.map(isMissing(item) ? greyed : unmarked); };
 /** Another size of it, with its mark. */
@@ -36,6 +38,8 @@ export function picturesOf(item: Pictured, wide: boolean, as: 'card' | 'large' |
 }
 /** It has a wide picture of its own, so there is something to show when its card gets wide. */
 export const isWide = ({ backdrop, artwork, artworkSources }: Pictured) => !!(backdrop ?? artwork?.backdrop ?? artwork?.thumb) || levels.some((level) => !!(artworkSources?.[level]?.backdrop ?? artworkSources?.[level]?.thumb));
+/** What a collection has behind it across the page: its own wide picture, then one of each of its titles, those that are there first. */
+export const setPictures = (set: Pictured, members: readonly Pictured[]) => hereFirst([set, ...members].filter(isWide)).flatMap((one) => picturesOf(one, true, 'whole').slice(0, 1));
 /** A wide picture of it as large as a card's, for what stands beside a story. One that only has a cover has none. */
 export const stillOf = (item: Pictured | null | undefined) => (item && isWide(item) ? picturesOf(item, true, 'large')[0] : undefined);
 const wideOf = (src: string) => src.replace(largest, '$1/w1280/');
