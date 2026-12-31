@@ -1,0 +1,30 @@
+{
+  "epoch": "v0-14-3-pieces-2026-12-31",
+  "baseline": "c1b737f49368d8ea00482536114b32656cf01270",
+  "blanketAcceptance": false,
+  "review": [
+    "Long episode lists: an episode is never opened to look for more inside, lists read 500 at a time, and a slice far away in a row is one empty element. Nothing about what is shown changes."
+  ],
+  "files": {
+    "package.json": {
+      "previous": "e53b29b77213742901d744461b1b277f453799c6a6ef4eec42e30cf4ca1842d0",
+      "current": "ae53d6c35c0ee5ed8d401aca1d4a0ccc717843e3d4516988834810269e5cd84f"
+    },
+    "src/lib/server/queries/media-actions.ts": {
+      "previous": "ae3a32f9a4ee2035a24ddcbefe53e251c18ded2bbd63cc627db8fe3d07ce094f",
+      "current": "a2f82bff2c0b9f93812c69aca8023c71026ba6c70c9020c83178459810c6a366"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "906f7c3a78fce1c4e3d1d3d0bd3bb46b1743f0ffffe3de61d121eb530f665c7f",
+      "current": "cb1627aab7b125028c2763753a8897a9b2c55f3b6bfbada9d4f836d6f769dec1"
+    },
+    "src/lib/social/queries.server.ts": {
+      "previous": "4686d5e5f298cd121b115f0e1966e567ef5210b3b2145b2a7e906e3844b21803",
+      "current": "48446d5b532846a59fdc0575645429b0bea7a98d7cdfbf855cd45124ed9a5b32"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "1dca836be57269079a44bf14c2c7cadc4491351a87abdbf06846ffd6cf5401fc",
+      "current": "4e24a2ac8ec91611b8791682a160a1aeab50e68a62c63e99b284c99aba6674b5"
+    }
+  }
+}
