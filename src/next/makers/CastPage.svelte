@@ -6,6 +6,7 @@
   import { creditRoles } from '#lib/media/credits.js';
   import type { MediaView } from '#lib/ui/types.js';
   import { goto } from '$app/navigation';
+  import { whileEmpty } from '../empty.svelte';
   import { picturesOf, smallOf } from '../pictures';
   import { useBar } from '../search/bar.svelte';
   import { nameOf } from '../titles';
@@ -23,6 +24,7 @@
   const all = $derived(asked.answer), item = $derived(all?.item);
   $effect(() => { if (item) { const { kind } = item, name = nameOf(item); untrack(() => { bar.kind = kind; onname?.(`Everyone in ${name}`); }); } });
   $effect(() => { void part; untrack(() => { shown = MANY; }); });
+  whileEmpty(() => asked.stage === 'loading');
   const people = (which: string) => (which === 'crew' ? all?.crew : all?.cast) ?? [];
   const options = $derived([{ value: 'cast', label: `Cast, ${all?.cast.length ?? 0}` }, { value: 'crew', label: `Crew, ${all?.crew.length ?? 0}` }]);
   const says = (character: string) => { const { preview, remaining } = creditRoles(character); return [preview, remaining && `and ${remaining} more`].filter(Boolean).join(' ') || undefined; };

@@ -7,6 +7,7 @@
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
+  import { whileEmpty } from '../empty.svelte';
   import { aheadOf } from './ahead.svelte';
   import { cardOn, dayAt, monthIn, only } from './dates';
   import { kinds, type Of } from '../narrow';
@@ -30,6 +31,7 @@
   const few = $derived(screen.narrow), weeks = $derived(few ? (of ? ahead.weeks.filter((week) => [...days.keys()].some((day) => Math.floor(day / 7) === week)) : ahead.weeks) : Array.from({ length: Math.max(1, Math.min(many, ahead.known)) }, (_, week) => week));
   /** Never more than one step past what is known, or it would ask itself for more until the answer comes. */
   const further = () => { if (!ahead.over && (few || many + MORE > ahead.known)) void ahead.more(); if (!few) many = Math.min(many, ahead.known) + MORE; };
+  whileEmpty(() => !ahead.known && !ahead.failed);
   $effect(() => known?.show([...days.values()].flat().map(({ id }) => id)));
   const artOn = (day: number, span: number) => Array.from({ length: span }, (_, i) => days.get(day + i) ?? []).flat().find(({ art }) => art)?.art;
   /** On a small screen a month begins with the first week in it that is there. */

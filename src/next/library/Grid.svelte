@@ -6,6 +6,7 @@
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import type { Known as Knows } from '../card/known.svelte';
   import { canOf } from '../card/menu/can';
+  import { whileEmpty } from '../empty.svelte';
   import type { Setting } from '../narrow';
   import { narrows } from '../narrows.svelte';
   import { plays } from '../plays.svelte';
@@ -33,6 +34,7 @@
     onclear?: () => void;
   } = $props();
   let list = $state<ReturnType<typeof Lazy>>(), at = $state<string>();
+  whileEmpty(() => !shelf.now && !shelf.failed);
   const can = $derived(canOf(page.data)), lots = $derived(shelf.lots), music = $derived(shelf.kind === 'music');
   /** Picking a book or a game blindly is no way to begin one. */
   const able = $derived(draws && can.play ? shelf.found.filter(({ here, kind = shelf.kind }) => here !== false && (music || kind === 'movie' || kind === 'show')) : []);

@@ -8,6 +8,7 @@
   import { growing } from '../card/growing.svelte';
   import type { Known } from '../card/known.svelte';
   import { canOf } from '../card/menu/can';
+  import { whileEmpty } from '../empty.svelte';
   import Grid from '../library/Grid.svelte';
   import { partsIn, settingsOf } from '../library/sentence';
   import { listOf } from '../library/shelf.svelte';
@@ -26,6 +27,7 @@
   $effect(() => { if (fronts.length) cards.want(fronts); });
   const front = $derived.by(() => { const all = cards.of(fronts); return all.find(isWide) ?? (cards.has(fronts) ? all[0] : undefined); });
   const top = $derived<Featured | undefined>(list && (front || cards.has(fronts)) ? { id: list.id, name: list.name, art: front && picturesOf(front, true, 'whole'), story: list.description, facts: factsOf(list.many, list.seen) } : undefined);
+  whileEmpty(() => !top && !none && !shelf.failed);
 
   const able = $derived(order.filter(({ here }) => here)), next = $derived(able.find(({ seen }) => seen !== 2) ?? able[0]);
   const play = () => { if (list?.playlist && can.all) void plays.sequence({ kind: 'playlist', id }); else if (next) void plays.media(next.work!); };

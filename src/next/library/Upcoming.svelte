@@ -12,6 +12,7 @@
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
+  import { whileEmpty } from '../empty.svelte';
   import type { Slot } from '../for-you/cards';
   import { clock, weekday } from '../when';
   import { picturesOf } from '../pictures';
@@ -86,6 +87,7 @@
   /** Whether it stood where it opens once. With nothing in these hours that is what comes, so that has to be known. */
   let placed = false;
   const ready = $derived(day.known && (next < ends || ahead.known > 0));
+  whileEmpty(() => !ready);
   $effect(() => { if (!placed && ready && guide) void tick().then(() => { placed = true; untrack(() => guide?.show(opens, false)); }); });
   // by hand: a quarter of an hour of what has just been
   $effect(() => { bar.now = () => guide?.show(now - 15); });

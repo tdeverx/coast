@@ -22,6 +22,7 @@
   import Top from '../page/Top.svelte';
   import { heroOf, shownOf } from '../titles';
   import { changed } from '../card/menu/changed.svelte';
+  import { whileEmpty } from '../empty.svelte';
   import { Befores } from './befores.svelte';
   import { Cards } from './cards.svelte';
   import { laterOf, type Kept } from './later';
@@ -67,6 +68,7 @@
   const fit = $derived(of ? order.filter((id) => kinds.get(id) === of) : order);
   const pick = $derived(cards.of(fit.length ? [fit[at % fit.length]!] : [])[0]);
   $effect(() => { const near = fit.slice(0, AHEAD); untrack(() => cards.want(near)); });
+  whileEmpty(() => screen && !none && (all ? !!fit.length && !pick && !cards.failed : !failed));
   const another = () => { at += 1; cards.want(Array.from({ length: Math.min(AHEAD, fit.length) }, (_, i) => fit[(at + i) % fit.length]!)); };
 
   let upTo = $state<Record<string, number>>({});

@@ -7,6 +7,7 @@
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { Known } from '../card/known.svelte';
   import { useFoot } from '../foot.svelte';
+  import { whileEmpty } from '../empty.svelte';
   import { listsOf } from './all.svelte';
   import { making } from './making.svelte';
   import Row from './Row.svelte';
@@ -15,6 +16,7 @@
   const lists = untrack(() => listsOf(page.data.user?.id ?? '')), revision = $derived(contentRevisionKey(page.data, ['tracking']));
   $effect(() => { void revision; untrack(() => void lists.load()); });
   const all = $derived(lists.all ?? []), none = $derived(!!lists.all && !all.length), away = $derived(lists.failed && !lists.all);
+  whileEmpty(() => !lists.all && !lists.failed);
   useFoot(() => (all.length ? add : undefined));
 </script>
 
