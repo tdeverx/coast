@@ -1,0 +1,70 @@
+{
+  "epoch": "v0-13-pieces-2026-12-31",
+  "baseline": "5c727f45cf9e9c13c565600cd3e3c3d998e8b81b",
+  "blanketAcceptance": false,
+  "review": [
+    "The small gaps from old Coast: words about a list, a link to copy on a profile, taking several history entries out at once through the routes that took one, a filter on Friends, Activity and Backstage's activity, and play times, cast and versions on game pages. The versions of a game may be asked without naming a catalogue, then the server uses the one that is on. The version number becomes 0.13.0."
+  ],
+  "files": {
+    "docs/games.md": {
+      "previous": "6e6f9d91a8aaa3e4e4c6f0c31e40db918d98f13410282c133ae27998334f03c9",
+      "current": "389efd830a6d37186169831bbf17acd340e54efcc3af963d29d3fa0da931bda8"
+    },
+    "docs/social.md": {
+      "previous": "fbac43ca2019e81c1b5a4207733b6bbb92d45e9dfae832bd45a7b6b83727195c",
+      "current": "fcd824a7a245dd66a7ff93978f0126fc2462d57d9a31c9b715f72ad34ef9faf5"
+    },
+    "package.json": {
+      "previous": "62033da9734077b207f1eea312c93aeac1b012b62440c6e248fa0e16d8bd31d3",
+      "current": "5be5205e9ae370bd04fde37f86f13dba2c084cae500fd0de37b04df9801971a4"
+    },
+    "src/lib/games/pages.server.ts": {
+      "previous": "549d3756b43a626f455ebbdb07aa09f367a196a4de9b0fe4bad2f35ba168e7fd",
+      "current": "f86c1ceb7690859718bae7d2a12d69619e9b9b29963421346709774ae1d9d25e"
+    },
+    "src/lib/providers/igdb/service.server.ts": {
+      "previous": "4b506c28d2c70326c99bd4f8ce4c5d74594ccc1a64fd3ee170ca150d9149df98",
+      "current": "8b63059db9642d912107473985a49906acc47d5e309180c7fef145e894fde211"
+    },
+    "src/lib/server/api/games.server.ts": {
+      "previous": "002460a0de211384ce426658af112ac082e665833e41e9592c442e5c1aecc92e",
+      "current": "58df6687d90847959c7dc2bcb933b8b3cbd2e344c75cf28ed10440e93f764134"
+    },
+    "src/next/card/asks/words.ts": {
+      "previous": "4c9e5b36e2f71d016f1a277e22c917ea06d77133ccd08370a7445bdaeab76c0b",
+      "current": "55513ec9d0e0c39cc03cb14b043f991b936fa23359304a6057b01c38e19a3500"
+    },
+    "src/next/games/sheet.svelte.ts": {
+      "previous": "7fa50d9f091360f1b068de5fdd479ad34be3b80a6e0887d0a0b4401fdeb3f347",
+      "current": "15c82f9e06e3973cafbfdd89ec4cadcf71dcce169f813f0af0acff7880b6a946"
+    },
+    "src/next/games/words.ts": {
+      "previous": "bb8f070da3924573c50079141638cc6d014731dcae6d4d0f26ede7f3f4763021",
+      "current": "1f03a014ba9d24353953357a3b7350758f0fb0c8ccf74f234e1e0d006981c0bd"
+    },
+    "src/next/notes/history.svelte.ts": {
+      "previous": "c76d6bab09ab60fbd46b98e59dd664cb2b665e2670329ccb1995ad9efac5a441",
+      "current": "2e3459321e86d74fb6d2271bf5c611f37acd694f48cde186edf6aad8577d95c8"
+    },
+    "src/next/page/outside.svelte.ts": {
+      "previous": "c9f75a0525b73a784116db12d2013980823321a571ddedf8d3e3afd2f52eef99",
+      "current": "878a40d466fe24f23609fa0c555d1c7a9bf78aee4394fbcbe780cc16d8034188"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "68843408121c8a0ef71eff778a60692986bb27666ac4c84cf7892887d11b0df5",
+      "current": "f197b79fe9560b2a0a76a1a1da459b09afc035c96033f184e35b3f4b031ac108"
+    },
+    "tests/next-calm.test.ts": {
+      "previous": "8b4770f838437fc00b707f47e91a20953675359bf22df02ac49655155db04350",
+      "current": "9eeeeaedd9a7dfa0c7e9e1b85fcff83176af2927d404c01feeddceff3e9fcec0"
+    },
+    "tests/next-game-page.test.ts": {
+      "previous": "67c8db29735d8ba7df6788d287b73af040902529516ae8c243855b4a0652c85b",
+      "current": "e988bfd5829effb65b0617c82419621a8ef0ae56eca349b632721ab865c7c76e"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "1280ff5c8616408bb0e442af20fd7cab1e2db7b22eb8e59efc4c0dd38e2c31c2",
+      "current": "2d41754f00f188e4c472494d6da3d08acc91057a411d112ff949ca0e1365f084"
+    }
+  }
+}
