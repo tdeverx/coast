@@ -29,7 +29,7 @@ import { screenListings } from '#lib/providers/screen-discovery.server.js';
 import { screenListingIds } from '#lib/recommendations/screen-ranking.js';
 import type { DiscoverKind, Metadata } from '#lib/providers/contracts.js';
 import type { DiscoverySection } from '#lib/discovery.js';
-import { anthologySource, anthologyTmdb, reconcileAnthology } from './anthology.server.js';
+import { linkSameSeries } from './show-links.server.js';
 
 export function snapshotValues(metadata: Metadata) {
   return {
@@ -581,7 +581,6 @@ export async function importTmdbTitle(adapter: Tmdb, kind: DiscoverKind, id: str
     });
   // Publish the completion marker only after the relationships are ready.
   const saved = await ingestMetadata(identity, { identityOnly: true });
-  const anthology = kind === 'show' ? await reconcileAnthology(adapter, saved.id, snapshot, traktTvdbId) : null;
   const recommendations: (typeof mediaRelationships.$inferInsert)[] = [];
   const relatedItems = await mapConcurrent(options.includeRecommendations === false ? [] : snapshot.recommendations ?? [], 4, (item) =>
     ingestMetadata(item)
@@ -626,7 +625,7 @@ export async function importTmdbTitle(adapter: Tmdb, kind: DiscoverKind, id: str
     });
   } else if (snapshot.collection === null)
     await leaveOtherCollections(getDb(), null, [saved.id]);
-  if (kind === 'show' && anthology === null) {
+  if (kind === 'show') {
     const guide = preparedSeasons ?? await loadSeries(adapter, snapshot);
     const updates = await changedSeasons(saved.id, guide);
     const existing: Metadata[] = [];
@@ -644,8 +643,8 @@ export async function importTmdbTitle(adapter: Tmdb, kind: DiscoverKind, id: str
         await ingestMetadata(episode, { showId: saved.id, seasonId: season.id });
     });
   }
-  if (anthology === null || anthology && id === await primaryTmdbShow(saved.id))
-    await ingestMetadata(snapshot, { mediaId: saved.id, complete: true });
+  await ingestMetadata(snapshot, { mediaId: saved.id, complete: true });
+  if (kind === 'show') await linkSameSeries(saved.id, identity.externalIds?.tvdb);
   return saved;
 }
 // A collection and its movie summaries, or changes to already placed episodes.
@@ -793,14 +792,11 @@ async function tmdbChild(id: string) {
   const [episode] = season ? [] : await db.select().from(episodes).where(eq(episodes.mediaId, id));
   const child = season ?? episode;
   if (!child) return;
-  const seasonId = season?.mediaId ?? episode?.seasonId;
-  const story = seasonId ? await anthologySource(seasonId) : undefined;
-  if (story) return { child, season, episode, show: { externalId: story }, nativeSeason: 1, story };
   const [show] = await db
     .select()
     .from(externalIds)
     .where(and(eq(externalIds.mediaId, child.showId), eq(externalIds.provider, 'tmdb')));
-  if (show) return { child, season, episode, show, nativeSeason: child.seasonNumber, story: undefined };
+  if (show) return { child, season, episode, show };
 }
 
 async function refreshChildDetails(id: string, region: string, episodeExternalId?: string) {
@@ -812,36 +808,25 @@ async function refreshChildDetails(id: string, region: string, episodeExternalId
 }
 
 async function importTmdbChild(id: string, adapter: Tmdb, {
-  child, season, episode, show, nativeSeason, story,
+  child, season, episode, show,
 }: NonNullable<Awaited<ReturnType<typeof tmdbChild>>>, episodeExternalId?: string) {
   let missingPosition: ProviderHttpError | undefined;
   let snapshot = season
-    ? await adapter.season(show.externalId, nativeSeason)
-    : await adapter.episode(show.externalId, nativeSeason, episode!.episodeNumber, !!story && !episodeExternalId).catch(cause => {
+    ? await adapter.season(show.externalId, child.seasonNumber)
+    : await adapter.episode(show.externalId, child.seasonNumber, episode!.episodeNumber).catch(cause => {
       if (!episodeExternalId || !(cause instanceof ProviderHttpError) || ![404, 410].includes(cause.status)) throw cause;
       missingPosition = cause;
       return null;
     });
   if (episode && episodeExternalId && snapshot?.externalId !== episodeExternalId) {
-    const currentSeason = await adapter.season(show.externalId, nativeSeason);
+    const currentSeason = await adapter.season(show.externalId, child.seasonNumber);
     const confirmed = currentSeason.children?.find(item => item.externalId === episodeExternalId);
     if (confirmed?.episodeNumber === undefined) throw missingPosition ?? new CatalogueIdentityConflict();
-    snapshot = await adapter.episode(show.externalId, nativeSeason, confirmed.episodeNumber);
+    snapshot = await adapter.episode(show.externalId, child.seasonNumber, confirmed.episodeNumber);
     if (snapshot.externalId !== episodeExternalId) throw new CatalogueIdentityConflict();
-    await updateTmdbEpisodeOrder(child.showId, child.seasonNumber, (currentSeason.children ?? []).map(item => ({ ...item, seasonNumber: child.seasonNumber })));
+    await updateTmdbEpisodeOrder(child.showId, child.seasonNumber, currentSeason.children ?? []);
   }
   if (!snapshot) throw new CatalogueIdentityConflict();
-  if (episode && story && !episodeExternalId) {
-    const aliases = await getDb().select({ provider: externalIds.provider, id: externalIds.externalId })
-      .from(externalIds).where(eq(externalIds.mediaId, id));
-    if (!aliases.some(alias => snapshot!.externalIds?.[alias.provider] === alias.id))
-      throw new CatalogueIdentityConflict();
-  }
-  if (season && story) {
-    const [name] = await getDb().select({ title: metadataSnapshots.title }).from(metadataSnapshots)
-      .where(and(eq(metadataSnapshots.mediaId, id), eq(metadataSnapshots.provider, 'tmdb'))).limit(1);
-    if (name?.title) snapshot.title = name.title;
-  }
   const saved = await ingestMetadata({ ...snapshot, seasonNumber: child.seasonNumber }, {
     mediaId: id,
     showId: child.showId,
@@ -849,17 +834,7 @@ async function importTmdbChild(id: string, adapter: Tmdb, {
     complete: true,
   });
   if (season) {
-    let children: Metadata[] = (snapshot.children ?? []).map(item => ({ ...item, seasonNumber: season.seasonNumber }));
-    if (story) {
-      const positions = await getDb().execute<{ number: number; id: string | null }>(sql`
-        select episode.episode_number as number, x.external_id as id from episodes episode
-        left join external_ids x on x.media_id=episode.media_id and x.provider='tmdb' and x.media_kind='episode'
-        where episode.season_id=${id}`);
-      const known = new Set(positions.map(position => position.id));
-      const occupied = new Set(positions.map(position => position.number));
-      children = children.filter(item => known.has(item.externalId) || !occupied.has(item.episodeNumber!));
-    }
-    children = await changedEpisodes(season.showId, id, season.seasonNumber, children);
+    const children = await changedEpisodes(season.showId, id, season.seasonNumber, snapshot.children ?? []);
     await mapConcurrent(children, 4, (item) =>
       ingestMetadata(item, { showId: season.showId, seasonId: id })
     );
@@ -867,30 +842,9 @@ async function importTmdbChild(id: string, adapter: Tmdb, {
   return saved;
 }
 
-async function primaryTmdbShow(id: string) {
-  const [source] = await getDb().select({ id: externalIds.externalId })
-    .from(seasons).innerJoin(externalIds, and(eq(externalIds.mediaId, seasons.mediaId), eq(externalIds.provider, anthologyTmdb)))
-    .where(and(eq(seasons.showId, id), eq(seasons.seasonNumber, 1)));
-  return source?.id;
-}
-
 async function tmdbIdentity(id: string) {
-  const [identity] = await getDb().execute<{ externalId: string; mediaKind: Metadata['kind']; unresolvedAnthology: boolean }>(sql`
-    select coalesce(primary_story.external_id,x.external_id) as "externalId",x.media_kind as "mediaKind",
-      case when x.media_kind='show' then exists (
-        select 1 from external_ids alias
-        where alias.media_id=x.media_id and alias.provider='tmdb' and alias.media_kind='show'
-          and not exists (select 1 from external_ids story where (story.provider,story.media_kind,story.external_id)=
-            (${anthologyTmdb},'season',alias.external_id))
-        offset case when primary_story.external_id is null then 1 else 0 end
-      ) else false end as "unresolvedAnthology"
-    from external_ids x
-    left join lateral (
-      select source.external_id from seasons season join external_ids source
-        on source.media_id=season.media_id and source.provider=${anthologyTmdb}
-      where x.media_kind='show' and season.show_id=x.media_id and season.season_number=1
-    ) primary_story on true
-    where x.media_id=${id} and x.provider='tmdb' limit 1`);
+  const [identity] = await getDb().select({ externalId: externalIds.externalId, mediaKind: externalIds.mediaKind })
+    .from(externalIds).where(and(eq(externalIds.mediaId, id), eq(externalIds.provider, 'tmdb'))).limit(1);
   return identity;
 }
 
@@ -941,7 +895,7 @@ export async function ensureDetails(userId: string, id: string) {
   const needsRecommendations = (identity?.mediaKind === 'movie' || identity?.mediaKind === 'show') &&
     !snapshot?.hasRecommendations;
   if (
-    !identity?.unresolvedAnthology && !needsRecommendations && snapshot?.loaded &&
+    !needsRecommendations && snapshot?.loaded &&
     (identity?.mediaKind === 'collection' || snapshot.currentVersion) && snapshot.updatedAt &&
     Date.now() - Date.parse(snapshot.updatedAt) < 7 * 86400000
   )

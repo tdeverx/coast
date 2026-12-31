@@ -26,7 +26,7 @@ export const episodePlacement = (id: ReturnType<typeof sql>) => sql<string | nul
 
 type PageParent = { source: string; showId: string; tmdbId: string };
 
-// Only share positive, explicit parent aliases. A missing hint, anthology,
+// Only share positive, explicit parent aliases. A missing hint,
 // changed owner or indirect parent still needs the hierarchy-aware matcher.
 function pageAncestors(instanceId: string, sources: string[]) {
   return sql`select p.external_id as source,p.media_id as "showId",(
@@ -34,8 +34,6 @@ function pageAncestors(instanceId: string, sources: string[]) {
       where p.kind='show' and p.snapshot ? 'catalogueMatch'
         and root.media_id=p.media_id and root.provider='tmdb' and root.media_kind='show'
         and root.external_id=p.snapshot->'externalIds'->>'tmdb'
-        and not exists(select 1 from external_ids story where story.provider='tmdb:anthology'
-          and story.external_id=root.external_id and story.media_kind='season')
     ) as "tmdbId" from provider_items p
     where p.instance_id=${instanceId} and p.external_id in (${sql.join(sources.map(source => sql`${source}`), sql`,`)})`;
 }
@@ -246,8 +244,6 @@ export async function linkCataloguePage(
           and root.external_id=p.snapshot->'externalIds'->>'tmdb'
         where s.media_id=m.id and s.season_number=i.season and s.show_id=i.owner and root.external_id=i.root
           and p.snapshot ? 'catalogueMatch'
-          and not exists(select 1 from external_ids story where story.provider='tmdb:anthology'
-            and story.external_id=root.external_id and story.media_kind='season')
       )) or (i.kind='episode' and i.episode>0 and i.season>=0 and exists(
         select 1 from episodes ep join provider_items parent on parent.media_id=ep.show_id
           and parent.kind='show' and parent.instance_id=${instanceId} and parent.external_id=i.parent
@@ -273,8 +269,6 @@ export async function linkCataloguePage(
                 and branch.content_hash=coast_catalogue_content(i.branch)
               where s.media_id=ep.season_id and s.show_id=ep.show_id and s.season_number=i.season
             )))
-          and not exists(select 1 from external_ids story where story.provider='tmdb:anthology'
-            and story.external_id=root.external_id and story.media_kind='season')
       )))`);
   const byId = new Map(items.map((item) => [item.id, item]));
   const seen = new Set<string>(),
