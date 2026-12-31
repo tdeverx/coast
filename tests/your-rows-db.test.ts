@@ -148,6 +148,11 @@ run('coming up has everything with a day, whoever follows it, and each show once
   await series('Weekly', [[2, 1, '2031-04-24'], [2, 2, '2031-05-03'], [2, 3, '2031-05-10']]); await series('At once', [[1, 2, '2031-05-02'], [1, 1, '2031-05-02']]);
   const coming = (await ask<ComingUpAnswer>('coming-up', { kind: 'show', from })).coming;
   expect(coming.map(({ item, on, many }) => [item.kind === 'episode' ? `${item.showTitle} ${item.episodeNumber}` : item.title, on, many])).toEqual([['At once 1', '2031-05-02', 2], ['Weekly 2', '2031-05-03', 1], ['Brand new', '2031-05-04', 1]]);
+  // Two parts of a show that TMDB splits up stand there as the one show they are shown as.
+  const root = await series('Split', [[1, 1, '2031-05-06']]), part = await series('Split part', [[1, 1, '2031-05-06'], [1, 2, '2031-05-07']]);
+  await getDb().insert(s.showLinks).values({ rootId: root.show, seasonNumber: 2, partId: part.show, partSeason: 1, state: 'linked', shown: 'together', madeBy: 'admin', reason: 'admin' });
+  const split = (await ask<ComingUpAnswer>('coming-up', { kind: 'show', from: '2031-05-06' })).coming.filter(({ item }) => item.showTitle?.startsWith('Split'));
+  expect(split.map(({ item, on, many }) => [item.id, item.showTitle, on, many])).toEqual([[root.ids[0]!, 'Split', '2031-05-06', 2]]);
   expect(ask('coming-up', { kind: 'album', from })).rejects.toThrow(); expect(ask('coming-up', { kind: 'movie' })).rejects.toThrow();
 });
 run('a season TMDB keeps as a show of its own comes to whoever began the show it belongs to, until they drop that', async () => {

@@ -10,7 +10,8 @@
     "What comes out of what someone follows and what they kept for later are one row on For You, Still to come.",
     "The glass on one card is never stacked on the glass of the next, so moving across cards costs less.",
     "Coming up on Discover has everything Coast knows a day for, within what a home allows, whoever follows it.",
-    "Facts of a game that became a list are whole again and can't become one (migration 0178)."
+    "Facts of a game that became a list are whole again and can't become one (migration 0178).",
+    "Two parts of a show TMDB splits up stand in Coming up as the one show they are shown as."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -44,6 +45,10 @@
     "src/lib/server/db/schema.ts": {
       "previous": "2f368560071f20955f17c7e9f112ec01aaf4ac8fa8dab7e0d82839b35b12b8ae",
       "current": "893197a32889ae42df1988dbcf7d523ff78027ccffa610e8113a6ad0483d8de5"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "cb1627aab7b125028c2763753a8897a9b2c55f3b6bfbada9d4f836d6f769dec1",
+      "current": "35d542d91353b0ea5ea5da121aeaee49434b2ede193beb073540cd88f1db434f"
     },
     "src/next/card/Title.svelte": {
       "previous": "2b3a75e3597d5fd8b25ea80b56a2dbe3071417214c81c285e69ffbc531beea79",
@@ -83,7 +88,7 @@
     },
     "tests/your-rows-db.test.ts": {
       "previous": "19baeb65b18683d44b86e58dbcae7c68c757d40fd2f000381207bfc57b0c7bce",
-      "current": "85a533916a10b9e14b2ec4238e6d583a33b6f025f33ba36dd25ea56132abb9fc"
+      "current": "4ca55356c5afa56537c9a4157662d2d69468627fe13e53843eab5de737c0f093"
     }
   }
 }
