@@ -11,7 +11,8 @@
     "Trailers and heroes stop under whatever has the whole screen.",
     "Shows TMDB splits up are linked instead of folded: each keeps its own record, and what asks for the episodes of a show reads them through two views that add linked seasons. The old anthology grouping is retired and its data converted. Only admins who may change services can link.",
     "Firefox and what is built on it show their own pop-out button on the picture of a film again.",
-    "A split show can have every season on both pages; each one's progress stays its own."
+    "A split show can have every season on both pages; each one's progress stays its own.",
+    "The media bar and the small player have one spacing for every kind of media, and a button for picture in picture."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -328,7 +329,7 @@
     },
     "src/next/Shell.svelte": {
       "previous": "f8546c1f47d32404e6f7a11bbab1aa32ac9cc788a0f8202d31ac6549cfaf1cf8",
-      "current": "4eaeca7739c74f204fbb7a47ed05469c3439cc6f4a3d7e8290a72fbf17bd77be"
+      "current": "01391fbf972a8a7b9151358a65d0dd6eb8438247743f3bf79754669ec9449bb4"
     },
     "src/next/card/menu/TitleMenu.svelte": {
       "previous": "704fbe3dd7a6fc3979017ad4446225cfd7b9f713492616dc5872ac15f1048f86",
@@ -353,6 +354,10 @@
     "src/next/places.ts": {
       "previous": "9eb4f1cca2798709e980fddd53ee4b91a0d4d624e5f0e9aaf46eaee404c1edbf",
       "current": "8f89fcc395c79ef56266853a6fa3504fcf92f279f46bcf4a3444c19d305b61fd"
+    },
+    "src/next/reading/words.ts": {
+      "previous": "b9cb9e74c992be5c520df97082733085a89a6a603bf3cd3801608f967ce1410f",
+      "current": "dab8f114bc53c2e728369716187770f904f17f568a4c350bbbf37b84d6254f18"
     },
     "src/next/search/bar.svelte.ts": {
       "previous": "c00f753cdc46864b2462f6a55cdef125782f3546138524d47ae941293c8fa739",
