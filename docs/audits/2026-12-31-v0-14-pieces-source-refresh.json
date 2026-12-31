@@ -7,7 +7,8 @@
     "Someone without Social keeps their own page, which nobody else can open, and For You no longer has a row of lists.",
     "What is on its way and what is not released yet stand in one row on For You, and \"Not out yet\" reads \"Not released yet\".",
     "The new interface becomes everyone's, downloads show as wide cards, and People in Library takes the place of the full cast page.",
-    "Title logos are measured by their lettering."
+    "Title logos are measured by their lettering.",
+    "Trailers and heroes stop under whatever has the whole screen."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -124,7 +125,7 @@
     },
     "src/next/Shell.svelte": {
       "previous": "f8546c1f47d32404e6f7a11bbab1aa32ac9cc788a0f8202d31ac6549cfaf1cf8",
-      "current": "270f1f6abd40ad4f2d945e85686e9b46452b267668e892f0d0c9b7c141444d14"
+      "current": "4fea152ac09a19260cd1902fd2ac41b59212be55585bcfe723016b7341530388"
     },
     "src/next/card/menu/TitleMenu.svelte": {
       "previous": "704fbe3dd7a6fc3979017ad4446225cfd7b9f713492616dc5872ac15f1048f86",
@@ -137,6 +138,10 @@
     "src/next/library/sentence.ts": {
       "previous": "428dbab8dff954f294aba62487c728449494ceb4edb058d9f4b494849c149c69",
       "current": "ca5798fec6f35871ed3617e07f0f6e47471a1936dc0762d20453bf3a5d1d38ec"
+    },
+    "src/next/page/Sheet.svelte": {
+      "previous": "efb1c667aabe3d56829517bba6fab4b1c7ad20ed0d1afa12f425cc4af5e96b76",
+      "current": "676cd3ea56b466b346f62f9fadee8d6013e482591c8e97ebc06ddba8befe1c30"
     },
     "src/next/people/access.ts": {
       "previous": "5e717c15f1139b2facda8557f3c02740fa92416c307ac57d5575079374c77359",
