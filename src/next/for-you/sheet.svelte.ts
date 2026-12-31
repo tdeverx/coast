@@ -44,7 +44,7 @@ export const forYou = (data: () => Begins): Fill => (hands) => {
       ...(hands.can.play ? [{ icon: 'play' as const, label: 'Play', onclick: () => { if (later.pick) void plays.media(later.pick.id); } }] : []),
       ...(later.many > 1 ? [{ icon: 'shuffle' as const, label: 'Another one', bare: true, onclick: later.another }] : []),
     ] },
-    { key: 'coming', as: 'cards', name: 'On its way', caption: true, cards: cards(later.coming) }, { key: 'soon', as: 'cards', name: 'Not out yet', caption: true, cards: cards(later.soon) },
+    { key: 'coming', as: 'cards', name: 'On its way', caption: true, cards: cards(later.coming) }, { key: 'soon', as: 'cards', name: 'Not released yet', caption: true, cards: cards(later.soon) },
   ]);
   const progress = $derived<Spec[]>(data().screen ? [{ key: 'progress', as: 'progress', filter: { type: 'all', here: false }, onfilled: (filled) => { going = filled; } }] : []);
   /** On their own, since a new one asks for all of it again. */
