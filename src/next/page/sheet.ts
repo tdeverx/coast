@@ -179,7 +179,8 @@ export function asking(rows: Spec[], near: (key: string) => boolean, filled: (ke
   for (const one of rows) {
     keys.push(one.key);
     const is = loads(one) ? (near(one.key) ? true : filled(one.key)) : there(one) || (open(one.key) ? undefined : false);
-    if (is !== false && !near(one.key)) break;
+    // One picture across the page never says that it is near, so what stands under it is let in with it.
+    if (is !== false && !near(one.key) && !(is && one.as === 'across')) break;
   }
   // Someone comes back to rows that are still there: all above them is there at once too, so they stand where they stood.
   const back = rows.findIndex((one) => one.as === 'visit' && one.had);

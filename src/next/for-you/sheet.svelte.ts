@@ -47,12 +47,14 @@ export const forYou = (data: () => Begins): Fill => (hands) => {
     { key: 'coming', as: 'cards', name: 'On its way', caption: true, cards: cards(later.coming) }, { key: 'soon', as: 'cards', name: 'Not out yet', caption: true, cards: cards(later.soon) },
   ]);
   const progress = $derived<Spec[]>(data().screen ? [{ key: 'progress', as: 'progress', filter: { type: 'all', here: false }, onfilled: (filled) => { going = filled; } }] : []);
+  /** On their own, since a new one asks for all of it again. */
+  const saved = $derived<Spec[]>((hands.can.all ? keptFor(bar.places) : []).map((list) => ({ key: list.id, as: 'list', list })));
   const rows = $derived.by((): Spec[] => (bare ? [...progress, ...loans] : [
     ...progress,
     { key: 'places', as: 'places' }, ...(visit ? [{ key: 'yours', as: 'visit' as const, visit: () => visit, had }] : []),
-    ...kept, ...(hands.can.all ? keptFor(bar.places) : []).map((list) => ({ key: list.id, as: 'list' as const, list })),
-    // Someone without a profile has them here.
-    ...(lists ? listsRow(lists) : []),
+    ...kept, ...saved,
+    // Someone without a profile has them here, once it is known what stands over them.
+    ...(lists && (!kept.length || later.titles || later.failed) ? listsRow(lists) : []),
   ]));
   return {
     get top() {
