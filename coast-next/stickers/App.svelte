@@ -12,11 +12,11 @@
   const { library }: { library: Library } = $props();
   const me = people[1]!, key = 'coast-library-stickers-1', { titles, count, times, models } = library, media = [...new Set(titles.map(({ medium }) => medium))];
   // A few are there already, so the first one of yours has something to land on.
-  const places = [[-0.12, 0.29, 0.14], [-0.02, 0.17, -0.2], [-0.16, 0.05, -0.12], [-0.03, -0.09, 0.1], [-0.15, -0.2, 0.2], [-0.01, -0.3, 0.05]] as const, wanted: [Kind, string, string?][] = [['thing', 'plain'], ['echo', 'shiny', 'print.medium.own'], ['popout', 'glow', 'pixel.medium.own'], ['number', 'plain+own+glitter'], ['popout', 'holo+own'], ['shape', 'gold']];
+  const places = [[-0.12, 0.29, 0.14], [-0.02, 0.17, -0.2], [-0.16, 0.05, -0.12], [-0.03, -0.09, 0.1], [-0.15, -0.2, 0.2], [-0.01, -0.3, 0.05]] as const, wanted: [Kind, string, string?][] = [['thing', 'plain'], ['echo', 'shiny', 'print.medium.own'], ['popout', 'glow'], ['number', 'plain+own+glitter'], ['popout', 'holo+own'], ['shape', 'gold']];
   const narrow = matchMedia('(max-width: 760px)'), low = [[-0.3, 0.0, 0.14], [0.02, 0.01, -0.2], [0.32, 0.0, -0.12], [0.3, 0.15, 0.1], [-0.12, -0.08, 0.2], [0.2, -0.1, 0.05]] as const;
   const before = (): Stuck[] => wanted.flatMap(([kind, finish, on], i) => { const from = titles.map((title, at) => ({ title, at })).filter(({ title }) => title.kinds.includes(kind)), one = from[(i * 17 + 5) % from.length], spot = (narrow.matches ? low : places)[i]!; return one ? [{ id: `${one.at}/${kind}${on ? `~${on}` : ''}`, finish, x: spot[0], y: spot[1], turn: spot[2] }] : []; });
-  /** Some kinds became one, and two became a layer. What was stuck before that stays, as what it is now. */
-  const now = (one: Stuck): Stuck => { const [at, kind] = String(one?.id).split('/'), has = titles[Number(at)]?.kinds ?? []; if (kind === 'stand') return { ...one, id: `${at}/popout` }; if (kind === 'print' || kind === 'pixel') return { ...one, id: `${at}/${(['cutout', 'art', 'shape'] as Kind[]).find((k) => has.includes(k))}~${kind}.medium.own` }; return one; };
+  /** Some kinds became one, one became a layer, and pixels went. What was stuck before that stays, as what it is now. */
+  const now = (one: Stuck): Stuck => { const [at, kind] = String(one?.id).split('/'), has = titles[Number(at)]?.kinds ?? []; if (kind === 'stand') return { ...one, id: `${at}/popout` }; if (kind === 'print' || kind === 'pixel') return { ...one, id: `${at}/${(['cutout', 'art', 'shape'] as Kind[]).find((k) => has.includes(k))}${kind === 'print' ? '~print.medium.own' : ''}` }; return kind?.includes('~pixel') ? { ...one, id: bareId(one.id) } : one; };
   const kept = (): Stuck[] => { try { const all = JSON.parse(localStorage.getItem(key) ?? 'null'); if (Array.isArray(all)) return all.map(now).filter((one) => typeof one?.id === 'string' && titles[Number(one.id.split('/')[0])]?.kinds.includes(kindOf(one.id)) && [one.x, one.y, one.turn].every(Number.isFinite)); } catch { /* none, then */ } return before(); };
   const stuck = kept(), good = titles.map((_, at) => at).filter((at) => titles[at]!.kinds.includes('art') && titles[at]!.kinds.includes('cutout'));
 
@@ -30,15 +30,15 @@
   const print = () => stickers.print((own) => { const [base, ...more] = own.split('+'), on = finish === 'mixed' ? base! : finish, shines = glitter || (finish === 'mixed' && more.includes('glitter')); return [on, ...(foil === 'own' ? ['own'] : []), ...(shines ? ['glitter'] : [])].join('+'); });
   print();
   // What it is printed as, on top of what it is and under what it is printed on.
-  let layer = $state('none'), detail = $state('medium'), inks = $state('own');
-  const layers: [string, string][] = [['none', 'As it is'], ['print', 'Screen print'], ['pixel', 'Pixels']], details = $derived<[string, string][]>(layer === 'pixel' ? [['fine', 'Small pixels'], ['medium', 'Medium pixels'], ['coarse', 'Big pixels']] : [['fine', 'Small dots'], ['medium', 'Medium dots'], ['coarse', 'Big dots']]), colourings = $derived<[string, string][]>(layer === 'pixel' ? [['own', 'Its own colours'], ['title', 'The title’s five'], ['grey', 'Grey']] : [['own', 'The title’s four'], ['one', 'One colour'], ['grey', 'Grey']]);
+  let printing = $state(false), detail = $state('medium'), inks = $state('own');
+  const details: [string, string][] = [['fine', 'Small dots'], ['medium', 'Medium dots'], ['coarse', 'Big dots']], colourings: [string, string][] = [['own', 'The title’s four'], ['one', 'One colour'], ['grey', 'Grey']];
   const named = (list: [string, string][], value: string) => list.find(([one]) => one === value)?.[1] ?? list[0]![1];
-  const relayer = () => { if (!colourings.some(([one]) => one === inks)) inks = 'own'; const on = layer === 'none' ? '' : `~${layer}.${detail}.${inks}`; void stickers.layer((id) => bareId(id) + on); };
+  const relayer = () => { const on = printing ? `~print.${detail}.${inks}` : ''; void stickers.layer((id) => bareId(id) + on); };
   const drawn = artOf(library), show = (id: string) => (canvas: HTMLCanvasElement) => { void drawn(id).then((from) => { canvas.width = canvas.height = from.width; canvas.getContext('2d')!.drawImage(from, 0, 0); }); };
   const foiled = $derived(glitter || finish === 'holo' || finish === 'mixed');
   const hush = () => { loud = !loud; sound.on = loud; };
   const lights = () => { dark = !dark; stickers.dark(dark); };
-  const open = (at: number, said?: string) => { view = 'wall'; const [on, as] = said?.split('~') ?? []; if (on) { layer = as ?? 'none'; relayer(); } if (on) { finish = on; if (dark !== (on === 'glow')) lights(); print(); } seen.push(at); void stickers.bring(sheetOf(library, at)); };
+  const open = (at: number, said?: string) => { view = 'wall'; const [on, as] = said?.split('~') ?? []; if (on) { printing = !!as; relayer(); } if (on) { finish = on; if (dark !== (on === 'glow')) lights(); print(); } seen.push(at); void stickers.bring(sheetOf(library, at)); };
   let small = $state(narrow.matches), told = $state(!narrow.matches);
   onMount(() => { const hear = () => (small = narrow.matches); narrow.addEventListener('change', hear); return () => narrow.removeEventListener('change', hear); });
 
@@ -49,11 +49,11 @@
   /** Every title by how many stickers its pack has, the fullest first. */
   const sizes = [...new Set(titles.map(({ pack }) => pack.length))].toSorted((a, b) => b - a).map((n) => ({ n, of: titles.flatMap(({ pack }, at) => (pack.length === n ? [at] : [])) })), called = (kind: Kind) => kinds.find(([k]) => k === kind)![1];
   const finishes = [['plain', 'Plain'], ['shiny', 'Shiny'], ['holo', 'Holo'], ['gold', 'Gold'], ['glow', 'Glow'], ['mixed', 'Mixed']].map(([value, label]) => ({ value: value!, label: label! }));
-  const versionOf = (value: string) => { const [on, as] = value.split('~'), label = finishes.find((one) => one.value === on)!.label; return as ? (on === 'plain' ? named(layers, as) : `${named(layers, as)}, ${label.toLowerCase()}`) : label; };
+  const versionOf = (value: string) => { const [on, as] = value.split('~'), label = finishes.find((one) => one.value === on)!.label; return as ? (on === 'plain' ? 'Screen print' : `Screen print, ${label.toLowerCase()}`) : label; };
   const shown = kinds.map(([kind, name, says]) => ({ kind, name, says, of: titles.flatMap((title, at) => (title.kinds.includes(kind) ? [{ title, at, i: title.kinds.indexOf(kind) }] : [])) }));
   const { examples } = library, order = kinds.map(([kind]) => kind), made = examples.kinds.toSorted((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)), printedOn: Record<string, [string, string]> = { plain: ['Plain', 'Matt paper'], shiny: ['Shiny', 'Gloss over all of it'], 'holo+own': ['Holo, artwork’s', 'Shines in the title’s own colours'], holo: ['Holo, rainbow', 'Shines in every colour'], gold: ['Gold', 'Metal where it is light'], glow: ['Glow', 'Gives light in the dark'], 'plain+own+glitter': ['Glitter, artwork’s', 'Goes on any of the others too'], 'plain+glitter': ['Glitter, rainbow', 'Goes on any of the others too'] };
   /** A movie or a show with none of these genres falls back on what its medium has. */
-  const lead = titles.findIndex(({ name }) => name === examples.kinds[0]!.of), layered: [string, string][] = [['popout~print.medium.own', 'Screen print, the title’s four'], ['popout~print.fine.own', 'Small dots'], ['popout~print.coarse.own', 'Big dots'], ['popout~print.medium.one', 'One colour'], ['popout~print.medium.grey', 'Grey'], ['popout~pixel.medium.own', 'Pixels, its own colours'], ['popout~pixel.fine.own', 'Small pixels'], ['popout~pixel.coarse.own', 'Big pixels'], ['popout~pixel.medium.title', 'The title’s five'], ['popout~pixel.medium.grey', 'Grey'], ['logo~print.medium.own', 'Logo, screen print'], ['art~print.medium.own', 'Ready-made cutout, screen print'], ['shape~print.medium.own', 'Shape, screen print'], ['thing~print.medium.own', 'Tape, screen print'], ['number~print.medium.own', 'Number, screen print'], ['logo~pixel.fine.own', 'Logo, small pixels'], ['art~pixel.fine.own', 'Ready-made cutout, small pixels'], ['shape~pixel.medium.own', 'Shape, pixels'], ['thing~pixel.fine.own', 'Tape, small pixels'], ['number~pixel.medium.own', 'Number, pixels']].map(([id, says]) => [`${lead}/${id}`, says!]);
+  const lead = titles.findIndex(({ name }) => name === examples.kinds[0]!.of), layered: [string, string][] = [['popout~print.medium.own', 'The title’s four'], ['popout~print.fine.own', 'Small dots'], ['popout~print.coarse.own', 'Big dots'], ['popout~print.medium.one', 'One colour'], ['popout~print.medium.grey', 'Grey'], ['logo~print.medium.own', 'Logo'], ['art~print.medium.own', 'Ready-made cutout'], ['shape~print.medium.own', 'Shape'], ['thing~print.medium.own', 'Tape'], ['number~print.medium.own', 'Number']].map(([id, says]) => [`${lead}/${id}`, says!]);
   const picked = (picks: string[]) => picks.map((one) => ({ Movies: 'any other movie', Shows: 'any other show', Music: 'Music', Books: 'Books' })[one] ?? one).join(', '), lent = 'Shown on a title of another genre';
   const poor = titles.map((title, at) => ({ title, at })).filter(({ title }) => title.poor), done = count.cover + count.wide, seconds = (ms: number) => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(1)} s`);
 </script>
@@ -95,13 +95,13 @@
     <Page>
       <Section title="One pack for every title" list="whole">
         <Stack gap="nest">
-          <Text as="p" role="read" long>A rule picks up to eight of the stickers a title can have, once, and that is its pack. It is the same for everyone and stays the same, also when the cover changes later. The same figure is in it three times at most, each time made another way. Ready-made cutouts and pop outs go first. The plain cutout, the facts and the colours are in no pack, but they are still under See all. Screen print and pixels are a layer now: they go on any sticker, together with any finish.</Text>
+          <Text as="p" role="read" long>A rule picks up to eight of the stickers a title can have, once, and that is its pack. It is the same for everyone and stays the same, also when the cover changes later. The same figure is in it three times at most, each time made another way. Ready-made cutouts and pop outs go first. The plain cutout, the facts and the colours are in no pack, but they are still under See all. Screen print is a layer: it goes on any sticker, together with any finish.</Text>
           <Text as="p" role="read" long>Of the {library.shows.all} shows I have the artwork of, {library.shows.full} fill a pack with seven or eight. The other {library.shows.all - library.shows.full} get five, because nothing on their cover can be cut out. Every show here has a cover and a logo, so none gets fewer. A title without any artwork gets two or three.</Text>
         </Stack>
       </Section>
       {#each library.versions as { at, on }, n (at)}
         <Section title={titles[at]!.name} mark={String(titles[at]!.pack.length)} list="whole">
-          {#snippet end()}<Text quiet>The same {titles[at]!.pack.length} stickers in every finish, and with a print layer. Which one you get could depend on how you earned it.</Text>{/snippet}
+          {#snippet end()}<Text quiet>The same {titles[at]!.pack.length} stickers in every finish, and as a screen print. Which one you get could depend on how you earned it.</Text>{/snippet}
           <div class="versions">{#each on as value, i (value)}<div class="told"><button class="version" style:background-image="url(versions.webp)" style:background-size={`${on.length * 100}% ${library.versions.length * 100}%`} style:background-position={`${i * 100 / (on.length - 1)}% ${n * 100 / (library.versions.length - 1)}%`} aria-label={`${titles[at]!.name}, ${versionOf(value)}, open its sheet`} onclick={() => open(at, value)}></button><Text role="small" quiet>{versionOf(value)}</Text></div>{/each}</div>
         </Section>
       {/each}
@@ -127,8 +127,8 @@
         {#snippet end()}<Text quiet>All from {examples.kinds[0]!.of}, so only the way it is made differs. The pop out has three looks, the thing itself six forms and the colours two.</Text>{/snippet}
         <div class="each">{#each made as { kind, name, of, at } (at)}<div class="pair">{@render still('examples.webp', `${called(kind)}, ${of}`, at, 10, examples.all)}<Text as="h3">{name ? `${called(kind)}: ${(name === 'TV' ? name : name.toLowerCase())}` : called(kind)}</Text><Text role="small" quiet>{kinds.find(([k]) => k === kind)![2]}</Text></div>{/each}</div>
       </Section>
-      <Section title="Print layer" mark="2" list="whole">
-        {#snippet end()}<Text quiet>Goes on any sticker and with any finish. How big the dots or pixels are and which colours they get is yours to set, under Stick.</Text>{/snippet}
+      <Section title="Screen print" list="whole">
+        {#snippet end()}<Text quiet>Goes on any sticker and with any finish. How big the dots are and which colours it gets is yours to set, under Stick.</Text>{/snippet}
         <div class="each">{#each layered as [id, says] (id)}<div class="pair"><canvas class="one still" aria-label={says} {@attach show(id)}></canvas><Text as="h3">{says}</Text></div>{/each}</div>
       </Section>
       <Section title="Finishes" mark={String(examples.finishes.length)} list="whole">
@@ -180,11 +180,10 @@
 {#snippet from()}<Button icon="image" bare label={told ? 'Hide what it’s made from' : 'What it’s made from'} pressed={told} onclick={() => (told = !told)} />{/snippet}
 {#snippet rest()}<Button icon="moon" bare label={dark ? 'Lights on' : 'Lights off'} pressed={dark} onclick={lights} /><Button icon={loud ? 'volume' : 'muted'} bare label={loud ? 'Sound off' : 'Sound on'} onclick={hush} /><Button icon="refresh" bare label="Empty the wall" onclick={() => stickers.clear()} />{/snippet}
 {#snippet choices(list: [string, string][], now: string, set: (value: string) => void)}{#each list as [value, label] (value)}<Cell {label} pressed={value === now} onclick={() => { set(value); relayer(); }} />{/each}{/snippet}
-{#snippet asWhat()}{@render choices(layers, layer, (value) => (layer = value))}{/snippet}
 {#snippet howBig()}{@render choices(details, detail, (value) => (detail = value))}{/snippet}
 {#snippet inWhat()}{@render choices(colourings, inks, (value) => (inks = value))}{/snippet}
 {#snippet printed()}
-  <div class="foot"><Button label={layer === 'none' ? 'Print layer' : named(layers, layer)} pressed={layer !== 'none'} menu={asWhat} />{#if layer !== 'none'}<Button label={small ? named(details, detail).split(' ')[0]! : named(details, detail)} menu={howBig} /><Button label={small ? 'Colours' : named(colourings, inks)} menu={inWhat} />{/if}</div>
+  <div class="foot"><Button label="Screen print" pressed={printing} onclick={() => { printing = !printing; relayer(); }} />{#if printing}<Button label={small ? named(details, detail).split(' ')[0]! : named(details, detail)} menu={howBig} /><Button label={small ? 'Colours' : named(colourings, inks)} menu={inWhat} />{/if}</div>
   <Segmented label="What they are printed on" options={finishes} bind:value={finish} onchange={print} />
   <Button bare={small} icon="sparkle" label="Glitter" pressed={glitter} onclick={() => { glitter = !glitter; print(); }} />
   {#if small}{@render from()}{@render rest()}{/if}

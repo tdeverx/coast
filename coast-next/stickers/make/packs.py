@@ -5,7 +5,7 @@ made=json.load(open(W+'made.json'));plan=json.load(open(W+'plan.json'))
 chance=lambda s:sum(ord(c)*(i+7) for i,c in enumerate(s))
 def pack(p):
     has=made[p['id']]['names'];figure='cutout' in has;out=['logo' if 'logo' in has else 'name']
-    # The ready-made cutout and the pop out are the best, so they go first. The plain cutout, the facts and the colours are the weakest and are in no pack. A screen print and pixels are no stickers of their own but a layer on any of these.
+    # The ready-made cutout and the pop out are the best, so they go first. The plain cutout, the facts and the colours are the weakest and are in no pack. A screen print is no sticker of its own but a layer on any of these.
     if figure or 'art' in has: out+=['art','popout','echo']
     if p.get('art'): out+=['shape','stamp']
     return [k for k in out+['thing','number'] if k in has][:8]

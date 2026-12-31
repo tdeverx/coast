@@ -19,7 +19,7 @@ export const kinds: [Kind, string, string][] = [
   ['logo', 'Logo', 'The title’s own logo. If any of it would be white on white, one of its colours goes behind it.'],
   ['name', 'Made logo', 'For a title without one: its name, in lettering its genre picks.'],
   ['art', 'Ready-made cutout', 'Your Jellyfin already has it cut out, mostly from Fanart.'],
-  ['popout', 'Pop out', 'The cutout, climbing out of the shape its genre picks, in the title’s colours. Rays or dots behind it, and in a round one the name round it.'],
+  ['popout', 'Pop out', 'The cutout, a little of it sticking out of the shape its genre picks, in the title’s colours. Rays or dots behind it, and in a round one the name round it.'],
   ['echo', 'Echo', 'The cutout, with its own outline twice behind it in two of its colours.'],
   ['thing', 'The thing itself', 'A tape, a TV, a cartridge, a record, a book or an issue, with the title on it.'],
   ['shape', 'Shape', 'The artwork in a shape its genre picks: a coffin, a heart, a keyhole.'],
