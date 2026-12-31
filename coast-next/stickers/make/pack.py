@@ -12,10 +12,16 @@ for m in ['Movies','Shows','Games','Comics','Music','Books']:
         if n==10: break
 poor=[i for i,p in plan.items() if not p.get('art')]
 # those with a ready-made cutout come last, so the numbers before them stay what they were
-R=json.load(open('/tmp/w/ready.json'));more=[i for i,p in plan.items() if p.get('ready') and i not in pick and i not in KEEP];r2=random.Random(31);r2.shuffle(more);more.sort(key=lambda i:not plan[i].get('who'))
+R=json.load(open('/tmp/w/ready.json'));late=[i for i,p in plan.items() if p.get('ready') and p['medium']=='Shows' and i not in pick and i not in KEEP];more=[i for i,p in plan.items() if p.get('ready') and i not in pick and i not in KEEP and i not in late];r2=random.Random(31);r2.shuffle(more);more.sort(key=lambda i:not plan[i].get('who'))
 out=[]
-for n,i in enumerate(pick+[i for i in poor if i not in pick]+more[:14]):
-    p=plan[i];shutil.copy(f'/tmp/w/out/{i}.webp',f'{S}{n}.webp');out.append(dict(name=p['title'],medium=p['medium'],year=p['year'],kinds=made[i]['names'],**({'poor':1} if i in poor else {})))
+for n,i in enumerate(pick+[i for i in poor if i not in pick]+more[:14]+late):
+    p=plan[i];shutil.copy(f'/tmp/w/out/{i}.webp',f'{S}{n}.webp');out.append(dict(name=p['title'],medium=p['medium'],year=p['year'],kinds=made[i]['names'],mood=p['mood'],picked=[p[k] for k in('ground','pop','third','light','dark')],foil=p['foil'],pulled=[[c,max(1,round(s*1000))] for c,s in p['pulled']],from_=[k for k,_ in p['sources']],**({'poor':1} if i in poor else {})))
+# What each was sampled from, small: one line a title, in the order cover, wide, logo, cutout.
+A=Image.new('RGBA',(4*180,120*len(out)));NAMES=['cover','wide','logo','cutout'];order=pick+[i for i in poor if i not in pick]+more[:14]+late
+for n,i in enumerate(order):
+    for j,(k,f) in enumerate(plan[i]['sources']):
+        im=Image.open(f).convert('RGBA');im=im.crop(im.getbbox() or (0,0,*im.size));im.thumbnail((172,120));A.paste(im,(j*180+(180-im.width)//2,n*120+(120-im.height)//2))
+A.save(S+'from.webp',quality=82)
 V=[(i,p['verdict'],p.get('wide')) for i,p in plan.items() if p.get('verdict') and not p.get('ready')]
 ok=[i for i,v,w in V if v['ok']];wide=[i for i,v,w in V if not v['ok'] and w and w['ok']];bad=[(i,v) for i,v,w in V if not v['ok'] and not(w and w['ok'])]
 def tiles(ids,f,name,n=200,cols=10):

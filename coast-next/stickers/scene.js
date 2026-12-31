@@ -12,9 +12,9 @@ const still = matchMedia('(prefers-reduced-motion: reduce)');
 const spring = (at, stiff, damp) => ({ at, to: at, speed: 0, step(dt) { this.speed += ((this.to - this.at) * stiff - this.speed * 2 * Math.sqrt(stiff) * damp) * dt; this.at += this.speed * dt; return Math.abs(this.to - this.at) + Math.abs(this.speed) * 0.05; } });
 
 export class Stickers {
-  /** @param first the two sheets to begin with. more: the next one, once a sheet is empty. art: the picture of a sticker. told: hears about what is stuck, and whether one is in the hand */
-  constructor({ first, more, art, stuck, told }) {
-    this.first = first; this.more = more; this.art = art; this.stuck = stuck.map((one) => ({ ...one })); this.told = told; this.maps = new Map(); this.night = spring(0, 60, 1);
+  /** @param first the two sheets to begin with. more: the next one, once a sheet is empty. art: the picture of a sticker. tint: the three colours its foil can have. told: hears about what is stuck, whether one is in the hand, and whose sheet is in front */
+  constructor({ first, more, art, tint, stuck, told }) {
+    this.first = first; this.more = more; this.art = art; this.tint = tint; this.stuck = stuck.map((one) => ({ ...one })); this.told = told; this.maps = new Map(); this.finish = (own) => own; this.night = spring(0, 60, 1);
     this.live = []; this.packs = []; this.pointer = { x: 0, y: 0, vx: 0, vy: 0, down: false }; this.kick = { x: spring(0, 900, 0.32), y: spring(0, 900, 0.32) };
   }
   on(host) {
@@ -56,17 +56,17 @@ export class Stickers {
     for (const one of [...this.live]) if (one.on !== 'sheet') { if (one.final || one.on === 'land' || one.on === 'stuck') this.keep(one); else { this.drop(one); if (one.sheet) one.sheet.left.add(one.slot); } }
     const left = this.packs.map(({ sheet, left }) => ({ sheet, left })); for (const pack of this.packs) this.dropPack(pack);
     this.packs = []; this.wall.resize(w, h, by); this.bake();
-    this.building = (async () => { const turn = this.turn = (this.turn ?? 0) + 1; for (const one of left.length ? left : this.first.map((sheet) => ({ sheet }))) { const pack = await this.addPack(one.sheet, one.left); if (turn !== this.turn) { this.dropPack(pack); return; } this.packs.push(pack); } this.place(true); this.wake(); })();
+    this.building = (async () => { const turn = this.turn = (this.turn ?? 0) + 1; for (const one of left.length ? left : this.first.map((sheet) => ({ sheet }))) { const pack = await this.addPack(one.sheet, one.left); if (turn !== this.turn) { this.dropPack(pack); return; } this.packs.push(pack); } this.place(true); this.say(); this.wake(); })();
   }
 
   /* The wall */
   bake() { this.wall.clear(this.renderer); for (const one of this.stuck) if (!one.off) this.stamp(one); this.wake(); }
-  stamp({ id, finish, x, y, turn }) { this.wall.stamp(this.renderer, this.maps.get(id).map, finish, this.size, x * this.w, y * this.h, turn); }
+  stamp({ id, finish, x, y, turn }) { this.wall.stamp(this.renderer, this.maps.get(id).map, finish, this.size, x * this.w, y * this.h, turn, this.tint(id)); }
   /** It is part of the wall from now on. */
   keep(one) { if (one.entry) { delete one.entry.off; this.stamp(one.entry); } this.drop(one); this.wake(); }
   drop(one) { this.live = this.live.filter((other) => other !== one); one.vinyl.group.removeFromParent(); one.vinyl.dispose(); if (this.inHand === one) this.inHand = undefined; if (this.pulling === one) this.pulling = undefined; }
   clear() { for (const one of [...this.live]) if (one.on === 'stuck' || one.on === 'land' || one.final) this.drop(one); this.stuck = []; this.bake(); this.say(); }
-  say() { this.told({ stuck: this.stuck.map(({ id, finish, x, y, turn }) => ({ id, finish, x, y, turn })), hand: !!this.inHand }); }
+  say() { this.told({ stuck: this.stuck.map(({ id, finish, x, y, turn }) => ({ id, finish, x, y, turn })), hand: !!this.inHand, front: this.packs[0]?.sheet.at }); }
 
   /* The sheets */
   async addPack(sheet, left = new Set(sheet.ones.keys())) {
@@ -79,9 +79,9 @@ export class Stickers {
   }
   lay(pack, slot) {
     const what = pack.sheet.ones[slot], home = { x: -pack.wide / 2 + this.pad + ((slot % this.cols) + 0.5) * this.size, y: pack.high / 2 - this.pad - this.head - (Math.floor(slot / this.cols) + 0.5) * this.size };
-    const one = this.make(what.id, this.finish ?? what.finish); Object.assign(one, { sheet: pack, slot, home, on: 'sheet', peek: spring(0, 260, 0.6) }); pack.group.add(one.vinyl.group); one.vinyl.group.position.set(home.x, home.y, 0.8); return one;
+    const one = this.make(what.id, this.finish(what.finish)); Object.assign(one, { sheet: pack, slot, home, on: 'sheet', peek: spring(0, 260, 0.6) }); pack.group.add(one.vinyl.group); one.vinyl.group.position.set(home.x, home.y, 0.8); return one;
   }
-  make(id, finish) { const vinyl = makeVinyl(this.maps.get(id).map, finish, this.size, this.shared), one = { id, finish, vinyl, on: 'sheet', long: 0, bubbles: [] }; this.live.push(one); return one; }
+  make(id, finish) { const vinyl = makeVinyl(this.maps.get(id).map, finish, this.size, this.shared, this.tint(id)), one = { id, finish, vinyl, on: 'sheet', long: 0, bubbles: [] }; this.live.push(one); return one; }
   dropPack(pack) { for (const one of this.live.filter((one) => one.sheet === pack && one.on === 'sheet')) this.drop(one); pack.group.removeFromParent(); pack.paper.dispose(); }
   /** Where they lie. The front one makes room while something is in the hand. */
   place(now) {
@@ -95,17 +95,17 @@ export class Stickers {
     });
   }
   /** The other sheet comes to the front. */
-  swap() { if (this.packs.length < 2 || this.inHand || this.pulling) return; const [first, second] = this.packs; this.packs = [second, first]; first.x.speed += this.tall ? 0 : -900; first.y.speed += this.tall ? 700 : 0; sound.slide(); this.place(); this.wake(); }
+  swap() { if (this.packs.length < 2 || this.inHand || this.pulling) return; const [first, second] = this.packs; this.packs = [second, first]; first.x.speed += this.tall ? 0 : -900; first.y.speed += this.tall ? 700 : 0; sound.slide(); this.place(); this.say(); this.wake(); }
   /** An empty sheet leaves, and a full one comes in under the other. */
-  async next() { const pack = this.packs[0]; if (!pack || pack.left.size || pack.leaving) return; pack.leaving = true; this.packs = this.packs.slice(1); this.gone = pack; pack.x.to = this.tall ? 0 : this.w / 2 + pack.wide * 1.2; pack.y.to = this.tall ? -this.h : pack.y.to; pack.turn.to = 0.5; sound.slide(); this.place(); this.wake(); const full = await this.addPack(this.more()); this.packs.push(full); this.place(true); this.wake(); }
+  async next() { const pack = this.packs[0]; if (!pack || pack.left.size || pack.leaving) return; pack.leaving = true; this.packs = this.packs.slice(1); this.gone = pack; pack.x.to = this.tall ? 0 : this.w / 2 + pack.wide * 1.2; pack.y.to = this.tall ? -this.h : pack.y.to; pack.turn.to = 0.5; sound.slide(); this.place(); this.wake(); const full = await this.addPack(this.more()); this.packs.push(full); this.place(true); this.say(); this.wake(); }
 
   /** Lays another sheet on top. The one at the back makes room for it. */
   async bring(sheet) {
     if (!this.ready || this.inHand || this.pulling || this.packs.length < 2 || this.bringing) return; this.bringing = true; const turn = this.turn;
-    const pack = await this.addPack(sheet); this.bringing = false; if (turn !== this.turn) return this.dropPack(pack); const [first, second] = this.packs; if (this.gone) this.dropPack(this.gone); this.gone = second; second.x.to = this.tall ? 0 : this.w / 2 + second.wide * 1.2; second.y.to = this.tall ? -this.h : second.y.to; second.turn.to = 0.5; this.packs = [pack, first]; sound.slide(); this.place(true); this.wake();
+    const pack = await this.addPack(sheet); this.bringing = false; if (turn !== this.turn) return this.dropPack(pack); const [first, second] = this.packs; if (this.gone) this.dropPack(this.gone); this.gone = second; second.x.to = this.tall ? 0 : this.w / 2 + second.wide * 1.2; second.y.to = this.tall ? -this.h : second.y.to; second.turn.to = 0.5; this.packs = [pack, first]; sound.slide(); this.place(true); this.say(); this.wake();
   }
-  /** What everything still on a sheet is printed on. Without one, each has its own. */
-  print(finish) { this.finish = finish; for (const one of this.live) if (one.sheet && one.on === 'sheet') { one.finish = finish ?? one.sheet.sheet.ones[one.slot].finish; one.vinyl.dress(one.finish); } if (this.ready) this.wake(); }
+  /** What everything still on a sheet is printed on, made from what each has of its own. */
+  print(finish) { this.finish = finish; for (const one of this.live) if (one.sheet && one.on === 'sheet') { one.finish = finish(one.sheet.sheet.ones[one.slot].finish); one.vinyl.dress(one.finish); } if (this.ready) this.wake(); }
   dark(is) { this.night.to = is ? 1 : 0; if (this.ready) this.wake(); }
 
   /* The hand */

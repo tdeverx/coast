@@ -6,19 +6,24 @@ const light = /* glsl */ `
 uniform vec2 lamp; uniform float eye, dark;
 float soft(float x, float at, float wide) { float d = (x - at) / wide; return exp(-d * d); }
 vec3 chance(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+/* What a foil runs through: every colour there is, or the three of the artwork. */
+vec3 run(float t, mat3 tint, float own) {
+  vec3 all = .5 + .5 * cos(6.2832 * (t + vec3(0., .33, .67))); t = fract(t) * 3.; float k = smoothstep(.1, .9, fract(t));
+  return mix(all, t < 1. ? mix(tint[0], tint[1], k) : t < 2. ? mix(tint[1], tint[2], k) : mix(tint[2], tint[0], k), own);
+}
 /* finish: how much holo, glitter and gold. shine: gloss over all of it. glow: light it gives by itself once it is dark. p: where on the sticker, in px. */
-vec3 lit(vec3 colour, vec3 n, vec3 at, vec3 finish, float shine, float glow, vec2 p) {
+vec3 lit(vec3 colour, vec3 n, vec3 at, vec3 finish, float shine, float glow, vec2 p, mat3 tint, float own) {
   vec3 v = normalize(vec3(0., 0., eye) - at), r = reflect(-v, n);
   float lean = dot(n, normalize(vec3(lamp * .5 + vec2(-.25, .55), 1.)));
   float flatly = dot(vec3(0., 0., 1.), normalize(vec3(lamp * .5 + vec2(-.25, .55), 1.)));
   float across = r.x * .8 + r.y * .6 + lamp.x * .12, l = dot(colour, vec3(.3, .59, .11));
-  vec3 rainbow = .5 + .5 * cos(6.2832 * (across * 1.5 + (at.x - at.y) / 520. + vec3(0., .33, .67)));
+  vec3 rainbow = run(across * 1.5 + (at.x - at.y) / 520., tint, own);
   colour = mix(colour, clamp(colour * (.72 + rainbow * .5) + rainbow * (.1 + .3 * soft(fract(across * 1.7 + (at.x + at.y) / 900.), .5, .16)), 0., 1.), finish.x * .9);
   float band = .5 + .5 * sin(across * 11. + (at.x + at.y * .7) / 46. + l * 2.4 + lamp.x * 2.);
   vec3 gold = mix(mix(vec3(.24, .13, .02), vec3(.93, .66, .2), smoothstep(.02, .62, l)), vec3(1., .94, .7), smoothstep(.5, .95, l)); gold = gold * (.76 + .4 * band) + vec3(1., .9, .55) * pow(band, 9.) * .3 * smoothstep(.1, .5, l);
   colour = mix(colour, gold, finish.z);
   vec2 q = mat2(.8, .6, -.6, .8) * p / 2.2; vec3 grain = chance(floor(q) + 7.); float round_ = smoothstep(.6, .25, length(fract(q) - .5 - (grain.xy - .5) * .5)); float spark = round_ * pow(max(0., dot(normalize(vec3(r.xy * 1.6 + lamp * .45 + at.xy / 900., 1.)), normalize(vec3((grain.xy * 2. - 1.) * .9, 1.)))), 90.);
-  colour = mix(colour, colour * (.9 + .34 * (grain.z - .3) * round_) + .05 * grain.x * round_ + spark * mix(vec3(1.), .5 + .5 * cos(6.2832 * (grain.z + vec3(0., .33, .67))), .45) * 1.2, finish.y);
+  colour = mix(colour, colour * (.9 + .34 * (grain.z - .3) * round_) + .05 * grain.x * round_ + own * .16 * grain.y * round_ * run(grain.z, tint, 1.) + spark * mix(vec3(1.), run(grain.z, tint, own), .45 + .3 * own) * 1.2, finish.y);
   colour = mix(colour, colour * vec3(.92, 1., .93) + vec3(.02, .05, .02), glow);
   float shade = clamp(1. + (lean - flatly) * 1.25, .34, 1.12);
   float bent = 1. - n.z, all = max(shine, max(finish.x, max(finish.y, finish.z)) * .8);
@@ -31,10 +36,9 @@ vec3 lit(vec3 colour, vec3 n, vec3 at, vec3 finish, float shine, float glow, vec
 }`;
 /** The colours carry a finish, the white rim doesn't. */
 const foil = /* glsl */ `float foil(vec3 c) { return 1. - smoothstep(.9, .985, min(c.r, min(c.g, c.b))); }`;
-/** What each finish is made of: holo, glitter, gold; and gloss, and light of its own. */
-const made = { plain: [0, 0, 0, 0, 0], shiny: [0, 0, 0, 1, 0], holo: [1, 0, 0, 0.35, 0], glitter: [0, 1, 0, 0, 0], gold: [0, 0, 1, 0.3, 0], glow: [0, 0, 0, 0, 1] };
-export const finishes = Object.keys(made);
-const dress = (uniforms, finish) => { const [a, b, c, shine, glow] = made[finish] ?? made.plain; uniforms.finish.value.set(a, b, c); uniforms.gloss.value.set(shine, glow); };
+/** What each finish is made of: holo, gold; and gloss, and light of its own. Glitter goes on top of any of them, and holo and glitter shine in every colour or in the artwork's: "holo+own+glitter". */
+const made = { plain: [0, 0, 0, 0], shiny: [0, 0, 1, 0], holo: [1, 0, 0.35, 0], gold: [0, 1, 0.3, 0], glow: [0, 0, 0, 1] };
+const dress = (uniforms, finish, tint) => { const with_ = finish.split('+'), [holo, gold, shine, glow] = made[with_[0]] ?? made.plain; uniforms.finish.value.set(holo, with_.includes('glitter') ? 1 : 0, gold); uniforms.gloss.value.set(shine, glow); const own = !!tint && with_.includes('own'); uniforms.own.value = own ? 1 : 0; if (own) uniforms.tint.value.set(...[0, 1, 2].flatMap((row) => tint.map((colour) => colour[row]))); return own; };
 
 const bend = /* glsl */ `
 uniform float size, mode, front, round, high, curl, flip, wave, clock, pressed, squash; uniform vec2 way, pin, lean, blow; uniform vec4 bubbles[3];
@@ -70,15 +74,15 @@ const top = {
     void main() { at = uv; spun = normalize((modelMatrix * vec4(1., 0., 0., 0.)).xy); vec2 p = position.xy * size; vec3 o = bent(p); float e = size * .012;
       n = normalize(mat3(modelMatrix) * cross(bent(p + vec2(e, 0.)) - o, bent(p + vec2(0., e)) - o));
       vec4 w = modelMatrix * vec4(o, 1.); place = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-  fragment: /* glsl */ `${light}${foil} uniform sampler2D map; uniform float size, mode, front, round, part; uniform vec3 finish; uniform vec2 way, gloss; varying vec2 at; varying vec3 n; varying vec3 place; varying vec2 spun;
+  fragment: /* glsl */ `${light}${foil} uniform sampler2D map; uniform float size, mode, front, round, part; uniform vec3 finish; uniform vec2 way, gloss; uniform mat3 tint; uniform float own; varying vec2 at; varying vec3 n; varying vec3 place; varying vec2 spun;
     void main() { /* What is still down is drawn first, then the shadow on it, then what is rolled back over it. */
       if ((mode > .5 || dot((at - .5) * size, way) < front - round * 1.5708) != (part > .5)) discard;
       vec4 c = texture2D(map, at); float a = clamp((c.a - .5) / max(fwidth(c.a), .0001) + .5, 0., 1.); if (a < .02) discard;
       vec3 colour = c.rgb / max(c.a, .001), m = normalize(n), o; 
       /* The rim is cut, so its edge takes the light. */
       float d = 1.6 / size; vec2 rim = vec2(texture2D(map, at - vec2(d, 0.)).a - texture2D(map, at + vec2(d, 0.)).a, texture2D(map, at - vec2(0., d)).a - texture2D(map, at + vec2(0., d)).a); rim = mat2(spun.x, spun.y, -spun.y, spun.x) * rim;
-      if (gl_FrontFacing) o = lit(colour, normalize(m - vec3(rim * .25, 0.)), place, finish * foil(colour), gloss.x, gloss.y, at * size);
-      else { m = -m; float ghost = dot(colour, vec3(.33)); o = lit(mix(vec3(.86, .835, .78), vec3(ghost) * vec3(.9, .87, .8), .16), m, place, vec3(0.), 0., 0., at * size) * .97; }
+      if (gl_FrontFacing) o = lit(colour, normalize(m - vec3(rim * .25, 0.)), place, finish * foil(colour), gloss.x, gloss.y, at * size, tint, own);
+      else { m = -m; float ghost = dot(colour, vec3(.33)); o = lit(mix(vec3(.86, .835, .78), vec3(ghost) * vec3(.9, .87, .8), .16), m, place, vec3(0.), 0., 0., at * size, tint, 0.) * .97; }
       gl_FragColor = vec4(o * a, a); }`,
 };
 const dark = {
@@ -94,43 +98,48 @@ const dark = {
 const blend = { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
 const grid = new THREE.PlaneGeometry(1, 1, 72, 72);
 
-export function makeVinyl(map, finish, size, shared) {
+export function makeVinyl(map, finish, size, shared, tint) {
   const uniforms = {
-    ...shared, map: { value: map }, finish: { value: new THREE.Vector3() }, gloss: { value: new THREE.Vector2() }, size: { value: size }, mode: { value: 0 }, front: { value: -9999 }, round: { value: size * 0.1 }, way: { value: new THREE.Vector2(1, 0) },
+    ...shared, map: { value: map }, finish: { value: new THREE.Vector3() }, gloss: { value: new THREE.Vector2() }, tint: { value: new THREE.Matrix3() }, own: { value: 0 }, size: { value: size }, mode: { value: 0 }, front: { value: -9999 }, round: { value: size * 0.1 }, way: { value: new THREE.Vector2(1, 0) },
     pin: { value: new THREE.Vector2() }, high: { value: 0 }, curl: { value: 0 }, flip: { value: 0 }, wave: { value: 0 }, clock: { value: 0 }, pressed: { value: -1 }, squash: { value: 1 }, lean: { value: new THREE.Vector2() }, blow: { value: new THREE.Vector2() },
     bubbles: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 1)) }, under: { value: 0 }, touch: { value: 0 },
   };
-  dress(uniforms, finish);
+  dress(uniforms, finish, tint);
   const face = (part) => new THREE.ShaderMaterial({ uniforms: { ...uniforms, part: { value: part } }, vertexShader: top.vertex, fragmentShader: top.fragment, side: THREE.DoubleSide, ...blend, transparent: true, alphaToCoverage: false }), down = face(0), up = face(1);
   const shade = new THREE.ShaderMaterial({ uniforms, vertexShader: dark.vertex, fragmentShader: dark.fragment, side: THREE.DoubleSide, ...blend, depthWrite: false });
   const group = new THREE.Group(), mesh = new THREE.Mesh(grid, up), flat = new THREE.Mesh(grid, down), shadow = new THREE.Mesh(grid, shade);
   mesh.frustumCulled = flat.frustumCulled = shadow.frustumCulled = false; group.add(flat, shadow, mesh);
-  return { group, uniforms, dress: (finish) => dress(uniforms, finish), layer(at) { flat.renderOrder = at; shadow.renderOrder = at + 0.2; mesh.renderOrder = at + 0.4; }, dispose() { down.dispose(); up.dispose(); shade.dispose(); } };
+  return { group, uniforms, dress: (finish) => dress(uniforms, finish, tint), layer(at) { flat.renderOrder = at; shadow.renderOrder = at + 0.2; mesh.renderOrder = at + 0.4; }, dispose() { down.dispose(); up.dispose(); shade.dispose(); } };
 }
 
-/** Everything that is stuck is three pictures: its colours, which way each spot faces, and what it is printed on. So a full wall costs what an empty one does, and still shines. */
+/** Everything that is stuck is four pictures: its colours, which way each spot faces, what it is printed on, and whose colours its foil has. So a full wall costs what an empty one does, and still shines. */
 export function makeWall(shared) {
   const quad = new THREE.PlaneGeometry(1, 1), flat = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, -10, 10), stage = new THREE.Scene();
-  const stamp = new THREE.ShaderMaterial({ ...blend, depthTest: false, depthWrite: false, uniforms: { map: { value: null }, finish: { value: new THREE.Vector3() }, gloss: { value: new THREE.Vector2() }, facts: { value: 0 }, size: { value: 1 }, turn: { value: 0 } },
+  const stamp = new THREE.ShaderMaterial({ ...blend, depthTest: false, depthWrite: false, uniforms: { map: { value: null }, finish: { value: new THREE.Vector3() }, gloss: { value: new THREE.Vector2() }, tint: { value: new THREE.Matrix3() }, own: { value: 0 }, ink: { value: 0 }, facts: { value: 0 }, size: { value: 1 }, turn: { value: 0 } },
     vertexShader: 'varying vec2 at; void main() { at = (uv - .5) * 1.2 + .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position * 1.2, 1.); }',
-    fragmentShader: `${foil} uniform sampler2D map; uniform vec3 finish; uniform vec2 gloss; uniform float facts, size, turn; varying vec2 at;
+    fragmentShader: `${foil} uniform sampler2D map; uniform vec3 finish; uniform vec2 gloss; uniform float facts, size, turn, ink; varying vec2 at;
       vec4 pick(vec2 p) { vec2 i = step(vec2(0.), p) * step(p, vec2(1.)); return texture2D(map, p) * i.x * i.y; }
       void main() { vec4 c = pick(at); float a = clamp((c.a - .5) / max(fwidth(c.a), .0001) + .5, 0., 1.); vec3 colour = c.rgb / max(c.a, .001);
+        if (facts > 2.5) { if (a < .5) discard; gl_FragColor = vec4(ink / 255., 0., 0., 1.); return; }
         if (facts > 1.5) { gl_FragColor = vec4(finish * foil(colour) * a, a); return; }
         if (facts > .5) { float d = 1.6 / size; vec2 rim = vec2(pick(at - vec2(d, 0.)).a - pick(at + vec2(d, 0.)).a, pick(at - vec2(0., d)).a - pick(at + vec2(0., d)).a); rim = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * rim;
           gl_FragColor = vec4(vec3(.5 + .5 * gloss.x - .5 * gloss.y, rim * .5 + .5) * a, a); return; }
         float s = 0.; for (int i = 0; i < 16; i++) { float t = float(i) * 2.39996, k = sqrt((float(i) + .5) / 16.); vec2 o = vec2(cos(t), sin(t)) * k * 5. + mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * vec2(-1., 1.8); s += pick(at + o / size).a; }
         s = s / 16. * .42; gl_FragColor = vec4(colour * a, a + s * (1. - a)); }` });
   const one = new THREE.Mesh(quad, stamp); stage.add(one);
-  const make = () => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type: THREE.UnsignedByteType }), colours = make(), facts = make(), prints = make(), all = [colours, facts, prints];
-  const material = new THREE.ShaderMaterial({ ...blend, depthWrite: false, uniforms: { ...shared, colours: { value: colours.texture }, facts: { value: facts.texture }, prints: { value: prints.texture }, hit: { value: new THREE.Vector4(0, 0, 9, 0) } },
+  const make = () => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type: THREE.UnsignedByteType }), colours = make(), facts = make(), prints = make(), inks = make(), all = [colours, facts, prints, inks];
+  // Which three colours a number stands for. Zero is all of them. Numbers can't be blended, so that picture is read spot by spot.
+  inks.texture.minFilter = inks.texture.magFilter = THREE.NearestFilter; const wells = new Uint8Array(3 * 256 * 4), known = new Map(), palette = new THREE.DataTexture(wells, 3, 256); palette.needsUpdate = true;
+  const number = (tint) => { const key = tint.flat().join(); let at = known.get(key); if (!at) { at = (known.size % 255) + 1; known.set(key, at); tint.forEach((colour, i) => wells.set([...colour.map((v) => Math.round(v * 255)), 255], (at * 3 + i) * 4)); palette.needsUpdate = true; } return at; };
+  const material = new THREE.ShaderMaterial({ ...blend, depthWrite: false, uniforms: { ...shared, colours: { value: colours.texture }, facts: { value: facts.texture }, prints: { value: prints.texture }, inks: { value: inks.texture }, palette: { value: palette }, hit: { value: new THREE.Vector4(0, 0, 9, 0) } },
     vertexShader: 'varying vec2 at; varying vec3 place; void main() { at = uv; vec4 w = modelMatrix * vec4(position, 1.); place = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `${light} uniform sampler2D colours, facts, prints; uniform vec4 hit; varying vec2 at; varying vec3 place;
+    fragmentShader: `${light} uniform sampler2D colours, facts, prints, inks, palette; uniform vec4 hit; varying vec2 at; varying vec3 place;
       void main() { vec4 c = texture2D(colours, at), f = texture2D(facts, at); vec3 o = c.rgb; if (c.a < .003) discard;
         if (f.a > .01) { vec3 facing = vec3(-(f.gb / f.a * 2. - 1.) * .25, 1.);
           /* A slap goes through everything that is stuck round it. */
           vec2 d = place.xy - hit.xy; float far = length(d), ring = soft(far, hit.z * 1500., 60.) * hit.w * exp(-hit.z * 4.); facing.xy += d / max(far, 1.) * ring * .5;
-          float g = f.r / f.a * 2. - 1.; o = lit(c.rgb / f.a, normalize(facing), place, texture2D(prints, at).rgb / f.a, max(g, 0.), max(-g, 0.), place.xy) * f.a; }
+          float ink = floor(texture2D(inks, at).r * 255. + .5), row = (ink + .5) / 256.; mat3 tint = mat3(texture2D(palette, vec2(1. / 6., row)).rgb, texture2D(palette, vec2(.5, row)).rgb, texture2D(palette, vec2(5. / 6., row)).rgb);
+          float g = f.r / f.a * 2. - 1.; o = lit(c.rgb / f.a, normalize(facing), place, texture2D(prints, at).rgb / f.a, max(g, 0.), max(-g, 0.), place.xy, tint, step(.5, ink)) * f.a; }
         gl_FragColor = vec4(o, c.a); }` });
   const mesh = new THREE.Mesh(quad, material); mesh.renderOrder = 0;
   let w = 1, h = 1;
@@ -139,12 +148,12 @@ export function makeWall(shared) {
     resize(wide, high, by) { w = wide; h = high; mesh.scale.set(w, h, 1); for (const target of all) target.setSize(Math.round(w * by), Math.round(h * by)); },
     clear(renderer) { for (const target of all) { renderer.setRenderTarget(target); renderer.clear(); } renderer.setRenderTarget(null); },
     /** Presses one into it. x and y in px from the middle. */
-    stamp(renderer, map, finish, size, x, y, turn) {
+    stamp(renderer, map, finish, size, x, y, turn, tint) {
       one.position.set(x / w, y / h, 0); one.scale.set(1, 1, 1); one.matrixAutoUpdate = false;
       const c = Math.cos(turn) * size, s = Math.sin(turn) * size; one.matrix.set(c / w, -s / w, 0, x / w, s / h, c / h, 0, y / h, 0, 0, 1, 0, 0, 0, 0, 1); one.matrixWorldNeedsUpdate = true;
-      Object.assign(stamp.uniforms.map, { value: map }); dress(stamp.uniforms, finish); stamp.uniforms.size.value = size; stamp.uniforms.turn.value = turn;
+      Object.assign(stamp.uniforms.map, { value: map }); stamp.uniforms.ink.value = dress(stamp.uniforms, finish, tint) ? number(tint) : 0; stamp.uniforms.size.value = size; stamp.uniforms.turn.value = turn;
       const auto = renderer.autoClear; renderer.autoClear = false;
-      for (const [target, k] of [[colours, 0], [facts, 1], [prints, 2]]) { stamp.uniforms.facts.value = k; renderer.setRenderTarget(target); renderer.render(stage, flat); }
+      for (const [target, k] of [[colours, 0], [facts, 1], [prints, 2], [inks, 3]]) { stamp.uniforms.facts.value = k; renderer.setRenderTarget(target); renderer.render(stage, flat); }
       renderer.setRenderTarget(null); renderer.autoClear = auto;
     },
   };

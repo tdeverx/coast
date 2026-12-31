@@ -36,7 +36,7 @@ for l in L:
     save(i,a,f'/tmp/w/in/ready-{n}.png');w=alone(i,a)
     if w is not None: save(i,w,f'/tmp/w/in/who-{n}.png')
     y=str(l.get('year') or '');kind='Shows' if str(l.get('kind','')).lower() in('series','show','shows') else 'Movies'
-    hit=[p for p in plan if p['medium']==kind and (key(p['title']).startswith(key(l['title'])) or key(l['title']).startswith(key(p['title']))) and (str(p['year'])==y)]
+    hit=[p for p in plan if p['medium']==kind and (key(l['title']) in key(p['title']) or key(p['title']) in key(l['title'])) and (str(p['year'])==y)]
     for p in hit[:1]:
         p['ready']=f'../in/ready-{n}.png'
         if w is not None: p['who']=f'../in/who-{n}.png'

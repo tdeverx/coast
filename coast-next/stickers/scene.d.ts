@@ -1,11 +1,11 @@
 import type { Sheet, Stuck } from './sheets';
 export class Stickers {
-  constructor(options: { first: [Sheet, Sheet]; more: () => Sheet; art: (id: string) => Promise<HTMLCanvasElement>; stuck: Stuck[]; told: (now: { stuck: Stuck[]; hand: boolean }) => void });
+  constructor(options: { first: [Sheet, Sheet]; more: () => Sheet; art: (id: string) => Promise<HTMLCanvasElement>; tint: (id: string) => number[][] | undefined; stuck: Stuck[]; told: (now: { stuck: Stuck[]; hand: boolean; front?: number }) => void });
   on(host: HTMLElement): () => void;
   /** Lays another sheet on top. */
   bring(sheet: Sheet): Promise<void>;
-  /** What everything still on a sheet is printed on. Without one, each has its own. */
-  print(finish?: string): void;
+  /** What everything still on a sheet is printed on, made from what each has of its own. */
+  print(finish: (own: string) => string): void;
   dark(is: boolean): void;
   /** Takes everything off the wall. Only a demo can. */
   clear(): void;

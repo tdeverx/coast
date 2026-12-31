@@ -2,25 +2,6 @@
 import json,sys,os,re,numpy as np,cv2,time
 from scipy import ndimage as nd
 O='/tmp/w/';text=json.load(open(O+'text.json'));pool=json.load(open(O+'pool.json'))
-def hexed(c): return '#%02x%02x%02x'%tuple(int(round(max(0,min(255,v)))) for v in c)
-def lab(c): return cv2.cvtColor(np.array([[c]],'f4')/255,cv2.COLOR_RGB2LAB)[0,0]
-def unlab(l): return cv2.cvtColor(np.array([[l]],'f4'),cv2.COLOR_LAB2RGB)[0,0]*255
-def palette(rgb,seed):
-    px=cv2.cvtColor(cv2.resize(rgb,(64,64),interpolation=cv2.INTER_AREA).astype('f4')/255,cv2.COLOR_RGB2LAB).reshape(-1,3)
-    cv2.setRNGSeed(1);_,l,c=cv2.kmeans(px,8,None,(3,40,.5),3,cv2.KMEANS_PP_CENTERS);n=np.bincount(l[:,0],minlength=8)/len(px)
-    ch=np.hypot(c[:,1],c[:,2]);score=ch*(n+.04)**.35*np.where((c[:,0]>25)&(c[:,0]<88),1,.45);a=c[score.argmax()].copy()
-    d=np.hypot(c[:,1]-a[1],c[:,2]-a[2])+.4*abs(c[:,0]-a[0]);b=c[(score**.6*d).argmax()].copy()
-    dark=c[c[:,0].argmin()].copy();dark[0]=min(dark[0],16);light=c[c[:,0].argmax()].copy();light[0]=max(light[0],93);light[1:]*=.5
-    a[0]=np.clip(a[0],38,78);b[0]=np.clip(b[0],35,86)
-    order=c[np.argsort(-score)][:5];order=order[np.argsort(-order[:,0])]
-    return dict(accent=hexed(unlab(a)),second=hexed(unlab(b)),dark=hexed(unlab(dark)),light=hexed(unlab(light)),colours=[hexed(unlab(x)) for x in order])
-def bare(seed):
-    h=abs(hash_(seed))%360/360*2*np.pi;f=lambda L,C,d=0:hexed(unlab([L,C*np.cos(h+d),C*np.sin(h+d)]))
-    return dict(accent=f(60,55),second=f(74,50,1.7),dark=f(14,10),light=f(94,6),colours=[f(88,20),f(74,45,.5),f(62,55),f(45,50,-.4),f(26,30)])
-def hash_(s):
-    v=2166136261
-    for ch in s:v=((v^ord(ch))*16777619)&0xffffffff
-    return v
 RULES=dict(small=.045,big=.78,sure=.80,alone=.92,agree=.82,sides=.30,top=.12,words=.05)
 def cutout(p,key,boxes,w,h):
     """Every figure either model finds is judged by itself, and the largest one that passes everything is the sticker."""
@@ -62,7 +43,7 @@ def run(p):
     s=re.sub(r'\s*\([^)]*\)\s*$','',re.sub(r'\s*Part \d+$','',t)).strip() or p['title'];out['short']=(s.split(':')[0] if len(s)>26 and ':' in s and len(s.split(':')[0])>3 else s)
     at=time.time()
     if p['poster']:
-        rgb=cv2.imread(p['poster'],1)[:,:,::-1];h,w=rgb.shape[:2];big=upscale(rgb,1000);out.update(palette(rgb,p['id']));focus=[.5,.42]
+        rgb=cv2.imread(p['poster'],1)[:,:,::-1];h,w=rgb.shape[:2];big=upscale(rgb,1000);focus=[.5,.42]
         v=cutout(p,p['id'],text[p['id']],w,h)
         if v and 'mask' in v:
             if v['size']<.8: ys,xs=np.nonzero(v['mask']>.5);focus=[float(xs.mean()/v['mask'].shape[1]),float(np.quantile(ys,.3)/v['mask'].shape[0])];out['head']=max(0.,float(ys.min()/v['mask'].shape[0])-.02)
@@ -75,13 +56,11 @@ def run(p):
                 out['wide']={k:x for k,x in u.items() if k!='mask'}
         cv2.imwrite(f'in/{p["id"]}-art.png',big[:,:,::-1]);out['art']=f'../in/{p["id"]}-art.png';out['focus']=focus;out['text']=[[min(x for x,_ in q),min(y for _,y in q),max(x for x,_ in q),max(y for _,y in q)] for q in text[p['id']]]
     elif p['wide']:
-        rgb=cv2.imread(p['wide'],1)[:,:,::-1];out.update(palette(rgb,p['id']));cv2.imwrite(f'in/{p["id"]}-art.png',rgb[:,:,::-1]);out['art']=f'../in/{p["id"]}-art.png';out['focus']=[.5,.45]
-    else: out.update(bare(p['id']))
+        rgb=cv2.imread(p['wide'],1)[:,:,::-1];cv2.imwrite(f'in/{p["id"]}-art.png',rgb[:,:,::-1]);out['art']=f'../in/{p["id"]}-art.png';out['focus']=[.5,.45]
     if p['logo']:
         l=cv2.imread(p['logo'],-1)
         if l is not None and l.ndim==3 and l.shape[2]==4 and (l[:,:,3]>40).any():
             a=l[:,:,3];ys,xs=np.nonzero(a>40);l=l[ys.min():ys.max()+1,xs.min():xs.max()+1];cv2.imwrite(f'in/{p["id"]}-logo.png',l);out['logo']=f'../in/{p["id"]}-logo.png'
-            q=l[l[:,:,3]>160][:,:3].astype('f4');y=q@np.array([.11,.59,.3],'f4');out['logoLight']=bool((y>205).mean()>.4)
     out['prep']=time.time()-at;return out
 if __name__=='__main__':
     ids=sys.argv[1:];P=[p for p in pool if not ids or p['id'] in ids];r=[run(p) for p in P];json.dump(r,open('plan.json','w'));print(len(r))

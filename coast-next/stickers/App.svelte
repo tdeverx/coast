@@ -1,41 +1,56 @@
 <!-- A profile to stick things on, sheets of stickers made from a library by rules alone, and a page with all of them. What is stuck stays, also after a reload. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Avatar, Button, Cell, Dock, Frame, Page, Section, Segmented, Stack, Text } from '../../coastal';
+  import { Avatar, Button, Cell, Dock, Frame, Page, Section, Segmented, Stack, Surface, Text } from '../../coastal';
   import { people } from '../hub/people';
   import back from '../collecting/art/ring-road-wide.webp?url';
   import { Stickers } from './scene.js';
-  import { artOf, kindOf, kinds, sheetOf, type Kind, type Library, type Stuck } from './sheets';
+  import { artOf, kindOf, kinds, moods, sheetOf, tintOf, type Kind, type Library, type Stuck } from './sheets';
   import { sound } from './sound.js';
 
   const { library }: { library: Library } = $props();
   const me = people[1]!, key = 'coast-library-stickers-1', { titles, count, times, models } = library, media = [...new Set(titles.map(({ medium }) => medium))];
   // A few are there already, so the first one of yours has something to land on.
-  const places = [[-0.4, 0.3, 0.14], [-0.31, 0.2, -0.2], [-0.4, 0.04, -0.12], [-0.22, 0.32, 0.1], [-0.2, 0.08, 0.2], [-0.3, -0.06, 0.05]] as const, wanted: [Kind, string][] = [['thing', 'plain'], ['print', 'shiny'], ['pixel', 'glow'], ['number', 'glitter'], ['popout', 'holo'], ['shape', 'gold']];
-  const narrow = matchMedia('(max-width: 760px)'), low = [[-0.3, 0.02, 0.14], [0.02, 0.03, -0.2], [0.32, 0.0, -0.12], [0.3, 0.2, 0.1], [-0.12, -0.08, 0.2], [0.2, -0.1, 0.05]] as const;
+  const places = [[-0.12, 0.29, 0.14], [-0.02, 0.17, -0.2], [-0.16, 0.05, -0.12], [-0.03, -0.09, 0.1], [-0.15, -0.2, 0.2], [-0.01, -0.3, 0.05]] as const, wanted: [Kind, string][] = [['thing', 'plain'], ['print', 'shiny'], ['pixel', 'glow'], ['number', 'plain+own+glitter'], ['popout', 'holo+own'], ['shape', 'gold']];
+  const narrow = matchMedia('(max-width: 760px)'), low = [[-0.3, 0.0, 0.14], [0.02, 0.01, -0.2], [0.32, 0.0, -0.12], [0.3, 0.15, 0.1], [-0.12, -0.08, 0.2], [0.2, -0.1, 0.05]] as const;
   const before = (): Stuck[] => wanted.flatMap(([kind, finish], i) => { const from = titles.map((title, at) => ({ title, at })).filter(({ title }) => title.kinds.includes(kind)), one = from[(i * 17 + 5) % from.length], spot = (narrow.matches ? low : places)[i]!; return one ? [{ id: `${one.at}/${kind}`, finish, x: spot[0], y: spot[1], turn: spot[2] }] : []; });
   const kept = (): Stuck[] => { try { const all = JSON.parse(localStorage.getItem(key) ?? 'null'); if (Array.isArray(all)) return all.filter((one) => typeof one?.id === 'string' && titles[Number(one.id.split('/')[0])]?.kinds.includes(kindOf(one.id)) && [one.x, one.y, one.turn].every(Number.isFinite)); } catch { /* none, then */ } return before(); };
   const stuck = kept(), good = titles.map((_, at) => at).filter((at) => titles[at]!.kinds.includes('art') && titles[at]!.kinds.includes('cutout'));
 
-  let many = $state(stuck.length), hand = $state(false), loud = $state(true), dark = $state(false), finish = $state('mixed'), view = $state('wall');
+  let many = $state(stuck.length), hand = $state(false), loud = $state(true), dark = $state(false), finish = $state('mixed'), foil = $state('own'), glitter = $state(false), view = $state('wall'), front = $state(0);
   // A title at random, never one that was just there.
   let seen: number[] = [];
   const draw = (medium?: string) => { const all = titles.map((_, at) => at).filter((at) => !medium || titles[at]!.medium === medium); let left = all.filter((at) => !seen.includes(at)); if (!left.length) { seen = seen.filter((at) => !all.includes(at)); left = all; } const at = left[Math.floor(Math.random() * left.length)]!; seen.push(at); return sheetOf(library, at); };
-  const start = good[3] ?? 0, next = good[1] ?? 1; seen.push(start, next);
-  const stickers = new Stickers({ first: [sheetOf(library, start), sheetOf(library, next)], more: () => draw(), art: artOf(library), stuck, told: (now) => { many = now.stuck.length; hand = now.hand; try { localStorage.setItem(key, JSON.stringify(now.stuck)); } catch { /* not kept, then */ } } });
+  const start = good.find((at) => titles[at]!.mood === 'vibrant') ?? good[0] ?? 0, next = good.find((at) => at !== start && titles[at]!.medium === 'Shows') ?? good[1] ?? 1; seen.push(start, next);
+  const stickers = new Stickers({ first: [sheetOf(library, start), sheetOf(library, next)], more: () => draw(), art: artOf(library), tint: tintOf(library), stuck, told: (now) => { many = now.stuck.length; hand = now.hand; front = now.front ?? front; try { localStorage.setItem(key, JSON.stringify(now.stuck)); } catch { /* not kept, then */ } } });
+  /** What it is printed on, whether it glitters, and in whose colours it shines: three choices that go together. */
+  const print = () => stickers.print((own) => { const [base, ...more] = own.split('+'), on = finish === 'mixed' ? base! : finish, shines = glitter || (finish === 'mixed' && more.includes('glitter')); return [on, ...(foil === 'own' ? ['own'] : []), ...(shines ? ['glitter'] : [])].join('+'); });
+  print();
   const hush = () => { loud = !loud; sound.on = loud; };
   const lights = () => { dark = !dark; stickers.dark(dark); };
   const open = (at: number) => { view = 'wall'; seen.push(at); void stickers.bring(sheetOf(library, at)); };
-  let small = $state(narrow.matches);
+  let small = $state(narrow.matches), told = $state(!narrow.matches);
   onMount(() => { const hear = () => (small = narrow.matches); narrow.addEventListener('change', hear); return () => narrow.removeEventListener('change', hear); });
 
-  const views = [{ value: 'wall', label: 'Stick' }, { value: 'all', label: 'See all' }];
-  const finishes = [['mixed', 'Mixed'], ['plain', 'Plain'], ['shiny', 'Shiny'], ['holo', 'Holo'], ['glitter', 'Glitter'], ['gold', 'Gold'], ['glow', 'Glow']].map(([value, label]) => ({ value: value!, label: label! }));
+  const views = [{ value: 'wall', label: 'Stick' }, { value: 'colours', label: 'Colours' }, { value: 'all', label: 'See all' }];
+  const foils = [{ value: 'own', label: 'Artwork’s' }, { value: 'rainbow', label: 'Rainbow' }], roles = ['Ground', 'Front', 'Third', 'Light', 'Dark'], sources = { cover: 'Cover', wide: 'Wide', logo: 'Logo', cutout: 'Cutout' };
+  const felt = moods.map(([mood, name, says]) => ({ mood, name, says, of: titles.flatMap((title, at) => (title.mood === mood ? [at] : [])) })).filter(({ of }) => of.length), feels = (at: number) => moods.find(([mood]) => mood === titles[at]!.mood)!;
+  const shows = (at: number) => (['logo', 'name', 'popout', 'print', 'thing', 'number', 'colours'] as Kind[]).filter((kind) => titles[at]!.kinds.includes(kind)).slice(0, 5);
+  const finishes = [['mixed', 'Mixed'], ['plain', 'Plain'], ['shiny', 'Shiny'], ['holo', 'Holo'], ['gold', 'Gold'], ['glow', 'Glow']].map(([value, label]) => ({ value: value!, label: label! }));
   const shown = kinds.map(([kind, name, says]) => ({ kind, name, says, of: titles.flatMap((title, at) => (title.kinds.includes(kind) ? [{ title, at, i: title.kinds.indexOf(kind) }] : [])) }));
   const poor = titles.map((title, at) => ({ title, at })).filter(({ title }) => title.poor), done = count.cover + count.wide, seconds = (ms: number) => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(1)} s`);
 </script>
 
 {#snippet still(from: string, name: string, i: number, across: number, all: number)}{@const rows = Math.ceil(all / across)}<div class="one still" role="img" aria-label={name} title={name} style:background-image={`url(${from})`} style:background-size={`${across * 100}% ${rows * 100}%`} style:background-position={`${((i % across) * 100) / (across - 1)}% ${rows > 1 ? (Math.floor(i / across) * 100) / (rows - 1) : 0}%`}></div>{/snippet}
+{#snippet piece(at: number, kind: Kind)}{@const all = titles[at]!.kinds}{@const i = all.indexOf(kind)}<button class="one" style:background-image={`url(${at}.webp)`} style:background-size={`400% ${Math.ceil(all.length / 4) * 100}%`} style:background-position={`${(i % 4) * 100 / 3}% ${all.length > 4 ? Math.floor(i / 4) * 100 / (Math.ceil(all.length / 4) - 1) : 0}%`} aria-label={`${titles[at]!.name}, open its sheet`} title={titles[at]!.name} onclick={() => open(at)}></button>{/snippet}
+{#snippet origin(at: number)}{@const title = titles[at]!}
+  <Stack gap="nest">
+    {#if title.from_.length}<div class="from">{#each title.from_ as from, i (from)}<figure><div class="source" role="img" aria-label={sources[from]} style:background-image="url(from.webp)" style:background-position={`${i * 100 / 3}% ${at * 100 / (titles.length - 1)}%`} style:background-size={`400% ${titles.length * 100}%`}></div><figcaption><Text role="small" quiet>{sources[from]}</Text></figcaption></figure>{/each}</div>{/if}
+    {#if title.pulled.length}<div class="pulled" role="img" aria-label={`${title.pulled.length} colours found`}>{#each title.pulled as [colour, share] (colour)}<span style:background={colour} style:flex-grow={share} title={`${colour}, ${share / 10}%`}></span>{/each}</div>{/if}
+    <div class="picked">{#each title.picked as colour, i (i)}<figure><div class="swatch" style:background={colour} title={colour}></div><figcaption><Text role="small" quiet>{roles[i]}</Text></figcaption></figure>{/each}<figure><div class="swatch" style:background={`linear-gradient(90deg, ${title.foil.join(', ')})`} title={title.foil.join(', ')}></div><figcaption><Text role="small" quiet>Foil</Text></figcaption></figure></div>
+  </Stack>
+{/snippet}
+{#snippet row(at: number)}<div class="row"><div class="facts"><Stack gap="nest"><Text as="h3" lines={1}>{titles[at]!.name}</Text>{@render origin(at)}</Stack></div><div class="pieces">{#each shows(at) as kind (kind)}{@render piece(at, kind)}{/each}</div></div>{/snippet}
 {#snippet content()}
   <div class="wall" class:dark class:away={view !== 'wall'}>
     <div class="moves">
@@ -44,6 +59,21 @@
     </div>
     <div class="who" class:hand><Stack gap="nest"><div class="face"><Avatar name={me.name} art={me.face} size="fill" /></div><Text as="h1" role="hero">{me.name}</Text><Text quiet>{many === 1 ? '1 sticker, there for good' : many ? `${many} stickers, there for good` : 'Nothing stuck here yet'}</Text></Stack></div>
   </div>
+  {#if view === 'wall' && told}<div class="made" class:hand><Surface material="glass" size="panel"><div class="inner"><Stack gap="nest"><Stack gap="tight"><Text as="h2" lines={1}>{titles[front]!.name}</Text><Text role="small" quiet>{feels(front)[1]}, {titles[front]!.pulled.length} colours found</Text></Stack>{@render origin(front)}</Stack></div></Surface></div>{/if}
+  {#if view === 'colours'}
+    <Page>
+      <Section title="How it picks" list="whole">
+        <Text as="p" role="read" long>Every picture a title has is sampled: its cover, its wide picture, its logo and its cutout. That gives up to 24 colours, close ones count as one, and a small bright spot isn’t lost in a big grey one. How much of it is vibrant, muted, dark or pale decides the mood, and the mood decides which go together. Then the ground and the front are kept far enough apart, and the light and dark ones readable.</Text>
+      </Section>
+      <Section title="On the sheet now" list="whole">{#snippet end()}<Text quiet>{feels(front)[1]}. {feels(front)[2]}</Text>{/snippet}{@render row(front)}</Section>
+      {#each felt as { mood, name, says, of } (mood)}
+        <Section title={`${name} (${of.length})`} list="whole">
+          {#snippet end()}<Text quiet>{says}</Text>{/snippet}
+          <Stack gap="section">{#each of as at (at)}{@render row(at)}{/each}</Stack>
+        </Section>
+      {/each}
+    </Page>
+  {/if}
   {#if view === 'all'}
     <Page>
       {#each shown as { kind, name, says, of }, n (kind)}
@@ -53,7 +83,7 @@
         </Section>
       {/each}
       <Section title="Ready-made cutouts" mark={String(library.ready.length)} steps high={2}>
-        {#snippet end()}<Text quiet>Your Jellyfin has one for 989 of 1,814 movies and 18 of 964 shows. These are {library.ready.length} of them.</Text>{/snippet}
+        {#snippet end()}<Text quiet>Your Jellyfin has one for 989 of 1,814 movies and 18 of 964 shows. These are {library.ready.length} of them, three of which come straight from Fanart.</Text>{/snippet}
         {#each library.ready as name, i (i)}{@render still('ready.webp', name, i, 8, library.ready.length)}{/each}
       </Section>
       <Section title="The same, without the name" mark={String(library.who.length)} steps>
@@ -84,14 +114,20 @@
     </Page>
   {/if}
 {/snippet}
-{#snippet printed()}<Segmented label="What they are printed on" options={finishes} bind:value={finish} onchange={(value) => stickers.print(value === 'mixed' ? undefined : value)} />{/snippet}
+{#snippet from()}<Button icon="image" bare label={told ? 'Hide what it’s made from' : 'What it’s made from'} pressed={told} onclick={() => (told = !told)} />{/snippet}
+{#snippet printed()}
+  <Segmented label="What they are printed on" options={finishes} bind:value={finish} onchange={print} />
+  <Button bare={small} icon="sparkle" label="Glitter" pressed={glitter} onclick={() => { glitter = !glitter; print(); }} />
+  {#if glitter || finish === 'holo' || finish === 'mixed'}<Segmented label="The colours holo and glitter shine in" options={foils} bind:value={foil} onchange={print} />{/if}
+  {#if small}{@render from()}{/if}
+{/snippet}
 {#snippet pick()}{#each media as medium (medium)}<Cell label={medium} onclick={() => { void stickers.bring(draw(medium)); }} />{/each}{/snippet}
 {#snippet bar()}
   <Dock at="top">
     {#snippet start()}<Stack across><Segmented label="What to look at" options={views} bind:value={view} /></Stack>{/snippet}
-    {#snippet end()}{#if view === 'wall'}<Stack across gap="nest"><Button icon="shuffle" bare={small} label="Another title" menu={pick} /><Button icon="moon" bare label={dark ? 'Lights on' : 'Lights off'} pressed={dark} onclick={lights} /><Button icon={loud ? 'volume' : 'muted'} bare label={loud ? 'Sound off' : 'Sound on'} onclick={hush} /><Button icon="refresh" bare label="Empty the wall" onclick={() => stickers.clear()} /></Stack>{/if}{/snippet}
+    {#snippet end()}{#if view === 'wall'}<Stack across gap="nest"><Button icon="shuffle" bare={small} label="Another title" menu={pick} />{#if !small}{@render from()}{/if}<Button icon="moon" bare label={dark ? 'Lights on' : 'Lights off'} pressed={dark} onclick={lights} /><Button icon={loud ? 'volume' : 'muted'} bare label={loud ? 'Sound off' : 'Sound on'} onclick={hush} /><Button icon="refresh" bare label="Empty the wall" onclick={() => stickers.clear()} /></Stack>{/if}{/snippet}
     {#snippet beside()}{/snippet}
-    {#snippet under()}{#if view === 'wall' && small}{@render printed()}{/if}{/snippet}
+    {#snippet under()}{#if view === 'wall' && small}<div class="foot">{@render printed()}</div>{/if}{/snippet}
   </Dock>
   {#if view === 'wall' && !small}<Dock at="bottom" wide><div class="foot">{@render printed()}</div></Dock>{/if}
 {/snippet}
@@ -111,11 +147,26 @@
   .who::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--space-section)); inset-inline-end: calc(-2 * var(--space-section)); background: radial-gradient(closest-side at 40% 50%, var(--fill-shade) 60%, transparent); }
   .who.hand, .dark .who { opacity: var(--opacity-off); }
   .face { width: var(--size-dial); height: var(--size-dial); }
-  .foot { display: flex; justify-content: center; pointer-events: none; }
+  .foot { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-nest); pointer-events: none; }
+  .made { position: absolute; top: calc(var(--space-edge) + var(--size-control) + var(--space-gap)); left: var(--space-edge); width: calc(var(--size-panel) * 0.9); transition: opacity var(--motion); }
+  .made.hand { opacity: var(--opacity-off); pointer-events: none; }
+  .inner { padding: var(--space-gap); }
+  figure { margin: 0; min-width: 0; flex: 1; text-align: center; }
+  .from, .picked { display: flex; gap: var(--space-nest); }
+  .from figure { flex: 0 1 25%; }
+  .source { width: 100%; aspect-ratio: 180 / 120; background: var(--fill-quiet) no-repeat; border-radius: var(--space-nest); }
+  .pulled { display: flex; height: var(--size-icon); border-radius: var(--radius-round); overflow: hidden; }
+  .pulled span { flex-basis: 0; min-width: 2px; }
+  .picked { gap: var(--space-tight); }
+  .swatch { height: var(--size-control-small); border-radius: var(--space-nest); }
+  .row { display: grid; grid-template-columns: var(--size-panel) minmax(0, 1fr); gap: var(--space-section); align-items: center; }
+  .facts { min-width: 0; }
+  .pieces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-gap); }
+  .pieces .one { width: 100%; max-width: var(--size-card); height: auto; aspect-ratio: 1; }
   .foot > :global(*) { pointer-events: auto; }
   .one { flex: none; width: var(--size-card); height: var(--size-card); padding: 0; border: 0; border-radius: var(--radius); background: no-repeat; cursor: pointer; }
   .one.still { cursor: default; }
   .one:focus-visible { outline: var(--size-line) solid var(--ink); }
   .told { flex: none; text-align: center; }
-  @media (max-width: 760px) { .who { top: calc(2 * var(--space-section) + 2 * var(--size-control)); bottom: auto; } }
+  @media (max-width: 760px) { .foot { max-width: calc(100vw - 2 * var(--space-edge)); } .row { grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); } .made { top: calc(3 * var(--space-section) + 3 * var(--size-control)); right: var(--space-edge); width: auto; } .who { top: calc(2 * var(--space-section) + 3 * var(--size-control)); bottom: auto; } }
 </style>

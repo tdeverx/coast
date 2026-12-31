@@ -1,6 +1,8 @@
 // What there is to stick: every title with its stickers, drawn beforehand by `make/`. The titles and their pictures are someone's own library, so they are never in the repository: `make/` puts them in `LIBRARY`, and the page asks for them there.
 export type Kind = 'logo' | 'name' | 'art' | 'cutout' | 'popout' | 'print' | 'pixel' | 'shape' | 'stamp' | 'thing' | 'number' | 'label' | 'colours';
-export type Title = { name: string; medium: string; year?: number; kinds: Kind[]; poor?: 1 };
+/** `picked`: ground, front, third, light, dark. `foil`: the three a holo or glitter one shines in. `pulled`: every colour found, with how much of the artwork it is out of a thousand. */
+export type Title = { name: string; medium: string; year?: number; kinds: Kind[]; poor?: 1; mood: Mood; picked: string[]; foil: string[]; pulled: [string, number][]; from_: ('cover' | 'wide' | 'logo' | 'cutout')[] };
+export type Mood = 'vibrant' | 'mixed' | 'one' | 'dark' | 'muted' | 'pale' | 'bw' | 'none';
 export type Library = { titles: Title[]; ready: string[]; who: string[]; clean: string[]; failed: [string, string][]; count: { covers: number; cover: number; wide: number; tried: number; why: [string, number][] }; times: Record<Kind, number>; models: [number, number]; all: number; stickers: number };
 export type One = { id: string; finish: string };
 export type Sheet = { name: string; line: string; ones: One[]; at: number };
@@ -9,26 +11,39 @@ export type Stuck = One & { x: number; y: number; turn: number };
 
 /** In the order a sheet takes them: eight at most, the first eight there are. */
 export const kinds: [Kind, string, string][] = [
-  ['logo', 'Logo', 'The title’s own logo. A pale one gets its darkest colour behind it.'],
+  ['logo', 'Logo', 'The title’s own logo. If any of it would be white on white, one of its colours goes behind it.'],
   ['name', 'Made logo', 'For a title without one: its name, in lettering its genre picks.'],
   ['art', 'Ready-made cutout', 'Your Jellyfin already has it cut out, mostly from Fanart.'],
   ['cutout', 'Cutout', 'The ready-made one without the name. If there is none, lifted off the cover, only if it comes out clean.'],
   ['popout', 'Pop out', 'The same one, climbing out of a badge in the title’s colours.'],
-  ['print', 'Screen print', 'The same one in four of the title’s colours, with dots.'],
+  ['print', 'Screen print', 'The same one in four of the title’s colours, light to dark, with dots.'],
   ['thing', 'The thing itself', 'A tape, a TV, a cartridge, a record, a book or an issue, with the title on it.'],
   ['pixel', 'Pixels', 'The same one, or else the cover, in 12 colours and about 40 pixels.'],
   ['shape', 'Shape', 'The artwork in a shape its genre picks: a coffin, a heart, a keyhole.'],
   ['number', 'Number', 'How long, how many pages, which part, or from when.'],
   ['stamp', 'Postage stamp', 'The artwork, worth the year it came out.'],
   ['label', 'Facts', 'What is in it, like on a packet.'],
-  ['colours', 'Colours', 'The five colours of its cover, as a sunset or a rainbow.'],
+  ['colours', 'Colours', 'Five colours of its artwork, as a sunset or a rainbow.'],
+];
+/** What an artwork can be like, and what is done about it. */
+export const moods: [Mood, string, string][] = [
+  ['vibrant', 'All vibrant', 'Vibrant next to vibrant. Even the light and the dark keep some colour.'],
+  ['mixed', 'Vibrant and muted', 'A muted ground, so the vibrant one in front stands out.'],
+  ['one', 'One colour', 'The same colour twice, one lighter and one deeper.'],
+  ['dark', 'Dark, with something bright', 'A deep ground with the brightest colour in front.'],
+  ['muted', 'Muted', 'It stays muted. Nothing is made louder than it is.'],
+  ['pale', 'Pale', 'A soft ground, and the strongest colour there is in front.'],
+  ['bw', 'Black and white', 'Greys only. No colour is made up.'],
+  ['none', 'No artwork', 'Nothing to look at, so its name picks them.'],
 ];
 export const kindOf = (id: string) => id.split('/')[1] as Kind;
 
 const chance = (text: string) => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h ^ (h >>> 13)) >>> 0) / 2 ** 32; };
-/** How rare each one is when nobody picks: out of a hundred. */
-const odds: [string, number][] = [['plain', 38], ['shiny', 26], ['holo', 12], ['glitter', 10], ['glow', 8], ['gold', 6]];
-export const finishFor = (id: string) => { let at = chance(`${id}!`) * 100; return odds.find(([, much]) => (at -= much) < 0)?.[0] ?? 'plain'; };
+/** How rare each one is when nobody picks: out of a hundred. Glitter comes on top of one in six, whatever it is printed on. */
+const odds: [string, number][] = [['plain', 38], ['shiny', 26], ['holo', 18], ['glow', 10], ['gold', 8]];
+export const finishFor = (id: string) => { let at = chance(`${id}!`) * 100; return [odds.find(([, much]) => (at -= much) < 0)?.[0] ?? 'plain', ...(chance(`glitter ${id}`) < 1 / 6 ? ['glitter'] : [])].join('+'); };
+/** The three colours of a title's foil, from 0 to 1. */
+export const tintOf = (library: Library) => (id: string) => library.titles[Number(id.split('/')[0])]?.foil.map((colour) => [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16) / 255));
 export const sheetOf = ({ titles }: Library, at: number): Sheet => { const { name, medium, year, kinds: has } = titles[at]!; return { name, line: [medium, year].filter(Boolean).join(' · '), at, ones: kinds.filter(([kind]) => has.includes(kind)).slice(0, 8).map(([kind]) => ({ id: `${at}/${kind}`, finish: finishFor(`${at}/${kind}`) })) }; };
 
 const pages = new Map<number, Promise<HTMLImageElement>>();
