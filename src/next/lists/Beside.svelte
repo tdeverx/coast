@@ -57,7 +57,7 @@
 {#if making.failed}<Trouble what="This list" onretry={() => void making.read()} />
 {:else if making.loading}<Waiting as="tiles" />
 {:else}<Stack>
-  <Cells label="Its name"><Cell icon="uppercase" label="Name"><Field placeholder="Something nice" bind:value={making.name} length={120} first={!making.id} ondone={(to) => making.called(to)} /></Cell></Cells>
+  <Cells label="Its name"><Cell icon="uppercase" label="Name"><Field placeholder="Something nice" bind:value={making.name} length={120} first={!making.id} ondone={(to) => making.called(to)} /></Cell><Cell icon="chat" label="About"><Field kind="lines" placeholder="What it is about" bind:value={making.story} length={2000} ondone={(to) => making.says(to)} /></Cell></Cells>
   <Segmented label="How its page shows it" options={layouts} value={making.layout} onchange={(to) => making.shows(to as ListLayout)} />
   {#if !making.id}<Cells message="Whatever plays goes on with the next one."><Cell icon="autoplay" label="Plays in its order"><Switch label="Plays in its order" bind:on={making.playlist} /></Cell></Cells>{/if}
   {#if screen.narrow}<Cells label="Choose"><Cell icon="plus" label="Choose titles" opens onclick={making.choose} /></Cells>{/if}

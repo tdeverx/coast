@@ -47,7 +47,9 @@ export type Piece =
   | { as: 'waiting'; more?: () => void; items: { title: Shown; count: number }[] }
   | { as: 'prompt'; ask: Ask }
   | { as: 'more'; again?: () => void }
-  | { as: 'empty' };
+  | { as: 'empty' }
+  /** What someone set leaves nothing. */
+  | { as: 'none'; clear: () => void };
 
 export type Feed = { items: ShelfItem[]; /** The show of every episode in it. */ shows?: Record<string, ShelfItem>; hasMore: boolean; next: Record<string, string> | null };
 export const together = (key: string, piece: Piece) => ({ key, as: 'together' as const, piece });

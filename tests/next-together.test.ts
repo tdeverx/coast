@@ -5,6 +5,7 @@ import type { Known } from '../src/next/hub/friends.svelte';
 import { momentOf } from '../src/next/together/moments';
 import { pastRows, roundsOf, saidOn, weekRow, weeksOf } from '../src/next/together/feed';
 import { about, talkId } from '../src/next/together/model';
+import { didsFor, sifted } from '../src/next/together/sift';
 import { placeOf } from '../src/next/together/words';
 
 const film = { id: 'wind', title: 'Wind', kind: 'movie', available: true } as ShelfItem;
@@ -54,6 +55,14 @@ test('activity can repeat a title for different friends without repeating an eve
   const now = Date.parse('2026-12-05'), weeks = weeksOf([event('River'), event('Sky'), event('Sky')], now);
   expect(weeks).toHaveLength(1);
   expect(weekRow(weeks[0]!, now)).toMatchObject({ piece: { name: 'This week', items: [{ id: 'River' }, { id: 'Sky' }] } });
+});
+
+test('what friends did can be narrowed, in the words of its kind', () => {
+  expect(sifted({ who: '', kind: '', did: '', when: '' })).toEqual({});
+  expect(sifted({ who: 'r', kind: 'music', did: 'ratings', when: 'year' })).toEqual({ friendId: 'r', category: 'music', activityType: 'ratings', period: 'year' });
+  expect(sifted({ who: '', kind: 'show', did: '', when: '' })).toEqual({ mediaKind: 'show' });
+  const said = (kind: string) => didsFor(kind).map(({ label }) => label);
+  expect([said('book')[1], said('')[1], said('music').includes('Dropped')]).toEqual(['Read', 'Watched, heard, read or played', false]);
 });
 
 const now = Date.parse('2026-12-29T12:00:00');

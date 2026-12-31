@@ -1,11 +1,15 @@
 <!-- The hub itself: who you are, what is going on, your friends, and Activity and Settings in its place. Goes in the hub layer. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { Button, Cell, Cells, Empty, Side, Swap, Switcher, Timeline, screen, type Person, type SidePage } from 'coastal';
+  import { Button, Cell, Cells, Empty, Side, Stack, Swap, Switcher, Timeline, Waiting, screen, type Person, type SidePage } from 'coastal';
   import { profilePath } from '#lib/profile/url.js';
   import { chooseStatus, userStatus } from '#lib/social/status.svelte.js';
   import type { StatusPreference } from '#lib/social/status.js';
   import Asking from '../Asking.svelte';
+  import NarrowButton from '../NarrowButton.svelte';
+  import Trouble from '../Trouble.svelte';
+  import NoneLike from '../library/NoneLike.svelte';
+  import { Looking } from '../notes/looking.svelte';
   import Proving from '../settings/yours/Proving.svelte';
   import Letting from '../settings/yours/Letting.svelte';
   import type { Hub, HubPlace } from './hub.svelte';
@@ -38,6 +42,9 @@
   /** Nothing of it is made before someone opens it. */
   let opened = $state(false);
   $effect(() => { if (hub.open) { opened = true; welcome.look(); } });
+  /** What someone looks for in Activity, or in Backstage's. It is gone once that closes. */
+  const looking = new Looking(() => hub.told(), () => hub.feed), looks = $derived(hub.open && hub.feed);
+  $effect(() => { if (looks) return looking.clear; });
   let feed: Timeline | undefined = $state(), ahead: number | undefined = $state();
   /** What is set up on the page stays in use beside it, where there is room for both. */
   const beside = $derived(hub.open && !hub.place ? hub.beside : undefined), stays = $derived((hub.place === 'list' || !!hub.beside) && !screen.narrow);
@@ -63,13 +70,24 @@
 <svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) { event.preventDefault(); hub.out(); } }} />
 
 {#snippet drawn(_: boolean, page: SidePage)}<HubPage {hub} id={page.id} whole={page.href} />{/snippet}
+{#snippet found(here: boolean)}
+  <!-- Each time something else is looked for it opens at the newest of that. Only the whole says what was seen. -->
+  {#key looking.what}
+    {#if told?.found?.length}<Timeline bind:this={feed} label="What was found" moments={told.found} now={told.now} looked={told.now} bind:ahead shown={here && hub.open} onearlier={() => void told.further()} />
+    {:else if told?.missed}<Trouble onretry={looking.again} />
+    {:else if told?.found}<NoneLike onclear={looking.clear} />
+    {:else}<Waiting as="tiles" />{/if}
+  {/key}
+{/snippet}
 {#snippet yours(here: boolean)}
-  {#if told?.own.length}<Timeline bind:this={feed} label="Activity" moments={told.own} now={told.now} bind:looked={told.looked.activity} bind:ahead shown={here && hub.open} onearlier={() => void told.more('activity')} />
+  {#if looking.on}{@render found(here)}
+  {:else if told?.own.length}<Timeline bind:this={feed} label="Activity" moments={told.own} now={told.now} bind:looked={told.looked.activity} bind:ahead shown={here && hub.open} onearlier={() => void told.more('activity')} />
   {:else}<Empty icon="bell" title="Nothing yet" line="What happens with you and your friends shows up here." />{/if}
 {/snippet}
 
 {#snippet servers(here: boolean)}
-  {#if told?.backstage.length}<Timeline bind:this={feed} label="Backstage activity" moments={told.backstage} now={told.now} bind:looked={told.looked.backstage} bind:ahead shown={here && hub.open} onearlier={() => void told.more('backstage')} />
+  {#if looking.on}{@render found(here)}
+  {:else if told?.backstage.length}<Timeline bind:this={feed} label="Backstage activity" moments={told.backstage} now={told.now} bind:looked={told.looked.backstage} bind:ahead shown={here && hub.open} onearlier={() => void told.more('backstage')} />
   {:else}<Empty icon="server" title="All quiet" line="What Coast does by itself, and what needs you, shows up here." />{/if}
 {/snippet}
 
@@ -79,7 +97,7 @@
 <!-- A profile in someone's home follows the interface of that home, so it has no way to the classic one. -->
 <Side bind:this={side} label="Your hub" start={hub.settings.account.managed ? undefined : classic} open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={hub.open && hub.place === 'planning' && hub.at.at(-1) === 'what' ? finds : screen.narrow ? beside?.preview : undefined} {deeper} {over} back={beside?.further?.back ?? (deeper || (hub.open && hub.place) ? hub.out : hub.return)} started={main && !welcome.greets} footed={greets || hub.place === 'planning' || (!!hub.feed && ahead !== undefined)}>
   {#snippet foot()}{#if greets}<Button label="Skip" onclick={welcome.skip} />{:else if hub.place === 'planning'}<PlanFoot {hub} />{:else}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/if}{/snippet}
-  {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
+  {#snippet corner()}<Stack across>{#if looks && (looking.on || told?.[hub.feed === 'backstage' ? 'backstage' : 'own'].length)}<NarrowButton narrow={looking.narrow} label="Filter" />{/if}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} /></Stack>{/snippet}
   {#snippet header()}
     <Switcher as="fan" {people} bind:value={() => switching?.value(you) ?? you.id, (id) => switching?.to(id)} bind:open={hub.who} unlock={async (id, pin) => !!switching && switching.unlock(id, pin)} statuses={may.social ? statuses : undefined} bind:status={() => userStatus.preference, (to) => void chooseStatus(to as StatusPreference)} leave={hub.room}>
       {#if may.social && userStatus.preference === 'busy'}
