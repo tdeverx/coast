@@ -4,7 +4,8 @@
   "blanketAcceptance": false,
   "review": [
     "The small gaps from old Coast: words about a list, a link to copy on a profile, taking several history entries out at once through the routes that took one, a filter on Friends, Activity and Backstage's activity, and play times, cast and versions on game pages. The versions of a game may be asked without naming a catalogue, then the server uses the one that is on. The version number becomes 0.13.0.",
-    "The player and parties: jumps in a party land sooner, the party says who it waits for, keys for the player work on every page, and picture in picture. Who may steer a party stays as it was."
+    "The player and parties: jumps in a party land sooner, the party says who it waits for, keys for the player work on every page, and picture in picture. Who may steer a party stays as it was.",
+    "Words and controls over a film are light again when the page was light and everything is plain: every surface takes the new tone at once."
   ],
   "files": {
     "coastal/elements/Icon.svelte": {
