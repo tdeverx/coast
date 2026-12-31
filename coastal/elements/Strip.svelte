@@ -9,7 +9,6 @@
   import { useMotion } from '../materials/linked.svelte';
   import { nearScreen } from '../materials/near';
   import { firstOf, missed } from './missing';
-  import { useNearby } from './nearby.svelte';
   import Text from './Text.svelte';
   import Named from './Named.svelte';
   let { name, line, short, art, open = false, sealed = false, children }: {
@@ -27,27 +26,30 @@
     /** The `Card`, wide and without a caption. It takes this as its `picture`. */
     children: Snippet<[picture: Snippet]>;
   } = $props();
-  const { share, focus, fade } = useMotion(), here = useNearby(undefined, true);
+  const { share, focus, fade } = useMotion();
   /** It is about to be in sight, or was. Until then only its room is there. */
   let made = $state(false);
+  /** Closed and far away it is one empty element, as wide and as high as it will be. A row can hold thousands of those. */
+  const drawn = $derived(made || open);
   const nears: Attachment<HTMLElement> = (node) => { if (untrack(() => made)) return; const stop = nearScreen(node, (near) => { if (near) { stop(); made = true; } }); return stop; };
   const all = $derived(typeof art === 'string' ? [art] : art ?? []);
   /** How many of them did not load. */
   let past = $state(0);
   const at = $derived(firstOf(all, past)), shown = $derived(all[at]);
   const fail = () => { if (shown) missed(shown); past = at + 1; };
-  $effect.pre(() => { void all.join('\n'); past = 0; });
+  $effect.pre(() => { if (!drawn) return; void all.join('\n'); past = 0; });
 </script>
 
 {#snippet picture()}<span class="picture" data-corner>{#if shown}{#if sealed}<span class="seal"><Blurred art={shown} hides /></span>{/if}{#key shown}<img src={shown} alt="" loading="lazy" decoding="async" draggable="false" onerror={fail} {@attach fade(() => !sealed || open, 'push')} />{/key}{/if}</span>{/snippet}
 
-<div class="strip" {@attach here.watch} {@attach nears} {@attach share('--open', () => open, 'push')}>
-  <div class="card">{#if made}{@render children(picture)}{/if}</div>
-  <div class="under">{#if made}{#if short}<div class="words short" {@attach focus(() => !open, 'push')}><Text counts quiet>{short}</Text></div>{/if}<div class="words" {@attach focus(() => open, 'push')}><Named as="p" {name} {line} /></div>{/if}</div>
+<div class="strip" {@attach nears} {@attach drawn && share('--open', () => open, 'push')}>
+  {#if drawn}<div class="card">{#if made}{@render children(picture)}{/if}</div>
+  <div class="under">{#if made}{#if short}<div class="words short" {@attach focus(() => !open, 'push')}><Text counts quiet>{short}</Text></div>{/if}<div class="words" {@attach focus(() => open, 'push')}><Named as="p" {name} {line} /></div>{/if}</div>{/if}
 </div>
 
 <style>
   .strip { --open: 0; --tall: var(--outer-card, var(--size-card)); --long: calc(var(--tall) * var(--shape-wide)); --whole: min(var(--long), var(--width-page)); --across: calc(var(--height-row) + var(--open) * (var(--whole) - var(--height-row))); display: grid; gap: var(--space-nest); justify-items: center; } /* by hand: a wide card, as in tokens.css */
+  .strip:empty { width: var(--across); height: calc(var(--tall) + var(--space-nest)); }
   /* Closed it is as wide as a button with the nested gap round it, so its ends are round and run along with that button. Open it has the corner of every card. */
   .card { --outer-corner: calc(var(--height-row) / 2 + var(--open) * (var(--radius) - var(--height-row) / 2)); }
   .card { width: var(--across); height: var(--tall); }

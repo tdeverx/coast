@@ -4,7 +4,7 @@
 import { playbackObservation, playbackCoverage, resumeObservedSession } from '#lib/analytics/playback-client.js';
 import {page} from '$app/state';
 import { opensShare } from '#lib/sharing/policy.js';
-import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced,realignSynced,reloadSynced,loadingInParty,readyInParty,localSyncDrift} from '#lib/playback/synced/client.svelte.js';
+import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced,realignSynced,reloadSynced,changeSynced,loadingInParty,readyInParty,localSyncDrift} from '#lib/playback/synced/client.svelte.js';
 import {alignStep,followRate,jumpTarget,landingTime} from '#lib/playback/synced/model.js';
 import { browserDiagnostic } from '#lib/ui/diagnostics.js';
 import { onMount, untrack, tick } from 'svelte';
@@ -211,7 +211,7 @@ export function createPlaybackEngine(options: {
   const tracks = $derived((player.session?.subtitles ?? []).filter((track) => track.url));
   const subtitleSearch = $derived(!!player.session && !audioMode && !sharedMode &&
     (preview || !!page.data.user && !page.data.user.access?.libraryOnly));
-  const qualityDisabled = $derived(!!switchingVideo || player.loading || !!partyRoom || player.role !== 'playback');
+  const qualityDisabled = $derived(!!switchingVideo || player.loading || !!partyRoom && syncedPlayer.changing || player.role !== 'playback');
   const videoQuality = $derived(audioMode || sharedMode ? undefined : player.session?.quality);
   function mutePlayback(muted: boolean) {
     if (preview) player.muted = muted;
@@ -687,6 +687,8 @@ export function createPlaybackEngine(options: {
         video.readyState >= 2 && !video.seeking) {
       switchingVideo = undefined;
       armIdle();
+      // The party went on while this loaded.
+      if (partyRoom) realignSynced();
     }
   }
   async function ended() {
@@ -744,10 +746,10 @@ export function createPlaybackEngine(options: {
       error = message(e);
     }
   }
-  /** `quiet` when nobody asked for it: it shows nothing, and one that fails goes on as it was and isn't tried again. */
+  /** In a party each person has a sound track and quality of their own, and one version together. `quiet` when nobody asked for it: it shows nothing, and one that fails goes on as it was and isn't tried again. */
   async function changeVideo(options: { quality?: PlaybackQuality; edition?: string }, quiet = false) {
     const session = player.session;
-    if (!session || sharedMode || partyRoom || audioMode || switchingVideo || player.loading || player.role !== 'playback') return;
+    if (!session || sharedMode || partyRoom && (quiet || options.edition !== undefined || syncedPlayer.changing) || audioMode || switchingVideo || player.loading || player.role !== 'playback') return;
     if (preview) { if (session.quality && options.quality) session.quality.selection = options.quality; return; }
     const feedback = feedbackForViewer();
     const resume = !player.paused;
@@ -756,7 +758,9 @@ export function createPlaybackEngine(options: {
     video.pause();
     try {
       // Persist elapsed time/qualification before retiring this same-viewing source.
-      if(!await report('pause'))throw new Error('Playback progress could not be saved. Try changing the source again.');
+      const save = async () => { if(!await report('pause'))throw new Error('Playback progress could not be saved. Try changing the source again.'); };
+      if (partyRoom) { await changeSynced(options.quality ?? {}, save, subtitle); return; }
+      await save();
       await playMedia(session.mediaId, {
         ...options, reconfigureSessionId: session.id,
         subtitleIndex: options.edition === undefined || subtitle === -1 ? subtitle : undefined,
@@ -800,6 +804,7 @@ export function createPlaybackEngine(options: {
       sessionId=player.session?.id,
       kind = player.session?.kind,
       startPaused = player.session?.startPaused,
+      handoff = !!player.session?.handoff,
       element = media,
       attempt=startupAttempt;
     if (!element || !url) return;
@@ -837,13 +842,13 @@ export function createPlaybackEngine(options: {
         });
         engine.on(Hls.Events.FRAG_LOADED, () => { restartedNetwork = false; clearStreamFailure(); });
         engine.on(Hls.Events.MANIFEST_PARSED, () => {
-          void (partyRoom || startPaused ? Promise.resolve() : element.play()).catch(() => {
+          void (partyRoom && !handoff || startPaused ? Promise.resolve() : element.play()).catch(() => {
             player.paused = true;
           });
         });
       } else {
         if (element.getAttribute('src') !== url) element.src = url;
-        await (partyRoom || startPaused ? Promise.resolve() : element.play()).catch(() => {
+        await (partyRoom && !handoff || startPaused ? Promise.resolve() : element.play()).catch(() => {
           player.paused = true;
         });
       }
@@ -939,6 +944,8 @@ export function createPlaybackEngine(options: {
       }),
       align: state => {
         if(!media||media.readyState<1)return;
+        // Another sound track or quality begins at the party's place by itself, and is looked at again once it is there.
+        if(switchingVideo){if(state.paused){media.pause();player.paused=true;}else if(media.paused)void media.play().catch(()=>{});return;}
         const step=alignStep({currentSeconds:media.currentTime,seeking:media.seeking,redirects:!!hls&&!audioMode,landingSeconds,sinceJumpMs:performance.now()-jumpedAt},state);
         clearTimeout(holdTimer);
         const at=performance.now(),speed=media.playbackRate;

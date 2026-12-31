@@ -152,6 +152,34 @@ test('what went wrong is said, and asked again the next time', async () => {
   expect([now.refused, said, now.selected, now.downloading]).toEqual(['Not today', ['Not today'], undefined, undefined]);
 });
 
+test('a subtitle that takes long is switched on when it is there, unless another one was chosen or the film changed', async () => {
+  let waits = 1, during = () => {};
+  kept.about.edition = { index: -1, session: 'one', film: 'm' } as never;
+  const plays = kept.about.edition as unknown as { index: number; session: string; film: string };
+  const said: string[] = [], given: { index: number; tracks: { url?: string }[] }[] = [];
+  const now = new Subtitles({ id: () => plays.film, edition: () => ({}), said: (text) => said.push(text),
+    now: { path: () => `playback/${plays.session}/subtitles`, index: () => plays.index, choose: (to) => { plays.index = to; }, added: (added) => { given.push(added); plays.index = added.index; } } });
+  const track = { index: 5, label: 'Dutch', fingerprint: 'f' };
+  server.answer = ({ path, method, body }) => {
+    if (method === 'GET') return { ...options, tracks: [{ ...track, url: path }] };
+    if (body!.language) return [found('one')];
+    if (waits-- > 0) return { waiting: true };
+    during(); return { tracks: [{ ...track, url: 'old' }], index: 5 };
+  };
+  const get = async () => { given.length = 0; said.length = 0; waits = 1; await now.download({ ...found('one'), id: crypto.randomUUID() }); };
+  await get();
+  expect(calls.map(({ path, body }) => [path, body])).toEqual([['playback/one/subtitles', { ticket: 'ticket-one' }], ['playback/one/subtitles', { ticket: 'ticket-one', waiting: true }]]);
+  expect([plays.index, said]).toEqual([5, ['Subtitle added and selected.']]);
+  plays.index = -1; during = () => { plays.index = 2; }; await get();
+  expect([plays.index, given[0]!.index, said]).toEqual([2, 2, ['Subtitle added.']]);
+  // Another sound track: the same film from another address.
+  plays.index = -1; during = () => { plays.session = 'two'; }; await get();
+  expect([plays.index, given[0]!.tracks[0]!.url]).toEqual([5, 'playback/two/subtitles']);
+  // The next episode has nothing to do with it, and can have its own meanwhile.
+  plays.index = -1; during = () => { plays.session = 'three'; plays.film = 'n'; expect(now.downloading).toBeUndefined(); }; await get();
+  expect([plays.index, given, said]).toEqual([-1, [], []]);
+});
+
 test('another version does not show the subtitles of the one before', async () => {
   const now = new Subtitles({ id: () => 'm', edition: () => kept.about.edition });
   server.answer = () => options;

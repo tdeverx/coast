@@ -12,6 +12,8 @@ const channels: Record<(typeof audioChannelCounts)[number], string> = { 1: 'Mono
 /** The track that is heard: the chosen one, or the one that plays by itself. */
 const heard = ({ audioTracks, audioIndex, selection }: PlaybackQualityInfo) => audioTracks.find(({ index }) => index === (selection.audioTrack ?? audioIndex)) ?? audioTracks.find((track) => track.default) ?? audioTracks[0];
 
+/** Coast lowers a line that is too slow in a party to a rate of its own, and that one stands among the others. */
+const bitratesWith = (own?: number) => (!own || bitrateOptions.includes(own) ? bitrateOptions : [...bitrateOptions, own].sort((a, b) => a - b));
 /** Every choice of one kind, the automatic one first. Only that one means there is nothing to choose. */
 export function choicesFor<K extends keyof PlaybackQuality>(info: PlaybackQualityInfo, kind: K): Choice<K>[] {
   const { selection, allowTranscode, height, bitrate, bitrateLimit } = info, converts = allowTranscode && selection.mode !== 'direct';
@@ -20,7 +22,7 @@ export function choicesFor<K extends keyof PlaybackQuality>(info: PlaybackQualit
   const all: { [Kind in keyof Required<PlaybackQuality>]: () => Choice<any>[] } = {
     maxHeight: () => offer(videoHeights as never, (value) => `${value}p`, (value) => converts && (!height || Number(value) <= height)),
     // Less than it has by itself needs Coast to convert it.
-    maxBitrate: () => offer(bitrateOptions as never, (value) => mbps(Number(value)), (value) => Number(value) <= bitrateLimit && (converts || (!!bitrate && Number(value) >= bitrate))),
+    maxBitrate: () => offer(bitratesWith(selection.maxBitrate) as never, (value) => mbps(Number(value)), (value) => Number(value) <= bitrateLimit && (converts || (!!bitrate && Number(value) >= bitrate))),
     mode: () => offer(['direct', 'transcode'] as never, (value) => (value === 'direct' ? 'Never' : 'Always'), (value) => (value === 'direct' ? info.mode !== 'transcode' || requiresQualityEncoding(selection) : allowTranscode)),
     videoCodec: () => offer(Object.keys(pictures) as never, (value) => pictures[value as VideoEncoding], (value) => converts && info.videoCodecs.includes(value as VideoEncoding)),
     audioTrack: () => offer(info.audioTracks.map(({ index }) => index) as never, (value) => info.audioTracks.find(({ index }) => index === value)!.label, () => true),
