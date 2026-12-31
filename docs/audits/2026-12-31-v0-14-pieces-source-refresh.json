@@ -18,7 +18,8 @@
     "Universes in search have their artwork.",
     "Who a title names, its first studio and network, and the show and season of a playable file are kept in step by the database, so pages stop opening whole metadata. Finished rereads go after 30 days, space is given back, and taste is worked out once per interval. A change of what someone may see or said themselves still throws a result away.",
     "Upcoming only looks at what could still come out in its days, and finds the shows someone follows once.",
-    "After only a linked season the show it belongs to goes on with its next one, and a link is only made by itself when no episode ID says otherwise."
+    "After only a linked season the show it belongs to goes on with its next one, and a link is only made by itself when no episode ID says otherwise.",
+    "The database expects a library of its real size, so taste, search and lists of what someone can play don't compare every title with every other."
   ],
   "files": {
     "docs/behaviour.md": {
