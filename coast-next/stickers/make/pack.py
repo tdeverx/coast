@@ -1,0 +1,36 @@
+"""Which titles stand on the page: ten of every medium by a fixed draw, and every title without any picture. Then the pictures, by number."""
+import json,random,shutil,os,glob
+from PIL import Image,ImageOps
+S='/tmp/w/site-data/';shutil.rmtree(S,ignore_errors=True);os.makedirs(S)
+plan={p['id']:p for p in json.load(open('/tmp/w/plan.json'))};made=json.load(open('/tmp/w/made.json'));KEEP=json.load(open('/tmp/w/left-out.json')) if os.path.exists('/tmp/w/left-out.json') else []
+r=random.Random(31);pick=[]
+for m in ['Movies','Shows','Games','Comics','Music','Books']:
+    ids=sorted(i for i,p in plan.items() if p['medium']==m and i not in KEEP and (p.get('art') or p.get('logo')));seen=set();r.shuffle(ids);n=0
+    for i in ids:
+        if plan[i]['short'] in seen: continue
+        seen.add(plan[i]['short']);pick.append(i);n+=1
+        if n==10: break
+poor=[i for i,p in plan.items() if not p.get('art')]
+out=[]
+for n,i in enumerate(pick+[i for i in poor if i not in pick]):
+    p=plan[i];shutil.copy(f'/tmp/w/out/{i}.webp',f'{S}{n}.webp');out.append(dict(name=p['title'],medium=p['medium'],year=p['year'],kinds=made[i]['names'],**({'poor':1} if i in poor else {})))
+V=[(i,p['verdict'],p.get('wide')) for i,p in plan.items() if p.get('verdict')]
+ok=[i for i,v,w in V if v['ok']];wide=[i for i,v,w in V if not v['ok'] and w and w['ok']];bad=[(i,v) for i,v,w in V if not v['ok'] and not(w and w['ok'])]
+def tiles(ids,f,name,n=200,cols=10):
+    W=Image.new('RGBA',(n*cols,n*max(1,-(-len(ids)//cols))))
+    for j,i in enumerate(ids):
+        im=f(i).convert('RGBA');im.thumbnail((n-8,n-8));W.paste(im,(j%cols*n+(n-im.width)//2,j//cols*n+(n-im.height)//2))
+    W.save(S+name,quality=86);return len(ids)
+def cutof(i):
+    k=made[i]['names'].index('cutout');return Image.open(f'/tmp/w/out/{i}.webp').crop((k%4*420,k//4*420,k%4*420+420,k//4*420+420))
+clean=[i for i in ok+wide if i not in KEEP];tiles(clean,cutof,'clean.webp')
+fails=[b for b in bad if b[0] not in KEEP];r.shuffle(fails);some=fails[:20];tiles([i for i,_ in some],lambda i:Image.open(plan[i]['art'].replace('..','/tmp/w')),'failed.webp')
+import collections
+why=collections.Counter(v['why'][0] for _,v in bad)
+took=collections.defaultdict(list)
+for m in made.values():
+    for k,t in m['took'].items(): took[k].append(t)
+med=lambda l:sorted(l)[len(l)//2]
+times={k:round(med(v)) for k,v in took.items()};ta,tb=json.load(open('/tmp/w/models.json'));q=json.load(open('/tmp/w/alone.json'));times={k:round(v) for k,v in q.items()}
+json.dump(dict(titles=out,clean=[plan[i]['title'] for i in clean],failed=[[plan[i]['title'],v['why'][0]] for i,v in some],count=dict(covers=len(V),cover=len(ok),wide=len(wide),tried=sum(1 for _,v,w in V if not v['ok'] and w),why=why.most_common()),times=times,models=[ta,tb],all=len(plan),stickers=sum(len(m['names']) for m in made.values())),open(S+'data.json','w'),ensure_ascii=False,separators=(',',':'))
+print(len(out),len(ok),len(wide),len(V),why,times,ta,tb,sum(os.path.getsize(f) for f in glob.glob(S+'*'))/1e6)

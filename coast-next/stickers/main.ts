@@ -1,4 +1,5 @@
 import { mount } from 'svelte';
 import App from './App.svelte';
 
-mount(App, { target: document.body });
+const library = await fetch('data.json').then((answer) => answer.json());
+mount(App, { target: document.body, props: { library } });

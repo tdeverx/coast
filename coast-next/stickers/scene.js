@@ -12,16 +12,16 @@ const still = matchMedia('(prefers-reduced-motion: reduce)');
 const spring = (at, stiff, damp) => ({ at, to: at, speed: 0, step(dt) { this.speed += ((this.to - this.at) * stiff - this.speed * 2 * Math.sqrt(stiff) * damp) * dt; this.at += this.speed * dt; return Math.abs(this.to - this.at) + Math.abs(this.speed) * 0.05; } });
 
 export class Stickers {
-  /** @param told hears about what is stuck, and whether one is in the hand */
-  constructor({ sheets, stuck, told }) {
-    this.sheets = sheets; this.stuck = stuck.map((one) => ({ ...one })); this.told = told; this.known = new Map(sheets.flat().map((one) => [one.id, one]));
+  /** @param first the two sheets to begin with. more: the next one, once a sheet is empty. art: the picture of a sticker. told: hears about what is stuck, and whether one is in the hand */
+  constructor({ first, more, art, stuck, told }) {
+    this.first = first; this.more = more; this.art = art; this.stuck = stuck.map((one) => ({ ...one })); this.told = told; this.maps = new Map(); this.night = spring(0, 60, 1);
     this.live = []; this.packs = []; this.pointer = { x: 0, y: 0, vx: 0, vy: 0, down: false }; this.kick = { x: spring(0, 900, 0.32), y: spring(0, 900, 0.32) };
   }
   on(host) {
     this.host = host; host.stickers = this; const off = new AbortController(), signal = off.signal;
     const renderer = this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' }); renderer.setClearColor(0, 0); renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     const canvas = renderer.domElement; Object.assign(canvas.style, { position: 'absolute', inset: '0', display: 'block', touchAction: 'none' }); host.append(canvas); this.canvas = canvas;
-    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(FOV, 1, 50, 6000); this.shared = { lamp: { value: new THREE.Vector2() }, eye: { value: 1000 } };
+    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(FOV, 1, 50, 6000); this.shared = { lamp: { value: new THREE.Vector2() }, eye: { value: 1000 }, dark: { value: 0 } };
     this.wall = makeWall(this.shared); this.scene.add(this.wall.mesh);
     const read = (event) => { const box = host.getBoundingClientRect(); return { x: event.clientX - box.left - box.width / 2, y: box.height / 2 - (event.clientY - box.top) }; };
     canvas.addEventListener('pointerdown', (event) => { if (event.button) return; sound.wake(); this.move(read(event), event); try { canvas.setPointerCapture(event.pointerId); } catch { /* gone already */ } this.touch = event.pointerType === 'touch'; this.press(); }, { signal });
@@ -35,52 +35,53 @@ export class Stickers {
     void this.load().then(() => { if (!signal.aborted) { this.ready = true; this.resize(); } });
     return () => { off.abort(); watch.disconnect(); cancelAnimationFrame(this.frame); clearTimeout(this.later); renderer.dispose(); canvas.remove(); this.ready = false; };
   }
-  async load() {
-    this.maps = new Map();
-    await Promise.all([...this.known.values()].map(async ({ id, art }) => {
-      const image = new Image(); image.src = art; await image.decode();
+  async load() { await Promise.all([this.need([...this.stuck, ...this.first.flatMap((sheet) => sheet.ones)]), document.fonts?.load('800 14px Inter')]); this.stuck = this.stuck.filter(({ id }) => this.maps.has(id)); }
+  /** Has the pictures of these at hand. */
+  async need(ones) {
+    await Promise.all(ones.filter(({ id }) => !this.maps.has(id)).map(async ({ id }) => {
+      const image = await this.art(id).catch(() => undefined); if (!image) return;
       const map = new THREE.Texture(image); map.premultiplyAlpha = true; map.colorSpace = THREE.NoColorSpace; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = 8; map.needsUpdate = true;
       // How far it goes in every direction, so a pull starts at its real edge.
       const small = document.createElement('canvas'), n = 64; small.width = small.height = n; const g = small.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0, n, n); const data = g.getImageData(0, 0, n, n).data, spots = [];
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (data[(y * n + x) * 4 + 3] > 128) spots.push([(x + 0.5) / n - 0.5, 0.5 - (y + 0.5) / n]);
       this.maps.set(id, { map, image, spots, solid: (x, y) => { const i = Math.floor((x + 0.5) * n), j = Math.floor((0.5 - y) * n); return i >= 0 && j >= 0 && i < n && j < n && data[(j * n + i) * 4 + 3] > 128; } });
     }));
-    await document.fonts?.ready;
   }
   resize() {
     if (!this.ready) return; const w = this.w = this.host.clientWidth, h = this.h = this.host.clientHeight, by = this.by = Math.min(devicePixelRatio, 2); if (!w || !h) return;
     this.renderer.setPixelRatio(by); this.renderer.setSize(w, h); const away = h / 2 / Math.tan((FOV * PI) / 360); this.camera.aspect = w / h; this.camera.position.z = away; this.camera.far = away + 500; this.camera.updateProjectionMatrix(); this.shared.eye.value = away;
-    this.tall = w < 760; this.cols = this.tall ? 4 : 2; const rows = 8 / this.cols, pad = this.tall ? 8 : 16;
-    this.size = Math.round(this.tall ? (w - 32 - 2 * pad) / 4 : Math.min((h - 48 - 2 * pad) / rows, 190)); this.pad = pad;
+    this.tall = w < 760; this.cols = this.tall ? 4 : 2; const rows = 8 / this.cols, pad = this.tall ? 8 : 16, head = this.head = 32;
+    this.size = Math.round(this.tall ? (w - 32 - 2 * pad) / 4 : Math.min((h - 144 - 2 * pad - head) / rows, 190)); this.pad = pad;
     // Whatever was in the air goes back to where it came from.
     for (const one of [...this.live]) if (one.on !== 'sheet') { if (one.final || one.on === 'land' || one.on === 'stuck') this.keep(one); else { this.drop(one); if (one.sheet) one.sheet.left.add(one.slot); } }
     const left = this.packs.map(({ sheet, left }) => ({ sheet, left })); for (const pack of this.packs) this.dropPack(pack);
     this.packs = []; this.wall.resize(w, h, by); this.bake();
-    this.building = (async () => { const turn = this.turn = (this.turn ?? 0) + 1; for (const one of left.length ? left : [{ sheet: 0 }, { sheet: 1 }]) { const pack = await this.addPack(one.sheet, one.left); if (turn !== this.turn) { this.dropPack(pack); return; } this.packs.push(pack); } this.place(true); this.wake(); })();
+    this.building = (async () => { const turn = this.turn = (this.turn ?? 0) + 1; for (const one of left.length ? left : this.first.map((sheet) => ({ sheet }))) { const pack = await this.addPack(one.sheet, one.left); if (turn !== this.turn) { this.dropPack(pack); return; } this.packs.push(pack); } this.place(true); this.wake(); })();
   }
 
   /* The wall */
   bake() { this.wall.clear(this.renderer); for (const one of this.stuck) if (!one.off) this.stamp(one); this.wake(); }
-  stamp({ id, x, y, turn }) { this.wall.stamp(this.renderer, this.maps.get(id).map, this.known.get(id).holo, this.size, x * this.w, y * this.h, turn); }
+  stamp({ id, finish, x, y, turn }) { this.wall.stamp(this.renderer, this.maps.get(id).map, finish, this.size, x * this.w, y * this.h, turn); }
   /** It is part of the wall from now on. */
   keep(one) { if (one.entry) { delete one.entry.off; this.stamp(one.entry); } this.drop(one); this.wake(); }
   drop(one) { this.live = this.live.filter((other) => other !== one); one.vinyl.group.removeFromParent(); one.vinyl.dispose(); if (this.inHand === one) this.inHand = undefined; if (this.pulling === one) this.pulling = undefined; }
   clear() { for (const one of [...this.live]) if (one.on === 'stuck' || one.on === 'land' || one.final) this.drop(one); this.stuck = []; this.bake(); this.say(); }
-  say() { this.told({ stuck: this.stuck.map(({ id, x, y, turn }) => ({ id, x, y, turn })), hand: !!this.inHand }); }
+  say() { this.told({ stuck: this.stuck.map(({ id, finish, x, y, turn }) => ({ id, finish, x, y, turn })), hand: !!this.inHand }); }
 
   /* The sheets */
-  async addPack(sheet, left = new Set([0, 1, 2, 3, 4, 5, 6, 7])) {
-    const { size, pad, cols } = this, wide = cols * size + 2 * pad, high = (8 / cols) * size + 2 * pad, group = new THREE.Group();
-    const paper = await drawSheet(this.sheets[sheet].map(({ id }) => this.maps.get(id).image), wide, high, pad, size, cols, this.by); group.add(paper.mesh); this.scene.add(group);
+  async addPack(sheet, left = new Set(sheet.ones.keys())) {
+    await this.need(sheet.ones);
+    const { size, pad, cols } = this, wide = cols * size + 2 * pad, high = Math.ceil(sheet.ones.length / cols) * size + 2 * pad + this.head, group = new THREE.Group();
+    const paper = await drawSheet(sheet.ones.map(({ id }) => this.maps.get(id).image), wide, high, pad, size, cols, this.by, this.head, [sheet.name, sheet.line], this.shared); group.add(paper.mesh); this.scene.add(group);
     const pack = { sheet, left, group, paper, wide, high, x: spring(0, 130, 0.8), y: spring(0, 130, 0.8), turn: spring(0, 130, 0.7), rx: spring(0, 260, 0.35), ry: spring(0, 260, 0.35), ones: [] };
     for (const slot of left) pack.ones.push(this.lay(pack, slot));
     return pack;
   }
   lay(pack, slot) {
-    const what = this.sheets[pack.sheet][slot], home = { x: -pack.wide / 2 + this.pad + ((slot % this.cols) + 0.5) * this.size, y: pack.high / 2 - this.pad - (Math.floor(slot / this.cols) + 0.5) * this.size };
-    const one = this.make(what.id); Object.assign(one, { sheet: pack, slot, home, on: 'sheet', peek: spring(0, 260, 0.6) }); pack.group.add(one.vinyl.group); one.vinyl.group.position.set(home.x, home.y, 0.8); return one;
+    const what = pack.sheet.ones[slot], home = { x: -pack.wide / 2 + this.pad + ((slot % this.cols) + 0.5) * this.size, y: pack.high / 2 - this.pad - this.head - (Math.floor(slot / this.cols) + 0.5) * this.size };
+    const one = this.make(what.id, this.finish ?? what.finish); Object.assign(one, { sheet: pack, slot, home, on: 'sheet', peek: spring(0, 260, 0.6) }); pack.group.add(one.vinyl.group); one.vinyl.group.position.set(home.x, home.y, 0.8); return one;
   }
-  make(id) { const vinyl = makeVinyl(this.maps.get(id).map, this.known.get(id).holo, this.size, this.shared), one = { id, vinyl, on: 'sheet', long: 0, bubbles: [] }; this.live.push(one); return one; }
+  make(id, finish) { const vinyl = makeVinyl(this.maps.get(id).map, finish, this.size, this.shared), one = { id, finish, vinyl, on: 'sheet', long: 0, bubbles: [] }; this.live.push(one); return one; }
   dropPack(pack) { for (const one of this.live.filter((one) => one.sheet === pack && one.on === 'sheet')) this.drop(one); pack.group.removeFromParent(); pack.paper.dispose(); }
   /** Where they lie. The front one makes room while something is in the hand. */
   place(now) {
@@ -96,7 +97,16 @@ export class Stickers {
   /** The other sheet comes to the front. */
   swap() { if (this.packs.length < 2 || this.inHand || this.pulling) return; const [first, second] = this.packs; this.packs = [second, first]; first.x.speed += this.tall ? 0 : -900; first.y.speed += this.tall ? 700 : 0; sound.slide(); this.place(); this.wake(); }
   /** An empty sheet leaves, and a full one comes in under the other. */
-  async next() { const pack = this.packs[0]; if (!pack || pack.left.size || pack.leaving) return; pack.leaving = true; this.packs = this.packs.slice(1); this.gone = pack; pack.x.to = this.tall ? 0 : this.w / 2 + pack.wide * 1.2; pack.y.to = this.tall ? -this.h : pack.y.to; pack.turn.to = 0.5; sound.slide(); this.place(); this.wake(); const full = await this.addPack(pack.sheet); this.packs.push(full); this.place(true); this.wake(); }
+  async next() { const pack = this.packs[0]; if (!pack || pack.left.size || pack.leaving) return; pack.leaving = true; this.packs = this.packs.slice(1); this.gone = pack; pack.x.to = this.tall ? 0 : this.w / 2 + pack.wide * 1.2; pack.y.to = this.tall ? -this.h : pack.y.to; pack.turn.to = 0.5; sound.slide(); this.place(); this.wake(); const full = await this.addPack(this.more()); this.packs.push(full); this.place(true); this.wake(); }
+
+  /** Lays another sheet on top. The one at the back makes room for it. */
+  async bring(sheet) {
+    if (!this.ready || this.inHand || this.pulling || this.packs.length < 2 || this.bringing) return; this.bringing = true; const turn = this.turn;
+    const pack = await this.addPack(sheet); this.bringing = false; if (turn !== this.turn) return this.dropPack(pack); const [first, second] = this.packs; if (this.gone) this.dropPack(this.gone); this.gone = second; second.x.to = this.tall ? 0 : this.w / 2 + second.wide * 1.2; second.y.to = this.tall ? -this.h : second.y.to; second.turn.to = 0.5; this.packs = [pack, first]; sound.slide(); this.place(true); this.wake();
+  }
+  /** What everything still on a sheet is printed on. Without one, each has its own. */
+  print(finish) { this.finish = finish; for (const one of this.live) if (one.sheet && one.on === 'sheet') { one.finish = finish ?? one.sheet.sheet.ones[one.slot].finish; one.vinyl.dress(one.finish); } if (this.ready) this.wake(); }
+  dark(is) { this.night.to = is ? 1 : 0; if (this.ready) this.wake(); }
 
   /* The hand */
   move(at, event) {
@@ -132,7 +142,7 @@ export class Stickers {
     let i = this.stuck.length - 1; for (; i >= 0; i--) { const s = this.stuck[i], q = turned(at.x - s.x * this.w, at.y - s.y * this.h, -s.turn); if (!s.off && this.maps.get(s.id).solid(q.x / this.size, q.y / this.size)) break; }
     if (i < 0) return; const s = this.stuck[i], x = s.x * this.w, y = s.y * this.h;
     if (this.stuck.slice(i + 1).some((o) => this.covers(o, s))) return;
-    const one = this.make(s.id); s.off = true; this.stuck.splice(i, 1); this.stuck.push(s); one.entry = s; one.final = true; one.turn = s.turn; one.vinyl.group.position.set(x, y, 0.8); one.vinyl.group.rotation.z = s.turn; one.vinyl.uniforms.under.value = 0.9; this.scene.add(one.vinyl.group); this.bake();
+    const one = this.make(s.id, s.finish); s.off = true; this.stuck.splice(i, 1); this.stuck.push(s); one.entry = s; one.final = true; one.turn = s.turn; one.vinyl.group.position.set(x, y, 0.8); one.vinyl.group.rotation.z = s.turn; one.vinyl.uniforms.under.value = 0.9; this.scene.add(one.vinyl.group); this.bake();
     this.grab(one, turned(at.x - x, at.y - y, -s.turn), at);
   }
   /** Whether one lies on the other. */
@@ -218,7 +228,7 @@ export class Stickers {
     // What is still soft underneath goes flat first, so the order stays the order they were stuck in.
     for (const other of [...this.live]) if (other !== one && (other.on === 'stuck' || other.on === 'land')) this.keep(other);
     one.on = 'land'; one.time = 0; one.high = 14; const u = one.vinyl.uniforms; u.pressed.value = -0.5; u.under.value = 0.9; u.touch.value = 2.2; one.vinyl.layer(1.2); one.vinyl.group.position.z = 0.8;
-    const c = turned(-one.pin.x, -one.pin.y, one.turn), hard = one.hard; one.entry = { id: one.id, x: (one.x + c.x) / this.w, y: (one.y + c.y) / this.h, turn: one.turn, off: true }; this.stuck.push(one.entry);
+    const c = turned(-one.pin.x, -one.pin.y, one.turn), hard = one.hard; one.entry = { id: one.id, finish: one.finish, x: (one.x + c.x) / this.w, y: (one.y + c.y) / this.h, turn: one.turn, off: true }; this.stuck.push(one.entry);
     sound.slap(hard); this.wall.hit.set(one.x + c.x, one.y + c.y, 0, 0.35 + hard); const fast = Math.hypot(one.sx, one.sy) || 1; if (!still.matches) { this.kick.x.speed += one.sx / fast * 150 * hard; this.kick.y.speed += (one.sy / fast * 90 - 130) * hard; }
     // The softer it lands, the more air is left under it.
     const many = hard > 0.8 ? 0 : hard > 0.55 ? 1 : 2 + (Math.random() < 0.5 ? 1 : 0), spots = this.maps.get(one.id).spots.filter(([x, y]) => Math.hypot(x, y) < 0.27);
@@ -257,7 +267,7 @@ export class Stickers {
     if (now < this.until || this.inHand || this.pulling) this.frame = requestAnimationFrame(this.tick);
   };
   step(dt) {
-    let busy = this.kick.x.step(dt) + this.kick.y.step(dt) > 0.05; const hit = this.wall.hit; if (hit.z < 2) { hit.z += dt; busy = true; }
+    let busy = this.kick.x.step(dt) + this.kick.y.step(dt) > 0.05; if (this.night.step(dt) > 0.002) busy = true; this.shared.dark.value = clamp(this.night.at, 0, 1); const hit = this.wall.hit; if (hit.z < 2) { hit.z += dt; busy = true; }
     for (const pack of this.gone ? [...this.packs, this.gone] : this.packs) {
       if (!this.pulling || this.pulling.sheet !== pack) pack.rx.to = pack.ry.to = 0; let moves = 0; for (const key of ['x', 'y', 'turn', 'rx', 'ry']) moves += pack[key].step(dt); if (moves > 0.02) busy = true;
       const g = pack.group; g.position.x = pack.x.at; g.position.y = pack.y.at; g.rotation.set(pack.rx.at, pack.ry.at, pack.turn.at); if (pack === this.gone && Math.abs(pack.x.at - pack.x.to) + Math.abs(pack.y.at - pack.y.to) < 40) { this.dropPack(pack); this.gone = undefined; }

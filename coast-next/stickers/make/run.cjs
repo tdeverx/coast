@@ -1,0 +1,4 @@
+const {chromium}=require('playwright'),fs=require('fs');(async()=>{const plan=JSON.parse(fs.readFileSync('/tmp/w/plan.json')),only=process.argv.slice(2);
+const b=await chromium.launch({args:['--allow-file-access-from-files']}),done={};const todo=only.length?plan.filter(t=>only.includes(t.id)):plan;
+await Promise.all([0,1,2].map(async()=>{const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.goto('file:///tmp/w/make/draw.html');while(todo.length){const t=todo.shift();try{const r=await p.evaluate(t=>go(t),t);fs.writeFileSync('/tmp/w/out/'+t.id+'.webp',Buffer.from(r.sheet.split(',')[1],'base64'));done[t.id]={names:r.names,took:r.took,...r.look}}catch(e){console.log(t.id,e.message.slice(0,200))}}}));
+const f='/tmp/w/made.json',old=fs.existsSync(f)?JSON.parse(fs.readFileSync(f)):{};fs.writeFileSync(f,JSON.stringify({...old,...done}));console.log(Object.keys(done).length);await b.close()})();
