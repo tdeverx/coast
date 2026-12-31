@@ -25,6 +25,11 @@ test('a row that asks for itself holds the next one back until it says whether i
   expect(from(rows, [], { a: false })).toEqual(['a', 'b']);
   expect(from(rows, [], { a: true })).toEqual(['a']);
 });
+test('what stands under one picture across the page is let in with it', () => {
+  const across = (item?: never): Spec => ({ key: 'a', as: 'across', item });
+  expect(from([across({} as never), row('b'), row('c')])).toEqual(['a', 'b']);
+  expect(from([across(), row('b')], [], {}, ['a'])).toEqual(['a']);
+});
 test('whoever comes back has all that was above the rows at once', () => {
   expect(from([list('a'), list('b'), visit(true)])).toEqual(['a', 'b', 'rows']);
   expect(from([list('a'), list('b'), visit(false)])).toEqual(['a']);

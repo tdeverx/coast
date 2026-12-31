@@ -112,6 +112,9 @@
     if (!row || !one || !box) return;
     if (one.left < box.left || one.right > box.right) move(onward(restsOf(row), row.scrollLeft, row.scrollLeft + one.left - box.left));
   };
+  let whole = $state<HTMLElement>();
+  /** Brings all of it to the top of the page. */
+  export const bring = () => whole?.scrollIntoView();
   const first: Attachment<HTMLElement> = (node) => {
     if (!untrack(() => onnear)) return;
     const stop = nearScreen(node, (near) => { if (near) { stop(); onnear?.(); } });
@@ -124,10 +127,10 @@
 {#snippet marked()}{#if mark}<Text role="small" quiet counts>{mark}</Text>{/if}{/snippet}
 {#snippet across(shown: string)}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
-  <div class="row" class:foot data-tall={size} data-high={high} role="group" aria-label={title} tabindex="0" onscroll={(event) => { if (sided) gone = event.currentTarget.scrollLeft > 0; }} {@attach start} {@attach ends}>{@render content(shown)}{#if onend}<i class="last" {@attach last(onend)}></i>{/if}</div>
+  <div class="row" class:foot data-arrows data-tall={size} data-high={high} role="group" aria-label={title} tabindex="0" onscroll={(event) => { if (sided) gone = event.currentTarget.scrollLeft > 0; }} {@attach start} {@attach ends}>{@render content(shown)}{#if onend}<i class="last" {@attach last(onend)}></i>{/if}</div>
 {/snippet}
 
-<section id={mark?.split(',')[0]} class:railed={side.rail} aria-label={title} {@attach first} {@attach attend} {@attach share('--beside', () => aside, 'push')}>
+<section bind:this={whole} id={mark?.split(',')[0]} class:railed={side.rail} aria-label={title} {@attach first} {@attach attend} {@attach share('--beside', () => aside, 'push')}>
   {#if !alone || end}<div class="title" class:over={list === 'whole'}><div class="named">{#if end && alone}{:else if says}<h2 aria-label={title}><span class="says">{@render says()}{@render marked()}</span></h2>{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if !says}{@render marked()}{/if}{#if end}<div class="end">{@render end()}</div>{/if}</div>{#if !list && !finger.current}<div class="steps"><Swap id="steps" what={along || undefined}>{#snippet children()}<Stack across><Arrow way="back" label={`Back in ${title}`} disabled={!before} onclick={() => turn(-1)} /><Arrow way="on" label={`On in ${title}`} disabled={!after} onclick={() => turn(1)} /></Stack>{/snippet}</Swap></div>{/if}</div>{/if}
   <Swap id={instead ? idOf(instead) : `content ${shown}`} what={{ instead, shown }}>{#snippet children(now)}
   {#if now.instead}<div class="instead">{@render now.instead()}</div>

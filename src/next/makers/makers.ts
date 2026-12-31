@@ -34,6 +34,9 @@ const born = (date: string) => { const at = new Date(`${date.slice(0, 10)}T12:00
 /** What they do, when they lived and where they are from. */
 export const factsOf = ({ department, birthday, deathday, birthplace }: Pick<PersonDetails, 'department' | 'birthday' | 'deathday' | 'birthplace'>) =>
   [department && (does[department] ?? department), birthday && (deathday ? `${birthday.slice(0, 4)} to ${deathday.slice(0, 4)}` : `Born ${born(birthday)}`), birthplace].filter((fact): fact is string => !!fact);
+/** The same, each as a fact of its own. */
+export const livesOf = ({ department, birthday, deathday, birthplace }: Pick<PersonDetails, 'department' | 'birthday' | 'deathday' | 'birthplace'>) =>
+  Object.entries({ 'Known as': department && (does[department] ?? department), Born: birthday && born(birthday), Died: deathday && born(deathday), From: birthplace }).flatMap(([label, value]) => (value ? [{ label, value }] : []));
 /** Their pages elsewhere. A number under zero is one only Coast has. */
 export const linksOf = ({ id, imdbId, links = [] }: Pick<PersonDetails, 'id' | 'imdbId' | 'links'>) => [
   ...(id > 0 ? [{ label: 'TMDB', href: `https://www.themoviedb.org/person/${id}` }] : []), ...(imdbId ? [{ label: 'IMDb', href: `https://www.imdb.com/name/${imdbId}/` }] : []), ...links,

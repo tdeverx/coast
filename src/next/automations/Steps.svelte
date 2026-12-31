@@ -1,10 +1,11 @@
 <!-- One automation, step by step on a canvas. What a step can be set to comes in the sidebar, and so does the rest about it. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Button, Cell, Cells, Empty, Flow, Page, passed, screen, Segmented, Stack, type FlowPlace } from 'coastal';
+  import { Button, Cell, Cells, Empty, Flow, passed, Segmented, Stack, type FlowPlace } from 'coastal';
   import { Studio, type Lies } from 'coastal/studio';
   import { all, blockOf, groups } from '#lib/automations/blocks.js';
   import { find, made, put, take, troubles, type Step } from '#lib/automations/steps.js';
+  import CanvasPage from '../CanvasPage.svelte';
   import { useHub } from '../hub/hub.svelte';
   import Block from './Block.svelte';
   import Choosing from './Choosing.svelte';
@@ -34,11 +35,6 @@
   let sort = $state('Then');
   /** All of it is in sight. */
   let whole = $state(true);
-  // Both are for as long as this is the page, and the next one may be there before this has gone.
-  $effect(() => { const mine = choose; hub.corner = mine; return () => { if (hub.corner === mine) { hub.corner = hub.below = undefined; hub.canvas = false; } }; });
-  $effect(() => { if (hub.corner !== choose) return; hub.canvas = !screen.narrow && kept.ground.on !== 'pattern'; hub.below = screen.phone ? tools : undefined; });
-  /** The way out, along with the menu: first what is open over it, then this. */
-  const onkeydown = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented && !hub.open && !(event.target instanceof Element && event.target.closest('input, textarea, [role=menu], [role=dialog]'))) onback(); };
   type Panel = { id: string; title: string; step?: Step; place?: FlowPlace };
   const panel = $derived.by((): Panel | undefined => {
     if (at === undefined) return;
@@ -57,18 +53,10 @@
   const settings = () => { if (beside) return hub.close(); at = undefined; hub.see(mine); };
 </script>
 
-<svelte:window {onkeydown} />
-
 {#snippet tools()}<Stack across="wrap">
   {#if !whole}<Button bare icon="fullscreen" label="Show all of it" onclick={() => { at = undefined; whole = true; }} />{/if}
   {#if !still}<Button bare icon="undo" label="Undo" disabled={!kept.undoes(one)} onclick={() => { kept.looked = undefined; kept.undo(one); }} />{/if}
   {#if run}<Button icon="close" label={`${run.title}, ${was(run.when)}`} onclick={() => (kept.looked = undefined)} />{/if}
-</Stack>{/snippet}
-<!-- On a phone these stand under it, or it would move down with them. -->
-{#snippet choose()}<Stack across="wrap">
-  <Button icon="left" label="Back" onclick={onback} />
-  <Button icon="settings" label="Settings" pressed={beside} onclick={settings} />
-  {#if !screen.phone}{@render tools()}{/if}
 </Stack>{/snippet}
 
 {#snippet begin()}<Empty icon="sparkle" title="What starts it?"><Button tinted icon="plus" label="Choose" pressed={!!panel} onclick={() => look(START)} /></Empty>{/snippet}
@@ -94,4 +82,4 @@
 {#snippet hero()}<Studio fill full ground={kept.ground} id={panel?.id ?? one.id} title={panel?.title ?? one.name} open={!!panel && hub.open} onbeside={(to) => (hub.beside = to)} onclose={() => (at = undefined)} options={panel && options}>
   {#snippet children(small, moves)}{@render flow(!!small, moves)}{/snippet}
 </Studio>{/snippet}
-<Page {hero} />
+<CanvasPage flat={kept.ground.on !== 'pattern'} options={{ icon: 'settings', label: 'Settings', on: beside, onclick: settings }} {tools} {onback} {hero} />

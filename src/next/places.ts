@@ -1,7 +1,6 @@
 import type { IconName } from 'coastal';
 import { labelPath, topicAt } from '#lib/topics.js';
 import type { MediumFeatures } from '#lib/experimental.js';
-import type { HomeParts } from '#lib/features.js';
 import { libraryTypeEnabled, libraryTypeOf, libraryTypes, type LibraryType } from '#lib/library-types.js';
 
 /** A place the search leads to. Each keeps the address it has in the classic interface. */
@@ -9,20 +8,16 @@ export type Place = {
   id: string; href: string; name: string; icon: IconName;
   /** What else the search finds it by. */
   also?: string;
-  /** Always an icon on top of the menu, whatever else is in it. */
-  core?: boolean;
   /** One of the types the library is split by. */
   type?: LibraryType;
 };
 /** They are about all types together. */
 export const pages: readonly Place[] = [
-  { id: 'for-you', href: '/for-you', name: 'For You', icon: 'sparkle', core: true, also: 'home' },
+  { id: 'for-you', href: '/for-you', name: 'For You', icon: 'sparkle', also: 'home' },
   { id: 'friends', href: '/for-you?view=friends', name: 'Friends', icon: 'friends', also: 'home together comments reviews social people' },
-  { id: 'later', href: '/lists', name: 'Later', icon: 'bookmark', core: true, also: 'watchlist kept' },
-  { id: 'lists', href: '/lists?view=all', name: 'Lists', icon: 'list', also: 'playlist playlists ranked' },
   { id: 'genres', href: '/genres', name: 'Genres', icon: 'layers', also: 'genre theme mood' },
-  { id: 'upcoming', href: '/planning?view=releases', name: 'Upcoming', icon: 'calendar', also: 'releases soon guide home' },
-  { id: 'calendar', href: '/planning?view=calendar', name: 'Calendar', icon: 'calendar', core: true, also: 'releases month' },
+  { id: 'upcoming', href: '/planning?view=releases', name: 'Upcoming', icon: 'calendar', also: 'releases soon guide home calendar month' },
+  { id: 'screen', href: '/library?kind=screen', name: 'Movies and shows', icon: 'film', also: 'library together everything' },
 ];
 const called: Record<LibraryType, Pick<Place, 'name' | 'icon' | 'also'>> = {
   movie: { name: 'Movies', icon: 'film', also: 'library films' }, show: { name: 'Shows', icon: 'tv', also: 'library series tv' }, music: { name: 'Music', icon: 'music', also: 'library albums artists songs tracks' },
@@ -32,12 +27,13 @@ export const types: readonly (Place & { type: LibraryType })[] = libraryTypes.ma
 const all = [...pages, ...types];
 
 /** What of it someone has: a type that is switched off is not there, neither are genres without a library, and neither is what is coming when nobody plans. */
-export type Has = MediumFeatures & { features: { planning?: boolean; social?: boolean }; planning?: boolean; /** A profile that only gets what its home allows has For You, its library, and what `parts` says. */ limited?: boolean; parts?: HomeParts | null };
+export type Has = MediumFeatures & { features: { planning?: boolean; social?: boolean }; planning?: boolean; /** A profile that only gets what its home allows has For You, its library, and nothing else. */ limited?: boolean };
 export const placesFor = (has: Has): Place[] => [
   ...pages.filter(({ id }) => {
-    if (has.limited) return id === 'for-you' || (id === 'later' || id === 'lists') && !!has.parts?.[id];
+    if (id === 'screen') return libraryTypeEnabled(has, 'movie');
+    if (has.limited) return id === 'for-you';
     if (id === 'friends') return !!has.features.social;
-    if (id === 'upcoming' || id === 'calendar') return has.planning && has.features.planning !== false;
+    if (id === 'upcoming') return has.planning && has.features.planning !== false;
     return id !== 'genres' || libraryTypes.some(type => libraryTypeEnabled(has, type));
   }),
   ...types.filter(({ type }) => libraryTypeEnabled(has, type)),
@@ -47,11 +43,10 @@ type Address = { pathname: string; searchParams: Pick<URLSearchParams, 'get'> };
 /** The place this address is. The library without a type is the first there is, which `placesFor` knows. */
 export function placeAt({ pathname, searchParams }: Address, among: readonly Place[] = all): Place | undefined {
   if (pathname === '/for-you' && searchParams.get('view') === 'friends') return among.find(({ id }) => id === 'friends');
+  if (pathname === '/library' && searchParams.get('kind') === 'screen') { const both = among.find(({ id }) => id === 'screen'); if (both) return both; }
   if (pathname === '/library' || pathname === '/discover') { const type = libraryTypeOf(searchParams); return (type && among.find((place) => place.type === type)) ?? among.find((place) => place.type); }
-  // What they kept, all their lists and each of those have one address. A list on its own is not in the menu.
-  if (pathname === '/lists') { const view = searchParams.get('view') ?? 'watchlist', id = { watchlist: 'later', all: 'lists' }[view]; return among.find((place) => place.id === id); }
-  // What comes, as weeks or as a calendar, and what someone planned are views of one address. The last is not in the menu.
-  if (pathname === '/planning') { const id = { releases: 'upcoming', calendar: 'calendar' }[searchParams.get('view') ?? '']; return among.find((place) => place.id === id); }
+  // What comes and what someone planned are views of one address. The last is not in the menu.
+  if (pathname === '/planning') return searchParams.get('view') === 'releases' ? among.find(({ id }) => id === 'upcoming') : undefined;
   return among.find(({ href }) => href.split('?')[0] === pathname);
 }
 

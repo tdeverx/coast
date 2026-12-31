@@ -8,14 +8,13 @@ import { joinSynced, leaveSynced, startSynced, syncedCommand, syncedPlayer } fro
 import type { RoomState } from '#lib/playback/synced/model.js';
 import { told } from '../notes/told';
 import { shownOf } from '../titles';
-import { readyNote, unready } from './party';
+import { and, readyNote, unready, waitNote } from './party';
 
 type Member = { userId: string; username: string; joined: boolean; avatar: string | null };
 /** A party as Coast lists it. */
 export type Room = { id: string; host: string; hostId: string; joined: boolean; paused: boolean; playingItem: MediaView | null; backgroundArtwork?: string; participants?: Member[] };
 type Asked = { total: number; items: MediaView[]; /** What the profiles of their home wait for, for an owner who isn't an admin. */ home?: { total: number; items: MediaView[] } };
 
-const and = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names[0]} and ${names.length - 1} others`);
 const face = ({ username: name, avatar }: Pick<Member, 'username' | 'avatar'>): Face => ({ name, art: avatar ?? undefined });
 /** What there is on the page of a party. */
 export type PartyPage = { room: Room; name: string; art?: string; /** Everyone who is in it. You stand at the front once you are. */ people: Member[]; /** Asked, and not in it yet. */ asked: Member[]; inside: boolean; /** Its film plays in this browser, so what is said and done in it goes on here. */ here: boolean };
@@ -127,7 +126,7 @@ export class Going {
     if (!room.joined) return { id: `party-${room.id}`, title, line: `${room.host} saved you a seat`, art, faces: [{ name: room.host, art: others.find(({ userId }) => userId === room.hostId)?.avatar ?? undefined }], open,
       actions: [{ text: 'Join', tone: 'success', run: () => void this.join(room.id) }, { text: `Decline ${room.host}’s invite`, icon: 'close', tone: 'danger', run: this.#say(`synced/${room.id}/decline`) }] };
     const leave: NoteAction = { text: 'Leave', icon: 'logout', tone: 'danger', run: () => void this.#leave(room) };
-    return { id: `party-${room.id}`, title, line: here.length ? `With ${and(here.map(({ username }) => username))}` : others.length ? `Waiting for ${and(others.map(({ username }) => username))}` : 'Only you so far', art, faces: [...all.filter(({ userId }) => userId === this.me()), ...here].map(face), big: 'tall', open,
+    return { id: `party-${room.id}`, title, line: this.waits && this.#plays(room) ? this.waits.title : here.length ? `With ${and(here.map(({ username }) => username))}` : others.length ? `Waiting for ${and(others.map(({ username }) => username))}` : 'Only you so far', art, faces: [...all.filter(({ userId }) => userId === this.me()), ...here].map(face), big: 'tall', open,
       // In it, but its film is not playing in this browser: after a reload, in another browser, or once it was stopped here. The same way in as an invite.
       ...(this.#plays(room) ? { actions: [...(open ? [{ text: 'See more', run: open }] : []), leave] } : { actions: [{ text: 'Join', tone: 'success' as const, run: () => void this.join(room.id) }, leave] }) };
   }
@@ -159,6 +158,21 @@ export class Going {
     return room?.mediaId && this.#later !== id && unready(room, userId) ? [readyNote(id, () => void syncedCommand('ready', { ready: true }))] : [];
   });
   later = () => { const { room } = syncedPlayer; this.#later = `${room?.id} ${room?.mediaId}`; };
+  /** Who everyone waits for, once that takes longer than a moment. */
+  readonly #late = $derived.by(() => { const { room, userId } = syncedPlayer; return room?.mediaId ? waitNote(room, userId) : undefined; });
+  #long = $state(false);
+  readonly holds = $derived(!!this.#late);
+  /** Says so while it lasts, for an effect that goes by `holds`. Gives back how to stop. */
+  watchWaits = () => {
+    // by hand: most are over sooner, and a word that comes and goes at once says nothing
+    const timer = setTimeout(() => { this.#long = true; }, 1000);
+    return () => { clearTimeout(timer); this.#long = this.#sent = false; };
+  };
+  readonly waits = $derived(this.#long ? this.#late : undefined);
+  /** Sent away by hand. The next wait is said again. */
+  #sent = $state(false);
+  readonly late = $derived(this.waits && !this.#sent ? [this.waits] : []);
+  hushed = () => { this.#sent = true; };
   /** They already watch with you. */
   with = (friendId: string) => !!syncedPlayer.room?.participants.some(({ userId, joined }) => userId === friendId && joined);
   /** Straight into what an Open friend watches. Coast makes a party of it, and their film goes on. */

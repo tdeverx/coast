@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { trailerNames } from '../src/lib/playback/trailer-names';
 import { tmdbInsights } from '../src/lib/providers/tmdb/details.server';
 import type { MediaInsights } from '../src/lib/media/details';
-import { detailsOf, peopleOf, reviewsOf, scoresOf } from '../src/next/title/about';
+import { detailsOf, makersOf, peopleOf, reviewsOf, scoresOf } from '../src/next/title/about';
 import type { Detail } from '../src/next/title/pages';
 import { writeAs } from 'coastal/plain';
 
@@ -54,6 +54,14 @@ test('the facts say what there is and leave the rest out', () => {
   const facts = detailsOf({ item, availability: [{ width: 1920 }, { width: 3840 }] }, insights({ facts: [{ label: 'Production', value: 'One, Two, Three' }, { label: 'Budget', value: '$1' }] }), now);
   expect(facts.map(({ label, value }) => `${label}: ${value}`)).toEqual(['Released: 14 March 2025', 'Studio: One', 'Studio: Two', 'Your copy: 4K']);
   expect(detailsOf({ item: { kind: 'show' } as Detail['item'] }, null, now)).toEqual([]);
+  const show = detailsOf({ item: { kind: 'show', certification: 'TV-14' } as Detail['item'] }, insights({ facts: [{ label: 'Status', value: 'Returning Series' }, { label: 'Seasons', value: '4' }, { label: 'Episodes', value: '39' }] }), now);
+  expect(show.map(({ label, value }) => `${label}: ${value}`)).toEqual(['Status: Still going', 'Seasons: 4', 'Episodes: 39', 'Age rating: TV-14']);
+});
+
+test('who made it leads to their page, a creator for a show and a director for a movie', () => {
+  const people = [{ id: 1, name: 'A', as: 'Creator, Writer' }, { id: 2, name: 'B', as: 'Director' }];
+  expect(makersOf(people, 'show')).toEqual([{ label: 'Creator', value: 'A', id: 1 }]);
+  expect(makersOf(people, 'movie')).toEqual([{ label: 'Director', value: 'B', id: 2 }]);
 });
 
 test('a trailer is called by what its file says about it', () => {

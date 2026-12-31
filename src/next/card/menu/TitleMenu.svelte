@@ -239,7 +239,7 @@
   {#snippet admin()}
     {#if it.features}<Cell icon="star" label="Feature on For You" pressed={it.featured} disabled={it.busy} onclick={() => it.feature()} />{/if}
     {#if it.refreshes}<Cell icon="refresh" label="Refresh metadata" line={it.refreshes.id === active.id ? undefined : it.refreshes.title} value={it.refreshed ? 'Just now' : undefined} busy={it.working} keeps onclick={() => it.refresh()} />{/if}
-    <Cell icon="settings" label="Edit metadata" opens onclick={() => open('metadata')} />
+    {#if can.titles}<Cell icon="settings" label="Edit metadata" opens onclick={() => open('metadata')} />{/if}
     {#if whole || active.kind === 'collection' || active.kind === 'season'}<Cell icon="sparkle" label="Calculate taste score" opens onclick={() => open('taste')} />{/if}
   {/snippet}
 

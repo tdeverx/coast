@@ -1,8 +1,8 @@
-// The history of one title, read a page at a time, and taking entries out of it one by one.
-import { api, ApiError, change, message } from '#lib/ui/client.js';
+// The history of one title, read a page at a time, and taking entries out of it, one or several at once.
+import { api, ApiError, changeMany, message } from '#lib/ui/client.js';
 import { createResource, uniqueItems } from '#lib/ui/resource.svelte.js';
 import type { Made } from '../badges';
-import { grouped, listened, opened, pastKind, played, removalOf, removedSays, screened, type Listened, type Opened, type Past, type PastPage, type Played, type Removed, type Screened } from './words';
+import { grouped, listened, opened, pastKind, played, removalsOf, removedSays, screened, type Listened, type Opened, type Past, type PastPage, type Played, type Removed, type Screened } from './words';
 
 type Known = { all: Past[]; at: number; pages: number };
 
@@ -12,7 +12,7 @@ export class History {
   #before = '';
   /** Something was taken out, so the pages no longer start where they did. */
   #moved = false;
-  /** Taking one out right now. */
+  /** Taking some out right now. */
   busy = $state(false);
   /** Why that did not work. */
   refused = $state('');
@@ -56,22 +56,38 @@ export class History {
     if (!this.kind || !this.target || this.reading || this.busy) return;
     await this.#to(this.#read.data.at + 1);
   };
-  /** Takes one out. What is left is read again, as the server has it then. */
-  remove = async (entry: Past) => {
+  /** All of it, also what is further back, for whoever wants everything gone. Says whether it is all there. */
+  whole = async () => {
+    if (!this.kind || !this.target || this.reading || this.busy) return false;
+    if (this.more) await this.#to(this.#read.data.pages);
+    return !this.more && !this.failed;
+  };
+  /** Takes them out. What is left is read again, as the server has it then. */
+  remove = async (entries: readonly Past[]) => {
     const { kind, target } = this;
-    if (this.busy || !kind || !target) return;
+    if (this.busy || !kind || !target || !entries.length) return;
     this.busy = true; this.refused = '';
-    try {
-      const result = await change<Removed>(...removalOf(kind, target, entry.id, this.#before), 'DELETE');
+    const gone = new Set<string>();
+    let queued = 0;
+    /** What is gone is gone, also when the next one was refused. */
+    const tell = () => {
+      if (!gone.size) return;
       const { all, at, pages } = this.#read.data;
-      this.#read.replace({ all: all.filter((one) => one !== entry), at, pages });
+      this.#read.replace({ all: all.filter(({ id }) => !gone.has(id)), at, pages });
       this.#moved = true;
-      this.said(removedSays(kind, result));
-      void this.#to(at);
+      this.said(removedSays(kind, { removed: gone.size, queued }));
+    };
+    try {
+      const ids = entries.map(({ id }) => id), steps = removalsOf(kind, target, ids, this.#before);
+      const done = await changeMany<Removed>(steps, undefined, 'DELETE', { onApplied: (at) => { for (const id of steps.length === 1 ? ids : [ids[at]!]) gone.add(id); } });
+      queued = done.reduce((all, one) => all + (one.queued ?? 0), 0);
+      tell();
+      void this.#to(this.#read.data.at);
     } catch (cause) {
+      tell();
       this.refused = message(cause);
       // It changed meanwhile, so show it as it is now.
-      if (cause instanceof ApiError && cause.status === 409) { this.#moved = true; void this.#to(this.#read.data.at); }
+      if (gone.size || (cause instanceof ApiError && cause.status === 409)) { this.#moved = true; void this.#to(this.#read.data.at); }
     } finally { this.busy = false; }
   };
   stop = () => this.#read.dispose();

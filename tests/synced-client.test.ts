@@ -10,7 +10,7 @@ const modelUrl = moduleUrl('export const inSyncSeconds=1.5,tooFarSeconds=30;expo
 const source = await Bun.file(new URL('../src/lib/playback/synced/client.svelte.ts',import.meta.url)).text();
 const code = compileModule(new Bun.Transpiler({loader:'ts'}).transformSync(source),{filename:'client.svelte.js',generate:'client'}).js.code
  .replaceAll('svelte/internal/client',import.meta.resolve('svelte/internal/client'))
- .replaceAll('#lib/reading/client.svelte.js',readingUrl).replaceAll('#lib/ui/client.js',clientUrl).replaceAll('#lib/playback/client.svelte.js',playbackUrl).replaceAll('./model',modelUrl).replaceAll('./line',import.meta.resolve('../src/lib/playback/synced/line.ts'));
+ .replaceAll('#lib/reading/client.svelte.js',readingUrl).replaceAll('#lib/ui/client.js',clientUrl).replaceAll('#lib/playback/client.svelte.js',playbackUrl).replaceAll('./model',modelUrl).replaceAll('./clock',import.meta.resolve('../src/lib/playback/synced/clock.ts')).replaceAll('./line',import.meta.resolve('../src/lib/playback/synced/line.ts'));
 const client = await import(clientUrl);
 const sync:typeof import('../src/lib/playback/synced/client.svelte') = await import(moduleUrl(code));
 const stored = new Map<string,string>();
@@ -344,6 +344,25 @@ test('a player that falls behind stays there and tells Coast, and one that comes
  }finally{playback.standAt(10);sync.syncedPlayer.room=null;}
 });
 
+test('whoever can play again says so at once while everyone waits, also when a heartbeat is under way',async()=>{
+ sync.syncedPlayer.userId='guest';
+ const waits:any={...room,revision:5,paused:false,bufferingPaused:true,bufferingPolicy:'together',participants:[{userId:'host',joined:true},{userId:'guest',joined:true}]};
+ const answers:(()=>void)[]=[];let told=0;
+ client.delivery(()=>{told++;return new Promise(resolve=>answers.push(()=>resolve(waits)));});
+ sync.syncedPlayer.room={...waits,bufferingPaused:false};
+ try{
+  // Nobody waits, so the ordinary heartbeat is soon enough.
+  sync.readyInParty();expect(told).toBe(0);
+  sync.syncedPlayer.room=waits;
+  const under=sync.pollSynced();expect(told).toBe(1);
+  // That one left before the picture was there.
+  sync.readyInParty();sync.readyInParty();expect(told).toBe(1);
+  answers.shift()!();await under;await Bun.sleep(1);expect(told).toBe(2);
+  answers.shift()!();await Bun.sleep(1);expect(told).toBe(2);
+  sync.readyInParty();expect(told).toBe(3);
+  sync.syncedPlayer.room=null;answers.shift()!();await Bun.sleep(1);expect(told).toBe(3);
+ }finally{sync.syncedPlayer.room=null;}
+});
 test('someone whose line is too slow loads the film once more with fewer bits, and keeps that for the party',async()=>{
  const playback=await import(playbackUrl);
  const video={...room,id:'slow-room',revision:5,mediaType:'video',paused:false,bufferingPaused:false,lower:true,participants:[{userId:'host',joined:true},{userId:'guest',joined:true}]};

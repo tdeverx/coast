@@ -9,7 +9,7 @@ function compile(source: string) {
 }
 const source = await Bun.file(new URL('../src/lib/ui/content-revision.svelte.ts', import.meta.url)).text();
 const revisionUrl = moduleUrl(compile(source));
-const { contentRevisionKey, invalidateContentRevision, readContentRevision }: typeof import('../src/lib/ui/content-revision.svelte') = await import(revisionUrl);
+const { contentRevisionKey, holdContentRevision, invalidateContentRevision, readContentRevision }: typeof import('../src/lib/ui/content-revision.svelte') = await import(revisionUrl);
 test('session-only polls preserve refresh identity while provider, viewer and local social changes invalidate it', () => {
   const original = { user: { id: 'viewer' }, contentRevision: { tracking: 't1', social: 's1', planning: 'p1' }, expiresAt: 'initial' };
   const key = contentRevisionKey(original, ['tracking', 'social']);
@@ -32,4 +32,15 @@ test('explicit domain refreshes leave unrelated keys stable and signed-out sessi
   expect(contentRevisionKey(data, ['tracking'])).toBe(tracking);
   expect(contentRevisionKey(data, ['planning'])).toBe(planning);
   expect(contentRevisionKey({ ...data, user: null }, ['tracking'])).not.toBe(tracking);
+});
+
+test('on hold a page keeps what it has, except for what someone does themselves and someone else', () => {
+  const data = { user: { id: 'viewer' }, contentRevision: { tracking: 't1', social: 's1', planning: 'p1' } }, later = { ...data, contentRevision: { ...data.contentRevision, tracking: 't2' } };
+  const key = contentRevisionKey(data, ['tracking']), go = holdContentRevision(data);
+  expect(contentRevisionKey(later, ['tracking'])).toBe(key);
+  expect(contentRevisionKey({ ...later, user: { id: 'other' } }, ['tracking'])).toContain('t2');
+  invalidateContentRevision(['tracking'], ['tracking']);
+  expect(contentRevisionKey(later, ['tracking'])).not.toBe(key);
+  go();
+  expect(contentRevisionKey(later, ['tracking'])).toContain('t2');
 });

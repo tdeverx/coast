@@ -563,7 +563,11 @@ export async function importTmdbTitle(adapter: Tmdb, kind: DiscoverKind, id: str
   // No relationships to establish or retry. Publish a standalone movie in one transaction.
   if (kind === 'movie' && !snapshot.collection &&
       (options.includeRecommendations === false || !snapshot.recommendations?.length))
-    return ingestMetadata(snapshot, { complete: true });
+    return getDb().transaction(async tx => {
+      const movie = await ingestMetadata(snapshot, { complete: true }, tx);
+      if (snapshot.collection === null) await leaveOtherCollections(tx, null, [movie.id]);
+      return movie;
+    });
   // Publish the completion marker only after the relationships are ready.
   const saved = await ingestMetadata(identity, { identityOnly: true });
   const anthology = kind === 'show' ? await reconcileAnthology(adapter, saved.id, snapshot, traktTvdbId) : null;
@@ -609,7 +613,8 @@ export async function importTmdbTitle(adapter: Tmdb, kind: DiscoverKind, id: str
         .values({ parentId: collection.id, childId: saved.id, kind: 'collection' })
         .onConflictDoNothing();
     });
-  }
+  } else if (snapshot.collection === null)
+    await leaveOtherCollections(getDb(), null, [saved.id]);
   if (kind === 'show' && anthology === null) {
     const guide = preparedSeasons ?? await loadSeries(adapter, snapshot);
     const updates = await changedSeasons(saved.id, guide);
@@ -696,18 +701,47 @@ async function saveTmdbParts(tx: CatalogueTransaction, parts: Metadata[], season
   return saved.map(row => row.id);
 }
 
-/** TMDB keeps a movie in one collection at a time. Once it names another, or gives
- * the same one a new ID, the link to the earlier TMDB collection is out of date. */
-async function leaveOtherCollections(tx: Pick<CatalogueTransaction, 'execute'>, collectionId: string, movieIds: string[]) {
+/** TMDB keeps a movie in one collection at a time. Once it names another, gives the
+ * same one a new ID, or says the movie is in none, the link to the earlier TMDB
+ * collection is out of date. A collection with nothing left in it is hidden, not
+ * deleted: it comes back as it was when TMDB names it again. */
+async function leaveOtherCollections(tx: Pick<CatalogueTransaction, 'execute'>, collectionId: string | null, movieIds: string[]) {
   if (!movieIds.length) return;
-  await tx.execute(sql`delete from media_relationships r
-    where r.kind='collection' and r.parent_id<>${collectionId} and ${inArray(sql`r.child_id`, movieIds)}
+  // The update does not see what this same statement deletes, so it looks past those links itself.
+  await tx.execute(sql`with gone as (
+    delete from media_relationships r
+    where r.kind='collection' and r.parent_id is distinct from ${collectionId}::uuid and ${inArray(sql`r.child_id`, movieIds)}
       and exists (select 1 from external_ids x where x.media_id=r.parent_id
-        and x.provider='tmdb' and x.media_kind='collection')`);
+        and x.provider='tmdb' and x.media_kind='collection')
+    returning r.parent_id
+  ) update media m set catalogue_excluded=true
+    where m.kind='collection' and m.id in (select parent_id from gone)
+      and not exists (select 1 from media_relationships r where r.parent_id=m.id and r.kind<>'related'
+        and not (r.kind='collection' and ${inArray(sql`r.child_id`, movieIds)}))`);
+}
+
+/** TMDB answered that it no longer has this collection, so Coast lets go of it too. */
+async function retireTmdbCollection(id: string) {
+  return getDb().transaction(async tx => {
+    await lockCatalogueIdentities(tx, ['tmdb:collection:' + id]);
+    const [saved] = await tx.update(media).set({ catalogueExcluded: true }).where(and(eq(media.kind, 'collection'),
+      inArray(media.id, tx.select({ id: externalIds.mediaId }).from(externalIds).where(and(
+        eq(externalIds.provider, 'tmdb'), eq(externalIds.mediaKind, 'collection'), eq(externalIds.externalId, id)))))).returning();
+    if (saved) await tx.delete(mediaRelationships).where(and(
+      eq(mediaRelationships.parentId, saved.id), eq(mediaRelationships.kind, 'collection')));
+    return saved;
+  });
 }
 
 async function importTmdbCollection(id: string, adapter: Tmdb) {
-  const snapshot = await adapter.collection(id);
+  let snapshot: Metadata;
+  try { snapshot = await adapter.collection(id); }
+  catch (cause) {
+    // Only TMDB's own answer counts. Anything else, such as no answer, leaves the collection alone.
+    const retired = cause instanceof ProviderHttpError && [404, 410].includes(cause.status) && await retireTmdbCollection(id);
+    if (retired) return retired;
+    throw cause;
+  }
   if (snapshot.externalId !== id || snapshot.kind !== 'collection' || snapshot.provider !== 'tmdb')
     throw new CatalogueIdentityConflict();
   const refreshed = await getDb().transaction(async tx => {

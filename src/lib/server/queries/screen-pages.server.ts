@@ -12,7 +12,7 @@ import { libraryScreenSource, libraryTrackingCondition } from './library';
 import { listCandidateIds } from './lists';
 import { mediaViewsForIds } from './media';
 import { PAGE_SIZE } from './pagination';
-import { keptOf, restOf, shelfOf, type Found } from './shelf.server';
+import { begunBy, keptOf, outOf, restOf, shelfOf, type Found } from './shelf.server';
 
 const kindSchema = v.picklist(['movie', 'show']);
 const idsSchema = v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.maxLength(PAGE_SIZE));
@@ -34,17 +34,18 @@ export async function screenCards(userId: string, ids: string | null, signal?: A
   return withReadCancellation(signal, async () => ({ items: await mediaViewsForIds(userId, asked) }));
 }
 
-/** Every movie or show someone can play, with only what it takes to choose and to sort. `kept`: all of them in their Collection instead, and whether each can be played. */
+/** Every movie or show someone can play, with only what it takes to choose and to sort. `kept`: all of them in their Collection instead and what else they began, and whether each can be played. */
 export async function shelfTitles(userId: string, kind: string | null, signal?: AbortSignal, kept = false): Promise<ShelfAnswer> {
   const which = v.parse(kindSchema, kind);
   await requireFeature(userId, 'screen');
   return withReadCancellation(signal, async () => {
     const limit = await homeLimit(userId, sql`${s.media.id}`), here = libraryScreenSource(userId, 'all', which === 'show'), ids = kept ? await collectionIds(userId, 'screen', [which]) : undefined;
-    return shelfOf(userId, Array.from(await getDb().execute(sql`
+    const rows = Array.from(await getDb().execute(sql`
       select ${s.media.id} as id,${s.media.title} as name,${s.media.year} as year,${minutes} as minutes,${s.media.createdAt} as added,rated.value as stars,
         ${seenOf(userId)} as seen,${restOf} as rest,${keptOf(userId, sql`${s.media.id}`)} as kept${ids ? sql`,${here} as here` : sql``}
       from ${s.media} left join ${s.trackingState} on ${own(userId)} left join ratings rated on rated.media_id=${s.media.id} and rated.user_id=${userId}
-      where ${and(eq(s.media.kind, which), eq(s.media.catalogueExcluded, false), ids ? among(sql`${s.media.id}`, ids) : here, limit)}`), (row) => row as Found), 'screen');
+      where ${and(eq(s.media.kind, which), eq(s.media.catalogueExcluded, false), ids ? sql`(${among(sql`${s.media.id}`, ids)} or ${s.media.id} in (${begunBy(userId, which)}))` : here, limit)}`), (row) => row as Found);
+    return shelfOf(userId, ids ? outOf(rows, ids) : rows, 'screen');
   });
 }
 

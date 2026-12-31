@@ -60,9 +60,10 @@ test('each kind of history says what happened, and is taken out where it stands'
   expect([of(false).what, words.pastLine(of(false))]).toEqual(['Watched', 'Date unknown · Coast']);
   expect([of(true).what, words.pastLine(of(true))]).toEqual(['Pilot', 'Date unknown · Coast · Season 2, episode 4 · Watched']);
   expect(words.opened({ page: 1, pages: 1, items: [{ id: 'r', state: 'reading', page: 84, totalPages: 212, occurredAt: seen.watchedAt }] }).items[0]!.what).toBe('Reading · Page 84 of 212');
-  expect(words.removalOf('screen', 'm', 'e', 'then')).toEqual(['media/m/history', { eventIds: ['e'], all: false, excludedIds: [], expectedCount: 1, before: 'then' }]);
-  expect(words.removalOf('game', 'p', 'e', '')[0]).toBe('game-playthroughs/p/sessions/e');
-  expect(words.removalOf('reading', 'b', 'e', '')).toEqual(['reading/b/history/e', {}]);
+  expect(words.removalsOf('screen', 'm', ['e', 'f'], 'then')).toEqual([{ path: 'media/m/history', body: { eventIds: ['e', 'f'], all: false, excludedIds: [], expectedCount: 2, before: 'then' } }]);
+  expect(words.removalsOf('game', 'p', ['e', 'f'], '').map(({ path }) => path)).toEqual(['game-playthroughs/p/sessions/e', 'game-playthroughs/p/sessions/f']);
+  expect(words.removalsOf('reading', 'b', ['e'], '')).toEqual([{ path: 'reading/b/history/e', body: {} }]);
+  expect([1, 3].map((removed) => words.removedSays('music', { removed }))).toEqual(['History entry removed. Current progress is preserved.', '3 history entries removed. Current progress is preserved.']);
   expect(words.removedSays('screen', { removed: 1, queued: 2 })).toBe('Removed 1 entry from history. Connected-service updates queued.');
 });
 
@@ -83,6 +84,7 @@ const clientUrl = moduleUrl(`
   export const message = (error) => error.message;
   export const api = async (path, body, method = 'POST') => { calls.push({ path, body, method }); return server.answer({ path, body, method }); };
   export const change = api;
+  export const changeMany = async (steps, _body, method, { onApplied } = {}) => { const all = []; for (const { path, body } of steps) { all.push(await api(path, body, method)); onApplied?.(all.length - 1); } return all; };
 `);
 const routeUrl = moduleUrl(`export const page = { data: { user: { id: 'me' } } };`);
 const keptUrl = moduleUrl(compileRunes(`
@@ -174,14 +176,39 @@ test('taking something out reads what is left again, from when the server read i
   expect([history.all.map(({ id }) => id), history.more]).toEqual([['a', 'b'], true]);
   await history.next();
   expect(history.all).toHaveLength(3);
-  await history.remove(history.all[0]!);
+  await history.remove([history.all[0]!]);
   await Bun.sleep(5);
   expect(calls.find(({ method }) => method === 'DELETE')!.body!.before).toBe('read 1');
   expect([history.all.map(({ id }) => id), history.more, read, said]).toEqual([['b', 'c'], false, 2, ['Removed 1 entry from history.']]);
   server.answer = ({ method }) => { if (method === 'DELETE') throw new ApiError('History changed.', 409); return { data: { activity: { items: [entry('c')], page: 1, pages: 1 }, historySnapshot: 'later' } }; };
-  await history.remove(history.all[0]!);
+  await history.remove([history.all[0]!]);
   await Bun.sleep(5);
   expect([history.refused, history.all.map(({ id }) => id)]).toEqual(['History changed.', ['c']]);
+});
+
+test('several go in one, and everything is there before all of it is ticked', async () => {
+  let left = ['a', 'b', 'c', 'd', 'e'];
+  const said: string[] = [], history = new History('m', 'film', undefined, (text) => said.push(text));
+  server.answer = ({ path, method, body }) => {
+    if (method === 'DELETE') { const { eventIds } = body as { eventIds: string[] }; left = left.filter((id) => !eventIds.includes(id)); return { removed: eventIds.length, queued: 1 }; }
+    const at = Number(new URLSearchParams(path.split('?')[1]).get('page') ?? 1), activity = { items: left.slice(at * 2 - 2, at * 2).map((id) => ({ eventId: id, title: 'Night Ferry', kind: 'movie', watchedAt: '2026-01-02T10:00:00.000Z', source: 'trakt', rewatched: false })), page: at, pages: Math.max(1, Math.ceil(left.length / 2)) };
+    return path.startsWith('media/details') ? { data: { activity, historySnapshot: 'then' } } : activity;
+  };
+  await history.next();
+  expect([await history.whole(), history.all.length, history.more]).toEqual([true, 5, false]);
+  await history.remove(history.all.slice(1)); await Bun.sleep(5);
+  expect(calls.filter(({ method }) => method === 'DELETE').map(({ body }) => body)).toEqual([{ eventIds: ['b', 'c', 'd', 'e'], all: false, excludedIds: [], expectedCount: 4, before: 'then' }]);
+  expect([history.all.map(({ id }) => id), said]).toEqual([['a'], ['Removed 4 entries from history. Connected-service updates queued.']]);
+});
+test('one after the other, what went before one was refused stays gone', async () => {
+  let left = ['a', 'b', 'c'];
+  const said: string[] = [], history = new History('t', 'track', undefined, (text) => said.push(text));
+  server.answer = ({ path, method }) => {
+    if (method === 'DELETE') { const id = path.split('/').at(-1)!; if (id === 'b') throw new Error('Not today'); left = left.filter((one) => one !== id); return { removed: true }; }
+    return { items: left.map((id) => ({ id, title: 'Tide', occurredAt: '2026-01-02T10:00:00.000Z', dateKnown: true, source: 'coast' })), page: 1, pages: 1 };
+  };
+  await history.next(); await history.remove(history.all); await Bun.sleep(5);
+  expect([history.all.map(({ id }) => id), history.refused, said]).toEqual([['b', 'c'], 'Not today', ['History entry removed. Current progress is preserved.']]);
 });
 
 test('a game without a playthrough has no sessions to ask for', async () => {

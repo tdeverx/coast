@@ -18,6 +18,8 @@ export interface MediaInsights {
   ratingDistribution?: { value: number; count: number }[];
   metrics?: { label: string; value: number }[];
   facts: { label: string; value: string }[];
+  /** What it cost and what it made in cinemas, in dollars. */
+  money?: { cost: number; made: number };
   crew: CastMember[];
   reviews: Review[];
   page: number;

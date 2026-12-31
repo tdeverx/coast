@@ -13,6 +13,7 @@ import {
   works,
 } from '../../server/db/schema';
 import { requireEnabledCategory } from '../../server/experimental';
+import { levelOf } from '#lib/auth/admin-areas.js';
 import { getConfig } from '../../server/config';
 import { DomainError } from '../../core/errors';
 import { metadataFields, resolveMetadata } from '../metadata/resolve';
@@ -79,8 +80,8 @@ async function requireMetadataAccess(
     .from(users)
     .where(and(eq(users.id, userId), eq(users.disabled, false)));
   if (!user) throw new DomainError('Sign in to change metadata preferences.', 401, 'unauthorized');
-  if (admin && user.role !== 'admin')
-    throw new DomainError('Only an administrator can change shared metadata.', 403, 'forbidden');
+  if (admin && levelOf(user, (await getConfig(tx)).adminAreas, 'titles') !== 'change')
+    throw new DomainError('Only an administrator who may change titles can do this.', 403, 'forbidden');
   const [item] = await tx.select().from(media).where(eq(media.id, mediaId));
   if (!item) throw new DomainError('This title was not found.', 404, 'not_found');
   await requireWorkFeature(tx,userId,mediaId);

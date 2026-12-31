@@ -1,4 +1,4 @@
-// What someone follows that comes once the hours of Upcoming are over: each show once, by the day its next part is on, and everything else that comes out. No questions and no looks in here.
+// What someone follows that comes once the hours of Upcoming are over: every part of a show on its day, and everything else that comes out. No questions and no looks in here.
 import type { Coming } from '#lib/recommendations/your-rows.js';
 import type { Slot } from '../for-you/cards';
 import { byDay, dayAt, type Out } from '../library/dates';
@@ -21,11 +21,10 @@ export const lineOn = (first: Date, day: number, today: number, line: string) =>
 export function outlookOf(coming: Coming[], first: Date, today: number, ends: number, artOf: (out: Out) => string): Line[] {
   const from = first.getTime() + ends * 60000, networks = new Map<string, string>(), all = coming.filter(({ at }) => !at || new Date(at).getTime() >= from);
   for (const { network, item } of all) if (network) networks.set(item.id, network);
-  const lines = new Map<string, Line>(), had = new Set<string>();
+  const lines = new Map<string, Line>();
   for (const [day, outs] of [...byDay(all, first)].sort(([a], [b]) => a - b)) for (const out of outs) {
-    const { item } = out, on = day + Math.floor((out.hour ?? 0) / 1440), show = ('showId' in item && item.showId) || item.id, screen = isOf(item.kind, 'show') || item.kind === 'episode';
-    if (on < today || had.has(show)) continue;
-    had.add(show);
+    const { item } = out, on = day + Math.floor((out.hour ?? 0) / 1440), screen = isOf(item.kind, 'show') || item.kind === 'episode';
+    if (on < today) continue;
     const name = screen ? networks.get(item.id) ?? 'Other networks' : 'Events', line = lines.get(name) ?? { name, network: screen && networks.has(item.id), later: [] };
     lines.set(name, line);
     line.later.push({ id: `later ${out.id}`, name: out.name, line: lineOn(first, on, today, out.line), art: artOf(out), day: on, out });

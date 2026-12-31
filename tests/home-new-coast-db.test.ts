@@ -197,7 +197,7 @@ run('the limit counts for what is in the library and for what is not', async () 
   expect(await visibleTitles(parent.id, Object.values(titles))).toHaveLength(Object.keys(titles).length);
 });
 
-const lists = ['library?type=watch', 'library?type=watch&scope=all', 'library?view=overview', 'library?q=lantern', 'library/types', 'library/shelf?kind=movie', 'library/shelf?kind=show', 'library/shelf?kind=movie&kept=true', 'library/recent', 'library/recent?type=watch', 'progress/experiment',
+const lists = ['library?type=watch', 'library?type=watch&scope=all', 'library?view=overview', 'library?q=lantern', 'library/types', 'library/shelf?kind=movie', 'library/shelf?kind=show', 'library/shelf?kind=movie&kept=true', 'library/where?type=movie', 'library/where?type=show', 'library/recent', 'library/recent?type=watch', 'progress/experiment',
   'progress/experiment?tab=watching', 'progress/experiment?tab=later', 'search?q=lantern&scope=library', 'search?q=lantern&scope=all', 'search?q=forbidden&scope=all', 'search?q=mile', 'requests', 'requests/mine', 'requests/follows', 'requests/moving'];
 run('no open address tells of a title that is not allowed', async () => {
   // Even what was asked for before the limit was set.

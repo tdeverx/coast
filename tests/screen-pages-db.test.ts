@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { closeDb, getDb } from '../src/lib/server/db';
+import { getConfig } from '../src/lib/server/config';
 import * as s from '../src/lib/server/db/schema';
+import { whereabouts } from '../src/lib/server/queries/where.server';
+import { workShelf } from '../src/lib/server/queries/work-shelves.server';
 import { laterTitles, screenCards, shelfTitles } from '../src/lib/server/queries/screen-pages.server';
 
 const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip;
@@ -47,6 +50,21 @@ run('a show is as long as an episode of it, and seen once all of it is', async (
   await getDb().insert(s.trackingState).values([some.parts[0]!, all.parts[0]!].map((mediaId) => ({ userId: me, mediaId, watched: true, playCount: 1 })));
   expect((await shelfTitles(me, 'show')).titles.map(({ id, minutes, seen }) => [id, minutes, seen])).toEqual([[none.id, 40, 0], [some.id, 25, 1], [all.id, 50, 2]]);
 });
+run('how far someone is says when they were last at it, what is left and what comes next', async () => {
+  const who = crypto.randomUUID(), db = getDb(), connected = crypto.randomUUID(), at = new Date('2026-05-04T20:00:00Z');
+  await db.insert(s.users).values({ id: who, username: `where-${who}` });
+  await db.insert(s.providerConnections).values({ id: connected, userId: who, instanceId: instance, externalUserId: 'z', status: 'connected' });
+  const film = await add('movie', 'Halfway', { runtimeMinutes: 100 }), run = await show('Running', [30, 40], true, {}, day(-30)), fresh = await show('Fresh', [30]);
+  await db.insert(s.trackingState).values([{ userId: who, mediaId: film, positionSeconds: 2400, durationSeconds: 6000, lastWatchedAt: at }, { userId: who, mediaId: run.parts[0]!, watched: true, playCount: 1, lastWatchedAt: at }]);
+  const movies = (await whereabouts(who, 'movie')).titles, shows = (await whereabouts(who, 'show')).titles;
+  expect(movies.find(({ id }) => id === film)).toMatchObject({ left: 60 });
+  expect(shows.find(({ id }) => id === run.id)?.last).toBeDefined();
+  expect(shows.some(({ id }) => id === fresh.id)).toBe(false);
+  expect(movies.find(({ id }) => id === film)?.at).toBe(film);
+  expect(shows.find(({ id }) => id === run.id)?.at).toBe(run.parts[1]!);
+  expect((await whereabouts(other, 'movie')).titles.map(({ last }) => last)).toEqual([undefined]);
+  expect(whereabouts(who, 'music')).rejects.toThrow();
+});
 run('a shelf says what someone did with each title and which server it is on, and the Collection has what is not here', async () => {
   const db = getDb(), attic = crypto.randomUUID(), second = crypto.randomUUID(), who = crypto.randomUUID(), one = crypto.randomUUID();
   await db.insert(s.users).values({ id: who, username: `marks-${who}` });
@@ -63,7 +81,8 @@ run('a shelf says what someone did with each title and which server it is on, an
   expect(all.servers?.map(({ name }) => name)).toEqual(['Attic', 'Home']);
   expect(all.titles.map(({ name, seen, rest, kept, on, here }) => [name, seen, rest, kept, on?.toSorted(), here])).toEqual([['Both', 1, 'paused', ['liked', 'later'], [0, 1], undefined], ['Left', 1, 'dropped', undefined, [1], undefined], ['Top', 0, undefined, ['listed'], [0], undefined]]);
   const kept = await shelfTitles(who, 'movie', undefined, true);
-  expect(kept.titles.map(({ name, here }) => [name, here])).toEqual([['Both', true], ['Top', true], ['Wanted', false]]);
+  // The Collection leaves out what was dropped. It is there all the same, marked, for whoever asks for just that.
+  expect(kept.titles.map(({ name, here, out }) => [name, here, out])).toEqual([['Both', true, undefined], ['Left', true, true], ['Top', true, undefined], ['Wanted', false, undefined]]);
   // Nobody chooses between one.
   expect((await shelfTitles(me, 'movie')).servers).toBeUndefined();
 });
@@ -77,4 +96,14 @@ run('what was kept says whether it is here, on its way, not out or away', async 
   expect([of(soon), of(someday), of(next.id)].map((one) => [one?.here, one?.soon, one?.on])).toEqual([[false, true, day(9)], [false, true, undefined], [false, true, day(20)]]);
   expect([of(away), of(asked), of(theirs)].map((one) => [one?.soon, one?.asked])).toEqual([[false, undefined], [false, 'processing'], [false, undefined]]);
   expect((await laterTitles(other)).titles).toEqual([]);
+});
+run('a book, a comic and a game someone began are there too when their Collection leaves them out', async () => {
+  const db = getDb(), who = crypto.randomUUID(), game = crypto.randomUUID(), works = { book: crypto.randomUUID(), comic: crypto.randomUUID() };
+  const value = { ...await getConfig(), experimentalMusic: true, experimentalBooks: true, experimentalComics: true, experimentalGaming: true };
+  await db.insert(s.systemSettings).values({ key: 'coast', value }).onConflictDoUpdate({ target: s.systemSettings.key, set: { value } });
+  await db.insert(s.users).values({ id: who, username: `began-${who}` });
+  await db.insert(s.works).values({ id: game, category: 'game', kind: 'game' }); await db.insert(s.games).values({ id: game, title: 'Given up' }); await db.insert(s.gamePlaythroughs).values({ userId: who, gameId: game, status: 'dropped' });
+  for (const kind of ['book', 'comic'] as const) { await db.insert(s.works).values({ id: works[kind], category: 'reading', kind }); await db.insert(s.readingWorks).values({ id: works[kind], provider: 'openlibrary', externalId: works[kind], sourceUrl: 'https://openlibrary.org', kind, title: kind }); await db.insert(s.readingProgress).values({ userId: who, workId: works[kind], state: 'dropped' }); }
+  for (const [kind, id] of Object.entries({ ...works, game })) expect((await workShelf(who, kind, undefined, { kept: true })).titles.map(({ id, rest, out }) => [id, rest, out])).toEqual([[id, 'dropped', true]]);
+  expect((await workShelf(who, 'music', undefined, { kept: true })).titles).toEqual([]);
 });

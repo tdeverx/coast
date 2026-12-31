@@ -95,6 +95,8 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (prop === 'z-index' && value === '1' && /elements\/(Lineup|Lane)\.svelte$/.test(file)) return;
     // Two pages in one layer, of which one lies over the other until it has made way.
     if (prop === 'z-index' && value === '1' && file.endsWith('layout/Pages.svelte')) return;
+    // What a `Graph` draws is there as much as it has come, and less while another part is pointed at. Both are worked out in this one place.
+    if (prop === 'opacity' && value === 'calc(var(--own) * var(--strong) * (100% - var(--aside) * var(--opacity-shade)))' && file === 'elements/Graph.svelte') return;
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
@@ -304,6 +306,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (/^--own-(before|after|whole|tall)$/.test(match[2]) && file.endsWith('layout/Lazy.svelte')) continue;
       // Every icon has its own place in a circle, from `elements/centre.ts`.
       if (/^--(across|down)$/.test(match[2]) && file.endsWith('elements/Icon.svelte')) continue;
+      // Where a part of a drawing lies, how large it is and when it comes is what it says. Its look is not.
+      if (/^(left|top|width|height|max-width|font-size|--(n|side|corner|strong|art))$/.test(match[2] ?? '') && file.startsWith('graphs/')) continue;
       add(match.index, 'no inline styles, use a token in the style block');
     }
     for (const match of text.matchAll(/(?:from|import)\s*\(?['"]([^'"]+)['"]/g)) {
@@ -319,7 +323,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   if (file !== 'effects/Shimmer.svelte') for (const match of markup.matchAll(/\sdata-ink=(?!\{(?:ink|(?:[\w.]+ && )?inkOf\())/g)) add(match.index, 'data-ink takes inkOf(), so the same state looks the same everywhere');
   if (!/elements\/(Text|Icon|Sign)\.svelte$/.test(file)) for (const match of markup.matchAll(/\sdata-share\b/g)) add(match.index, 'only Text, Icon and Sign let their ink through');
   // Icons come from one library, through one piece.
-  for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
+  // The shapes of a `Graph` are numbers someone has, never a sign for something.
+  if (!file.startsWith('graphs/')) for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
   // `Pages` has Svelte keep the page that leaves. It moves nothing with that.
   // Anything else that runs on its own is something the glass has to chase.
   if (where === 'page' || !/^tools\/|materials\/linked\.svelte\.ts$/.test(file)) for (const match of markup.matchAll(/\brequestAnimationFrame\b|\.animate\(|['"]svelte\/(?:transition|animate|motion)['"]|\s(?:transition|in|out|animate):\w+|\.style\.transition\b/g)) if (!(file.endsWith('layout/Pages.svelte') && match[0] === ' out:stays')) add(match.index, `${match[0].trim()} moves on its own, use materials/linked.svelte.ts so it stays with the glass`);

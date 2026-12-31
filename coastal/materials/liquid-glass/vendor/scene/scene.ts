@@ -3017,7 +3017,14 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         record.material = null;
         record.element.setAttribute("data-lg-appearance", lookOf(record));
         // What it read was the page as it was. Until it reads the new one, labels are the new look's.
-        if (turned && record.options.appearance === null) record.adapt = initialAdapt(appearance());
+        if (!turned || record.options.appearance !== null) continue;
+        record.adapt = initialAdapt(appearance());
+        // Said here and not in a frame: there is none while the engine rests, as when everything is plain, and one leaves out what isn't on the screen yet.
+        if (record.tone === appearance()) continue;
+        record.tone = appearance();
+        record.element.setAttribute("data-lg-tone", record.tone);
+        capture?.invalidate(record.element);
+        for (const listener of record.toneListeners) listener(record.tone);
       }
       groupsDirty = true;
       if (next.backdrop !== backdropOption && "backdrop" in next) {

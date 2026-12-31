@@ -13,7 +13,7 @@ All endpoints require an authenticated Coast session. Writes use the existing sa
 | `POST /api/v1/games` | Create a game with title, overview, releaseDate, platforms, genres, developers, publishers and provider identities. |
 | `GET /api/v1/games/:id` | Metadata, identities and the current user's latest 60 playthroughs. |
 | `GET /api/v1/games/:id?version=UUID` | Shared game presentation with that concrete version's private playthroughs and Steam facts. |
-| `GET /api/v1/games/:id/versions?instanceId=UUID&features=true` | Cached IGDB editions and verified ports, with optional edition differences. Does not import them. |
+| `GET /api/v1/games/:id/versions?instanceId=UUID&features=true` | Cached IGDB editions and verified ports, with optional edition differences. Does not import them. Without `instanceId` it asks the linked server Coast would pick itself, and says in `source` which one that was. |
 | `POST /api/v1/games/:id/playthroughs` | Create a playthrough with optional platform, repeat flag and initial planned/in-progress status. |
 | `GET /api/v1/game-playthroughs/:id?page=1` | Owned playthrough, total minutes played and paginated sessions. |
 | `PATCH /api/v1/game-playthroughs/:id` | Set status and/or progressPercent (0–100). |

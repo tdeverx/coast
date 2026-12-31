@@ -72,6 +72,25 @@ describe('while the sidebar is open', () => {
   });
 });
 
+describe('looking for a part of it', () => {
+  test('what is found is a list of its own, and the whole stays unread as it was', async () => {
+    const told = await open([]);
+    await came([ready('Low Sun', -1), tip('Theo', 'Understory', -2)]);
+    const all = items; asked.length = 0;
+    items = [all[1]!]; told.seek('activity', { segment: 'social' }); await Bun.sleep(5); flushSync();
+    expect(asked).toEqual([['notifications?segment=social', undefined]]);
+    expect([rows(told.found), rows()]).toEqual([['Theo thinks you’d like this'], ['Low Sun is ready', 'Theo thinks you’d like this']]);
+    expect(told.news.activity).toBe(2);
+    items = all; told.seek('activity'); flushSync();
+    expect(told.found).toBeUndefined();
+  });
+  test('something else is looked for before the first answer came: only the last counts', async () => {
+    const told = await open([ready('Low Sun')]);
+    told.seek('activity', { period: 'week' }); items = []; told.seek('activity', { period: 'month' }); await Bun.sleep(5); flushSync();
+    expect(told.found).toEqual([]);
+  });
+});
+
 describe('what belongs together', () => {
   test('neighbours of a kind are one row that opens, and the order by time stays', async () => {
     const told = await open([ready('Low Sun', 1), ready('Emberline', 2), ready('Winterkeep', 3), tip('Theo', 'Understory', 4), ready('Early', 5)]);

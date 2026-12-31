@@ -10,6 +10,7 @@ Surfaces of the same glass that belong together. Close to each other they flow i
 | `gap` | `'tight' \| 'nest' \| 'gap'` | `'nest'` | At `tight` they touch and flow together, at `gap` they stay apart. |
 | `at` | `'middle' \| 'top' \| 'bottom'` | `'middle'` | How they line up when they are not all as high. |
 | `down` | `boolean` | `false` | Under each other, as wide as there is room, instead of side by side. |
+| `end` | `boolean` | `false` | Those under each other stand at the far end, each as wide as what it says. |
 | `children` | `Snippet` | required |  |
 
 <!-- /options -->
@@ -72,7 +73,7 @@ The numbers are in `materials/liquid-glass/vendor/motion/physics.ts`: two preset
 
 Each surface in the group answers with a tint of its own. Where two flow together the one runs out into the other.
 
-`down` puts them under each other, as wide as there is room, like the rows in a side.
+`down` puts them under each other, as wide as there is room, like the rows in a side. With `end` each is only as wide as what it says and stands at the far end.
 
 When the material is no glass (`theme`, see the README) they stand and move in the same way, but touch instead of flowing together, and there is no thread between them.
 

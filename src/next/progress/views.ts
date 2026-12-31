@@ -1,5 +1,5 @@
 // What the progress row can show, and what belongs in each part of it. Coast's server says what is in each. No looks in here.
-import type { Choice } from '../narrow';
+import { libraryPath, type Linked } from '../library/sentence';
 export type View = 'continue' | 'next' | 'paused' | 'later' | 'favourites' | 'finished' | 'dropped';
 export type Type = 'all' | 'film' | 'series' | 'book' | 'comic' | 'game';
 /** What someone wants to see of it. */
@@ -22,9 +22,15 @@ export const kindOf: Record<Type, { kind: string; category: 'screen' | 'reading'
 export const asked = (view: View) => (view === 'later' ? 'watchlist' : view);
 export const viewOf = (name: string): View => (name === 'watchlist' ? 'later' : (name as View));
 export const typeOf = (kind: string | null) => (Object.keys(kindOf) as Type[]).find((type) => kindOf[type].kind === kind) ?? 'all';
-/** What is watched has one page for all of it, with the filters of For You. Each other type has its own. */
+/** What is watched stands together, with the filters of the page it is on. Each other type has its own parts. */
 export const alone = (type: Type) => kindOf[type].category !== 'screen';
-export const hrefOf = (type: Type) => (alone(type) ? `/progress?kind=${kindOf[type].kind}` : '/progress');
+/** What the library is set to for each part. */
+const all: Record<View, Linked> = {
+  continue: { which: 'kept', seen: 'going', order: 'last' }, next: { which: 'kept', seen: 'next', order: 'last' }, paused: { which: 'kept', seen: 'paused', order: 'last' },
+  later: { which: 'kept', yours: 'later', order: 'added' }, favourites: { which: 'kept', yours: 'liked', order: 'added' }, finished: { which: 'kept', seen: 'seen', order: 'last' }, dropped: { which: 'kept', seen: 'dropped', order: 'last' },
+};
+/** Where all of one part is: in the library, which then shows only that. */
+export const hrefOf = (type: Type, view: View) => libraryPath(type === 'all' ? 'screen' : kindOf[type].kind, all[view]);
 /** How Coast's server is asked for one part. */
 export const pathOf = (view: View, { type, here }: Filter, more: Record<string, string>, username?: string) => {
   const kind = username && type === 'all' ? { kind: 'all' } : kindOf[type];
@@ -33,16 +39,5 @@ export const pathOf = (view: View, { type, here }: Filter, more: Record<string, 
 /** One part as someone looks at it, in one line, and the part back from that. */
 export const keyOf = (view: View, { type, here }: Filter) => `${view} ${type} ${here ? 'here' : 'any'}`;
 export const partOf = (key: string) => key.split(' ')[0] as View;
-/** The part a link to the page names, also as the classic interface calls it. */
-export function named(name: string | null): View | undefined {
-  const view = name === 'watching' ? 'continue' : name === 'up-next' ? 'next' : viewOf(name ?? '');
-  return mine.includes(view) ? view : undefined;
-}
-
-export type Order = 'last' | 'left' | 'title';
-/** What was kept or liked was not watched, and nor is a book, so there the latest is what came last. How much is left is only known of what is watched. */
-export const ordersOf = (view: View, type: Type = 'all'): Choice<Order>[] => [
-  { value: 'last', label: alone(type) || view === 'later' || view === 'favourites' ? 'Latest first' : 'Last watched' }, ...(alone(type) ? [] : [{ value: 'left' as const, label: 'Least left' }]), { value: 'title', label: 'A to Z' },
-];
 /** The parts as they stand side by side. One with nothing in it keeps its place and cannot be chosen. The one that is open can always stay so. */
 export const partsOf = (views: View[], filled: View[] | undefined, open: View) => views.map((view) => ({ value: view, label: labels[view], disabled: view !== open && !!filled && !filled.includes(view) }));

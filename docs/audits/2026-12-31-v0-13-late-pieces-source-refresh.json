@@ -1,0 +1,317 @@
+{
+  "epoch": "v0-13-late-pieces-2026-12-31",
+  "baseline": "2603fea4f1269677530433b630b2787ded20d627",
+  "blanketAcceptance": false,
+  "review": [
+    "Chapters is no longer a way to show a list: a list that used it shows as Ranked in the same order. What was saved stays in the database, only types and comments of the schema change. The automation canvas and the award studio share one frame.",
+    "One new row of numbers on the pages of movies, shows, albums, books, comics and games, read through a new route that only names friends for what they share and stays closed for managed profiles. A collection across the page takes the picture of a title that is there. Who may see what stays as it was.",
+    "The page before stays, at most 600 ms, while the next one has nothing to show.",
+    "Record what match explanations and About now say",
+    "Record the row titles with only their genre cut out",
+    "Record the logos of networks and studios",
+    "Record the pages that moved into Library, For You, profiles and Upcoming",
+    "Record the cards that are fitted from their usual size",
+    "Record what someone began beside their Collection",
+    "Record what someone began beside their Collection",
+    "Every permission has a switch in Backstage, planning and matches are on for everyone, and titles and artwork is a part of the server the owner can close.",
+    "A party takes a late heartbeat for when it was measured, and rows keep still while something plays."
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "192099742ceea842cf62e4db4948c92fa9c7c2f055275553bf9bef207aca9278",
+      "current": "a4a3bc193b211897908f636ec85b86aeee8ffcddaf75d7a22cd9ed54d7412f86"
+    },
+    "docs/experimental-features.md": {
+      "previous": "4b44539be85e605b24768fb7db5e3f3af43a0806196c954c4832ecb0b34d381b",
+      "current": "dd281971bfcfe058542a8a373f0931d1ff09c909d5dc34b5968bae82ae725624"
+    },
+    "docs/social.md": {
+      "previous": "fcd824a7a245dd66a7ff93978f0126fc2462d57d9a31c9b715f72ad34ef9faf5",
+      "current": "33f74366a546b49e1361a5ba408b7f84241fd9de056b4448f2431df19f695844"
+    },
+    "docs/synced-experiences.md": {
+      "previous": "e0e9ea30870738565ac69943ea17edc58f4951c901d9263cfb28925dba699ee8",
+      "current": "564df9a1e45b32fb96bbf219837576ee39f15669e0aa2d16a57d4d031f90b62a"
+    },
+    "docs/taste-match.md": {
+      "previous": "5d3046212e6a699bce6791dd6cec6c98493958d51b98ecd01c974ffb0b3e104d",
+      "current": "8f0853f955c4a5179dcd7d96557f1d0279604df5dd0298ab14e48de646cf3151"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "3b84cd74c9a232d68a50e14c3cc9769f52bdf25171be810a68b68c5ee47cda17",
+      "current": "faf51c51967635a3c622713b76571db6b2e4d61ac3d34a710d4dd495cd24afa5"
+    },
+    "src/lib/auth/rights.ts": {
+      "previous": "690e11bebd9135ca817482030adde655704e781b51ca05510c604cedd5ce9a71",
+      "current": "15884917906a7ed05ed3cbaa4a301a16f4fdb6190dd081f7eefeb6548c361984"
+    },
+    "src/lib/catalogue/overrides/service.server.ts": {
+      "previous": "",
+      "current": "73241131ffe033554fce62ba0381c338a23d11605622a05e54baedd545511fb0"
+    },
+    "src/lib/core/lists/service.server.ts": {
+      "previous": "75df1c96f2c5f8be397fae9d13e6c8afbd9c106b4756dd65692f244b1bdffe1b",
+      "current": "3aa968a238c31112755e488925f521e7f42f7a51c67b88cc17dd1461dc11a682"
+    },
+    "src/lib/features.ts": {
+      "previous": "23f9170a0d5b2b56b39b14890262db0e9fe45bc781bddc0ba457a6acf8339d7e",
+      "current": "376a5bf5469ce1da764b24bf5a7c8d5e4898466ebc1f5dd1e569e1a57ecec309"
+    },
+    "src/lib/media/details.ts": {
+      "previous": "5dafa6862ad45b7f75895fc336d0e6bc9961d0c34013b54ebcf3a5393b7d2f62",
+      "current": "55ed83649ed8d3bc96a9e7d912f666621102885b10f72bb3c4fcc9b0f291b743"
+    },
+    "src/lib/playback/engine.svelte.ts": {
+      "previous": "5496c8849cb84d06b3ae896723d8d7acfe1629280dc153ef87afa4ddc4808372",
+      "current": "8222898cd1bedcf72a1eb09f576d506b8d09218e8b3d0aba4c40b5dcf6ab9ec9"
+    },
+    "src/lib/playback/synced/client.svelte.ts": {
+      "previous": "214b00356153b403798904aefcc603ebfa85eb467f2e21cf3a2362ac54717d4d",
+      "current": "9335991952aa21f0d34ba4c9f7ee7fe6986dfb46b5596f90adf2ed39cc2165bf"
+    },
+    "src/lib/playback/synced/service.server.ts": {
+      "previous": "5d6f3f2d984c00dc190922a9c4a5470690bdbb38e9bc0505b49e3e3870e95bb3",
+      "current": "bbb69442320e4fc7080af71a1043ed6248d86c8bbd2f1ce8a9251edd6928ae6e"
+    },
+    "src/lib/providers/tmdb/details.server.ts": {
+      "previous": "2aa7195829f5b5ebe81c435a88aad5712a5d8d6b6b551c3008dd30e511b639b7",
+      "current": "35ed440ab9890f9911815647373b7eacc6f1239b766b1af143d38cb2270f58d0"
+    },
+    "src/lib/recommendations/generic.server.ts": {
+      "previous": "96c74e2b6259e32b6b9e0e21a1b420e3bd869a3f289aca0d4debc8148f1f7992",
+      "current": "f31845cf285bb1b3411821c0a2b2ec11cd315ad3c49def9065f89f9fda74b214"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "2259c78cb25257e3a660f445ea6b3327df787df8d2c24cf79850086edbcb97ad",
+      "current": "61d456665916dc6d8b9c4a62f91463de4c3b504a9f5e0376a283a71f9d760280"
+    },
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "e0aed1b18305351ab0f435da89884448b80a601ba7282c649c8307d98a940535",
+      "current": "501808e178c2a3d43112ed08a2ba005b8f4d0284576a04c9b354dc5b9304308e"
+    },
+    "src/lib/server/auth/managed-library.server.ts": {
+      "previous": "250777552ab0c1711bd193365c8d8a93ca2f878910b1612297a8bae298544634",
+      "current": "e5d4a5fcd26aa7c74b3ec1e2ff3ec3922b466a13aa21148d0ecc261aa1f66a09"
+    },
+    "src/lib/server/config.ts": {
+      "previous": "32073e58372b6164d1bcf1fdc87ed74930b23c9ef31976e582dfe551495d7dcf",
+      "current": "d1269f64d288caaec3323728185bc865c5d43244bda161a27ae0f5128113634d"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "d89a92dbe18c010081c19d79225d36aaa7ccec513c6dd5fe4c1872ae106911df",
+      "current": "d6368a2e5ea49f1930fc7af5adc9b778e177299328aac67646445086ba829b8c"
+    },
+    "src/lib/server/queries/list-pages.server.ts": {
+      "previous": "b2fc49f79e5f1a3a659af87f9b34f405ab2e1704c73e99eee7a4634543946747",
+      "current": "b4ba4ea942e0bda7b7d7110b229bd43c77f63326ceb6ee7789af53172cc25dbc"
+    },
+    "src/lib/server/queries/screen-pages.server.ts": {
+      "previous": "ca9b3194e9be1f69fddfdbf5a6dbc6ab9163bce2dfa086e84266eac70dddaa19",
+      "current": "fba31f02885b21247fa2127b9b6c055fb0f01078b15bcf3d2bbf6d69034f568c"
+    },
+    "src/lib/server/queries/shelf.server.ts": {
+      "previous": "acd8434364481d3424044267512eee029c64436b46c31fa3a838ef0e27c98b12",
+      "current": "4c6282f515ec5979c1e422414bd7df0cfc05458d6524f495c5f3024f8b94dfcb"
+    },
+    "src/lib/server/queries/work-shelves.server.ts": {
+      "previous": "e7f438c2a2c0fe26396bc2c300525a86067b6f9bfcb04ce8f2b71fab586da71a",
+      "current": "71c9f40e6f7da7daf645673ee492c981f215411d65f41de67ac2d65095ea911f"
+    },
+    "src/lib/social/taste-page.ts": {
+      "previous": "e1d7d81669214c4d6a6de1ac6bfc781de8fd226c6b13b6c583d058865d4016c0",
+      "current": "c0c73e58af72d9710a0110356128fc0d6f487ab8ad6209a5226387b719a1843e"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "7b630c8d2192af652776db55faad79b099d6a9916d2bb08083f6c4c555a94eb6",
+      "current": "25bc7cbe2148edc839600e1af2a22850644135ddff31002dc0681035284a63e5"
+    },
+    "src/lib/social/taste-reasons.ts": {
+      "previous": "c418170b97c9fe105561586e4147973c937ff14417f903e137ec543c8dcf722e",
+      "current": "1dc01a4b45ea8dab30fbd5fc3ceab68292c4e71185faf7f1956feeae3a558e5f"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "1a23f190a188f5dd769d342e6350b9dd1c0f27eca1776438a96fc9f5030ef4d5",
+      "current": "6c62d4eb959b0761b6e230aed89db43b255bb3658345d4aa70b000acc6a72985"
+    },
+    "src/lib/social/taste-said.ts": {
+      "previous": "5bba98d4f022aa01850b1832560b8a8621854661ff6ccca56dddceecbccc68f1",
+      "current": "d842b0741bfd1a20b33248763ee5720a4d4faea75b6e7cc5177b09b32b2da081"
+    },
+    "src/lib/ui/content-revision.svelte.ts": {
+      "previous": "e44a5a0cc9111849054f1f860e3783570d4f4e7b617eb6a02448ec586774b4d2",
+      "current": "9b76a0e98d134e44ae732fad90a7932d50b4e6f0870ca598a03ac8c1dda30a08"
+    },
+    "src/lib/ui/work-menu/CatalogueActions.svelte": {
+      "previous": "f532c325bbec4f3e622bd499168b07a108f2087dc2a829024f0a7398859d2e9e",
+      "current": "41e1810d63f5335d76f95c90c4d7f851902dcf4823482540f226b5c0364d94c5"
+    },
+    "src/lib/ui/work-menu/ScreenActions.svelte": {
+      "previous": "7f43e11e6c4309f6f53e0198a617f1f17248bfba657e4bda6f2d92fec5ecc4fe",
+      "current": "cf900fd9f7f85c96e7f89c56e31adde0c13a083ce8ae917538de50dc2f5d729b"
+    },
+    "src/next/Shell.svelte": {
+      "previous": "0a56584e6fa21f8f62e927c59f98e02be6762a3601bbe506cd24f3d351c2a216",
+      "current": "f8546c1f47d32404e6f7a11bbab1aa32ac9cc788a0f8202d31ac6549cfaf1cf8"
+    },
+    "src/next/card/menu/TitleMenu.svelte": {
+      "previous": "f466572e6da72ab3ecfd03a21ebcaf16cd9dc5197e3dd161b67e2ce2644b8abd",
+      "current": "704fbe3dd7a6fc3979017ad4446225cfd7b9f713492616dc5872ac15f1048f86"
+    },
+    "src/next/card/menu/can.ts": {
+      "previous": "46fba2b38bc3b4315aea08d179e53e9ba5c5c7cc72c4a04939f58615d5b278aa",
+      "current": "99ae10e0a07f68a5d704e422bfdf49a27d0eece40f9f8ae0a6a0f22812e18b3e"
+    },
+    "src/next/discover/sheet.svelte.ts": {
+      "previous": "39b328b820bbf36b2243817f4109e79f4129afdb31998c6c19210dce5ee3bd9e",
+      "current": "eeaf4c21a72c27a08ebb503208027ba1db4dc3793e195c56173709267ab5d39f"
+    },
+    "src/next/for-you/Own.svelte": {
+      "previous": "79eec0a01f0a297bd4547c841288128baecea96ee81d90b324eaf2a05fd5d492",
+      "current": "13ec0c681d5d1013e8fbe2f711488ee6a5eccf9c887bead1550d788400e570dd"
+    },
+    "src/next/for-you/asks.ts": {
+      "previous": "87cf44bb258afc1bcf61b96a2da8e6b947ce474e2d16070b609496206bc6567b",
+      "current": "2dfa918b474b737737ac65f320e791fcca757c48acfb55cfa9893251b33516c9"
+    },
+    "src/next/games/sheet.svelte.ts": {
+      "previous": "15c82f9e06e3973cafbfdd89ec4cadcf71dcce169f813f0af0acff7880b6a946",
+      "current": "ae4e9432c0a06054704363908b5898c7e03b8a899485a695bedca572bd88638e"
+    },
+    "src/next/genres/sheet.svelte.ts": {
+      "previous": "2addeb36d95180ad7174743ade79128501707510fbc047bdfdd9f7d540d203a1",
+      "current": "a1cfb5765c44926f6355e169fac387a7ef4450f3f04e9f04ddf12f04ebae48d0"
+    },
+    "src/next/library/sentence.ts": {
+      "previous": "2c83fffe4c88b15e3a526d0cc77143379be90635ce698348debd27b4c03a6558",
+      "current": "428dbab8dff954f294aba62487c728449494ceb4edb058d9f4b494849c149c69"
+    },
+    "src/next/library/shelf.svelte.ts": {
+      "previous": "70a2b55e0a493cfd79e08a6a51a6ed94b2812274fd6ddc5ab437846c82f8de62",
+      "current": "19809141756e354ac933d11830059dc87aa867ce7de24fed1899b4099ef08c0b"
+    },
+    "src/next/makers/sheet.svelte.ts": {
+      "previous": "c52d1aa49c3a4d501777b799b27efffca382babef76515f6296c4b2cbdd0fc7c",
+      "current": "a142d3b4f7ed764141010be768cf57fe6cff9589ac53c7a56856b76a73f68103"
+    },
+    "src/next/music/sheet.svelte.ts": {
+      "previous": "7e59f8e9f9441e11b6d29caacc9a0adf1e21c12c4e0e036ff7a3eeedf94285e0",
+      "current": "526be057111a1fe2715a168fecf08c99366b0aa6716d3de344e9aee3ced1b218"
+    },
+    "src/next/page/About.svelte": {
+      "previous": "bca2d1f58f7a1a0c37074a4d87647407d7750cc8bc3463b13899a80314cb172d",
+      "current": "1529f4ce2f603d7f7454d984aa1b817491c5ccaeac188204e42fa0b2441ac647"
+    },
+    "src/next/page/Sheet.svelte": {
+      "previous": "829af1a2af0bab9f8e77493d7faa2d972f3b3e6c1499ae766480ab0bd5a82a38",
+      "current": "efb1c667aabe3d56829517bba6fab4b1c7ad20ed0d1afa12f425cc4af5e96b76"
+    },
+    "src/next/page/facts.ts": {
+      "previous": "1d96a8262a94e0b282cb03cdc043c05abe2df5bfa638ded7e6628aeaeafef087",
+      "current": "a0e120abc71d715003d405e83d649dd61797fde16aa045a613d52dbb4a882492"
+    },
+    "src/next/page/sheet.ts": {
+      "previous": "942dba063560a9462ecb201d0fa096313dee6b5d3a7faf682bc3a7885724b33c",
+      "current": "fca0a987854bfafdbdd779ca0106dd6d5435fd632615b0e8eaeca5a896f0cb5c"
+    },
+    "src/next/people/Admins.svelte": {
+      "previous": "352bb4a0b46c45e122a2fe35bc00cd85bcf54d68603d724ad1fb9c0d9fee6295",
+      "current": "2643718e65e1d3a25e69a7cf022332f9346ceabf90db4116307e1c2cbe723fb2"
+    },
+    "src/next/people/access.ts": {
+      "previous": "08b98b484774d4b14660bf82f3e301b0e40003f60e3de81a3303d3d294131df0",
+      "current": "5e717c15f1139b2facda8557f3c02740fa92416c307ac57d5575079374c77359"
+    },
+    "src/next/places.ts": {
+      "previous": "fd6f4a05af1ecdd55ca141b3ef80099fd0eba3b52c9b58858bcf81a1c083121f",
+      "current": "9eb4f1cca2798709e980fddd53ee4b91a0d4d624e5f0e9aaf46eaee404c1edbf"
+    },
+    "src/next/progress/views.ts": {
+      "previous": "f6edd444ebf54ba19304676d4ba12846093c71914da73cde51d28a8dabd33fcf",
+      "current": "fead23f365013340994a4fa11c82442f150187142bbe7dc21ee67365fae846ba"
+    },
+    "src/next/reading/sheet.svelte.ts": {
+      "previous": "1e0134511d1fc08d3cab61dd09f0380ed0fc32948fdbeb2dbc5ee225b4da2b35",
+      "current": "94968fa0866745f051cdac82166716482c5fac5603fc1aea62614b75e4d70a7a"
+    },
+    "src/next/search/bar.svelte.ts": {
+      "previous": "80b7521ce3d8f498839a8e21e2eeaa48d719c6dddae2ec4f65886135c2ece6cc",
+      "current": "c00f753cdc46864b2462f6a55cdef125782f3546138524d47ae941293c8fa739"
+    },
+    "src/next/search/doors.ts": {
+      "previous": "237984cbd1301cbeba4fa3954c331c27464b54faf54cd1d15d44ba3d58687d5f",
+      "current": "c4dd3886421e2f5eda2380ef12c63d10c2152e36369ac4a9c297b262276f600a"
+    },
+    "src/next/search/found.ts": {
+      "previous": "cd63462835cadc9ed4ecadc4901bd2661d1dd36931f03168dd187b948bb792c2",
+      "current": "126042ebf99d9288181eb8a2bdc23b03f424c89636d342fd413da99575d10f36"
+    },
+    "src/next/taste/words.ts": {
+      "previous": "67831141315ec4a35439b02d5652cdf9a7a8c013da02eece0ef23ac65c043bdb",
+      "current": "7aa825148503ef8f0cc41513166c426172ed2de00ca0d9acaa9281afb37a06a6"
+    },
+    "src/next/title/sheet.svelte.ts": {
+      "previous": "a24367e0dd022cf438e8ec4221ed7094b9a73bffc34a0f513e99a3e94bfd69c6",
+      "current": "548b66d21ccc5820f3673d79e5e4041e1dde19208dc976af61627022509c6a01"
+    },
+    "src/routes/(classic)/ui-preview/demo/settings.ts": {
+      "previous": "1980c2e4af74830e4bbf27a90deeedc830652185a43ca4730f02e7c2579998a3",
+      "current": "24b23cdfd79d28057d8b79fad6b3a9a3119ef62b0be1c60b5b7563c64c5ce44f"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "f197b79fe9560b2a0a76a1a1da459b09afc035c96033f184e35b3f4b031ac108",
+      "current": "bc9d379193d986294ea2ce94a147c913696cf54d3239c3278e67010c2444e108"
+    },
+    "tests/experimental-features.test.ts": {
+      "previous": "3d2fe95e51303d04be1e7628e182739c1ff7565c7acfb84763e7a7100ac939dc",
+      "current": "917e635731ccd26c12509cbbefa1ab2f7eede94b78495d570208effad4ad126e"
+    },
+    "tests/features.test.ts": {
+      "previous": "9785c33d5b5d6bf8f482ca169912d7cebeb4026e94f0dc9f16d3f39a932d447a",
+      "current": "058c6f3a9dc271868ce38148c4ca54e95135c8f3174e6659bbadc219c8386085"
+    },
+    "tests/home-new-coast-db.test.ts": {
+      "previous": "03f8b0f7e8907c24937d032766d39ee2751645924e6ad53373122d3a9bfaeb03",
+      "current": "fe36504af5a93a68b8b52b77b9000f942292f412317e687abbfa796504d1d695"
+    },
+    "tests/invites-experiments-db.test.ts": {
+      "previous": "a7a2936a4aa7658f2234d84017ad57bdc3ebed3c63caf03652fbfd0015fd2f99",
+      "current": "d3c6ee4f70e283ad815a29b000b327201f6618aa96b3455ad3bb91810040f912"
+    },
+    "tests/next-places.test.ts": {
+      "previous": "dd81122c83369749ad729463e027a36f05925a4d7379c2bffd7fcf77beb4d60e",
+      "current": "7c89be511c556425a046dd19006291118ec08a472ea50f97305ade524d9b8423"
+    },
+    "tests/next-search-doors.test.ts": {
+      "previous": "863414c6d9e68fc0370db275a3cd4fe7bc1b25730022737e1db4ddda983a6de9",
+      "current": "5d1b7e75383cd1fca3399ddcf0d9173261aa248adb9d7e7d6518752dd404c2bd"
+    },
+    "tests/next-taste.test.ts": {
+      "previous": "f4ae686c12e170915aaa1325a8691a487ab9409b3a59ef1665538076c87bc666",
+      "current": "2ba0b0b07a16ef20e3f62a55046e0dabe70b0b394f15f894f76aef798cfa0129"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "4e6d97deb8b5edd354b58fd049b27bfa5bfc2e0baa8611cd15d8b662e1b4c4b0",
+      "current": "0577249ed47622d7f73e9c37ad7bddf41b199a671c97f266fe86826a724546e2"
+    },
+    "tests/playback-continuation-db.test.ts": {
+      "previous": "e09b71d25226c53e5dee34f95664b8af442ed404bbc7badd4983b7d3be9de4d9",
+      "current": "d8a2b160521ed0f13e3d5d7dfe9b2be1f9ac4816d70c68c591b849a9adf12ee4"
+    },
+    "tests/synced-client.test.ts": {
+      "previous": "f770d78589d1a5867f1b8d38ab4347e6a359cbfd4a8cb1d8b99e9481601736c2",
+      "current": "5be8764d85497f73b3b6f742d56b8c923d9ea14cc3133761d70caf437b932e5d"
+    },
+    "tests/taste-cache-db.test.ts": {
+      "previous": "dce9db9e0f9dc66b5b2f977405abaec7bf936d5211d476e70323f52a80c7b0c3",
+      "current": "cfdcb843be50c02b4ed72b125e78e72cad91d8a42ea8cafc8d08f1d13056c336"
+    },
+    "tests/taste-said-db.test.ts": {
+      "previous": "8790b041fc97f0ba8ac70581b54456a027d1a40aaeaebcdab5cafaa35a98657f",
+      "current": "8bf21183888229f3ad6f7623cb010f7784c15c3a23e0a44ddf0cbc352a70a1fe"
+    },
+    "tests/topics-db.test.ts": {
+      "previous": "e3355feff763aaee86859888530c86a2c7fffb24491bbb5f901f46d80241c4e2",
+      "current": "81506d8d95acde659f3d4a7cb279eea6ed64e0bdf136013bed37b8d218410a1a"
+    }
+  }
+}

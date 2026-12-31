@@ -103,6 +103,7 @@ run('upcoming post-play episodes require the viewer’s Planning permission and 
  const db=getDb(),[current,next,later,following]=f.ids;
  await db.update(s.media).set({releaseDate:'2100-01-01'}).where(inArray(s.media.id,[next,later,following]));
  const [item]=await f.item(current),before=await snapshot(f.user);
+ await db.update(s.users).set({settings:{featurePermissions:{planning:false}}}).where(eq(s.users.id,f.user));
  expect(await playbackContinuation(f.user,item)).toBeNull();
  await db.update(s.users).set({settings:{featurePermissions:{planning:true},features:{planning:true}}}).where(eq(s.users.id,f.user));
  await db.insert(s.metadataSnapshots).values({mediaId:next,provider:'trakt',releaseDate:'2100-01-01',raw:{firstAiredAt:'2100-01-01T18:00:00Z'}});

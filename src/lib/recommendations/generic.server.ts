@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { sql, type SQL } from 'drizzle-orm';
 import { topicFilter, topicsFor } from '#lib/catalogue/topics.server.js';
-import { topicAt } from '#lib/topics.js';
+import { isBucket, topicAt } from '#lib/topics.js';
 import { categoryEnabled } from '#lib/experimental.js';
 import { workCards } from '#lib/collection/query.server.js';
 import { getDb, getSql } from '#lib/server/db/index.js';
@@ -14,7 +14,7 @@ import { permittedMediaSources } from '#lib/server/queries/media.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { publicMedia } from '#lib/social/public.server.js';
 import { browseRowTitle, catalogueRowTitle } from './row-titles';
-import { browseVariants, dynamicKinds, type BrowseVariant, type DynamicKind, type DynamicMedium, type DynamicRow } from './model';
+import { browseVariants, dynamicKinds, type BrowseVariant, type DynamicKind, type DynamicMedium, type DynamicRow, type TopicHere } from './model';
 import { browseSources, libraryKinds } from './browse-sources.server';
 import { kindsByMedium, providerGenreKey, starterGenres, supportsProviderRow } from './row-catalog';
 import { providerCards, unseenProviderCards } from './browse-remote.server';
@@ -98,6 +98,24 @@ export function searchableTopics(userId: string, signal?: AbortSignal) {
       seen.add(key);
       return [genre];
     });
+  });
+}
+
+/** What someone can play of a genre or a theme, for each kind, and the year of the oldest. Only what they may see counts. */
+export function topicHere(userId: string, asked: string, signal?: AbortSignal): Promise<TopicHere> {
+  const name = topicAt(v.parse(genreSchema, asked), new URLSearchParams({ exact: isBucket(asked) ? '1' : '' }));
+  return withReadCancellation(signal, async () => {
+    const config = await getFeatureConfig(userId);
+    if (config.libraryOnly) return { here: [] };
+    const categories = mediumSchema.options.filter(category => categoryEnabled(config, category));
+    const limit = await homeLimit(userId, sql`item.id`);
+    const all = (await Promise.all(categories.map(async category => {
+      const matches = await topicFilter(category, sql`id`, name), kinds = kindsByMedium[category].filter(kind => kind !== 'comic' && kind !== 'book' || categoryEnabled(config, kind));
+      return Array.from(await getDb().execute<{kind:DynamicKind;total:number;since:number|null}>(sql`
+        select kind,count(*)::int as total,extract(year from min(release_date))::int as since from (${catalogue(category, userId, limit, true)}) eligible
+        where ${matches!} and kind in (${sql.join(kinds.map(kind => sql`${kind}`), sql`,`)}) group by kind`));
+    }))).flat(), years = all.flatMap(({since}) => since ?? []);
+    return { here: all.map(({kind, total}) => ({kind, total})), since: years.length ? Math.min(...years) : undefined };
   });
 }
 

@@ -2,7 +2,6 @@
 // Its series stands in the order to read it, with where you are, and the bar at the foot goes along the same. No looks in here.
 import { untrack } from 'svelte';
 import { goto } from '$app/navigation';
-import { page } from '$app/state';
 import type { AudiobookAnswer } from '#lib/audiobooks/model.js';
 import type { ReadingCredit } from '#lib/reading/model.js';
 import type { RunAnswer } from '#lib/reading/pages.js';
@@ -16,7 +15,10 @@ import { Asked } from '../makers/asked.svelte';
 import { told } from '../notes/told';
 import { discussions } from '../together/title.svelte';
 import type { Acts, Fill, Line, Spec } from '../page/sheet';
+import { ratesOf } from '../page/rates';
 import { under } from '../page/under';
+import { stats } from '../stats/row.svelte';
+import { ofReading } from '../stats/read';
 import { picturesOf, stillOf } from '../pictures';
 import { plays } from '../plays.svelte';
 import { friendsOf } from '../title/friends';
@@ -44,7 +46,7 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
   const sound = $derived.by(() => { const path = on && kind === 'book' ? `audiobooks/of/${on}` : ''; return untrack(() => (path ? new Asked<{ audiobook?: AudiobookAnswer }>(path) : undefined)); });
   $effect(() => { const mine = sound; void hands.revision; untrack(() => void mine?.load(mine.stage === 'ready')); return () => mine?.stop(); });
   const heard = $derived(sound?.answer?.audiobook), playing = $derived(heard && plays.ears?.heard(heard.id));
-  // A wrong pair is wrong for everyone here, so only who runs Coast takes it apart. The audiobook then has its own page, to choose the right one.
+  // A wrong pair is wrong for everyone here, so only who may change titles takes it apart. The audiobook then has its own page, to choose the right one.
   let busy = $state(false);
   async function apart({ id }: AudiobookAnswer) {
     busy = true;
@@ -65,18 +67,21 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
   const begins = $derived(Math.max(0, issues.findIndex((one) => one.id === id) - 1)); // by hand: with the one before it, to see where you came from
   const choose = (which: string) => { chosen = which === id ? undefined : which; looked = which; hands.up(); };
   const talks = discussions(hands, () => card);
+  // Where it is known what each of them did, a list of all of them says it twice.
   const facts = $derived.by((): Line[] => (!detail ? [] : [
     ...(credits?.answer?.length ? [...Map.groupBy(credits.answer, ({ role }) => role)].map(([role, all]) => ({ label: role.charAt(0).toUpperCase() + role.slice(1), line: all.map(({ name }) => name).join(', '), long: true })) : []),
-    ...detailsWithTopics(readingFacts(detail.item).filter(({ label }) => label !== 'Series' && label !== 'Issue'), detail.item.topics ?? [], hands.can.all),
-    ...(heard && page.data.user?.role === 'admin' ? [{ icon: 'headphones' as const, label: 'The audiobook is another book', line: 'Takes it off this page, for everyone here', disabled: busy, onclick: () => void apart(heard) }] : []),
+    ...detailsWithTopics(readingFacts(detail.item).filter(({ label }) => label !== 'Series' && label !== 'Issue' && !(label === 'Authors' && credits?.answer?.length)), detail.item.topics ?? [], hands.can.all),
+    ...(heard && hands.can.titles ? [{ icon: 'headphones' as const, label: 'The audiobook is another book', line: 'Takes it off this page, for everyone here', disabled: busy, onclick: () => void apart(heard) }] : []),
   ]));
+  // They are about the one that is up, like the rest of the page.
+  const numbers = stats(hands, () => on || undefined, (all, crowd) => (card && top ? ofReading({ kind, card, pages: top.pages, id: on }, run, all, crowd) : []));
   const rows = $derived.by((): Spec[] => (!detail || !card ? [] : [
     { key: 'run', name: 'In order', as: 'cards', ask: () => around?.once(), at: begins, still: true, guide: true, here: chosen, onpick: choose, onlook: (which) => { looked = which; }, cards: run ? issues.map((one, i) => { const shown = shownOf(one.card); return { place: one.number && Number.isFinite(Number(one.number)) ? one.number : i + 1, title: { ...shown, id: one.id, name: issueName(kind, one, run.name), line: placeIn(issues, i), facts: { ...shown.facts, ...changed.of(one.id) } } }; }) : [] },
     ...(heard ? [{ key: 'chapters', name: 'To listen to', as: 'lines' as const, groups: chaptersOf(heard, hands.can.play) }] : []),
-    ...talks.rows,
+    numbers.row, ...talks.rows,
     { key: 'friends', as: 'friends', ask: () => { known.show([on]); }, friends: friendsOf(known.social[on], !card.watched), art: picturesOf(card, false)[0] },
     pictures.row,
-    { key: 'about', as: 'about', art: stillOf(card), ask: () => credits?.load(), id: on, story: top?.story, details: facts },
+    { key: 'about', as: 'about', art: stillOf(card), ask: () => credits?.load(), id: on, story: top?.story, rates: ratesOf(hands, shownOf(card), !!card.watched), details: facts },
     { key: 'more', name: kind === 'book' ? 'When this one is done' : 'More to read', as: 'cards', cards: more.map((one) => ({ title: shownOf(one) })) },
     under(hands, kind, id, more.length ? undefined : card),
   ]));

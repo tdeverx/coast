@@ -18,6 +18,7 @@ import type { Clips, Picture, Sort, Uses } from '../title/gallery';
 import type { Said as Review } from '../title/about';
 import type { Piece } from '../together/model';
 import type { One as Episode } from '../title/seasons';
+import type { Drawing } from '../stats/pictures';
 import type { What } from '../taste/taste.svelte';
 import type { Shown } from '../titles';
 
@@ -71,18 +72,22 @@ export type Spec = {
   | (Named & { as: 'people'; people: Person[] })
   /** Pictures of one title, all of one sort, and with `clips` its videos in the same row. `href` is where all pictures are. `uses`: what someone may do with a picture. */
   | (Named & { as: 'pictures'; clips?: Clips; sort: Sort; pictures: Picture[]; here?: string; onpick: (id: string) => void; uses?: Uses })
-  | (Named & { as: 'decks' | 'records'; decks: Pick<Pile, 'id' | 'name' | 'line' | 'arts' | 'href'>[] })
+  /** `add`: how another one is made, beside the title. The row is then there without any too, and says `none`. */
+  | (Named & { as: 'decks' | 'records'; decks: Pick<Pile, 'id' | 'name' | 'line' | 'arts' | 'href'>[]; add?: Act; none?: { title: string; line: string } })
   /** Songs by how often they were played. */
   | (Named & { as: 'ranked'; songs: { id: string; name: string; line?: string; art?: string[]; onclick?: () => void }[] })
   /** `loose`: beside each other, as many as there is room for, with nothing round them. */
   | (Named & { as: 'lines'; groups: Group[]; loose?: boolean })
-  /** `art`: a wide picture of it. `fits`: how well it fits whoever looks, and what opens all that is behind that. */
-  | { as: 'about'; id: string; story?: string; art?: string; fits?: Fits; rates?: { title: Shown; facts: Facts }; scores?: { from: string; value: string; href?: string }[]; reviews?: Review[]; details?: Line[] }
+  /** `art`: a wide picture of it. `fits`: how well it fits whoever looks, and what opens all that is behind that. `about`: what a whole page is about that someone can have a taste for, so it says what they think of it. */
+  | { as: 'about'; id: string; story?: string; art?: string; fits?: Fits; about?: What; rates?: { title: Shown; facts: Facts }; scores?: { from: string; value: string; href?: string }[]; reviews?: Review[]; details?: Line[] }
   | { as: 'friends'; friends: Friend[]; art?: string }
   /** Everything there is to get, as one picture. `says`: what stands under it while none is looked at. */
   | (Named & { as: 'mosaic'; art?: string; pieces: { id: string; name: string; line?: string; done?: boolean }[]; here?: string; says?: { name: string; line: string }; onpick: (id: string) => void })
+  /** What someone did with it, each number as a picture of its own. */
+  | { as: 'stats'; drawings: Drawing[] }
   | (Named & { as: 'guide'; days: Channel[]; start: number; on: Map<string, MediaView> })
-  | { as: 'across'; item: MediaView }
+  /** `over`: why it is there, over its name. `acts`: what to do with it, before the way to its page. */
+  | { as: 'across'; item?: MediaView; over?: string; acts?: Act[] }
   | { as: 'together'; piece: Piece }
   /** What asks for itself: a list page by page, what someone is in the middle of, and the places of the library. */
   | { as: 'list'; list: List; shown?: (item: ShelfItem) => Shown; /** What stands before one, when that is another than before the last. */ mark?: (item: ShelfItem) => string | undefined; onfilled?: (items: ShelfItem[]) => void; /** It holds its place while it is asked for. */ waits?: boolean }
@@ -132,8 +137,8 @@ export type Hands = {
   readonly gone: AbortSignal;
   /** Back up to the top. */
   up: () => void;
-  /** Brings one of a row into view. */
-  show: (key: string, at: number) => void;
+  /** Brings one of a row into view, or the row itself to the top. */
+  show: (key: string, at?: number) => void;
 };
 export type Fill = (hands: Hands) => Sheet;
 
@@ -151,12 +156,14 @@ export function there(one: Spec): boolean {
     case 'best': return one.titles.length > 0;
     case 'people': return one.people.length > 0;
     case 'pictures': return one.pictures.length > 0 || !!one.clips?.all.length;
-    case 'decks': case 'records': return one.decks.length > 0;
+    case 'decks': case 'records': return one.decks.length > 0 || !!one.add;
+    case 'across': return !!one.item;
     case 'ranked': return one.songs.length > 0;
     case 'lines': return one.groups.some(({ lines }) => lines.length > 0);
     case 'about': return !!(one.story || one.fits || one.rates || one.scores?.length || one.reviews?.length || one.details?.length);
     case 'friends': return one.friends.length > 0;
     case 'mosaic': return one.pieces.length > 0;
+    case 'stats': return one.drawings.length > 0;
     case 'guide': return one.days.length > 0;
     // What friends or anyone else said, or room to be the first.
     case 'together': return one.piece.as !== 'quotes' || one.piece.own || !!(one.piece.words.length || one.piece.scores?.length || one.piece.outside?.length);
@@ -172,7 +179,8 @@ export function asking(rows: Spec[], near: (key: string) => boolean, filled: (ke
   for (const one of rows) {
     keys.push(one.key);
     const is = loads(one) ? (near(one.key) ? true : filled(one.key)) : there(one) || (open(one.key) ? undefined : false);
-    if (is !== false && !near(one.key)) break;
+    // One picture across the page never says that it is near, so what stands under it is let in with it.
+    if (is !== false && !near(one.key) && !(is && one.as === 'across')) break;
   }
   // Someone comes back to rows that are still there: all above them is there at once too, so they stand where they stood.
   const back = rows.findIndex((one) => one.as === 'visit' && one.had);

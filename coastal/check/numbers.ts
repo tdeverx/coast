@@ -8,7 +8,7 @@ import { parse } from 'svelte/compiler';
  */
 export type Loose = { line: number; what: string; why?: string };
 
-/** Pictures and calendars. Every number in them is a part of what they draw or count, and none is a wait or a size of the kit. */
+/** Pictures and calendars. Every number in them is a part of what they draw or count, and none is a wait or a size of the kit. The drawings of a `Graph`, all of `graphs/`, are the same. */
 export const drawn: Record<string, string> = {
   'effects/weather.ts': 'how rain and snow fall', 'effects/weather-card.ts': 'the shader that draws them', 'effects/marks.ts': 'their shapes', 'effects/settled.ts': 'what lies on an edge', 'effects/Weather.svelte': 'where they are drawn',
   'effects/sky.ts': 'the shader of the sky', 'effects/Sky.svelte': 'where it is drawn', 'effects/shimmer.ts': 'the points of its band',
@@ -124,7 +124,7 @@ export function looseWaits(text: string, svelte: boolean): Loose[] {
 }
 
 export function loose(file: string, text: string): Loose[] {
-  if (outside(file) || file in drawn) return [];
+  if (outside(file) || file in drawn || file.startsWith('graphs/')) return [];
   if (file.endsWith('.css')) return looseStyles(text);
   if (!/\.(svelte|ts)$/.test(file)) return [];
   const styles = [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].flatMap((match) => looseStyles(match[1]!, text.slice(0, match.index + match[0].indexOf('>') + 1).split('\n').length - 1));

@@ -2,7 +2,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Card, Cell, Cells, Deck, Guide, Hero, Mosaic, Rank, Rows, Section, Stack, Text, Waiting } from 'coastal';
+  import { Button, Card, Cell, Cells, Deck, Empty, Guide, Hero, Mosaic, Rank, Rows, Section, Stack, Text, Waiting, screen } from 'coastal';
   import { profilePath } from '#lib/profile/url.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { Known } from '../card/known.svelte';
@@ -14,6 +14,7 @@
   import ListOf from '../library/ListOf.svelte';
   import Progress from '../progress/Progress.svelte';
   import Episodes from '../title/Episodes.svelte';
+  import Stats from '../stats/Stats.svelte';
   import Pictures from '../title/Pictures.svelte';
   import { heroOf, shownOf } from '../titles';
   import About from './About.svelte';
@@ -30,8 +31,9 @@
     onfilled?: (filled: boolean) => void;
   } = $props();
   let row = $state<Section>(), parts = $state<Episodes>(), close = $state(false), looked = $state<number>();
-  /** Brings one of them into view. */
-  export function show(at: number) {
+  /** Brings one of them into view, or all of it to the top. */
+  export function show(at?: number) {
+    if (at === undefined) return row?.bring();
     const which = one.as === 'episodes' && one.all !== 'failed' ? one.all?.[at]?.item.id : undefined;
     if (which) parts?.show(which); else row?.show(at);
   }
@@ -64,13 +66,17 @@
   <Section title={one.name} href={one.href} onnear={near}>{#each one.people as { id, name, line, art, href, onclick } (id)}<Card shape="circle" caption icon="user" {name} {line} {art} {href} {onclick} />{/each}</Section>
 {:else if one.as === 'pictures'}<Pictures {one} onnear={near} />
 {:else if one.as === 'decks' || one.as === 'records'}{@const as = one.as === 'records' ? 'record' : 'pile'}
-  <Section title={one.name} href={one.href} foot onnear={near}>{#each one.decks as { id, href, ...deck } (id)}<Deck {as} {...deck} onclick={() => open(href)} />{/each}</Section>
+  {@const { add, none } = one}
+  {#snippet makes()}<Button {...add!} />{/snippet}
+  {#snippet empty()}<Empty caption sky="clear" title={none!.title} line={none!.line} />{/snippet}
+  <Section title={one.name} href={one.href} bind:this={row} foot end={add && makes} instead={none && !one.decks.length ? empty : undefined} onnear={near}>{#each one.decks as { id, href, ...deck } (id)}<Deck {as} {...deck} onclick={() => open(href)} />{/each}</Section>
 {:else if one.as === 'ranked'}
   <Section title={one.name} href={one.href} high={4} onnear={near}>{#each one.songs as { id, ...song }, i (id)}<Rank as="line" place={i + 1}><Card place="side" shape="square" caption icon="music" {...song} /></Rank>{/each}</Section>
 {:else if one.as === 'lines'}
   <Section title={one.name} href={one.href} list onnear={near}>{#each one.groups as { label, title, lines } (label)}{#if one.loose}{#each lines as line, i (i)}<Cell {...line} />{/each}{:else if lines.length}<Cells {title} label={title ? undefined : label}>{#each lines as line, i (i)}<Cell {...line} />{/each}</Cells>{/if}{/each}</Section>
 {:else if one.as === 'together'}<Together piece={one.piece} {known} onnear={near} />
 {:else if one.as === 'about'}<About {one} onnear={near} />
+{:else if one.as === 'stats'}<Stats drawings={one.drawings} onnear={near} />
 {:else if one.as === 'friends'}{@const { art } = one}
   <Section title="Friends" list onnear={near}>{#each one.friends as { id, says, face } (id)}<Rows label={says} notes={[{ id, title: says, faces: [face], art, open: () => open(profilePath(id)) }]} />{/each}</Section>
 {:else if one.as === 'mosaic'}{@const { pieces, art, says, here, onpick } = one}{@const now = pieces[looked ?? -1] ?? pieces.find(({ id }) => id === here)}
@@ -80,8 +86,12 @@
   </Stack></Section>
 {:else if one.as === 'guide'}{@const { on } = one}
   <Section title={one.name} onnear={near}><Guide channels={one.days} start={one.start} says={clock}>{#snippet children(slot, picture)}{@const item = on.get(slot.id)}{#if item}<Title title={shownOf(item, true)} wide still {picture} {known} />{/if}{/snippet}</Guide></Section>
-{:else if one.as === 'across'}{@const { item } = one}
-  <Hero place="across" titles={[heroOf(item, {}, canOf(page.data).all)]} onopen={() => open(`/media/${item.id}`)}>{#snippet actions()}<Top acts={{ title: shownOf(item), main: [{ icon: 'info', label: 'Learn more', onclick: () => open(`/media/${item.id}`) }] }} />{/snippet}</Hero>
+{:else if one.as === 'across'}{@const { item, over, acts } = one}
+  {#if item}
+    {@const learn = { icon: 'info' as const, label: 'Learn more', onclick: () => open(`/media/${item.id}`) }}
+    <!-- A small screen has no room for both. There the picture itself opens it. -->
+    <Hero place="across" titles={[{ ...heroOf(item, {}, canOf(page.data).all), path: over }]} onopen={learn.onclick}>{#snippet actions()}<Top acts={{ title: shownOf(item), main: acts ?? [learn], more: acts && !screen.narrow ? [learn] : [] }} />{/snippet}</Hero>
+  {/if}
 {:else if one.as === 'list'}{@const { list, shown, mark, onfilled: hears, waits } = one}
   {#snippet marked(drawn: import('svelte').Snippet, item: import('#lib/ui/shelves/types.js').ShelfItem, before: import('#lib/ui/shelves/types.js').ShelfItem | undefined)}{@const now = mark!(item)}{#if now && (!before || mark!(before) !== now)}<Rank place={now} art={shownOf(item).wide || shownOf(item).tall}>{@render drawn()}</Rank>{:else}{@render drawn()}{/if}{/snippet}
   <ListOf {list} {known} quiet={!waits} as={shown} one={mark && marked} onnear={near} onfilled={(is, items) => { onfilled?.(is); if (is) hears?.(items); }} />

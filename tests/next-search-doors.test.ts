@@ -22,8 +22,10 @@ describe('what else the search opens', () => {
   });
   test('old and new names reach Pinned directly when this viewer can keep titles', () => {
     for (const text of ['pinned', 'favourites', 'favorites']) expect(finds(text)).toContain('pinned');
-    expect(doors.find(one => one.id === 'pinned')?.to).toBe('/progress?view=favourites');
+    expect(doors.find(one => one.id === 'pinned')?.to).toBe('/library?kind=screen&which=kept&yours=liked&order=added');
+    for (const text of ['later', 'watchlist']) expect(finds(text)).toContain('later');
     expect(ids(sides({ ...everything, pins: false }, does))).not.toContain('pinned');
+    expect(ids(sides({ ...everything, pins: false }, does))).not.toContain('later');
   });
   test('each leads somewhere, and none is there twice', () => {
     expect(new Set(ids(doors)).size).toBe(doors.length);

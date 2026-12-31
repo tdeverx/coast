@@ -16,7 +16,7 @@ import { getFeatureConfig } from '../features';
 import { AppError } from '../security/errors';
 import { PAGE_SIZE } from './pagination';
 import { among } from './screen-pages.server';
-import { keptOf, shelfOf, type Found } from './shelf.server';
+import { begunBy, outOf, keptOf, shelfOf, type Found } from './shelf.server';
 
 export const workTypes = ['music', 'book', 'comic', 'game'] as const satisfies LibraryType[];
 export type WorkType = (typeof workTypes)[number];
@@ -60,7 +60,7 @@ async function allow(userId: string, type: WorkType) {
   if (!libraryTypeEnabled(await getFeatureConfig(userId), type)) throw new AppError(403, 'This medium is turned off.', 'feature_disabled');
 }
 
-/** Every album, artist, song, book, comic or game someone has, with only what it takes to choose and to sort. `kept`: all of them in their Collection instead, and whether each can be played. */
+/** Every album, artist, song, book, comic or game someone has, with only what it takes to choose and to sort. `kept`: all of them in their Collection instead and what else they began, and whether each can be played. */
 export async function workShelf(userId: string, type: string | null, signal?: AbortSignal, { part, kept = false }: { part?: string | null; kept?: boolean } = {}): Promise<ShelfAnswer> {
   const which = v.parse(v.picklist(workTypes), type), of = v.parse(v.picklist(musicParts), part ?? 'album');
   await allow(userId, which);
@@ -70,9 +70,9 @@ export async function workShelf(userId: string, type: string | null, signal?: Ab
     const reads = which === 'book' || which === 'comic';
     // Someone can have put a book among their comics, so both are looked through.
     const ids = kept ? await collectionIds(userId, reads ? 'reading' : which, which === 'music' ? [of] : reads ? ['book', 'comic'] : [which]) : undefined;
-    const rows = Array.from(await getDb().execute(sql`select found.*,rated.value as stars,${keptOf(userId, sql`found.id`)} as kept from (${sources[which](userId, (id, here) => (ids ? among(id, ids) : here), of)}) found
+    const rows = Array.from(await getDb().execute(sql`select found.*,rated.value as stars,${keptOf(userId, sql`found.id`)} as kept from (${sources[which](userId, (id, here) => (ids ? sql`(${among(id, ids)} or ${id} in (${begunBy(userId, which)}))` : here), of)}) found
       left join ratings rated on rated.media_id=found.id and rated.user_id=${userId} left join tracking_state on tracking_state.media_id=found.id and tracking_state.user_id=${userId} ${shown ?? sql``} order by found.added,found.id`), (row) => row as Found);
-    return shelfOf(userId, ids ? rows : rows.map((row) => ({ ...row, here: null })), reads ? 'reading' : which);
+    return shelfOf(userId, ids ? outOf(rows, ids) : rows.map((row) => ({ ...row, here: null })), reads ? 'reading' : which);
   });
 }
 

@@ -1,0 +1,31 @@
+{
+  "epoch": "credits-chapter-2026-12-31",
+  "baseline": "438478783a589d2453024b56dcb481cbecef5046",
+  "blanketAcceptance": false,
+  "review": [
+    "When the media server answers that it marked no credits, a chapter named after the credits in the last quarter counts as them, up to the chapter after it. The server's own marks come first, and nothing stands in while it did not answer.",
+    "No request is added: the name comes with the chapters that were already read, and only whether it names the credits is kept. A movie or an episode then counts as watched from those credits on, as with marked ones."
+  ],
+  "files": {
+    "src/lib/playback/service.server.ts": {
+      "previous": "087dd9aca1d08d7a6a3f4a432d6cba7e5f1dc6486f60cec3e68547acadd5c908",
+      "current": "8f354d3faa6ddec1b02974211d6a98a715eb95a6778fb615825c0b62d609d30e"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "c6db37ff16f2245c87df150cf407461071875a40172ce0fbd6192e77bae4f04d",
+      "current": "067ecd33189340f7c0750d952fdfaefe969a45bad3ca01fff2f2c00c6efd6294"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "2d41754f00f188e4c472494d6da3d08acc91057a411d112ff949ca0e1365f084",
+      "current": "aca84b3d09c099272e1fb885aa865e542226c7a9b8b734a9b1ac249409e0d636"
+    },
+    "tests/playback-generation-db.test.ts": {
+      "previous": "ccd7e304b67933d1473245913f6c210a7ef3898a58bcb924c8afde2a2f03ae01",
+      "current": "1940f0296d1cc5e1b522dc3eeae2d385b540cc3898ff405939ab566a69e1e9ed"
+    },
+    "tests/provider-contracts.test.ts": {
+      "previous": "e27cf8e34db7b2085bbd01d3f7d2aaf905082670ab4ec8f5ee6b0ad23c4a4a54",
+      "current": "7f58dd9a0bb8dd55796f55ee148d784b9dc0b875009e873ebd8a6c5b75b5c83e"
+    }
+  }
+}

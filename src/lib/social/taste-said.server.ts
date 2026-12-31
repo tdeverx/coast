@@ -14,16 +14,16 @@ import {tmdbCastFeatures} from '#lib/providers/tmdb/taste-credits.js';
 import type {CastMember, CatalogueFacts} from '#lib/providers/contracts.js';
 import {localPeople} from '#lib/catalogue/screen-credits.server.js';
 import {answerTitle,titleAnswers} from './title-taste.server';
-import type {MatchReason} from './taste-reasons';
+import {cardReason,type Because,type MatchReason} from './taste-reasons';
 import {personStatements, statementTarget} from './taste-people.server';
 import {isPerson, personKey, screenRoles} from './taste-people';
 import {BoundedStore} from './taste-store';
 import {publishedScoreRevisionSql,scheduleTasteRefresh} from './taste-cache.server';
-import {isTrait,ofOf,statementRatingMinimum,statementSources,tasteOf,traitsOf,wordOf,type Rated,type Reason,type Said,type Statement,type Taste,type Trait,type TasteWork} from './taste-said';
+import {isTrait,ofOf,statementRatingMinimum,statementSources,tasteOf,traitsOf,wordOf,type Rated,type Ratings,type Reason,type Said,type Statement,type Taste,type Trait,type TasteWork} from './taste-said';
 import type {TasteFeature,TasteMedium} from './taste-profile';
 import {canonicalTrait,searchWords,topicOf} from '../topics';
 import {buildFamilyAliases} from './taste-personal-evidence.server';
-import type {TasteAnswer,TasteChoice,TasteGroup,TasteOffer,TasteRefused} from './taste-page';
+import type {TasteAnswer,TasteChoice,TasteGroup,TasteFor,TasteOffer,TasteRefused} from './taste-page';
 
 /** by hand: how long what a title is about is held before it is read again, and how many titles stand for what there is to pick from. */
 const FRESH=30*60_000,SAMPLE=6000,RATED=5000,BATCH=1000;
@@ -110,6 +110,14 @@ export async function tasteAnswers(userId:string) {
   const traits = Object.fromEntries(statements.map(({trait,how}) => [trait,how]));
   return {traits,titles};
 }
+/** What someone thinks of a studio, a network, a genre, a theme or someone, for the page of that. */
+export async function tasteFor(userId:string,asked:string):Promise<TasteFor>{
+ await requireFeature(userId,'personalisation');
+ if(!isTrait(asked))throw new AppError(400,'Choose something from the list.');
+ const trait=canonicalTrait(asked),{taste,statements}=await personTaste(userId);
+ const how=statements.find(one=>canonicalTrait(one.trait)===trait)?.how;
+ return {how,ratings:taste.ratingsOf(trait)};
+}
 /** What someone said, turned down and rated, ready to weigh. It is read again as soon as any of that changes. */
 export async function personTaste(userId:string):Promise<Person>{
  const sql=getSql();
@@ -137,7 +145,7 @@ export async function personTaste(userId:string):Promise<Person>{
    where r.user_id=${userId} and w.category=any(${sql.array(allowed,'TEXT')}::text[]) and w.kind in ('movie','show','album','artist','game','book','comic') and coalesce(m.title,g.title,a.title,b.title) is not null and (${!seen} or r.media_id=any(${list(seen??[])}::uuid[])) order by r.updated_at desc limit ${RATED}`),
  ]);
  const families=buildFamilyAliases(rated);
- const traits=await workTraits(rated.map(({id})=>id)),all=Array.from(rated,({id,title,stars}):Rated=>({id,title,stars:Number(stars),traits:traits.get(id)?.traits??[],family:families[id]}));
+ const traits=await workTraits(rated.map(({id})=>id)),all=Array.from(rated,({id,title,stars,medium}):Rated=>({id,title,medium,stars:Number(stars),traits:traits.get(id)?.traits??[],family:families[id]}));
  const said=Array.from(statements,one=>({trait:one.trait,name:topicOf.get(canonicalTrait(one.trait))?.name??one.name,how:Number(one.how) as Said,sure:one.sure})),called=new Map(said.map(({trait,name})=>[trait,name]));
  // Only used while the job is pending. A published fold knows its own eligible count.
  const mature = new Set<TasteMedium>();
@@ -151,23 +159,28 @@ export async function personTaste(userId:string):Promise<Person>{
  return person;
 }
 
+type Told={score:number|null;reasons:Reason[];prior?:number;pattern?:string;exception?:Because;ratings?:(trait:Trait)=>Ratings|undefined};
 /** Explanations always use the viewer's words. Only cold models need a numeric adjustment. */
 export async function withSaid(userId:string,targets:readonly {id:string;root:string;score:number|null;trained?:boolean;medium?:TasteMedium;trace?:Map<Trait,number>}[]){
  const {taste,statements,rated,mature}=await personTaste(userId);
- if(!targets.length||(!statements.length&&!rated.length))return new Map<string,{score:number|null;reasons:Reason[];prior?:number;pattern?:string}>();
+ if(!targets.length||(!statements.length&&!rated.length))return new Map<string,Told>();
  const traits=await workTraits(targets.map(({root})=>root));
- return new Map(targets.map(({id,root,score,trained,medium,trace})=>{
+ const saidNames = new Map(statements.map(({trait,name}) => [canonicalTrait(trait),name]));
+ const called = (trait:Trait) => topicOf.get(trait)?.name ?? saidNames.get(trait) ?? nameOf(trait);
+ return new Map(targets.map(({id,root,score,trained,medium,trace}):[string,Told]=>{
    const work = traits.get(root) ?? {id:root, traits:[]};
    const fitted = trained ?? (!!medium && mature.has(medium));
    const prior = !fitted && score === null ? taste.pendingRating(work) : undefined;
    const match = taste.matchOf(work, prior ?? score, undefined, fitted, trace);
    const pattern = prior === undefined ? undefined : taste.patternName(work);
    const reasons = match.score === null ? [] : taste.reasonsOf(work,match,true);
-   return [id, {score:match.score, prior, pattern, reasons}] as const;
+   const {exception:but} = match;
+   return [id, {score:match.score, prior, pattern, reasons, ratings:trait => taste.ratingsOf(trait,medium,root),
+     exception:but && {from:but.from, trait:but.because, name:called(but.because)}}];
  }));
 }
 /** The one reason that fits under a card or beside a score: what speaks for it, or for a low score what speaks against it. */
-export const shortReason=(score:number,reasons:readonly MatchReason[])=>reasons.find(({good,points})=>points!==0&&good===(score>=50))?.short;
+export const shortReason=(score:number,reasons:readonly MatchReason[])=>cardReason(reasons.find(({good,points,minor})=>!minor&&points!==0&&good===(score>=50)));
 
 const workOf=(item:unknown)=>{const one=item as {id?:string;workId?:string|null;href?:string};return one.href===undefined?one.id:one.workId??undefined;};
 /** Takes out what someone turned down or hates, wherever Coast suggests something by itself. `genre`: what the row is about, so that alone hides nothing. */

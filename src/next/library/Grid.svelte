@@ -6,6 +6,7 @@
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import type { Known as Knows } from '../card/known.svelte';
   import { canOf } from '../card/menu/can';
+  import { whileEmpty } from '../empty.svelte';
   import type { Setting } from '../narrow';
   import { narrows } from '../narrows.svelte';
   import { plays } from '../plays.svelte';
@@ -14,7 +15,7 @@
   import NoneLike from './NoneLike.svelte';
   import { marksOf } from './sentence';
   import type { Known, Shelf } from './shelf.svelte';
-  let { shelf, name, settings, all = `Show all ${name.toLowerCase()}`, known, as, draws = true, none, onclear }: {
+  let { shelf, name, settings, all = `Show all ${name.toLowerCase()}`, known, as, wide, draws = true, none, onclear }: {
     shelf: Shelf<Item, All>;
     /** What it is, for a screen reader. */
     name: string;
@@ -25,6 +26,8 @@
     known?: Knows;
     /** What a card says, see `Group`. */
     as?: (item: Item, id: string) => Shown;
+    /** Every card is its wide picture, whatever it is. */
+    wide?: boolean;
     /** One of them can be picked blindly. */
     draws?: boolean;
     /** What it says when there is nothing to choose from at all, where the page has nothing else for that. */
@@ -33,6 +36,7 @@
     onclear?: () => void;
   } = $props();
   let list = $state<ReturnType<typeof Lazy>>(), at = $state<string>();
+  whileEmpty(() => !shelf.now && !shelf.failed);
   const can = $derived(canOf(page.data)), lots = $derived(shelf.lots), music = $derived(shelf.kind === 'music');
   /** Picking a book or a game blindly is no way to begin one. */
   const able = $derived(draws && can.play ? shelf.found.filter(({ here, kind = shelf.kind }) => here !== false && (music || kind === 'movie' || kind === 'show')) : []);
@@ -48,7 +52,7 @@
 <Section title={name} alone list="whole" shown={shelf.as} instead={shelf.failed && !shelf.now ? away : !shelf.now ? waiting : lots.length ? undefined : nothing}>
   <Letters label="Go to" marks={marksOf(lots, shelf.said.order)} {at} onto={(key) => list?.show(key)}>
     <Lazy bind:this={list} label={name} gap="section" items={lots} key={({ key }) => key} heights={shelf.heights} onat={(key) => (at = key)}>{#snippet children(lot)}
-      <Group {shelf} {lot} {known} {as} />
+      <Group {shelf} {lot} {known} {as} {wide} />
     {/snippet}</Lazy>
   </Letters>
 </Section>

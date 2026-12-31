@@ -1,4 +1,4 @@
-<!-- One list someone made: what it is on top, and then all of it, on the grid of the library or in chapters. -->
+<!-- One list someone made: what it is on top, and then all of it, on the grid of the library. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { page } from '$app/state';
@@ -8,12 +8,12 @@
   import { growing } from '../card/growing.svelte';
   import type { Known } from '../card/known.svelte';
   import { canOf } from '../card/menu/can';
+  import { whileEmpty } from '../empty.svelte';
   import Grid from '../library/Grid.svelte';
   import { partsIn, settingsOf } from '../library/sentence';
   import { listOf } from '../library/shelf.svelte';
   import { isWide, picturesOf } from '../pictures';
   import { plays } from '../plays.svelte';
-  import Chapters from './Chapters.svelte';
   import { making } from './making.svelte';
   import { factsOf } from './words';
   let { id, known, onname }: { id: string; known?: Known; onname?: (name: string) => void } = $props();
@@ -27,6 +27,7 @@
   $effect(() => { if (fronts.length) cards.want(fronts); });
   const front = $derived.by(() => { const all = cards.of(fronts); return all.find(isWide) ?? (cards.has(fronts) ? all[0] : undefined); });
   const top = $derived<Featured | undefined>(list && (front || cards.has(fronts)) ? { id: list.id, name: list.name, art: front && picturesOf(front, true, 'whole'), story: list.description, facts: factsOf(list.many, list.seen) } : undefined);
+  whileEmpty(() => !top && !none && !shelf.failed);
 
   const able = $derived(order.filter(({ here }) => here)), next = $derived(able.find(({ seen }) => seen !== 2) ?? able[0]);
   const play = () => { if (list?.playlist && can.all) void plays.sequence({ kind: 'playlist', id }); else if (next) void plays.media(next.work!); };
@@ -40,11 +41,11 @@
 {/snippet}
 {#snippet hero()}
   {#if shelf.failed && !list}<Lost stage={shelf.gone ? 'gone' : 'failed'} what="list" why="It was deleted, or it is somebody else’s." onretry={() => void shelf.load()}><Button material="clear" icon="list" label="Your lists" href="/lists?view=all" /></Lost>
-  {:else if none}<Hero full titles={[{ id, name: list!.name, story: 'Nothing in it yet.', sky: 'clear' }]}>{#snippet actions()}<Button material="clear" icon="plus" label="Put something in" onclick={() => void making.edit(id)} />{/snippet}</Hero>
+  {:else if none}<Hero full titles={[{ id, name: list!.name, story: list!.description || 'Nothing in it yet.', sky: 'clear' }]}>{#snippet actions()}<Button material="clear" icon="plus" label="Put something in" onclick={() => void making.edit(id)} />{/snippet}</Hero>
   {:else if top}<Hero titles={[top]} covered={growing.busy} {actions} />
   {:else}<Hero titles={[{ id, name: list?.name ?? 'Your list', loading: true }]}>{#snippet actions()}<Waiting as="buttons" />{/snippet}</Hero>{/if}
 {/snippet}
 
 <Page {hero}>
-  {#if list && !none}{#if list.layout === 'chapters'}<Chapters {shelf} {known} />{:else}<Grid {shelf} name={list.name} settings={settingsOf(shelf, { genres: shelf.all?.genres, parts: partsIn(order), own: true })} all="Show all of it" {known} />{/if}{/if}
+  {#if list && !none}<Grid {shelf} name={list.name} settings={settingsOf(shelf, { genres: shelf.all?.genres, parts: partsIn(order), own: true })} all="Show all of it" {known} />{/if}
 </Page>

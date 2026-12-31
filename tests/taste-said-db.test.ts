@@ -5,7 +5,7 @@ import {tasteRevisionSql} from '../src/lib/social/taste-cache.server';
 import {recommendationRows} from '../src/lib/recommendations/query.server';
 import {dynamicFeed} from '../src/lib/recommendations/feed.server';
 import {yourRows} from '../src/lib/recommendations/your-rows.server';
-import {findTaste,keepTaste,personTaste,refusals,refuse,sayTaste,suggested,tasteOffers,tastePage,withSaid,workTraits} from '../src/lib/social/taste-said.server';
+import {findTaste,keepTaste,personTaste,refusals,refuse,sayTaste,suggested,tasteFor,tasteOffers,tastePage,withSaid,workTraits} from '../src/lib/social/taste-said.server';
 import {selectedItemMatches} from '../src/lib/social/taste-personal-match.server';
 import {handleProfile} from '../src/lib/server/api/profile.server';
 import type {ApiContext} from '../src/lib/server/api/context.server';
@@ -179,4 +179,13 @@ run('the addresses are only ever about whoever is signed in',async()=>{
  await call('POST','profile/taste',{trait:'genre:horror',how:null});
  expect((await personTaste(user)).statements).toEqual([]);
  for(const body of [{trait:'horror',how:1},{trait:'genre:Horror',how:1},{trait:'genre:horror',how:3}])await expect(call('POST','profile/taste',body)).rejects.toThrow();
+});
+run('a studio says what its viewer said and gave it, and nobody else hears of it',async()=>{
+ await getSql()`delete from ratings where user_id=${user}`;
+ await getSql()`delete from taste_statements where user_id=${user}`;
+ await rate('spirited',5);await rate('totoro',4);
+ await sayTaste(user,'studio:studio ghibli',2);
+ expect(await tasteFor(user,'studio:studio ghibli')).toMatchObject({how:2,ratings:{many:2,stars:4.5,best:{title:'Spirited Away',stars:5},worst:{title:'My Neighbor Totoro',stars:4}}});
+ expect(await tasteFor(other,'studio:studio ghibli')).toEqual({how:undefined,ratings:undefined});
+ await expect(tasteFor(user,'nothing')).rejects.toThrow();
 });

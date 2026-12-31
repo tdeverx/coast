@@ -138,7 +138,7 @@ export class Bar {
   readonly places = $derived(placesFor({
     ...(page.data as Record<'experimentalMusic' | 'experimentalGaming' | 'experimentalBooks' | 'experimentalComics', boolean>),
     features: { ...page.data.capabilities, social: page.data.capabilities.social && !page.data.user?.access?.libraryOnly },
-    planning: page.data.experiments?.planning, limited: page.data.user?.access?.libraryOnly, parts: page.data.homeParts,
+    planning: page.data.experiments?.planning, limited: page.data.user?.access?.libraryOnly,
   }));
   /** A profile only has Discover when its home says so. */
   readonly #discovers = $derived(!page.data.user?.access?.libraryOnly || !!page.data.homeParts?.discover && 'screen');
@@ -239,7 +239,7 @@ export class Bar {
   /** Whose history this page is. */
   readonly past = $derived(page.url.searchParams.get('view') === 'history' ? /^\/profile\/([^/]+)$/.exec(page.url.pathname)?.[1] : undefined);
   /** Where someone is, in words: the place, or the one genre, studio, network or person. A title's page says its own name. */
-  readonly where = $derived(this.spot ? this.spot : this.thing?.home || this.here ? this.here?.name : this.thing ? nameAt(page.url.pathname, page.url.searchParams) ?? this.person : page.url.pathname.startsWith('/progress') ? 'Progress' : this.past ? 'History' : undefined);
+  readonly where = $derived(this.spot ? this.spot : this.thing?.home || this.here ? this.here?.name : this.thing ? nameAt(page.url.pathname, page.url.searchParams) ?? this.person : this.past ? 'History' : undefined);
   /** What the library is sorted and filtered by, when that is not how it comes. */
   readonly set = $derived(this.narrow && changed(this.narrow.settings).length ? wordsOf(this.narrow.settings) : '');
   /** Just before another page comes: what this one is called and how far down it is. */

@@ -17,7 +17,9 @@
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
   import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
   import { api, refreshRouteDependencies } from '#lib/ui/client.js';
+  import { holdContentRevision } from '#lib/ui/content-revision.svelte.js';
   import { falls } from './falls';
+  import { clearEmpty, isEmpty, passing } from './empty.svelte';
   import { along, clearFoot, foot } from './foot.svelte';
   import { keepPictures } from './kept';
   import { onScreenPress, push, settleScreen } from './push.svelte';
@@ -85,7 +87,7 @@
   provideBar(search);
   $effect(() => { if (search.open) untrack(() => hub.close()); });
   // The page before is still in sight while it makes way, but what it said to the rest of the screen is over as soon as another one is there.
-  $effect.pre(() => { void search.page; untrack(() => { search.turned(); clearFoot(); growing.leave(); }); });
+  $effect.pre(() => { void search.page; untrack(() => { search.turned(); clearFoot(); clearEmpty(); growing.leave(); }); });
   // On a phone the open search takes the whole width.
   const alone = $derived(screen.phone && search.open);
 
@@ -186,7 +188,7 @@
   // An address of the classic settings, which signing in to Trakt or Steam comes back to, opens the same place in the sidebar.
   $effect(() => {
     const { url } = page;
-    untrack(() => { if (opens(url)) void goto('/for-you', { replaceState: true }).then(() => { if (url.pathname === '/search') void search.seek(url.searchParams); }); });
+    untrack(() => { if (!opens(url)) return; passing.is = true; void goto('/for-you', { replaceState: true }).then(() => { if (url.pathname === '/search') void search.seek(url.searchParams); }).finally(() => { passing.is = false; }); });
   });
   // The search finds the settings too, and sets the simple ones where it stands.
   search.sets = {
@@ -245,8 +247,8 @@
   $effect(() => { growing.covered = full || hub.open || search.open; });
   $effect(() => { void user?.id; return forgetAll; });
   // Over a film the pill is away, so what there is to say stands over the film: the next episode first, then the rest. On a page only what is for right now does, like a seat someone saved you or a plan that starts, and what you just did in the open sidebar.
-  const loud = $derived([...hub.going.ready, ...(playback.whole ? [...playback.offer, ...(history?.notes ?? [])] : (history?.notes.filter(history.loud) ?? []))]);
-  const leave = (note: NoteContent, sent?: boolean) => { if (hub.going.ready.some(({ id }) => id === note.id)) hub.going.later(); else if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note, sent); };
+  const loud = $derived([...hub.going.ready, ...(playback.whole ? [...hub.going.late, ...playback.offer, ...(history?.notes ?? [])] : (history?.notes.filter(history.loud) ?? []))]);
+  const leave = (note: NoteContent, sent?: boolean) => { if (hub.going.ready.some(({ id }) => id === note.id)) hub.going.later(); else if (hub.going.late.some(({ id }) => id === note.id)) hub.going.hushed(); else if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note, sent); };
   let said: NoteContent | undefined = $state.raw(), stands = $state(0);
   // On a page the pill with the chat makes way for that, where the two would meet.
   /** On a phone on its side the top of a page fills the screen, down to its Play. The bar would lie over that, so it comes once someone goes on down. */
@@ -255,6 +257,11 @@
   const free = $derived(!full && !alone && !picks.on && !(making.on && !listing) && !(screen.narrow && hub.open)), goes = $derived(free && !opening ? along.is : undefined);
   // What is said stands over the bar of a page, as over the controls of a film.
   const lifted = $derived(!playback.whole && !listening.whole && !goes && said && (screen.phone || side() === 'middle') ? stands : 0);
+  // By whether there is one alone: who it is changes while it lasts.
+  const waiting = $derived(hub.going.holds);
+  $effect(() => { if (waiting) return untrack(hub.going.watchWaits); });
+  /** The small player stands still for someone, and says so where its own line is. */
+  const resting = $derived(hub.going.waits && playback.small && { ...playback.small, line: hub.going.waits.title });
   /** The chat of the party you are in. */
   const talk = new Talk(partyHere(() => user?.id, () => levelOf(user, user?.areas ?? openAreas, 'people') === 'change'));
   $effect(() => { plays.with = playback; plays.ears = listening; return () => { plays.with = plays.ears = undefined; }; });
@@ -322,6 +329,14 @@
   const present = $derived(!!user && (data.capabilities.social && data.capabilities.presence || !!data.homeParts?.friends));
   $effect(() => { if (present) return startPresence(() => !!player.session && !player.paused, () => false, () => !!player.session); });
 
+  // While something plays the rows of a page stay as they are, also when a look at the session finds something new, like the progress of what plays. They catch up
+  // on the next page, once it is over, and when it was on hold for a while.
+  const runs = $derived(playback.engine.active ? !player.paused : !!listening.book && !listening.paused), on = $derived(playback.engine.active || !!listening.book);
+  let rests = $state(false);
+  // by hand: a minute on hold, longer than a party ever waits for someone, and as long as between two looks at the session.
+  $effect(() => { if (runs || !on) { rests = false; return; } const timer = setTimeout(() => { rests = true; }, 60_000); return () => clearTimeout(timer); });
+  $effect(() => { void page.url.pathname; if (on && !rests) return untrack(() => holdContentRevision(page.data)); });
+
   // The session is looked at once a minute and when the window comes back. One that ran out leads to signing in, and back here after.
   onMount(() => {
     const stop = user ? installBrowserDiagnostics() : () => {}, deaf = user ? onGlassStop(glassStopped) : () => {};
@@ -346,7 +361,7 @@
 <svelte:document onvisibilitychange={() => { if (document.hidden) void flushObservations(); }} />
 
 <!-- A card that has grown belongs to its page, and leaves with it. -->
-{#snippet content()}<Pages id={search.page} turn={search.comes}>{@render children()}{#each growing.ups as up (up.key)}<Grown {up} />{/each}</Pages>{/snippet}
+{#snippet content()}<Pages id={search.page} turn={search.comes} empty={isEmpty}>{@render children()}{#each growing.ups as up (up.key)}<Grown {up} />{/each}</Pages>{/snippet}
 
 {#snippet bar()}
   <Dock at="top" shown={!hub.over && !over && !full} whole={alone} start={screen.phone ? hub.corner : undefined} leave={hub.open ? hub.rest : wide} under={hub.below}>
@@ -364,7 +379,7 @@
   <!-- In a party a book can be put away and stay open. -->
   {@const away = reading.there ? undefined : reading.playing}
   {@const small = playback.small ? playback : listening.playing ? listening : undefined}
-  <Player playing={playback.small ?? listening.playing ?? away} reel={playback.engine.video} shown={!alone} aside={hub.open} lasting={playback.rolls} above={goes?.hands.high} bind:width={wide} bind:over host={small === listening ? undefined : away ? reading.host : playback.host} onplay={(small ?? playback).flip} onskip={(small ?? playback).skip} onstop={small?.stop ?? (away ? reading.stop : playback.stop)} onseek={small?.seek ?? (away ? reading.toPage : playback.seek)} onfull={small?.full ?? (away ? reading.again : playback.full)}>
+  <Player playing={resting ?? playback.away ?? playback.small ?? listening.playing ?? away} reel={playback.aloft.is ? undefined : playback.engine.video} keys={!search.open && !full && !dressed} onmute={listening.mute} onaloft={small === playback ? playback.window : undefined} shown={!alone} aside={hub.open} lasting={playback.rolls} above={goes?.hands.high} bind:width={wide} bind:over host={small === listening ? undefined : away ? reading.host : playback.host} onplay={(small ?? playback).flip} onskip={(small ?? playback).skip} onstop={small?.stop ?? (away ? reading.stop : playback.stop)} onseek={small?.seek ?? (away ? reading.toPage : playback.seek)} onfull={small?.full ?? (away ? reading.again : playback.full)}>
     <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && (!full || picking.open || !!playback.upNext || playback.controls || listening.controls || reading.open || hub.open)} upright={rail} instead={picking.open ? { icon: 'close', label: 'Close', onclick: picking.leave } : undefined} />
   </Player>
 {/snippet}

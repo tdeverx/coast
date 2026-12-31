@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { base: { gap: 'gap' }, with: { down: { wide: true }, at: { tall: true } }, more: [{ title: 'connected', all: { 'Pulled away': { connected: false }, 'One with it': { connected: true } } }] };
+  export const about: About = { base: { gap: 'gap' }, with: { down: { wide: true }, at: { tall: true }, end: { down: true } }, more: [{ title: 'connected', all: { 'Pulled away': { connected: false }, 'One with it': { connected: true } } }] };
 </script>
 <script lang="ts">
   import { Button, Group, Surface, Text } from '../../index';

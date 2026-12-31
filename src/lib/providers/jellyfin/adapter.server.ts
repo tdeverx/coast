@@ -11,6 +11,7 @@ import { jellyfinItemKey, validateJellyfinItems, validateJellyfinPage } from './
 import { jellyfinAddedDate } from './added-date.server';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { AppError } from '#lib/server/security/errors.js';
+import { namesCredits } from '#lib/playback/credits.js';
 import { requiresQualityEncoding, type PlaybackQuality } from '#lib/playback/quality.js';
 import { ProviderActionError } from '../contracts';
 import type {
@@ -257,10 +258,10 @@ export class JellyfinAdapter {
       .map(segment=>({type:segment.Type,start:segment.StartTicks/10_000_000,end:segment.EndTicks/10_000_000}));
   }
   async playbackChapters(itemId:string,userId:string,signal?:AbortSignal){
-    const item=v.parse(v.object({Id:v.string(),Chapters:v.optional(v.pipe(v.array(v.object({StartPositionTicks:v.number()})),v.maxLength(512)),[])}),
+    const item=v.parse(v.object({Id:v.string(),Chapters:v.optional(v.pipe(v.array(v.object({StartPositionTicks:v.number(),Name:v.nullish(v.string())})),v.maxLength(512)),[])}),
       await this.call(`/Users/${encodeURIComponent(userId)}/Items/${encodeURIComponent(itemId)}?Fields=Chapters`,{signal}));
     validateJellyfinItems([item],[itemId]);
-    return item.Chapters.map(chapter=>({start:chapter.StartPositionTicks/10_000_000}));
+    return item.Chapters.map(chapter=>({start:chapter.StartPositionTicks/10_000_000,...(namesCredits(chapter.Name)&&{credits:true as const})}));
   }
   /** Where each chapter begins, with its name and the picture the server took of it. `index` is its place among all of them, which the picture is asked for by. */
   async scenes(itemId:string,userId:string,signal?:AbortSignal){

@@ -638,6 +638,7 @@ run('card score batches are viewer-only, bounded and independent of profile rebu
   const expected=(await selectedItemMatches(viewer,[ids[2]],true)).get(ids[2]),before=await revision();
   expect(expected?.score).toBeGreaterThan(50);
   expect((await request(null,[ids[2]])).status).toBe(401);
+  await db`update system_settings set value=jsonb_set(value,'{experimentalCardTasteScores}','false') where key='coast'`;
   expect((await request(viewer,[ids[2]])).status).toBe(403);
   expect((await explanation()).status).toBe(403);
   await db`update system_settings set value=jsonb_set(value,'{experimentalCardTasteScores}','true') where key='coast'`;
@@ -649,7 +650,8 @@ run('card score batches are viewer-only, bounded and independent of profile rebu
   const response=await request(viewer,[ids[2],ids[2],crypto.randomUUID()]);
   expect(response.status).toBe(200);
   expect(response.headers.get('cache-control')).toBe('private, no-store');
-  const strongest=expected?.reasons?.find(reason=>reason.good && reason.points);
+  // What has no name of its own counts, but says nothing under a card.
+  const strongest=expected?.reasons?.find(reason=>reason.good && reason.points && !reason.minor);
   expect(strongest?.points).toBeGreaterThan(0);
   expect(await response.json()).toEqual({scores:{[ids[2]]:expected!.score},whys:{[ids[2]]:strongest!.short}});
   expect(await (await request(other,[ids[2]])).json()).toEqual({scores:{}});

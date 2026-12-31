@@ -1,7 +1,6 @@
 // What the page of an audiobook has that is no book Coast knows. One that is has the page of that book, so this one leads there. No looks in here.
 import { untrack } from 'svelte';
 import { goto } from '$app/navigation';
-import { page } from '$app/state';
 import type { BookChoice } from '#lib/audiobooks/link.server.js';
 import type { AudiobookAnswer } from '#lib/audiobooks/model.js';
 import { change } from '#lib/ui/client.js';
@@ -29,8 +28,8 @@ export const spoken = (id: string): Fill => (hands) => {
   }
   const rows = $derived.by((): Spec[] => (!book ? [] : [
     { key: 'chapters', name: 'To listen to', as: 'lines', groups: chaptersOf(book, hands.can.play) },
-    // Which book it is counts for everyone here, so only who runs Coast is asked.
-    { key: 'which', name: 'Which book is this?', as: 'lines', ask: () => { if (page.data.user?.role === 'admin') return like.load(); }, groups: [{ label: 'Which book is this?', lines: (like.answer ?? []).map((one) => ({ icon: 'book', label: one.title, line: [one.by, one.year].filter(Boolean).join(', ') || undefined, disabled: busy, onclick: () => void choose(one.externalId) })) }] },
+    // Which book it is counts for everyone here, so only who may change titles is asked.
+    { key: 'which', name: 'Which book is this?', as: 'lines', ask: () => { if (hands.can.titles) return like.load(); }, groups: [{ label: 'Which book is this?', lines: (like.answer ?? []).map((one) => ({ icon: 'book', label: one.title, line: [one.by, one.year].filter(Boolean).join(', ') || undefined, disabled: busy, onclick: () => void choose(one.externalId) })) }] },
     under(hands, 'book', id),
   ]));
   return {

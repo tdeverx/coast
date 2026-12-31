@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { createHash } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { getDb } from '../../server/db';
 import { providerInstances } from '../../server/db/schema';
 import { AppError } from '../../server/security/errors';
@@ -19,6 +19,11 @@ const galleries=providerRowCache<import('#lib/media/gallery.js').GalleryAsset[]>
 export async function igdbMedia(instanceId:string,id:string,signal:AbortSignal){
  const {adapter,cacheScope}=await igdbSource(instanceId);
  return galleries(`${cacheScope}:gallery:${id}`,signal,upstream=>adapter.gallery(id,upstream));
+}
+/** The catalogue to ask when nobody chose one. */
+export async function igdbInstance() {
+  const [one] = await getDb().select({ id: providerInstances.id }).from(providerInstances).where(and(eq(providerInstances.provider, 'igdb'), eq(providerInstances.enabled, true), isNotNull(providerInstances.credentials))).limit(1);
+  return one?.id;
 }
 async function igdbSource(instanceId: string) {
   v.parse(uuid, instanceId);

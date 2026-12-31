@@ -1,4 +1,5 @@
-import { onDestroy, untrack } from 'svelte';
+import { onDestroy, tick, untrack } from 'svelte';
+import { page } from '$app/state';
 import { unmarked } from 'coastal/plain';
 import type { KeptAnswer } from '#lib/profile/kept.js';
 import type { ProfileRows, ProfileTop } from '#lib/profile/top.js';
@@ -10,7 +11,7 @@ import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import { historyPath } from '../history/words';
 import { useHub } from '../hub/hub.svelte';
 import { listsOf } from '../lists/all.svelte';
-import { factsOf } from '../lists/words';
+import { listsRow } from '../lists/row';
 import type { Acts, Fill, Sheet, Spec } from '../page/sheet';
 import { picturesOf } from '../pictures';
 import { told } from '../notes/told';
@@ -18,6 +19,7 @@ import { nightOf, type One } from '../for-you/cards';
 import { didRow, people, saidOn, starred } from '../together/feed';
 import { together, type Feed } from '../together/model';
 import { Editing } from './edit.svelte';
+import { copyProfile } from './link';
 import { keepsOf, type Keeps } from './kept';
 import { bestOf, didSeen, featured, moreFrom, saidSeen, type OpenProfile } from './rows';
 
@@ -178,21 +180,22 @@ export const profile = (username: string): Fill => hands => {
     return watchArtworkColour(picturesOf(painting.picture, true).map(unmarked), colour => { tint = colour; });
   });
   const top = $derived(painting && [featured(painting, friend, tint, score)]);
+  const link = (name: string, title?: string) => ({ icon: 'link' as const, label: 'Copy link to profile', onclick: () => void copyProfile(name, title) });
   const acts = (): Acts => {
     if (away) return { main: [{ icon: 'eye', label: 'Back to yours', onclick: () => seeAs(false) }] };
     if (one?.edit) return {
       main: [{ icon: 'settings', label: 'Make it yours', onclick: () => edit(one!) }],
-      more: hub.friends.accounts.length ? [{ icon: 'eye', label: 'See it as a friend does', onclick: () => seeAs(true) }] : [],
+      more: hub.friends.accounts.length ? [{ icon: 'eye', label: 'See it as a friend does', onclick: () => seeAs(true) }, link(username)] : [link(username)],
     };
     if (answer?.closed) return { main: [{
       icon: 'eye', label: answer.asked ? 'Asked' : 'Ask to see it', disabled: answer.asked, busy: asking, whenBusy: { label: 'Asking' }, onclick: () => void ask(),
     }] };
     const who = friend;
-    if (!who) return {};
+    if (!who) return one ? { more: [link(one.name, one.name)] } : {};
     const join = () => who.joins ? void hub.going.along(who.id) : hub.meet(who.id);
     return {
       main: hub.may().parties ? [{ icon: 'party', label: who.joins ? 'Join' : 'Watch together', onclick: join }] : [],
-      more: [{ icon: 'pin', label: 'Pin to the top', pressed: hub.friends.pinned(who), onclick: () => hub.friends.pin(who) }],
+      more: [{ icon: 'pin', label: 'Pin to the top', pressed: hub.friends.pinned(who), onclick: () => hub.friends.pin(who) }, link(who.name, who.name)],
     };
   };
 
@@ -212,14 +215,7 @@ export const profile = (username: string): Fill => hands => {
     if (!one.shares || one.shares.whole) rows.push({ key: 'progress', as: 'progress', username: one.username, filter: { type: 'all', here: false } });
     rows.push(...favourites ?? []);
     if (keeps.length) rows.push(together('keeps', { as: 'keeps', name: one.mine ? 'What you keep up' : `What ${one.name} keeps up`, keeps }));
-    if (one.mine && lists.all) {
-      const decks = lists.all.map(({ id, name, many, seen, ids }) => {
-        const arts = lists.cards.of(ids.slice(0, 4)).flatMap(item => picturesOf(item, false).slice(0, 1));
-        return { id, name, line: factsOf(many, seen).join(', '), arts, href: `/lists?view=${id}` };
-      });
-      rows.push({ key: 'lists', as: 'decks', name: 'Lists', decks,
-        ask: () => lists.cards.want(lists.all!.flatMap(list => list.ids.slice(0, 4))) });
-    }
+    if (one.mine) rows.push(...listsRow(lists));
     if (further) rows.push(...moreFrom(one.name, further));
     const nights = hub.planning.can && !one.shares ? hub.planning.parties.filter(party =>
       one!.mine || party.host.id === one!.id || party.asked.some(person => person.id === one!.id && person.answer !== 'no')) : [];
@@ -227,6 +223,13 @@ export const profile = (username: string): Fill => hands => {
     if (been.length) rows.push(together('been', { as: 'been', name: one.mine ? 'Nights with friends' : 'Nights together', nights: been }));
     if (one.mine) rows.push(people(hub.friends.accounts));
     return rows;
+  });
+  // A link to someone's lists goes to that row, once what stands over it is there.
+  let led = untrack(() => page.url.searchParams.get('section') !== 'lists');
+  $effect(() => {
+    if (led || !lists.all || !further) return;
+    led = true;
+    void tick().then(() => hands.show('lists'));
   });
   const waits = $derived<Sheet['waits']>(answer ? undefined : { stage, what: 'profile', again });
   return {

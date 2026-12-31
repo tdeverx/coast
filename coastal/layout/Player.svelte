@@ -9,7 +9,7 @@
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
   import { clock } from '../elements/note';
-  import { left, place as said, type Playing } from '../elements/playing';
+  import { hops, left, place as said, type Playing } from '../elements/playing';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
   import Scrubber from '../elements/Scrubber.svelte';
@@ -25,12 +25,15 @@
   import { useAfloat } from './afloat.svelte';
   import { useAside } from './aside.svelte';
   import { provideCorner, type InCorner } from './corner';
+  import { useDialogs } from './dialogs.svelte';
   import { flies, through, useFlight } from './flight.svelte';
+  import { pressed } from './keyboard';
+  import { useAnyMenu } from './menus.svelte';
   import { resized } from '../materials/resized';
   import { screen } from '../tokens/screen';
   import { waits } from '../tokens/hands';
 
-  let { playing, shown = true, aside: besides = false, open = $bindable(false), pinned = $bindable(true), lasting = false, above = 0, width = $bindable(0), over = $bindable(false), host, onplay, onskip, onstop, onseek, onfull, reel, children }: {
+  let { playing, shown = true, aside: besides = false, open = $bindable(false), pinned = $bindable(true), lasting = false, above = 0, width = $bindable(0), over = $bindable(false), host, onplay, onskip, onstop, onseek, onfull, onmute, onaloft, keys = false, reel, children }: {
     /** What is playing. Without it there is only the pill. */
     playing?: Playing;
     /** Lets it go back into the pill, like when the side shows what is playing itself. It plays on. */
@@ -60,12 +63,18 @@
     onseek: (seconds: number) => void;
     /** Pressing its picture asks for the whole screen, for a `FullPlayer`. Opened out only, as the first tap opens it. */
     onfull?: () => void;
+    /** Its sound off and on again, for its key. */
+    onmute?: () => void;
+    /** Into a window of its own and back, for its key, see `Aloft`. */
+    onaloft?: () => void;
+    /** What plays listens to the keyboard wherever that is on the page, with the keys of a `FullPlayer`. Leave it off while something else needs them. */
+    keys?: boolean;
     /** The film itself, from a `Reel`. It then moves in the frame, over its still. */
     reel?: HTMLVideoElement;
     /** The `Pill`. */
     children: Snippet;
   } = $props();
-  const { fade, follow, share } = useMotion(), flight = useFlight(), aside = useAside();
+  const { fade, follow, share } = useMotion(), flight = useFlight(), aside = useAside(), menu = useAnyMenu(), dialogs = useDialogs();
   const SIDES = ['left', 'top', 'width', 'height'] as const;
   /** How far open it is before there is room for what comes out. by hand: measured: there the frame is wider than what comes out */
   const ROOM = { film: 0.4, song: 0.7 };
@@ -113,6 +122,13 @@
   const whole = useWhole(() => here && !apart, large);
   // By itself it is without the pill, and beside the side the buttons of that have taken its place. They answer for themselves.
   const lone = useWhole(() => apart, large);
+
+  /** The same keys as on the whole screen. What has a menu, a dialog or a field open has them first, and a book has none. */
+  function key(event: KeyboardEvent) {
+    if (!keys || !playing || !here || book || menu() || dialogs?.top) return;
+    const { at, length } = playing, go = (by: number) => onseek(Math.min(length, Math.max(0, at + by)));
+    pressed(event, { m: onmute, p: onaloft, f: onfull, ...(!host && { ' ': onplay, k: onplay, ArrowLeft: () => go(-hops.back), ArrowRight: () => go(hops.on) }) });
+  }
 
   let stand = $state<HTMLElement>(), picture = $state<HTMLElement>(), film = $state<HTMLElement>();
   /** All there, and held there, so it does not come or go by itself meanwhile. by hand: as good as all of it */
@@ -184,6 +200,8 @@
     return () => { stop.abort(); clearTimeout(timer); };
   };
 </script>
+
+<svelte:window onkeydown={key} />
 
 <div class="player" class:small class:here {@attach room}>
   <div class="hold" class:held={afloat.held} {@attach whole} {@attach afloat.drags} {@attach listen} {@attach share('--out', () => here, 'push', { hear: (share) => { inside = !share; stir(); }, gone: () => { inside = true; if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; stir(); }, carries: () => (here && !apart ? pill : undefined) })} {@attach follow('--apart', () => Number(apart), 'push', '')} {@attach share('--there', () => apart || !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--song', () => (here ? Number(song) : undefined), 'push', '')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>

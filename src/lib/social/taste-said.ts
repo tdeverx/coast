@@ -28,7 +28,9 @@ export const statedPeople = (statements: readonly Statement[]) => statements
 export const statedGenres = (statements: readonly Statement[]) => distinctStatements(statements)
   .filter(({trait, how}) => how > 0 && ofOf(trait) === 'genre')
   .flatMap(({trait}) => wordsFor(trait));
-export type Rated={id:string;title:string;stars:number;traits:readonly Trait[];family?:string};
+export type Rated={id:string;title:string;stars:number;traits:readonly Trait[];family?:string;medium?:string};
+/** What someone gave everything that has one thing in common. `usual`: what they give on average. */
+export type Ratings={many:number;stars:number;usual:number;/** The one they gave most, and the one they gave least, by name. */best:{title:string;stars:number};worst:{title:string;stars:number}};
 export type Exception={from:Trait;because:Trait;/** 0 to 1. */strength:number;stars?:number;many:number;said?:Said};
 export type Doubt={trait:Trait;how:Said;many:number;stars:number};
 export type SaidMatch={score:number|null;/** Never suggested by itself. */hidden:boolean;/** Something they do not like counts in it. */against:boolean;said:{trait:Trait;how:Said;left:number}[];exception?:Exception};
@@ -258,6 +260,23 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
   for(const {trait,lean,as} of learned)all.push({trait,name:nameOf(trait),good:lean>0,short:`${nameOf(trait)}, like ${as.title}`,line:`You gave it ${given(as.stars)}`,like:as.title});
   return all;
  }
- return {matchOf,pendingRating,patternName,suggests,reasonsOf,exceptions,doubts};
+ const usual=new Map<string|undefined,number>();
+ const usually=(medium?:string)=>{
+  let mean=usual.get(medium);
+  if(mean===undefined){
+   const all=rated.filter(one=>!medium||one.medium===medium);
+   usual.set(medium,mean=all.reduce((sum,{stars})=>sum+stars,0)/Math.max(1,all.length));
+  }
+  return mean;
+ };
+ /** What they gave whatever has this, of one medium or of all. `but`: a title is no reason for itself. */
+ function ratingsOf(trait:Trait,medium?:string,but?:string):Ratings|undefined{
+  const all=(byTrait.get(trait)??[]).filter(one=>one.id!==but&&(!medium||one.medium===medium));
+  if(!all.length)return;
+  const order=[...all].sort((a,b)=>b.stars-a.stars||a.title.length-b.title.length||a.title.localeCompare(b.title));
+  const low=order.at(-1)!.stars,name=({title,stars}:Rated)=>({title,stars});
+  return {many:all.length,stars:all.reduce((sum,{stars})=>sum+stars,0)/all.length,usual:usually(medium),best:name(order[0]!),worst:name(order.find(({stars})=>stars===low)!)};
+ }
+ return {matchOf,pendingRating,patternName,suggests,reasonsOf,exceptions,doubts,ratingsOf};
 }
 export type Taste=ReturnType<typeof tasteOf>;

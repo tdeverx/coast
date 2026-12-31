@@ -206,6 +206,7 @@ export const handler: RequestHandler = async (event) => {
     }
     if(path[0]==='worlds'&&path.length<=2&&method==='GET')return Response.json(await handleWorlds(uid,path[1],request.signal));
     if(path[0]==='for-you'&&path.length===2&&method==='GET')return Response.json(await yourRows(uid,path[1],url,request.signal));
+    if(path[0]==='topics'&&path.length===2&&path[1]==='here'&&method==='GET')return Response.json(await (await import('#lib/recommendations/generic.server.js')).topicHere(uid,url.searchParams.get('name')??'',request.signal));
     if(path[0]==='makers'&&method==='GET')return Response.json(await makerData(uid,path.slice(1),url,request.signal));
     if(path[0]==='synced') {
       if(path.length===1&&method==='GET'){
@@ -301,6 +302,8 @@ export const handler: RequestHandler = async (event) => {
       const pages = await import('#lib/music/pages.server.js');
       return Response.json(await (path.length === 2 ? pages.musicRows(uid, request.signal) : pages.musicPage(uid, uuid(path[1]), request.signal)));
     }
+    // The numbers behind the row of stats on the page of anything. A managed profile has no such row, and `managedRoute` keeps it closed there.
+    if (path[0] === 'stats' && path.length === 2 && method === 'GET') return Response.json(await (await import('#lib/stats/query.server.js')).statsOf(uid, uuid(path[1]), request.signal));
     if (path[0] === 'music' && path[2] === 'lyrics' && path.length === 3 && method === 'GET') return Response.json(await (await import('#lib/music/pages.server.js')).songLines(uid, uuid(path[1]), request.signal));
     if(path[0]==='music' && path[2]==='children' && path.length===3 && method==='GET')return Response.json(await musicChildren(uid,path[1],url,request.signal));
     if(path[0]==='music' && path[2]==='history' && path.length===3 && method==='GET')return Response.json(await withReadCancellation(request.signal,()=>musicHistory(uid,uuid(path[1]),Number(url.searchParams.get('page')??1))));
@@ -361,6 +364,8 @@ export const handler: RequestHandler = async (event) => {
       const pages = await import('#lib/server/queries/screen-pages.server.js');
       return Response.json(await (path[1] === 'cards' ? pages.screenCards(uid, url.searchParams.get('ids'), request.signal) : pages.shelfTitles(uid, url.searchParams.get('kind'), request.signal, url.searchParams.get('kept') === 'true')));
     }
+    if (path[0] === 'library' && path[1] === 'where' && path.length === 2 && method === 'GET')
+      return Response.json(await (await import('#lib/server/queries/where.server.js')).whereabouts(uid, url.searchParams.get('type'), request.signal));
     // The pages of the new interface for lists: all of them with their start, one whole, and the cards of what comes into view.
     if (path[0] === 'lists' && method === 'GET' && (['rows', 'cards'].includes(path[1]!) && path.length === 2 || path[2] === 'whole' && path.length === 3)) {
       const pages = await import('#lib/server/queries/list-pages.server.js');

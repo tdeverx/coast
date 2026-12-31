@@ -8,7 +8,7 @@ import { getDb } from '../db';
 /** What every shelf reads of a title, whatever it is. */
 export type Found = {
   id: string; name: string; year: number | null; minutes?: number | null; added: Date | string; stars: number | null; seen: Seen | string;
-  rest: ShelfTitle['rest'] | null; kept: Kept[]; here?: boolean | null;
+  rest: ShelfTitle['rest'] | null; kept: Kept[]; here?: boolean | null; out?: boolean;
 };
 
 /** Whether someone put a movie or a show away. */
@@ -16,6 +16,15 @@ export const restOf = sql`case when tracking_state.dropped then 'dropped' when t
 /** What someone did with it. It reads the row `tracking_state` joined for them. */
 export const keptOf = (userId: string, id: SQL) => sql`array_remove(array[case when tracking_state.favourite then 'liked' end,case when tracking_state.watchlist then 'later' end,
   case when ${id} in (select entry.media_id from list_items entry join lists mine on mine.id=entry.list_id where mine.user_id=${userId}) then 'listed' end],null)`;
+
+/** What someone began, put in line or keeps track of. Their Collection may leave some of it out, and it is still theirs to go on with. */
+export const begunBy = (userId: string, type: string) => (type === 'movie' || type === 'show' ? sql`
+    select mine.media_id from (select t.media_id from tracking_state t where t.user_id=${userId} union select q.media_id from up_next q where q.user_id=${userId}) mine
+    union select part.show_id from episodes part where part.media_id in (select t.media_id from tracking_state t where t.user_id=${userId} union select q.media_id from up_next q where q.user_id=${userId})`
+  : type === 'game' ? sql`select coast_game_root(p.game_id) from game_playthroughs p where p.user_id=${userId}`
+  : type === 'book' || type === 'comic' ? sql`select p.work_id from reading_progress p where p.user_id=${userId}` : sql`select null::uuid where false`);
+/** Marks those that are not in the Collection. */
+export const outOf = (rows: Found[], ids: string[]) => { const all = new Set(ids); return rows.map((row) => (all.has(row.id) ? row : { ...row, out: true })); };
 
 /** One genre however a source writes it, the one with most titles first, and where those of a title are among them. */
 export async function genresOf(ids: string[], category?: DynamicMedium) {
@@ -33,9 +42,9 @@ export async function genresOf(ids: string[], category?: DynamicMedium) {
     at: (id: string) => (labels.get(id)?.pages ?? []).map(name => place.get(name.toLowerCase())!),
   };
 }
-export const titleOf = ({ id, name, year, minutes, added, stars, seen, rest, kept, here }: Found): Omit<ShelfTitle, 'genres' | 'on'> => ({
+export const titleOf = ({ id, name, year, minutes, added, stars, seen, rest, kept, here, out }: Found): Omit<ShelfTitle, 'genres' | 'on'> => ({
   id, name, year: year ?? undefined, minutes: minutes || undefined, added: new Date(added).toISOString(), stars: stars ?? undefined, seen: Number(seen) as Seen,
-  rest: rest ?? undefined, kept: kept.length ? kept : undefined, here: here ?? undefined,
+  rest: rest ?? undefined, kept: kept.length ? kept : undefined, here: here ?? undefined, out: out || undefined,
 });
 
 /** Which servers each title is on. Nobody has to choose while there is only one, so then this is not asked. */

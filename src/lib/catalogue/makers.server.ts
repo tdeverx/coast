@@ -3,9 +3,11 @@ import { and, eq, sql } from 'drizzle-orm';
 import { makerParts, type MakerAnswer, type MakerKind, type MakerPart, type MakerShelf, type MakerTitles } from '#lib/media/makers.js';
 import type { Metadata } from '#lib/providers/contracts.js';
 import { getTmdb } from '#lib/providers/tmdb/connection.server.js';
+import { tmdbArtworkUrl } from '#lib/providers/tmdb/artwork.server.js';
 import { providerRowCache } from '#lib/recommendations/provider-read.server.js';
 import type { TonightAnswer } from '#lib/recommendations/your-rows.js';
 import { coverOf, networkOf, tonight } from '#lib/recommendations/your-rows.server.js';
+import { getConfig } from '#lib/server/config.js';
 import { getDb } from '#lib/server/db/index.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
 import * as s from '#lib/server/db/schema.js';
@@ -102,8 +104,10 @@ async function about(asked: Asked): Promise<MakerAnswer> {
   }
   const top = rated.length ? rated : mine.filter(({ score }) => score).sort((a, b) => b.score! - a.score!).slice(0, BEST).map(({ id }) => id), first = latest.length ? latest : mine.slice(0, NEWEST).map(({ id }) => id);
   const views = await viewsOf(asked, [...wall, ...first, ...top, ...decades.flatMap(({ ids }) => ids)]);
+  // At the top of a page it is larger than in a row.
+  const logo = facts?.logo && tmdbArtworkUrl(facts.logo.replace('/w342/', '/w780/'), (await getConfig()).cacheTmdbArtwork, true) || undefined;
   return {
-    links: [], ...facts, name: asked.name, kind: asked.of, here: mine.length, total: popular[0]?.total, wall: views(wall).map(coverOf), newest: views(first), best: views(top),
+    links: [], ...facts, logo, name: asked.name, kind: asked.of, here: mine.length, total: popular[0]?.total, wall: views(wall).map(coverOf), newest: views(first), best: views(top),
     decades: decades.map(({ from, ids }) => ({ from, items: views(ids) })).filter(({ items }) => items.length),
   };
 }

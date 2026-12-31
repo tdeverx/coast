@@ -1,8 +1,9 @@
 // What the foot of a title's page says: who made it and who is in it, what others think of it, and what there is to know. Nothing is asked from here, and nothing is a look.
-import type { IconName } from 'coastal';
 import type { MediaInsights, Review } from '#lib/media/details.js';
 import type { CastMember } from '#lib/providers/contracts.js';
 import { type Detail } from './pages';
+import { long as lasting } from '../card/badges';
+import { FEW } from '../page/facts';
 import { day } from '../when';
 
 /** Who counts as a maker, the most important first. Everyone else who worked on it is on their own page. */
@@ -50,21 +51,29 @@ function said({ id, author, text, rating, spoiler, url }: Review, source: MediaI
   return { id: `${source}-${id}`, by: author, says: spoiler && source === 'Trakt' ? 'Gives something away. Read it on Trakt.' : cut, value: rating ? String(rating / 2) : undefined, href: url || undefined };
 }
 
-export type Fact = { icon: IconName; label: string; value: string };
-/** by hand: the first two say enough. Each stands by itself, so each leads to its own page */
-const few = (names = '') => names.split(', ').filter(Boolean).slice(0, 2);
+export type Fact = { label: string; value: string };
+const few = (names = '') => names.split(', ').filter(Boolean).slice(0, FEW);
+/** What whoever knows it calls where a show stands. */
+const stands: Record<string, string> = { 'Returning Series': 'Still going', 'In Production': 'Still going', Ended: 'Ended', Canceled: 'Cancelled' };
+/** Who thought it up, or for a movie who made it, each with the way to their page. */
+export const makersOf = (people: readonly Person[], kind: string) => { const label = kind === 'show' ? 'Creator' : 'Director'; return people.filter(({ as }) => as.split(', ').includes(label)).slice(0, FEW).map(({ id, name }) => ({ label, value: name, id })); };
 /** What is always true of it, and which copy there is. */
-export function detailsOf({ item, availability = [] }: Pick<Detail, 'item' | 'availability'>, tmdb?: MediaInsights | null, now = new Date()): Fact[] {
+export function detailsOf({ item, availability = [], seasons = [] }: Pick<Detail, 'item' | 'availability'> & Partial<Pick<Detail, 'seasons'>>, tmdb?: MediaInsights | null, now = new Date()): Fact[] {
   const told = new Map(tmdb?.facts.map(({ label, value }) => [label, value])), all: Fact[] = [];
-  const add = (icon: IconName, label: string, value?: string) => { if (value) all.push({ icon, label, value }); };
+  const add = (label: string, value?: string | number | null) => { if (value) all.push({ label, value: String(value) }); };
   const date = (value?: string | Date | null) => { const at = value ? new Date(value) : undefined; return at && !Number.isNaN(+at) ? day(at, now) : undefined; };
-  add('calendar', item.kind === 'show' ? 'First aired' : item.kind === 'episode' ? 'Aired' : 'Released', date(item.releaseDate ?? told.get('Released')));
-  if (item.kind === 'show') add('history', 'Last aired', date(told.get('Last aired')));
-  add('globe', 'Language', few(told.get('Languages')).join(', '));
-  for (const name of few(told.get('Network'))) add('tv', 'Network', name);
-  for (const name of few(told.get('Production'))) add('film', 'Studio', name);
+  add(item.kind === 'show' ? 'First aired' : item.kind === 'episode' ? 'Aired' : 'Released', date(item.releaseDate ?? told.get('Released')));
+  if (item.kind === 'show') {
+    const count = seasons.filter(({ seasonNumber }) => seasonNumber > 0).length;
+    add('Last aired', date(told.get('Last aired'))); add('Status', stands[told.get('Status') ?? '']);
+    add('Seasons', told.get('Seasons') ?? count); add('Episodes', told.get('Episodes'));
+  } else if (item.runtimeMinutes) add('Length', lasting(item.runtimeMinutes));
+  add('Age rating', item.certification);
+  add('Language', few(told.get('Languages')).join(', '));
+  for (const name of few(told.get('Network'))) add('Network', name);
+  for (const name of few(told.get('Production'))) add('Studio', name);
   const width = Math.max(0, ...availability.map(({ width }) => width ?? 0));
   // By its width, since black bars that were cut off make it less high.
-  add('hd', 'Your copy', !width ? undefined : width >= 3200 ? '4K' : width >= 1800 ? '1080p' : width >= 1200 ? '720p' : 'Standard');
+  add('Your copy', !width ? undefined : width >= 3200 ? '4K' : width >= 1800 ? '1080p' : width >= 1200 ? '720p' : 'Standard');
   return all;
 }

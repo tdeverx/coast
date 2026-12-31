@@ -18,11 +18,27 @@ export type ShelfTitle = {
   on?: number[];
   /** Whether it can be played, where not all of them can. */
   here?: boolean;
+  /** They began or kept it, but it is not in their Collection, so it only shows where they ask for just that. */
+  out?: boolean;
   /** Places in `genres` of the answer. */
   genres: number[];
 };
 /** From A to Z. */
 export type ShelfAnswer = { titles: ShelfTitle[]; genres: string[]; /** The servers they are on, where that is more than one. */ servers?: { id: string; name: string }[] };
+
+/** How far someone is in one of them. */
+export type WhereTitle = {
+  id: string;
+  /** When they last watched, read or played it. */
+  last?: string;
+  /** How many minutes are left of what they are in. */
+  left?: number;
+  /** What they are in the middle of: an episode of it, or the title itself. */
+  at?: string;
+  /** What comes next, the same way. */
+  next?: string;
+};
+export type WhereAnswer = { titles: WhereTitle[] };
 
 export type LaterTitle = {
   id: string; name: string; kind: 'movie' | 'show'; minutes?: number;

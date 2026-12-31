@@ -10,6 +10,7 @@ Things one after another. The gap is a name, never a number.
 | `across` | `boolean \| 'wrap' \| 'columns'` | `false` | Side by side. `wrap` goes on to the next line when there is no more room, `columns` are as many as fit, each at least one panel wide. |
 | `spread` | `boolean` | `false` | Pushes the first and the last to either end. |
 | `center` | `boolean` | `false` | Everything in the middle, its words too. For the one thing a screen asks. |
+| `end` | `boolean` | `false` | Everything at the far end, each as wide as it is. For what belongs to that side, like what was said on a wide `Card`. |
 | `onsend` | `(what: FormData) => void` |  | Makes it a form: Enter in a `Field` or a `Button` with `submit` sends it. The page stays, what happens next is up to you. |
 | `children` | `Snippet` | required |  |
 
@@ -26,6 +27,8 @@ Any time things sit next to or under each other. Never space them another way.
 On a page that has more things than fit side by side, `across="wrap"` goes on to the next line, for buttons and other things as wide as what they say. `across="columns"` is for rows, in as many columns as fit.
 
 `tight` for lines that belong together, `nest` inside a container and between an icon and its word, `gap` between things with a body of their own, like buttons on a page, `section` between parts.
+
+`end` puts everything at the far end, each as wide as it is, like the comments on a wide [Card](Card.md). Words of several lines still begin at the left.
 
 With `onsend` it is a form. A form is a `Stack` with [Cells](Cells.md) in it and a line of buttons under them:
 

@@ -26,6 +26,8 @@ One review per person and title shares the existing rating. Friends can see the 
 
 On the page of a movie, show or game each comment and review is a card of words without artwork. Words that go on past it end in “more”, and a press opens all of them in the sidebar. The row of reviews starts with what friends gave it, from two ratings on, and what TMDB, Trakt or Steam gave it. After the words of friends come those of people there. They are only read in Coast and lead to where they were written. What Trakt marks as a spoiler is not shown.
 
+The Stats row on the page of a movie, show, album, book, comic or game puts your own numbers beside those of friends. A friend is only named there for what they share: when they saw or played something needs activity, how far they read needs progress, both for the dates of a book, and stars need ratings. Episodes nobody has begun keep their name and picture to themselves. Managed profiles and shared links do not have the row.
+
 Only the writer can edit or delete a comment. An edit changes the words in place. Deleting a comment removes its words and reactions. If anyone answered, their replies keep the original place and audience. Each reply also respects its own writer's settings. Deleting the text of a review keeps the stars and answers. Removing the stars erases the text too, including during a bulk sync. Rating the title again cannot bring those words back.
 
 Replying to someone else's message notifies the writer of the selected line in Activity, subject to their reaction notification preferences. The notice contains no message text. Coast checks access again when reading the notice and opens the same sidebar conversation as the title, Friends and profile cards.
@@ -45,6 +47,12 @@ Pictures selected here respect both the favourites section and the category. Car
 Without a chosen picture and without favourites, the picture is the movie or show with the owner's highest rating, the oldest of those first. It follows the ratings section.
 
 The owner can see their own profile as a friend does. The server decides what is shared for the friend who uses the most kinds of media, and every card stays the owner's own. Nothing about that friend, their progress or their settings is in the answer. Progress is left out there when only part of it is shared. A home member has the same visibility rules as any other account. Managed profiles cannot take part.
+
+## Narrowing Friends and Activity
+
+Friends can be narrowed by who, which kind, what they did and when, from the filter button in the search. The choices go to `GET /api/v1/social/feed`, so all of the past is searched and not only what the page has already. The choice stays for the visit.
+
+Activity, and an administrator's activity in Backstage, can be narrowed by what it is about, which kind and when. It is a list of its own next to the usual one, so looking for something never marks anything as read. The choice is gone once Activity closes.
 
 ## Someone's history
 

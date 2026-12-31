@@ -59,7 +59,8 @@ export const runners = (everyone: Someone[]) => everyone.filter(({ role }) => ro
 export const people = (count: number) => many(count, 'person', 'people');
 
 const icons: Record<string, IconName> = {
-  screen: 'film', music: 'music', book: 'book', comic: 'comic', game: 'gamepad', parties: 'party', sharing: 'share', requests: 'ticket', homeProfiles: 'home', newInterface: 'sparkle',
+  screen: 'film', music: 'music', book: 'book', comic: 'comic', game: 'gamepad', parties: 'party', sharing: 'share', requests: 'ticket', homeProfiles: 'home', newInterface: 'layers',
+  playback: 'play', reader: 'file', social: 'friends', presence: 'broadcast', planning: 'calendar', personalisation: 'sparkle', cardTasteScores: 'star', api: 'key',
   libraries: 'library', age: 'shield', bitrate: 'hd', convert: 'refresh', hours: 'clock',
 };
 export const iconOf = ({ id }: Pick<Right, 'id'>): IconName => icons[id] ?? 'sliders';
@@ -131,7 +132,7 @@ export const underway = (right: Right, has: Has) => has.managed && !!right.manag
 
 /** Held to their libraries, by an age limit, hours or another limit of Jellyfin. Coast then keeps the rest away from them. */
 export const held = ({ defaults }: Sheet) => !!defaults.access.libraryOnly || jellyfinHasFamilyLimits(defaults.jellyfin);
-export const heldLine = 'Held to their libraries, so games, parties, sharing links, requests, home profiles and the new interface stay off.';
+export const heldLine = 'Held to their libraries, so games, parties, Upcoming, sharing links, requests, recommendations, matches, home profiles, keys for apps and the new interface stay off.';
 export const newLine = 'Something new to them stays off until they turn it on in their own settings.';
 /** Why Coast would say no to this, so it can be said before anything is sent. */
 export function refuses(sheet: Sheet): string | undefined {
@@ -177,11 +178,14 @@ export const differs = (one: Sheet, other: Sheet) => one.defaults.account !== ot
 export const bodyOf = (name: string, sheet: Sheet, id?: string) => ({ ...(id && { id }), name: name.trim(), sheet: sheetOf(sheet), ...(sheet.defaults.account !== 'coast' && sheet.defaults.serverId && { serverId: sheet.defaults.serverId }) });
 
 // What admins get to.
-export const areas: { id: AdminArea; label: string; icon: IconName }[] = [
+export const areas: { id: AdminArea; label: string; icon: IconName; line?: string }[] = [
   { id: 'people', label: 'People', icon: 'friends' }, { id: 'requests', label: 'Requests', icon: 'ticket' }, { id: 'automations', label: 'Automations', icon: 'refresh' },
   { id: 'services', label: 'Services', icon: 'link' }, { id: 'server', label: 'Server', icon: 'server' },
+  { id: 'titles', label: 'Titles and artwork', icon: 'image', line: 'What everyone sees of a title, and which book an audiobook is' },
 ];
 export const levels: { value: AdminLevel; label: string }[] = [{ value: 'hidden', label: 'Hidden' }, { value: 'view', label: 'View' }, { value: 'change', label: 'Change' }];
+/** There is no page to look at for titles, only the changing itself. */
+export const levelsOf = (area: AdminArea) => levels.filter(({ value }) => area !== 'titles' || value !== 'view');
 export function reach(all: AdminAreas): string {
   const open = areas.filter(({ id }) => all[id] === 'change');
   return open.length === areas.length ? 'Everything' : open.map(({ label }) => label).join(', ') || (areas.some(({ id }) => all[id] === 'view') ? 'Only looks' : 'Nothing');

@@ -12,6 +12,7 @@
   import { workMenuScope } from '#lib/ui/controls/work.svelte.js';
   import type { WorkList } from '#lib/media/work-actions.js';
   import WorkListActions from '../components/WorkListActions.svelte';
+  import { mayTitles } from '#lib/auth/admin-areas.js';
   import { page } from '$app/state';
   import { createMutation } from '#lib/ui/mutation.svelte.js';
   import { setRelationship } from '#lib/ui/relationships.js';
@@ -762,7 +763,7 @@
     {#if featureTarget}<Button item icon="star" checked={featuredHere} disabled={busy||preview} onclick={featureOnForYou}>{featuredHere?'Remove from For You hero':'Feature on For You'}</Button>{/if}
     {#if data?.refreshTarget}<Button item icon="refresh" disabled={busy} onclick={refresh}
         title={data.refreshTarget.id===active.id?undefined:`Refresh metadata for ${data.refreshTarget.title}`}>Refresh metadata</Button>{/if}
-    {#if isAdmin}<Button item
+    {#if preview || mayTitles(page.data.user)}<Button item
         icon="settings"
         onclick={() => {
           editAdmin = true;

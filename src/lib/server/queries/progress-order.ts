@@ -8,7 +8,7 @@ const nameOf = (id: SQL) => sql`lower(regexp_replace(coalesce(
   (select named.title from reading_works named where named.id=${id}),(select named.title from games named where named.id=${id}),(select named.title from audiobooks named where named.id=${id})),'^(the|a|an) +','','i'))`;
 
 /** Seconds until the end of what is under way in it. What nobody started takes as long as it is, and a show as long as one of its episodes. */
-function leftOf(userId: string, id: SQL) {
+export function leftOf(userId: string, id: SQL) {
   const { watched, progress } = rewatchFields(userId, sql`t.media_id`, sql`t`);
   return sql`coalesce((select greatest(coalesce(nullif(t.duration_seconds,0),lasts.runtime_minutes*60)-t.position_seconds,0)
       from tracking_state t join media lasts on lasts.id=t.media_id
