@@ -173,6 +173,8 @@ For You has Continue, Next and Favourites rows with independent Watching / Playi
 
 In new Coast, For You shows Discover’s movie rows for as long as an account has nothing of its own. While Jellyfin is read for the first time, it says that the library is coming in and looks again every 10 seconds. An admin without a Jellyfin account of their own gets a button to connect one.
 
+For You has one row for everything someone kept for later that can’t be watched yet, **Still to come**. What is downloading comes first, under today’s date, with how much of it is there and about how long it takes, and the furthest along leads. After it comes what isn’t released yet, by its day, then what was asked for and isn’t downloading, and last what has no date. The percentages come from the requests the sidebar keeps reading, so both always say the same.
+
 Planning a party says who has no copy of what is on (`GET /api/v1/planning/lacks`), for friends who have parties only. They can still be asked, for the chat.
 
 Row style overrides are owned by the Shelf layout controller, not individual shelves or development-only previews. Right-click a row header to select Shape, Artwork and Overlay, with a top-level Use default reset and independent defaults within each submenu. Shelf renders the resolved style for cards and journal entries; episode season-picker headers also expose the menu. Cast supports shape overrides only, and chart panels retain their panel layout. Defaults remain supplied by each row; overrides are local to the mounted row and do not modify account preferences.
