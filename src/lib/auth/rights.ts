@@ -43,7 +43,7 @@ const megabit = 1_000_000;
 
 export const featureRights = [
   feature('screen', 'Movies and shows'), feature('music', 'Music'), feature('book', 'Books'), feature('comic', 'Comics'), feature('game', 'Games'),
-  feature('playback', 'Playing'), feature('reader', 'Reading books and comics'), feature('social', 'Friends'), feature('presence', 'Online status', 'Needs Friends'), feature('parties', 'Parties', 'Needs Friends'),
+  feature('playback', 'Playing'), feature('reader', 'Reader'), feature('social', 'Friends'), feature('presence', 'Online status', 'Needs Friends'), feature('parties', 'Parties', 'Needs Friends'),
   feature('planning', 'Planning and Upcoming'), feature('sharing', 'Sharing links', 'Needs Playing'), feature('requests', 'Requests'), feature('personalisation', 'Recommendations'), feature('cardTasteScores', 'Matches on cards', 'Needs Recommendations'),
   feature('homeProfiles', 'Home profiles'), feature('api', 'Keys for apps'), feature('newInterface', 'New interface'),
 ] as const;

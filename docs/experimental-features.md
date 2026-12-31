@@ -4,7 +4,7 @@ An administrator decides who may use a feature in **Backstage → People** in th
 
 ## Features for admins
 
-Only the server owner can change **Backstage → People → Admins → In Coast**. Other admins with access to People can see the settings. One choice applies to all admins for each of Movies and shows, Music, Games, Books, Comics, Playing, Reading books and comics, Friends, Online status, Parties, Planning and Upcoming, Sharing links, Requests, Recommendations, Matches on cards, Home profiles, Keys for apps and New interface.
+Only the server owner can change **Backstage → People → Admins → In Coast**. Other admins with access to People can see the settings. One choice applies to all admins for each of Movies and shows, Music, Games, Books, Comics, Playing, Reader, Friends, Online status, Parties, Planning and Upcoming, Sharing links, Requests, Recommendations, Matches on cards, Home profiles, Keys for apps and New interface.
 
 - **As the server** keeps each account’s existing permissions, including personal grants and refusals. This is the default for everything except New interface.
 - **On** gives permission. Each admin still chooses whether to use it in **Settings → Features**. New interface starts with permission for all admins and remains available to the owner.
