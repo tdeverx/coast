@@ -301,6 +301,8 @@ export const handler: RequestHandler = async (event) => {
       const pages = await import('#lib/music/pages.server.js');
       return Response.json(await (path.length === 2 ? pages.musicRows(uid, request.signal) : pages.musicPage(uid, uuid(path[1]), request.signal)));
     }
+    // The numbers behind the row of stats on the page of anything. A managed profile has no such row, and `managedRoute` keeps it closed there.
+    if (path[0] === 'stats' && path.length === 2 && method === 'GET') return Response.json(await (await import('#lib/stats/query.server.js')).statsOf(uid, uuid(path[1]), request.signal));
     if (path[0] === 'music' && path[2] === 'lyrics' && path.length === 3 && method === 'GET') return Response.json(await (await import('#lib/music/pages.server.js')).songLines(uid, uuid(path[1]), request.signal));
     if(path[0]==='music' && path[2]==='children' && path.length===3 && method==='GET')return Response.json(await musicChildren(uid,path[1],url,request.signal));
     if(path[0]==='music' && path[2]==='history' && path.length===3 && method==='GET')return Response.json(await withReadCancellation(request.signal,()=>musicHistory(uid,uuid(path[1]),Number(url.searchParams.get('page')??1))));
