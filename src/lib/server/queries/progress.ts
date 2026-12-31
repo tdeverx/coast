@@ -307,7 +307,7 @@ async function screenProgressInputs(userId: string, viewerId: string, firstEpiso
   const seen = rewatchFields(userId, sql`seed.media_id`, sql`tracking_state`, boundary);
   const planned = await continuationIds(
     userId,
-    sql`select seed.show_id from tracking_state join episodes seed on seed.media_id=tracking_state.media_id
+    sql`select seed.show_id from tracking_state join show_episodes seed on seed.media_id=tracking_state.media_id
       left join (${rewatchBoundaries(userId)}) rewatch on rewatch.media_id=seed.media_id
       where tracking_state.user_id=${userId} and not tracking_state.dropped and not tracking_state.paused
         and not seed.is_special and seed.season_number>0 and (${seen.watched} or ${seen.progress}>0)`,

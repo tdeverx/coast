@@ -17,7 +17,8 @@
     "The title over a linked season's number leads to that show.",
     "Universes in search have their artwork.",
     "Who a title names, its first studio and network, and the show and season of a playable file are kept in step by the database, so pages stop opening whole metadata. Finished rereads go after 30 days, space is given back, and taste is worked out once per interval. A change of what someone may see or said themselves still throws a result away.",
-    "Upcoming only looks at what could still come out in its days, and finds the shows someone follows once."
+    "Upcoming only looks at what could still come out in its days, and finds the shows someone follows once.",
+    "After only a linked season the show it belongs to goes on with its next one, and a link is only made by itself when no episode ID says otherwise."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -218,7 +219,7 @@
     },
     "src/lib/server/queries/continuations.ts": {
       "previous": "f80ef3651aef6e7b2ec3090c0cbb03c63745947aad95ead82493574f3f6fd245",
-      "current": "ffc66587e99efe4377b57715ffbed7b789a24c8c86324b44cefef873757b49a7"
+      "current": "e1a7aa0f3d43c37a80504eb235d16339c343f3e0430a68380e7f5635fd26c9e0"
     },
     "src/lib/server/queries/library-segments.ts": {
       "previous": "ad6f7208993dd5a9ef998f6b4bcd7249866da41883c43a0e475008577508e887",
@@ -258,7 +259,7 @@
     },
     "src/lib/server/queries/progress.ts": {
       "previous": "5348e1721dd45c176e8607f07aba5c1c4a392c145306ee9d128d91e1a83a90d2",
-      "current": "616ddab266d949ba3a447e59269c68f3d5beb2f430e076e93fc6d093169e529c"
+      "current": "018bb297f3109cb7d879121cdcd2311db31ea186d324789a43b15e9609a24d31"
     },
     "src/lib/server/queries/recent-library.ts": {
       "previous": "ad9be9029b4208fb381919802f6c5c5745edac0355f65f7f824c0751c48d9482",

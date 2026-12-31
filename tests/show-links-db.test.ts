@@ -13,10 +13,10 @@ import { exportTraktToAdapter } from '../src/lib/sync/trakt-export.server';
 import { importTraktFromAdapter } from '../src/lib/sync/trakt-import.server';
 import { trackWithExports } from '../src/lib/sync/changes.server';
 import { importTmdb, ingestMetadata } from '../src/lib/catalogue/service.server';
-import { linkLibrarySeries, linkSameSeries } from '../src/lib/catalogue/show-links.server';
+import { discoverLink, linkLibrarySeries, linkSameSeries } from '../src/lib/catalogue/show-links.server';
 import { changeSplit, makeSplit, removeSplit, splitSeasons, splitShows } from '../src/lib/server/split-shows.server';
 import { detailsData, mediaViews, mediaViewsForIds, showEpisodes } from '../src/lib/server/queries/media';
-import { continueHeroId } from '../src/lib/server/queries/progress';
+import { continueHeroId, createScreenProgressPlanning } from '../src/lib/server/queries/progress';
 import { playbackContinuation } from '../src/lib/playback/continuation.server';
 import type { SessionUser } from '../src/lib/server/auth';
 
@@ -144,6 +144,20 @@ run('what is seen of the season counts for both shows, and the next episode goes
   expect(await w.watches(await w.episode(3, 1))).toBe(1);
 });
 
+run('whoever saw only that season goes on with the season after it', async () => {
+  const w = await world({ layout: 'inside' });
+  await w.scan();
+  const root = await w.rootId();
+  const later = await ingestMetadata({ provider: 'tmdb', externalId: String(w.rootTmdb * 10 + 4), kind: 'season', title: 'Season 4', seasonNumber: 4 }, { showId: root });
+  await ingestMetadata({ provider: 'tmdb', externalId: String(w.base + 940), kind: 'episode', title: 'Story 4 part 1', seasonNumber: 4, episodeNumber: 1, releaseDate: '2024-01-01' }, { showId: root, seasonId: later.id });
+  const planned = async () => (await createScreenProgressPlanning(w.user.id, w.user.id)()).planned;
+  await trackWithExports(w.user.id, { mediaId: await w.episode(3, 1), action: 'watch' });
+  // The episode after it is there once, although both shows have it.
+  expect(await planned()).toMatchObject({ nextIds: [await w.episode(3, 2)], newSeasonIds: [] });
+  await trackWithExports(w.user.id, { mediaId: await w.episode(3, 2), action: 'watch' });
+  expect(await planned()).toMatchObject({ nextIds: [], newSeasonIds: [later.id] });
+});
+
 run('each way of showing it does what it says, and none of them moves a file', async () => {
   const w = await world({ layout: 'inside' });
   await w.scan();
@@ -250,6 +264,16 @@ run('files that share a series ID TMDB doesn’t give are a suggestion too, neve
   await removeSplit(w.actor, (await w.links())[0]!.id);
   await linkSameSeries(await w.partId(), String(w.series), true);
   expect(await w.links()).toMatchObject([{ state: 'removed' }]);
+});
+
+run('one episode that is somewhere else is enough for no link, however late it comes', async () => {
+  const w = await world({ layout: 'separate' });
+  await w.scan();
+  const files = [1, 2, 1, 2, 1, 2].map((number) => ({ number, tvdb: String(w.base + 130 + number) })), source = (await tmdb.getTmdb())!;
+  const place = { showId: await w.rootId(), tmdbId: String(w.rootTmdb), seasonNumber: 3 };
+  expect(await discoverLink(source, place, [...files, { number: 1, tvdb: String(w.base + 111) }])).toBeUndefined();
+  expect(await w.links()).toEqual([]);
+  expect(await discoverLink(source, place, files)).toMatchObject({ showId: await w.partId(), seasonNumber: 1 });
 });
 
 run('without episode IDs the season is only suggested, by its dates', async () => {

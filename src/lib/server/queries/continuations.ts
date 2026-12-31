@@ -71,7 +71,7 @@ export async function continuationIds(userId: string, startedIds: string[] | SQL
   const allowedParent = (id: SQL) =>
     sql`not exists (select 1 from tracking_state parent_state where parent_state.media_id = ${id} and parent_state.user_id = ${userId} and (parent_state.dropped or parent_state.paused))`;
   // Whoever watched thousands of episodes passes a query for the shows, and never carries them all here and back.
-  const startedShows = sql`${Array.isArray(startedIds) ? sql`select seed.show_id from episodes seed where seed.media_id=any(${`{${startedIds.join(',')}}`}::uuid[])` : startedIds}
+  const startedShows = sql`${Array.isArray(startedIds) ? sql`select seed.show_id from show_episodes seed where seed.media_id=any(${`{${startedIds.join(',')}}`}::uuid[])` : startedIds}
     union select r.media_id from rewatches r where r.user_id=${userId}`;
   const eligibleEpisodes = sql`select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number, episode.is_special, episode.home_id
     from started_shows started

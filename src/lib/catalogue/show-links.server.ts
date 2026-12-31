@@ -50,7 +50,8 @@ async function findPart(adapter: TmdbAdapter, root: Place, library: readonly Sib
   const claims: { number: number; id: string; show: string }[] = [];
   let asked = 0;
   for (const { number, ...ids } of library) {
-    if (asked >= 6) break;
+    // A few without an answer are enough to go by the dates. Once one says something, all have to agree.
+    if (asked >= 6 && !claims.length) break;
     for (const source of ['tvdb', 'imdb'] as const) {
       const id = ids[source];
       if (!id || !(source === 'imdb' ? /^tt\d+$/ : /^\d+$/).test(id)) continue;
