@@ -4,12 +4,13 @@
   "blanketAcceptance": false,
   "review": [
     "A season that is empty or hidden, because TMDB doesn't have it, no longer keeps its number from a show that is that season. Links put behind one move up once, unless a library's files or an admin gave the number.",
-    "The page of a request and the lists of requests say waiting for release, processing, downloading and available. Downloading only stands while Seerr's own download queue has it. Checked in a browser with made-up titles and downloads, not with a real Seerr."
+    "The page of a request and the lists of requests say waiting for release, processing, downloading and available. Downloading only stands while Seerr's own download queue has it. Checked in a browser with made-up titles and downloads, not with a real Seerr.",
+    "A request's page says Approved without who did it, and shows the title's normal card instead of a blurred picture that sharpens."
   ],
   "files": {
     "docs/behaviour.md": {
       "previous": "8ee613ab10f2bb2b88a7eb63d3e0bcab60d5dbf34a19b61368d9ca141cda57e0",
-      "current": "08875fdbe45b93d2524b3a2b21af73b5e15bf25fbfa8510936002cf557b9960c"
+      "current": "76f2e3bffc001dc19ae13a19a16e086c6efeb9cb2979a10760455e6f8023d617"
     },
     "drizzle/meta/_journal.json": {
       "previous": "3bc00a58c9db57572f2b9162adf3124477d78c5e4a39f4f457f3c6d856a8a307",
