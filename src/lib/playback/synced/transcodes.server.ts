@@ -39,6 +39,8 @@ type Run = {
   done: number;
   doneEnd: number;
   startedAt: number;
+  /** Which of the party's jumps it was started after, or nothing when it is for a place the party had already left. */
+  jump: number | null;
   aliveAt: number;
   pinging: boolean;
   /** Settles with the first piece: a second request that overtakes it would start the transcode somewhere else. */
@@ -46,9 +48,15 @@ type Run = {
 };
 /** Under a name of its own, which no player ever asks for, and which Coast answers from memory. */
 type Opening = { path: string; bytes: Uint8Array<ArrayBuffer>; headers: Headers };
-type Viewer = { reader: PartyReader; inARow: number; own: boolean };
-type Group = { roomId: string; key: string; viewers: Map<string, Viewer>; run: Run | null; strikes: number; restUntil: number; openings: Map<number, Opening> };
-type Room = { place: Place; people: Map<string, { at: number; joined: boolean }>; changed: Set<() => void> };
+/** `last` is the last piece this person had from a transcode of their own. */
+type Viewer = { reader: PartyReader; inARow: number; own: boolean; last: number | null };
+type Group = { roomId: string; key: string; viewers: Map<string, Viewer>; run: Run | null;
+  /** The transcode of a place the party only just left, for those whose player still finishes the jump there. */
+  before: { run: Run; at: number; waiting: Set<string> } | null;
+  strikes: number; restUntil: number; openings: Map<number, Opening> };
+type Room = { place: Place; people: Map<string, { at: number; joined: boolean }>; changed: Set<() => void>;
+  /** How often the party went somewhere else, and where it was before that. */
+  jumps: number; left: { place: number; at: number }[] };
 
 /** Heartbeats come every two seconds, but a browser holds back a hidden page to one a minute. */
 const presentMs = 75_000;
@@ -58,7 +66,17 @@ const pingEveryMs = 20_000, goneMs = 50_000;
 const settleMs = 300;
 /** A slow piece is waited for: a transcode for each person instead makes a busy server slower still. */
 const pieceMs = 12_000;
+/** The first piece of a transcode takes longest, and giving it up means starting as many as there are people. */
+const firstMs = 19_000;
 const restMs = 120_000;
+/** A player finishes the jump it is in before it starts another, so it still asks for a place the party has left by then. */
+const leavingMs = 30_000;
+/** More than this between two places of the timeline is a jump, and not the party going on after a wait. */
+const jumpSeconds = 3;
+/** For this long after a jump some may not have landed yet, and need the piece after the first one as well. */
+const landingMs = 10_000;
+/** Jellyfin starts a transcode again for a piece this far from its last one, so the old one is of no use to anybody. */
+const farPieces = 8;
 /** Pieces past the furthest one that may still be asked for. Jellyfin starts again when a request is 24 seconds ahead. */
 const ahead = 2;
 /**
@@ -116,13 +134,18 @@ export function seenInParty(userId: string, place: Place, joined = true) {
   if (!room) {
     // The way back without a new version: everyone converts for themselves again.
     if (process.env.COAST_PARTY_TRANSCODES === 'own') return;
-    state.rooms.set(place.id, room = { place, people: new Map(), changed: new Set() });
+    state.rooms.set(place.id, room = { place, people: new Map(), changed: new Set(), jumps: 0, left: [] });
     // The timer outlives the request that started it and must not keep that request's settings.
     state.sweep ??= withoutRequestConfig(() => { const timer = setInterval(sweep, 10_000); timer.unref(); return timer; });
   }
   room.people.set(userId, { at: Date.now(), joined });
   if (place.revision > room.place.revision) {
+    const before = position(room);
     room.place = place;
+    if (Math.abs(position(room) - before) > jumpSeconds) {
+      room.jumps++;
+      room.left = [...room.left.filter(({ at }) => Date.now() - at < leavingMs), { place: before, at: Date.now() }];
+    }
     for (const tell of [...room.changed]) tell();
   }
   for (const group of state.groups.values()) if (group.roomId === place.id) keepAlive(group);
@@ -163,11 +186,29 @@ function tidy(roomId: string) {
   }
 }
 function endRun(group: Group, reader = [...group.viewers.values()].at(-1)?.reader) {
+  endBefore(group, reader);
   const run = group.run;
   group.run = null;
-  if (run && reader) void reader.stop(run.deviceId, run.playSessionId).catch(() => { /* Jellyfin ends it by itself within a minute. */ });
+  if (run && reader) end(run, reader);
+}
+function endBefore(group: Group, reader = [...group.viewers.values()].at(-1)?.reader) {
+  const before = group.before;
+  group.before = null;
+  if (before && reader) end(before.run, reader);
+}
+function end(run: Run, reader: PartyReader) {
+  void reader.stop(run.deviceId, run.playSessionId).catch(() => { /* Jellyfin ends it by itself within a minute. */ });
+}
+/** Makes room for the transcode of another place. One that only just began is kept until everyone has left it. */
+function leaveRun(group: Group, userId: string) {
+  const run = group.run, waiting = new Set([...group.viewers.keys()].filter(id => id !== userId));
+  if (!run || Date.now() - run.startedAt >= landingMs || !waiting.size) { endRun(group); return; }
+  endBefore(group);
+  group.before = { run, at: Date.now(), waiting };
+  group.run = null;
 }
 function keepAlive(group: Group) {
+  if (group.before && Date.now() - group.before.at >= landingMs) endBefore(group);
   const run = group.run, reader = [...group.viewers.values()].at(-1)?.reader;
   if (!run || !reader || run.pinging || Date.now() - run.aliveAt < pingEveryMs) return;
   run.pinging = true;
@@ -183,12 +224,17 @@ function covers(run: Run, piece: Piece) {
 function outrun(run: Run, piece: Piece, place: number) {
   return Date.now() - run.aliveAt >= goneMs || place < run.lowStart - piece.length || place > run.doneEnd + piece.length * (ahead + 1);
 }
+function near(piece: Piece, place: number) { return piece.start + piece.length * 2 >= place && piece.start <= place + 60; }
 function mayStart(group: Group, room: Room, piece: Piece) {
   if (group.viewers.size < 2) return false;
-  const place = position(room);
-  if (piece.start + piece.length * 2 < place || piece.start > place + 60) return false;
-  return !group.run || outrun(group.run, piece, place) && Date.now() - group.run.startedAt > 5_000;
+  const run = group.run, place = position(room);
+  // A player that lands right where a piece begins often wants the one before it as well.
+  if (run && piece.number === run.low - 1 && piece.start + piece.length * 2 >= place) return true;
+  if (near(piece, place)) return !run || outrun(run, piece, place) && (run.jump !== room.jumps || Date.now() - run.startedAt > 5_000);
+  // Converting it for each of them would take far longer than once for all. Nobody may be at the party's new place yet.
+  return run?.jump !== room.jumps && room.left.some(left => Date.now() - left.at < leavingMs && near(piece, left.place));
 }
+function leftOwn(viewer: Viewer, piece: Piece) { return viewer.own && viewer.last !== null && Math.abs(piece.number - viewer.last) > farPieces; }
 function settled(room: Room, signal: AbortSignal) {
   return new Promise<void>(resolve => {
     const done = () => { clearTimeout(timer); room.changed.delete(done); signal.removeEventListener('abort', done); resolve(); };
@@ -229,16 +275,17 @@ const groupId = (reader: PartyReader, room: Room, piece: Piece) => `${room.place
 async function fromParty(reader: PartyReader, room: Room, piece: Piece): Promise<Response | null> {
   const id = groupId(reader, room, piece);
   let group = state.groups.get(id);
-  if (!group) state.groups.set(id, group = { roomId: room.place.id, key: id, viewers: new Map(), run: null, strikes: 0, restUntil: 0, openings: new Map() });
+  if (!group) state.groups.set(id, group = { roomId: room.place.id, key: id, viewers: new Map(), run: null, before: null, strikes: 0, restUntil: 0, openings: new Map() });
   let viewer = group.viewers.get(reader.userId);
   if (viewer) viewer.reader = reader;
   else {
     // Another quality or sound track is another transcode.
     for (const other of state.groups.values()) if (other !== group && other.roomId === group.roomId) other.viewers.delete(reader.userId);
-    group.viewers.set(reader.userId, viewer = { reader, inARow: 0, own: true });
+    group.viewers.set(reader.userId, viewer = { reader, inARow: 0, own: true, last: null });
     tidyEmpty(group);
   }
-  const own = () => { viewer.inARow = 0; viewer.own = true; return null; };
+  const own = () => { viewer.inARow = 0; viewer.own = true; viewer.last = piece.number; return null; };
+  const endOwn = () => { viewer.own = false; void reader.stopOwn().catch(() => { /* Jellyfin ends it by itself. */ }); };
   // What their player holds is unknown after a restart of Coast. One more piece of their own shows where the next has to follow.
   if (!knowsStream(reader.sessionId)) return own();
   const opening = group.openings.get(piece.number);
@@ -248,40 +295,50 @@ async function fromParty(reader: PartyReader, room: Room, piece: Piece): Promise
     await settled(room, reader.signal);
     if (reader.signal.aborted) return own();
   }
+  const before = group.before;
+  if (before?.waiting.has(reader.userId)) {
+    if (!(group.run && covers(group.run, piece)) && covers(before.run, piece)) return await fromRun(before.run) ?? own();
+    if (group.run && covers(group.run, piece)) { before.waiting.delete(reader.userId); if (!before.waiting.size) endBefore(group); }
+  }
   let run = group.run, opened: ((arrived: boolean) => void) | undefined;
-  if (!run || !covers(run, piece)) {
-    if (!mayStart(group, room, piece)) return own();
-    endRun(group);
+  const fits = !!run && covers(run, piece);
+  if (!fits && !mayStart(group, room, piece)) return own();
+  // Whatever still converts for this person somewhere else only slows down what everyone waits for.
+  if (leftOwn(viewer, piece)) endOwn();
+  if (!run || !fits) {
+    leaveRun(group, reader.userId);
     run = group.run = {
       playSessionId: crypto.randomUUID().replaceAll('-', ''), deviceId: `coast-party-${crypto.randomUUID()}`,
-      low: piece.number, lowStart: piece.start, done: piece.number - 1, doneEnd: piece.start, startedAt: Date.now(), aliveAt: Date.now(), pinging: false,
+      low: piece.number, lowStart: piece.start, done: piece.number - 1, doneEnd: piece.start, startedAt: Date.now(), jump: near(piece, position(room)) ? room.jumps : null, aliveAt: Date.now(), pinging: false,
       first: new Promise(resolve => { opened = resolve; }),
     };
-  } else if (!await run.first) return own();
-  try {
-    // Not the request's own signal: someone who jumps away must not take the transcode from the others.
-    const inReach = AbortSignal.timeout(pieceMs);
-    const response = await inTime({ ...reader, number: piece.number }, sharedResourcePath(reader.path, {
-      providerSessionId: run.playSessionId, providerDeviceId: run.deviceId, maxBitrate: 0, mediaType: 'video',
-    }), inReach, true);
-    if (response.status >= 400) { await response.body?.cancel(); throw new Error('The shared transcode has no such piece.'); }
-    run.aliveAt = Date.now();
-    if (piece.number > run.done) { run.done = piece.number; run.doneEnd = piece.start + piece.length; }
-    group.strikes = 0;
-    opened?.(true);
-    if (++viewer.inARow >= 2 && viewer.own) {
-      viewer.own = false;
-      void reader.stopOwn().catch(() => { /* Jellyfin ends it by itself. */ });
+  }
+  return await fromRun(run, opened) ?? own();
+
+  async function fromRun(run: Run, opened?: (arrived: boolean) => void) {
+    if (!opened && !await run.first) return null;
+    try {
+      // Not the request's own signal: someone who jumps away must not take the transcode from the others.
+      const inReach = AbortSignal.timeout(opened ? firstMs : pieceMs);
+      const response = await inTime({ ...reader, number: piece.number }, sharedResourcePath(reader.path, {
+        providerSessionId: run.playSessionId, providerDeviceId: run.deviceId, maxBitrate: 0, mediaType: 'video',
+      }), inReach, true);
+      if (response.status >= 400) { await response.body?.cancel(); throw new Error('The shared transcode has no such piece.'); }
+      run.aliveAt = Date.now();
+      if (piece.number > run.done) { run.done = piece.number; run.doneEnd = piece.start + piece.length; }
+      group!.strikes = 0;
+      opened?.(true);
+      if (++viewer!.inARow >= 2 && viewer!.own) endOwn();
+      return response;
+    } catch {
+      opened?.(false);
+      // Whoever still waits for a transcode the party has left is not a failure of the one it reads now.
+      if (group!.run === run) {
+        if (opened) endRun(group!);
+        strike(group!, run);
+      }
+      return null;
     }
-    return response;
-  } catch {
-    opened?.(false);
-    // Whoever still waits for a transcode the party has left is not a failure of the one it reads now.
-    if (group.run === run) {
-      if (opened) endRun(group);
-      strike(group, run);
-    }
-    return own();
   }
 }
 function tidyEmpty(except: Group) {

@@ -4,7 +4,7 @@
 import { playbackObservation, playbackCoverage, resumeObservedSession } from '#lib/analytics/playback-client.js';
 import {page} from '$app/state';
 import { opensShare } from '#lib/sharing/policy.js';
-import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced,realignSynced,reloadSynced,loadingInParty} from '#lib/playback/synced/client.svelte.js';
+import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced,realignSynced,reloadSynced,loadingInParty,readyInParty} from '#lib/playback/synced/client.svelte.js';
 import {alignStep,followRate,jumpTarget,landingTime} from '#lib/playback/synced/model.js';
 import { browserDiagnostic } from '#lib/ui/diagnostics.js';
 import { onMount, untrack, tick } from 'svelte';
@@ -188,6 +188,7 @@ export function createPlaybackEngine(options: {
     if (partyRoom && !sharedMode) setTimeout(() => { if (media && media.readyState < 3 && !media.paused) loadingInParty(); }, 700);
     accountPlayed(); wasPlaying = false; tracePlayback('playback.waiting'); if (!streamFailure) streamInterrupted({ code: 2 }); else checkStreamFailure();
   }
+  function ready() { if (partyRoom && !sharedMode) readyInParty(); }
   function seekingStarted() { seeking = true; accountPlayed(); tracePlayback('playback.seek'); }
   function seekingEnded() { seeking = false; playedPosition = media.currentTime; playedAt = performance.now(); wasPlaying = !media.paused && media.readyState >= 3; publishSystemPosition(); }
   function paused() {
@@ -911,11 +912,12 @@ export function createPlaybackEngine(options: {
       }),
       align: state => {
         if(!media||media.readyState<1)return;
-        const step=alignStep({currentSeconds:media.currentTime,seeking:media.seeking,landingSeconds,sinceJumpMs:performance.now()-jumpedAt},state);
+        const step=alignStep({currentSeconds:media.currentTime,seeking:media.seeking,redirects:!!hls&&!audioMode,landingSeconds,sinceJumpMs:performance.now()-jumpedAt},state);
         clearTimeout(holdTimer);
         // Time spent waiting for the others is not time this jump took.
         if(state.paused)stopTiming?.();
-        if(step==='seek'){const to=jumpTarget(state,landingSeconds);timeLanding(media,to,state.paused);seek(to,true);}
+        // One that is sent somewhere else on its way says nothing about how fast jumps are here.
+        if(step==='seek'){if(media.seeking)stopTiming?.();const to=jumpTarget(state,landingSeconds);timeLanding(media,to,state.paused);seek(to,true);}
         // The party is asked again where it is once the jump under way has landed. See alignStep.
         else if(step==='wait'&&!landing.has(media)){const element=media;landing.add(element);element.addEventListener('seeked',()=>{landing.delete(element);realignSynced();},{once:true});}
         if(state.paused){media.playbackRate=1;pause(true);}
@@ -1042,7 +1044,7 @@ export function createPlaybackEngine(options: {
         onwaiting: () => { if (!audioMode) waiting(); },
         onseeking: () => { if (!audioMode) tracePlayback('playback.seek'); },
         onseeked: () => { if (!audioMode) { videoReady(); publishSystemPosition(); } },
-        oncanplay: videoReady,
+        oncanplay: () => { videoReady(); if (!audioMode) ready(); },
         onloadedmetadata: () => { if (audioMode) return; metadata(); tracePlayback('playback.ready'); },
         ondurationchange: () => { if (!audioMode) publishSystemPosition(); },
         onratechange: () => { if (!audioMode) publishSystemPosition(); },
@@ -1060,6 +1062,7 @@ export function createPlaybackEngine(options: {
         onplaying: () => { if (audioMode) playing(); },
         onpause: () => { if (audioMode) paused(); },
         onwaiting: () => { if (audioMode) waiting(); },
+        oncanplay: () => { if (audioMode) ready(); },
         onseeking: () => { if (audioMode) seekingStarted(); },
         onseeked: () => { if (audioMode) seekingEnded(); },
         onended: () => { if (audioMode) void ended(); },

@@ -139,6 +139,84 @@ test('a jump of the party starts one new transcode and ends the old one', async 
   expect(server.stopped).toEqual([first]);
 });
 
+test('jumps soon after each other start one transcode each, never one for every person', async () => {
+  const server = await pair(), everyone = ['ann', 'ben'];
+  const jump = async (positionSeconds: number, number: number) => {
+    const next = place(positionSeconds);
+    for (const user of everyone) seenInParty(user, next);
+    expect(await Promise.all(everyone.map(user => server.shares(user, number)))).toEqual([true, true]);
+  };
+  for (const [index, seconds] of [600, 900, 450].entries()) { at(start + 10_000 + index * 2000); await jump(seconds, seconds / 3); }
+  expect(server.sessions()).toHaveLength(4);
+  expect(server.stopped).toHaveLength(3);
+});
+
+test('someone who still loads the place the party just left shares that too', async () => {
+  const server = await pair();
+  at(start + 10_000);
+  for (const user of ['ann', 'ben']) seenInParty(user, place(600));
+  // The party goes on before their players have asked for anything, and those finish the jump they are in first.
+  at(start + 11_000);
+  const back = place(300);
+  for (const user of ['ann', 'ben']) seenInParty(user, back);
+  expect(await Promise.all(['ann', 'ben'].map(user => server.shares(user, 200)))).toEqual([true, true]);
+  expect(await Promise.all(['ann', 'ben'].map(user => server.shares(user, 100)))).toEqual([true, true]);
+  // Later it is one person's own business.
+  at(start + 60_000);
+  expect(await server.shares('ann', 200)).toBe(false);
+});
+
+test('whoever still lands where the party just was keeps that transcode until they have left it too', async () => {
+  const server = await pair();
+  const jump = (positionSeconds: number) => { const next = place(positionSeconds); for (const user of ['ann', 'ben']) seenInParty(user, next); };
+  at(start + 20_000); jump(600);
+  expect(await server.shares('ann', 200)).toBe(true); expect(await server.shares('ben', 200)).toBe(true);
+  at(start + 22_000); jump(900);
+  expect(await server.shares('ann', 300)).toBe(true);
+  expect(server.stopped).toHaveLength(1);
+  // Ben's player reads one more piece there before it follows.
+  expect(await server.shares('ben', 201)).toBe(true);
+  expect(server.sessions()).toHaveLength(3);
+  expect(await server.shares('ben', 300)).toBe(true);
+  expect(server.stopped).toEqual(server.sessions().slice(0, 2));
+  // Someone who never follows doesn't keep it for good.
+  at(start + 24_000); jump(300);
+  expect(await server.shares('ann', 100)).toBe(true);
+  expect(server.stopped).toHaveLength(2);
+  at(start + 35_000); jump(311);
+  expect(server.stopped).toHaveLength(3);
+});
+
+test('a player that also wants the piece before the first one gets it from one transcode for everyone', async () => {
+  const server = await pair(), everyone = ['ann', 'ben'];
+  at(start + 10_000);
+  const jump = place(600);
+  for (const user of everyone) seenInParty(user, jump);
+  const both = (number: number) => Promise.all(everyone.map(user => server.shares(user, number)));
+  expect(await both(200)).toEqual([true, true]);
+  expect(await both(199)).toEqual([true, true]);
+  expect(await both(200)).toEqual([true, true]); expect(await both(201)).toEqual([true, true]);
+  expect(server.sessions()).toHaveLength(3);
+  expect(server.stopped).toEqual(server.sessions().slice(0, 2));
+});
+
+test('a jump ends the transcode someone had of their own before the shared piece is there', async () => {
+  at(start);
+  const server = jellyfin(), party = place(300);
+  seenInParty('ann', party);
+  await server.ask('ann', 100);
+  at(start + 10_000);
+  const jump = place(900);
+  for (const user of ['ann', 'ben']) seenInParty(user, jump);
+  await server.ask('ben', 0);
+  let ended: string[] = [];
+  server.answers(async number => { ended = [...server.own]; return new Response(film(number)); });
+  expect(await server.shares('ann', 300)).toBe(true);
+  expect(ended).toEqual(['ann']);
+  await server.ask('ann', 301); await server.ask('ann', 302);
+  expect(server.own).toEqual(['ann']);
+});
+
 test('requests that arrive together wait for the piece that starts the transcode', async () => {
   at(start);
   const server = jellyfin(), party = place(300);
