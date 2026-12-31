@@ -41,7 +41,8 @@ export async function jobTimings(): Promise<JobTiming[]> {
       select e.media_id,coalesce(s.region,'GB') as region,
         max(s.updated_at) filter(where s.raw->>'detailLoaded'='true') as refreshed,
         max(s.raw->>'maintenanceRetryAt') as retry_at
-      from (select distinct media_id from external_ids where provider='tmdb' and media_kind in ('movie','show','collection')) e
+      from (select distinct media_id from external_ids where provider='tmdb' and media_kind in ('movie','show','collection')
+        and not exists(select 1 from media m where m.id=external_ids.media_id and m.kind='collection' and m.catalogue_excluded)) e
       left join metadata_snapshots s on s.media_id=e.media_id and s.provider='tmdb'
       group by e.media_id,s.region
     ), candidates as (

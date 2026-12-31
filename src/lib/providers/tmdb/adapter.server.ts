@@ -430,6 +430,7 @@ export class TmdbAdapter implements MetadataProvider {
         id: String(data.belongs_to_collection.id),
         name: data.belongs_to_collection.name,
       };
+    else if (data.belongs_to_collection === null) metadata.collection = null;
     if (kind === 'show')
       metadata.children = data.seasons.map((x) => ({
         ...mapItem(x, 'season', this.language, this.region),
