@@ -1,0 +1,30 @@
+{
+  "epoch": "v0-13-late-pieces-2026-12-31",
+  "baseline": "2603fea4f1269677530433b630b2787ded20d627",
+  "blanketAcceptance": false,
+  "review": [
+    "Chapters is no longer a way to show a list: a list that used it shows as Ranked in the same order. What was saved stays in the database, only types and comments of the schema change. The automation canvas and the award studio share one frame."
+  ],
+  "files": {
+    "src/lib/core/lists/service.server.ts": {
+      "previous": "75df1c96f2c5f8be397fae9d13e6c8afbd9c106b4756dd65692f244b1bdffe1b",
+      "current": "3aa968a238c31112755e488925f521e7f42f7a51c67b88cc17dd1461dc11a682"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "d89a92dbe18c010081c19d79225d36aaa7ccec513c6dd5fe4c1872ae106911df",
+      "current": "d6368a2e5ea49f1930fc7af5adc9b778e177299328aac67646445086ba829b8c"
+    },
+    "src/lib/server/queries/list-pages.server.ts": {
+      "previous": "b2fc49f79e5f1a3a659af87f9b34f405ab2e1704c73e99eee7a4634543946747",
+      "current": "b4ba4ea942e0bda7b7d7110b229bd43c77f63326ceb6ee7789af53172cc25dbc"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "f197b79fe9560b2a0a76a1a1da459b09afc035c96033f184e35b3f4b031ac108",
+      "current": "afa084199e7fd18fa2b06bb94da29d8c80ebcecbb420fbba571189072d83ae96"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "4e6d97deb8b5edd354b58fd049b27bfa5bfc2e0baa8611cd15d8b662e1b4c4b0",
+      "current": "0577249ed47622d7f73e9c37ad7bddf41b199a671c97f266fe86826a724546e2"
+    }
+  }
+}
