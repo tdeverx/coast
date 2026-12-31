@@ -74,6 +74,16 @@ test('what Coast does to stay together counts until the picture moves again', ()
   expect(one.told.map(({ cause }) => cause)).toEqual(['jump', 'party', 'hold']);
 });
 
+test('standing still for long is told before it ends, once, and then the rest of it', () => {
+  const one = player();
+  one.run(3000);
+  one.correct('party'); one.now.paused = true; one.run(35_000, { plays: 0 });
+  expect(one.told).toMatchObject([{ cause: 'party', lostMs: 10_000 }]);
+  one.correct('party'); one.now.paused = false; one.run(2000);
+  expect(one.told.map(({ cause }) => cause)).toEqual(['party', 'party']);
+  expect(one.told[1]!.lostMs).toBeWithin(25_000, 26_000);
+});
+
 test('one that has to load and stops the party is told as both', () => {
   const one = player();
   one.run(3000);

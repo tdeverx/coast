@@ -54,7 +54,7 @@ const speedCountsMs = 1500;
 /** Further than this between two looks is a jump, not a slip. */
 const jumpedSeconds = 0.5;
 
-type Open = { from: number; trouble: number; lost: number; frozen: number; dropped: number; atOnce: number; shown: number; hidden: boolean; loading: boolean; sinceSpeedMs?: number; correction?: Exclude<Correction, 'speed'> };
+type Open = { from: number; trouble: number; lost: number; frozen: number; dropped: number; atOnce: number; shown: number; hidden: boolean; loading: boolean; sinceSpeedMs?: number; correction?: Exclude<Correction, 'speed'>; /** The first part of it is told already. */ told?: true };
 
 export function hitchWatch() {
   let last: Moment | undefined, open: Open | undefined, starting = true, waited = false, spedAt = -Infinity;
@@ -110,7 +110,15 @@ export function hitchWatch() {
         // It counts from the moment the picture moves. Until then it stands still because it was told to.
         starting = !(plays && moved > 0 && moved < took / 1000 * now.rate + jumpedSeconds);
         if (!open) return;
-        if (open.correction) { add(open); return starting ? undefined : finish(now.at); }
+        if (open.correction) {
+          add(open);
+          if (!starting) return finish(now.at);
+          if (open.told || now.at - open.from < longestMs) return;
+          // It may never end, so it is told by now. The rest follows once it does, and not every few seconds, because a party can stand still for hours.
+          const rest: Open = { ...begin(now.at, open.correction), told: true }, first = finish(now.at);
+          open = rest;
+          return first;
+        }
         return finish(before.at);
       }
       const lost = took / 1000 * Math.min(before.rate, now.rate) - moved;

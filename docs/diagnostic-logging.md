@@ -32,7 +32,7 @@ Focused validation: `bun test tests/diagnostic-logging.test.ts`, the isolated `t
 
 ## Why a player in a party slipped
 
-Each player in a party looks at itself four times a second (`src/lib/playback/hitches.ts`). When the film falls a quarter of a second behind, the page stands still for 0.4 seconds or five pictures are dropped at once, it writes one `playback.hitch` once that is over. It is an Info event, at most six a minute for each browser. `count` says how many before it were left out. Nothing about how a party plays changes, and players outside a party and on shared links aren't watched.
+Each player in a party looks at itself four times a second (`src/lib/playback/hitches.ts`). When the film falls a quarter of a second behind, the page stands still for 0.4 seconds or five pictures are dropped at once, it writes one `playback.hitch` once that is over, or after ten seconds and then the rest. It is an Info event, at most six a minute for each browser. `count` says how many before it were left out. Nothing about how a party plays changes, and players outside a party and on shared links aren't watched.
 
 `hitchCause` is the likeliest reason, the first of these that fits:
 
