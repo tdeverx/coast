@@ -10,7 +10,7 @@ import * as v from 'valibot';
 import { getDb } from '../db';
 import { withReadCancellation } from '../db/read-cancellation';
 import * as s from '../db/schema';
-import { mediaViews, hasPermittedWorkSource } from './media';
+import { mediaViews, hasPermittedWorkSource, standsAlone } from './media';
 import { pageNumberSchema, PAGE_SIZE, pagination, requestedPageInterval } from './pagination';
 
 import { pageInterval } from '#lib/page-window.js';
@@ -35,7 +35,7 @@ export function libraryTrackingCondition(
 ) {
   const child = rewatchFields(userId, sql`e.media_id`, sql`child`);
   const current = rewatchFields(userId, reference.id, reference.state);
-  const episodes = sql`from episodes e join media episode on episode.id=e.media_id and not episode.catalogue_excluded`;
+  const episodes = sql`from show_episodes e join media episode on episode.id=e.media_id and not episode.catalogue_excluded`;
   const regular = sql`e.show_id=${reference.id} and not e.is_special and e.season_number>0`;
   const complete = sql`case when ${reference.kind} = 'show' then
     exists (select 1 ${episodes} where ${regular})
@@ -74,7 +74,7 @@ export function libraryScreenSource(userId: string, source: string, includesShow
   )`;
   const direct = available(sql`${s.media.id}`);
   return includesShows ? sql`(${direct} or (${s.media.kind}='show' and exists (
-    select 1 from episodes e where e.show_id=${s.media.id} and ${available(sql`e.media_id`)}
+    select 1 from show_episodes e where e.show_id=${s.media.id} and ${available(sql`e.media_id`)}
   )))` : direct;
 }
 
@@ -107,6 +107,7 @@ async function libraryRead(userId:string,rawOptions:unknown,firstPage?:number,si
     permittedSource,
     tracking,
     genre,
+    input.kind === 'movie' || input.kind === 'collection' ? undefined : standsAlone(sql`${s.media.id}`),
     await homeLimit(userId, sql`${s.media.id}`)
   );
   const join = and(eq(s.trackingState.mediaId, s.media.id), eq(s.trackingState.userId, userId));

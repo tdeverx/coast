@@ -1,11 +1,12 @@
 // TMDB sometimes keeps a season as a show of its own. A link says which season of which show it also is.
 // Episodes, files and history stay with the show TMDB gives them to. `show_episodes` and `show_seasons` read them as part of both.
-import { and, eq, ne, or, sql } from 'drizzle-orm';
+import { and, eq, ne, or, sql, type SQL } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import { externalIds, seasons, showLinks, type ShowLinkShown } from '#lib/server/db/schema.js';
 import type { TmdbAdapter } from '#lib/providers/tmdb/adapter.server.js';
 import type { Metadata } from '#lib/providers/contracts.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
+import { providerCache } from '#lib/server/utils/provider-cache.js';
 import { catalogueDetails, importTmdbTitle, loadSeries, type CatalogueTransaction } from './service.server.js';
 
 export type Place = { showId: string; tmdbId: string; seasonNumber: number };
@@ -25,6 +26,10 @@ export async function linkedPlace(showId: string, seasonNumber: number | undefin
       sql`not exists (select 1 from ${seasons} own where own.show_id=${showLinks.rootId} and own.season_number=${showLinks.seasonNumber})`)).limit(1);
   return place;
 }
+
+/** This show and the one it is a season of, for whoever follows that one: its new episodes are news to them too. Not once they dropped it. */
+export const followedAs = (show: SQL, user: SQL | string) => sql`(select ${show} union all select l.root_id from show_links l where l.part_id=${show} and l.state='linked' and l.shown<>'own'
+  and not exists(select 1 from tracking_state gone where gone.user_id=${user} and gone.media_id=l.root_id and gone.dropped))`;
 
 const day = (value?: string) => value ? Date.parse(value.slice(0, 10)) / 86_400_000 : NaN;
 /** Every known date of the library's episodes is the date TMDB has for that number, give or take a time zone. */
@@ -84,6 +89,9 @@ async function findPart(adapter: TmdbAdapter, root: Place, library: readonly Sib
   }
 }
 
+// A gap that led nowhere isn't looked up again on every scan. New episodes make it a new question.
+const nowhere = providerCache<boolean>(512, 6 * 60 * 60_000);
+
 /** A season the library has and TMDB doesn't. Links it when that is certain, and keeps it as a suggestion when it is only likely. */
 export async function discoverLink(adapter: TmdbAdapter, root: Place, library: readonly Sibling[], title?: string): Promise<Place | undefined> {
   if (root.seasonNumber < 1 || !library.length) return;
@@ -91,8 +99,13 @@ export async function discoverLink(adapter: TmdbAdapter, root: Place, library: r
     and(eq(showLinks.rootId, root.showId), eq(showLinks.seasonNumber, root.seasonNumber)), eq(showLinks.partId, root.showId)))).limit(1);
   const [own] = await getDb().select({ id: seasons.mediaId }).from(seasons).where(and(eq(seasons.showId, root.showId), eq(seasons.seasonNumber, root.seasonNumber))).limit(1);
   if (settled || own) return;
+  const question = JSON.stringify([root, library, title]);
+  if (adapter.cacheScope && nowhere.peek(question)) return;
   const found = await findPart(adapter, root, library, title);
-  if (!found) return;
+  if (!found) {
+    nowhere.store(question, true);
+    return;
+  }
   const part = await importTmdbTitle(adapter, 'show', found.show.externalId, { includeRecommendations: false }, found.show, found.guide);
   if (part.id === root.showId) return;
   return getDb().transaction(async tx => {
@@ -149,4 +162,26 @@ export async function refreshLinkedTotals(tx: CatalogueTransaction, rootId: stri
       watched=excluded.watched,updated_at=now()
       where (tracking_state.total_episodes,tracking_state.completed_episodes,tracking_state.watched)
         is distinct from (excluded.total_episodes,excluded.completed_episodes,excluded.watched)`);
+}
+
+/** A season of the root that is another show's, for whoever has to go to that show for it. */
+export type LinkedSeason = { number: number; partId: string; partSeason: number };
+export async function linkedSeasons(rootId: string): Promise<LinkedSeason[]> {
+  const rows = await getDb().execute<{ number: number; partId: string; partSeason: number }>(sql`select s.season_number as number,l.part_id as "partId",l.part_season as "partSeason" from show_seasons s
+    join show_links l on l.root_id=s.show_id and l.season_number=s.season_number and l.part_id=s.home_id and l.state='linked'
+    where s.show_id=${rootId}::uuid and s.home_id<>s.show_id order by s.season_number`);
+  return rows.map(row => ({ number: row.number, partId: row.partId, partSeason: row.partSeason }));
+}
+/** The seasons of a request `r` under the numbers the root has for them. */
+export const rootSeasons = (db: Bun.SQL, root: Bun.SQL.Query<unknown>) => db`case when r.media_id = ${root} then r.seasons else array(select l.season_number from show_links l
+  where l.root_id = ${root} and l.part_id = r.media_id and l.part_season = any(r.seasons) and l.state = 'linked') end`;
+
+/** The seasons of a show that is also a season of another one, that are in someone's library with every episode that is out. Seerr can't know:
+ * the files lie with the other show. `sharp`: in 4K. */
+export async function heldSeasons(userId: string, showId: string) {
+  return Array.from(await getDb().execute<{ number: number; sharp: boolean }>(sql`select e.season_number as number,bool_and(coalesce(has.sharp,false)) as sharp
+    from show_links l join episodes e on e.show_id=l.part_id and e.season_number=l.part_season join media m on m.id=e.media_id and not m.catalogue_excluded
+    left join lateral (select coalesce(bool_or(a.width>=3800),false) as sharp from availability a where a.media_id=e.media_id and a.user_id=${userId}::uuid and a.state='available' having count(*)>0) has on true
+    where l.part_id=${showId}::uuid and l.state='linked' and m.release_date<=current_date
+    group by e.season_number having bool_and(has is not null)`));
 }

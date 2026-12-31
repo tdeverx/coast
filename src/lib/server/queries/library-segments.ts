@@ -20,7 +20,7 @@ export async function librarySegmentCondition(ownerId:string,viewerId:string,seg
     const candidates=sql`${`{${ids.join(',')}}`}::uuid[]`;
     // The page query can use the resulting IDs directly. Keep visibility in that query.
     const parents=await getDb().execute<{id:string}>(sql`
-      select show_id as id from episodes where media_id=any(${candidates})
+      select show_id as id from show_episodes where media_id=any(${candidates})
       union select show_id as id from seasons where media_id=any(${candidates})
     `);
     const roots=[...new Set([...ids,...Array.from(parents,row=>row.id)])];

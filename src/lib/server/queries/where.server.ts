@@ -24,7 +24,7 @@ const screens = (userId: string, kind: 'movie' | 'show') => sql`
     case when ${seenOf(userId)}<2 then ${leftOf(userId, sql`${s.media.id}`)}/60 end as left
   from ${s.media} left join ${s.trackingState} on ${own(userId)}
   where ${s.media.kind}=${kind} and not ${s.media.catalogueExcluded} and (${s.trackingState.mediaId} is not null
-    or ${s.media.id} in (select part.show_id from episodes part join tracking_state seen on seen.media_id=part.media_id and seen.user_id=${userId}))`;
+    or ${s.media.id} in (select part.show_id from show_episodes part join tracking_state seen on seen.media_id=part.media_id and seen.user_id=${userId}))`;
 const works = {
   book: (userId: string) => reads(userId, 'book'), comic: (userId: string) => reads(userId, 'comic'),
   game: (userId: string) => sql`select g.id,${gameProgressRecency(userId, sql`g.id`, 'continue')} as last from games g

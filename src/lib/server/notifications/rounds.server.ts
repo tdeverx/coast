@@ -4,6 +4,7 @@ import { tellRemovals } from '#lib/providers/seerr/removals.server.js';
 import { endBusy } from '#lib/social/status.server.js';
 import { getDb } from '../db';
 import { causeOpenSql, notificationJobSql, notifyMany } from './index';
+import { followedAs } from '#lib/catalogue/show-links.server.js';
 
 /** By the clock of the server. by hand: the morning, and the end of a week's work */
 const morning = 7, friday = 5, evening = 16, most = 40;
@@ -51,8 +52,8 @@ export async function newThisWeek(now = new Date()) {
         join users u on u.id=a.user_id and not u.disabled and coalesce(u.membership_expires_at>now(),true)
         where coast_category_enabled(a.user_id,'screen') and not exists(select 1 from notifications n where n.user_id=a.user_id and n.source_key=${key})
           and not exists(select 1 from tracking_state t where t.user_id=a.user_id and (t.media_id=fresh.media_id and t.watched or t.media_id=fresh.show_id and t.dropped))
-          and (exists(select 1 from tracking_state t where t.user_id=a.user_id and t.media_id=fresh.show_id and t.watchlist)
-            or exists(select 1 from tracking_state t join episodes e on e.media_id=t.media_id where t.user_id=a.user_id and e.show_id=fresh.show_id and t.watched)))
+          and (exists(select 1 from tracking_state t where t.user_id=a.user_id and t.media_id in ${followedAs(sql`fresh.show_id`, sql`a.user_id`)} and t.watchlist)
+            or exists(select 1 from tracking_state t join episodes e on e.media_id=t.media_id where t.user_id=a.user_id and e.show_id in ${followedAs(sql`fresh.show_id`, sql`a.user_id`)} and t.watched)))
       select user_id as id,array_agg(media_id::text order by release_date,title,season_number,episode_number) as works,array_agg(distinct title) as shows from theirs group by user_id`);
     if (!people.length) return 0;
     return (await notifyMany(people.map(({ id, works, shows }) => ({

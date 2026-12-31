@@ -121,7 +121,7 @@ export async function summaryReport(c:Context, habits=false) {
 export async function historyReport(c:Context) {
   const r=emptyReport(c,c.work?'Title history':c.admin?'Profile activity':'Your history');
   // A title can be a series or artist. Include canonical descendants when drilling into a ranking.
-  const scope=sql`select ${c.work}::uuid id union select media_id from episodes where show_id=${c.work} or season_id=${c.work}
+  const scope=sql`select ${c.work}::uuid id union select media_id from show_episodes where show_id=${c.work} or season_id=${c.work}
     union select work_id from music_credits where artist_id=${c.work}`;
   const match=(col:ReturnType<typeof sql>)=>c.work?sql`${col} in (${scope})`:sql`true`;
   const history=await rows<{work_id:string|null;user_id:string|null;username:string|null;at:Date|string;known:boolean;kind:string;extra:string|null}>(sql`
