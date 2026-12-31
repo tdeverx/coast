@@ -6,7 +6,8 @@
     "A managed profile has a page of its own, for itself, the owner of its home and its friends at home. The server answers everyone else that there is no such page. What it shows is read within the profile's limits and then within those of whoever looks, and the owner's switches for Later, ratings and lists hold there.",
     "Someone without Social keeps their own page, which nobody else can open, and For You no longer has a row of lists.",
     "What is on its way and what is not released yet stand in one row on For You, and \"Not out yet\" reads \"Not released yet\".",
-    "The new interface becomes everyone's, downloads show as wide cards, and People in Library takes the place of the full cast page."
+    "The new interface becomes everyone's, downloads show as wide cards, and People in Library takes the place of the full cast page.",
+    "Title logos are measured by their lettering."
   ],
   "files": {
     "docs/behaviour.md": {
