@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { RequestDestination } from '../src/lib/media/requests';
 import type { RequestAbout, RequestEntry } from '../src/lib/media/request-pages';
-import { answersOf, bumpOf, clearOf, everyone, furthestOf, groupsOf, leftToAsk, lineOf, moviesOf, openSeasons, placeOf, roomSaid, said, seasonLine, stageOf, stateOf, stepsOf, untilOf, watchedSaid, when } from '../src/next/requests/words';
+import { answersOf, bumpOf, everyone, furthestOf, groupsOf, leftToAsk, lineOf, moviesOf, openSeasons, placeOf, roomSaid, said, seasonLine, stageOf, stateOf, stepsOf, untilOf, watchedSaid, when } from '../src/next/requests/words';
 import { writeAs } from 'coastal/plain';
 
 writeAs('en-GB');
@@ -16,7 +16,7 @@ test('seasons are said the short way', () => {
   expect([[], [4], [5, 4], [1, 2, 3], [1, 3, 5]].map(said)).toEqual(['Movie', 'Season 4', 'Seasons 4 and 5', 'Seasons 1 to 3', 'Seasons 1, 3 and 5']);
 });
 
-test('a request stands where it is, and its picture gets sharper on the way', () => {
+test('a request stands where it is', () => {
   const moves = { done: 0.5 }, all = [ask(), ask({ state: 'approved' }), ask({ state: 'processing' }), ask({ state: 'available' })];
   expect(all.map((one) => stageOf(one))).toEqual([0, 2, 2, 4]);
   expect(stageOf(ask({ state: 'approved' }), moves)).toBe(3);
@@ -24,9 +24,6 @@ test('a request stands where it is, and its picture gets sharper on the way', ()
   const later = { comes: '2026-06-20' };
   expect([ask({ state: 'approved', ...later }), ask({ state: 'processing', ...later }), ask({ state: 'processing', comes: null }), ask({ state: 'processing', comes: '2026-06-10' }), ask(later)].map((one) => stageOf(one, undefined, now))).toEqual([1, 1, 1, 2, 0]);
   expect(stageOf(ask({ state: 'processing', ...later }), moves, now)).toBe(3);
-  const clear = [clearOf(all[0]!), clearOf(all[1]!), clearOf(all[2]!), clearOf(all[2]!, moves), clearOf(all[3]!)];
-  expect(clear).toEqual([...clear].sort()); expect([clear[0], clear.at(-1)]).toEqual([0, 1]);
-  expect(clearOf(ask({ state: 'declined' }))).toBe(0);
   expect([placeOf(all[0]!), placeOf(ask({ state: 'approved', comes: null })), placeOf(all[2]!), placeOf(all[2]!, moves), placeOf(all[3]!)]).toEqual([0.5, 2.5, 3.5, 4.5, 5.99]);
 });
 

@@ -26,8 +26,6 @@ const aheadOf = ({ comes }: Known, now: Date) => { const out = comes ? dateOf(co
 export const stageOf = (one: Known, moves?: RequestMoves, now = new Date()): 0 | 1 | 2 | 3 | 4 => (one.state === 'available' ? 4 : moves ? 3 : one.state !== 'approved' && one.state !== 'processing' ? 0 : aheadOf(one, now) === undefined ? 2 : 1);
 /** Turned down, or it never got through. */
 export const isOut = ({ state }: Known) => state === 'declined' || state === 'failed' || state === 'cancelled';
-/** How sharp its picture is. by hand: each step is one anybody can see */
-export const clearOf = (one: Known, moves?: RequestMoves) => (isOut(one) ? 0 : [0, 0.3, 0.45, 0.45 + (moves?.done ?? 0) * 0.4, 1][stageOf(one, moves)]!);
 
 const dayOf = (at: Date) => new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
 /** Just now. Today at 14:02. Yesterday at 9:10. 12 March. */

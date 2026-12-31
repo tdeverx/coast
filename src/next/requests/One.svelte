@@ -1,13 +1,13 @@
-<!-- One of your requests: its picture gets sharper the nearer it is, and under it stands who did what and when. -->
+<!-- One of your requests: its card, and under it what happened and when. -->
 <script lang="ts">
-  import { Button, Card, Media, Stack, Steps, Text, Waiting } from 'coastal';
+  import { Button, Card, Stack, Steps, Text, Waiting } from 'coastal';
   import Trouble from '../Trouble.svelte';
   import type { RequestEntry } from '#lib/media/request-pages.js';
   import { api } from '#lib/ui/client.js';
   import { plays } from '../plays.svelte';
   import { shownOf } from '../titles';
   import type { Requests } from './requests.svelte';
-  import { bumpOf, clearOf, isOut, openSeasons, placeOf, stageOf, stages, stepsOf, whatOf } from './words';
+  import { bumpOf, isOut, openSeasons, placeOf, stageOf, stages, stepsOf, whatOf } from './words';
   let { id, requests, go, onmore, onout }: { id: string; requests: Requests; go: (to: string) => void; /** Asks for the seasons that aren't in it. */ onmore: (mediaId: string) => void; onout: () => void } = $props();
   /** One from longer ago is not in the list, and one that was cancelled stays on its page while that leaves. */
   let before = $state.raw<RequestEntry>(), gone = $state(false);
@@ -30,7 +30,7 @@
 
 <Stack>
   {#if one && title}
-    <Card size="alone" shape="poster" name={title.name}>{#snippet picture()}<Media name={title.name} art={title.talls} clear={clearOf(one, moves)} />{/snippet}</Card>
+    <Card size="alone" shape="poster" name={title.name} art={title.talls} />
     <Stack center gap="tight"><Text role="title">{isOut(one) ? 'Not this time' : stages[stage]}</Text><Text quiet>{isOut(one) && one.answer?.reason ? one.answer.reason : whatOf(one)}</Text></Stack>
     {#if stage === 4}<Button tinted wide tone="success" icon="play" label="Play" onclick={() => void plays.media(one.item.id)} />
     {:else if bump || (stage === 0 || one.cancels) && !isOut(one)}<Stack across gap="nest" center>{#if bump}<Button icon="send" label="Bump" disabled={!bump.can} {busy} onclick={async () => { busy = true; try { await requests.bump(id); } finally { busy = false; } }} />{/if}{#if stage === 0 && !one.joined}<Button label="Change" onclick={() => go(`change:${id}`)} />{/if}{#if stage === 0 || one.cancels}<Button tinted danger label="Cancel" onclick={() => { void requests.cancel([id]); onout(); }} />{/if}</Stack>
