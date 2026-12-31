@@ -9,7 +9,8 @@
     "The new interface becomes everyone's, downloads show as wide cards, and People in Library takes the place of the full cast page.",
     "Title logos are measured by their lettering.",
     "Trailers and heroes stop under whatever has the whole screen.",
-    "Shows TMDB splits up are linked instead of folded: each keeps its own record, and what asks for the episodes of a show reads them through two views that add linked seasons. The old anthology grouping is retired and its data converted. Only admins who may change services can link."
+    "Shows TMDB splits up are linked instead of folded: each keeps its own record, and what asks for the episodes of a show reads them through two views that add linked seasons. The old anthology grouping is retired and its data converted. Only admins who may change services can link.",
+    "Firefox and what is built on it show their own pop-out button on the picture of a film again."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -326,7 +327,7 @@
     },
     "src/next/Shell.svelte": {
       "previous": "f8546c1f47d32404e6f7a11bbab1aa32ac9cc788a0f8202d31ac6549cfaf1cf8",
-      "current": "4fea152ac09a19260cd1902fd2ac41b59212be55585bcfe723016b7341530388"
+      "current": "4eaeca7739c74f204fbb7a47ed05469c3439cc6f4a3d7e8290a72fbf17bd77be"
     },
     "src/next/card/menu/TitleMenu.svelte": {
       "previous": "704fbe3dd7a6fc3979017ad4446225cfd7b9f713492616dc5872ac15f1048f86",
