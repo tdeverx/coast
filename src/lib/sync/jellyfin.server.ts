@@ -45,7 +45,7 @@ import { getJellyfin } from '#lib/providers/jellyfin/connection.server.js';
 import { ingestMetadata, refreshEpisodeMembership } from '#lib/catalogue/service.server.js';
 import { linkWatch } from './watch-links.server';
 import { createTmdbCatalogueMatcher, jellyfinCatalogueIdentity, tmdbShowIdentity, misplacedEpisodes } from '#lib/catalogue/tmdb-match.server.js';
-import { anthologySeason, anthologyTmdb } from '#lib/catalogue/anthology.server.js';
+import { linkedPlace, type Place } from '#lib/catalogue/show-links.server.js';
 import type { AvailableItem } from '#lib/providers/contracts.js';
 import {captureScreenAccessProof,observeScreenLibraryPage,publishScreenLibraryCensus,sameScreenAccessProof,tryReuseScreenAccess,type ScreenAccessProof} from '#lib/providers/jellyfin/access-proof.server.js';
 
@@ -320,6 +320,7 @@ async function runJellyfinScan(
   async function loadMappings(items: AvailableItem[]) {
     knownItems.clear();
     lookedUp.clear();
+    pageItems = items;
     for (const item of items) lookedUp.add(item.id);
     if (!lookedUp.size) return;
     const mapped = await sharedMappings().where(and(eq(providerItems.instanceId, instance.id),
@@ -447,6 +448,25 @@ async function runJellyfinScan(
     const rejected = new Set((await misplacedEpisodes(claims)).map(row=>row.id));
     for (const row of claims) if (rejected.has(row.id)) orderConflicts.set(row.id,row.parent);
   }
+  // The other episodes of a season on the same page help to tell which show it is, and are then looked at again.
+  let pageItems: AvailableItem[] = [];
+  const looked = new Set<string>();
+  async function discoverPart(item: AvailableItem, root: Place, reason: string, lookup?: ParentLookup) {
+    if (item.kind !== 'episode' || root.seasonNumber < 1 || !['missing-tmdb-season', 'episode-order'].includes(reason)) return false;
+    const key = `${root.showId}:${root.seasonNumber}`;
+    if (looked.has(key)) return false;
+    looked.add(key);
+    const season = [item, ...pageItems.filter(other => other.id !== item.id && other.showId === item.showId && other.seasonNumber === item.seasonNumber)
+      .map(other => hydratedItems.get(other.id) ?? other)];
+    const library = season.flatMap(({ kind, episodeNumber, metadata }) => kind === 'episode' && episodeNumber
+      ? [{ number: episodeNumber, imdb: metadata.externalIds?.imdb, tvdb: metadata.externalIds?.tvdb, aired: metadata.releaseDate }] : []);
+    if (!await matchCatalogue.discover(root, library, season.find(({ kind }) => kind === 'season')?.metadata.title)) return false;
+    for (const other of season) if (other.id !== item.id && missingItems.delete(other.id)) {
+      unmappedIssues.delete(other.id); orderConflicts.delete(other.id); identityConflicts.delete(other.id);
+      await importItem(other, new Set(), lookup);
+    }
+    return true;
+  }
   const importItem = async (item: AvailableItem, ancestry = new Set<string>(), lookup?: ParentLookup): Promise<string | null> => {
     if (missingItems.has(item.id)) return null;
     if (visited.has(item.id)) return visited.get(item.id)!;
@@ -464,10 +484,10 @@ async function runJellyfinScan(
     const identity = jellyfinCatalogueIdentity(item);
     const verified = known && !known.saved.catalogueExcluded && known.providerItem.catalogueMatch === identity
       && (item.kind !== 'episode' || (known.episodePlacement !== null && known.providerItem.cataloguePlacement === known.episodePlacement));
-    let pageParent: Awaited<ReturnType<ParentLookup>>;
+    let pageParent: Awaited<ReturnType<ParentLookup>>, rootId: string | undefined;
     const recordIssue = async (reason: string) => {
       missingItems.set(item.id,reason);
-      const values = catalogueIssue(instance.id, item, reason);
+      const values = { ...catalogueIssue(instance.id, item, reason), showId: rootId ?? pageParent?.showId ?? null };
       // An unmapped item has no existing access or catalogue state to invalidate.
       if (!known) {
         const hash=evidenceHashes.get(item.id);
@@ -499,7 +519,7 @@ async function runJellyfinScan(
       });
       return null;
     };
-    let catalogueParent: { showId: string; tmdbId: string; seasonNumber: number } | undefined;
+    let catalogueParent: Place | undefined, root: Place | undefined;
     if (!verified && (item.kind === 'episode' || item.kind === 'season')) {
       let sourceShowId = item.showId;
       let sourceSeason: AvailableItem | undefined;
@@ -522,14 +542,9 @@ async function runJellyfinScan(
           rejected.showId===pageParent.showId && rejected.tmdbId===pageParent.tmdbId)
         return recordIssue('episode-identity');
       if (!known && pageParent && orderConflicts.get(item.id)===pageParent.showId) return recordIssue('episode-order');
-      const [parent] = pageParent ? [{mediaId:pageParent.showId,tmdbId:pageParent.tmdbId,storyNumber:null}] : await db.select({
+      const [parent] = pageParent ? [{mediaId:pageParent.showId,tmdbId:pageParent.tmdbId}] : await db.select({
         mediaId: providerItems.mediaId,
         tmdbId: sql<string | null>`provider_items.snapshot->'externalIds'->>'tmdb'`,
-        storyNumber: item.seasonNumber === 1 ? sql<number | null>`(
-          select season.season_number from external_ids source join seasons season on season.media_id=source.media_id
-          where (source.provider,source.external_id,source.media_kind)=
-            (${anthologyTmdb},provider_items.snapshot->'externalIds'->>'tmdb','season') and season.show_id=provider_items.media_id
-        )` : sql<null>`null`,
       }).from(providerItems).innerJoin(media, eq(media.id, providerItems.mediaId))
         .where(and(eq(providerItems.instanceId, instance.id), eq(providerItems.externalId, sourceShowId),
           eq(providerItems.kind, 'show'), eq(media.catalogueExcluded, false), sql`${providerItems.snapshot} ? 'catalogueMatch'`))
@@ -539,13 +554,17 @@ async function runJellyfinScan(
       if (!showId) return recordIssue('missing-show');
       const tmdbId = pageParent?.tmdbId ?? await tmdbShowIdentity(showId, parent?.tmdbId ?? parentItem?.metadata.externalIds?.tmdb);
       if (!tmdbId) return recordIssue('missing-show');
-      const story = !pageParent && item.seasonNumber === 1 && !parent?.storyNumber ? await anthologySeason(tmdbId) : undefined;
-      const seasonNumber = parent?.storyNumber ?? (story?.showId === showId ? story.seasonNumber : undefined) ?? item.seasonNumber;
-      if (seasonNumber === undefined) return recordIssue('missing-number');
-      catalogueParent = { showId, tmdbId, seasonNumber };
+      rootId = showId;
+      if (item.seasonNumber === undefined) return recordIssue('missing-number');
+      root = { showId, tmdbId, seasonNumber: item.seasonNumber };
+      catalogueParent = await linkedPlace(showId, item.seasonNumber) ?? root;
       if (sourceSeason) await importItem(sourceSeason, ancestry);
     }
-    const match = verified ? { saved: known.saved, tmdbTitle: undefined } : await matchCatalogue(item, catalogueParent);
+    let match = verified ? { saved: known.saved, tmdbTitle: undefined } : await matchCatalogue(item, catalogueParent);
+    if ('reason' in match && root && catalogueParent === root && await discoverPart(item, root, match.reason, lookup)) {
+      catalogueParent = await linkedPlace(root.showId, root.seasonNumber);
+      match = await matchCatalogue(item, catalogueParent);
+    }
     if ('reason' in match) return recordIssue(match.reason);
     const { saved } = match;
     const libraryHash = preparePresentation(item,instance.id,scope==='library');

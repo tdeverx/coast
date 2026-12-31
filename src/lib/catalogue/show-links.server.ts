@@ -1,0 +1,152 @@
+// TMDB sometimes keeps a season as a show of its own. A link says which season of which show it also is.
+// Episodes, files and history stay with the show TMDB gives them to. `show_episodes` and `show_seasons` read them as part of both.
+import { and, eq, ne, or, sql } from 'drizzle-orm';
+import { getDb } from '#lib/server/db/index.js';
+import { externalIds, seasons, showLinks, type ShowLinkShown } from '#lib/server/db/schema.js';
+import type { TmdbAdapter } from '#lib/providers/tmdb/adapter.server.js';
+import type { Metadata } from '#lib/providers/contracts.js';
+import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
+import { catalogueDetails, importTmdbTitle, loadSeries, type CatalogueTransaction } from './service.server.js';
+
+export type Place = { showId: string; tmdbId: string; seasonNumber: number };
+/** An episode of the season as the library has it. */
+export type Sibling = { number: number; imdb?: string; tvdb?: string; aired?: string };
+const missingIsNull = <T>(load: Promise<T>) => load.catch(error => {
+  if (error instanceof ProviderHttpError && [404, 410].includes(error.status)) return null;
+  throw error;
+});
+
+/** Where the episodes of this season really are, when a link says they are with another show. */
+export async function linkedPlace(showId: string, seasonNumber: number | undefined): Promise<Place | undefined> {
+  if (!seasonNumber || seasonNumber < 1) return;
+  const [place] = await getDb().select({ showId: showLinks.partId, seasonNumber: showLinks.partSeason, tmdbId: externalIds.externalId })
+    .from(showLinks).innerJoin(externalIds, and(eq(externalIds.mediaId, showLinks.partId), eq(externalIds.provider, 'tmdb'), eq(externalIds.mediaKind, 'show')))
+    .where(and(eq(showLinks.rootId, showId), eq(showLinks.seasonNumber, seasonNumber), eq(showLinks.state, 'linked'),
+      sql`not exists (select 1 from ${seasons} own where own.show_id=${showLinks.rootId} and own.season_number=${showLinks.seasonNumber})`)).limit(1);
+  return place;
+}
+
+const day = (value?: string) => value ? Date.parse(value.slice(0, 10)) / 86_400_000 : NaN;
+/** Every known date of the library's episodes is the date TMDB has for that number, give or take a time zone. */
+function sameDates(season: Metadata, library: readonly Sibling[]) {
+  const dated = library.filter(({ aired }) => Number.isFinite(day(aired)));
+  return dated.length > 1 && dated.every(({ number, aired }) => {
+    const slot = season.children?.find(({ episodeNumber }) => episodeNumber === number);
+    return Math.abs(day(slot?.releaseDate) - day(aired)) <= 1;
+  });
+}
+
+/** Looks for the show TMDB keeps this season as. `certain`: every ID the library has for its episodes is an episode of that one season, at the same number. */
+async function findPart(adapter: TmdbAdapter, root: Place, library: readonly Sibling[], title?: string) {
+  const claims: { number: number; id: string; show: string }[] = [];
+  let asked = 0;
+  for (const { number, ...ids } of library) {
+    if (asked >= 6) break;
+    for (const source of ['tvdb', 'imdb'] as const) {
+      const id = ids[source];
+      if (!id || !(source === 'imdb' ? /^tt\d+$/ : /^\d+$/).test(id)) continue;
+      asked++;
+      const found = (await missingIsNull(adapter.findExternalId(source, id, 'episode'))) ?? [];
+      // One ID that TMDB gives to several episodes says nothing.
+      if (found.length === 1 && found[0]!.showId) claims.push({ number, id: found[0]!.id, show: found[0]!.showId });
+    }
+  }
+  const owners = new Set(claims.map(({ show }) => show));
+  if (owners.size > 1 || owners.has(root.tmdbId)) return;
+  const [owner] = owners;
+  if (owner) {
+    const show = await missingIsNull(catalogueDetails(adapter, 'show', owner));
+    if (!show || show.externalId !== owner) return;
+    const guide = await loadSeries(adapter, show);
+    const season = guide.find(({ seasonNumber, children }) => !!seasonNumber && claims.every(({ number, id }) =>
+      children?.some(slot => slot.externalId === id && slot.episodeNumber === number)));
+    if (season) return { show, guide, season: season.seasonNumber!, certain: true, reason: 'episode-ids' };
+    return;
+  }
+  // Without a word from the IDs it is only a guess, from the shared series ID or the season's own name.
+  if (library.filter(({ aired }) => Number.isFinite(day(aired))).length < 2) return;
+  const candidates = new Set<string>();
+  const series = (await getDb().select({ id: externalIds.externalId }).from(externalIds).where(and(
+    eq(externalIds.mediaId, root.showId), eq(externalIds.provider, 'tvdb'), eq(externalIds.mediaKind, 'show'))).limit(1))[0]?.id;
+  if (series && /^\d+$/.test(series))
+    for (const { id } of (await missingIsNull(adapter.findExternalId('tvdb', series, 'show'))) ?? []) candidates.add(id);
+  const first = Math.min(...library.flatMap(({ aired }) => Number.isFinite(day(aired)) ? [day(aired)] : []));
+  if (title && !/^(season|series|staffel|saison|temporada|stagione)?\s*\d+$/i.test(title.trim()))
+    for (const found of await adapter.search(title))
+      if (found.kind === 'show' && Math.abs(day(found.releaseDate) - first) <= 31) candidates.add(found.externalId);
+  candidates.delete(root.tmdbId);
+  for (const id of [...candidates].slice(0, 3)) {
+    const show = await missingIsNull(catalogueDetails(adapter, 'show', id));
+    if (!show || show.externalId !== id) continue;
+    const guide = await loadSeries(adapter, show);
+    const season = guide.find(season => !!season.seasonNumber && sameDates(season, library));
+    if (season) return { show, guide, season: season.seasonNumber!, certain: false, reason: 'dates' };
+  }
+}
+
+/** A season the library has and TMDB doesn't. Links it when that is certain, and keeps it as a suggestion when it is only likely. */
+export async function discoverLink(adapter: TmdbAdapter, root: Place, library: readonly Sibling[], title?: string): Promise<Place | undefined> {
+  if (root.seasonNumber < 1 || !library.length) return;
+  const [settled] = await getDb().select({ id: showLinks.id }).from(showLinks).where(and(eq(showLinks.state, 'linked'), or(
+    and(eq(showLinks.rootId, root.showId), eq(showLinks.seasonNumber, root.seasonNumber)), eq(showLinks.partId, root.showId)))).limit(1);
+  const [own] = await getDb().select({ id: seasons.mediaId }).from(seasons).where(and(eq(seasons.showId, root.showId), eq(seasons.seasonNumber, root.seasonNumber))).limit(1);
+  if (settled || own) return;
+  const found = await findPart(adapter, root, library, title);
+  if (!found) return;
+  const part = await importTmdbTitle(adapter, 'show', found.show.externalId, { includeRecommendations: false }, found.show, found.guide);
+  if (part.id === root.showId) return;
+  return getDb().transaction(async tx => {
+    const saved = await saveLink(tx, { rootId: root.showId, seasonNumber: root.seasonNumber, partId: part.id, partSeason: found.season },
+      found.certain ? 'linked' : 'suggested', 'coast', found.reason);
+    return saved && found.certain ? { showId: part.id, tmdbId: found.show.externalId, seasonNumber: found.season } : undefined;
+  });
+}
+
+type Pair = { rootId: string; seasonNumber: number; partId: string; partSeason: number };
+/** False when it can't be: the season is taken, one of the two is already the other kind, or an admin removed this very link. */
+export async function saveLink(tx: CatalogueTransaction, pair: Pair, state: 'linked' | 'suggested', madeBy: 'coast' | 'admin', reason: string, shown?: ShowLinkShown) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('show-links',0))`);
+  const pairIs = and(eq(showLinks.rootId, pair.rootId), eq(showLinks.seasonNumber, pair.seasonNumber), eq(showLinks.partId, pair.partId), eq(showLinks.partSeason, pair.partSeason));
+  const [known] = await tx.select().from(showLinks).where(pairIs);
+  if (madeBy === 'coast' && known && (known.state !== 'suggested' || state === 'suggested')) return known.state === 'linked';
+  // A show is either the root or a part. Chains would leave no single place for an episode.
+  const [clash] = await tx.select({ id: showLinks.id }).from(showLinks).where(and(eq(showLinks.state, 'linked'), known ? ne(showLinks.id, known.id) : undefined, or(
+    and(eq(showLinks.rootId, pair.rootId), eq(showLinks.seasonNumber, pair.seasonNumber)),
+    and(eq(showLinks.partId, pair.partId), eq(showLinks.partSeason, pair.partSeason)),
+    eq(showLinks.partId, pair.rootId), eq(showLinks.rootId, pair.partId),
+    // One show can be several seasons, but only of one root.
+    and(eq(showLinks.partId, pair.partId), ne(showLinks.rootId, pair.rootId))))).limit(1);
+  if (clash) return false;
+  await tx.insert(showLinks).values({ ...pair, state, madeBy, reason, ...(shown ? { shown } : {}) }).onConflictDoUpdate({
+    target: [showLinks.rootId, showLinks.seasonNumber, showLinks.partId, showLinks.partSeason],
+    set: { state, madeBy, reason, ...(shown ? { shown } : {}), updatedAt: new Date() },
+  });
+  if (state === 'linked') {
+    // The other guesses for this season are answered.
+    await tx.delete(showLinks).where(and(eq(showLinks.rootId, pair.rootId), eq(showLinks.seasonNumber, pair.seasonNumber), eq(showLinks.state, 'suggested')));
+    await refreshLinkedTotals(tx, pair.rootId);
+  }
+  return true;
+}
+
+/** What everyone has seen of the root, counted again with the seasons it has now. */
+export async function refreshLinkedTotals(tx: CatalogueTransaction, rootId: string) {
+  await tx.execute(sql`select id from media where id=${rootId} for no key update`);
+  await tx.execute(sql`
+    with parts as (
+      select e.media_id from show_episodes e join media m on m.id=e.media_id and not m.catalogue_excluded
+      where e.show_id=${rootId} and not e.is_special and e.season_number>0
+    ), people as (
+      select user_id from tracking_state where media_id=${rootId}
+      union select t.user_id from tracking_state t join parts p on p.media_id=t.media_id where t.watched
+    ), totals as (
+      select people.user_id,(select count(*) from parts) as total,count(t.media_id) filter(where t.watched) as completed,max(t.last_watched_at) as latest
+      from people left join tracking_state t on t.user_id=people.user_id and t.media_id in (select media_id from parts) group by people.user_id
+    )
+    insert into tracking_state(user_id,media_id,total_episodes,completed_episodes,watched,last_watched_at)
+      select user_id,${rootId}::uuid,total,completed,total>0 and total=completed,latest from totals
+    on conflict(user_id,media_id) do update set total_episodes=excluded.total_episodes,completed_episodes=excluded.completed_episodes,
+      watched=excluded.watched,updated_at=now()
+      where (tracking_state.total_episodes,tracking_state.completed_episodes,tracking_state.watched)
+        is distinct from (excluded.total_episodes,excluded.completed_episodes,excluded.watched)`);
+}

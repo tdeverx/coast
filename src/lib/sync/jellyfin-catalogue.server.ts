@@ -167,7 +167,9 @@ export async function childEvidence(instanceId:string,items:AvailableItem[],look
       (select jsonb_agg(jsonb_build_array(m.id,m.branch_hash,m.content_hash,m.updated_at) order by m.id)
          from metadata_snapshots m where m.provider='tmdb' and m.media_id in (i.parent,s.media_id,e.media_id)),
       (select jsonb_agg(jsonb_build_array(x.provider,x.external_id) order by x.id) from external_ids x
-         where x.media_id=e.media_id and x.provider in ('tvdb','imdb','tmdb')))::text) hash,
+         where x.media_id=e.media_id and x.provider in ('tvdb','imdb','tmdb')),
+      -- A link that comes or goes makes an earlier miss worth another look.
+      (select jsonb_build_array('links',jsonb_agg(l.part_id)) from show_links l where l.root_id=i.parent and l.season_number=i.season and l.state='linked'))::text) hash,
       case when (i.imdb is not null or i.tvdb is not null)
         and (i.imdb is null or exists(select 1 from external_ids x where x.media_id=e.media_id and x.media_kind='episode' and x.provider='imdb' and x.external_id=i.imdb))
         and (i.tvdb is null or exists(select 1 from external_ids x where x.media_id=e.media_id and x.media_kind='episode' and x.provider='tvdb' and x.external_id=i.tvdb))
@@ -422,7 +424,7 @@ async function writeIssues(tx: CatalogueTransaction, pending: (typeof jellyfinCa
       tmdbTitle: sql`excluded.tmdb_title`, seasonNumber: sql`excluded.season_number`,
       episodeNumber: sql`excluded.episode_number`, providerIds: sql`excluded.provider_ids`,
       resolutionHash:sql`excluded.resolution_hash`,retryAt:sql`excluded.retry_at`,
-      reason: sql`excluded.reason`, updatedAt: sql`excluded.updated_at`
+      showId: sql`excluded.show_id`, reason: sql`excluded.reason`, updatedAt: sql`excluded.updated_at`
     }
   });
 }

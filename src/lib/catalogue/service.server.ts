@@ -7,7 +7,7 @@ import { searchFallback, searchScore } from '#lib/search.js';
 import { providerSingleFlight } from '#lib/server/utils/provider-single-flight.js';
 import { providerCache } from '#lib/server/utils/provider-cache.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
 import {
@@ -135,7 +135,7 @@ export async function refreshEpisodeMembership(tx: CatalogueTransaction, episode
   if (!children.length) return;
   const parents = await tx.execute<{ id: string; kind: string }>(sql`
     with changed as (
-      select show_id, season_id from episodes where media_id in (${sql.join(children.map(id => sql`${id}::uuid`), sql`,`)})
+      select show_id, season_id from show_episodes where media_id in (${sql.join(children.map(id => sql`${id}::uuid`), sql`,`)})
         and not is_special and season_number>0
     )
     select p.id, p.kind from media p
@@ -150,7 +150,7 @@ export async function refreshEpisodeMembership(tx: CatalogueTransaction, episode
   if (!affected.length) return;
   await tx.execute(sql`
     with children as (
-      select e.show_id as parent, e.media_id from episodes e
+      select e.show_id as parent, e.media_id from show_episodes e
         where e.show_id in (${ids}) and not e.is_special and e.season_number>0
       union all
       select e.season_id, e.media_id from episodes e
@@ -194,6 +194,17 @@ export async function ingestMetadata(metadata: Metadata, options: IngestOptions 
         mediaId: externalIds.mediaId }).from(externalIds).where(and(eq(externalIds.mediaKind, metadata.kind),
           or(...Object.entries(ids).map(([provider, externalId]) =>
             and(eq(externalIds.provider, provider), eq(externalIds.externalId, externalId))))));
+      // TMDB can give two of its shows the same TVDB or IMDb ID, when it keeps a season as a show of its own.
+      // Its own ID tells them apart. The first one keeps the shared ID.
+      if (metadata.provider === 'tmdb' && metadata.kind === 'show' && mappings.length) {
+        const others = await tx.selectDistinct({ mediaId: externalIds.mediaId }).from(externalIds).where(and(
+          inArray(externalIds.mediaId, mappings.map(mapping => mapping.mediaId)), eq(externalIds.provider, 'tmdb'),
+          eq(externalIds.mediaKind, 'show'), ne(externalIds.externalId, metadata.externalId),
+          sql`not exists (select 1 from external_ids same where same.media_id=${externalIds.mediaId} and same.provider='tmdb'
+            and same.media_kind='show' and same.external_id=${metadata.externalId})`));
+        const foreign = new Set(others.map(other => other.mediaId));
+        for (const mapping of mappings) if (foreign.has(mapping.mediaId)) delete ids[mapping.provider];
+      }
       const owners = new Map(mappings.map(mapping =>
         [JSON.stringify([mapping.provider, mapping.externalId]), mapping.mediaId]));
       for (const [provider, externalId] of Object.entries(ids)) {
