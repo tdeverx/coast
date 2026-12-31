@@ -231,6 +231,28 @@ export async function asPartOf(showId: string, showTitle: string | undefined, vi
   });
 }
 
+type Named = Pick<MediaView, 'id' | 'title'>;
+/** The show whose seasons this one has on its page as well, when it is shown that way. Its own progress stays its own. */
+async function wholeOf(id: string): Promise<Named | undefined> {
+  const [root] = await getDb().execute<{ id: string; title: string }>(sql`select r.id, r.title from show_links l join media r on r.id=l.root_id and not r.catalogue_excluded
+    where l.part_id=${id} and l.state='linked' and l.shown='all'
+      and not exists(select 1 from seasons own where own.show_id=l.root_id and own.season_number=l.season_number)
+      -- A season of its own that isn't in the other show would have no place among them.
+      and not exists(select 1 from seasons rest where rest.show_id=l.part_id and rest.season_number>0 and not exists(
+        select 1 from show_seasons there where there.show_id=l.root_id and there.media_id=rest.media_id))
+    order by l.season_number limit 1`);
+  return root && { id: root.id, title: root.title };
+}
+/** What is on the page of a show with all seasons of the one it belongs to: numbered as they are there, and those that aren't its own by their title. */
+async function asWhole(page: Named, root: Named, views: MediaView[]): Promise<MediaView[]> {
+  const own = new Set(views.filter(view => view.showId === page.id).map(view => view.id));
+  return (await asPartOf(root.id, root.title, views)).map(view => {
+    if (view.kind !== 'season' && view.kind !== 'episode' || (view.seasonNumber ?? 0) <= 0) return view;
+    const seasonTitle = own.has(view.id) ? undefined : view.seasonTitle ?? partName(root.title, view.seasonNumber!);
+    return { ...view, seasonTitle, showId: page.id, showTitle: page.title, ...(view.kind === 'season' ? { title: seasonTitle ?? `Season ${view.seasonNumber}` } : {}) };
+  });
+}
+
 /** The address of a picture that lies on somebody's own server. */
 const serverPicture = /^\/api\/v1\/artwork\/[0-9a-f]{8}-[0-9a-f-]{27}\//;
 
@@ -897,13 +919,13 @@ export async function showEpisodes(userId: string, showId: string): Promise<{ ep
   v.parse(uuidSchema, showId);
   const [show] = await mediaViews(userId, { ids: [showId] });
   if (show?.kind !== 'show') throw new AppError(404, 'This title was not found.');
-  const all = s.showEpisodes, rows = await getDb()
+  const all = s.showEpisodes, root = await wholeOf(show.id), rows = await getDb()
     .select({ id: all.mediaId })
     .from(all)
     .innerJoin(s.media, and(eq(s.media.id, all.mediaId), eq(s.media.catalogueExcluded, false)))
-    .where(eq(all.showId, show.id))
+    .where(root ? or(and(eq(all.showId, root.id), eq(all.isSpecial, false), sql`${all.seasonNumber}>0`), and(eq(all.showId, show.id), or(eq(all.isSpecial, true), sql`${all.seasonNumber}<=0`))) : eq(all.showId, show.id))
     .orderBy(sql`(${all.isSpecial} or ${all.seasonNumber}<=0)`, asc(all.seasonNumber), asc(all.episodeNumber), asc(all.mediaId));
-  const episodes = await asPartOf(show.id, show.title, await mediaViewsForIds(userId, rows.map(({ id }) => id)));
+  const found = await mediaViewsForIds(userId, rows.map(({ id }) => id)), episodes = root ? await asWhole(show, root, found) : await asPartOf(show.id, show.title, found);
   // The pictures of the show and its seasons would come along with every single one of them.
   return { episodes: episodes.map((one) => (one.backdrop && one.artworkSources ? { ...one, artworkSources: { episode: one.artworkSources.episode } } : one)) };
 }
@@ -915,7 +937,7 @@ export async function detailsData(userId: string, id: string, includeChildren = 
   // One that is only shown as a season of another show answers with that show.
   id = item.id;
   const db = getDb();
-  const contextId = item.showId ?? id;
+  const contextId = item.showId ?? id, root = item.kind === 'show' ? await wholeOf(id) : undefined;
   const [episodeIds, seasonRows, relationships, availability, history, ids] = await Promise.all([
     includeChildren ? db
       .select(getTableColumns(s.episodes))
@@ -927,7 +949,7 @@ export async function detailsData(userId: string, id: string, includeChildren = 
       .select({ mediaId: s.showSeasons.mediaId, showId: s.showSeasons.showId, seasonNumber: s.showSeasons.seasonNumber })
       .from(s.showSeasons)
       .innerJoin(s.media, and(eq(s.media.id, s.showSeasons.mediaId), eq(s.media.catalogueExcluded, false)))
-      .where(item.kind === 'season' ? and(eq(s.showSeasons.mediaId, id), eq(s.showSeasons.showId, item.showId!)) : eq(s.showSeasons.showId, id))
+      .where(item.kind === 'season' ? and(eq(s.showSeasons.mediaId, id), eq(s.showSeasons.showId, item.showId!)) : root ? or(and(eq(s.showSeasons.showId, root.id), sql`${s.showSeasons.seasonNumber}>0`), and(eq(s.showSeasons.showId, id), sql`${s.showSeasons.seasonNumber}<=0`)) : eq(s.showSeasons.showId, id))
       .orderBy(asc(s.showSeasons.seasonNumber)) : [],
     db
       .select()
@@ -984,13 +1006,13 @@ export async function detailsData(userId: string, id: string, includeChildren = 
   const childIds = [...episodeIds.map(episode => episode.mediaId), ...seasonRows.map(season => season.mediaId)];
   await readCards([...parentIds, ...childIds]);
   const parents = orderedCards(parentIds);
-  const childViews = item.kind === 'show' ? await asPartOf(id, item.title, orderedCards(childIds)) : orderedCards(childIds);
+  const childViews = root ? await asWhole(item, root, orderedCards(childIds)) : item.kind === 'show' ? await asPartOf(id, item.title, orderedCards(childIds)) : orderedCards(childIds);
   const childById = new Map(childViews.map((child) => [child.id, child]));
   const episodes = episodeIds.flatMap((episode) =>
     childById.get(episode.mediaId) ? [childById.get(episode.mediaId)!] : []
   );
   const [next, related] = await Promise.all([
-    nextPlayable(userId, item),
+    nextPlayable(userId, item).then(async one => one && root ? (await asWhole(item, root, [one]))[0]! : one),
     readCards(
       relationships.filter(relationship => includeChildren || (relationship.childId === id && relationship.kind === 'collection')).map((relationship) =>
         relationship.parentId === contextId ? relationship.childId : relationship.parentId

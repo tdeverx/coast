@@ -5,10 +5,11 @@ import { many } from '../../when';
 type Shown = SplitShow['shown'];
 export const shownAs = (root: string): { value: Shown; label: string; line: string }[] => [
   { value: 'both', label: 'Both', line: `In ${root} and on its own` },
+  { value: 'all', label: 'Both, with every season', line: 'Each page has all of them' },
   { value: 'together', label: 'Only together', line: `Its own page leads to ${root}` },
   { value: 'own', label: 'Only on its own', line: `${root} goes on without it` },
 ];
-export const wordOf = (shown: Shown) => ({ both: 'Both', together: 'Together', own: 'On its own' })[shown];
+export const wordOf = (shown: Shown) => ({ both: 'Both', all: 'Both, in full', together: 'Together', own: 'On its own' })[shown];
 /** Which season it is, and which of its own where that isn't the first. */
 export const placeOf = ({ root, part }: Pick<SplitShow, 'root' | 'part'>) => `Season ${root.season}${part.season > 1 ? `, from its season ${part.season}` : ''}`;
 const why: Record<string, string> = { 'episode-ids': 'The IDs of your episodes belong to it', series: 'Both have the same series ID', dates: 'Its episodes came out on the same days', admin: 'An admin linked them' };

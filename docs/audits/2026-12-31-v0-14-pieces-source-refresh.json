@@ -10,7 +10,8 @@
     "Title logos are measured by their lettering.",
     "Trailers and heroes stop under whatever has the whole screen.",
     "Shows TMDB splits up are linked instead of folded: each keeps its own record, and what asks for the episodes of a show reads them through two views that add linked seasons. The old anthology grouping is retired and its data converted. Only admins who may change services can link.",
-    "Firefox and what is built on it show their own pop-out button on the picture of a film again."
+    "Firefox and what is built on it show their own pop-out button on the picture of a film again.",
+    "A split show can have every season on both pages; each one's progress stays its own."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -23,7 +24,7 @@
     },
     "docs/providers.md": {
       "previous": "a613e1fd6efc77bb3c70757ec7151918eda373a76487be0ee9256ca4b443dd12",
-      "current": "0ed6fe038c57c4551ceef65d6c267c28f69f321ece63640a68c85b08141caa81"
+      "current": "028c078389d70eb2cea9f05dafce8fd808f6278289c44be667d9bc7e37db9e3f"
     },
     "docs/roadmap.md": {
       "previous": "a45adb69c56952ec9a14bb6a7e6c317e9e3682252fc5629e3cff0d7ca0d30aff",
@@ -171,7 +172,7 @@
     },
     "src/lib/server/db/schema.ts": {
       "previous": "d6368a2e5ea49f1930fc7af5adc9b778e177299328aac67646445086ba829b8c",
-      "current": "5ba53790995e04f06f574f9bc0d7e342787aed1f5057ec3162ab961801d0afd5"
+      "current": "7cbc5705ed847f9e5708fe1ae47e09fcdb4c633e2588d8beb60f2a92e6bdc85d"
     },
     "src/lib/server/emails/news.server.ts": {
       "previous": "55e406ff07fa1a5145407de5ffdf64b824d7cd26204292e517c62a129f2c561c",
@@ -203,7 +204,7 @@
     },
     "src/lib/server/queries/media.ts": {
       "previous": "70db5cf48e09a5b7b24d8f56007c1d3bc64bed96196579796febb3b242753fce",
-      "current": "8de97166045304c66184d85f2e0706357f2ece2fe58217e964b16f37ee793aef"
+      "current": "e18c7c6a8c76c03647ea17b2b9d6d8bd88029d3a2fc8bfe098b2bc3dc8d48543"
     },
     "src/lib/server/queries/paused-progress.ts": {
       "previous": "5868489a26d8a7c35fc392925091171701f56dc8f6ab9a0747f76da8dd0b55a2",
@@ -363,11 +364,15 @@
     },
     "src/next/title/pages.ts": {
       "previous": "cf02b066a0013661e0e1a2a952ff7cecb6d83e2565652f1286d411cd606c782f",
-      "current": "3ab7a384a11ee3bd3ed246c9984e006aae8ae642871975c23e09fff4eb1b2f6e"
+      "current": "926d4a12101ff7021020a314ff364cb93bfd65d7d2de43ebd2f5d3356dbf8a40"
     },
     "src/next/title/sheet.svelte.ts": {
       "previous": "548b66d21ccc5820f3673d79e5e4041e1dde19208dc976af61627022509c6a01",
-      "current": "930a955adca69ee0feb18dfc30368d9080353f5c5a6a5caa87af81622f2cdd9a"
+      "current": "fb887e6fc8511cf179b9507142b43af74d3d54d8c3ff03ededce837d8731ffc7"
+    },
+    "src/next/titles.ts": {
+      "previous": "d70a0435e81783bc5d1d3db560efa5c923e01d2b35f049194477a688986a181a",
+      "current": "ca2fdb2cc2e18147fa58516498d16c1d885b0d434d5414d1717b603173c6fd8a"
     },
     "src/routes/(classic)/+layout.svelte": {
       "previous": "043042811c3e24210b1d19f4200ad4a94f8891444dd7d96467d62a4f01007c44",
@@ -404,6 +409,10 @@
     "tests/next-places.test.ts": {
       "previous": "7c89be511c556425a046dd19006291118ec08a472ea50f97305ade524d9b8423",
       "current": "e45dc7164321528ee75611edf813859e10d8550d21cee0f5944ec66406876c71"
+    },
+    "tests/next-up-next.test.ts": {
+      "previous": "ebfec3c26cc94ed0c2d9de330a73e3e72019974468013d63e2239428f916d98d",
+      "current": "9d1a16b5224fa5aee1973feb50b0eb9b0e78ca987c0b7bd6a81453f911ab7de5"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "0577249ed47622d7f73e9c37ad7bddf41b199a671c97f266fe86826a724546e2",

@@ -22,9 +22,9 @@ export const screened = (kind: string) => kind === 'movie' || kind === 'show' ||
 /** The show a season or an episode is of. */
 export const showOf = ({ item, parents }: Pick<Detail, 'item' | 'parents'>) => (item.kind === 'season' || item.kind === 'episode' ? item.showId ?? parents.find(({ kind }) => kind === 'show')?.id : undefined);
 /** A season has no page of its own: it stands on the page of its show, whose row then begins there. */
-export function standsOn(detail: Detail): { id: string; season?: number } {
+export function standsOn(detail: Detail): { id: string; season?: string } {
   const { item } = detail, show = item.kind === 'season' ? showOf(detail) : undefined;
-  return show ? { id: show, season: item.seasonNumber ?? undefined } : { id: item.id };
+  return show ? { id: show, season: item.id } : { id: item.id };
 }
 /** One that is a title of its own goes by that. */
 export const seasonName = (number: number, title?: string) => title ?? (number === 0 ? 'Specials' : `Season ${number}`);
