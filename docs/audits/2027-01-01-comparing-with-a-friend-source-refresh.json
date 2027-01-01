@@ -1,0 +1,28 @@
+{
+  "epoch": "comparing-with-a-friend-2027-01-01",
+  "baseline": "fe85198e6c8f399d860de1294bc142f68fd7ba8c",
+  "blanketAcceptance": false,
+  "review": [
+    "A page for you and one friend compares what both gave stars, with an address of its own under profile. It reads only, is never cached, and stops when the reader leaves.",
+    "Each category needs the friendship and the friend’s details, insights and ratings. Their words wait like anywhere else, and their match comes only from the stars they share.",
+    "How alike you are, at the top of a friend’s profile, leads there."
+  ],
+  "files": {
+    "docs/social.md": {
+      "previous": "cdd35ab18cbadc9fadf301006b1901a735fa2e01cd9ca45c9c788b9c204b1c78",
+      "current": "abd7171ae093ee06260f0aa2d0588b0dd02c6c083af0078f9509e68e091d04ff"
+    },
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "a8cb1368691cfd051d3b596a9d865eadd58b60fe8017066ba98c339abbbd9af2",
+      "current": "63852f51e79d434cc464e244b7ab97b1fa97440777542a3c8fa9a85adc75c36e"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "76aa2ca97f9dfd0fd1bcbf380aa38d4150c3f59963729866c4cdccab92e9c38b",
+      "current": "2dee33d46b2a236145777046cc1861e2215a39310fda19db8b68e5e0dee5141b"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "20eed173d29cedd43bac9db89fcbcec860128e5c4a6ae19f713e14548fb70c7a",
+      "current": "bcbea3bc9de6357490deaf9d43011fc7ef58befe215e1dfc2988438f06af8ff4"
+    }
+  }
+}
