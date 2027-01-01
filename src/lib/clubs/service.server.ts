@@ -204,9 +204,9 @@ async function answer(tx: Tx, db: Store, viewer: string, id: string, join: boole
   // What was said before they came is there to read, and not new.
   await tx`update club_members set joined_at = now(), chat_read_at = now() where club_id = ${id} and user_id = ${viewer}`;
   await requireClub(db, viewer, id);
-  // The evenings that are already planned are theirs to come to as well.
+  // The evenings that are already planned are theirs to come to as well, if they can be asked to one at all.
   await tx`insert into media_plan_guests(plan_id, user_id) select p.id, ${viewer} from media_plans p
-    where p.club_id = ${id} and p.state = 'scheduled' and p.starts_at > now() and p.user_id <> ${viewer} and (select count(*) from media_plan_guests g where g.plan_id = p.id) < ${evening.asked} on conflict do nothing`;
+    where p.club_id = ${id} and p.state = 'scheduled' and coalesce((select max(slot::timestamptz) from jsonb_array_elements_text(p.slots) slot), p.starts_at) > now() and p.user_id <> ${viewer} and coast_feature_enabled(${viewer}, 'parties') and coast_feature_enabled(${viewer}, 'planning') and (select count(*) from media_plan_guests g where g.plan_id = p.id) < ${evening.asked} on conflict do nothing`;
 }
 
 /** Someone goes. What they said stays, what they wanted next goes with them. */

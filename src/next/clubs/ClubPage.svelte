@@ -51,10 +51,13 @@
   $effect(() => { if (club && stage === 'ready') { bar.world = { name: club.name }; onname?.(club.name); } });
 
   const talk = (track: Pick<Track, 'id' | 'title'>) => { if (club) hub.talk({ view: 'club', club: { id: club.id, name: club.name }, track: track.id, title: about(shownOf(track.title)) }); };
-  // A note about an answer leads right to it.
+  let sought = -1;
+  // A note about an answer leads right to it, also to something finished long ago, which is further back than what is read at first.
   $effect(() => {
-    const at = page.url.searchParams.get('talk'), track = at && stage === 'ready' && club && [...club.rounds, ...club.done].find((one) => one.id === at);
+    const at = stage === 'ready' && club ? page.url.searchParams.get('talk') : null, track = at && club && [...club.rounds, ...club.done].find((one) => one.id === at);
     if (track) untrack(() => { talk(track); replaceState(`/clubs/${id}`, page.state); });
+    // Once for each step back, so one that fails isn't asked for again and again.
+    else if (at && club?.earlier && !earlier && sought !== club.done.length) { sought = club.done.length; untrack(() => void back()); }
   });
 
   const nights = $derived(hub.clubs.nights(id)), behind = $derived(club?.rounds.flatMap((round) => round.behind.map((one) => ({ round, ...one }))) ?? []);

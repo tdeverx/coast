@@ -220,6 +220,13 @@ run('an evening of a club is for everyone in it, friends or not', async () => {
   await act(ana, id, { action: 'ask', friends: [cleo] });
   await act(cleo, id, { action: 'answer', join: true });
   expect((await plannedParties(cleo)).map((one) => one.id)).toContain(night.id);
+  // Who has parties or planning turned off is not put on one, where nobody could take them off again.
+  await act(cleo, id, { action: 'leave' });
+  await getSql()`update users set settings = settings || '{"features":{"parties":true,"planning":false}}' where id = ${cleo}`;
+  await act(ana, id, { action: 'ask', friends: [cleo] });
+  await act(cleo, id, { action: 'answer', join: true });
+  expect((await plannedParties(ben)).find((one) => one.id === night.id)!.asked.map((one) => one.id)).toEqual([ana]);
+  await getSql()`update users set settings = settings || '{"features":{"parties":true,"planning":true}}' where id = ${cleo}`;
 });
 
 run('who leaves takes their votes along, and the club goes on without its owner', async () => {
