@@ -84,6 +84,7 @@ export { default as Arrow } from './elements/Arrow.svelte';
 export { default as Avatar } from './elements/Avatar.svelte';
 export { default as Profile } from './elements/Profile.svelte';
 export { default as Crowd } from './elements/Crowd.svelte';
+export { default as Tug } from './elements/Tug.svelte';
 export { default as Mosaic } from './elements/Mosaic.svelte';
 export { default as Verse } from './elements/Verse.svelte';
 export { default as VerseLine } from './elements/VerseLine.svelte';

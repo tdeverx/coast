@@ -177,6 +177,10 @@
     "src/lib/ui/work-menu/ScreenActions.svelte": 1,
     "src/lib/ui/work-menu/WorkHistory.svelte": 3,
     "src/next/Again.svelte": 29,
+    "src/next/alike/Alike.svelte": 1,
+    "src/next/alike/Place.svelte": 1,
+    "src/next/alike/Themes.svelte": 1,
+    "src/next/alike/Tonight.svelte": 1,
     "src/next/arrival/Door.svelte": 6,
     "src/next/arrival/In.svelte": 1,
     "src/next/arrival/Step.svelte": 2,
@@ -218,9 +222,9 @@
     "src/next/card/menu/Reactions.svelte": 3,
     "src/next/card/menu/SeenBy.svelte": 2,
     "src/next/card/menu/TitleAsk.svelte": 1,
-    "src/next/card/menu/TitleMenu.svelte": 5,
+    "src/next/card/menu/TitleMenu.svelte": 6,
     "src/next/card/Picking.svelte": 1,
-    "src/next/card/Title.svelte": 24,
+    "src/next/card/Title.svelte": 26,
     "src/next/card/Where.svelte": 2,
     "src/next/clubs/About.svelte": 1,
     "src/next/clubs/Add.svelte": 1,
@@ -263,7 +267,7 @@
     "src/next/lists/Beside.svelte": 1,
     "src/next/lists/List.svelte": 1,
     "src/next/lists/Putting.svelte": 1,
-    "src/next/Lost.svelte": 11,
+    "src/next/Lost.svelte": 12,
     "src/next/makers/MakerGrid.svelte": 2,
     "src/next/makers/PersonGrid.svelte": 1,
     "src/next/makers/PersonSide.svelte": 1,
@@ -888,7 +892,7 @@
     "--white": 58
   },
   "materials": {
-    "clear": 57,
+    "clear": 59,
     "glassDark": 4
   },
   "charts": {
