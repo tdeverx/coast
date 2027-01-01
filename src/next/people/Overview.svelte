@@ -1,4 +1,4 @@
-<!-- People, the first page: what they ask for, who runs the server, and the groups. -->
+<!-- People, the first page: what they ask for, everyone there is, the groups, how someone new gets in, and who runs the server. -->
 <script lang="ts">
   import { Button, Cell, Cells, Dialog, Picker, Rows, Stack, type NoteContent } from 'coastal';
   import type { Snippet } from 'svelte';
@@ -38,18 +38,20 @@
 
 <Stack>
   {#if all.length}<Rows label="What people ask for" notes={all} />{/if}
-  <Cells title="Runs the server">
-    {#each runners(people.everyone) as one (one.id)}<Cell icon="user" art={one.avatar ?? undefined} label={nameOf(one)} value={roleOf(one)} opens onclick={() => onpath(['person', one.id])} />{/each}
-    <Cell icon="shield" label="What admins get to" value={people.areas && reachCount(people.areas)} opens onclick={() => onpath(['admins'])} />
-  </Cells>
-  <Cells title="Members">
+  <Cells label="Members">
     <Cell icon="friends" label="All people" value={many(people.everyone.length)} opens onclick={() => onpath(['everyone'])} />
+    <Cell icon="list" label="What changed" opens onclick={() => onpath(['changes'])} />
+  </Cells>
+  <Cells title="Groups and what they can do">
     <Cell icon="sliders" label="Everyone" value={many(people.everyone.length)} opens onclick={() => onpath(['server'])} />
     {#each people.groups as group (group.id)}<Cell icon="sliders" label={group.name} value={many(people.inside(group.id).length)} opens onclick={() => onpath(['group', group.id])} />{/each}
     {#if people.may.change}<Cell icon="plus" label="New group" opens onclick={() => onpath(['group', 'new'])} />{/if}
-    <Cell icon="list" label="What changed" opens onclick={() => onpath(['changes'])} />
   </Cells>
   {@render children?.()}
+  <Cells title="Who runs the server">
+    {#each runners(people.everyone) as one (one.id)}<Cell icon="user" art={one.avatar ?? undefined} label={nameOf(one)} value={roleOf(one)} opens onclick={() => onpath(['person', one.id])} />{/each}
+    <Cell icon="shield" label="What admins get to" value={people.areas && reachCount(people.areas)} opens onclick={() => onpath(['admins'])} />
+  </Cells>
 </Stack>
 
 <Dialog bind:open={answering} title={ask && asker ? `${labelOf(ask.right)} for ${nameOf(asker)}?` : ''} message={[right && has && `Now: ${says(right, right.read(has.now), people.names)}.`, ask?.why && `“${ask.why}”`].filter(Boolean).join(' ') || undefined} onsend={() => settle(true)} onclose={() => (ask = undefined)}>

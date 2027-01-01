@@ -1,4 +1,4 @@
-<!-- How someone new gets in: the invites that are still open, and an account made by hand. Stands beside the rules for joining, on the People tab. -->
+<!-- How someone new gets in: the invites that are still open, and an account made by hand. Stands over the rules for joining, on the People page. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Cell, Cells } from 'coastal';
@@ -16,10 +16,10 @@
   $effect(() => untrack(() => void joining.open.load()));
 </script>
 
-<Cells title="Invites">
+<Cells title="New people">
   {#if open.stage === 'failed'}<Again what="Open invites" onretry={() => open.load()} />{/if}
   {#each open.items.slice(0, most) as one (one.id)}<Cell icon="mail" label={nameOf(one)} line={about(one)} value={usedOf(one)} opens onclick={() => onopen('invites', one.id)} />{/each}
   <Cell icon="plus" label="Invite someone" opens onclick={() => onopen('invite')} />
   <Cell icon="list" label="All invites" value={open.items.length ? `${open.items.length}${open.next ? '+' : ''} open` : undefined} opens onclick={() => onopen('invites')} />
+  <Cell icon="user" label="Make an account" opens onclick={() => onopen('account')} />
 </Cells>
-<Cells title="By hand"><Cell icon="user" label="Make an account" opens onclick={() => onopen('account')} /></Cells>

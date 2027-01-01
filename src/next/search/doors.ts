@@ -3,7 +3,7 @@ import type { IconName } from 'coastal';
 import { kindsOf, signs } from '../card/badges';
 import { hrefOf } from '../progress/views';
 import { logins } from '../settings/services';
-import { deeper, yours } from '../settings/yours';
+import { deeper, wayTo, yours } from '../settings/yours';
 
 /** `path`: where it is in the settings, from the tab on, or in Backstage. `to`: a page. `run`: it opens in the sidebar. `also`: what else it answers to. */
 export type Door = { id: string; name: string; note?: string; icon: IconName; also?: string; path?: string[]; to?: string; run?: () => void };
@@ -47,7 +47,7 @@ export const sides = (has: Has, does: Does): Door[] => [
 const tabOf = (group: string) => yours.find(({ groups }) => groups.some(({ id }) => id === group))!;
 /** The pages further into the settings, and what is no value there, like a password. */
 export function pages(has: Has, does: Pick<Does, 'card'>): Door[] {
-  const at = (group: string, id: string, name: string, icon: IconName, also: string): Door => { const tab = tabOf(group); return { id, name, note: tab.label, icon, also, path: [tab.id, id] }; };
+  const at = (group: string, id: string, name: string, icon: IconName, also: string): Door => { const tab = tabOf(group); return { id, name, note: tab.label, icon, also, path: [tab.id, ...wayTo(id)] }; };
   const under = (tab: string, id: string, name: string, icon: IconName, also: string, ...path: string[]): Door => ({ id, name, note: yours.find((one) => one.id === tab)!.label, icon, also, path: [tab, ...path] });
   return [
     under('profile', 'picture', 'Your picture', 'image', 'avatar photo face', 'picture'),
@@ -58,7 +58,7 @@ export function pages(has: Has, does: Pick<Does, 'card'>): Door[] {
       under('security', 'second', 'Second step', 'phone', 'authenticator app two factor 2fa recovery codes'), under('security', 'passkeys', 'Passkeys', 'fingerprint', 'sign in touch face id', 'passkeys'),
       under('security', 'devices', 'Devices', 'laptop', 'signed in sessions log out everywhere', 'devices'), under('security', 'keys', 'Apps', 'layers', 'api keys tokens webhook developer', 'apps'),
     ]),
-    at('theme', 'theme', 'Theme', 'layers', 'colours glass materials look dark'), under('appearance', 'blur', 'Progressive blur', 'layers', 'performance slow potato glass fade speed device', 'theme'), at('grey', 'grey', deeper.grey!, 'image', 'missing unavailable monochrome grey gray'), at('mix', 'mix', deeper.mix!, 'sliders', 'custom effects weather rain snow'),
+    at('theme', 'theme', 'Theme', 'layers', 'colours glass materials look dark'), under('appearance', 'blur', 'Progressive blur', 'layers', 'performance slow potato glass fade speed device', 'theme'), at('grey', 'grey', deeper.grey!, 'image', 'missing unavailable monochrome grey gray'), at('season', 'season', deeper.season!, 'snow', 'christmas halloween winter holidays weather snow rain'), at('mix', 'mix', deeper.mix!, 'sliders', 'custom effects weather rain snow'),
     ...kindsOf(has.media).map(({ id, label }): Door => ({ id: `card-${id}`, name: `Cards of ${label.toLowerCase()}`, note: tabOf('cards').label, icon: signs[id], also: 'badges labels corners', run: () => does.card(id) })),
     ...(has.managed ? [] : [{ id: 'links', name: 'Links you shared', note: tabOf('links').label, icon: 'link', also: 'sharing share', path: [tabOf('links').id] } satisfies Door]),
     under('about', 'credits', 'Credits', 'heart', 'thanks makers licences', 'credits'), under('about', 'version', 'Version', 'info', 'source licence github'), under('about', 'reset', 'Everything as it was at first', 'retry', 'reset defaults start over'),
@@ -74,10 +74,10 @@ export type Known = { people: { id: string; name: string }[]; automations: { id:
 export const served = (does: Pick<Does, 'backstage' | 'served'>): Door[] => [
   { id: 'backstage', name: 'Backstage', icon: 'server', also: 'admin server', run: does.backstage },
   { id: 'served', name: 'Backstage activity', icon: 'bell', also: 'server admin what happened', run: does.served },
-  { id: 'watches', name: 'Who watches', note: 'Backstage', icon: 'eye', also: 'sessions streams now playing', path: ['now'] },
-  { id: 'services', name: 'Connected services', note: 'Backstage', icon: 'link', also: 'jellyfin seerr tmdb integrations providers', path: ['library'] },
+  { id: 'watches', name: 'Who watches', note: 'Backstage', icon: 'eye', also: 'sessions streams now playing', run: does.backstage },
+  { id: 'services', name: 'Connected services', note: 'Backstage', icon: 'link', also: 'jellyfin seerr tmdb integrations providers', path: ['services'] },
   { id: 'webhooks', name: 'Webhooks', note: 'Backstage', icon: 'link', also: 'discord news', path: ['messages'] },
-  { id: 'tasks', name: 'Tasks', note: 'Backstage', icon: 'clock', also: 'jobs schedule scan sync', path: ['upkeep'] },
+  { id: 'tasks', name: 'Tasks', note: 'Backstage', icon: 'clock', also: 'jobs schedule scan sync', path: ['automations'] },
 ];
 export const named = ({ people, automations, services, webhooks }: Known): Door[] => [
   ...people.map(({ id, name }): Door => ({ id: `someone-${id}`, name, note: 'Backstage, People', icon: 'user', also: 'account access', path: ['people', 'person', id] })),

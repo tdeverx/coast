@@ -94,7 +94,7 @@ Everyone with an account can report a problem with a movie, show, season, episod
 - Coast keeps every report. The very same problem told by a second person joins the first, which is what **Me too** does as well. Others who have it are only named to people who may see their activity. Everybody sees how many there are.
 - A report is told, being looked at, fixed, and good again, or can't be fixed, with a reason. When it is fixed everyone who has it is asked, and can watch from right before the moment. The first who says it is good closes it, and anybody who has it can still say it is wrong, which opens it again.
 - What is written in a report is read by everyone who has it and by those who look after it. Notes about it follow **Your reports** under Notifications, which starts with what was chosen for requests.
-- Admins who may see requests see the reports, and those who may change requests answer them. They stand under Now in Backstage, one row for each problem, the ones most people have first. Beside a report stand its file, subtitles, device and moment, the ways to fix it from there, and ready answers.
+- Admins who may see requests see the reports, and those who may change requests answer them. They stand under Requests and reports in Backstage, one row for each problem, the ones most people have first. Beside a report stand its file, subtitles, device and moment, the ways to fix it from there, and ready answers.
 - **Get another copy** is for movies, needs a Seerr account that may manage requests, and asks first. It deletes the movie's files for everyone and asks for it again. Coast refuses before anything is deleted while an older request for it is still open.
 - **Find other subtitles** puts the chosen ones in and tells everyone it is fixed.
 
