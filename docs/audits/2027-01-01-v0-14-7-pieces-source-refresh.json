@@ -8,12 +8,13 @@
     "Library scans only read and write what changed, a moved file shows up at once, and every task is an automation.",
     "Automations ask friends who is in, plan and start parties, and make invites.",
     "A change on the first page of a library counts the whole library anew.",
-    "What someone goes back to are the libraries on their own server, and only friends who said yes are asked along."
+    "What someone goes back to are the libraries on their own server, and only friends who said yes are asked along.",
+    "Taste works out again only what changed, and everything once a week."
   ],
   "files": {
     "docs/experimental-features.md": {
       "previous": "e4a6547381f88a0b9491c6a3c8c0a7f80cb1c17932bf00fb7fc2ddc26b4f43e0",
-      "current": "46fbbef8dd41c058c2b39a0161f91e171a425c3a6bcb18db5ca09e3dbc02fae3"
+      "current": "10a340101b0e2e1aebda9ad0719173b23980ef36a716bef94c8c2a300699ef1d"
     },
     "docs/job-scheduling.md": {
       "previous": "7f876bf4d1f4c6437ad3ebd5624b08d5bfab3909a0d9468db6a339d0ad469ff4",
@@ -91,6 +92,10 @@
       "previous": "4c8cf26af8f8a19d43e71e051cfbafbea6bbdc8431887818b67614ed9297c58d",
       "current": "52eb8b8da7dc2f868d92d399d3fcb2668f7948cdbdaa819f71e77cdfa9c6a2e0"
     },
+    "src/lib/recommendations/query.server.ts": {
+      "previous": "21f091db42211cbe20f967a4eb4258742d9d55986f9e86959ac3f2826a959024",
+      "current": "e948d12f98a85b709459d1b627991a6fe9c3aaccf43ad3e62d4259639f484ae4"
+    },
     "src/lib/server/auth/account-management.server.ts": {
       "previous": "71d24c362ef4de565e54d451f3c6ee9d9ec7f86f987e7347361146e165c9ff4d",
       "current": "c195d9748b497bd7b7845085a214efd837046aa5b68bf5b8a163b6a87815c507"
@@ -122,6 +127,30 @@
     "src/lib/server/db/schema.ts": {
       "previous": "b02128d2605d1f062f2caca4e3db7e6b9138471bd457212cf0dcab7bac18a1ed",
       "current": "a0699684fc2f8a0b096eea8452c4e551b755c3ed218774c19c7518e42aa5dc36"
+    },
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "2db1955bb23239b7ce9b722ff2faef7595c50d403eff13f6343928cd2100b5cd",
+      "current": "3bfb805c22f638c9a9212f6c3ba7b007f85df1647cf56371361534a6e53e1a18"
+    },
+    "src/lib/social/taste-personal-evidence.server.ts": {
+      "previous": "b7272727a98429b3171d64f4e12b2b3588e07af58b22510f70381efc82b999f1",
+      "current": "aac3609b8834866a7b7b0c6ce8caace0f093a271482afc99fb426715702d0e0b"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "3744991f7e227a9d6f027d7ee655017671f31967e27601c7cb89160aff200ffc",
+      "current": "001ff4de08afc0dc79166eee7d65f360b88861c85ebeff7e616ea0d17a2eaa53"
+    },
+    "src/lib/social/taste-personal-publish.server.ts": {
+      "previous": "290c23f8c801e4379a621c19bc784544cf54549ebd130fa0bd273ddfddbb86f8",
+      "current": "abca12bb47d4d038a9cf61eecdbdc8a5a2e3473881ce944d7574ff9c97640955"
+    },
+    "src/lib/social/taste-said.server.ts": {
+      "previous": "550da3c16d71e30ac2e5c505409fc10716cd8fdf19957bd325da21db481c452c",
+      "current": "70f955ada84245fd2efe41077acfab002274da03370a4f9c6931bb26ef354b33"
+    },
+    "src/lib/social/taste-shortlist.server.ts": {
+      "previous": "c01569213227232dbb4acec7f5c8b9d5228af8b995e7bfa472fa042dcc7ae946",
+      "current": "f1aeb2eb83581d36d7c2fe136b18448945826e2156d30ed255d4423927f12b76"
     },
     "src/lib/sync/jellyfin-catalogue.server.ts": {
       "previous": "2f07b4c42c33f38b13596dca4c41f18eaedeae687d2b5fbe4f20dab33a013fed",
