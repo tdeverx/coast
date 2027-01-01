@@ -3,13 +3,15 @@
   import { onMount } from 'svelte';
   import { Button, Cell, Cells, Dialog, Field, Swap, Switch, written as shortly } from 'coastal';
   import Trouble from '../../Trouble.svelte';
+  import { artworkHref } from '../../artwork/choose';
   import { api, change } from '#lib/ui/client.js';
   import { displayLabel } from '#lib/ui/labels.js';
   import { createOperation } from '#lib/ui/operation.svelte.js';
   import { createResource } from '#lib/ui/resource.svelte.js';
   import type { Made } from '../badges';
   import { locked, writtenBody, writtenOf, type Edited, type Written } from './words';
-  let { id, name, onclose }: { id: string; name: string; kind: Made; onclose: () => void } = $props();
+  let { id, name, kind, onclose }: { id: string; name: string; kind: Made; onclose: () => void } = $props();
+  const screens: Made[] = ['film', 'series', 'season', 'episode', 'collection'];
   const now = createResource<Edited>({}), saving = createOperation();
   let open = $state(true), written = $state<Written>(writtenOf({}));
   const load = async () => { const answer = await now.load((signal) => api(`media/${id}/metadata`, undefined, 'GET', { signal })); if (answer) written = writtenOf(answer); };
@@ -32,6 +34,7 @@
           <Cell icon="info" label="Overview" busy={now.busy}><Field kind="lines" bind:value={written.story} placeholder="Optional" /></Cell>
         </Cells>
         <Cells material="fill" title="Pictures" disabled={waits} state={saving.error ? 'wrong' : undefined} message={saving.error || undefined}>
+          {#if screens.includes(kind)}<Cell icon="grid" label="Choose artwork" line="From everything there is, on a canvas" opens href={artworkHref(id)} onclick={() => (open = false)} />{/if}
           <Cell icon="image" label="Poster" busy={now.busy}><Field kind="url" bind:value={written.poster} placeholder="Optional" /></Cell>
           <Cell icon="shield" label="Lock poster"><Switch bind:on={art.on} /></Cell>
           <Cell icon="image" label="Backdrop" busy={now.busy}><Field kind="url" bind:value={written.backdrop} placeholder="Optional" /></Cell>

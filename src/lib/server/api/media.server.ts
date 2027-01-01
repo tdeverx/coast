@@ -22,6 +22,7 @@ import { uuid, type ApiContext } from './context.server';
 import {mediaDetailData} from '#lib/application/work-details.server.js';
 import { showNext } from '#lib/server/queries/show-next.js';
 import {workGallery} from '#lib/media/gallery.server.js';
+import { artworkChoice, saveArtworkChoice } from '#lib/media/artwork-choice.server.js';
 import {saveGalleryArtwork} from '#lib/media/gallery-actions.server.js';
 
 export async function handleMedia(context: ApiContext): Promise<Response | undefined> {
@@ -33,6 +34,12 @@ export async function handleMedia(context: ApiContext): Promise<Response | undef
         if(method==='GET')return Response.json(await workGallery(uid,id,context.request.signal,url.searchParams.get('all')==='true'),{headers:{'Cache-Control':'private, no-store'}});
         if(method==='POST')return Response.json(await saveGalleryArtwork(uid,id,body,context.request));
         throw new AppError(405,'Method not allowed.');
+      }
+      if (path.length === 3 && path[2] === 'artwork') {
+        const id = uuid(path[1]);
+        if (method === 'GET') return Response.json(await artworkChoice(uid, id), { headers: { 'Cache-Control': 'private, no-store' } });
+        if (method === 'POST') return Response.json(await saveArtworkChoice(uid, id, body, context.request.signal));
+        throw new AppError(405, 'Method not allowed.');
       }
       if (path.length === 3 && path[2] === 'subtitles') return handleSubtitles(context, false);
       if(path.length===2&&path[1]==='details'&&method==='GET'){

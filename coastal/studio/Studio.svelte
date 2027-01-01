@@ -23,7 +23,7 @@
   import { startGround, type Ground } from './ground';
   import { paint, type Pattern } from './pattern';
   import Preview from './Preview.svelte';
-  let { id, title, open, onbeside, onclose, art, ground = startGround, full = false, fill = false, low = false, wide = false, width, options, words, docs, reading = $bindable(false), children }: {
+  let { id, title, open, onbeside, onclose, art, ground = startGround, full = false, fill = false, page = false, low = false, wide = false, width, options, words, docs, reading = $bindable(false), children }: {
     /** Which thing it is. */
     id: string;
     /** Names its options in the side. */
@@ -42,6 +42,8 @@
     full?: boolean;
     /** The thing takes all of it, from edge to edge and under the side too, like a canvas. It says itself what stands where, and the page scrolls when it is higher than the screen. */
     fill?: boolean;
+    /** With `fill`: the thing is the top of a page, like a `Hero`, so it has all of it up to the top edge, and makes room for the bar and the side itself. */
+    page?: boolean;
     /** The thing stands at the foot, where it is when it is used, like subtitles. */
     low?: boolean;
     /** The thing is a line, and gets the width of one. */
@@ -101,7 +103,7 @@
 {#snippet stage()}
 <section class:full aria-label={title} {@attach share('--beside', () => open && !narrow)}>
   <div class="behind">{@render behind()}{#if !full}<Shade edge="bottom" solid />{/if}</div>
-  {#if fill}<div class="fill">{#if !away}{@render children(false, moves)}{/if}</div>
+  {#if fill}<div class="fill" class:page>{#if !away}{@render children(false, moves)}{/if}</div>
   {:else}<div class="on"><div class="middle" class:low>{#if !away}{@render thing(false)}{/if}</div>{#if words}<div class="words">{@render words()}</div>{/if}</div>{/if}
 </section>
 {/snippet}
@@ -117,6 +119,7 @@
   /* What is drawn and the picture lie on each other, and one shows as the other goes. */
   .behind > :global(.swap) { position: absolute; inset: 0; }
   .fill { position: relative; min-height: var(--high); box-sizing: border-box; padding-block: var(--reach-blur); }
+  .page { padding-block: 0; }
   /* Clear of the bar along the top, and of the side for as much of that as is there. */
   .on { position: relative; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-section); min-height: var(--high); box-sizing: border-box; padding: var(--reach-blur) calc(var(--space-edge) + var(--beside) * var(--width-side)) var(--space-edge) var(--space-edge); }
   /* In the middle of the screen from top to foot too, when nothing stands along the foot. */

@@ -1,0 +1,38 @@
+{
+  "epoch": "v0-15-3-pieces-2027-01-01",
+  "baseline": "374611ff8169f691be6728de9944b8cbdc29e3b8",
+  "blanketAcceptance": false,
+  "review": [
+    "Choosing the artwork of a title on the canvas, several pictures at once, for admins who may change titles."
+  ],
+  "files": {
+    "coastal/package.json": {
+      "previous": "580903c4a1f4f8c41370d7016bf4e972f916d15769b437ff4afdd6a6c1130427",
+      "current": "c77c3356bb681dd08dabda4181a32abf853e8f1b677be8614b4b7349f81c451b"
+    },
+    "docs/providers.md": {
+      "previous": "b4f79f52d76ca37d227c0b24c8e7379551ae7a19b2df1e8c8a116cd30b7fb0c1",
+      "current": "0977f2724ed60179d5ab8db1c090b401039865e5467c955f414b8cdb90ea5fb5"
+    },
+    "package.json": {
+      "previous": "cfe19539dfc1a19dfaa486bcf16e7d973bd5ddcb9246588a080c6f45df306d6f",
+      "current": "f904242d2bf31e4efd5dffbbaf6c13bcca362aa2d5033a551c14c309bb14a73b"
+    },
+    "src/lib/server/api/media.server.ts": {
+      "previous": "f62f3af64a6a1b521344fec4bb993957e60796ebfd4129197bc60cc43e29bc92",
+      "current": "8f5fef35aa7cede752e6065ca4c296dfd350351e9de21c4ca9b6f0b4b01361eb"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "35d542d91353b0ea5ea5da121aeaee49434b2ede193beb073540cd88f1db434f",
+      "current": "bf84b1d7eeb8a69d49bc368d9160f31ad19faba706d2a8683d1a5cf23fb0bc59"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "9a1530ce92b2805a85945a648bc5a7919f8356fad1525debfe68ebf1cb9dff33",
+      "current": "30572b46a88301e59c3ef0033ed8124a480cc0dd08c45b7534dfd50d13a97247"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "f70aeac2d4452cea8fad57755aaa3814f7430eb61f5297a3f5efaa87b68580c3",
+      "current": "70d1c05b6257da594efe2635fd6ac4d16c6738699d43307e724ce1458f0f6b28"
+    }
+  }
+}
