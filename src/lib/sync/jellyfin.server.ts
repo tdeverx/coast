@@ -213,6 +213,8 @@ async function runJellyfinScan(
   const accessContext={adapter,connection,instance};
   let inventoryProof=featureConfig.features.screen&&!changes&&!seed&&scope!=='personal'&&full?await captureScreenAccessProof(accessContext):null;
   let libraryIndex=0,libraryCompleted=0,libraryTotal:number|null=null;
+  // Once a page of a library differs from its count, every page after it is counted anew too.
+  let libraryAnew=false;
   let offset = 0;
   if (checkpoint?.scanId && checkpoint.cursor) {
     if (scope === 'personal') {
@@ -220,12 +222,12 @@ async function runJellyfinScan(
       filterIndex = cursor.filter; offset = cursor.offset;
     } else if(checkpoint.cursor.startsWith('{')) {
       const cursor=v.parse(v.object({libraryIndex:v.pipe(v.number(),v.integer(),v.minValue(0)),offset:v.pipe(v.number(),v.integer(),v.minValue(0)),
-        completed:v.pipe(v.number(),v.integer(),v.minValue(0)),total:v.nullable(v.pipe(v.number(),v.integer(),v.minValue(0))),proof:v.unknown()}),JSON.parse(checkpoint.cursor));
+        completed:v.pipe(v.number(),v.integer(),v.minValue(0)),total:v.nullable(v.pipe(v.number(),v.integer(),v.minValue(0))),anew:v.optional(v.boolean(),true),proof:v.unknown()}),JSON.parse(checkpoint.cursor));
       if(!inventoryProof||!sameScreenAccessProof(cursor.proof as ScreenAccessProof,inventoryProof)) {
         await db.update(syncCheckpoints).set({cursor:null,scanId:null,completedAt:null,updatedAt:new Date()}).where(and(eq(syncCheckpoints.connectionId,connectionId),eq(syncCheckpoints.kind,kind)));
         throw new Error('Jellyfin library permissions changed during the census.');
       }
-      libraryIndex=cursor.libraryIndex;libraryCompleted=cursor.completed;libraryTotal=cursor.total;offset=cursor.offset;
+      libraryIndex=cursor.libraryIndex;libraryCompleted=cursor.completed;libraryTotal=cursor.total;offset=cursor.offset;libraryAnew=offset>0&&cursor.anew;
     } else {
       offset = Number(checkpoint.cursor);
       // Finish a pre-existing global traversal; the next full pass establishes per-library provenance.
@@ -247,7 +249,7 @@ async function runJellyfinScan(
   const retainedStart=scanProgress?.featureSignature!==featureSignature||scope==='user'&&scanProgress?.resetId!==resetId?undefined:scanProgress?.startedAt;
   const startedAt = checkpoint?.scanId===scanProgress?.scanId && retainedStart && Number.isFinite(Date.parse(retainedStart)) ? retainedStart : new Date().toISOString();
   // If progress no longer belongs to this checkpoint, restart rather than skip changed pages.
-  if(startedAt!==retainedStart){offset=0;filterIndex=0;libraryIndex=0;libraryCompleted=0;libraryTotal=null;if(checkpoint?.scanId)scanId=crypto.randomUUID();}
+  if(startedAt!==retainedStart){offset=0;filterIndex=0;libraryIndex=0;libraryCompleted=0;libraryTotal=null;libraryAnew=false;if(checkpoint?.scanId)scanId=crypto.randomUUID();}
   const resume = checkpoint?.scanId === scanProgress?.scanId && startedAt === retainedStart &&
     (scope === 'library' || scanProgress?.accountGeneration === connection.accountGeneration) ? scanProgress : undefined;
   let phase: JellyfinScanProgress['phase'] = resume?.phase ?? (scope === 'personal' ? filterPhases[filterIndex] ?? 'reconciling' : 'scanning');
@@ -280,7 +282,7 @@ async function runJellyfinScan(
   }
   // Mark traversal before its first remote request. An interrupted first page
   // cannot leave earlier negative observations looking like current coverage.
-  const screenCursor=(nextOffset:number)=>inventoryProof?JSON.stringify({libraryIndex,offset:nextOffset,completed:libraryCompleted,total:libraryTotal,proof:inventoryProof}):String(nextOffset);
+  const screenCursor=(nextOffset:number)=>inventoryProof?JSON.stringify({libraryIndex,offset:nextOffset,completed:libraryCompleted,total:libraryTotal,anew:libraryAnew,proof:inventoryProof}):String(nextOffset);
   const initialCursor=scope === 'personal' ? JSON.stringify({filter:filterIndex,offset}) : screenCursor(offset);
   if(!changes&&!seed)await db.transaction(async tx=>{
     await ensureConnected(tx,true);
@@ -1201,14 +1203,14 @@ async function runJellyfinScan(
       }
       await flushPage();
       if(seed)return publishSeed();
-      const counted=inventoryProof&&!everything&&await pageCounted(accessContext,inventoryProof,inventoryProof.libraryIds[libraryIndex],page.items.filter(item=>visited.has(item.id)),page.total,offset);
+      const counted=inventoryProof&&!everything&&!libraryAnew&&await pageCounted(accessContext,inventoryProof,inventoryProof.libraryIds[libraryIndex],page.items.filter(item=>visited.has(item.id)),page.total,offset);
       if(inventoryProof) {
         if(!counted)try {await observeScreenLibraryPage(accessContext,inventoryProof,inventoryProof.libraryIds[libraryIndex],scanId,page.items.filter(item => visited.has(item.id)),offset);}
         catch(error) {
           await db.update(syncCheckpoints).set({cursor:null,scanId:null,completedAt:null,updatedAt:new Date()}).where(and(eq(syncCheckpoints.connectionId,connectionId),eq(syncCheckpoints.kind,kind)));
           throw error;
         }
-        libraryTotal=page.total;
+        libraryTotal=page.total;libraryAnew=!counted;
       }
       const nextFilter = scope === 'personal' && page.nextOffset === null ? filterIndex + 1 : filterIndex;
       const nextOffset = scope === 'personal' && page.nextOffset === null ? 0 : page.nextOffset ?? offset + page.items.length;
@@ -1218,7 +1220,7 @@ async function runJellyfinScan(
           await db.update(syncCheckpoints).set({cursor:null,scanId:null,completedAt:null,updatedAt:new Date()}).where(and(eq(syncCheckpoints.connectionId,connectionId),eq(syncCheckpoints.kind,kind)));
           throw error;
         }
-        libraryCompleted+=page.total;libraryIndex++;libraryTotal=null;
+        libraryCompleted+=page.total;libraryIndex++;libraryTotal=null;libraryAnew=false;
       }
       const cursor = scope === 'personal' ? JSON.stringify({filter: nextFilter, offset: nextOffset}) : screenCursor(inventoryProof&&page.nextOffset===null?0:nextOffset);
       onStage?.('checkpoint-write');

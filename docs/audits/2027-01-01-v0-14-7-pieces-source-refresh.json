@@ -6,7 +6,8 @@
     "Everyone is a group like the others, and every Jellyfin setting is on Everyone, on each group and on one person.",
     "The profile pictures have names to search for, and five empty ones are left out.",
     "Library scans only read and write what changed, a moved file shows up at once, and every task is an automation.",
-    "Automations ask friends who is in, plan and start parties, and make invites."
+    "Automations ask friends who is in, plan and start parties, and make invites.",
+    "A change on the first page of a library counts the whole library anew."
   ],
   "files": {
     "docs/experimental-features.md": {
@@ -131,7 +132,7 @@
     },
     "src/lib/sync/jellyfin.server.ts": {
       "previous": "f502f6dae70c54cd3635ebe20c1172466cbbaba4e5fc5e4928f72b8e6701cb01",
-      "current": "d68e6d873cdd5321dad9784b7fe4d60584ed1edb785b43fec0372ff455d37b80"
+      "current": "f6d0680ef9485bfe9400a8bb68ed26ec2db92b4701e4f603f33d849431777104"
     },
     "src/next/automations/words.ts": {
       "previous": "9ab0c65caab1137abd91357ffb990652e9a456265fde0e9e0673b587d05187b1",
@@ -160,6 +161,10 @@
     "tests/catalogue-cursor-db.test.ts": {
       "previous": "2771b6c197288cf0f49351da0c82f50043428e1752f28543455a21bb01ba5a4e",
       "current": "1383d1dcc05160113c08d73465a4298aaab20ecbc822faab65e81c281f982941"
+    },
+    "tests/jellyfin-access-proof-db.test.ts": {
+      "previous": "22ebd3f8524a3ad18fd5221c2d32d38f7499260901440e674db7d703143f6a0c",
+      "current": "ebed5a5caabb93cbb2255af1eb761da5b2f33fd086c63b5ab309bbaa0dc4427f"
     },
     "tests/jellyfin-music-persistence-db.test.ts": {
       "previous": "dc451ae42799e788222206630ba64296006ffc000ef361c8af38dbb5479d7ab9",
