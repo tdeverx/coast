@@ -1,2 +1,2 @@
 /** What a card does that nobody gave something to do. A page that has a page for every title says it once here, and one that has more than titles says where the rest goes: a collection or an album by its name. */
-export const opens: { title?: (id: string) => void; place?: (page: 'collection' | 'album' | 'studio' | 'person', name: string) => void } = { title: undefined, place: undefined };
+export const opens: { title?: (id: string) => void; place?: (page: 'collection' | 'album' | 'studio' | 'person', name: string) => void; /** A mix of someone's own: whether this can be in it, whether it is, and in or out. */ mix?: { can: (id: string) => boolean; has: (id: string) => boolean; flip: (id: string) => void } } = { title: undefined, place: undefined };

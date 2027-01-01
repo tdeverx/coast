@@ -67,3 +67,4 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 - While the film is in a window of its own leave out `reel`, so its still stands here, and say so in its `line`.
 - `onfull`: pressing the opened picture asks for the whole screen. The picture then goes over to a `FullPlayer`, the frame goes back into the pill, and both come back when that closes.
 - `loading` is for while it starts: light passes through its name and the button is busy. `wrong` says why it does not play, in place of its line, and the button then tries again. It opens out by itself to say so, on a phone too. With a `sky` that takes the place of the picture.
+- With `live` on what plays there is no line to go along, and its end says when it is over.

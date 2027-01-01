@@ -42,6 +42,8 @@ import { encryptCredential, decryptCredential } from '#lib/server/security/crede
 import { ProviderHttpError, secureProviderFetch } from '#lib/server/security/provider-fetch.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { logDiagnostic, classifyFailure, context, diagnosticErrorCode } from '#lib/server/diagnostics/index.js';
+import { watchedApart } from '#lib/core/tracking/apart.server.js';
+import { mixHeard, mixPlace } from '#lib/mix/service.server.js';
 import { trackInTransaction } from '#lib/core/tracking/service.server.js';
 import {
   enqueueTraktChangeInTransaction,
@@ -76,6 +78,8 @@ const playbackInput = v.object({
   editionName:v.optional(v.pipe(v.string(),v.minLength(1),v.maxLength(500))),
   expectedDuration: v.optional(v.pipe(v.number(),v.minValue(0.01),v.maxValue(604800))),
   fromStart: v.optional(v.boolean(), false),
+  /** It plays as what is on in their own mix. */
+  mix: v.optional(v.boolean(), false),
   subtitleIndex: v.optional(v.number()),
   subtitleSourceId: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(500))),
   quality: v.optional(v.strictObject({
@@ -357,7 +361,10 @@ async function preparePlayback(
     ne(playbackSessions.state, 'stopped'), gt(playbackSessions.expiresAt, new Date()),
   )).limit(1) : [];
   if (data.reconfigureSessionId && !previous) throw new AppError(409, 'This playback session cannot change video.');
-  const replaced = previous ?? fallback;
+  const replaced = previous ?? fallback, mixed = replaced?.mix ?? data.mix;
+  if (data.mix && (share || data.sequence || music)) throw new AppError(400, 'A mix only plays by itself.');
+  const mixAt = data.mix && !replaced ? await mixPlace(getDb(), userId, item.id) : undefined;
+  if (data.mix && !replaced && !mixAt) throw new AppError(409, 'Something else is on in your mix now.');
   const expectedDuration = fallback?.durationSeconds ?? data.expectedDuration;
   const fallbackEdition = fallback && namedEdition(fallback.edition, item.title).value;
   const available = await getDb()
@@ -602,6 +609,8 @@ async function preparePlayback(
   let position = 0;
   if (handoffPosition !== undefined) {
     position = Math.min(handoffPosition, duration > 0 ? Math.max(0, duration - 0.1) : Infinity);
+  } else if (mixAt) {
+    position = mixAt.positionSeconds;
   } else if (!data.fromStart) {
     const [state] = await getDb()
       .select()
@@ -691,7 +700,7 @@ async function preparePlayback(
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
   signal?.throwIfAborted();
   let viewingId = replaced?.viewingId ?? replaced?.id;
-  let playedSeconds = fallback?.playedSeconds ?? 0;
+  let playedSeconds = fallback?.playedSeconds ?? mixAt?.playedSeconds ?? 0;
   let videoQualified = replaced?.mediaType==='video' && replaced.listenRecorded === true;
   if (fallback || previous) {
     const [active] = await tx.select({id:playbackSessions.id, state:playbackSessions.state, playedSeconds:playbackSessions.playedSeconds,listenRecorded:playbackSessions.listenRecorded}).from(playbackSessions).where(and(
@@ -726,7 +735,7 @@ async function preparePlayback(
       if (old && old.playedSeconds >= videoPlaybackMinimum(old.durationSeconds)) {
         // A fresh tab can also resume saved progress. Keep its original viewing
         // even across a rewind, but never transfer it to a different entry.
-        const resume = position > 0 && old.mediaId === item.id && old.connectionId === best.row.availability.connectionId &&
+        const resume = !mixed && !old.mix && position > 0 && old.mediaId === item.id && old.connectionId === best.row.availability.connectionId &&
           old.accountGeneration === current.generation && old.sequence?.entryId === data.sequence?.entryId &&
           old.sequence?.id === data.sequence?.id && old.sequence?.kind === data.sequence?.kind;
         if (resume) {
@@ -760,6 +769,7 @@ async function preparePlayback(
       listenRecorded:mediaType==='video'&&videoQualified,
       listenThreshold:Math.min(100,Math.max(1,Math.trunc(preferences.listenThreshold??50))),
       sequence: data.sequence,
+      mix: mixed,
       connectionId: best.row.availability.connectionId,
       accountGeneration: best.accountGeneration,
       providerItemId: best.row.providerItem.id,
@@ -797,6 +807,7 @@ async function preparePlayback(
     initialCrop,
     mediaType,
     sequence: data.sequence,
+    mix: mixed || undefined,
     mediaId: item.id,
     detail: labels?.detail ?? '',
     nowPlaying: music ? {
@@ -966,13 +977,30 @@ async function applyPlaybackReport(
     const minimumPlayedSeconds=videoPlaybackMinimum(duration);
     const qualified = playedSeconds >= minimumPlayedSeconds;
     const firstQualifiedReport = qualified && session.playedSeconds < minimumPlayedSeconds;
-    if (firstQualifiedReport && !stop && report !== 'superseded') report.onbegan?.();
+    if (firstQualifiedReport && !stop && !session.mix && report !== 'superseded') report.onbegan?.();
     const sourceEventId = `playback:${session.viewingId ?? session.id}`;
     const [completed] = qualified ? await tx.select({ id: trackingEvents.id }).from(trackingEvents).where(and(
       eq(trackingEvents.userId, userId), eq(trackingEvents.source, 'playback'), eq(trackingEvents.sourceEventId, sourceEventId)
     )).limit(1) : [];
     const credits=markers&&session.durationSeconds&&markers.durationSeconds===session.durationSeconds&&markers.connectionId===session.connectionId&&
       markers.itemId===session.providerItemId&&markers.accountGeneration===session.accountGeneration?classifyCredits(session.durationSeconds,markers.segments,markers.chapters):undefined;
+    if (session.mix) {
+      const reached = session.listenRecorded || (data.event !== 'start' && videoCompletionReached(position, duration, playedSeconds, credits));
+      const complete = stop && qualified && reached;
+      const tells = await mixHeard(tx, userId, {mediaId: session.mediaId, over: complete || data.event === 'ended', positionSeconds: position, playedSeconds});
+      const eventId = complete ? await watchedApart(tx, userId, {mediaId: session.mediaId, sourceEventId: `playback:${session.viewingId ?? session.id}`,
+        durationSeconds: duration || undefined, editionId: `${session.connectionId}:${session.sourceId}`, tells}) : undefined;
+      const jellyfin = {sessionId, connectionId: session.connectionId, mediaId: session.mediaId, durationSeconds: duration, paused: false, operationalOnly: true};
+      if (eventId && tells) {
+        // Only the whole of it is told, so that nobody elsewhere hears of a place halfway through an old episode.
+        await enqueueTraktChangeInTransaction(tx, userId, {mediaId: session.mediaId, category: 'history', eventId});
+        await enqueuePlaybackActionsInTransaction(tx, userId, {...jellyfin, jellyfinEvent: 'start', positionSeconds: 0});
+        await enqueuePlaybackActionsInTransaction(tx, userId, {...jellyfin, jellyfinEvent: 'stop', positionSeconds: duration});
+      }
+      if (stop && session.delivery === 'hls') await enqueuePlaybackActionsInTransaction(tx, userId, {...jellyfin, jellyfinEvent: 'stop', positionSeconds: position, paused: true, cleanupOnly: true});
+      await tx.update(playbackSessions).set({positionSeconds: position, playedSeconds, listenRecorded: reached, durationSeconds: duration || null, state: nextState, updatedAt: new Date()}).where(eq(playbackSessions.id, sessionId));
+      return {complete, qualified: reached, state: null};
+    }
     // The legacy audio flag is unused by video; persist qualification here without a new schema.
     // A handoff copies it. Only a terminal report or actual replacement finalizes this viewing.
     const completionQualified=session.listenRecorded||(data.event!=='start'&&videoCompletionReached(position,duration,playedSeconds,credits));

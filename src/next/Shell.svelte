@@ -66,6 +66,7 @@
   import Whole from './player/Whole.svelte';
   import Book from './reading/Book.svelte';
   import { Reading } from './reading/reading.svelte';
+  import { own } from './mix/own.svelte';
   import { plays } from './plays.svelte';
   import { Welcome } from './welcome/welcome.svelte';
   import { Bar, provideBar } from './search/bar.svelte';
@@ -128,8 +129,9 @@
   const themes = wearThemes(onDevice());
   const yours = new Yours(() => data.settingsPolicy, () => restricted, (patch) => hub.saved(patch), () => admin);
   $effect(() => yours.take(user?.settings));
-  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, friends: data.capabilities.social && !restricted || !!data.homeParts?.friends, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen, reports: !!user && !restricted, looks: admin && !restricted && levelOf(user, user?.areas ?? openAreas, 'requests') !== 'hidden', admin, locked }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
+  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, friends: data.capabilities.social && !restricted || !!data.homeParts?.friends, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen, mix: !!user && data.capabilities.playback && data.capabilities.screen, reports: !!user && !restricted, looks: admin && !restricted && levelOf(user, user?.areas ?? openAreas, 'requests') !== 'hidden', admin, locked }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
   provideHub(hub);
+  $effect(() => { const viewer = teller; untrack(() => own.watch(viewer)); });
   const welcome = new Welcome(hub, () => hub.go('backstage'));
   $effect(() => { if (teller) return untrack(() => welcome.watch()); });
   // Whoever came in with a PIN says who they are before Backstage opens, also when they did for something else a moment ago.
@@ -221,7 +223,7 @@
   onMount(() => { void switching.arrive(); });
   // Whatever else there is to open is found by the search as well.
   search.house = new House(hub, () => ({ ...hub.may(), planning: hub.planning.can, screen: data.capabilities.screen === true, admin: admin && !restricted, managed: yours.account.managed, pins: !restricted || !!data.homeParts?.later, lists: !restricted || !!data.homeParts?.lists, media: data }), {
-    activity: () => hub.hear('activity'), settings: () => hub.set([]), friends: () => hub.meet(), asked: () => hub.ask('list'), asking: () => hub.ask('people'), told: () => hub.report('list'), reports: () => hub.report('waits'), plan: () => hub.planning.begin(), club: () => hub.clubs.open('new'), list: () => making.begin(),
+    activity: () => hub.hear('activity'), settings: () => hub.set([]), friends: () => hub.meet(), asked: () => hub.ask('list'), asking: () => hub.ask('people'), told: () => hub.report('list'), reports: () => hub.report('waits'), plan: () => hub.planning.begin(), club: () => hub.clubs.open('new'), mix: () => hub.mix(), list: () => making.begin(),
     who: () => void switching.widen(), leave: () => { hub.open = hub.who = true; }, classic: () => location.assign('/classic'), backstage: () => hub.see(''), served: () => hub.hear('backstage'), card: (kind) => hub.makes?.(kind),
   }, (address) => search.sets!.reaches(['server', ...address.split('/')]));
 
@@ -380,7 +382,7 @@
   <!-- In a party a book can be put away and stay open. -->
   {@const away = reading.there ? undefined : reading.playing}
   {@const small = playback.small ? playback : listening.playing ? listening : undefined}
-  <Player playing={resting ?? playback.away ?? playback.small ?? listening.playing ?? away} reel={playback.aloft.is ? undefined : playback.engine.video} keys={!search.open && !full && !dressed} onmute={listening.mute} onaloft={small === playback ? playback.window : undefined} aloft={playback.aloft.is} shown={!alone} aside={hub.open} lasting={playback.rolls} above={goes?.hands.high} bind:width={wide} bind:over host={small === listening ? undefined : away ? reading.host : playback.host} onplay={(small ?? playback).flip} onskip={(small ?? playback).skip} onstop={small?.stop ?? (away ? reading.stop : playback.stop)} onseek={small?.seek ?? (away ? reading.toPage : playback.seek)} onfull={small?.full ?? (away ? reading.again : playback.full)}>
+  <Player playing={resting ?? playback.away ?? playback.small ?? listening.playing ?? away} reel={playback.aloft.is ? undefined : playback.engine.video} keys={!search.open && !full && !dressed} onmute={listening.mute} onaloft={small === playback ? playback.window : undefined} aloft={playback.aloft.is} shown={!alone} aside={hub.open} lasting={playback.rolls} above={goes?.hands.high} bind:width={wide} bind:over host={small === listening ? undefined : away ? reading.host : playback.host} onplay={(small ?? playback).flip} onskip={small === playback && playback.live ? undefined : (small ?? playback).skip} onstop={small?.stop ?? (away ? reading.stop : playback.stop)} onseek={small?.seek ?? (away ? reading.toPage : playback.seek)} onfull={small?.full ?? (away ? reading.again : playback.full)}>
     <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && (!full || picking.open || !!playback.upNext || playback.controls || listening.controls || reading.open || hub.open)} upright={rail} instead={picking.open ? { icon: 'close', label: 'Close', onclick: picking.leave } : undefined} />
   </Player>
 {/snippet}

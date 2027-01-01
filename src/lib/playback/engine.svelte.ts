@@ -127,7 +127,7 @@ export function createPlaybackEngine(options: {
   let continuationRevision=0;
   let skippedEntry:{sessionId:string;entryId:string}|undefined;
   async function refreshContinuation(signal?:AbortSignal){
-    const session=player.session;if(!session||sharedMode||audioMode)return;
+    const session=player.session;if(!session||sharedMode||audioMode||session.mix)return;
     const revision=++continuationRevision;
     const current=()=>!signal?.aborted&&player.session?.id===session.id&&revision===continuationRevision;
     const cursor=skippedEntry?.sessionId===session.id?'?after='+encodeURIComponent(skippedEntry.entryId):'';
@@ -309,6 +309,8 @@ export function createPlaybackEngine(options: {
   function seek(seconds: number,remote=false) {
     if (switchingVideo || !Number.isFinite(seconds)) return;
     if(partyRoom&&!remote){void syncedCommand('seek',{positionSeconds:seconds});return;}
+    // Their own mix is on like television.
+    if (player.session?.mix && !remote) return;
     if (!media || !Number.isFinite(duration) || duration <= 0) return;
     accountPlayed();
     current = Math.max(0, Math.min(duration, seconds));
@@ -741,6 +743,7 @@ export function createPlaybackEngine(options: {
         subtitleIndex: subtitle,
         continuationId: player.continuationId,
         sequence: session.sequence,
+        mix: session.mix,
       });
     } catch (e) {
       error = message(e);

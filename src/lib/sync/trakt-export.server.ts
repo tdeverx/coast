@@ -231,7 +231,7 @@ async function backfillWatchHistory(userId: string, input: Record<string, unknow
   }
   for (;;) {
     const events = await db.execute<{ eventId: string; mediaId: string }>(sql`
-      select w.event_id as "eventId",w.media_id as "mediaId" from (${recordedWatches(userId)}) w
+      select w.event_id as "eventId",w.media_id as "mediaId" from (${recordedWatches(userId, undefined, 'told')}) w
       join tracking_events event on event.id=w.event_id join media m on m.id=w.media_id and not m.catalogue_excluded
       where w.occurred_at_known and event.created_at<=${before}::timestamptz
         and (${after}::uuid is null or w.event_id>${after}::uuid)
@@ -338,7 +338,7 @@ async function deliverWatch(userId: string, connection: TraktConnection, adapter
   };
   if(prior){
     const local=await db.execute<{reference:string|null;stamp:number}>(sql`select l.reference,
-      floor(extract(epoch from w.occurred_at)*1000)::float8 stamp from (${recordedWatches(userId,mediaId)}) w
+      floor(extract(epoch from w.occurred_at)*1000)::float8 stamp from (${recordedWatches(userId,mediaId,'told')}) w
       join tracking_events e on e.id=w.event_id and e.merged_into is null
       left join watch_provider_links l on l.account_id=${accountId} and l.watch_id=w.event_id and l.reference ~ '^[0-9]+$'
       where w.media_id=${mediaId} and w.occurred_at_known`);

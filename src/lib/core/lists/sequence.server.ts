@@ -6,6 +6,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { getDb, type Database } from '../../server/db';
 import { lists } from '../../server/db/schema';
 import { DomainError } from '../errors';
+import { moves } from '../tracking/apart';
 import * as v from 'valibot';
 
 export type SequenceEntry = {
@@ -36,14 +37,14 @@ const sequenceEventScope = () => sql`and (n.source_kind<>'playlist' or (ev.seque
 function sequenceWatched(userId: string) {
   return sql`case when n.source_kind='playlist' then coalesce((select ev.action='watch' from tracking_events ev
     where ev.user_id=${userId} and ev.media_id=n.media_id and ev.applied and ev.occurred_at_known
-      and ev.action in ('watch','unwatch') and (n.boundary is null or ev.occurred_at>=n.boundary) ${sequenceEventScope()}
+      and ev.action in ('watch','unwatch') and ${moves(sql`ev`)} and (n.boundary is null or ev.occurred_at>=n.boundary) ${sequenceEventScope()}
     order by ev.occurred_at desc,ev.created_at desc,ev.id desc limit 1),false)
   else (case when not coalesce(t.watched,false) then 0 when n.boundary is null then greatest(t.play_count,1)
     else (select count(*)::int from (
       select ev.action,ev.rewatch,ev.source,ev.source_event_id,ev.occurred_at,ev.occurred_at_known,
         lag(ev.action) over(order by ev.occurred_at,ev.created_at,ev.id) prior
       from tracking_events ev where ev.user_id=${userId} and ev.media_id=n.media_id and ev.applied
-        and ev.action in ('watch','unwatch')
+        and ev.action in ('watch','unwatch') and ${moves(sql`ev`)}
     ) watches where action='watch' and (rewatch or (source='trakt' and source_event_id like '%:history:%') or prior is distinct from 'watch')
       and occurred_at_known and occurred_at>=n.boundary) end)>0 end`;
 }
@@ -93,7 +94,7 @@ function sequenceRows(userId: string, sources: SequenceSource[], entryIds?: stri
         else coalesce((select case when ev.action='progress' then ev.position_seconds else 0 end
           from tracking_events ev where ev.user_id=${userId} and ev.media_id=n.media_id and ev.applied
             and ev.occurred_at_known and (n.boundary is null or ev.occurred_at>=n.boundary)
-            and ev.action in ('watch','unwatch','progress') ${eventScope}
+            and ev.action in ('watch','unwatch','progress') and ${moves(sql`ev`)} ${eventScope}
           order by ev.occurred_at desc,ev.created_at desc,case when ev.action='watch' then 0 else 1 end,ev.id desc limit 1),0) end as raw_progress,
       coalesce(t.duration_seconds,(select ep.runtime_minutes*60 from episodes ep where ep.media_id=n.media_id),m.runtime_minutes*60,0) as duration,
       exists(select 1 from tracking_state parent_state where parent_state.user_id=${userId}

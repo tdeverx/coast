@@ -7,7 +7,7 @@ export type ActivityNote = { action: string; pending: boolean; date?: string; ti
 export type JournalCard = { key: string; item: JournalEntry; activity: JournalEntry; note: ActivityNote; run?: { href: string; title: string; note: ActivityNote }[] };
 const time = (value: string) => new Date(value).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
 function sourceLabel(item: JournalEntry) {
-  return item.source === 'playback'
+  return item.source === 'playback' || item.source === 'mix'
     ? item.action && item.action !== 'watch' ? 'Playback in Coast' : `${mediaCategories[item.category ?? 'screen'].completed} in Coast`
     : item.source.startsWith('coast') ? 'Recorded in Coast'
     : item.source === 'trakt' ? 'Imported from Trakt'

@@ -39,10 +39,10 @@
     leaves?: boolean;
   } = $props();
   const { share, focus, follow } = useMotion();
-  const playing = $derived(player.playing), hands = $derived(player.hands), host = $derived(player.host), pages = $derived(player.pages ?? []), song = $derived(playing.kind === 'song'), book = $derived(playing.kind === 'book'), going = $derived(playing.kind === 'page' ? playing : undefined), plays = $derived(going ? !!player.play : !host && !book);
+  const playing = $derived(player.playing), hands = $derived(player.hands), host = $derived(player.host), pages = $derived(player.pages ?? []), song = $derived(playing.kind === 'song'), book = $derived(playing.kind === 'book'), live = $derived(playing.kind === 'page' ? undefined : playing.live), going = $derived(playing.kind === 'page' ? playing : undefined), plays = $derived(going ? !!player.play : !host && !book);
   /** What stands over the line. On a page that goes along with a hand, and with what is on the screen. */
   const now = $derived<Place>(playing.kind === 'page' ? playing.what(hands.moving ?? playing.look ?? playing.at)
-    : { id: playing.id, name: playing.title, line: host ? `${host} has the controls` : past?.name ?? playing.line ?? partAt(playing, playing.at), at: place(playing.kind, playing.at), rest: leftOf(playing) });
+    : { id: playing.id, name: playing.title, line: host ? `${host} has the controls` : past?.name ?? playing.line ?? partAt(playing, playing.at), at: live?.from ?? place(playing.kind, playing.at), rest: live?.to ?? leftOf(playing) });
   let drags = false;
   $effect(() => { const to = hands.moving; if (to === undefined && !drags) return; drags = to !== undefined; untrack(() => going && player.onlook?.(to)); });
   // The way past an intro and the like, for as long as that is on.
@@ -51,7 +51,7 @@
   // The jumps are there while a pointer that means it is at the line or at them, with a moment to get from one to the other. A finger and the keyboard cannot point, so for those they stay. The steps between songs always do.
   const finger = new MediaQuery('hover: none');
   let beside = $state(false), near = $state(false);
-  const wanted = $derived(beside || hands.pointing !== undefined || hands.moving !== undefined), leaps = $derived(!(book || going) || !!(player.onback || player.onskip)), jumps = $derived(!host && leaps && (song || finger.current || screen.narrow || near));
+  const wanted = $derived(beside || hands.pointing !== undefined || hands.moving !== undefined), leaps = $derived(!(book || going) || !!(player.onback || player.onskip)), jumps = $derived(!host && !live && leaps && (song || finger.current || screen.narrow || near));
   // On a phone there is only so much room: while the way past is there, the whole display goes, and with the chat in the pill the jump on too, which goes the same way.
   const crowds = $derived(screen.phone && over.out), backs = $derived(jumps && !(crowds && social && pages.length > 1)), ons = $derived(jumps && !(crowds && social));
   // Between those it goes to the next chapter, and comes and goes with the jumps as one of them.
@@ -119,8 +119,8 @@
 {/snippet}
 {#snippet jump(back: boolean)}<Jump shown={back ? backs : ons}>{@render step(back)}</Jump>{/snippet}
 {#snippet where()}<Along id={now.id} name={now.name} line={now.line} at={now.at} rest={now.rest} ends={playing.kind === 'page' ? undefined : playing.ends} over={stacks}>
-  <!-- Someone else has the controls: where it is and what is left stay, the line to go along it does not. -->
-  {#if !host}<div {@attach track}><Scrubber tall kind={playing.kind === 'page' ? undefined : playing.kind} label={playing.title} at={playing.at} look={going && (going.look ?? going.at)} step={going && (going.step ?? 1)} says={going && ((to) => going.what(to).name)} length={playing.length} chapters={playing.chapters} segments={playing.segments} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>{/if}
+  <!-- Someone else has the controls, or it is on like television: where it is and what is left stay, the line to go along it does not. -->
+  {#if !host && !live}<div {@attach track}><Scrubber tall kind={playing.kind === 'page' ? undefined : playing.kind} label={playing.title} at={playing.at} look={going && (going.look ?? going.at)} step={going && (going.step ?? 1)} says={going && ((to) => going.what(to).name)} length={playing.length} chapters={playing.chapters} segments={playing.segments} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>{/if}
 </Along>{/snippet}
 
 <!-- Play, the chat and the reactions stand over the room this leaves for them, small and grown. -->

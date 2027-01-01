@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { getDb, type Database } from '../../server/db';
 import { media, rewatches, trackingState } from '../../server/db/schema';
 import { DomainError } from '../errors';
+import { moves } from './apart';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -34,7 +35,7 @@ export function rewatchFields(
       else coalesce((select case when event.action='progress' then event.position_seconds else 0 end
         from tracking_events event where event.user_id=${userId} and event.media_id=${mediaId}
           and event.applied and event.occurred_at_known and event.occurred_at>=${boundary}
-          and event.action in ('progress','watch','unwatch')
+          and event.action in ('progress','watch','unwatch') and ${moves(sql`event`)}
         order by event.occurred_at desc,event.id desc limit 1),0) end`,
   };
 }

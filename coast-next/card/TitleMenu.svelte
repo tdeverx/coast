@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { opens } from './opens';
   import { Button, Cell, Divider, Rating } from '../../coastal';
   import { EDITIONS, LANGUAGES, PARTS, PLATFORMS, SEASONS, TRACKS, VERSIONS, asksOf, found, grouped, heard, linked, paged, roundOf, roundSays, said, scopeOf, screened as onScreen, seasonOf, stateOf, tasted } from './acts';
   import type { BadgeId, Made } from './badges';
@@ -243,6 +244,7 @@
   <Cell icon="history" label="History" menu={history} />
   <Divider />
   <Cell icon="list" label="Lists" menu={lists} />
+  {#if opens.mix?.can(id)}<Cell icon="antenna" label={opens.mix.has(id) ? 'Take out of your mix' : 'Add to your mix'} keeps onclick={() => opens.mix!.flip(id)} />{/if}
 {/snippet}
 
 <!-- Passing it on. -->

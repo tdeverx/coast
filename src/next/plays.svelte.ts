@@ -8,7 +8,7 @@ import type { Listening } from './listening/listening.svelte';
 import { api } from '#lib/ui/client.js';
 import { told } from './notes/told';
 
-export type How = { edition?: string; fromStart?: boolean; /** Where it begins, in seconds, when that is not where someone left off. */ startSeconds?: number; sequence?: SequenceContext; /** What goes on after it: the series or the collection. */ continuationId?: string };
+export type How = { edition?: string; fromStart?: boolean; /** Where it begins, in seconds, when that is not where someone left off. */ startSeconds?: number; sequence?: SequenceContext; /** What goes on after it: the series or the collection. */ continuationId?: string; /** It is what is on in their own mix. */ mix?: boolean };
 /** A song as a page lists it. */
 export type Listed = { id: string; name: string; here: boolean };
 class Plays {

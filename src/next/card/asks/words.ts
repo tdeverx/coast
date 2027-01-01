@@ -138,7 +138,7 @@ export type Screened = Paged & { items: Pick<JournalEntry, 'eventId' | 'title' |
 export type Listened = Paged & { items: { id: string; title: string; occurredAt: string; dateKnown: boolean; source: string }[] };
 export type Opened = Paged & { items: { id: string; state: string; page: number; totalPages: number | null; occurredAt: string }[] };
 export type Played = Paged & { sessions: { id: string; minutesPlayed: number; playedAt: string; note: string | null }[] };
-const sourced = (source: string) => (source === 'playback' || source.startsWith('coast') ? 'Coast' : source === 'trakt' || source === 'jellyfin' ? displayLabel(source) : 'Imported');
+const sourced = (source: string) => (source === 'playback' || source === 'mix' || source.startsWith('coast') ? 'Coast' : source === 'trakt' || source === 'jellyfin' ? displayLabel(source) : 'Imported');
 /** `whole`: it is made of parts, so each line says which one it was. */
 export const screened = ({ items, page, pages }: Screened, whole: boolean): PastPage => ({ page, pages, items: items.map((one) => {
   const did = one.action === 'unwatch' ? 'Marked as not watched' : one.action === 'progress' ? `Progress${one.positionSeconds == null ? '' : ` · ${Math.floor(one.positionSeconds / 60)} min`}` : one.rewatched ? 'Watched again' : 'Watched';

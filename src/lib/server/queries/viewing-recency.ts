@@ -1,4 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { moves } from '#lib/core/tracking/apart.js';
 import { media } from '../db/schema';
 
 export const regularProgressItem = (id: SQL) => sql`not exists (
@@ -20,6 +21,6 @@ export function viewingRecency(userId: string, root: SQL = sql`${media.id}`) {
     left join tracking_state t on t.user_id=${userId} and t.media_id=related.id
     cross join lateral (select max(event.occurred_at) as at from tracking_events event
       where event.user_id=${userId} and event.media_id=related.id
-        and event.applied and event.occurred_at_known
+        and event.applied and event.occurred_at_known and ${moves(sql`event`)}
         and (event.action='watch' or (event.action='progress' and event.position_seconds>0))) seen)`;
 }

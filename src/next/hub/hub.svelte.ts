@@ -22,9 +22,9 @@ import type { Someone } from '../makers/leads.svelte';
 import type { Kind } from '../card/badges';
 import type { Talk } from '../together/model';
 
-export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests' | 'reports' | 'planning' | 'list' | 'talk' | 'top' | 'taste' | 'club';
+export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests' | 'reports' | 'planning' | 'list' | 'talk' | 'top' | 'taste' | 'club' | 'mix';
 /** What whoever looks may see and do. */
-export type May = { social: boolean; /** Has friends in the hub. A profile without an account can have those of its home, and nothing else of `social`. */ friends: boolean; parties: boolean; /** Parties for later, with friends who are asked first. */ planning: boolean; requests: boolean; /** Say that something is wrong with a title. */ reports: boolean; /** Gets to see what others reported, by what the owner left open. */ looks: boolean; admin: boolean; /** An admin who came in with a PIN. They see the way Backstage, and say who they are before it opens. */ locked?: boolean };
+export type May = { social: boolean; /** Has friends in the hub. A profile without an account can have those of its home, and nothing else of `social`. */ friends: boolean; parties: boolean; /** Parties for later, with friends who are asked first. */ planning: boolean; requests: boolean; /** Plays movies and shows, so they can have a mix of their own. */ mix?: boolean; /** Say that something is wrong with a title. */ reports: boolean; /** Gets to see what others reported, by what the owner left open. */ looks: boolean; admin: boolean; /** An admin who came in with a PIN. They see the way Backstage, and say who they are before it opens. */ locked?: boolean };
 type Kept = { miniSidebar?: boolean; pinnedFriends?: string[] };
 
 export class Hub {
@@ -213,6 +213,8 @@ export class Hub {
   plan = (...at: string[]) => { this.open = true; this.who = false; this.place = 'planning'; this.at = at; };
   /** A page of a club: a new one, who is in it and what it is on, or something to suggest. */
   club = (at: string) => { const inside = this.open && this.place === 'club' && this.at[0] !== at && !this.at.includes(at); this.at = inside ? [...this.at, at] : [at]; this.open = true; this.who = false; this.place = 'club'; };
+  /** Their own mix, or from there what can go in it. */
+  mix = (...at: string[]) => { this.open = true; this.who = false; this.place = 'mix'; this.at = at; };
   /** The list that is being made or changed. */
   list = () => { this.open = true; this.who = false; this.place = 'list'; this.at = []; };
   /** One step out: what is open in its page, the page, then the hub. */

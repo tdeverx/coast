@@ -6,9 +6,30 @@
     "A few ratings of movies or shows are helped by those of the other kind.",
     "An SVG logo on TMDB no longer costs a title its other pictures and its trailer.",
     "An admin who may change titles sees all artwork there is of one, Jellyfin's included.",
-    "Each picture on a title's page of images says how large it is, for admins who may change titles."
+    "Each picture on a title's page of images says how large it is, for admins who may change titles.",
+    "Someone's own mix of what they have seen, on like live television"
   ],
   "files": {
+    "coastal/elements/Icon.svelte": {
+      "previous": "7c5ae3153fdb19ba7a4fc58973913ac7ccbed9697da44b6a82df5907aa4879f3",
+      "current": "6b8cad69af267d09187212c1fae16d26ce01244fd5451eb3184e7819af83df29"
+    },
+    "coastal/elements/centre.ts": {
+      "previous": "f5a1e9c4518d66861674c4543f1d45c86d78cc5fc9f36fba081fb38adf03c861",
+      "current": "622c70f3e13cfb5e879c9f7af6670c0395135fa549f6407d6ca333baca00eacd"
+    },
+    "coastal/package.json": {
+      "previous": "98f585cff2c758776a49c7fb2a1eb13fb1801d286c9bcef036c1bd4523cae203",
+      "current": "580903c4a1f4f8c41370d7016bf4e972f916d15769b437ff4afdd6a6c1130427"
+    },
+    "docs/behaviour.md": {
+      "previous": "771c941d387e3c73c196c535b511251ca7828719bd5da4364821f34caa7a8f0c",
+      "current": "5ba188d0ee6d080be0ad6c1d48f695b217b93c27c1c7f50b4efd4318ee2dca52"
+    },
+    "docs/code-organization.md": {
+      "previous": "70ee4d7a728151cd92260c46ca498076843fafd7cdcc421a3ccf7b528ca48f4d",
+      "current": "98148e3feca1e33d001de3b041b3f34995a71229cac406129851070910c98324"
+    },
     "docs/providers.md": {
       "previous": "ac1e4fb675347c5b9fd8aa6c57a46a3a9177fe49aa4f4995d03b8c24b4a87f21",
       "current": "b4f79f52d76ca37d227c0b24c8e7379551ae7a19b2df1e8c8a116cd30b7fb0c1"
@@ -17,9 +38,49 @@
       "previous": "769174a24756ee1a1ac35721c7a2b54788a6af2a7470362434a10cdf9faf6fbc",
       "current": "803ce22e43efbe47e377b27d1294977c553c2ce3a6861b09cd2735ef2dad9dda"
     },
+    "drizzle/meta/_journal.json": {
+      "previous": "2ee86d835c08354514dc4999782df712b3b45d1cf1f7e75b0b06559fe1b550ed",
+      "current": "f8bc882a792a18c55f3a60fea1614109f5416078aab4dfb72f32b5eec5c813a3"
+    },
     "package.json": {
       "previous": "8ad20b1805c71e569e160f0d403e1c90bb3bd9555e76edc4bd0932129aa88c48",
       "current": "cfe19539dfc1a19dfaa486bcf16e7d973bd5ddcb9246588a080c6f45df306d6f"
+    },
+    "src/lib/analytics/facts.server.ts": {
+      "previous": "688f9da8312851e6176c7e1012d5818806b96c1d7488536bfc1eb6da732a5b3d",
+      "current": "6ef53af2fb00aa23ab78a7405ef825451460fb76ef025fcb7e9878e407cb47a1"
+    },
+    "src/lib/core/lists/sequence.server.ts": {
+      "previous": "1dc5d0a140aa1e1bedbdb3add9fccc9c27443d90c19903ce39bd4c93a2086f37",
+      "current": "dc06e323522bd15b81f43d269b84c1d90d0855daf0249c27de8c415fb899b408"
+    },
+    "src/lib/core/tracking/recorded-watches.server.ts": {
+      "previous": "6d57386aa64cc69596d2bdc6697073709d3fc06e06cd8badbfe37f93ce4392de",
+      "current": "a7e091c0aae1a52bf37b02460454cacab4ce01a8f9636af14c4fa56065c8e164"
+    },
+    "src/lib/core/tracking/rewatch.server.ts": {
+      "previous": "0b0cd9ca460c8b50973974db506483bd11a34d5fe1b810cc6c5d4bbaf860f5e2",
+      "current": "b32357d6662e3a277b2ebcba767317615fbb31ea83b50cf653c53021b9c92897"
+    },
+    "src/lib/core/tracking/service.server.ts": {
+      "previous": "4cbc8b0d0ab2e9aa498e365ccd9391bd4084f3853c89412954007ba8c5977a83",
+      "current": "d094061bb79ee3d85565aec0ef123c1e79af15e14772cb96f3d5e8003977505c"
+    },
+    "src/lib/media/actions.ts": {
+      "previous": "b01a493a9747f6cec4f0e99993d0d2274049ed95c15078f1beb7f8b5f2b71115",
+      "current": "1589f367a8924cdfaec86aa9f457c3bc0fa4b60265f4bbe21e3a346c9bb20bed"
+    },
+    "src/lib/playback/client.svelte.ts": {
+      "previous": "a62045ce9faff6ccee95c5cc81171986047afcd7b54caf8aae3e850a3d99da79",
+      "current": "176e7776ffd41564cc1eb8abe8884ab6b5b35d1087a0b29cc2278d84750de1c5"
+    },
+    "src/lib/playback/engine.svelte.ts": {
+      "previous": "bdb4b6e305183f694b59c1ffdfb07baeb95d9a881ec1caa73b059eed471146b6",
+      "current": "ab7b6d6d9a5b282faa53de9b77a54c4496b528012851c4bc93d672fbd11f6e87"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "8f354d3faa6ddec1b02974211d6a98a715eb95a6778fb615825c0b62d609d30e",
+      "current": "d2548ecb9ba78236aac95441269814107d714d6d8d686f170c57b782cd328bf8"
     },
     "src/lib/providers/igdb/gallery.server.ts": {
       "previous": "505a7d830c007e9060be5e1bae5ba6f8ea9b0580740304bfd819c0231411a848",
@@ -29,21 +90,77 @@
       "previous": "81e34627f9f8a7141949a45f05707e3806c1002cd8f2c0fb4270102c5c3a504d",
       "current": "f769062b27761c794fac42c3e008de8df2253e7c161d1b46edfd398ddbf7c201"
     },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "51c5efe877a13f8fded050cc607eaf845779c8baae5d037512c2d3f4ceaf083d",
+      "current": "04151e81ee898cc161c861ab8020775db6ab8d2f543ff9c178d837c564f8ae0c"
+    },
     "src/lib/server/api/media.server.ts": {
       "previous": "1d3af7832295b355dc469c4937ad3276e4e82c6227cd4152e7cec28d55200ab4",
       "current": "f62f3af64a6a1b521344fec4bb993957e60796ebfd4129197bc60cc43e29bc92"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "154763e5511e1c010f70fabd2becee0853db076d466ba838b546c5f6475a8961",
+      "current": "3e0e3f01da8c1598b3f6412e58c41d5ff2624fcb97a451122188947b3d9389df"
+    },
+    "src/lib/server/queries/media-actions.ts": {
+      "previous": "a2f82bff2c0b9f93812c69aca8023c71026ba6c70c9020c83178459810c6a366",
+      "current": "ea6ae3b02a7460800ac62ff1ee3f06d68e06806fa613c49c1318494b8cd2de17"
+    },
+    "src/lib/server/queries/viewing-recency.ts": {
+      "previous": "2b314313c9d3becd09bf8dae810ebea7b7132a55635438ec8e5f9f06140600b1",
+      "current": "034997624344e3220e50c30dbc320c478c14ea099a8b10395e30f0d71da1a1af"
     },
     "src/lib/social/taste-personal-publish.server.ts": {
       "previous": "abca12bb47d4d038a9cf61eecdbdc8a5a2e3473881ce944d7574ff9c97640955",
       "current": "0d17f0baf77c49d13e3d887f97a3fc45dbc78293ef0e0b241c9a830015d7c5cf"
     },
+    "src/lib/sync/history-removal.server.ts": {
+      "previous": "65e91418891ac4ae1c01a7f2e9b7dc5ae16cd96a8726d9c2d1d9d87a3f08fe79",
+      "current": "141c31738bcb564ee2b2b74a7f49484fd894bfb09fa795a640edac655dd46b1c"
+    },
+    "src/lib/sync/trakt-export.server.ts": {
+      "previous": "3c5654dde5c7da13fc8151899b5728eb62ddd873b7916e06374840e67a01541e",
+      "current": "69d034c7ab3b1e2cb545f15d5ce8192b0482a60a461e3dce711d56a695a7319e"
+    },
+    "src/lib/ui/types.ts": {
+      "previous": "8515669f2b44fed18b9a9f8757157ce1484218595961a82bee6040db3b4914a8",
+      "current": "357a9d0671b7936f55ef632cc44899132eae113031ae4e4b5fb1a29b52bc824e"
+    },
+    "src/next/Shell.svelte": {
+      "previous": "22ac81f477107a6c801494a998c134996ca16135dd4fdbcfe321b1b8d3a967c8",
+      "current": "1cac3c75ceb4e4157fb6e91f07af35bcf659700618e116c397415513df88adf5"
+    },
+    "src/next/card/asks/words.ts": {
+      "previous": "55513ec9d0e0c39cc03cb14b043f991b936fa23359304a6057b01c38e19a3500",
+      "current": "52bf3fc086c3132b48924ea03b4a6559f08a934a4175f9ede60d29642515e74e"
+    },
+    "src/next/card/menu/TitleMenu.svelte": {
+      "previous": "c9b46d5d6b4d7104d3d177cf38406500660d37cacabf8b55cc9348438ff40e9e",
+      "current": "63147de944ab8a0492205a8fef522b164932426763e67523eac0fc5c50af88fd"
+    },
+    "src/next/for-you/cards.ts": {
+      "previous": "497d931d1a5b18a7d2981cf7f203a22b4f3b18e2e4d9eb3eb3db1cef61c9df33",
+      "current": "e483f9be2f74c2d7901dbfcfb41c4655b071f3d2a56bf1ace1a62a0f8f1080ff"
+    },
     "src/next/page/sheet.ts": {
       "previous": "be93138256c5059755796bb18bb5e6bb5e9801aa217f3eeed1d2a77b6ff106f1",
-      "current": "68c699e1566c6d849473b8c19af9a0db470f574be9fe6eeecd5b1f965e363274"
+      "current": "914de52e033110524e4f7a3b9227dee1aa10c02be5be0946d30c7698b4304359"
+    },
+    "src/next/search/doors.ts": {
+      "previous": "be336627c71d64562d3a0de569c40ce7d4d0f853df91c461eee1e4bf93b021ca",
+      "current": "4c07f3300dec474c2d78c1b91ef33945fb776500564b2e26da5767e4e4c1eae1"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "05ffe84c641e01d7d9ebd553b88bbae2bc81f30e2560359dd143346781902305",
+      "current": "9a1530ce92b2805a85945a648bc5a7919f8356fad1525debfe68ebf1cb9dff33"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "4c4ffd7acb039971283ceab66d9d2a0d2fca90c4f55f4da03c9843236562125a",
       "current": "f70aeac2d4452cea8fad57755aaa3814f7430eb61f5297a3f5efaa87b68580c3"
+    },
+    "tests/progress-state-admission-db.test.ts": {
+      "previous": "13a2379629e34f1fce1f59f0cef9250d7189d2f08db4eec7d2a7a1c31e2f41fe",
+      "current": "3b5ebd37ead2541fd1916dedfad7a90c2248354591b5f4c39d0a569ed6320c25"
     }
   }
 }
