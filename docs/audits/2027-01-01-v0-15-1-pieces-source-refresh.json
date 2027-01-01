@@ -1,0 +1,124 @@
+{
+  "epoch": "v0-15-1-pieces-2027-01-01",
+  "baseline": "fe85198e6c8f399d860de1294bc142f68fd7ba8c",
+  "blanketAcceptance": false,
+  "review": [
+    "The money stat comes off movie pages.",
+    "You and a friend have a page that compares what you both gave stars.",
+    "The line over a title sets its parts apart like the facts, without commas.",
+    "A narrower genre or theme page says which wider one it belongs to.",
+    "Backstage is built like the hub, in eight parts, and settings stand in named groups.",
+    "Coast starts without opening every picture copy it keeps.",
+    "An admin who gets to the server and not to automations still reaches Jobs."
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "435e9f1c1467a5cf4dd350ac3fe6e0babdfba58d95eae427a16baeaad265232d",
+      "current": "771c941d387e3c73c196c535b511251ca7828719bd5da4364821f34caa7a8f0c"
+    },
+    "docs/job-scheduling.md": {
+      "previous": "9a89fee1d04e37da31cec98cf1d5c30fba9e6eac9fcd445143a41173d79a5c07",
+      "current": "13bada8b67a4438ad1602a78c90a73c2528e41223dbdbf9fc8b2afee6e37f4cf"
+    },
+    "docs/providers.md": {
+      "previous": "39e4cfeb6115cd62b1d9c40126fe7628eacd92d9297f547c98ac2405a174c236",
+      "current": "ac1e4fb675347c5b9fd8aa6c57a46a3a9177fe49aa4f4995d03b8c24b4a87f21"
+    },
+    "docs/social.md": {
+      "previous": "cdd35ab18cbadc9fadf301006b1901a735fa2e01cd9ca45c9c788b9c204b1c78",
+      "current": "abd7171ae093ee06260f0aa2d0588b0dd02c6c083af0078f9509e68e091d04ff"
+    },
+    "package.json": {
+      "previous": "dd570467cacf3b0474ca7c74a8dce4f43987d2d0363998cb0ebf21b982a3effa",
+      "current": "8ad20b1805c71e569e160f0d403e1c90bb3bd9555e76edc4bd0932129aa88c48"
+    },
+    "src/lib/media/artwork-copies.server.ts": {
+      "previous": "288e26b8aa00381b189733b9784921f2a6f1d47c330c86a68fa0a54e6590ee84",
+      "current": "39515f2c9b8b5a8d197a8aa503efb960504492f3aef6d0577cac1566eefb2c1c"
+    },
+    "src/lib/media/details.ts": {
+      "previous": "55ed83649ed8d3bc96a9e7d912f666621102885b10f72bb3c4fcc9b0f291b743",
+      "current": "5dafa6862ad45b7f75895fc336d0e6bc9961d0c34013b54ebcf3a5393b7d2f62"
+    },
+    "src/lib/providers/artwork.server.ts": {
+      "previous": "311d1c3b848c91914e5c83ddad8e294dee15ebdc1cc3a22d0f00ccece973685e",
+      "current": "a22a967be369c28dbe7089c53c6a308ee875d275b3f2227966fbe1c1fbc8ce6e"
+    },
+    "src/lib/providers/server-artwork.server.ts": {
+      "previous": "78aada5607e73f221465429ab5bede6f7c4b147f52a382eb0b6b4c0ed064c249",
+      "current": "7afd82a7d741dfe3b010eec675bcba6512609ba64f2ea8985edbbfc15547188e"
+    },
+    "src/lib/providers/tmdb/artwork.server.ts": {
+      "previous": "857efa1c6c745aae84910f236aec9b96372a9e5a6908de30b71dee9e9be2d4d2",
+      "current": "b133b62bf7755c34cdbd6122fe0b0f4460cb42e1033fd763ee51899e97186562"
+    },
+    "src/lib/providers/tmdb/details.server.ts": {
+      "previous": "35ed440ab9890f9911815647373b7eacc6f1239b766b1af143d38cb2270f58d0",
+      "current": "2aa7195829f5b5ebe81c435a88aad5712a5d8d6b6b551c3008dd30e511b639b7"
+    },
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "a8cb1368691cfd051d3b596a9d865eadd58b60fe8017066ba98c339abbbd9af2",
+      "current": "63852f51e79d434cc464e244b7ab97b1fa97440777542a3c8fa9a85adc75c36e"
+    },
+    "src/lib/server/auth/invites.server.ts": {
+      "previous": "eb83bf34fb8829b6ccfc851f26a5054a0eec232a011d8b1567e6f42ef046e98f",
+      "current": "02fdd9a13e5de9a00e234f8139c1acfb5e6dd8e53b4cfeb15b41ab844190cdd3"
+    },
+    "src/lib/server/startup.ts": {
+      "previous": "7151a70728b6ab497078e325153284e77e09989e761f80b10e9fe0a2a529294a",
+      "current": "d913942cbffbbc7c37ad7ec28f91bf227c1f331d282eff0dba6a6fc74744f075"
+    },
+    "src/next/genres/sheet.svelte.ts": {
+      "previous": "e9d09dfdc20fb4ab90adda385282516b1ac141dd48119d75657551ed7b86a983",
+      "current": "2b38db5d99916fce7f01a7daee21cf7584ea1a352d35c43711eeb2b90e0ccae1"
+    },
+    "src/next/reading/words.ts": {
+      "previous": "dab8f114bc53c2e728369716187770f904f17f568a4c350bbbf37b84d6254f18",
+      "current": "4641eac62a2026917d5db164b315c79775208bcb5c1f038e69acf5cfa2ab08f8"
+    },
+    "src/next/search/doors.ts": {
+      "previous": "caec256ae3d440f63c71fc291ea83c46c08c4ce847535cc6b68a7ce1c8c472bf",
+      "current": "be336627c71d64562d3a0de569c40ce7d4d0f853df91c461eee1e4bf93b021ca"
+    },
+    "src/next/settings/backstage/Quick.svelte": {
+      "previous": "1072da40fd67e3f03b8497a2e7ab64886d22f74a5808a4cde22d31d09223ace2",
+      "current": "a3d327bc935de11297d832184d37a5306190172ccce746b96ce1e82542c666ac"
+    },
+    "src/next/settings/backstage/Watches.svelte": {
+      "previous": "6f7e169f6f573baf87ecafad2afc555d2865b88e52071359958073d9ad3875b0",
+      "current": "d069236a6317dbeef6e3298a0ae9c7f1bf140eeb098a966fce1fec07414d935a"
+    },
+    "src/next/settings/backstage/running.svelte.ts": {
+      "previous": "7a956e176490a469c507debf0b341f1cd9e184102d99e3924bffa0338f8fc72c",
+      "current": "9c439b7481468d7dc06c850153245f828b0d116f15330ec6dd05259ca26feac5"
+    },
+    "src/next/settings/yours.ts": {
+      "previous": "412b7c4daa5c0e7add0c04e8c7848e237ec12abd92727e4f02d13a77b86cda02",
+      "current": "2f484b3bd600aed37ff03146f1fb59eaf0164efabf0065b3e35378e0fcd79f60"
+    },
+    "src/next/title/sheet.svelte.ts": {
+      "previous": "a69a7902ed913cd990e292cf6273186e7613dcd9c9863d3f3d3b22ad95c86018",
+      "current": "a32268f51d2e76fa41af1357a1b50c1e54558a8096c18324a14e74530cf41018"
+    },
+    "src/next/titles.ts": {
+      "previous": "416f2d0745cf82864ed58bd41aa8eb83722a91cfcc770af668ef39e2b8708681",
+      "current": "7ad2b0190c65ab17bcf8e7a2a24f700d374ff6451cfff3a62627b9455517cf8d"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "76aa2ca97f9dfd0fd1bcbf380aa38d4150c3f59963729866c4cdccab92e9c38b",
+      "current": "05ffe84c641e01d7d9ebd553b88bbae2bc81f30e2560359dd143346781902305"
+    },
+    "tests/artwork-cache-lifecycle.test.ts": {
+      "previous": "db5690563e0cb714f56e350c85006e2cf9d87c36769cd7f1f872079eb4bee887",
+      "current": "cff40bc0e41725740bda4f8d3f3d47999a2bfad2e67d7ff2a6ea549ae79fe6ea"
+    },
+    "tests/next-search-doors.test.ts": {
+      "previous": "5d1b7e75383cd1fca3399ddcf0d9173261aa248adb9d7e7d6518752dd404c2bd",
+      "current": "aa03c1ae186f30e821c06a03b5cd566c5b5aee8c80901c77125e09e733f1ac94"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "20eed173d29cedd43bac9db89fcbcec860128e5c4a6ae19f713e14548fb70c7a",
+      "current": "4c4ffd7acb039971283ceab66d9d2a0d2fca90c4f55f4da03c9843236562125a"
+    }
+  }
+}

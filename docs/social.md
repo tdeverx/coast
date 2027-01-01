@@ -77,6 +77,18 @@ Activity, and an administrator's activity in Backstage, can be narrowed by what 
 
 `GET /api/v1/profile/history?username&zone` answers it. The owner always sees their own. For anyone else the profile's audience, its history section and each category are checked, as on the profile itself, and it answers 404 when nothing of it is shared. Audiobooks that Coast couldn't match to a book are shown to their owner only.
 
+## You and a friend
+
+`/profile/{username}?view=alike` compares what two friends gave stars. “N% alike” at the top of a friend's profile leads there, and so does the button “You and” with their name. From top to bottom it has:
+
+- Something for both: a movie or show neither has seen, by whoever would like it least, and first one that can be played. “New to both” stands there only when the friend shares what they watched and how far they are. Otherwise it says “New to you”.
+- What both gave stars, from exactly the same to worlds apart. In each place the title with most to say about it stands large, with what both of them wrote.
+- Their themes, each pulled to whoever likes it more. Both need stars for at least two titles of a theme.
+
+`GET /api/v1/profile/alike?username` answers it, for accepted friends only. Each category counts when the friend shares their profile details, insights and ratings in it, and the reader has that category on. A friend's review follows the rules above: its stars are there straight away, its words once the reader has finished the title.
+
+The reader's own match is the one they see everywhere. The friend's is worked out on the spot from the stars they share, and never read from their own match: that one also knows what they told Coast in private.
+
 ## Website access and profile audience
 
 Administrators can choose an entirely private website, a private website with public profiles only, or public read-only browsing. Public-profile-only access permits shared profile links and their profile sections/images; Discover, Search, media details and the rest of the app require sign-in. The existing authenticated-only behavior is the private mode; enabling public access is an administrator choice. Public read access does not open registration or add user discovery.

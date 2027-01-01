@@ -15,5 +15,6 @@ export const says = ({ now, theme, twice, connected }: {
   privacy: seen[String(now('audience'))],
   appearance: theme,
   playback: now('next') === undefined ? undefined : `Autoplay ${now('next') ? 'on' : 'off'}`,
+  notifications: ({ everything: 'Everything', calm: 'Calm', silent: 'Silent' } as Record<string, string>)[String(now('hear'))],
   services: connected === undefined ? undefined : connected ? `${connected} connected` : 'None',
 });

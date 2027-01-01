@@ -12,7 +12,7 @@ import { closeAllLines } from '#lib/playback/synced/lines.server.js';
 import { dressEveryone } from '#lib/core/profile/avatar-storage.server.js';
 import { getConfig } from './config';
 import { classifyFailure, logDiagnostic } from './diagnostics';
-import { readCopies } from './storage/artwork-copies.server';
+import { readCopies, saveCopies } from './storage/artwork-copies.server';
 import { startPushes, stopPushes } from './push/round.server';
 import { startDiscord, stopDiscord } from '#lib/providers/discord/status.server.js';
 import { startBackupScheduler } from '#lib/backups/service.server.js';
@@ -29,7 +29,7 @@ export function stopPlatform(): Promise<void> {
   shutdown.started=true;
   closeAllLines();
   return shutdown.closing ??= Promise.resolve().then(() => processState[runtimeKey]?.stop()).catch(() => {})
-    .then(() => stopReadingCache()).catch(() => {})
+    .then(() => Promise.all([stopReadingCache(), saveCopies()])).catch(() => {})
     .then(() => closeDb({timeout:1})).catch(() => {});
 }
 const onShutdown = () => { void stopPlatform(); };

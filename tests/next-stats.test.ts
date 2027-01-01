@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { written } from 'coastal/plain';
-import { backAgain, beside, daysOf, dollars, partOf, placed, shortly } from '../src/next/stats/says';
-import { block, card, dots, gates, marks, money, nights, panels, prints, ridge, road, scores, share, songs, wall, years, type Volume } from '../src/next/stats/pictures';
+import { beside, daysOf, partOf, placed, shortly } from '../src/next/stats/says';
+import { block, card, dots, gates, marks, nights, panels, prints, ridge, road, scores, share, songs, wall, years, type Volume } from '../src/next/stats/pictures';
 
 const crowd = { me: { name: 'You' }, people: [{ id: 'j', name: 'June' }, { id: 't', name: 'Theo' }] }, now = new Date(2026, 11, 31, 12);
 const eps = Array.from({ length: 24 }, (_, i) => ({ id: `e${i}`, name: `Episode ${i + 1}`, seen: i < 5, minutes: 45 }));
@@ -10,14 +10,12 @@ const issues: Volume[] = Array.from({ length: 100 }, (_, i) => ({ id: `i${i}`, n
 test('numbers are said in words people use', () => {
   expect([1, 3, 12, 21].map(placed)).toEqual(['First', 'Third', '12th', '21st']);
   expect([partOf(1, 19, 'hour'), partOf(1, 2, 'hour'), partOf(6, 8, 'play')]).toEqual(['One hour in 19', 'About half', 'More than half']);
-  expect([backAgain(365, 1405), backAgain(100, 300), backAgain(100, 330), backAgain(100, 40), backAgain(100, 150)]).toEqual(['Almost 4 times back', '3 times back', 'Over 3 times back', 'It never made it back', 'More than it cost']);
-  expect(dollars(1405000000)).toBe('$1.41 billion');
   expect([shortly(587), shortly(120), shortly(5)]).toEqual(['9h 47m', '2h', '5m']);
   expect(daysOf({ from: '2026-02-03T20:00:00', to: '2026-02-14T01:00:00' })).toBe(12);
   expect(beside([{ name: 'June', ahead: 3 }, { name: 'Theo', ahead: 0 }, { name: 'Ana', ahead: 9, done: true }], '')).toEqual({ big: 'Theo is with you', line: 'June is 3 ahead, Ana is done' });
 });
 test('what has too little to show is not there', () => {
-  expect([years([{ year: 2026, times: 9 }], [], 'time'), card([{ to: '2026-01-01' }], crowd, undefined), money(undefined), wall(eps, { e1: 4, e2: 5 }), dots(4, 'a'), road(eps, 5, [], crowd), marks(issues, 5, [], crowd), scores([{ much: 4 }], crowd, 'play'), panels(issues, { i1: 5 }), block(0, 300), block(300, 300), nights([eps[5]!]), gates({}, 60), gates({ story: 600 }, 700), ridge({ story: 600 }, [{ much: 60 }], crowd), share({ mine: 5, all: 5 }, { one: 'page', says: String, this: '', all: '' }), prints(issues, 100)].filter(Boolean)).toEqual([]);
+  expect([years([{ year: 2026, times: 9 }], [], 'time'), card([{ to: '2026-01-01' }], crowd, undefined), wall(eps, { e1: 4, e2: 5 }), dots(4, 'a'), road(eps, 5, [], crowd), marks(issues, 5, [], crowd), scores([{ much: 4 }], crowd, 'play'), panels(issues, { i1: 5 }), block(0, 300), block(300, 300), nights([eps[5]!]), gates({}, 60), gates({ story: 600 }, 700), ridge({ story: 600 }, [{ much: 60 }], crowd), share({ mine: 5, all: 5 }, { one: 'page', says: String, this: '', all: '' }), prints(issues, 100)].filter(Boolean)).toEqual([]);
   expect(songs([{ name: 'A', seconds: 1, plays: 0 }, { name: 'B', seconds: 1, plays: 0 }, { name: 'C', seconds: 1, plays: 0 }])).toEqual([]);
 });
 test('a show says when you are done at each pace, and never lays out more than two weeks', () => {

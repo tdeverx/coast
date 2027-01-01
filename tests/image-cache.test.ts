@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
+import * as fs from 'node:fs/promises';
 import { mkdir, mkdtemp, readdir, symlink, rm, unlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -177,4 +178,84 @@ test('a file the drive will not tell about, or a folder it will not read, never 
     expect(await stuck.put(key(5), new Uint8Array(4))).toBe(false);
     expect(heard.length).toBeGreaterThan(0);
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+/** A cache that says which pictures it looked at by themselves, from what the system call would have been asked for. */
+async function startAt(directory: string, limits = { bytes: 1e9, files: 1e6, freeBytes: 0 }) {
+  const looked: string[] = [], before = { ...fs };
+  const spies = (['stat', 'lstat', 'open', 'readFile', 'utimes'] as const).map(name => spyOn(fs, name).mockImplementation(((file: string, ...rest: unknown[]) => {
+    if (`${file}`.endsWith('.image')) looked.push(`${file}`.slice(-70));
+    return (before[name] as (...all: unknown[]) => unknown)(file, ...rest);
+  }) as never));
+  const cache = createImageCache(directory, limits);
+  try { await cache.has(''); } finally { for (const spy of spies) spy.mockRestore(); }
+  return { cache, looked };
+}
+
+test('a start with a list touches no picture, and still notices what is missing, new, left over or another size', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'coast-image-cache-'));
+  try {
+    for (const i of [1, 2, 3, 4]) await restoreFile(directory, i, 10 * i);
+    const first = await startAt(directory);
+    expect(first.looked.length).toBe(4);
+    // Used last, so the next start has to know it by the list alone.
+    await first.cache.get(key(1));
+    await first.cache.save();
+
+    const second = await startAt(directory);
+    expect(second.looked).toEqual([]);
+    expect(second.cache.bytes).toBe(100);
+    await second.cache.save();
+
+    await unlink(join(directory, key(3)));
+    await restoreFile(directory, 5, 5);
+    await writeFile(join(directory, key(2)), new Uint8Array(7));
+    await writeFile(join(directory, `${key(6)}.abcdef-1234`), new Uint8Array(1));
+    const limits = { bytes: 1000, files: 9, freeBytes: 0 };
+    const third = await startAt(directory, limits);
+    expect(third.looked).toEqual([key(5)]);
+    expect(await third.cache.has(key(3))).toBe(false);
+    expect(third.cache.bytes).toBe(10 + 20 + 40 + 5);
+    expect((await readdir(directory)).sort()).toEqual([1, 2, 4, 5].map(key));
+    // The list had another size for this one, and it is right once it is read.
+    expect((await third.cache.get(key(2)))?.byteLength).toBe(7);
+    expect(third.cache.bytes).toBe(10 + 7 + 40 + 5);
+    expect(await third.cache.get(key(4), () => false)).toBeNull();
+    limits.bytes = 20;
+    await third.cache.fit();
+    // The oldest go first: the one restored with an old date, then the rest by when they were read.
+    expect((await readdir(directory)).sort()).toEqual([1, 2].map(key));
+  } finally { await rm(directory, { recursive: true, force: true }); await rm(`${directory}.list`, { force: true }); }
+});
+
+test('a broken list counts as none', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'coast-image-cache-'));
+  try {
+    await restoreFile(directory, 1, 4);
+    await restoreFile(directory, 2, 6);
+    for (const text of ['', 'something else', `coast pictures 1\n${key(1).slice(0, 64)} -4 1\n${key(2).slice(0, 64)}`]) {
+      await writeFile(`${directory}.list`, text);
+      const { cache, looked } = await startAt(directory);
+      expect(looked.length).toBe(2);
+      expect(cache.bytes).toBe(10);
+    }
+  } finally { await rm(directory, { recursive: true, force: true }); await rm(`${directory}.list`, { force: true }); }
+});
+
+test('without a list only some are looked at, the rest count as the usual size, and the limit still holds', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'coast-image-cache-'));
+  try {
+    for (let i = 0; i < 1500; i++) await writeFile(join(directory, key(i)), new Uint8Array(100));
+    const { cache, looked } = await startAt(directory, { bytes: 120_000, files: 1e6, freeBytes: 0 });
+    expect(looked.length).toBe(1000);
+    expect(cache.bytes).toBe(120_000);
+    const names = await readdir(directory);
+    expect(names.length).toBe(1200);
+    // Nobody knows when the others were used, so they went before any that is known.
+    expect(looked.every(file => names.includes(file))).toBe(true);
+    await cache.save();
+    const again = await startAt(directory);
+    expect(again.looked).toEqual([]);
+    expect(again.cache.bytes).toBe(120_000);
+  } finally { await rm(directory, { recursive: true, force: true }); await rm(`${directory}.list`, { force: true }); }
 });

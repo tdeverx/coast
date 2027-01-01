@@ -11,7 +11,7 @@ Every Coast needs a Discord app of its own. It is free and takes one admin a few
 1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and choose **New Application**. Its name shows where people allow it, so `Coast` is a good one.
 2. Open **Discord Social SDK**, **Getting Started**, and fill in the short form. This step is required: without it nobody can connect.
 3. Open **OAuth2**. Under **Redirects** add the address Coast shows, which is `https://<your-coast-host>/connections/discord/callback`. It has to be the address people open Coast at.
-4. Copy the **Client ID** and the **Client Secret** from the same page into Coast: Backstage, Library, Discord. Coast asks Discord whether they work before it keeps them.
+4. Copy the **Client ID** and the **Client Secret** from the same page into Coast: Backstage, Services, Discord. Coast asks Discord whether they work before it keeps them.
 
 **It comes back without connecting.** Discord refused, and Coast says why under **Connect Discord**. When it says the server's app can't show statuses yet, the form in step 2 is missing. If it is filled in, move the app to a team at Discord: others found that an app owned by one person can be refused too.
 

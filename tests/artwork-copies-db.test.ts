@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
+import * as files from 'node:fs/promises';
 import sharp from 'sharp';
 import { updateConfig } from '../src/lib/application/configuration.server';
-import { keepLibrary, keepPicked } from '../src/lib/media/artwork-copies.server';
+import { artworkSource, keepLibrary, keepPicked } from '../src/lib/media/artwork-copies.server';
 import { streamArtwork } from '../src/lib/providers/artwork.server';
 import { streamTmdbArtwork } from '../src/lib/providers/tmdb/artwork.server';
 import type { SessionUser } from '../src/lib/server/auth';
@@ -51,6 +52,15 @@ run('the library is copied ahead of time, and is all there while its server is a
   expect(await keepLibrary(signal(), 0)).toBe(2);
   expect(asked.length).toBe(2);
   expect(await keepLibrary(signal(), 0)).toBe(0);
+  // After a restart it goes over all of them again, and opens none that is there.
+  const opened = spyOn(files, 'readFile');
+  asked = [];
+  for (const address of [reference('primary', 'first'), reference('backdrop', 'wide')]) {
+    const answer = await artworkSource(address)!.load({ id: user, restricted: false }, `${address}&size=card`, signal(), true);
+    expect([answer.status, (await answer.arrayBuffer()).byteLength]).toEqual([200, 0]);
+  }
+  expect([opened.mock.calls.filter(([file]) => `${file}`.endsWith('.image')).length, asked.length]).toEqual([0, 0]);
+  opened.mockRestore();
   down = true;
   await getSql()`update availability set verified_at=now()-interval '9 days' where user_id=${user}`;
   try {

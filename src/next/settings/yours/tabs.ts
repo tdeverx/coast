@@ -17,7 +17,8 @@ export function titleOf(path: string[]): string {
   if (tab === 'profile') { const at = path.indexOf('picture'); return at > 0 ? packs.find(({ id }) => id === path[at + 1])?.name ?? 'Picture' : path[2] === 'jellyfin' ? 'Jellyfin' : names.get(id) ?? 'Your home'; }
   if (tab === 'security') return ({ passkeys: 'Passkeys', devices: 'Devices', apps: 'Apps' } as Record<string, string>)[id] ?? 'Security';
   if (id === 'taste') return ({ genres: 'Genres', themes: 'Themes', studios: 'Studios', people: 'People' } as Record<string, string>)[path[2] ?? ''] ?? 'Your taste';
-  if (deeper[id]) return deeper[id];
+  const page = deeper[path.at(-1)!];
+  if (page) return page;
   if (id === 'theme') return 'Theme';
   return logins.find((one) => one.id === id)?.name ?? kinds.find((one) => one.id === id)?.label ?? 'Settings';
 }

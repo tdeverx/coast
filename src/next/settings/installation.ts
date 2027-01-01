@@ -17,12 +17,12 @@ export const server: Tab[] = [
   // What runs by itself has pages of its own, like People does: nothing here to list.
   { id: 'automations', label: 'Automations', icon: 'refresh', groups: [] },
   { id: 'services', label: 'Services', icon: 'link', groups: [
-    { id: 'facts', name: 'Where facts come from', settings: [
-      one('facts-details', 'Details', 'info', sources, { keeps: 'metadataSource.details', also: 'metadata title description' }),
+    { id: 'facts', name: 'Where details come from', settings: [
+      one('facts-details', 'Descriptions', 'info', sources, { keeps: 'metadataSource.details', also: 'metadata title description' }),
       one('facts-artwork', 'Artwork', 'image', sources, { keeps: 'metadataSource.artwork', also: 'metadata posters pictures' }),
       one('facts-release', 'Release dates', 'calendar', sources, { keeps: 'metadataSource.release', also: 'metadata aired' }),
-      onOff('worlds', 'Worlds', 'orbit', false, { keeps: 'worlds', line: 'Which titles belong together, from Watch Order', also: 'timeline watch order franchise marvel' }),
     ] },
+    { id: 'worlds', name: 'Worlds', settings: [onOff('worlds', 'Worlds', 'orbit', false, { keeps: 'worlds', line: 'Which titles belong together, from Watch Order', also: 'timeline watch order franchise marvel' })] },
     { id: 'reach', name: 'What may be connected', settings: [
       onOff('trakt', 'Trakt', 'history', true, { keeps: 'enableTrakt', line: 'For everyone’s own account', also: 'sync' }),
       words('ports', 'Ports', 'link', '80, 443, 8096, 8920, 5055', 'None', { keeps: 'allowedProviderPorts', also: 'network provider' }),
@@ -30,7 +30,7 @@ export const server: Tab[] = [
     ] },
   ] },
   { id: 'server', label: 'Server', icon: 'server', groups: [
-    { id: 'plays', name: 'Playback', settings: [
+    { id: 'plays', name: 'Streams and subtitles', settings: [
       number('bitrate', 'Most for one stream', 'hd', 120, [1, 1000, 'Mbps'], { keeps: 'maxBitrateMbps', also: 'bitrate limit bandwidth quality' }),
       onOff('convert', 'Converting', 'refresh', true, { keeps: 'allowTranscoding', line: 'For a device that can’t play the file', also: 'transcoding' }),
       one('delivery', 'Streams come', 'broadcast', choices({ 'direct-and-relay': 'The shortest way', 'relay-only': 'Always through Coast' }), { keeps: 'playbackDelivery', also: 'direct relay delivery' }),
@@ -48,17 +48,17 @@ export const server: Tab[] = [
     { id: 'pictures', name: 'Artwork kept here', settings: [
       onOff('keep-tmdb', 'From TMDB', 'image', true, { keeps: 'cacheTmdbArtwork', also: 'cache posters storage' }),
       onOff('keep-jellyfin', 'From Jellyfin', 'image', true, { keeps: 'cacheServerArtwork', also: 'cache posters storage' }),
-      number('keep-size', 'Up to', 'file', 10, [1, 10000, 'GB'], { keeps: 'artworkCopiesGiB', also: 'cache size limit storage disk' }),
+      number('keep-size', 'Most it takes up', 'file', 10, [1, 10000, 'GB'], { keeps: 'artworkCopiesGiB', also: 'cache size limit storage disk' }),
     ] },
     { id: 'stats', name: 'Stats', settings: [
       onOff('collect', 'Keep details', 'history', false, { keeps: 'analytics.enabled', line: 'Searches, visits and playback, only on this server', also: 'analytics collection' }),
-      number('collect-for', 'For', 'clock', 90, [1, 3650, 'days'], { keeps: 'analytics.retentionDays', needs: 'collect', also: 'analytics retention' }),
+      number('collect-for', 'Keep them for', 'clock', 90, [1, 3650, 'days'], { keeps: 'analytics.retentionDays', needs: 'collect', also: 'analytics retention' }),
     ] },
     { id: 'backup', name: 'Backups', settings: [number('backups', 'Keep the last', 'save', 14, [1, 90, 'backups'], { keeps: 'backups.keep', also: 'retention' })] },
     { id: 'log', name: 'Log', settings: [
-      one('level', 'Writes down', 'list', choices({ error: 'Errors', warn: 'Warnings', info: 'What happens', debug: 'More', trace: 'Everything' }), { keeps: 'diagnosticLevel', start: 'info', also: 'diagnostics level debug trace' }),
-      number('log-size', 'Up to', 'file', 256, [4, 4096, 'MB'], { keeps: 'diagnosticMaxSizeMiB', also: 'diagnostics size' }),
-      number('log-age', 'For', 'clock', 7, [1, 365, 'days'], { keeps: 'diagnosticMaxAgeDays', also: 'diagnostics age' }),
+      one('level', 'What it writes down', 'list', choices({ error: 'Errors', warn: 'Warnings', info: 'What happens', debug: 'More', trace: 'Everything' }), { keeps: 'diagnosticLevel', start: 'info', also: 'diagnostics level debug trace' }),
+      number('log-size', 'Most it takes up', 'file', 256, [4, 4096, 'MB'], { keeps: 'diagnosticMaxSizeMiB', also: 'diagnostics size' }),
+      number('log-age', 'Keep it for', 'clock', 7, [1, 365, 'days'], { keeps: 'diagnosticMaxAgeDays', also: 'diagnostics age' }),
     ] },
     { id: 'develop', name: 'Development', settings: [
       onOff('developer', 'Developer mode', 'lowercase', false, { keeps: 'developerMode', also: 'debug tools',

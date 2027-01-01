@@ -8,6 +8,7 @@ import type { WordCards } from '#lib/social/words.js';
 import { watchArtworkColour } from '#lib/ui/artwork-colour.js';
 import { api, ApiError, change } from '#lib/ui/client.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import { alikePath } from '../alike/words';
 import { historyPath } from '../history/words';
 import { useHub } from '../hub/hub.svelte';
 import { listsOf } from '../lists/all.svelte';
@@ -191,7 +192,7 @@ export const profile = (username: string): Fill => hands => {
     const join = () => who.joins ? void hub.going.along(who.id) : hub.meet(who.id);
     return {
       main: hub.may().parties && !who.home ? [{ icon: 'party', label: who.joins ? 'Join' : 'Watch together', onclick: join }] : [],
-      more: [{ icon: 'pin', label: 'Pin to the top', pressed: hub.friends.pinned(who), onclick: () => hub.friends.pin(who) }, link(username, who.name)],
+      more: [...(one?.canCompare ? [{ icon: 'friends' as const, label: `You and ${one.name}`, href: alikePath(one.username) }] : []), { icon: 'pin', label: 'Pin to the top', pressed: hub.friends.pinned(who), onclick: () => hub.friends.pin(who) }, link(username, who.name)],
     };
   };
 

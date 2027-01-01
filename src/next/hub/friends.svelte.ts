@@ -39,7 +39,7 @@ export class Friends {
   /** The first of them, and the way to everyone. */
   readonly rows = $derived.by((): NoteContent[] => {
     const shown = this.around.slice(0, most), rest = this.all.length - shown.length;
-    return [...shown.map(({ note }) => note), { id: 'everyone', icon: 'friends', title: rest ? 'Everyone else' : 'All friends', line: rest ? `${rest} more` : this.all.length ? undefined : 'Nobody yet', open: () => this.meet() }];
+    return [...shown.map(({ note }) => note), { id: 'everyone', icon: 'friends', title: shown.length && rest ? 'Everyone else' : 'All friends', line: !this.all.length ? 'Nobody yet' : !shown.length ? 'Nobody is around' : rest ? `${rest} more` : undefined, open: () => this.meet() }];
   });
 
   /** `me` is who looks. `pins` are whoever they keep at the top, and `keep` saves that. `meet` opens the page of one of them, or without an id the page with everyone. */

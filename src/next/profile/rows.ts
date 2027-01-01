@@ -1,7 +1,8 @@
-import type { Featured } from 'coastal';
+import type { Fact, Featured } from 'coastal';
 import type { ProfileRows, ProfileTop, Shares } from '#lib/profile/top.js';
 import type { WordCards } from '#lib/social/words.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import { alikePath } from '../alike/words';
 import type { Known } from '../hub/friends.svelte';
 import type { Spec } from '../page/sheet';
 import { picturesOf } from '../pictures';
@@ -25,7 +26,7 @@ export const saidSeen = (page: WordCards, shares: Shares): WordCards => ({
 export function featured(one: ProfileTop, friend?: Known, tint?: string, score?: number | null): Featured {
   const mine = !one.closed && one.mine;
   const since = one.since && written(new Date(one.since), { month: 'long', year: 'numeric' });
-  const facts = since ? [`${mine ? 'Here' : 'Friends'} since ${since}`] : [];
+  const facts: (string | Fact)[] = since ? [`${mine ? 'Here' : 'Friends'} since ${since}`] : [];
   const id = `top ${one.username}`;
   if (one.closed && one.resting) return {
     id, name: one.resting, face: { name: one.resting }, facts,
@@ -36,7 +37,7 @@ export function featured(one: ProfileTop, friend?: Known, tint?: string, score?:
     story: `${one.username} keeps this page closed for now.`,
   };
 
-  if (one.canCompare && score != null) facts.unshift(`${score}% alike`);
+  if (one.canCompare && score != null) facts.unshift({ label: `${score}% alike`, href: alikePath(one.username) });
   if (one.mine && one.friends != null) facts.push(many(one.friends, 'friend'));
   const posters = one.as === 'wall' ? one.favourites.flatMap(item => picturesOf(item, false).slice(0, 1)) : [];
   return {
