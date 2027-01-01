@@ -150,6 +150,14 @@ run('what is said past where someone is never leaves the server', async () => {
   expect(left.words.map(({ body }) => body)).toContain('Yes');
 });
 
+run('answers stand below what they answer, in the order they were said', async () => {
+  const id = await pair([film]), track = (await clubPage(ana, id)).rounds[0]!.id;
+  const asked = await sayInClub(ana, id, { track, body: 'Who did it?' });
+  for (const body of ['1', '2', '3', '4', '5', '6']) await sayInClub(ana, id, { track, body, parentId: asked.id });
+  await sayInClub(ana, id, { track, body: 'Later' });
+  expect((await clubWords(ana, id, track, 1)).words.map((word) => word.body)).toEqual(['Who did it?', '1', '2', '3', '4', '5', '6', 'Later']);
+});
+
 run('how far someone is and what they gave is only there while they share it', async () => {
   const id = await pair([show]), track = (await clubPage(ana, id)).rounds[0]!.id;
   const far = async (who: string) => (await clubPage(who, id)).rounds[0]!.far;

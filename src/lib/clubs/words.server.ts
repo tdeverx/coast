@@ -22,7 +22,7 @@ const tracked = (viewer: string, where: SQL) => sql`tracked as materialized (
 
 /**
  * Comments follow the rule of every conversation in Coast: you read what was said up to where you are.
- * What waits further on never leaves here, only how many there are. Answers go by the line they answer.
+ * What waits further on never leaves here, only how many there are. Answers go by the line they answer: `id` is that line, `line_id` the answer itself.
  */
 const readable = (viewer: string, where: SQL) => sql`${tracked(viewer, where)},
   ${wordPlaces(viewer, sql`select distinct work_id as id, kind from tracked`)},
@@ -33,14 +33,14 @@ const readable = (viewer: string, where: SQL) => sql`${tracked(viewer, where)},
       from club_words w join tracked t on t.id = w.track_id join users u on u.id = w.user_id where w.parent_id is null
     ) w
   ), lines as materialized (
-    select l.id, l.user_id, l.parent_id, l.body, l.created_at as sent, r.id as root_id, r.track_id, r.work_id, r.medium, r.place_id, r.at, r.finished, r.created_at
+    select l.id as line_id, l.user_id, l.parent_id, l.body, l.created_at as sent, r.id, r.track_id, r.work_id, r.medium, r.place_id, r.at, r.finished, r.created_at
     from roots r join club_words l on l.id = r.id or l.parent_id = r.id join users u on u.id = l.user_id
     where r.reached and l.body is not null and not u.disabled
   )`;
 
 const line = (viewer: string) => sql`${speaker(viewer)} || jsonb_build_object(
-  'id', a.id, 'kind', 'comment', 'workId', a.work_id, 'parentId', a.parent_id, 'body', a.body, 'sealed', false, 'canReply', true,
-  'createdAt', a.sent, 'stars', null, 'place', ${placeLabel(sql`a`, sql`a.medium`)}, 'reactions', ${felt(viewer, sql`r.word_id = a.id`)})`;
+  'id', a.line_id, 'kind', 'comment', 'workId', a.work_id, 'parentId', a.parent_id, 'body', a.body, 'sealed', false, 'canReply', true,
+  'createdAt', a.sent, 'stars', null, 'place', ${placeLabel(sql`a`, sql`a.medium`)}, 'reactions', ${felt(viewer, sql`r.word_id = a.line_id`)})`;
 
 /** What people felt about one line, the same shape as anywhere else in Coast. */
 export const felt = (viewer: string, which: SQL) => sql`coalesce((select jsonb_agg(jsonb_build_object('emoji', s.emoji, 'count', s.count, 'mine', s.mine, 'by', s.by) order by s.emoji) from (
@@ -64,10 +64,10 @@ export async function heardOn(viewer: string, where: SQL): Promise<Heard[]> {
       select t.id, t.work_id, t.kind, p.place_id, p.at, coalesce(p.finished, false) as finished, ${through(sql`t.work_id`, sql`t.kind`)} as through
       from tracked t left join lateral (${currentPlace(sql`t.work_id`)}) p on true
     ), latest as materialized (
-      select * from (select l.*, row_number() over (partition by l.track_id order by l.sent desc, l.id desc) as newest from lines l) l where newest <= ${LAST}
+      select * from (select l.*, row_number() over (partition by l.track_id order by l.sent desc, l.line_id desc) as newest from lines l) l where newest <= ${LAST}
     ), stops as materialized (
       -- One card for each place behind: an episode, a song, and else exactly where it was said. A movie is one sitting.
-      select l.*, row_number() over (partition by l.track_id, l.place_id, case when l.place_id is null then l.at end order by l.sent desc, l.id desc) as newest,
+      select l.*, row_number() over (partition by l.track_id, l.place_id, case when l.place_id is null then l.at end order by l.sent desc, l.line_id desc) as newest,
         count(*) over (partition by l.track_id, l.place_id, case when l.place_id is null then l.at end)::int as said
       from lines l join here h on h.id = l.track_id
       where l.medium not in ('movie','track') and (l.place_id is not null or l.at > 0)
@@ -79,7 +79,7 @@ export async function heardOn(viewer: string, where: SQL): Promise<Heard[]> {
         from roots r join show_episodes e on e.media_id = r.place_id and e.show_id = h.work_id
         where r.track_id = h.id and not r.reached and not r.erased order by e.season_number, e.episode_number limit 1) as opens,
       coalesce((select jsonb_agg(s.line order by s.pos) from (
-        select ${line(viewer)} as line, row_number() over (order by ${placeOrder}, a.parent_id is not null, a.sent, a.id) as pos
+        select ${line(viewer)} as line, row_number() over (order by ${placeOrder}, a.line_id <> a.id, a.sent, a.line_id) as pos
         from latest a join users u on u.id = a.user_id ${placePart(sql`a`, sql`a.work_id`)} where a.track_id = h.id) s), '[]') as words,
       coalesce((select jsonb_agg(jsonb_build_object('part', s.part, 'place', s.place, 'last', s.line, 'count', s.said) order by s.pos) from (
         select a.place_id as part, a.said, ${line(viewer)} as line,
@@ -123,7 +123,7 @@ export async function clubWords(viewer: string, club: string, track: string, pag
       select t.id as track, t.work_id as "workId", ${placeLabel(sql`h`, sql`t.kind`)} as here,
         (select count(*)::int from roots r where not r.reached and not r.erased) as waiting, (select count(*) > ${limit} from lines) as more,
         coalesce((select jsonb_agg(s.line order by s.pos) from (
-          select ${line(viewer)} as line, row_number() over (order by ${placeOrder}, a.parent_id is not null, a.sent, a.id) as pos
+          select ${line(viewer)} as line, row_number() over (order by ${placeOrder}, a.line_id <> a.id, a.sent, a.line_id) as pos
           from lines a join users u on u.id = a.user_id ${placePart(sql`a`, sql`a.work_id`)} order by pos limit ${limit}) s), '[]') as words
       from tracked t left join lateral (${currentPlace(sql`t.work_id`)}) h on true ${placePart(sql`h`, sql`t.work_id`)}`);
     if (!row) throw new AppError(404, 'The club is not on this anymore.');
@@ -135,7 +135,7 @@ export async function clubWords(viewer: string, club: string, track: string, pag
 async function requireLine(db: Store, viewer: string, club: string, wordId: string) {
   const [found] = await db.execute<{ id: string; rootId: string; trackId: string; workId: string; authorId: string }>(sql`
     with ${readable(viewer, sql`t.club_id = ${club} and t.id = (select track_id from club_words where id = ${wordId})`)}
-    select l.id, l.root_id as "rootId", l.track_id as "trackId", l.work_id as "workId", l.user_id as "authorId" from lines l where l.id = ${wordId}`);
+    select l.line_id as id, l.id as "rootId", l.track_id as "trackId", l.work_id as "workId", l.user_id as "authorId" from lines l where l.line_id = ${wordId}`);
   if (!found) throw new AppError(404, 'This message is unavailable.');
   return found;
 }
