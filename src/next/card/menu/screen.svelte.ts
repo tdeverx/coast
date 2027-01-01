@@ -11,7 +11,8 @@ import type { MediaView } from '#lib/ui/types.js';
 import { asker } from '../../ask.svelte';
 import type { Words } from '../../notes/kinds';
 import type { How } from '../../plays.svelte';
-import { factsOf } from '../../titles';
+import { own } from '../../mix/own.svelte';
+import { factsOf, nameOf } from '../../titles';
 import { mayUnrate } from '../../together/unrate';
 import { changed } from './changed.svelte';
 import { saidOf, type Did } from './said';
@@ -70,6 +71,9 @@ export class Screen {
   /** What a press on Play starts: itself, or the next episode or title in it. */
   get playable() { return this.data ? this.data.playable : isMediaGroup(this.#item) ? null : this.#item; }
   get canPlay() { const { playable } = this; return playable ? (playable.canOpen ?? playable.available) : this.#item.kind === 'collection' && (this.#item.canOpen ?? this.#item.available); }
+  /** In their own mix, or seen to the end and able to go in. */
+  get mix() { return this.data?.mix; }
+  mixes() { const on = this.mix !== 'in', { active } = this; void this.#run('Your mix', async () => on ? own.add(active.id) : own.remove(active.id), { icon: 'antenna', title: on ? `${nameOf(active)} is in your mix` : `${nameOf(active)} is out of your mix` }); }
   /** In the library, with nothing to play yet. */
   get pending() { return (this.playable ?? this.active).playbackPending === true; }
   get resumes() { return !!this.playable && isResumable(this.playable); }

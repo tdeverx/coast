@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { getDb } from '#lib/server/db/index.js';
 import * as s from '#lib/server/db/schema.js';
 import { DomainError } from '#lib/core/errors.js';
+import { APART } from '#lib/core/tracking/apart.js';
 import { historyScope } from '#lib/core/tracking/history-scope.server.js';
 import { rebuildHistoryInTransaction } from '#lib/core/tracking/service.server.js';
 import { enqueueInTransaction } from './changes.server';
@@ -29,6 +30,8 @@ const summary = (state: typeof s.trackingState.$inferSelect) => ({
   positionSeconds: state.positionSeconds,
   lastWatchedAt: state.lastWatchedAt?.toISOString() ?? null,
 });
+/** What was watched in a mix and only counted in Coast has nothing to take back anywhere else. */
+const elsewhere = (entry: typeof s.trackingEvents.$inferSelect) => entry.source !== APART || entry.value === true;
 type ViewingSummary = ReturnType<typeof summary>;
 
 function jellyfinRemovalProjection(links: (typeof s.watchProviderLinks.$inferSelect)[], removed: Set<string>, clearTitle: boolean) {
@@ -173,7 +176,9 @@ export async function removeWatchEntries(tx: WatchTransaction, userId: string, e
       entries.map((entry) => entry.id)
     )
   );
-  await rebuildHistoryInTransaction(tx, userId, mediaIds, entries, automation?.clearTitle === true, !!automation);
+  // What was watched in a mix moved nothing, so there is nothing to put back.
+  const moved = [...new Set(entries.filter((entry) => entry.source !== APART).map((entry) => entry.mediaId))];
+  await rebuildHistoryInTransaction(tx, userId, moved, entries, automation?.clearTitle === true, !!automation);
   const aliasByWatch = new Map(aliases.map((alias) => [alias.mergedInto, alias]));
   let queued = 0;
   if (!destinations.length) return {removed: entries.length, queued};
@@ -184,7 +189,8 @@ export async function removeWatchEntries(tx: WatchTransaction, userId: string, e
     const id = old.mediaId, state = byId.get(id);
     if (!state) continue;
     for (const { connection, provider } of destinations) {
-      const events = entries.filter((entry) => entry.mediaId === id);
+      const events = entries.filter((entry) => entry.mediaId === id && elsewhere(entry));
+      if (!events.length) continue;
       const titleLinks = links.filter(link => link.mediaId === id && link.accountId === connection.syncAccountId);
       const accountLinks = titleLinks.filter(link=>link.watchId && removedWatches.has(link.watchId));
       if (automation && (!accountLinks.length || (provider === 'jellyfin' && connection.settings.syncWatchRemovals !== true))) continue;

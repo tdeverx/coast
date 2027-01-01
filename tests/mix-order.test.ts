@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { dice, order, type Show } from './order';
+import { dice, order, type Show } from '../src/lib/mix/order';
 
 const show = (id: string, many: number): Show => ({ id, parts: Array.from({ length: many }, () => ({ minutes: 20 })) }), shows = [show('a', 3), show('b', 5), show('c', 4)];
 const ask = (seed: number, more: Partial<Parameters<typeof order>[0]> = {}) => order({ shows, movies: ['m', 'n'], often: 'sometimes', at: {}, many: 60, roll: dice(seed), ...more });

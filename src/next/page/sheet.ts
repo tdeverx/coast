@@ -88,6 +88,8 @@ export type Spec = {
   | (Named & { as: 'guide'; days: Channel[]; start: number; on: Map<string, MediaView> })
   /** `over`: why it is there, over its name. `acts`: what to do with it, before the way to its page. */
   | { as: 'across'; item?: MediaView; over?: string; acts?: Act[] }
+  /** Their own mix, where they left it. */
+  | { as: 'mix' }
   | { as: 'together'; piece: Piece }
   /** What asks for itself: a list page by page, what someone is in the middle of, and the places of the library. */
   | { as: 'list'; list: List; shown?: (item: ShelfItem) => Shown; /** What stands before one, when that is another than before the last. */ mark?: (item: ShelfItem) => string | undefined; onfilled?: (items: ShelfItem[]) => void; /** It holds its place while it is asked for. */ waits?: boolean }

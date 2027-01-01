@@ -1218,6 +1218,8 @@ export const playbackSessions = pgTable('playback_sessions', {
   atHome:boolean('at_home').notNull().default(false),
   /** The automation that stopped it. */
   endedBy:text('ended_by'),
+  /** It plays in someone's own mix, so it counts as watched and leaves their progress alone. */
+  mix:boolean('mix').notNull().default(false),
   cleanupPending:boolean('cleanup_pending').notNull().default(false),
   cleanupAttemptedAt:timestamp('cleanup_attempted_at',{withTimezone:true}),
   mediaType: text('media_type').$type<'audio' | 'video'>().notNull().default('video'),
@@ -1260,6 +1262,30 @@ export const playbackSessions = pgTable('playback_sessions', {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, t => [index('playback_sessions_viewing_idx').on(t.viewingId).where(sql`${t.viewingId} is not null`),index('playback_sessions_shared_cleanup_idx').on(t.cleanupAttemptedAt).where(sql`${t.cleanupPending}`),index('playback_sessions_share_viewer_idx').on(t.shareViewerId,t.createdAt).where(sql`${t.shareId} is not null`),index('playback_sessions_share_history_idx').on(t.updatedAt.desc(),t.id.desc()).where(sql`${t.shareId} is not null`)]);
+/** Someone's own mix, like a channel with only what they have seen: how it goes, and what is on and comes after that. */
+export const mixes = pgTable('mixes', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  often: text('often').$type<import('#lib/mix/order.js').Often>().notNull().default('sometimes'),
+  /** Whether what was watched in it also goes to Trakt and Jellyfin. */
+  tells: boolean('tells').notNull().default(false),
+  /** What is on, and after it what comes next. */
+  list: jsonb('list').$type<import('#lib/mix/model.js').Slot[]>().notNull().default([]),
+  /** The last episode of each show that was on. */
+  places: jsonb('places').$type<Record<string, string>>().notNull().default({}),
+  /** What was on before, the newest last. */
+  before: jsonb('before').$type<string[]>().notNull().default([]),
+  /** How many episodes ago a movie was on. */
+  since: integer('since').notNull().default(0),
+  /** Where they are in what is on, and how much of it they saw. */
+  positionSeconds: real('position_seconds').notNull().default(0),
+  playedSeconds: real('played_seconds').notNull().default(0),
+  updatedAt: updatedAt(),
+});
+export const mixTitles = pgTable('mix_titles', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  workId: uuid('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+  addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.workId] }), index('mix_titles_work_idx').on(t.workId)]);
 export const mediaRequests = pgTable(
   'media_requests',
   {

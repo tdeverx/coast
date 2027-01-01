@@ -10,7 +10,7 @@ export type Door = { id: string; name: string; note?: string; icon: IconName; al
 
 /** What whoever looks may see and do, and what the server has. */
 export type Has = {
-  friends: boolean; requests: boolean; reports: boolean; looks: boolean; planning: boolean; screen: boolean; admin: boolean;
+  friends: boolean; requests: boolean; reports: boolean; looks: boolean; planning: boolean; screen: boolean; admin: boolean; mix?: boolean;
   /** An admin who came in with a PIN: only the way Backstage is found, and it asks who they are. */
   locked?: boolean;
   /** A profile in someone's home, without an account of its own. */
@@ -22,7 +22,7 @@ export type Has = {
   media: Parameters<typeof kindsOf>[0];
 };
 /** What the sidebar and the page do. */
-export type Does = Record<'activity' | 'settings' | 'friends' | 'asked' | 'asking' | 'told' | 'reports' | 'plan' | 'club' | 'list' | 'who' | 'leave' | 'classic' | 'backstage' | 'served', () => void> & { card: (kind: ReturnType<typeof kindsOf>[number]['id']) => void };
+export type Does = Record<'activity' | 'settings' | 'friends' | 'asked' | 'asking' | 'told' | 'reports' | 'plan' | 'club' | 'mix' | 'list' | 'who' | 'leave' | 'classic' | 'backstage' | 'served', () => void> & { card: (kind: ReturnType<typeof kindsOf>[number]['id']) => void };
 
 /** What opens in the sidebar, and the pages that are in no menu. */
 export const sides = (has: Has, does: Does): Door[] => [
@@ -34,6 +34,7 @@ export const sides = (has: Has, does: Does): Door[] => [
   ...(!has.lists ? [] : [{ id: 'lists', name: 'Lists', icon: 'list', also: 'playlist playlists ranked your', to: '/lists?view=all' } satisfies Door, { id: 'list', name: 'New list', icon: 'plus', also: 'make create playlist collection', run: does.list } satisfies Door]),
   ...(has.friends ? [{ id: 'friends', name: 'Add a friend', icon: 'friends', also: 'find people everyone friends list', run: does.friends } satisfies Door] : []),
   ...(has.friends ? [{ id: 'club', name: 'New club', icon: 'friends', also: 'clubs book movie show game group together make create start', run: does.club } satisfies Door] : []),
+  ...(has.mix ? [{ id: 'own', name: 'Your mix', icon: 'antenna', also: 'channel live television tv shuffle random rewatch personal network', run: does.mix } satisfies Door] : []),
   ...(has.planning ? [{ id: 'plan', name: 'Plan a party', icon: 'party', also: 'watch together invite schedule event', run: does.plan } satisfies Door] : []),
   ...(has.requests ? [{ id: 'asked', name: 'Your requests', icon: 'ticket', also: 'asked for seerr wanted', run: does.asked } satisfies Door] : []),
   ...(has.requests && has.admin ? [{ id: 'asking', name: 'Requests', note: 'Backstage', icon: 'ticket', also: 'approve answer waiting seerr people', run: does.asking } satisfies Door] : []),

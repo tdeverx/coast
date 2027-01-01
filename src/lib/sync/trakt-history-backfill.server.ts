@@ -45,7 +45,7 @@ function compareIds(proof: TraktWatchObservation, ids: TraktWatchObservation['id
 // A receipt is an optional identity optimization, never the source of truth.
 function sourcePlays(scope: Scope,mediaIds?:string[]) {
   if(scope.previewId)return sql`from tracking_events e join media m on m.id=e.media_id
-    join (${recordedWatches(scope.userId,mediaIds)}) canonical on canonical.event_id=e.id
+    join (${recordedWatches(scope.userId,mediaIds,'told')}) canonical on canonical.event_id=e.id
     left join lateral (select l.reference,l.trakt_observation from watch_provider_links l
       join sync_accounts a on a.id=l.account_id and a.user_id=e.user_id and a.provider='trakt'
       where l.watch_id=e.id and l.media_id=e.media_id and l.reference ~ '^[0-9]+$'

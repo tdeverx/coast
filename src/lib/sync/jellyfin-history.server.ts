@@ -38,7 +38,7 @@ export async function fillJellyfinHistory(context:JellyfinSyncContext,input:unkn
     select w.media_id,count(*)::int plays,
       to_char(max(w.occurred_at) filter(where w.occurred_at_known) at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') latest,
       (array_agg(w.event_id order by w.occurred_at_known desc,w.occurred_at desc,w.event_id))[1] event
-    from (${recordedWatches(userId,historyBatch.map(i=>i.workId))}) w group by w.media_id
+    from (${recordedWatches(userId,historyBatch.map(i=>i.workId),'moves')}) w group by w.media_id
   ), targets as (
     select distinct t.media_id work,r.version,p.external_id item,p.snapshot->>'catalogueMatch' proof,
       w.plays,w.latest,w.event,t.updated_at::text state,r.delivery pending

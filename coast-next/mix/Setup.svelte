@@ -2,7 +2,7 @@
 <script lang="ts">
   import { Button, Card, Cell, Cells, Picker, Section, Stack, Switch } from '../../coastal';
   import { clock, type Kept, type Mix } from './mix.svelte';
-  import type { Often } from './order';
+  import type { Often } from '../../src/lib/mix/order';
   let { mix, onadd, onplay }: { mix: Mix; onadd: () => void; onplay: () => void } = $props();
   const many = (of: number, one: string) => `${of} ${one}${of === 1 ? '' : 's'}`;
   const line = ({ kind, waits, parts }: Kept) => (kind === 'movie' ? 'Movie' : waits ? `Season ${waits} later` : many(new Set(parts.map(({ season }) => season)).size, 'season'));

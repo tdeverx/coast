@@ -159,6 +159,8 @@ export interface PlaybackView {
   startPaused?: boolean;
   handoff?: boolean;
   playedBeforeRefresh?: number;
+  /** It is on in their own mix, like a channel: it can be held, and not gone along. */
+  mix?: boolean;
   subtitles: import('#lib/playback/subtitles.js').SubtitleTrack[];
   sources: { id: string; label: string; edition?: string }[];
 }

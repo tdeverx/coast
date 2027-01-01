@@ -4,6 +4,7 @@ import { effectiveReleaseDate } from '#lib/catalogue/metadata/release-date.serve
 import { getConfig } from '#lib/server/config.js';
 import { sequenceContextSchema } from '../../media/sequence';
 import { sequenceEntries, sequenceEntry, type SequenceEntry } from '../lists/sequence.server';
+import { APART, moves } from './apart';
 import { rewatchBoundary } from './rewatch.server';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -861,7 +862,7 @@ export async function rebuildHistoryInTransaction(
   // Bound the replay working set. Keep each title's event order and rebuild
   // parents after all changed children have their final projections.
   const ids = [...new Set(mediaIds)].sort();
-  const removedByTitle = Map.groupBy(removed.filter(event => event.applied), event => event.mediaId);
+  const removedByTitle = Map.groupBy(removed.filter(event => event.applied && event.source !== APART), event => event.mediaId);
   // A season removal often leaves few or no events. Process those titles
   // together, falling back to smaller reads for heavily replayed titles.
   const titleLimit = 1000;
@@ -872,7 +873,7 @@ export async function rebuildHistoryInTransaction(
     const states = await tx.select().from(trackingState).where(and(eq(trackingState.userId,userId),
       inArray(trackingState.mediaId,batch))).orderBy(asc(trackingState.mediaId)).for('update');
     const read = (keys: string[]) => tx.select().from(trackingEvents).where(and(eq(trackingEvents.userId,userId),
-      inArray(trackingEvents.mediaId,keys),eq(trackingEvents.applied,true)))
+      inArray(trackingEvents.mediaId,keys),eq(trackingEvents.applied,true),moves(sql`${trackingEvents}`)))
       .orderBy(asc(trackingEvents.createdAt),asc(trackingEvents.id));
     const probe = batch.length > 100 ? await read(batch).limit(eventLimit + 1) : undefined;
     const size = probe && probe.length <= eventLimit ? batch.length : 100;

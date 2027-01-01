@@ -12,6 +12,7 @@
   import { runningOf } from '../settings/backstage/running.svelte';
   import { sharesOf } from '../settings/backstage/shares';
   import { faceOf } from '../settings/backstage/watching.svelte';
+  import { own } from '../mix/own.svelte';
   import { taste } from '../taste/taste.svelte';
   import { shownOf } from '../titles';
   import type { Welcome } from '../welcome/welcome.svelte';
@@ -72,10 +73,13 @@
   const liked = $derived((taste.all?.said ?? []).filter(({ how }) => how > 0)), loved = $derived(liked.find(({ face }) => face)?.face);
   $effect(() => { if (may.requests && seen) untrack(() => void hub.requests.read()); });
   const wished = $derived(hub.requests.own ?? []);
-  /** Two pages people come back to. */
+  const mixed = $derived(own.list[0]?.item);
+  $effect(() => { if (may.mix && seen) untrack(() => void own.read()); });
+  /** A few pages people come back to. */
   const ways = $derived([
     ...(tastes ? [{ name: 'Taste', line: liked.length ? `${liked.length} you like` : 'What you like', art: loved && shownOf(loved).wide || undefined, onclick: () => hub.way('library', 'taste') }] : []),
     ...(may.requests && (page.data.asks !== false || wished.length) ? [{ name: 'Requests', line: wished.length ? many(wished.length, 'title') : 'Nothing asked for', art: wished[0] && shownOf(wished[0].item).wide || undefined, onclick: () => hub.ask('list') }] : []),
+    ...(may.mix ? [{ name: 'Your mix', line: own.titles.length ? many(own.titles.length, 'title') : 'A channel of your own', art: mixed && shownOf(mixed, true).wide || undefined, onclick: () => hub.mix() }] : []),
   ]);
 </script>
 
@@ -86,6 +90,6 @@
   {#if most}<Widget title="Your week" number={lasting(picked?.minutes ?? days.reduce((all, { minutes }) => all + minutes, 0))} word={picked ? dayOf(picked.day) : 'This week'}><Bars label="Your week" {bars} onpoint={(id) => { day = id; }} /></Widget>{/if}
   {#if may.friends}<Arrives waits={!whole}><Rows named label="Friends" notes={[...hub.friends.rows, ...hub.planning.another]} /></Arrives>{:else if hub.planning.can}<Rows label="Parties" notes={hub.planning.another} />{/if}
   {#if passed.length}<Arrives waits={!whole}><Titled title="From friends" runs><Page><Section title="From friends" alone>{#each passed.slice(0, 12) as { id, title, by } (id)}<Title {title} caption still more={{ by }} />{/each}</Section></Page></Titled></Arrives>{/if}
-  {#if ways.length}<Arrives waits={!whole}><Stack across>{#each ways.slice(0, 2) as { name, line, art, onclick } (name)}<Surface material="glass" size="row" {art} {onclick}><Named {name} {line} /></Surface>{/each}</Stack></Arrives>{/if}
+  {#if ways.length}<Arrives waits={!whole}><Stack across>{#each ways as { name, line, art, onclick } (name)}<Surface material="glass" size="row" {art} {onclick}><Named {name} {line} /></Surface>{/each}</Stack></Arrives>{/if}
   <Arrives name="settings" waits={!whole}><Mini settings={hub.settings} themes={hub.themes} who={hub.user()?.id ?? ''} onopen={(tab) => hub.set([tab])} /></Arrives>
 </Stack></Arrives>

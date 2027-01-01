@@ -50,7 +50,7 @@ export class Queue {
     // Another movie or episode that is not in it: then it is that one's queue. One from it only goes on in it.
     $effect(() => {
       const { engine } = playback, session = engine.player.session;
-      if (!session || engine.audioMode || engine.sharedMode) return;
+      if (!session || engine.audioMode || engine.sharedMode || playback.live) return;
       const { id, mediaId, sequence } = session;
       if (untrack(() => (this.#whole && this.#at(mediaId, sequence) >= 0) || this.#party.includes(mediaId))) return;
       const going = new AbortController();
@@ -134,7 +134,7 @@ export class Queue {
   /** This person can play another one of it. */
   get picks() { return !this.#playback.host; }
   /** There is something to see or to do in it. */
-  get there() { return !this.#playback.engine.sharedMode && (this.may || this.all.length > 1); }
+  get there() { return !this.#playback.engine.sharedMode && !this.#playback.live && (this.may || this.all.length > 1); }
   /** There is no room for more. */
   get full() { return !!this.#playback.engine.partyRoom && this.#keys.length >= MOST; }
   /** What is in it, for what could be added. */

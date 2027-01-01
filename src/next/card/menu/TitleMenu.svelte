@@ -84,6 +84,7 @@
 {#if it}
   {@const active = it.active}
   {@const name = nameOf(active)}
+  {@const mixes = can.play && !!it.mix}
   {@const whole = active.kind === 'movie' || active.kind === 'show'}{@const here = whole && active.available}
   {@const parts = active.kind === 'collection' ? 'Every title in it' : active.kind === 'season' ? 'Every episode of this season' : 'Every regular episode'}
   {@const left = it.playable && it.resumes ? Math.max(1, Math.round((it.playable.duration - it.playable.progress) / 60)) : undefined}
@@ -218,7 +219,9 @@
       <Cell icon="history" label="History" menu={history} />
     {/if}
     {#if can.suggest}<InMenu {about} match={now.match} />{/if}
-    {#if can.all}<Divider /><Cell icon="list" label="Lists" menu={lists} />{/if}
+    {#if (can.all || can.suggest) && (can.all || mixes)}<Divider />{/if}
+    {#if can.all}<Cell icon="list" label="Lists" menu={lists} />{/if}
+    {#if mixes}<Cell icon="antenna" label="Add to your mix" pressed={it.mix === 'in'} disabled={it.busy} onclick={() => it.mixes()} />{/if}
   {/snippet}
 
   <!-- Passing it on. -->
@@ -284,7 +287,7 @@
       {#if can.rate}{@render stars()}<Divider />{/if}
       {@render asks()}
       {#if can.lists}<Cell icon="list" label="Lists" disabled={it.loading} menu={lists} />{/if}
-      {#if can.suggest}<Cell icon="sliders" label="Manage" menu={manage} />{/if}
+      {#if can.suggest || mixes}<Cell icon="sliders" label="Manage" menu={manage} />{/if}
       {#if can.keep}<Divider /><Cell only label="Keep">{@render marks()}</Cell>{/if}
     {:else}
     {@render stars()}

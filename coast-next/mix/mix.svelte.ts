@@ -3,7 +3,7 @@ import real from 'virtual:mix';
 import { untrack } from 'svelte';
 import * as pool from '../row-styles/pool';
 import { run, type Item, type Playback } from '../player/playback.svelte';
-import { dice, order, type Often, type Pick } from './order';
+import { dice, order, type Often, type Pick } from '../../src/lib/mix/order';
 
 export type Kept = { id: string; name: string; tall: string; wide: string; logo?: string; kind: 'show' | 'movie'; /** The season someone is still in, which joins once it is finished. */ waits?: number; parts: { season: number; n: number; name: string; minutes: number; art: string }[] };
 const names = ['The crossing', 'Low water', 'A light on', 'Second bell', 'Fog', 'The long way'];
