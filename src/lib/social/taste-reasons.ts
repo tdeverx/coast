@@ -15,7 +15,7 @@ export type MatchReason = Omit<Reason,'trait'> & {
   /** How much of what has it they saw, read, played or heard, how often to the end or again, and how often they gave up. */
   seen?:{many:number; done:number; again:number; left:number};
   /** What it is, where it is no single thing: two together, how they usually choose, or a comparison with the titles most like it. */
-  as?:'pair'|'habit'|'likeness';
+  as?:'pair'|'habit'|'likeness'|'crowd';
   /** They made it, and are not only in it. */
   made?:boolean;
   /** It adds up things that have no name of their own. It counts, but says nothing to anyone. */
@@ -105,7 +105,8 @@ export function measuredReasons(match:Match, stated:readonly Reason[], pulls:Rea
   const before = match.learned === undefined ? match.score : match.learned ?? 50;
   if (pattern) add('pattern',pattern,before - 50,'You rated this combination highly',undefined,{as:'pair'});
   if (match.rule && match.rule !== 'personal' && match.native !== null && before !== match.native) {
-    add('adjustment',selectedRuleLabels[match.rule],before - match.native,'Adjustment from similar titles',undefined,{as:'likeness'});
+    const crowd = match.rule === 'crowd';
+    add('adjustment',selectedRuleLabels[match.rule],before - match.native,crowd ? 'How people who rate like you rated it' : 'Adjustment from similar titles',undefined,{as:crowd ? 'crowd' : 'likeness'});
   }
 
   // A fit is a fraction of the room left. A new viewer's pulls are in

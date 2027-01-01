@@ -19,7 +19,7 @@ beforeAll(async () => {
 
   // Train on unrelated titles. Collection members remain unseen and score from their current metadata.
   for (const medium of ['movie', 'show', 'comic'] as const) {
-    for (const [genre, rating] of [['Comedy', 4], ['Horror', 2]] as const) {
+    for (const [genre, rating] of [['Comedy', 4], ['Horror', 1]] as const) {
       const ids = db.array(Array.from({ length: 6 }, () => crypto.randomUUID()), 'UUID');
       if (medium === 'comic') {
         await db`insert into works(id,category,kind) select id,'comic','comic' from unnest(${ids}::uuid[]) h(id)`;

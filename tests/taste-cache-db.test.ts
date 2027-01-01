@@ -588,7 +588,7 @@ run('private profile and match reads withdraw old source permissions immediately
   expect(updated?.revision).not.toBe(publication?.revision);
   const current=(await selectedItemMatches(owner,[ids[2]],true)).get(ids[2]);
   expect(current?.score).toBeGreaterThan(50);
-  expect(current).toMatchObject({root:ids[2],rule:'personal',withheld:false,pending:false});
+  expect(current).toMatchObject({root:ids[2],rule:'crowd',withheld:false,pending:false});
   // Exercise the historical benchmark's warm/cold comparison using its own cache format.
   const [legacy] = await db`update user_taste_profiles set revision=split_part(revision,':',1)||':'||split_part(revision,':',2)||':fit-3'
     where user_id=${owner} and medium='movie' returning revision`;
@@ -626,7 +626,7 @@ run('private profile and match reads withdraw old source permissions immediately
    const request=new Request('http://coast.test/api/v1/profile/taste-match?'+new URLSearchParams({workId:ids[2]}));
    const context={uid:owner,subjectId:other,request,url:new URL(request.url),method:'GET',path:['profile','taste-match']} as ApiContext;
    const response=await handleProfile(context);
-   expect(await response!.json()).toMatchObject({match:{score:current!.score,rule:'personal',root:ids[2]}});
+   expect(await response!.json()).toMatchObject({match:{score:current!.score,rule:'crowd',root:ids[2]}});
    const abort=new AbortController();abort.abort();
    await expect(handleProfile({...context,request:new Request(request,{signal:abort.signal})})).rejects.toMatchObject({name:'AbortError'});
   }finally{spy.mockRestore();}
