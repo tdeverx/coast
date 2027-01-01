@@ -6,15 +6,25 @@ import {requireWorkFeature} from '#lib/server/features.js';
 import {workCards} from '#lib/collection/query.server.js';
 import {getTmdb} from '#lib/providers/tmdb/connection.server.js';
 import {igdbMedia} from '#lib/providers/igdb/service.server.js';
+import {jellyfinGallery} from '#lib/providers/jellyfin/gallery.server.js';
 import {steamGallery} from '#lib/providers/steam/gallery.server.js';
 import {providerRowCache} from '#lib/recommendations/provider-read.server.js';
+import {levelOf} from '#lib/auth/admin-areas.js';
+import {getConfig} from '#lib/server/config.js';
 import {AppError} from '#lib/server/security/errors.js';
 import {cardGallery,gameGallery,gameArtwork,uniqueGallery,type GalleryAsset,type GalleryData} from './gallery';
 const uuid=v.pipe(v.string(),v.uuid());
 const screenCache=providerRowCache<GalleryAsset[]>();
-/** All URLs come from scoped catalogue/provider reads; callers never choose a fetch destination. */
-export async function workGallery(userId:string,id:string,signal=new AbortController().signal):Promise<GalleryData>{
+/** Whoever picks the artwork everyone gets is shown all there is of it. */
+async function seesAll(userId:string){
+ const [user]=await getDb().select().from(s.users).where(eq(s.users.id,userId));
+ return !!user&&!user.disabled&&levelOf(user,(await getConfig()).adminAreas,'titles')==='change';
+}
+/** All URLs come from scoped catalogue/provider reads; callers never choose a fetch destination.
+ * `all` adds what Jellyfin has and is offered, which takes longer, and only an admin who changes titles gets it. */
+export async function workGallery(userId:string,id:string,signal=new AbortController().signal,all=false):Promise<GalleryData>{
  v.parse(uuid,id);await requireWorkFeature(getDb(),userId,id);
+ if(all&&!await seesAll(userId))throw new AppError(403,'You can’t change titles for everyone.');
  const db=getDb(),[work]=await db.select().from(s.works).where(eq(s.works.id,id));
  if(!work)throw new AppError(404,'Title not found.');
  const cards=await workCards(userId,userId,[id]),items=cardGallery(cards[0]);
@@ -56,11 +66,14 @@ export async function workGallery(userId:string,id:string,signal=new AbortContro
    await optional('TMDB',()=>screenCache(`${tmdb.cacheScope}:${path}`,signal,upstream=>tmdb.gallery(path,upstream)));
   }}
  }
+ if(all)await optional('Jellyfin',()=>jellyfinGallery(userId,id,signal,()=>{failures.push('Jellyfin');}));
  signal.throwIfAborted();
  return {items:uniqueGallery(items),targets:targets.filter((target,index)=>targets.findIndex(other=>other.id===target.id)===index),...(failures.length?{failures:[...new Set(failures)]}:{})};
 }
 export async function selectedGalleryAsset(userId:string,id:string,assetId:string,signal:AbortSignal){
- const gallery=await workGallery(userId,id,signal),asset=gallery.items.find(item=>item.id===assetId);
+ const find=({items}:GalleryData)=>items.find(item=>item.id===assetId);
+ let gallery=await workGallery(userId,id,signal),asset=find(gallery);
+ if(!asset&&await seesAll(userId)){gallery=await workGallery(userId,id,signal,true);asset=find(gallery);}
  if(!asset)throw new AppError(409,'This image is no longer available. Reload the media collection.');
  return {gallery,asset};
 }

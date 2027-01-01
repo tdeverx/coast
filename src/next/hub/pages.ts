@@ -42,6 +42,7 @@ export function pageOf(hub: Hub): HubPageOf | undefined {
     case 'taste': { const { about } = taste, at = hub.at.at(-1)!; return about && { id: `taste/${at}`, title: at.startsWith('less:') ? 'Less like this' : about.name, href: about.href }; }
     case 'club': { const at = hub.at.at(-1)!, [what, id = ''] = at.split(':'), club = hub.clubs.of(id); return what !== 'new' && !club ? undefined : { id: `club/${at}`, title: what === 'about' ? club!.name : { new: 'New club', suggest: 'Suggest something', begin: 'Begin something' }[what!] ?? '', href: club && `/clubs/${id}`, named: what === 'about' }; }
     case 'planning': return { id: hub.planning.pageOf(hub.at), title: hub.planning.titleOf(hub.at), named: !hub.planning.asks(hub.at) };
+    case 'mix': return !hub.may().mix ? undefined : hub.at.length ? { id: 'mix/add', title: 'Add what you have seen' } : { id: 'mix', title: 'Your mix' };
     case 'activity': return { id: 'activity', title: 'Activity' };
     case 'backstage': { const at = hub.at.at(-1); return hub.feed ? { id: 'backstage/activity', title: 'Backstage activity' } : at ? { id: `backstage/${at}`, title: runningOf(hub).titleOf(at) } : { id: 'backstage', title: 'Backstage' }; }
     case 'settings': return hub.at.length ? { id: ['settings', ...hub.at].join('/'), title: titleOf(hub.at) } : { id: 'settings', title: 'Settings' };

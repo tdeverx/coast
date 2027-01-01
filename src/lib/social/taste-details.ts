@@ -93,6 +93,42 @@ export function detailMatch(stars: number, opinions: number, personal: number, s
   return Math.round(Math.max(kept, floor && clamp(floor + said, 0, 100)));
 }
 
+/** From this many opinions on, a kind of title is judged by its own alone. Below it, the other one helps out. */
+export const ALONE = 15;
+/** by hand: how much an opinion from the other kind weighs next to one of its own, at first. */
+const LENT = .3;
+const MOST_LENT = 80;
+/** by hand: this far from someone's average is an opinion of its own, and this far together is a pattern. */
+const APART = .5, PATTERN = .15;
+
+/** What someone said about shows, to go on for movies while they said little about those, or the other way around.
+ * It fades with every opinion of their own. One of those against a pattern is enough to leave that pattern behind. */
+export function lentVotes(model: DetailModel, own: readonly DetailVote[], other: readonly DetailVote[]): DetailVote[] {
+  const amount = own.reduce((sum, { trust }) => sum + trust, 0), share = LENT * (1 - amount / ALONE);
+  if (!amount || share <= 0) return [];
+  const average = (votes: readonly DetailVote[]) => votes.reduce((sum, { stars }) => sum + stars, 0) / votes.length;
+  const about = ({ title }: DetailVote) => model.traits(title).filter(trait => trait.startsWith('genre:') || trait.startsWith('tag:'));
+  const lent = [...other].sort((a, b) => b.trust - a.trust || (a.root < b.root ? -1 : 1)).slice(0, MOST_LENT)
+    .map(vote => ({ vote, traits: about(vote) }));
+  if (!lent.length) return [];
+  const usual = average(lent.map(({ vote }) => vote)), here = average(own);
+  const signs = new Map<string, number>(), patterns = new Map<string, { sum: number; many: number }>();
+  for (const vote of own) if (Math.abs(vote.stars - here) >= APART)
+    for (const trait of about(vote)) signs.set(trait, (signs.get(trait) ?? 0) + Math.sign(vote.stars - here));
+  for (const { vote, traits } of lent) for (const trait of traits) {
+    const { sum, many } = patterns.get(trait) ?? { sum: 0, many: 0 };
+    patterns.set(trait, { sum: sum + vote.stars - usual, many: many + 1 });
+  }
+  /** The direction of a pattern that does not hold here. */
+  const left = new Map<string, number>();
+  for (const [trait, sign] of signs) {
+    const { sum, many } = patterns.get(trait) ?? { sum: 0, many: 0 };
+    if (many >= 3 && Math.abs(sum / many) >= PATTERN && sign * sum < 0) left.set(trait, Math.sign(sum));
+  }
+  return lent.filter(({ vote, traits }) => !traits.some(trait => left.get(trait) === Math.sign(vote.stars - usual)))
+    .map(({ vote }) => ({ ...vote, trust: vote.trust * share }));
+}
+
 /** Knows what kinds of details mean for taste, and nothing about any one title. */
 export class DetailModel {
   readonly size: number;

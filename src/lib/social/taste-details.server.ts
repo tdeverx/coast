@@ -30,18 +30,26 @@ export function titleFacts(features:TasteFeatures,meta?:Pick<MatchMetadata,'year
 }
 
 const answerStars={2:5,1:4,[-1]:2,[-2]:1} as const;
+type Opinion=Pick<PersonalTasteObservation,'work'|'answer'|'refused'|'statementEligible'>;
+function opinionOf({work,answer,refused,statementEligible}:Opinion){
+  // What a managed profile may no longer see stays out.
+  if(statementEligible===false)return;
+  if(work.rating!==null)return {stars:work.rating,trust:1};
+  if(answer)return {stars:answerStars[answer],trust:.5};
+  if(refused)return {stars:2,trust:.2};
+}
+/** How many opinions someone has, each as far as it is trusted. */
+export const opinionsIn=(observations:readonly Opinion[])=>observations.reduce((sum,row)=>sum+(opinionOf(row)?.trust??0),0);
 /** Stars count in full. An answer about a title and a refusal weigh what they weigh in the personal fit. */
 export async function detailVotes(observations:readonly PersonalTasteObservation[],metadata:ReadonlyMap<string,MatchMetadata>,
   families:Readonly<Record<string,string>>):Promise<DetailVote[]|undefined>{
   const known=await detailModel();
   if(!known)return;
-  return observations.flatMap(({work,features,answer,refused,statementEligible})=>{
-    // What a managed profile may no longer see stays out.
-    if(statementEligible===false)return [];
-    const [stars,trust]=work.rating!==null?[work.rating,1]:answer?[answerStars[answer],.5]:refused?[2,.2]:[];
-    if(stars===undefined||trust===undefined)return [];
+  return observations.flatMap(row=>{
+    const {work,features}=row,opinion=opinionOf(row);
+    if(!opinion)return [];
     // The families are those of what someone watched or rated. An answer alone joins the one it belongs to.
     const family=families[work.id]??familyKeys(work.id,metadata.get(work.id)?.collections??[],features).map(key=>families[key]).find(Boolean);
-    return [{root:work.id,family:family??work.id,stars,trust,title:known.details(titleFacts(features,metadata.get(work.id)))}];
+    return [{root:work.id,family:family??work.id,...opinion,title:known.details(titleFacts(features,metadata.get(work.id)))}];
   });
 }

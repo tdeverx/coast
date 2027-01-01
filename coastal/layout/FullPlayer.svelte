@@ -179,11 +179,13 @@
     Escape: back, m: () => { if (volume !== undefined) muted = !muted; }, z: () => { whole = !whole; }, f: () => { if (can) flip(); }, p: onaloft,
   });
   const led: Keys = { ' ': () => onplay(), k: () => onplay(), ArrowLeft: () => go(-hops.back), ArrowRight: () => go(hops.on) };
+  /** What is on like television can only be held. */
+  const holds: Keys = { ' ': () => onplay(), k: () => onplay() };
   function key(event: KeyboardEvent) {
     if (!open || covered || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || menu()) return;
     if ((event.target as Element).closest('input, textarea, [contenteditable]')) return;
     wake();
-    pressed(event, host ? free : { ...free, ...led });
+    pressed(event, host ? free : { ...free, ...(playing.live ? holds : led) });
   }
   /** A finger on the picture brings the controls, or sends them away. */
   let last = '', busy = false;

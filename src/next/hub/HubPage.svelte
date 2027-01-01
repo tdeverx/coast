@@ -6,6 +6,8 @@
   import Mini from '../settings/Mini.svelte';
   import Yours from '../settings/yours/Yours.svelte';
   import Club from '../clubs/Side.svelte';
+  import MixAdd from '../mix/Add.svelte';
+  import Mix from '../mix/Side.svelte';
   import Planning from '../planning/Page.svelte';
   import Top from '../profile/Top.svelte';
   import Talk from '../together/Talk.svelte';
@@ -50,6 +52,8 @@
 {:else if path[0] === 'talk' && hub.topic?.view !== 'outside' && hub.may().social && hub.topic && talkId(hub.topic) === id}
   {#key id}<Talk topic={hub.topic} />{/key}
 {:else if path[0] === 'taste' && taste.about}{#if path[1]!.startsWith('less:')}<Less about={taste.about} />{:else}<Why about={taste.about} onless={() => (hub.at = [...hub.at, `less:${taste.about!.id}`])} />{/if}
+{:else if id === 'mix'}<Mix {hub} />
+{:else if id === 'mix/add'}<MixAdd />
 {:else if id === 'list'}<Beside />
 {:else if party}<Party {hub} {party} {strip} />
 {:else if path[0] === 'person'}<PersonSide id={Number(path[1])} someone={hub.someone} {whole} />

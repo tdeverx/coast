@@ -6,8 +6,8 @@ import type { GalleryAsset, GalleryTarget } from '#lib/media/gallery.js';
 
 /** `scene`: a wide one. A `poster` stands upright, and a `logo` is its name as a picture, see-through round it. */
 export type Sort = 'scene' | 'poster' | 'logo';
-/** `art` is as large as a card needs it, `whole` is all of it. `behind`: a wide one, for a logo to stand on. */
-export type Picture = { id: string; sort: Sort; name: string; art: string; whole: string; behind?: string };
+/** `art` is as large as a card needs it, `whole` is all of it. `behind`: a wide one, for a logo to stand on. `size`: how many pixels all of it has, where that is known. */
+export type Picture = { id: string; sort: Sort; name: string; art: string; whole: string; behind?: string; size?: string };
 export const sorts: Record<Sort, { one: string; many: string }> = { scene: { one: 'Image', many: 'Images' }, poster: { one: 'Poster', many: 'Posters' }, logo: { one: 'Logo', many: 'Logos' } };
 
 const sortOf = ({ artworkType: type }: GalleryAsset): Sort => (type === 'primary' ? 'poster' : artworkTypes[type].contain ? 'logo' : 'scene');
@@ -17,7 +17,7 @@ export function picturesIn(items: GalleryAsset[]): Record<Sort, Picture[]> {
   if (items.filter(({ kind }) => kind === 'image').length > 1) for (const one of items) {
     if (one.kind !== 'image') continue;
     const sort = sortOf(one), list = all[sort], logo = sort === 'logo';
-    list.push({ id: one.id, sort, name: `${sorts[sort].one} ${list.length + 1}`, art: logo ? gameLogoUrl(one.image)! : one.image, whole: logo ? gameLogoUrl(one.url)! : one.url });
+    list.push({ id: one.id, sort, name: `${sorts[sort].one} ${list.length + 1}`, art: logo ? gameLogoUrl(one.image)! : one.image, whole: logo ? gameLogoUrl(one.url)! : one.url, size: one.width && one.height ? `${one.width} × ${one.height}` : undefined });
   }
   const behind = all.scene[0]?.art;
   return { ...all, logo: all.logo.map((one) => ({ ...one, behind })) };

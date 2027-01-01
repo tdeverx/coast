@@ -16,6 +16,7 @@
   import Parts from '../listening/Parts.svelte';
   import type { After } from './after';
   import Finish from './Finish.svelte';
+  import Ahead from '../mix/Ahead.svelte';
   import Nap from './Nap.svelte';
   import Queue from './Queue.svelte';
   import Sets from './Sets.svelte';
@@ -88,6 +89,9 @@
   const film = $derived.by((): Held | undefined => {
     if (!playback.whole || !now) return;
     const song = now.kind === 'song';
+    // Their own mix is on like television: it can be held, and what comes next is there to see.
+    if (playback.live) return { hands, playing: now, beside, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: playback.flip, onstop: playback.stop, onseek: playback.seek, onvolume: loud, onmute: () => setPlaybackMuted(!engine.player.muted),
+      pages: [{ id: 'mix', icon: 'antenna', label: 'Up next', content: ahead }, ...flag, ...choices, ...(screen.phone ? [] : [...naps, ...window])] };
     // While what comes next has the screen the way past the credits would lie over its button.
     return { hands, playing: playback.upNext ? { ...now, segments: undefined } : now, beside, host: playback.host, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: playback.flip, onstop: playback.stop, onseek: playback.seek,
       onback: song ? playback.back : undefined, // While the next one has the screen, that has the button to go on.
@@ -125,6 +129,7 @@
 {#snippet finds()}{#if reading}<Find {reading} />{/if}{/snippet}
 {#snippet looks()}{#if reading}<Look {reading} />{/if}{/snippet}
 {#snippet parts()}{#if listening}<Parts {listening} />{/if}{/snippet}
+{#snippet ahead()}<Ahead />{/snippet}
 {#snippet queue()}<Queue {playback} />{/snippet}
 
 {#if part === 'stage'}

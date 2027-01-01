@@ -3,7 +3,7 @@
   Nothing in here knows which of them it is.
 -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { Button, Hero, Lazy, Page, Rating, type Featured } from '../../coastal';
   import TitleMenu from '../card/TitleMenu.svelte';
   import { mine } from '../card/yours.svelte';
@@ -12,7 +12,7 @@
   import Row from './Row.svelte';
   import { nextRow, type Spec } from './rows';
   import type { Sheet } from './sheet';
-  let { sheet, look }: { sheet: Sheet; /** Which part of it the media bar is at, when that is not where someone is. */ look?: number } = $props();
+  let { sheet, look, second }: { sheet: Sheet; /** Stands after its first row, for a concept that adds one. */ second?: Snippet; /** Which part of it the media bar is at, when that is not where someone is. */ look?: number } = $props();
   const core = useCore(), plays = usePlays();
   let page = $state<ReturnType<typeof Page>>(), along = $state<ReturnType<typeof Row>>();
   export const top = () => page?.top();
@@ -45,6 +45,6 @@
 {#snippet hero()}<Hero titles={sheet.top!} covered={plays.playback.whole} {actions} />{/snippet}
 
 <Page hero={sheet.top?.length ? hero : undefined} bind:this={page}>
-  {#each sheet.rows as one (one.key)}{#if one.along}<Row {one} bind:this={along} />{:else}<Row {one} />{/if}{/each}
+  {#each sheet.rows as one, i (one.key)}{#if i === 1}{@render second?.()}{/if}{#if one.along}<Row {one} bind:this={along} />{:else}<Row {one} />{/if}{/each}
   {#if kind !== undefined && core.endless}{#key kind}<Lazy label="Rows" gap="section" items={more} key={({ key }) => key} kind={({ as }) => as} onend={add}>{#snippet children(one)}<Row {one} />{/snippet}</Lazy>{/key}{/if}
 </Page>

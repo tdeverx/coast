@@ -8,6 +8,7 @@ import { discover } from '../discover/sheet.svelte';
 import { useHub } from '../hub/hub.svelte';
 import { keptBy, type Kept } from '../library/kept.svelte';
 import type { Far } from '../library/later';
+import { own } from '../mix/own.svelte';
 import { keptFor } from '../library/lists';
 import { features, picks } from '../page/features.svelte';
 import { there, type Fill, type Sheet, type Spec } from '../page/sheet';
@@ -60,10 +61,14 @@ export const forYou = (data: () => Begins): Fill => (hands) => {
   /** It holds its place until its cards are there, as what stands under it is there already. */
   const coming = $derived<Spec[]>(!data().screen || !hands.can.keep ? [] : [{ key: 'coming', as: 'cards', name: 'Still to come', caption: true, ask, waits: !later.ready, cards: later.ready ? cards(later.coming) : [] }]);
   const progress = $derived<Spec[]>(data().screen ? [{ key: 'progress', as: 'progress', filter: { type: 'all', here: false }, onfilled: (filled) => { going = filled; } }] : []);
+  // Right under what they are in the middle of, as one press and it is on. Who has none finds it in the sidebar and in the menu of what they have seen.
+  const mixed = $derived(hands.can.play && data().screen);
+  $effect(() => { void hands.revision; if (mixed) untrack(() => void own.read()); });
+  const mix = $derived<Spec[]>(mixed && own.list.length ? [{ key: 'mix', as: 'mix' }] : []);
   /** On their own, since a new one asks for all of it again. */
   const saved = $derived<Spec[]>((hands.can.all ? keptFor(bar.places) : []).map((list) => ({ key: list.id, as: 'list', list })));
   const rows = $derived.by((): Spec[] => (bare ? [...progress, ...loans] : [
-    ...progress,
+    ...progress, ...mix,
     { key: 'places', as: 'places' }, ...coming, ...(visit ? [{ key: 'yours', as: 'visit' as const, visit: () => visit, had }] : []),
     ...kept, ...saved, ...(more ? [{ key: 'more', as: 'visit' as const, visit: () => { more.begin(); return more; }, fixed, had: begun }] : []),
   ]));

@@ -70,8 +70,8 @@ export type Spec = {
   | { as: 'episodes'; all: Episode[] | 'failed' | undefined; at: number; opened?: string; onopened: (id: string | undefined) => void; onlook: (id: string) => void; /** What the page of one of them has, for a card with that page. Without it a press goes there. */ page?: (id: string) => Fill }
   | (Named & { as: 'best'; titles: Shown[] })
   | (Named & { as: 'people'; people: Person[] })
-  /** Pictures of one title, all of one sort, and with `clips` its videos in the same row. `href` is where all pictures are. `uses`: what someone may do with a picture. */
-  | (Named & { as: 'pictures'; clips?: Clips; sort: Sort; pictures: Picture[]; here?: string; onpick: (id: string) => void; uses?: Uses })
+  /** Pictures of one title, all of one sort, and with `clips` its videos in the same row. `href` is where all pictures are. `uses`: what someone may do with a picture. `sized`: each says how many pixels it has. */
+  | (Named & { as: 'pictures'; clips?: Clips; sort: Sort; pictures: Picture[]; here?: string; onpick: (id: string) => void; uses?: Uses; sized?: boolean })
   /** `add`: how another one is made, beside the title. The row is then there without any too, and says `none`. */
   | (Named & { as: 'decks' | 'records'; decks: Pick<Pile, 'id' | 'name' | 'line' | 'arts' | 'href'>[]; add?: Act; none?: { title: string; line: string } })
   /** Songs by how often they were played. */
@@ -88,6 +88,8 @@ export type Spec = {
   | (Named & { as: 'guide'; days: Channel[]; start: number; on: Map<string, MediaView> })
   /** `over`: why it is there, over its name. `acts`: what to do with it, before the way to its page. */
   | { as: 'across'; item?: MediaView; over?: string; acts?: Act[] }
+  /** Their own mix, where they left it. */
+  | { as: 'mix' }
   | { as: 'together'; piece: Piece }
   /** What asks for itself: a list page by page, what someone is in the middle of, and the places of the library. */
   | { as: 'list'; list: List; shown?: (item: ShelfItem) => Shown; /** What stands before one, when that is another than before the last. */ mark?: (item: ShelfItem) => string | undefined; onfilled?: (items: ShelfItem[]) => void; /** It holds its place while it is asked for. */ waits?: boolean }

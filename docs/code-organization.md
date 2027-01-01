@@ -17,6 +17,7 @@ Keep code beside the feature that owns it. Share a helper when it has a concrete
 | `src/lib/media`, `games`, `music`, `reading`, `profile`, `social` | The named feature's contracts, rules, presentation and services. Shared media artwork selection lives in `media/artwork.ts`. |
 | `src/lib/recommendations` | Interest evidence, provider suggestion caches, candidate queries and dynamic feed composition. |
 | `src/lib/clubs` | Clubs: who is in one, what it is on, its comments by place, its group chat, votes and what it finished. Evenings of a club are parties in `planning`. |
+| `src/lib/mix` | Someone's own mix: what is in it, the shuffle, what is on and what comes next. How it plays belongs to `playback`, and a watch in it is told apart in `core/tracking/apart.ts`. |
 | `src/lib/planning` | Plans, release eligibility, reminders and the shared Plan dialog. Feature access lives in the central feature policy. |
 | `src/lib/settings` | Settings section contracts, the classic UI and the separately gated redesign. |
 | `src/lib/ui/cards` | Media card layout presets and slots, with the account editor under `editor/`. |

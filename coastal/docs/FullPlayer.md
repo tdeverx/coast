@@ -73,6 +73,7 @@ In the stage layer, while something has the whole screen, next to a `Player` in 
 - Under a song stand the blur and the dark of an `Edge`. A film has neither.
 - Keys: Space or K plays and pauses, the arrows go 10 seconds back and 30 on, M mutes, Z fills, F takes the whole display, P puts it in a window of its own where there is an `onaloft`, Escape goes back. Held down only the arrows go on. The rules for what has the keyboard first are those of `pressed` in `layout/keyboard.ts`. Escape first closes what is open in it.
 - With `host`, whatever changes it for everyone is off, and its line says who has the controls. Volume, subtitles and going back still work.
+- With `live` on what plays only Space and K do something to it. The arrows wait.
 - Take the pills along: `shown={controls}`. What there is to say meanwhile goes in a `Caption` with `above={stands}`, whose own height goes back as `under`, like the next episode in a party. With `waits={hands.shows}` it makes way while someone is on the line. Keep its height in `under` meanwhile, or the subtitles come up in its place.
 - `covered` while the side is open: the controls leave and their keys wait.
 - `quiet` while someone writes in a `Chat` over it: the controls stay away whatever the pointer does, and the keys still work. The press that ends it only does that, and the next move brings them back.

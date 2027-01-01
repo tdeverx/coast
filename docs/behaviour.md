@@ -42,6 +42,18 @@ The shared page shell keeps an opaque black canvas outside the animated route co
 
 Playback sessions begin prepared. Accepting subtitles allows the source to load; the video’s actual playing event starts tracking and external reporting. Cancelling before that point stops the prepared session without viewing history or scrobbles. The client sends playback reports in order, and each session transition, canonical progress update and configured outbound intent commits in one transaction. Provider delivery remains asynchronous. Playback failure creates an administrator diagnostic and a concise user message. No FFmpeg runs in Coast. Subtitle defaults, preferred languages, the optional pre-play prompt, manual selection, provider labels, seek, crop and post-play use the persistent control layer. The crop toggle combines companion crop data with viewport fill. Subtitles remain anchored to the viewport. Where the credits begin is read from the media server beside playback: up to 20 seconds per read, and again while it plays when the server did not answer. Progress saves wait at most 750 ms for it.
 
+### Your mix
+
+Someone's own mix is one channel of movies and shows they have seen, played like live television. It needs playback and the screen feature.
+
+- **What is in it** is added by hand, from Manage in the menu of a movie or show, or from the page of the mix in the sidebar. Only what was seen to the end gets in. A show brings the seasons that were finished, and another season joins once its last episode was seen. Up to 200 titles.
+- **The order** keeps each show in its own, and begins it again after its last episode. Which show is next is shuffled, and never one that was on a moment ago while there are others. Movies come in between never, now and then, or often. About an evening is known ahead. Shuffling again or adding something leaves what is on where it is.
+- **Playing it** can only be paused. There is no line to drag and nothing to skip, and the next one starts by itself. Its clock waits: while it is off or paused, every time in the guide moves along with the clock. Leaving stops it, and it goes on from there later.
+- **Watches** count once in history and stats, as a rewatch with the source `mix`. Progress, Continue and what is next in a show stay where they are. Trakt and Jellyfin hear of them only when someone turns that on, as either can then move a show back to an old episode elsewhere. They hear of finished ones only.
+- In a party the mix can't be tuned in to.
+
+It shows as one large card under Progress on For You and as the first line of Upcoming, both only while there is something in it.
+
 ## Outbox and notifications
 
 Actions have no default expiry. A worker claims work using PostgreSQL locks, preserving order per user/connection. New pending edits can replace obsolete edits with the same compaction key. Retry uses bounded exponential backoff, not dropped state. Permanent failures notify the initiating user; successful recovery resolves transient failure notices. Users can inspect/cancel pending work. No Redis or browser-offline queue is needed.
