@@ -15,7 +15,7 @@ class App {
   /** In a club, or in Friends. */
   inside = $state(words()[0] === 'club' || !!Number(words()[0]));
   /** How what comes next looks, in the joined one. */
-  look = $state(words()[0] === 'club' && Number(words()[1]) || 1);
+  look = $state(words()[0] === 'club' && Number(words()[1]) || 3);
   /** What the comments are about. */
   track = $state.raw<Track>();
   beside = $state<Beside>();
@@ -26,7 +26,7 @@ class App {
   go = (no: number) => { this.take = takes[(no - 1 + takes.length) % takes.length]!; this.open(this.club); };
   /** The joined one, with this look of what comes next, and there if it was open. */
   see = (look: number) => { this.look = (look - 1 + looks.length) % looks.length + 1; if (this.inside && !this.take.no && !this.all) this.write(); else { this.take = joined; this.open(this.club); } setTimeout(() => document.querySelector('[data-stop="next"]')?.scrollIntoView({ behavior: 'smooth' }), 60); };
-  hear = () => { const [first] = words(); if (first === 'friends') this.home(); else if (first === 'club') { this.club = clubs.find(({ id }) => words().includes(id)) ?? clubs[0]!; this.take = joined; this.look = Number(words()[1]) || 1; this.open(this.club); } else if (Number(first)) { this.club = clubs.find(({ id }) => words().includes(id)) ?? clubs[0]!; this.go(Number(first)); } else this.show(); };
+  hear = () => { const [first] = words(); if (first === 'friends') this.home(); else if (first === 'club') { this.club = clubs.find(({ id }) => words().includes(id)) ?? clubs[0]!; this.take = joined; this.look = Number(words()[1]) || 3; this.open(this.club); } else if (Number(first)) { this.club = clubs.find(({ id }) => words().includes(id)) ?? clubs[0]!; this.go(Number(first)); } else this.show(); };
   talk = (track: Track = this.club) => { this.track = track; this.beside = 'talk'; };
   chat = (club = this.club) => { this.club = club; club.fresh = 0; this.beside = 'chat'; };
   close = () => { this.beside = undefined; if (this.take.side && this.inside) this.home(); };
