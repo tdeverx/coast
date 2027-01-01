@@ -1,0 +1,62 @@
+{
+  "epoch": "v0-14-8-pieces-2027-01-01",
+  "baseline": "c6ae17c2e9fd2f22e2ec87b18b3558e2f60932c6",
+  "blanketAcceptance": false,
+  "review": [
+    "The hero turns from one title to the next as layers a hand can hold, and what is said on a wide card keeps the same distance from its side.",
+    "The picture page offers the picture of a linked Jellyfin or Trakt account.",
+    "An episode opens as a card over its show, with the ones before and after beside it, made from its existing page.",
+    "Beside the open one, an episode nobody has begun is called by its number.",
+    "Going back at once shows the page again, and a menu opened while the hero turns keeps its title."
+  ],
+  "files": {
+    "package.json": {
+      "previous": "b0cb68dc0bcd95bf5a0c59376c5d41b85a336ff214e6ce0ee4ef5f6e26ba6746",
+      "current": "dfc7840778dedc0177369544117e61e7ab2b19a1f22209a1e27187091feaf781"
+    },
+    "src/app.d.ts": {
+      "previous": "19cf258a977d91c1af8767cc29cd8fe8c1b976d40fd363d2154fcf540a74f40f",
+      "current": "52114040489c6161678139f51ef487cccdbb883c661d98ce1a49b7d960b80d18"
+    },
+    "src/next/Shell.svelte": {
+      "previous": "ffa45d33c3b92d7cf6d762b279612a9b51485e7521fae41b98c249d7391b5575",
+      "current": "1a08edfc430db135eb1faa5929b548df314f2bc8683cb25b9debd923ce8c94c4"
+    },
+    "src/next/card/Title.svelte": {
+      "previous": "1efe2d163d452f513394141d34f4b71a5d7855ac237700c4e6228ae97708a9cf",
+      "current": "bebb4688f369fc21100a60bd5b5c3d4e374dc00ff4b7ff23ba5c2400da687e65"
+    },
+    "src/next/page/Sheet.svelte": {
+      "previous": "676cd3ea56b466b346f62f9fadee8d6013e482591c8e97ebc06ddba8befe1c30",
+      "current": "b479b6840ebe03db560bbdf52d9fe6c1cf7a88518f0da8bfdf1a435d2e187ad2"
+    },
+    "src/next/page/Top.svelte": {
+      "previous": "e0575ed12c8035d2ce4f1aa3e9575f42140581e7d3680ebea4f55d89bf45118f",
+      "current": "e5c43b1e8cbe3e3fb5d2899d0976259de5383e4f90f6a7423500326ed1b1f499"
+    },
+    "src/next/page/sheet.ts": {
+      "previous": "fca0a987854bfafdbdd779ca0106dd6d5435fd632615b0e8eaeca5a896f0cb5c",
+      "current": "be93138256c5059755796bb18bb5e6bb5e9801aa217f3eeed1d2a77b6ff106f1"
+    },
+    "src/next/search/bar.svelte.ts": {
+      "previous": "e1fc62f8529b892f99f1f93eaeedc3eb9a3b3ae4c032d75d52506a35bc802f30",
+      "current": "0da047d0795710a3195a7e3229e8bb9e87c3f4c59c4d8df3093a83e4e793f758"
+    },
+    "src/next/title/sheet.svelte.ts": {
+      "previous": "34ef400c586196256bbf5f1e5385ce55075d6a88d37b29411ec66c072164209e",
+      "current": "a69a7902ed913cd990e292cf6273186e7613dcd9c9863d3f3d3b22ad95c86018"
+    },
+    "src/next/titles.ts": {
+      "previous": "c4fbe87ad18d9c478a19c1ff2a68c6871e4894fefad1eb4a149e23d813c1193b",
+      "current": "416f2d0745cf82864ed58bd41aa8eb83722a91cfcc770af668ef39e2b8708681"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "7a973e93a269c3a8ffa133dfa1b4c66620905469d81ac40e995edb2f69427407",
+      "current": "bb389e7be60eca474f6bf50f13a2caf7a3cb5826b831affd73491a55bc737396"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "029f9e4060f422aadd86aea94a79670584b3a2597d5376102b293432766f2c44",
+      "current": "4d66abf585bcbc8ca131e6cc13e3f643a84a9a2bfc7af2b2564995aed5d6242f"
+    }
+  }
+}

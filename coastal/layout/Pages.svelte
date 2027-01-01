@@ -19,6 +19,8 @@
     children: Snippet;
   } = $props();
   const link = useLink();
+  // Each that comes is made anew. By its name alone Svelte would bring back the one that is still on its way out, which has been told to leave by then.
+  const name = $derived(id), one = $derived({ name });
   let last: HTMLElement | undefined, top = 0, end = () => {}, short = () => {};
   // Before the next one is there, or the page is shorter by then and has moved.
   $effect.pre(() => { void id; top = scrollY; });
@@ -100,7 +102,7 @@
   onDestroy(() => { end(); short(); });
 </script>
 
-<div class="pages">{#key id}<div class="page" {@attach comes} out:stays><div class="in">{@render children()}</div></div>{/key}</div>
+<div class="pages">{#key one}<div class="page" {@attach comes} out:stays><div class="in">{@render children()}</div></div>{/key}</div>
 
 <style>
   /* Nothing in it stands over what is beside it, and a page that comes from the side makes nothing wider. */

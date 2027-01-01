@@ -23,7 +23,7 @@
   import TitleMenu from './menu/TitleMenu.svelte';
   import { picks, targetOf } from './picks.svelte';
   import { places } from './places.svelte';
-  let { title, wide: lies = false, whole = false, large = false, small = false, aside = false, caption, guide = false, known, here = false, still = false, why = false, slim, shows, place, picture, more, onopen, onpoint }: {
+  let { title, wide: lies = false, whole = false, large = false, small = false, aside = false, caption, guide = false, known, here = false, still = false, why = false, slim, shows, place, picture, more, onopen, onenter, onpoint }: {
     title: Shown;
     /** A card about someone: their face, their words and the one thing to do with them. */
     more?: Pick<ComponentProps<typeof Card>, 'badges' | 'corners' | 'nest' | 'action' | 'by'>;
@@ -59,6 +59,8 @@
     shows?: { showing: Showing; there: boolean; open: boolean; onpoint: (is: boolean) => void };
     /** A press does this where it should not go to the title's own page, like an episode that first opens up in its row. */
     onopen?: () => void;
+    /** Brings its page up in another way than going there. In a tab of its own it is still that page. */
+    onenter?: () => void;
     /** The pointer or the keyboard comes to it, or leaves. */
     onpoint?: (is: boolean) => void;
   } = $props();
@@ -101,7 +103,7 @@
   $effect(() => () => { growing.gone(me); if (untrack(() => growing.inPlace) === me) growing.inPlace = undefined; });
   /** Its trailer is on it, so what to do with it stands at its foot and not in the middle. */
   const plain = $derived(!!shows || (rests && !!own?.film));
-  const go = (event: MouseEvent) => { if (picking) { event.preventDefault(); flip(); } else if (onopen) { event.preventDefault(); onopen(); } else if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); void goto(title.href); } };
+  const go = (event: MouseEvent) => { if (picking) { event.preventDefault(); flip(); } else if (onopen) { event.preventDefault(); onopen(); } else if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); if (onenter) onenter(); else void goto(title.href); } };
   const corners = $derived.by(() => {
     if (slim) return { 'top-left': ['watched'] };
     const set = places.now[as ?? 'film'], placed = Object.values(set).some((ids) => ids?.includes('watched'));

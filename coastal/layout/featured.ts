@@ -21,6 +21,8 @@ export type Featured = {
   cover?: { art: string; as?: 'book' | 'comic' | 'record'; thick?: number };
   /** A wide picture, or several to try in turn: the next is only asked for when the one before did not load. Without one there is a glow in its `tint`. */
   art?: string | string[];
+  /** Its picture would give something away, like that of an episode someone has not seen. Only its colours are there. */
+  sealed?: boolean;
   /** A `Sky` in place of a picture, for a page that has something to say about itself: that it is empty, or did not load. Its story is there on a phone too. */
   sky?: SkyName;
   /** It is on its way: empty shapes stand where its words and its buttons will. Its name is what a screen reader says meanwhile. */

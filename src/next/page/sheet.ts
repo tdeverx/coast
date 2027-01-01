@@ -67,7 +67,7 @@ export type Spec = {
 } & (
   /** Titles side by side. `guide`: the parts of one thing, where what you have seen is worth knowing whichever badges you picked. `onpick`: a press brings one up to the top in place of opening its page. */
   | (Named & { as: 'cards'; cards: One[]; /** Coast picked them for someone, so each says why it is there. */ why?: boolean; at?: number; large?: boolean; still?: boolean; guide?: boolean; caption?: boolean; here?: string; onpick?: (id: string) => void; onlook?: (id: string) => void; waits?: boolean })
-  | { as: 'episodes'; all: Episode[] | 'failed' | undefined; at: number; opened?: string; onopened: (id: string | undefined) => void; onlook: (id: string) => void }
+  | { as: 'episodes'; all: Episode[] | 'failed' | undefined; at: number; opened?: string; onopened: (id: string | undefined) => void; onlook: (id: string) => void; /** What the page of one of them has, for a card with that page. Without it a press goes there. */ page?: (id: string) => Fill }
   | (Named & { as: 'best'; titles: Shown[] })
   | (Named & { as: 'people'; people: Person[] })
   /** Pictures of one title, all of one sort, and with `clips` its videos in the same row. `href` is where all pictures are. `uses`: what someone may do with a picture. */

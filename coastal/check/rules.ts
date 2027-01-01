@@ -95,6 +95,8 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (prop === 'z-index' && value === '1' && /elements\/(Lineup|Lane)\.svelte$/.test(file)) return;
     // Two pages in one layer, of which one lies over the other until it has made way.
     if (prop === 'z-index' && value === '1' && file.endsWith('layout/Pages.svelte')) return;
+    // The next title lies over the one before until it is there. That stays inside the picture.
+    if (prop === 'z-index' && value === '1' && file.endsWith('layout/Hero.svelte')) return;
     // What a `Graph` draws is there as much as it has come, and less while another part is pointed at. Both are worked out in this one place.
     if (prop === 'opacity' && value === 'calc(var(--own) * var(--strong) * (100% - var(--aside) * var(--opacity-shade)))' && file === 'elements/Graph.svelte') return;
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);

@@ -41,7 +41,7 @@
   import { built } from './settings/yours/tabs';
   import { addressOf, isCanvas, sees } from './settings/backstage/parts';
   import { runningOf } from './settings/backstage/running.svelte';
-  import { whole } from './whole.svelte';
+  import { carded, whole } from './whole.svelte';
   import { statuses } from './hub/statuses';
   import type { StatusPreference } from '#lib/social/status.js';
   import HubPill from './hub/HubPill.svelte';
@@ -249,8 +249,10 @@
   const aired = $derived(!!playback.tells && hub.open && !hub.place && !screen.narrow);
   /** Something has the whole screen. */
   const full = $derived(playback.whole || listening.whole || reading.open || picking.open || !!whole.is);
+  /** What of it is there, and one thing at a time. */
+  const staged = $derived(picking.there ? who : playback.there ? stage : listening.there ? ears : reading.there ? book : whole.is ? whole.is : dressed ? card : undefined);
   // A card only grows on a page that is in view, and its trailer waits for whatever comes over it.
-  $effect(() => { growing.covered = full || hub.open || search.open; });
+  $effect(() => { growing.covered = full || !!carded.is || hub.open || search.open; });
   $effect(() => { growing.read = !!listening.book && !listening.paused; });
   $effect(() => { void user?.id; return forgetAll; });
   // Over a film the pill is away, so what there is to say stands over the film: the next episode first, then the rest. On a page only what is for right now does, like a seat someone saved you or a plan that starts, and what you just did in the open sidebar.
@@ -363,7 +365,7 @@
 {#snippet content()}<Pages id={search.page} turn={search.comes} empty={isEmpty}>{@render children()}{#each growing.ups as up (up.key)}<Grown {up} />{/each}</Pages>{/snippet}
 
 {#snippet bar()}
-  <Dock at="top" shown={!hub.over && !over && !full} whole={alone} start={screen.phone ? hub.corner : undefined} leave={hub.open ? hub.rest : wide} under={hub.below}>
+  <Dock at="top" shown={!hub.over && !over && !full && !carded.is} whole={alone} start={screen.phone ? hub.corner : undefined} leave={hub.open ? hub.rest : wide} under={hub.below}>
     <!-- An open page's own choices take the place of the pages on a phone. Where there is room they stand after the search, until that opens. -->
     {#snippet beside(room)}<Stack across><Greys on={isGrey('search')}><SearchBar {room} back={!hub.corner} small={screen.phone && (hub.corner ? true : 'beside')} /></Greys>{@const corner = search.open || screen.phone ? undefined : hub.corner}<Swap fit id={corner && 'corner'} what={corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap></Stack>{/snippet}
   </Dock>
@@ -394,8 +396,11 @@
 {#snippet sfx()}{#if falling}<Weather kind={falling} strength={amount} shown={!!yours.now('weather') && !season?.mix.paused && !full && !hub.canvas} />{/if}{/snippet}
 {#snippet toast()}<Greys on={isGrey('side')}><Caption notes={loud} above={reading.open ? reading.hands.high : playback.whole ? playback.stands : listening.whole ? listening.stands : goes ? goes.hands.high : hub.open && screen.narrow} aside={hub.open && !screen.narrow} waits={goes ? goes.hands.shows : playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /></Greys><Picking /><Putting />{/snippet}
 
+<!-- Cards over the page stay where they are under whatever else has the screen. -->
+{#snippet stages()}{#if carded.is}{@render carded.is(!!staged)}{/if}{@render staged?.()}{/snippet}
+
 <Viewport />
-<Frame {content} stage={picking.there ? who : playback.there ? stage : listening.there ? ears : reading.there ? book : whole.is ? whole.is : dressed ? card : undefined} {bar} {blur} hub={beside} {pill} player={held} {sfx} {toast} />
+<Frame {content} stage={staged || carded.is ? stages : undefined} {bar} {blur} hub={beside} {pill} player={held} {sfx} {toast} />
 <!-- After the frame, so a browser can put its own button for a film over the picture of it. -->
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
