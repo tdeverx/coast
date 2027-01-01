@@ -8,7 +8,7 @@ import { suggests, taste } from '../taste/taste.svelte';
 import { Asks } from './asks';
 import { MANY, doingsOf, endings, type Choice, type Filled } from './cards';
 import { isOf } from '../narrow';
-import { aboutOf, keyOf, mediumOf, onward, soon, spread, type Fixed, type Kind, type Own, type Spread } from './spread';
+import { aboutOf, fixedFor, keyOf, mediumOf, onward, soon, spread, type Fixed, type Kind, type Own, type Spread } from './spread';
 
 export const isFixed = (one: Spread): one is Fixed => one.row === 'new' || one.row === 'across' || one.row === 'friends' || one.row === 'worth';
 
@@ -62,7 +62,7 @@ const unwanted = (own: Own) => !('general' in own && own.general) && 'genre' in 
 export type Item = { key: string; one: Fixed; line?: undefined } | { key: string; one: Own; line: Line };
 
 /** What a page of rows is about. Without anything it is all there is, and never ends. */
-export type About = { /** In a catalogue even one matching title counts. */ minimum?: number; /** Only this. */ kind?: Kind; /** Not this one: the rows stand on its own page. */ but?: string; /** No more than this many rows. */ many?: number; /** These rows first, and then right on to those about its kind, once through and without the ones a page of its own begins with. */ first?: Own[]; /** Not made for whoever looks: the server isn't asked for a plan of theirs. */ plain?: boolean; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[]; /** These rows, made from what the server says someone has, and then no more. Each is asked for as it comes near. */ rows?: (plan: RowPlan | undefined) => Own[]; /** What comes after those, where that has to be asked for. They are filled one after the other. */ then?: () => Promise<Own[]> };
+export type About = { /** In a catalogue even one matching title counts. */ minimum?: number; /** Only this. */ kind?: Kind; /** Not this one: the rows stand on its own page. */ but?: string; /** No more than this many rows. */ many?: number; /** These rows first, and then right on to those about its kind, once through and without the ones a page of its own begins with. */ first?: Own[]; /** Not made for whoever looks: the server isn't asked for a plan of theirs. */ plain?: boolean; /** It waits for `begin`. */ later?: boolean; /** Without these: they stand further up on the same page. */ leaves?: ReadonlySet<Spread['row']>; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[]; /** These rows, made from what the server says someone has, and then no more. Each is asked for as it comes near. */ rows?: (plan: RowPlan | undefined) => Own[]; /** What comes after those, where that has to be asked for. They are filled one after the other. */ then?: () => Promise<Own[]> };
 /** by hand: how many rows are asked for at once, which of those further down is a larger one, after how many others a row may come again, and how long someone can be away and find the page as it was */
 const AT_ONCE = 4, LARGE = 6, APART = 8, KEPT = 30 * 60000;
 /** by hand: how many pages of rows are held on to. Every title has some under it, and nobody goes back through all of those */
@@ -74,7 +74,8 @@ let plans: { who: string; at: number; plan?: Promise<RowPlan> } = { who: '', at:
 
 export class Visit {
   readonly seed = Math.random().toString(36).slice(2);
-  readonly fresh = new Row<{ items: ShelfItem[] }>();
+  /** What Coast picks for someone out of everything there is, each kind on its own. Movies and shows are asked for together where a page has both. */
+  readonly fresh = Object.fromEntries((['screen', 'movie', 'show', 'album', 'book', 'comic', 'game'] as const).map((of) => [of, new Row<{ items: ShelfItem[] }>()])) as Record<Kind | 'screen', Row<{ items: ShelfItem[] }>>;
   readonly friends = new Row<{ items: ShelfItem[] }>();
   /** How high each row was, so the page is as long as it was for whoever comes back. */
   readonly heights = new Map<string, number>();
@@ -109,12 +110,16 @@ export class Visit {
   #broken = new Set<string>();
   constructor(readonly who: string, personal: boolean, readonly about: About = {}) { this.asks = new Asks(this.seed, this.#gone.signal, personal, about.minimum); }
 
+  /** Whether anything was asked for yet. */
+  begun = $state(false);
+  begin() { if (this.begun) return; this.begun = true; void this.start(); }
+
   async start() {
     if (this.about.own) return this.#own(this.about.own);
     if (!this.about.plain) await this.#ask(true);
     const { kind, ahead } = this.about, first: Spread[] = this.about.rows ? this.about.rows(this.plan) : ahead ? [{ row: 'releases', kind: 'movie' }, { row: 'releases', kind: 'show' }] : spread(this.plan);
     // The rows that are only about movies and shows are on the page of either.
-    this.#next = this.about.first ? [...this.about.first] : kind ? first.filter((one) => (isFixed(one) ? kind === 'movie' || kind === 'show' : this.#fits(one, kind))) : first;
+    this.#next = this.about.first ? [...this.about.first] : kind ? first.filter((one) => (isFixed(one) ? fixedFor(one, kind) : this.#fits(one, kind))) : first;
     this.planned = true;
     void this.more();
   }
@@ -196,6 +201,7 @@ export class Visit {
       }
       // One that was there only just now waits until others were, as long as there are any.
       const one = this.#next.splice(Math.max(0, this.#next.findIndex((next) => !this.#lately.includes(keyOf(next)))), 1)[0]!;
+      if (this.about.leaves?.has(one.row)) continue;
       if (this.about.kind && !isFixed(one) && !this.#fits(one, this.about.kind)) continue;
       if (this.#only && !isFixed(one) && !this.#fits(one, this.#only)) { this.#aside.push(one); continue; }
       const round = Math.max(0, this.#round), key = this.#round > 0 ? `${keyOf(one)} ${round}` : keyOf(one);
@@ -241,7 +247,7 @@ export class Visit {
     await line.load();
     if (line.filled !== 'failed' && this.over) { this.over = this.#broke = false; void this.more(); }
   }
-  stop() { this.#gone.abort(); this.fresh.stop(); this.friends.stop(); }
+  stop() { this.#gone.abort(); for (const row of Object.values(this.fresh)) row.stop(); this.friends.stop(); }
 }
 
 const visits = new Map<string, Visit>();
@@ -255,6 +261,6 @@ export function visitOf(who: string, personal: boolean, page = 'for-you', about?
   if (visits.size >= HELD) { const [id, one] = [...visits].reduce((last, next) => (next[1].left < last[1].left ? next : last)); one.stop(); visits.delete(id); }
   const visit = new Visit(who, personal, about);
   visits.set(page, visit);
-  void visit.start();
+  if (!about?.later) visit.begin();
   return visit;
 }

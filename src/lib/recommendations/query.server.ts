@@ -49,7 +49,7 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
  const people = category === 'screen' && !workId && !genre ? statedPeople(statements) : [];
  const bring = !!(loved.length || people.length);
  const labels=await topicEvidence(category,[...seeds.flatMap(row=>row.genres),...negative,...loved],kind,genre);
- const sql=getSql();
+ const sql=getSql(),fresh=!workId&&!genre&&!available;
  const readable=sql`concat_ws(':',split_part(ts.revision,':',1),split_part(ts.revision,':',2),split_part(ts.revision,':',-1))=${scoreRevision(revision?.revision??'')}`;
  const [result]=await sql`with topic_labels as (
   select unnest(ids) as id, genres from jsonb_to_recordset(${JSON.stringify(labels)}::text::jsonb) g(ids uuid[],genres text[])
@@ -72,6 +72,12 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
     join provider_connections pc on pc.id=av.connection_id join provider_instances pi on pi.id=pc.instance_id
     where whole.id is not null and av.user_id=${userId} and pc.user_id=${userId} and av.state='available' and pc.status='connected' and pi.enabled
       and (pi.provider='jellyfin' or (pi.provider='steam' and av.source_id='steam-owned'))` : sql`select null::uuid as id where false`}
+ ), played as materialized (
+  -- What someone plays is no title they keep track of, so it is looked up here. Only for what should be new to them.
+  ${fresh ? category==='game' ? sql`select coast_game_root(g.game_id) as id from game_account_state g join provider_connections c on c.sync_account_id=g.account_id and c.user_id=${userId} where g.minutes_played>0`
+   : category==='music' ? sql`select r.parent_id as id from media_relationships r where r.kind='contains' and r.child_id in (
+     select track_id from music_listens where user_id=${userId} union select track_id from music_progress where user_id=${userId} and play_count>0)`
+   : sql`select null::uuid as id where false` : sql`select null::uuid as id where false`}
  ), candidates as (
   select w.id,topics.genres as genres,coalesce(b.authors,'{}'::text[]) as authors,b.series_title as series,coalesce(p.score,0) as provider_score,case when ${readable} then ts.score end as learned,case when ${readable} then coalesce((ts.score-50)*ts.confidence/100*.6,0) else 0 end as taste_score,ts.confidence,
    case when w.category='music' then 'music' else w.kind end as medium,
@@ -85,6 +91,7 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
   and not exists(select 1 from ratings r where r.media_id=w.id and r.user_id=${userId} and r.value<2.5)
   and not exists(select 1 from game_playthroughs g where g.game_id=w.id and g.user_id=${userId} and g.status in ('completed','dropped','in-progress'))
   and not exists(select 1 from evidence e where e.id=w.id)
+  and not exists(select 1 from played p where p.id=w.id)
   and (${genre}::text is not null or coalesce(p.score,0)>0
     or ${readable} and ts.score>50 and ts.confidence>0
     or topics.genres && array(select distinct unnest(e.genres) from evidence e)

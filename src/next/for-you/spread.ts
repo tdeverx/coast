@@ -85,7 +85,7 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
   const [knownOne, knownTwo, knownThree] = from(known, start(known.length), 3), [one, two, ...others] = from(library, start(library.length), library.length);
   const when = <Item>(is: unknown, item: Item): Item[] => (is ? [item] : []);
   const elsewhere = firstOf(plan, day);
-  if (!plan.media.some(({ medium }) => medium === 'screen')) return [...elsewhere, ...when(plan.albums, { row: 'albums' as const })];
+  if (!plan.media.some(({ medium }) => medium === 'screen')) return [{ row: 'new' }, ...elsewhere, ...when(plan.albums, { row: 'albums' as const })];
   const rows: Spread[] = [
     ...when(hour >= EVENING[0] && hour < EVENING[1], { row: 'in-time' as const }),
     { row: 'new' },
@@ -117,7 +117,7 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
 }
 
 /**
- * For You: only what someone saved, follows or is in the middle of, and what they did. Nothing to find out about, which is what Discover is for.
+ * For You: only what someone saved, follows or is in the middle of, and what they did. What there is to find out about comes under it, in a visit of its own.
  * What to watch before the next one comes out, the collection someone is in, the evenings with friends and what they rated.
  */
 export function yours(plan: RowPlan | undefined, day = dayOf(), hour = new Date().getHours()): Own[] {
@@ -131,6 +131,11 @@ export function yours(plan: RowPlan | undefined, day = dayOf(), hour = new Date(
     ...when(plan.stars.length, { row: 'stars' as const }),
   ];
 }
+
+/** Which rows For You has of its own, so they are not there again in the rows that follow. */
+export const ofYours: ReadonlySet<Spread['row']> = new Set<Own['row']>(['in-time', 'before', 'collection', 'nights', 'stars']);
+/** Whether a page about one kind has this one: what is across the page, with friends or worth a look is about movies and shows. */
+export const fixedFor = ({ row }: Fixed, kind: Kind) => row === 'new' || kind === 'movie' || kind === 'show';
 
 /** What Coast's server says further down: `yours` comes from what you like, `general` is the same for everyone. */
 export type Said = { yours: DynamicRow[]; general: DynamicRow[] };

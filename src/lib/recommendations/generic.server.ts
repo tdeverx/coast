@@ -17,12 +17,17 @@ import { browseRowTitle, catalogueRowTitle, genreRowTitle } from './row-titles';
 import { browseVariants, dynamicKinds, type BrowseVariant, type DynamicKind, type DynamicMedium, type DynamicRow, type TopicHere, type TopicRow } from './model';
 import { topicRowsOf } from './topic-rows';
 import { topicLiking } from './topic-liking.server';
+import { saidGenres } from './said-genres.server';
+import { readableScoreSql } from '#lib/social/taste-cache.server.js';
+import { traitsOf } from '#lib/social/taste-said.js';
 import { browseSources, libraryKinds } from './browse-sources.server';
 import { kindsByMedium, providerGenreKey, starterGenres, supportsProviderRow } from './row-catalog';
 import { providerCards, unseenProviderCards } from './browse-remote.server';
 import { rankRows } from './row-ranking';
 
 const samplePerKind = 1000;
+/** by hand: how many times as often a genre can count at most, and after how many points of a match it counts twice */
+const LEAN = 4, STEP = 12;
 const mediumSchema = v.picklist(['screen', 'game', 'music', 'reading']);
 const seedSchema = v.pipe(v.string(), v.minLength(1), v.maxLength(64), v.regex(/^[a-zA-Z0-9-]+$/));
 const genreSchema = v.pipe(v.string(), v.minLength(1), v.maxLength(100));
@@ -36,8 +41,10 @@ async function discoveryScope(userId: string | null, url: URL, signal?: AbortSig
   if (config.libraryOnly && !config.homeParts?.discover || (!userId && category !== 'screen') || !categoryEnabled(config, category))
     throw new AppError(404, 'This discovery medium is unavailable.', 'feature_disabled');
   const kinds = kindsByMedium[category].filter(kind => (kind!=='book' && kind!=='comic') || categoryEnabled(config,kind));
+  // The same rows for everyone, leaning to who looks: only when a page asks for it, and only for someone who wants to be suggested things.
+  const leans = url.searchParams.get('leans') === 'true' && config.features.personalisation ? userId : null;
   // A managed profile only hears of what its home allows, in what is counted too.
-  return { category, seed, kinds, config, limit: await homeLimit(userId, sql`item.id`) };
+  return { category, seed, kinds, config, leans, limit: await homeLimit(userId, sql`item.id`) };
 }
 
 // Discovery ranks catalogue metadata. Account connections only establish
@@ -148,7 +155,7 @@ export function topicRows(userId: string, asked: string, signal?: AbortSignal): 
 }
 
 export async function genericFeed(userId: string | null, url: URL, signal?: AbortSignal) {
-  const { category, seed, kinds, config, limit } = await discoveryScope(userId, url, signal);
+  const { category, seed, kinds, config, leans, limit } = await discoveryScope(userId, url, signal);
   const selection = sql.join(kinds.map(kind => sql`(${kind}::text)`), sql`, `);
   const [samples, owned, sources] = await Promise.all([getDb().execute<{kind:DynamicKind;ids:string[];upcoming:boolean}>(sql`
     with catalogue as not materialized (${catalogue(category, userId, limit, false)})
@@ -160,12 +167,17 @@ export async function genericFeed(userId: string | null, url: URL, signal?: Abor
   // Count visible titles only, once per subject, before applying the minimum.
   const labels = await topicsFor(samples.flatMap(row => row.ids), category);
   const counts: {kind:DynamicKind; genre:string|null; total:number}[] = [];
+  const [liking, said] = leans ? await Promise.all([topicLiking(leans), saidGenres(leans)]) : [];
   for (const {kind, ids} of samples) {
-    const many = new Map<string, number>();
+    const many = new Map<string, string[]>();
     for (const id of ids) for (const name of labels.get(id)?.names ?? []) {
-      if (name.length <= 100) many.set(name, (many.get(name) ?? 0) + 1);
+      if (name.length <= 100) many.set(name, [...(many.get(name) ?? []), id]);
     }
-    for (const [genre, total] of many) if (total >= 3) counts.push({kind, genre, total});
+    for (const [genre, of] of many) if (of.length >= 3 && !said?.unwanted(genre)) {
+      // A genre that fits someone counts as if there were more of it, and one that doesn't as if there were less. None goes for that alone.
+      const fits = liking ? liking(of, traitsOf({genres:[genre],manual:true})[0] ?? `genre:${genre.toLowerCase()}`) : 0;
+      counts.push({kind, genre, total:of.length * Math.min(LEAN, Math.max(1 / LEAN, 2 ** (fits / STEP)))});
+    }
   }
   counts.sort((a,b) => b.total - a.total || a.kind.localeCompare(b.kind) || a.genre!.localeCompare(b.genre!));
   counts.splice(24);
@@ -203,7 +215,7 @@ export async function genericFeed(userId: string | null, url: URL, signal?: Abor
 }
 
 export async function genericRecommendationRows(userId: string | null, feature: 'row' | 'recommendations', url: URL, signal?: AbortSignal) {
-  const { category, seed, kinds, limit } = await discoveryScope(userId, url, signal);
+  const { category, seed, kinds, leans, limit } = await discoveryScope(userId, url, signal);
   // Only a row about a topic can hold movies and shows together.
   const kind = feature === 'row' && category === 'screen' && !url.searchParams.has('kind') ? undefined : v.parse(v.picklist(dynamicKinds), url.searchParams.get('kind'));
   if (kind && !kinds.includes(kind)) throw new AppError(404, 'This discovery type is unavailable.', 'feature_disabled');
@@ -211,13 +223,20 @@ export async function genericRecommendationRows(userId: string | null, feature: 
   const genre = feature === 'row' ? topicAt(v.parse(genreSchema,url.searchParams.get('genre')), url.searchParams) : null;
   const number = v.parse(pageNumberSchema,Number(url.searchParams.get('page')??1));
   const available = url.searchParams.get('available')==='true';
-  const {total,items} = await cataloguePage(userId,limit,category,kind ? [kind] : kinds,number,seed,genre,available,false,signal,also);
+  const {total,items} = await cataloguePage(userId,limit,category,kind ? [kind] : kinds,number,seed,genre,available,false,signal,also,leans);
   return {...pagination(total,number),total,items,title:kind ? catalogueRowTitle(kind,genre) : genreRowTitle(category,genre!)};
 }
 
 async function cataloguePage(userId: string | null, limit: SQL | undefined, category: DynamicMedium, kinds: readonly DynamicKind[], number: number, seed: string,
-  genre: string | null, available: boolean, upcoming: boolean, signal?: AbortSignal, also?: string | null) {
+  genre: string | null, available: boolean, upcoming: boolean, signal?: AbortSignal, also?: string | null, leans?: string | null) {
   const matches = await topicFilter(category, sql`id`, genre, also);
+  // What someone is done with comes last. The rest is half chance and half how well it fits, as far as Coast is sure of that. What has no match yet stands in the middle.
+  const by = sql`md5(${seed}||sample.id::text)`, leaning = leans && genre ? sql`
+    left join (select work_id,confidence,percent_rank() over(order by score) as place from user_taste_scores ts
+      where ts.user_id=${leans} and ts.score is not null and ${readableScoreSql(leans, sql`ts.revision`)} and ts.work_id in (select id from sample)) fits on fits.work_id=sample.id
+    left join tracking_state seen on seen.media_id=sample.id and seen.user_id=${leans}
+    order by coalesce(seen.watched or seen.dropped,false),
+      ('x'||substr(${by},1,7))::bit(28)::int/268435456.0-(coalesce(fits.place,.5)-.5)*coalesce(fits.confidence,0)/100,sample.id` : undefined;
   const dateOrder = upcoming ? sql`asc` : sql`desc nulls last`;
   const [row] = await getDb().execute<{total:number;ids:string[]}>(sql`
     with catalogue as not materialized (${catalogue(category,userId,limit,available,upcoming)}), sample as materialized (
@@ -225,8 +244,8 @@ async function cataloguePage(userId: string | null, limit: SQL | undefined, cate
       ${matches ? sql`and ${matches}` : sql``}
       order by release_date ${dateOrder},id limit ${samplePerKind}
     ), count as (select count(*)::int as total from sample)
-    select total,array(select id from sample
-      order by case when ${genre}::text is not null then md5(${seed}||id::text) end,release_date ${dateOrder},id
+    select total,array(select sample.id from sample
+      ${leaning ?? sql`order by case when ${genre}::text is not null then ${by} end,release_date ${dateOrder},sample.id`}
       limit ${PAGE_SIZE} offset (least(${number},greatest(1,ceil(count.total::numeric/${PAGE_SIZE})::int))-1)*${PAGE_SIZE}) as ids from count`);
   signal?.throwIfAborted();
   const items = userId ? await workCards(userId,userId,row.ids) : await publicMedia(row.ids);
@@ -235,7 +254,7 @@ async function cataloguePage(userId: string | null, limit: SQL | undefined, cate
 }
 
 export async function browseRows(userId: string | null, mode: 'generic' | 'personal', url: URL, signal: AbortSignal) {
-  const {category,kinds,config,seed,limit} = await discoveryScope(userId,url,signal);
+  const {category,kinds,config,seed,leans,limit} = await discoveryScope(userId,url,signal);
   const kind = v.parse(v.picklist(dynamicKinds),url.searchParams.get('kind'));
   const variant = v.parse(v.picklist(browseVariants),url.searchParams.get('variant'));
   const genre = url.searchParams.has('genre') ? v.parse(genreSchema,url.searchParams.get('genre')) : undefined;
@@ -248,7 +267,7 @@ export async function browseRows(userId: string | null, mode: 'generic' | 'perso
     throw new AppError(404,'This discovery row is unavailable.','feature_disabled');
   const title = browseRowTitle(kind,variant,genre);
   if (variant==='library' || variant==='upcoming') {
-    const {total,items} = await withReadCancellation(signal,()=>cataloguePage(userId,limit,category,[kind],number,seed,genre??null,variant==='library',variant==='upcoming',signal));
+    const {total,items} = await withReadCancellation(signal,()=>cataloguePage(userId,limit,category,[kind],number,seed,genre??null,variant==='library',variant==='upcoming',signal,null,variant==='library'?leans:null));
     return {...pagination(total,number),total,items,title};
   }
   const sources = await withReadCancellation(signal,()=>browseSources(category,config.enableTrakt));

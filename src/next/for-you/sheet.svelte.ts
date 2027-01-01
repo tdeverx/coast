@@ -1,5 +1,5 @@
-// What For You has: only what is yours. What you are in the middle of, your library's places, what you follow and wait for, and what you kept for later. The lists you made are on your profile.
-// Finding something new is what Discover is for, so only a page with nothing of yours yet has what Discover has. No looks in here.
+// What For You has, for everything in one place. First what is yours: what you are in the middle of, your library's places, what you follow and wait for, and what you kept for later. The lists you made are on your profile.
+// Then what Discover has for one type, for all of them: what Coast picks for you, and what is out there, for as long as you scroll. Who doesn't want to be suggested things has only what is theirs. No looks in here.
 import { untrack } from 'svelte';
 import { invalidate } from '$app/navigation';
 import type { Arrives } from '#lib/server/queries/library-arrives.js';
@@ -15,7 +15,8 @@ import { plays } from '../plays.svelte';
 import { furthestOf } from '../requests/words';
 import { useBar } from '../search/bar.svelte';
 import { shownOf } from '../titles';
-import { yours } from './spread';
+import { fixedOf } from './fixed.svelte';
+import { ofYours, yours } from './spread';
 import { isFixed, visitOf, visited } from './visit.svelte';
 
 /** What the server says before the page is there. `featured`: someone chose what stands on top. `screen`: movies and shows are on. `arrives`: their library is not there yet, and why. */
@@ -26,6 +27,9 @@ export const forYou = (data: () => Begins): Fill => (hands) => {
   const bar = useBar(), hub = useHub(), picked = picks(() => data().heroes, () => data().featured), some = features(hands, picked);
   // The rows and what is in them outlive the page, so whoever opens a title and comes back finds them where they were.
   const had = untrack(() => visited(hands.me, 'yours')), visit = untrack(() => (hands.can.all ? visitOf(hands.me, hands.personal, 'yours', { rows: (plan) => yours(plan) }) : undefined));
+  /** What is under all that is yours. It begins once someone comes near, as nobody should wait for it before. */
+  const begun = untrack(() => visited(hands.me, 'for-you')), more = untrack(() => (hands.personal ? visitOf(hands.me, true, 'for-you', { leaves: ofYours, later: true }) : undefined));
+  const fixed = untrack(() => more && fixedOf(hands, more, { top: picked, begun: () => more.begun }));
   /** Whether the progress row has anything in it. Not known at first. */
   let going = $state<boolean>();
   /** Nothing at all to show: an account that has not started, on a server with nothing on it yet. */
@@ -61,7 +65,7 @@ export const forYou = (data: () => Begins): Fill => (hands) => {
   const rows = $derived.by((): Spec[] => (bare ? [...progress, ...loans] : [
     ...progress,
     { key: 'places', as: 'places' }, ...coming, ...(visit ? [{ key: 'yours', as: 'visit' as const, visit: () => visit, had }] : []),
-    ...kept, ...saved,
+    ...kept, ...saved, ...(more ? [{ key: 'more', as: 'visit' as const, visit: () => { more.begin(); return more; }, fixed, had: begun }] : []),
   ]));
   return {
     get top() {
