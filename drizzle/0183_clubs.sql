@@ -146,6 +146,27 @@ CREATE FUNCTION coast_fellows(one uuid, other uuid) RETURNS boolean LANGUAGE sql
   ) OR coast_clubmates(one, other)
 $$;
 --> statement-breakpoint
+-- Who someone can ask into a club: a friend, or a friend of one. Who stands between the two has to take part as well.
+CREATE FUNCTION coast_near(one uuid, other uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT one <> other AND EXISTS (
+    SELECT FROM friendships f CROSS JOIN LATERAL (SELECT CASE WHEN f.user_a = one THEN f.user_b ELSE f.user_a END AS id) friend
+    WHERE f.state = 'accepted' AND (f.user_a = one OR f.user_b = one) AND (friend.id = other OR EXISTS (
+      SELECT FROM friendships g JOIN users u ON u.id = friend.id
+      WHERE g.state = 'accepted' AND g.user_a = least(friend.id, other) AND g.user_b = greatest(friend.id, other)
+        AND NOT u.disabled AND coast_feature_enabled(u.id, 'social')))
+  )
+$$;
+--> statement-breakpoint
+-- Whose picture a club shows someone: of everyone who is in it or asked, and of who asks them.
+CREATE FUNCTION coast_club_face(person uuid, viewer uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (
+    SELECT FROM club_members mine JOIN club_members theirs ON theirs.club_id = mine.club_id AND theirs.user_id = person
+    WHERE mine.user_id = viewer AND mine.joined_at IS NOT NULL AND coast_in_club(viewer, mine.club_id)
+  ) OR EXISTS (
+    SELECT FROM club_members m WHERE m.user_id = viewer AND m.invited_by = person AND m.joined_at IS NULL AND coast_feature_enabled(viewer, 'social')
+  )
+$$;
+--> statement-breakpoint
 -- Who looks after a club: its owner, and without one that is still in it whoever joined first.
 CREATE FUNCTION coast_club_owner(club uuid) RETURNS uuid LANGUAGE sql STABLE AS $$
   SELECT m.user_id FROM club_members m JOIN clubs c ON c.id = m.club_id

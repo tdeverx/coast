@@ -20,7 +20,7 @@
     },
     "docs/social.md": {
       "previous": "fd637b2421c00d1a144d052e75e58efceedf01b887f3499ebabbe7eacbf9290b",
-      "current": "9e6c194838659c0bfea6739d73b3859dfb710e35a3f4f89e332544a0d50f5c11"
+      "current": "ca1362ce7db843efdc048e4f9255904fbddf5f279b11612de670b2443b8e8409"
     },
     "drizzle/meta/_journal.json": {
       "previous": "6ade985b9340ee168fc8c104c93857fa550b8e3eb126821323c522b81e993ca5",
@@ -29,6 +29,10 @@
     "package.json": {
       "previous": "dfc7840778dedc0177369544117e61e7ab2b19a1f22209a1e27187091feaf781",
       "current": "dd570467cacf3b0474ca7c74a8dce4f43987d2d0363998cb0ebf21b982a3effa"
+    },
+    "src/lib/core/profile/avatar-storage.server.ts": {
+      "previous": "bfef4392d4768545c1307d023170c988e2f049466be43675853f24f792116e36",
+      "current": "487f08f05644bf9be4ebbc5a2b6684e170911b1b50270f623ab59fb1e08cf4fb"
     },
     "src/lib/notifications/model.ts": {
       "previous": "1dd18c104142518849894ac363f2d62e653e22e3ac476b360aa3f447775ccd48",
@@ -84,7 +88,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "bb389e7be60eca474f6bf50f13a2caf7a3cb5826b831affd73491a55bc737396",
-      "current": "76aa2ca97f9dfd0fd1bcbf380aa38d4150c3f59963729866c4cdccab92e9c38b"
+      "current": "387a47fc3af1c89ec83e87419beaadc4363ae7ce44be2c55c5144562e37b7ec4"
     },
     "src/routes/+layout.server.ts": {
       "previous": "8647864adb3c2c6242efe2d47fcaea0d33fd6d8c59c43d67d37e5d2025204643",

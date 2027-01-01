@@ -8,12 +8,11 @@ import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
 import { requireFeature } from '#lib/server/features.js';
 import { notifyMany, type NotificationInput } from '#lib/server/notifications/index.js';
 import { AppError } from '#lib/server/security/errors.js';
-import { requireFriends } from '#lib/social/service.server.js';
 import { conversationTitle } from '#lib/social/word-access.server.js';
 import { most as evening } from '#lib/planning/parties.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import { lockClub, members, requireClub, rowsOf, speaker, type Store } from './access.server';
-import { most, type ClubAsk, type ClubPage, type Clubs, type ClubTile, type Done, type Idea, type Member, type Round } from './model';
+import { most, type ClubAsk, type ClubPage, type Clubs, type ClubTile, type Done, type Idea, type Member, type Near, type Round } from './model';
 import { farIn, heardOn } from './words.server';
 
 const uuid = v.pipe(v.string(), v.uuid()), once = <T>(all: T[]) => [...new Set(all)];
@@ -143,12 +142,26 @@ type Tx = ReturnType<typeof getSql>;
 /** Both ways of asking the one transaction: friends and notices speak in text, titles and places in pieces. */
 const inOne = <T>(run: (tx: Tx, db: Store) => Promise<T>) => getSql().begin((tx) => run(tx as Tx, drizzle({ client: tx as Tx })));
 
-async function invite(tx: Tx, viewer: string, club: { id: string; name: string }, people: string[]) {
+/** Friends and friends of friends, who can take part. A profile that only belongs to a home has no part in this. */
+const near = (viewer: string) => sql`not u.disabled and coast_near(${viewer}::uuid, u.id) and coast_feature_enabled(u.id, 'social')
+  and not (u.password_hash is null and exists (select from home_profiles h where h.member_id = u.id))`;
+
+/** A friend of a friend by their whole username. Whoever is no such thing gets the same answer as a name there is none of, so nobody is found out this way. */
+export async function nearBy(viewer: string, raw: string | null): Promise<Near> {
+  const called = v.parse(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100)), raw);
+  await requireFeature(viewer, 'social');
+  const [who] = await rowsOf<Near>(getDb(), sql`select u.id, u.username, case when social_visible(u.id, ${viewer}::uuid, 'details') then u.settings->'profile'->>'avatar' end as avatar
+    from users u where lower(u.username) = lower(${called}) and ${near(viewer)}`);
+  if (!who) throw new AppError(404, 'Nobody by that name');
+  return who;
+}
+
+async function invite(tx: Tx, db: Store, viewer: string, club: { id: string; name: string }, people: string[]) {
   if (!people.length) return;
-  await requireFriends(viewer, people, tx);
+  const known = await rowsOf(db, sql`select u.id from users u where u.id in (${sql.join(people.map((one) => sql`${one}::uuid`), sql`, `)}) and ${near(viewer)}`);
+  if (known.length < people.length) throw new AppError(403, 'Only friends and their friends can be asked in.');
   const [{ total } = { total: 0 }] = await tx<{ total: number }[]>`select count(*)::int as total from club_members where club_id = ${club.id}`;
-  const fresh = await tx<{ id: string }[]>`insert into club_members(club_id, user_id, invited_by) select ${club.id}, asked.id, ${viewer} from unnest(${tx.array(people, 'UUID')}::uuid[]) as asked(id)
-    where not exists (select 1 from home_profiles h join users u on u.id = h.member_id where h.member_id = asked.id and u.password_hash is null) on conflict do nothing returning user_id as id`;
+  const fresh = await tx<{ id: string }[]>`insert into club_members(club_id, user_id, invited_by) select ${club.id}, asked.id, ${viewer} from unnest(${tx.array(people, 'UUID')}::uuid[]) as asked(id) on conflict do nothing returning user_id as id`;
   if (total + fresh.length > most.people) throw new AppError(409, `A club has room for ${most.people}.`);
   if (!fresh.length) return;
   const [me] = await tx<{ username: string }[]>`select username from users where id = ${viewer}`, sourceKey = `club:${club.id}:invite`;
@@ -182,7 +195,7 @@ export async function startClub(viewer: string, raw: unknown) {
     // A profile that only belongs to a home has no part in this.
     await requireClub(db, viewer, club!.id);
     for (const title of wanted.titles) await begin(tx, db, viewer, club!, title);
-    await invite(tx, viewer, club!, wanted.friends.filter((one) => one !== viewer));
+    await invite(tx, db, viewer, club!, wanted.friends.filter((one) => one !== viewer));
     return club!.id;
   });
   return clubPage(viewer, id);
@@ -225,7 +238,7 @@ export async function clubCommand(viewer: string, id: string, raw: unknown): Pro
       case 'share': return void (await tx`update clubs set shared = ${data.on} where id = ${id}`);
       case 'show': return void (await tx`update club_members set shares = ${data.on} where club_id = ${id} and user_id = ${viewer}`);
       case 'read': return void (await tx`update club_members set chat_read_at = now() where club_id = ${id} and user_id = ${viewer}`);
-      case 'ask': return invite(tx, viewer, club, data.friends);
+      case 'ask': return invite(tx, db, viewer, club, data.friends);
       case 'remove': {
         const [row] = await tx<{ owner: string }[]>`select coast_club_owner(${id}) as owner`;
         if (data.person === row!.owner || data.person === viewer) throw new AppError(403, 'Who looks after the club stays in it.');

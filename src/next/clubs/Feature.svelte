@@ -15,7 +15,8 @@
   const open = () => void goto(`/clubs/${club.id}`);
   /** One that is yours, or whose time is still being chosen, has more to it than a yes. */
   const come = () => { if (!night) return; if (!own || night.slots.length) hub.plan(`party:${night.id}`); else void planning.tell(night, { action: 'answer', answer: coming ? 'no' : 'yes' }, 'That answer'); };
-  const leads = $derived(!planning.can ? whole ? undefined : { icon: 'info' as const, label: 'Open the club' }
+  const about = () => hub.clubs.open('about', club.id);
+  const leads = $derived(!planning.can ? whole ? { icon: 'friends' as const, label: 'Who is in it', onclick: about } : { icon: 'info' as const, label: 'Open the club' }
     : !night ? { icon: 'calendar' as const, label: 'Plan a night', onclick: () => planFor(hub, club) }
     : night.slots.length && !planning.mine(night) ? { icon: 'clock' as const, label: coming ? 'You said when' : 'When can you?', pressed: coming, onclick: come }
     : { icon: 'check' as const, label: coming ? 'You’re coming' : 'I’m coming', pressed: coming, onclick: come });
@@ -25,7 +26,7 @@
 {#snippet does()}
   {#if !whole && planning.can}<Button bare material="none" icon="info" label="Open the club" onclick={open} />{/if}
   <Button bare material="none" icon="chat" label={club.fresh ? `Group chat, ${club.fresh} new` : 'Group chat'} count={club.fresh} onclick={chat} />
-  {#if whole}<Button bare material="none" icon="friends" label="Who is in it" onclick={() => hub.clubs.open('about', club.id)} />{/if}
+  {#if whole && planning.can}<Button bare material="none" icon="friends" label="Who is in it" onclick={about} />{/if}
 {/snippet}
 <Card across={whole} size="large" shape="wide" name={club.name} line={night ? meetsOf(night) : onOf(club.now.map(({ title }) => shownOf(title).name))}
   badges={who.length ? [{ id: 'who', label: names(who), faces: faces(who) }] : []} corners={{ 'top-left': ['who'] }} {leads} {does} wall={arts}

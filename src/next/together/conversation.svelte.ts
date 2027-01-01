@@ -85,7 +85,7 @@ export function conversation(topic: Talk) {
       // mid-refresh collapses the list and loses the place of a late reply.
       const through = first ? Math.max(1, number) : number + 1;
       const words = new Map(first || way.whole ? [] : data?.words.map(word => [word.id, word] as const));
-      for (let start = first ? 1 : through; start <= through; start += RETAINED_PAGE_LIMIT) {
+      for (let start = first && !way.whole ? 1 : through; start <= through; start += RETAINED_PAGE_LIMIT) {
         const at = Math.min(through, start + RETAINED_PAGE_LIMIT - 1);
         const result = await way.read(start, at, signal);
         if (signal.aborted) return;

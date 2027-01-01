@@ -119,12 +119,20 @@ async function sharesHome(userId:string,ownerId:string) {
   return !!shared;
 }
 
+/** A club shows the picture of who is in it, as `speaker` hands it out, and nothing else of a profile. */
+async function clubPicture(userId:string,hash:string,viewerId:string|null) {
+  if(!viewerId)return false;
+  const [seen]=await getDb().select({id:users.id}).from(users)
+    .where(and(eq(users.id,userId),sql`${users.settings}#>>'{profile,avatar}'=${avatarUrl(userId,hash)}`,sql`coast_club_face(${userId}::uuid,${viewerId}::uuid)`));
+  return !!seen;
+}
+
 /** The profile picker shows everyone in the open home, whatever their social privacy. */
 export async function streamAvatar(userId:string,hash:string,viewerId:string|null,home?:{ownerId:string;choosing:boolean}) {
   if(!/^[0-9a-f]{64}$/.test(hash))throw new AppError(404,'Avatar not found.');
   if(!home||userId!==home.ownerId&&!await sharesHome(userId,home.ownerId)) {
     if(home?.choosing)throw new AppError(404,'Avatar not found.');
-    await requireVisible(userId,viewerId,'details');
+    if(!await clubPicture(userId,hash,viewerId))await requireVisible(userId,viewerId,'details');
   }
   const [user]=await getDb().select({id:users.id}).from(users).where(and(eq(users.id,userId),sql`(${users.settings}#>>'{profile,avatar}'=${avatarUrl(userId,hash)} or ${users.settings}#>>'{profile,backgroundImage}'=${avatarUrl(userId,hash)})`));
   if(!user)throw new AppError(404,'Avatar not found.');

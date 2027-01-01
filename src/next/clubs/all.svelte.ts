@@ -1,5 +1,5 @@
 // The clubs someone is in, for Friends, for the page of each and for what opens in the sidebar. All of them read the same one, so what is done in one is so in the next.
-import type { ClubCommand, ClubPage, Clubs as Answer, ClubTile, NewClub } from '#lib/clubs/model.js';
+import type { ClubCommand, ClubPage, Clubs as Answer, ClubTile, Near, NewClub } from '#lib/clubs/model.js';
 import type { PlannedParty } from '#lib/planning/parties.js';
 import { api, ApiError, change } from '#lib/ui/client.js';
 import { told } from '../notes/told';
@@ -71,6 +71,8 @@ export class Clubs {
       told.failed(what, cause);
     } finally { this.busy = false; }
   };
+  /** A friend of a friend, by their username. Throws why there is none. */
+  near = (name: string) => api<Near>(`clubs/near?${new URLSearchParams({ name })}`, undefined, 'GET');
   /** It is there as soon as it has a name. Who is asked comes in once they say so. */
   start = async (wanted: NewClub) => {
     this.busy = true;

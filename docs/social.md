@@ -36,7 +36,7 @@ Replying to someone else's message notifies the writer of the selected line in A
 
 A club is a few friends going through movies, shows, books, comics, games or music together, each at their own pace. It is under the same feature as the rest of Friends. Up to 16 people are in one, and it can be on eight things at once.
 
-- **Getting in** is by invite, and only a friend can ask someone. Until they join they see the name, who asked and how many people are in it. People in a club need not be friends with each other.
+- **Getting in** is by invite, and someone can ask their friends and the friends of those. A friend of a friend is asked by their username: nobody gets a list of who someone else's friends are, and any other name gets the same answer as one that does not exist. Until they join they see the name, who asked and how many people are in it. People in a club need not be friends with each other, and see each other's name and picture there.
 - **Joining** lets the others see how far someone is in what the club is on, and the stars they gave it. A switch in the club turns that off. Nothing else of their history shows, and nothing said in a club reaches the feed of anyone outside it.
 - **Comments** belong to one title in one club and follow the rule of every other comment: each stands at the place its writer had reached, and waits until the reader gets there. The **group chat** is apart from them and has no places.
 - **What comes next** is one row in the order of votes. Anyone suggests something, with a reason if they like, and votes. Whoever leaves takes their votes along, and their suggestions nobody else voted for. Their words stay.

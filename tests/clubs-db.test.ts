@@ -3,9 +3,10 @@ import { beforeAll, expect, test } from 'bun:test';
 import { rate } from '../src/lib/core/ratings/service.server';
 import { chatInClub, clubChat, editChat, unchat } from '../src/lib/clubs/chat.server';
 import type { ClubPage } from '../src/lib/clubs/model';
-import { clubCommand, clubPage, clubsOf, startClub } from '../src/lib/clubs/service.server';
+import { clubCommand, clubPage, clubsOf, nearBy, startClub } from '../src/lib/clubs/service.server';
 import { clubWords, editInClub, feelInClub, sayInClub, unsayInClub } from '../src/lib/clubs/words.server';
 import { partyChoices, partyCommand, planParty, plannedParties } from '../src/lib/planning/parties.server';
+import { streamAvatar } from '../src/lib/core/profile/avatar-storage.server';
 import { getConfig } from '../src/lib/server/config';
 import { contentRevision } from '../src/lib/server/content-revision.server';
 import { getSql } from '../src/lib/server/db';
@@ -66,6 +67,39 @@ run('only friends are asked, and until they join there is nothing to see', async
   expect(await clubCommand(cleo, club.id, { action: 'answer', join: false })).toEqual({ gone: true });
   await act(ana, club.id, { action: 'ask', friends: [cleo] });
   expect(await notes(cleo, 'club-invite')).toHaveLength(1);
+});
+
+run('a friend of a friend is asked by name, and nobody further away is found', async () => {
+  // Ben knows Cleo only through Ana.
+  expect(await nearBy(ben, ' CLUB-cleo ')).toMatchObject({ id: cleo, username: 'club-cleo' });
+  for (const name of ['club-out', 'club-nobody', 'club-ben']) await expect(nearBy(ben, name)).rejects.toMatchObject({ status: 404, message: 'Nobody by that name' });
+  const club = await startClub(ben, { name: 'Further', friends: [cleo], titles: [] });
+  expect(club.asked.map(({ id }) => id)).toEqual([cleo]);
+  expect(await notes(cleo, 'club-invite')).toContainEqual(expect.objectContaining({ actor: expect.objectContaining({ username: 'club-ben' }), club: expect.objectContaining({ id: club.id }) }));
+  await expect(act(ben, club.id, { action: 'ask', friends: [out] })).rejects.toMatchObject({ status: 403 });
+  expect((await act(cleo, club.id, { action: 'answer', join: true })) as ClubPage).toMatchObject({ runs: false });
+
+  // Who stands between them has to take part.
+  await getSql()`update users set disabled = true where id = ${ana}`;
+  await expect(nearBy(ben, 'club-cleo')).rejects.toMatchObject({ status: 404 });
+  await getSql()`update users set disabled = false where id = ${ana}`;
+  await act(ben, club.id, { action: 'end' });
+});
+
+run('a club shows the pictures of who is in it, and nothing else of a closed profile', async () => {
+  const hash = 'a'.repeat(64), back = 'b'.repeat(64), at = (one: string) => `/api/v1/profile/avatar/${cleo}/${one}`, db = getSql();
+  const [{ settings }] = await db`select settings from users where id = ${cleo}`;
+  await db`update users set settings = settings || ${{ profile: { avatar: at(hash), backgroundImage: at(back) } }}::jsonb where id = ${cleo}`;
+  const sees = (viewer: string, one = hash) => streamAvatar(cleo, one, viewer).then(() => 'seen', (cause: Error) => (cause.message.includes('private') ? 'private' : 'let in'));
+  // Being asked into the same one is enough, so it starts without any.
+  await db`delete from clubs`;
+  expect(await sees(ben)).toBe('private');
+  const { id } = await startClub(ben, { name: 'Faces', friends: [cleo], titles: [] });
+  // There is no file behind it here, so getting as far as looking for one is being let in.
+  expect([await sees(ben), await sees(ben, back), await sees(out)]).toEqual(['let in', 'private', 'private']);
+  await act(ben, id, { action: 'end' });
+  expect(await sees(ben)).toBe('private');
+  await db`update users set settings = ${settings}::jsonb where id = ${cleo}`;
 });
 
 run('what is said past where someone is never leaves the server', async () => {
