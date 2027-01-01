@@ -11,7 +11,8 @@
     "A mix tells Jellyfin nothing halfway, and goes on after a missed report",
     "Space reaches what plays before it scrolls the page",
     "Space pauses in the small player after a click on Play",
-    "What is said about mixed opinions of someone's own is what the code does"
+    "What is said about mixed opinions of someone's own is what the code does",
+    "A mix goes on as one viewing across devices, and keeps to what a shared library gives"
   ],
   "files": {
     "coastal/elements/Icon.svelte": {
@@ -88,7 +89,7 @@
     },
     "src/lib/playback/service.server.ts": {
       "previous": "8f354d3faa6ddec1b02974211d6a98a715eb95a6778fb615825c0b62d609d30e",
-      "current": "d2548ecb9ba78236aac95441269814107d714d6d8d686f170c57b782cd328bf8"
+      "current": "7f6f072b7dba0bfab888c12f875e26827b3f78f34b6085efe7b9935a07f0d420"
     },
     "src/lib/providers/igdb/gallery.server.ts": {
       "previous": "505a7d830c007e9060be5e1bae5ba6f8ea9b0580740304bfd819c0231411a848",

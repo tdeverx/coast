@@ -29,9 +29,9 @@ const commandSchema = v.variant('action', [
   v.strictObject({ action: v.literal('tell'), on: v.boolean() }),
 ]);
 
-/** One of these is a file they can play now. */
-const plays = (userId: string, id: ReturnType<typeof sql>) => sql`exists(select 1 from availability a join provider_connections c on c.id = a.connection_id join provider_instances i on i.id = c.instance_id
-  where a.media_id = ${id} and a.user_id = ${userId} and c.user_id = ${userId} and a.state = 'available' and c.status = 'connected' and i.enabled)`;
+/** One of these is a file they can play now. Who only has a library from someone else plays what that gives them today, as playback asks too. */
+const plays = (userId: string, id: ReturnType<typeof sql>) => sql`((not coalesce((select access_defaults->>'libraryOnly' = 'true' from users where id = ${userId}), false) or coast_managed_work_visible(${userId}::uuid, ${id})) and exists(select 1 from availability a join provider_connections c on c.id = a.connection_id join provider_instances i on i.id = c.instance_id
+  where a.media_id = ${id} and a.user_id = ${userId} and c.user_id = ${userId} and a.state = 'available' and c.status = 'connected' and i.enabled))`;
 /** A season is seen to the end once every episode Coast knows of was seen, so one that still airs waits for its last. */
 const seasonsOf = (userId: string, shows: ReturnType<typeof sql>) => sql`select e.show_id, e.season_number, bool_and(coalesce(t.watched, false)) as whole
   from show_episodes e join media m on m.id = e.media_id and not m.catalogue_excluded left join tracking_state t on t.user_id = ${userId} and t.media_id = e.media_id

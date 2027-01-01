@@ -193,3 +193,38 @@ run('another quality halfway tells Jellyfin nothing, and only the end does when 
   await play(long, 'ended', 600);
   expect(await tell()).toEqual([['start', 0], ['stop', long]]);
 });
+
+run('tuned in somewhere else during the credits it goes on as the same viewing and counts once', async () => {
+  await act({ action: 'add', workId: show });
+  const { item } = (await mixOf(user)).list[0]!, here = await startPlayback(user, { mediaId: item.id, mix: true, browser });
+  await progressPlayback(user, here.id, { event: 'start', positionSeconds: 0 });
+  await getSql()`update playback_sessions set updated_at = now() - interval '2 hours' where id = ${here.id}`;
+  await progressPlayback(user, here.id, { event: 'pause', positionSeconds: long - 10, playedSeconds: long - 10, durationSeconds: long });
+  const there = await startPlayback(user, { mediaId: item.id, mix: true, browser });
+  expect(there).toMatchObject({ mix: true, startSeconds: long - 10 });
+  expect((await mixOf(user)).list[0]!.item.id).toBe(item.id);
+  await progressPlayback(user, there.id, { event: 'start', positionSeconds: long - 10 });
+  await progressPlayback(user, there.id, { event: 'ended', positionSeconds: long, playedSeconds: long, durationSeconds: long });
+  expect(await seen(item.id)).toHaveLength(1);
+  expect((await mixOf(user)).list[0]!.item.id).toBe(parts[1]!);
+});
+
+run('who only has a library from someone else keeps what that still gives them', async () => {
+  const db = getSql(), remote = id().replaceAll('-', '');
+  await act({ action: 'add', workId: show });
+  expect((await mixOf(user)).list[0]!.item.id).toBe(parts[0]!);
+  const [{ generation }] = await db`update provider_connections set external_user_id = ${remote} where id = ${account} returning account_generation::text generation`;
+  await db`insert into onboarding_provisioning(user_id, authority_instance_id, account_generation, folders, remote_id, state) values (${user}, ${jellyfin}, ${generation}, '[]', ${remote}, 'complete')`;
+  await db`insert into sync_checkpoints(connection_id, kind, cursor, completed_at) values (${account}, 'jellyfin-seed', ${generation}, now())`;
+  await db`update availability set state = 'available', verified_at = case when media_id = ${parts[0]!} then now() - interval '2 days' else now() end where user_id = ${user}`;
+  await db`update users set access_defaults = '{"libraryOnly":true}' where id = ${user}`;
+  try {
+    const { list } = await mixOf(user);
+    expect(list[0]!.item.id).toBe(parts[1]!);
+    expect(list.some(({ item }) => item.id === parts[0])).toBe(false);
+    expect(await startPlayback(user, { mediaId: parts[1]!, mix: true, browser })).toMatchObject({ mix: true });
+  } finally {
+    await db`update users set access_defaults = '{}' where id = ${user}`;
+    await db`delete from onboarding_provisioning where user_id = ${user}`;
+  }
+});

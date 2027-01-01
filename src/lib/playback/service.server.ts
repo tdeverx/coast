@@ -735,7 +735,8 @@ async function preparePlayback(
       if (old && old.playedSeconds >= videoPlaybackMinimum(old.durationSeconds)) {
         // A fresh tab can also resume saved progress. Keep its original viewing
         // even across a rewind, but never transfer it to a different entry.
-        const resume = !mixed && !old.mix && position > 0 && old.mediaId === item.id && old.connectionId === best.row.availability.connectionId &&
+        // What is on in their mix goes on as the same viewing wherever it plays from, as its place is the mix's own.
+        const resume = mixed || old.mix ? mixed && old.mix && old.mediaId === item.id : position > 0 && old.mediaId === item.id && old.connectionId === best.row.availability.connectionId &&
           old.accountGeneration === current.generation && old.sequence?.entryId === data.sequence?.entryId &&
           old.sequence?.id === data.sequence?.id && old.sequence?.kind === data.sequence?.kind;
         if (resume) {
@@ -752,6 +753,8 @@ async function preparePlayback(
         }
       }
     }
+    // It ended somewhere else while this was made ready.
+    if (mixAt && !await mixPlace(tx, userId, item.id)) throw new AppError(409, 'Something else is on in your mix now.');
     await tx.execute(sql`update social_checkins set state='cancelled',updated_at=now() where user_id=${userId} and state='active'`);
     await tx.update(playbackSessions).set({state:'stopped',updatedAt:new Date()}).where(and(eq(playbackSessions.userId,userId),sql`${playbackSessions.shareId} is null`,sql`${playbackSessions.state}<>'stopped'`));
   }
