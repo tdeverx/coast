@@ -8,7 +8,7 @@ import {workFeatures} from '../src/lib/server/db/schema';
 const source=await Bun.file(new URL('../src/lib/catalogue/service.server.ts',import.meta.url)).text();
 const statement=source.match(/if\(metadata\.tasteFeatures!==undefined\)await tx\.insert\(workFeatures\)[^\n]*;/)?.[0];
 if(!statement)throw Error('Review catalogue feature admission before updating its binding contract.');
-const compile=new Function('tx','workFeatures','sql','mediaId','metadata','Date',
+const compile=new Function('tx','workFeatures','sql','mediaId','metadata','featureSource','Date',
   statement.replace('await ','return ').replace(/;$/,'.toSQL();'));
 
 test('catalogue features bind defined values once and preserve independent conflict observation time',()=>{
@@ -17,7 +17,7 @@ test('catalogue features bind defined values once and preserve independent confl
     let calls=0;
     class ObservationDate extends Date{constructor(){super(clock+calls++);}}
     const metadata={provider:'tmdb',tasteFeatures:features};
-    const query=compile(drizzle.mock(),workFeatures,sql,mediaId,metadata,ObservationDate);
+    const query=compile(drizzle.mock(),workFeatures,sql,mediaId,metadata,metadata.provider,ObservationDate);
     const objects=query.params.filter((value:unknown)=>value!==null&&typeof value==='object');
     expect(objects).toEqual([features]);
     expect(objects[0]).toBe(features);
@@ -33,7 +33,7 @@ test('catalogue omitted features admit no insert or conflict timestamp',()=>{
   const tx={insert(){insertCalls++;throw Error('Omitted features must not write.');}};
   class ObservationDate extends Date{constructor(){super(0);dateCalls++;}}
   for(const metadata of [{provider:'tmdb'},{provider:'tmdb',tasteFeatures:undefined}]){
-    expect(compile(tx,workFeatures,sql,crypto.randomUUID(),metadata,ObservationDate)).toBeUndefined();
+    expect(compile(tx,workFeatures,sql,crypto.randomUUID(),metadata,metadata.provider,ObservationDate)).toBeUndefined();
   }
   expect(insertCalls).toBe(0);
   expect(dateCalls).toBe(0);

@@ -1,8 +1,9 @@
 // What the page of a genre or a theme has: what there is of it stands behind its name, like on the page of a studio or of someone, and rows of it, what is in the library and what is not, for each of the types that have genres. No looks in here.
 import { untrack } from 'svelte';
-import type { TopicHere } from '#lib/recommendations/model.js';
+import type { TopicHere, TopicRow } from '#lib/recommendations/model.js';
 import { providerGenreKey } from '#lib/recommendations/row-catalog.js';
 import { isBucket, pageTopic, topicOf } from '#lib/topics.js';
+import { api } from '#lib/ui/client.js';
 import type { Kind, Own } from '../for-you/spread';
 import { visitOf } from '../for-you/visit.svelte';
 import { Asked } from '../makers/asked.svelte';
@@ -17,8 +18,8 @@ import { many } from '../when';
 const FIRST = 2;
 export const genre = (name: string): Fill => (hands) => {
   const bar = useBar(), topic = isBucket(name) ? undefined : pageTopic(name), kind = topicKind(name), what = { trait: topic?.trait ?? `genre:${name.toLowerCase()}` as const, name };
-  /** What is in the library first, then what there is to find, for movies and for shows in turn, and then the other types. */
-  const own = (): Own[] => {
+  /** What is in the library first and then all there is, for movies and for shows in turn. What it is made of comes next, then what there is to find, and then the other types. */
+  const lists = (): { first: Own[]; found: Own[]; others: Own[] } => {
     const screen = (['movie', 'show'] as const).filter(kind => bar.libraryKinds.includes(kind));
     const others = bar.libraryKinds.flatMap(type => type === 'movie' || type === 'show' ? [] : [type === 'music' ? 'album' as const : type]);
     const of = (kind: Kind): Own[] => {
@@ -32,10 +33,17 @@ export const genre = (name: string): Fill => (hands) => {
       ];
     };
     const lists = screen.map(of);
-    return [...Array.from({ length: 5 }, (_, i) => lists.flatMap(list => list[i] ?? [])).flat(),
-      ...others.map((kind): Own => ({ row: 'genre', genre: name, kind, general: true }))];
+    const turns = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => lists.flatMap(list => list[from + i] ?? [])).flat();
+    return { first: turns(0, 2), found: turns(2, 5), others: others.map((kind): Own => ({ row: 'genre', genre: name, kind, general: true })) };
   };
-  const visit = untrack(() => visitOf(hands.me, hands.personal, `genre ${bar.libraryKinds.join(',')} ${name.toLowerCase()}`, { rows: own, plain: true, minimum: 1 }));
+  /** The narrower ones in it, and what is about something else too. Without an answer the page goes on with the rows it always has. */
+  const made = async (): Promise<Own[]> => {
+    const { found, others } = lists(), query = new URLSearchParams({ name });
+    const rows = await api<{ rows: TopicRow[] }>(`topics/rows?${query}`, undefined, 'GET').then(({ rows }) => rows, () => []);
+    const of = (screen: boolean) => rows.filter(({ kind }) => !kind === screen).map((one): Own => ({ row: 'genre', ...one, general: true, fresh: true }));
+    return [...of(true), ...found, ...others, ...of(false)];
+  };
+  const visit = untrack(() => visitOf(hands.me, hands.personal, `genre ${bar.libraryKinds.join(',')} ${name.toLowerCase()}`, { rows: () => lists().first, then: made, plain: true, minimum: 1 }));
   /** How much of it is in the library. The page does not wait for it. */
   const asked = new Asked<TopicHere>(`topics/here?${new URLSearchParams({ name })}`);
   $effect(() => { if (!hands.can.all) return; void hands.revision; untrack(() => void asked.load()); return asked.stop; });

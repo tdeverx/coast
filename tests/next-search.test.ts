@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
-import { about, arrange, castOf, linesOf, lookOf, matches, noteOf, personOf, ranked, titleOf, trailed, wayOf, type Item, type Step } from '../src/next/search/found';
+import { searchWords } from '../src/lib/topics';
+import { about, answers, arrange, castOf, linesOf, lookOf, matches, noteOf, personOf, ranked, titleOf, trailed, wayOf, type Item, type Step } from '../src/next/search/found';
 
 const film = (id: string, title: string, more: Partial<MediaView> = {}): MediaView => ({
   id, kind: 'movie', title, year: 2020, available: true, progress: 0, duration: 6000, watched: false, playCount: 0, watchlist: false, favourite: false, collected: false, dropped: false, rating: null, poster: `/${id}.jpg`, backdrop: `/${id}-wide.jpg`, tmdbId: '7', ...more,
@@ -172,4 +173,11 @@ describe('a collection by the name people call it', () => {
     expect(nameOf({ kind: 'movie', title: 'The Collection' })).toBe('The Collection');
     expect(nameOf({ kind: 'movie', title: 'Night Ferry Collection' })).toBe('Night Ferry Collection');
   });
+});
+
+test('a theme with narrower ones in it answers to each of their names, never to one word of a longer name', () => {
+  const queer: Item = { ...page('Queer'), fit: 'row', also: 'genre theme', names: searchWords('Queer') };
+  for (const text of ['queer', 'quee', 'gay', 'Lesbian', 'lesbien', 'LGBTQ+', 'trans', 'gay romance', 'coming out', 'drag q', 'gay fr']) expect([text, answers(queer, text)]).toEqual([text, true]);
+  for (const text of ['friend', 'teen', 'history', 'love', 'club', 'black', 'pride', 'girls', 'the friend', 'coming', 'music', 'romance', 'horror']) expect([text, answers(queer, text)]).toEqual([text, false]);
+  expect(ids(arrange('gay', { known: [queer, page('Home')], here: [], away: [] }))).toEqual(['page-Queer']);
 });

@@ -3,7 +3,7 @@ import type { IconName } from 'coastal';
 import type { AdminArea, AdminAreas, AdminLevel } from '#lib/auth/admin-areas.js';
 import type { InviteDefaults, InviteServer } from '#lib/auth/invites.js';
 import { jellyfinHasFamilyLimits } from '#lib/auth/jellyfin-preset.js';
-import { laid, rightOf, rights, sameValue, says, sections, type AdminFeatures, type ServerFeatures, type Right, type RightValue, type Sheet } from '#lib/auth/rights.js';
+import { baseSheet, filled, laid, managedRights, released, rightOf, rights, sameValue, says, sections, type AdminFeatures, type Base, type ServerFeatures, type Right, type RightValue, type Sheet } from '#lib/auth/rights.js';
 import { day, many, time, weekday } from '../when';
 
 export type Someone = {
@@ -16,12 +16,12 @@ export type Someone = {
   /** How many things are different for them than for their group. */
   exceptions: number; createdAt: string; mayChange: boolean;
 };
-export type Group = Sheet & { id: string; name: string; serverId: string | null };
+export type Group = Sheet & { id: string; name: string; serverId: string | null; /** What it leaves to Everyone of what Jellyfin keeps. */ open: string[] };
 export type Ask = { id: string; userId: string; right: string; value: RightValue; why: string; createdAt: string };
 export type Everything = {
   you: { id: string; owner: boolean }; areas: AdminAreas; adminFeatures: AdminFeatures;
-  /** What the server gives everyone. */
-  gets: ServerFeatures;
+  /** What Everyone says: what of Coast they get, and what Jellyfin holds them to. */
+  gets: ServerFeatures; base: Base;
   /** Whether admins may make a member an admin as well. */
   makes: boolean;
   may: { change: boolean; makeAdmins: boolean }; everyone: Someone[]; groups: Group[]; asks: Ask[];
@@ -63,17 +63,19 @@ const icons: Record<string, IconName> = {
   playback: 'play', reader: 'file', social: 'friends', presence: 'broadcast', planning: 'calendar', personalisation: 'sparkle', cardTasteScores: 'star', api: 'key',
   libraries: 'library', age: 'shield', bitrate: 'hd', convert: 'refresh', hours: 'clock',
 };
-export const iconOf = ({ id }: Pick<Right, 'id'>): IconName => icons[id] ?? 'sliders';
+export const iconOf = ({ id, setting }: Pick<Right, 'id' | 'setting'>): IconName => setting?.icon ?? icons[id] ?? 'sliders';
 export const labelOf = (id: string) => rightOf(id)?.label ?? 'Something Coast no longer has';
-/** The rights there are, by the name they stand under. What only Jellyfin keeps is there for an account Coast made in it. */
-export const lines = (managed: boolean) => sections.map((name) => ({ name, rights: rights.filter((right) => right.section === name && (managed || !right.managed)) })).filter(({ rights }) => rights.length);
+/** Everything else Jellyfin can hold someone to, by the name it stands under. It has a page of its own, because it is a lot and seldom needed. */
+export const finer = [...Map.groupBy(rights.filter(({ setting }) => setting), ({ group }) => group!.name)].map(([name, rights]) => ({ name, rights }));
+/** The rights on the page itself, by the name they stand under. What only Jellyfin keeps is there for an account Coast made in it. */
+export const lines = (managed: boolean) => sections.filter((name) => name !== 'Jellyfin').map((name) => ({ name, rights: rights.filter((right) => right.section === name && (managed || !right.managed)) })).filter(({ rights }) => rights.length);
 
 export type Choice = { value: string; label: string };
 const ages = [6, 9, 12, 14, 16, 18], speeds = [4, 8, 20, 40, 80];
 const none = 'none';
-/** What there is to choose from, always with what it is set to now. `server`: it can be left to the server. */
-export function choices(right: Right, value: RightValue, server = false): Choice[] {
-  if (right.kind === 'feature') return [...(server || value === null ? [{ value: none, label: says(right, null) }] : []), { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }];
+/** What there is to choose from, always with what it is set to now. `leaves`: it can be left to Everyone. */
+export function choices(right: Right, value: RightValue, leaves = false): Choice[] {
+  if (right.kind === 'feature') return [...(leaves || value === null ? [{ value: none, label: says(right, null) }] : []), { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }];
   const known = right.kind === 'age' ? ages : speeds, all = typeof value === 'number' && !known.includes(value) ? [...known, value].sort((one, other) => one - other) : known;
   return [{ value: none, label: says(right, null) }, ...all.map((one) => ({ value: String(one), label: says(right, one) }))];
 }
@@ -120,15 +122,17 @@ export function about(one: Someone, everyone: Someone[], now = new Date()): stri
   return [one.disabled && 'Suspended', home && `${nameOf(home)}’s home`, one.expiresAt && member(one.expiresAt, now), one.exceptions > 0 && 'Something of their own'].filter(Boolean).join(', ') || undefined;
 }
 
+/** What a right is called where nothing around it says what it is about. */
+const fullName = ({ label, group }: Right) => (group ? `${label} (${group.name})` : label);
 /** What changes, in a line. `names` are the libraries by id. */
-export const changesLine = (changes: Change[], names: Record<string, string> = {}) => changes.flatMap(({ right: id, from, to }) => { const right = rightOf(id); return right ? [`${right.label}: ${says(right, from, names)} to ${says(right, to, names)}`] : []; }).join('. ');
+export const changesLine = (changes: Change[], names: Record<string, string> = {}) => changes.flatMap(({ right: id, from, to }) => { const right = rightOf(id); return right ? [`${fullName(right)}: ${says(right, from, names)} to ${says(right, to, names)}`] : []; }).join('. ');
 /** Who did not get it, and why. */
 export const missedWords = (missed: Missed[]) => (missed.length === 1 ? { what: `The change for ${missed[0]!.username}`, why: missed[0]!.message } : { what: `The change for ${missed.length} people`, why: missed.map(({ username, message }) => `${username}: ${message}`).join(' ') });
 
 /** What someone should have: what their group says, with what is theirs alone over it. */
 export const meant = ({ group, now, exceptions }: Has) => laid(group ?? now, exceptions);
 /** Jellyfin takes a change a moment later, and until then they have what they had. */
-export const underway = (right: Right, has: Has) => has.managed && !!right.managed && !sameValue(right.read(has.now), right.read(meant(has)));
+export const underway = (right: Right, has: Has) => has.managed && !!right.managed && has.group?.defaults.account !== 'coast' && !sameValue(right.read(has.now), right.read(meant(has)));
 
 /** Held to their libraries, by an age limit, hours or another limit of Jellyfin. Coast then keeps the rest away from them. */
 export const held = ({ defaults }: Sheet) => !!defaults.access.libraryOnly || jellyfinHasFamilyLimits(defaults.jellyfin);
@@ -141,7 +145,8 @@ export function refuses(sheet: Sheet): string | undefined {
   if (!jellyfin.EnableAllFolders && !folders.length) return 'Choose at least one library.';
   if (!held(sheet)) return undefined;
   if (account !== 'managed') return 'An age limit or hours need a Jellyfin account that is made for them.';
-  if (jellyfin.EnableAllFolders) return 'Choose which libraries first. With an age limit or hours they can’t have all of them.';
+  if (jellyfin.EnableAllFolders) return 'Choose which libraries first. With an age limit, hours or tags they can’t have all of them.';
+  if (jellyfin.EnableContentDeletion || jellyfin.EnableContentDeletionFromFolders?.length) return 'Turn deleting files off first. It doesn’t go with an age limit, hours or tags.';
   if (sharingGrant) return 'Turn sharing links off first. They don’t go with an age limit or hours.';
   return undefined;
 }
@@ -172,10 +177,33 @@ export function withAccount({ defaults, features }: Sheet, account: InviteDefaul
   const { serverId: _, connectionId: __, jellyfinConfiguration: ___, jellyfinTimeZone: ____, ...rest } = defaults;
   return { defaults: { ...rest, account, access, folders: [], jellyfin: account === 'coast' ? {} : { EnableAllFolders: true }, ...(account !== 'coast' && { serverId: server }) }, features };
 }
+/** A group on its page: what it says, and what it leaves to Everyone. */
+export type Draft = { name: string; sheet: Sheet; open: string[] };
+/** Everyone, as the group everyone is in. */
+export const everyoneOf = ({ gets, base }: Pick<Everything, 'gets' | 'base'>): Draft => ({ name: 'Everyone', sheet: { ...baseSheet(base), features: gets }, open: [] });
+/** What a new one leaves to Everyone: all of it. */
+export const every = managedRights.map(({ id }) => id);
+/** What it comes to, with what it leaves open as Everyone says it. `kept` is how it was. Of the libraries only the ones on its own server count. */
+export function comesTo({ sheet, open }: Draft, kept: Sheet, everyone: Sheet, libraries?: Library[]): Sheet {
+  const { folders } = everyone.defaults, there = libraries ? folders.filter((id) => libraries.some(({ ItemId }) => ItemId === id)) : folders;
+  return released(kept, filled(sheet, open, { ...everyone, defaults: { ...everyone.defaults, folders: there } }));
+}
+/** The draft with one thing said by the group itself. What that says along is its own then too. */
+export const saying = (draft: Draft, whole: Sheet, right: Right, value: RightValue): Draft => ({ ...draft, sheet: right.write(whole, value), open: draft.open.filter((id) => id !== right.id && !right.along?.includes(id)) });
+/** The draft with one thing left to Everyone. */
+export const leaving = (draft: Draft, right: Right): Draft => ({ ...draft, open: [...new Set([...draft.open, right.id, ...(right.along ?? [])])] });
+/** What of Everyone is sent: only what changed, and of Jellyfin all that is not as an account starts out, with what that says along. */
+export function everyoneBody(next: Sheet, kept: Sheet) {
+  const start = baseSheet({}), other = managedRights.filter((right) => !sameValue(right.read(next), right.read(start))), along = other.flatMap((right) => right.along ?? []), now = managedRights.filter((right) => other.includes(right) || along.includes(right.id));
+  return {
+    features: Object.fromEntries(rights.filter((right) => right.kind === 'feature' && right.read(next) !== right.read(kept)).map((right) => [right.id, right.read(next) === true])),
+    ...(managedRights.some((right) => !sameValue(right.read(next), right.read(kept))) && { rights: Object.fromEntries(now.map((right) => [right.id, right.read(next)])) }),
+  };
+}
 /** Whether someone changed anything on the page. */
 export const differs = (one: Sheet, other: Sheet) => one.defaults.account !== other.defaults.account || one.defaults.serverId !== other.defaults.serverId || rights.some((right) => !sameValue(right.read(one), right.read(other)));
 /** What Coast is sent. The server goes along only where the group names it, so a group from before that keeps what it has. */
-export const bodyOf = (name: string, sheet: Sheet, id?: string) => ({ ...(id && { id }), name: name.trim(), sheet: sheetOf(sheet), ...(sheet.defaults.account !== 'coast' && sheet.defaults.serverId && { serverId: sheet.defaults.serverId }) });
+export const bodyOf = (name: string, sheet: Sheet, id?: string, open?: string[]) => ({ ...(id && { id }), name: name.trim(), sheet: sheetOf(sheet), ...(open && sheet.defaults.account !== 'coast' && { open }), ...(sheet.defaults.account !== 'coast' && sheet.defaults.serverId && { serverId: sheet.defaults.serverId }) });
 
 // What admins get to.
 export const areas: { id: AdminArea; label: string; icon: IconName; line?: string }[] = [
@@ -207,7 +235,7 @@ const events: Record<string, string> = {
   'home.handover-offered': 'Offered a home', 'home.handover-declined': 'Home turned down', 'home.handover-withdrawn': 'Home no longer offered', 'home.handover': 'Home handed over',
   'home.invited': 'Asked into a home', 'home.joined': 'Joined a home', 'home.invitation-declined': 'Home invitation turned down', 'home.invitation-withdrawn': 'Home invitation taken back',
   'account.jellyfin-disable': 'Jellyfin switched off', 'account.jellyfin-restore': 'Jellyfin back on', 'invite.claimed': 'Joined with an invite', 'invite.ready': 'Ready to go', 'invite.provisioning-failed': 'Jellyfin account not made',
-  'account.group': 'Group changed', 'account.exception': 'Something of their own', 'account.exception-lifted': 'No longer something of their own', 'account.exception-ended': 'Something of their own ended', 'group.deleted': 'Group deleted', 'admins.areas': 'What admins get to', 'server.features': 'What everyone gets',
+  'account.group': 'Group changed', 'account.exception': 'Something of their own', 'account.exception-lifted': 'No longer something of their own', 'account.exception-ended': 'Something of their own ended', 'group.deleted': 'Group deleted', 'admins.areas': 'What admins get to', 'server.features': 'Everyone changed',
   'member.grant-updated': 'What they may invite', 'member.approved': 'An invite to give away', 'member.denied': 'No invite to give away',
 };
 const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
@@ -221,7 +249,7 @@ export function didWords({ event, details }: Pick<Did, 'event' | 'details'>, nam
   if (event === 'account.exception-lifted' && right) return { label: right.label, line: 'Back to how it was' };
   if (event === 'account.exception-ended' && Array.isArray(details?.rights)) return { label, line: details.rights.map((id) => labelOf(String(id))).join(', ') };
   if (event === 'group.deleted') return { label, line: text(details?.name) };
-  if (event === 'server.features') return { label, line: Object.entries((details?.features ?? {}) as Partial<ServerFeatures>).map(([id, on]) => `${labelOf(id)}: ${on ? 'On' : 'Off'}`).join(', ') || undefined };
+  if (event === 'server.features') return { label, line: Object.entries({ ...(details?.features ?? {}) as Partial<ServerFeatures>, ...(details?.rights ?? {}) as Base }).map(([id, value]) => { const right = rightOf(id); return right ? `${fullName(right)}: ${says(right, value, names)}` : labelOf(id); }).join(', ') || undefined };
   if (event === 'admins.areas') {
     const changed = Object.entries((details?.areas ?? {}) as Record<string, string>).map(([id, level]) => `${areas.find((area) => area.id === id)?.label ?? id}: ${levels.find(({ value }) => value === level)?.label ?? level}`);
     for (const [id, value] of Object.entries((details?.features ?? {}) as AdminFeatures)) {

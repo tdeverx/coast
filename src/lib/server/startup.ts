@@ -10,7 +10,9 @@ import { runtimeEvidence } from './diagnostics/runtime';
 import {closeDb} from './db';
 import { closeAllLines } from '#lib/playback/synced/lines.server.js';
 import { dressEveryone } from '#lib/core/profile/avatar-storage.server.js';
+import { getConfig } from './config';
 import { classifyFailure, logDiagnostic } from './diagnostics';
+import { readCopies } from './storage/artwork-copies.server';
 import { startPushes, stopPushes } from './push/round.server';
 import { startDiscord, stopDiscord } from '#lib/providers/discord/status.server.js';
 import { startBackupScheduler } from '#lib/backups/service.server.js';
@@ -64,6 +66,8 @@ export function initializePlatform(registerHandlers?: () => void): Promise<void>
     registerHandlers?.();
     // Nobody waits for a picture, and the next start tries again.
     void dressEveryone().catch((cause) => logDiagnostic('warn','application.failed',{operation:'settings',failure:classifyFailure(cause)}));
+    // The same for the pictures already here. What went wrong is logged where they are kept.
+    void getConfig().then(({ artworkCopiesGiB }) => readCopies(artworkCopiesGiB)).catch(() => {});
     runtimeEvidence.start();
     process.once('SIGTERM',onShutdown);process.once('SIGINT',onShutdown);
     process.once('sveltekit:shutdown',onServerClosed);

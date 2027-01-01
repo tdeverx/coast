@@ -2,6 +2,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { backFromDiscord, codeOf, leaveForDiscord, linkDiscord, meet } from '#lib/providers/discord/connection.server.js';
 import { DiscordGone } from '#lib/providers/discord/api.server.js';
+import { notLinkedBy } from '#lib/providers/discord/callback.js';
 import { getSql } from '../db';
 import { AppError } from '../security/errors';
 import { classifyFailure, logDiagnostic } from '../diagnostics';
@@ -37,8 +38,10 @@ export async function landDiscord(event: From): Promise<string> {
   const { url, locals } = event, trip = await backFromDiscord(event), code = codeOf(url);
   if (trip?.why === 'link') {
     if (!locals.user || locals.user.id !== trip.userId || locals.home?.choosing || locals.home?.sessionId !== trip.sessionId) throw new AppError(403, 'This was started from another account. Start linking again.');
-    if (code) await linkDiscord(locals.user.id, trip, code);
-    return `/settings/connections?service=${trip.instanceId}`;
+    const back = `/settings/connections?service=${trip.instanceId}`;
+    if (!code) return `${back}&discord=${notLinkedBy(url.searchParams)}`;
+    await linkDiscord(locals.user.id, trip, code);
+    return back;
   }
   if (!trip) { if (locals.user) throw new AppError(410, 'That took too long, or it began in another browser. Start again.'); return door('over'); }
   if (!code) return door('no', trip.next);

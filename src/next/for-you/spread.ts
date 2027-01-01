@@ -17,7 +17,7 @@ export type Own =
   | { row: 'in-time' } | { row: 'tonight' } | { row: 'networks' } | { row: 'studios' } | { row: 'nights' } | { row: 'worlds' } | { row: 'loved' }
   | { row: 'top'; kind: 'movie' | 'show' }
   | { row: 'because'; seed: RowSeed<ShelfItem> } | { row: 'like'; seed: RowSeed<ShelfItem> } | { row: 'meets'; seeds: RowSeed[] }
-  | { row: 'genre'; genre: string; kind?: Kind; reason?: string; here?: boolean; /** Picked for everyone, not for you. */ general?: boolean }
+  | { row: 'genre'; genre: string; /** Only what is about this too: the page it stands on. */ also?: string; /** It begins with what stands in none of the rows above it. */ fresh?: boolean; kind?: Kind; reason?: string; here?: boolean; /** Picked for everyone, not for you. */ general?: boolean }
   | { row: 'by'; of: 'network' | 'studio'; name: string } | { row: 'here'; kind: Kind }
   | { row: 'found'; kind: Kind; variant: BrowseVariant; genre?: string; general?: boolean }
   /** What you listen to: what you had on this week, who you play, and what has one song only. For the page about music. */
@@ -33,7 +33,7 @@ export type Fixed = { row: 'new' } | { row: 'across' } | { row: 'friends' } | { 
 export type Spread = Own | Fixed;
 /** Walls of what someone made. Each leads to its page. */
 export const makes = (own: Own) => own.row === 'networks' || own.row === 'studios';
-export const keyOf = (one: Spread) => [one.row, 'medium' in one && one.medium, 'section' in one && one.section, 'kind' in one && one.kind, 'variant' in one && one.variant, 'genre' in one && one.genre, 'here' in one && 'here', 'of' in one && one.of, 'name' in one && one.name, 'at' in one && one.at > 0 && one.at, 'seed' in one && idOf(one.seed.item), 'seeds' in one && one.seeds.map(({ item }) => item.id).join()].filter(Boolean).join(' ');
+export const keyOf = (one: Spread) => [one.row, 'medium' in one && one.medium, 'section' in one && one.section, 'kind' in one && one.kind, 'variant' in one && one.variant, 'genre' in one && one.genre, 'also' in one && one.also, 'here' in one && 'here', 'of' in one && one.of, 'name' in one && one.name, 'at' in one && one.at > 0 && one.at, 'seed' in one && idOf(one.seed.item), 'seeds' in one && one.seeds.map(({ item }) => item.id).join()].filter(Boolean).join(' ');
 
 /** What stands above all albums. For You has none of these. */
 export const listened: Own[] = [{ row: 'music', of: 'repeat' }, { row: 'music', of: 'artists' }, { row: 'music', of: 'singles' }];
@@ -85,7 +85,7 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
   const [knownOne, knownTwo, knownThree] = from(known, start(known.length), 3), [one, two, ...others] = from(library, start(library.length), library.length);
   const when = <Item>(is: unknown, item: Item): Item[] => (is ? [item] : []);
   const elsewhere = firstOf(plan, day);
-  if (!plan.media.some(({ medium }) => medium === 'screen')) return [...elsewhere, ...when(plan.albums, { row: 'albums' as const })];
+  if (!plan.media.some(({ medium }) => medium === 'screen')) return [{ row: 'new' }, ...elsewhere, ...when(plan.albums, { row: 'albums' as const })];
   const rows: Spread[] = [
     ...when(hour >= EVENING[0] && hour < EVENING[1], { row: 'in-time' as const }),
     { row: 'new' },
@@ -117,7 +117,7 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
 }
 
 /**
- * For You: only what someone saved, follows or is in the middle of, and what they did. Nothing to find out about, which is what Discover is for.
+ * For You: only what someone saved, follows or is in the middle of, and what they did. What there is to find out about comes under it, in a visit of its own.
  * What to watch before the next one comes out, the collection someone is in, the evenings with friends and what they rated.
  */
 export function yours(plan: RowPlan | undefined, day = dayOf(), hour = new Date().getHours()): Own[] {
@@ -131,6 +131,11 @@ export function yours(plan: RowPlan | undefined, day = dayOf(), hour = new Date(
     ...when(plan.stars.length, { row: 'stars' as const }),
   ];
 }
+
+/** Which rows For You has of its own, so they are not there again in the rows that follow. */
+export const ofYours: ReadonlySet<Spread['row']> = new Set<Own['row']>(['in-time', 'before', 'collection', 'nights', 'stars']);
+/** Whether a page about one kind has this one: what is across the page, with friends or worth a look is about movies and shows. */
+export const fixedFor = ({ row }: Fixed, kind: Kind) => row === 'new' || kind === 'movie' || kind === 'show';
 
 /** What Coast's server says further down: `yours` comes from what you like, `general` is the same for everyone. */
 export type Said = { yours: DynamicRow[]; general: DynamicRow[] };

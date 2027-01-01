@@ -14,24 +14,29 @@ import {statedGenres, statedPeople, statementRatingMinimum} from './taste-said';
 import type {SharedTopics} from './taste-transfer';
 import {wordsFor} from '../topics';
 
-type WarmScore = {workId: string; score: number | null; confidence: number; returnTieBreak: number; trained: boolean};
+type WarmScore = {workId: string; score: number | null; confidence: number; returnTieBreak: number; trained: boolean; from: string};
+/** What has to be written for the saved scores to be right again. */
+export type ScoreChanges = {write: WarmScore[]; remove: string[]};
 
 /** On a provider-only refresh read just the borrowed terms. During the
  * original build only decode empty models, never the large training folds. */
 async function borrowedTopics(userId: string, publication: Publication | null) {
   const active = new Set(publication?.members.map(m => m.medium));
-  const borrowed = publication
-    ? publication.models.filter(m => m.fold === -1 && !active.has(m.medium))
-      .map(m => ({medium:m.medium, shared:JSON.parse(m.model).shared as SharedTopics | undefined})).filter(m => m.shared)
+  const rebuilt = (publication?.models ?? []).filter(m => m.fold === -1 && !active.has(m.medium))
+    .map(m => ({medium:m.medium, shared:JSON.parse(m.model).shared as SharedTopics | undefined})).filter(m => m.shared);
+  const saved = publication && !publication.kept.size ? []
     : await getSql()<{medium:TasteMedium; shared:SharedTopics}[]>`select medium, model->'shared' as shared
         from user_taste_match_models where user_id=${userId} and fold=-1 and model ? 'shared'`;
+  const borrowed = [...rebuilt, ...saved.filter(m => !publication || publication.kept.has(m.medium))];
   const words = [...new Set(Object.keys(borrowed[0]?.shared ?? {}).flatMap(wordsFor))];
   return {media:borrowed.map(m => m.medium), words};
 }
 
-/** Limit each read, not how many matching titles can receive a score. */
+/** Limit each read, not how many matching titles can receive a score. Gives back only what differs from what is saved.
+ * `current` says whether a saved row can still be read under the new publication. */
 export async function warmTasteScores(userId:string,region:string,config:FeatureConfig,evidence:InterestWork[],
-  profiles:Map<TasteMedium,{profile:LifetimeTasteProfile;reference:TasteReference}>, publication: Publication | null){
+  profiles:Map<TasteMedium,{profile:LifetimeTasteProfile;reference:TasteReference}>, publication: Publication | null,
+  current:(revision:string)=>boolean): Promise<ScoreChanges>{
   const sql=getSql();
   const mature = [...profiles].filter(([,row]) => row.profile.ratings >= statementRatingMinimum).map(([medium]) => medium);
   const statements = mature.length ? await savedStatements(userId) : [];
@@ -87,21 +92,34 @@ export async function warmTasteScores(userId:string,region:string,config:Feature
    and not exists(select 1 from tracking_state t where t.user_id=${userId} and t.media_id=w.id and (t.watched or t.dropped or t.collected or t.watchlist))
    ${config.homeOwnerId ? sql`and ${homeScreenLimit(userId, sql`w.id`)}` : sql``}
    order by medium,w.id`:[];
-  const match = rowMatcher(userId, config, region, publication);
-  const scores: WarmScore[] = [];
+  const before = new Map((await sql<(WarmScore & {revision:string})[]>`select work_id as "workId",score,confidence,revision,
+    (breakdown->>'returnTieBreak')::float8 as "returnTieBreak",breakdown->'trained'='true'::jsonb as trained,breakdown->>'from' as "from"
+    from user_taste_scores where user_id=${userId}`).map(row => [row.workId,row]));
+  let sameModel = false;
+  const match = rowMatcher(userId, config, region, publication, (id, from) => {
+    const row = before.get(id);
+    return sameModel && !!row && row.from === from && current(row.revision);
+  });
+  const write: WarmScore[] = [];
   for (const [medium, titles] of Map.groupBy(candidates, t => t.medium)) {
     const weights = profiles.get(medium)!.reference.returnWeights;
+    // A new model can score any title differently. What is saved only stands for the model it came from.
+    sameModel = !publication || publication.kept.has(medium);
     for (let offset = 0; offset < titles.length; offset += 300) {
       await assertJobLease(sql);
       const batch = titles.slice(offset, offset + 300);
-      const { matches, features, trained } = await match(batch);
+      const { matches, features, trained, from } = await match(batch);
       for (const { id } of batch) {
-        const item = matches.get(id);
-        if (!item || item.pending) continue;
-        scores.push({ workId: id, score: item.score, confidence: item.confidence, trained:trained.has(id),
-          returnTieBreak: tasteReturnTieBreak(weights, features.get(id) ?? {}) });
+        const item = matches.get(id), old = before.get(id);
+        if (item ? item.pending : !old) continue;
+        const now = { workId: id, score: item ? item.score : old!.score, confidence: item ? item.confidence : old!.confidence,
+          trained: item ? trained.has(id) : old!.trained, from: from.get(id)!,
+          returnTieBreak: tasteReturnTieBreak(weights, features.get(id) ?? {}) };
+        if (!old || !current(old.revision) || old.score !== now.score || old.confidence !== now.confidence
+          || old.trained !== now.trained || old.returnTieBreak !== now.returnTieBreak || old.from !== now.from) write.push(now);
+        before.delete(id);
       }
     }
   }
-  return scores;
+  return { write, remove: [...before.keys()] };
 }

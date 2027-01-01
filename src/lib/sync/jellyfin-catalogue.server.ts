@@ -8,6 +8,7 @@ import {
   type CatalogueTransaction
 } from '#lib/catalogue/service.server.js';
 import { conflictingIds, jellyfinCatalogueIdentity, titleDifference } from '#lib/catalogue/tmdb-match.server.js';
+import { moved } from './jellyfin-moved.server';
 import type { AvailableItem, Metadata } from '#lib/providers/contracts.js';
 import {
   externalIds,
@@ -105,6 +106,18 @@ export function preparePresentation(item: AvailableItem, instanceId: string, lib
     return createHash('sha256')
       .update(JSON.stringify([item.metadata, item.addedAt, item.access?.locationType, item.access?.sourceType]))
       .digest('hex');
+}
+
+/** A server can hold a title twice, such as in 4K, with a tag on one copy only. Each copy's tags count. One that nobody can find there any more doesn't. */
+export async function copiesTags(tx: CatalogueTransaction, instanceId: string, mediaId: string, item: AvailableItem) {
+  const own = item.metadata.tasteFeatures;
+  if (!own?.tags) return own;
+  const copies = await tx.execute<{ tags: { id: string; name: string }[] }>(sql`select snapshot->'tasteFeatures'->'tags' as tags from provider_items
+    where instance_id=${instanceId} and media_id=${mediaId} and external_id<>${item.id} and snapshot->'tasteFeatures'->'tags'->0 is not null
+    and (not exists(select 1 from availability a where a.provider_item_id=provider_items.id)
+      or exists(select 1 from availability a where a.provider_item_id=provider_items.id and a.state='available'))
+    order by external_id`);
+  return { ...own, tags: [...new Map([...own.tags, ...copies.flatMap(({ tags }) => tags)].map(tag => [tag.id, tag])).values()] };
 }
 
 export function catalogueIssue(instanceId: string, item: AvailableItem, reason: string, tmdbTitle: string | null = null) {
@@ -320,6 +333,7 @@ export async function linkCataloguePage(
           ...item.metadata,
           addedAt: item.addedAt,
           libraryHash,
+          libraryVersion: library ? item.version : undefined,
           catalogueMatch: jellyfinCatalogueIdentity(item),
           cataloguePlacement: existingMember ? undefined : row.placement
         }
@@ -355,7 +369,7 @@ export async function linkCataloguePage(
   if (existingMember) {
     // An authenticated light page confirms ownership only. As in the
     // single-item path, leave the shared presentation and taste data alone.
-    await tx.execute(sql`update availability a set state='unavailable' from provider_items pi
+    await tx.execute(sql`update availability a set state='unavailable',source=a.source || ${moved} from provider_items pi
       where a.provider_item_id=pi.id and a.state='available' and a.media_id<>pi.media_id
         and pi.id in (${sql.join(written.map(row=>sql`${row.id}::uuid`),sql`,`)})`);
   } else {
@@ -371,7 +385,7 @@ export async function linkCataloguePage(
     );
     const features = fresh.flatMap(({ item, mediaId }) =>
       item.metadata.tasteFeatures
-        ? [{ workId: mediaId, provider: 'jellyfin', features: item.metadata.tasteFeatures }]
+        ? [{ workId: mediaId, provider, features: item.metadata.tasteFeatures }]
         : []
     );
     if (features.length)

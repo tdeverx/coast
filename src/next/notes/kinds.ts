@@ -75,8 +75,8 @@ function knownOf({ media, actor, body }: NotificationEntry): Known {
   const title = media?.title ?? body?.split(' · ')[0] ?? '';
   return { title, art: media ? artOf(media.artwork, media.card) : undefined, who: actor?.username ?? 'Someone', faces: actor ? [{ name: actor.username, art: actor.avatar ?? undefined }] : undefined };
 }
-/** The server's words as they are, for what has no note of its own. */
-const plain = ({ title, body }: NotificationEntry, icon: IconName = 'bell'): Words => ({ icon, title: title || 'Something happened', line: body || undefined });
+/** The server's words as they are, for what has no note of its own, like all an automation says. About a title it has its picture. What went wrong keeps its sign. */
+const plain = ({ title, body, media }: NotificationEntry, icon: IconName = 'bell'): Words => ({ icon, art: media && icon !== 'warning' ? artOf(media.artwork, media.card) : undefined, title: title || 'Something happened', line: body || undefined });
 
 const did: Record<string, string> = { rating: 'your rating', favourite: 'your pin', watch: 'what you watched', listen: 'what you played', watchlist: 'what you saved' };
 function reaction(entry: NotificationEntry): Told {
@@ -312,6 +312,8 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     case 'automation-keep': return told(plain(entry, 'eyeOff'), { answers: asks(entry, [['Keep it', 'keep-it', 'It stays'], ['Let it go', 'let-it-go', 'Thanks for saying']]) });
     case 'automation-still': return told(plain(entry, 'eye'), { passes: true, answers: asks(entry, [['Still here', 'accept', 'Enjoy']]) });
     case 'automation-ask': return told(plain(entry, 'sparkle'), { answers: asks(entry, [['Yes', 'yes', 'Answered'], ['No', 'no', 'Answered']]) });
+    case 'automation-pick': return told(plain(entry, 'eye'), { answers: asks(entry, [['Keep', 'keep', 'It stays'], ['Pause', 'pause', 'Answered'], ['Drop', 'drop', 'Answered']]) });
+    case 'automation-in': return told(plain(entry, 'party'), { answers: asks(entry, [['I’m in', 'in', 'You’re in'], ['Not this time', 'out', 'Maybe next time']]) });
     case 'automation-admin': return told(plain(entry, 'shield'), { answers: asks(entry, [['Approve', 'accept', 'Approved'], ['Decline', 'decline', 'Declined']]) });
     default: return told(plain(entry));
   }

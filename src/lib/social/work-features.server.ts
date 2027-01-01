@@ -1,4 +1,5 @@
 import {joinedTopics} from '../topics';
+import {joinOwnTags} from './own-tags';
 import {getSql} from '#lib/server/db/index.js';
 import {trackReadQuery} from '#lib/server/db/read-cancellation.js';
 import {sourceOrder,type MetadataPolicy} from '#lib/catalogue/metadata/resolve.js';
@@ -183,6 +184,7 @@ export async function workTasteFeatures(ids:string[],policy?:MetadataPolicy,audi
    features.genres=features.genres.filter(genre=>!subjects.has(genre.name.trim().toLocaleLowerCase('en-US')));
    if(!features.genres.length)delete features.genres;
   }
+  if(features.tags&&(medium==='movie'||medium==='show'))features.tags=joinOwnTags(features.tags,features.genres);
   splitBuckets(features,row.overrideGenres!==null);
   return [row.id,features];
  }));

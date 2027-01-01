@@ -67,9 +67,9 @@ let looked = 0;
 /** Busy ends to the minute. For what comes once a day, every quarter of an hour is often enough. */
 export async function noticeRounds(now = new Date()) {
   await endBusy();
-  if (now.getTime() - looked < 15 * 60_000) return;
+  if (now.getTime() - looked < 15 * 60_000) return 0;
   looked = now.getTime();
-  await backstageDay(now);
-  await newThisWeek(now);
+  const told = await backstageDay(now) + await newThisWeek(now);
   await tellRemovals();
+  return told;
 }

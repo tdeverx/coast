@@ -14,7 +14,7 @@ import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { LibraryType, LibraryTypeSummary } from '#lib/library-types.js';
 import type { Maker, MakersAnswer } from '#lib/recommendations/your-rows.js';
 import { historyPath } from '../history/words';
-import { labelPath, searchWords, topicAt } from '#lib/topics.js';
+import { gathers, labelPath, searchWords, topicAt } from '#lib/topics.js';
 import { genreOf, historyOf, shelfOf, worksOf, type Shelf } from '../library/shelf.svelte';
 import { picturesOf } from '../pictures';
 import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
@@ -31,7 +31,7 @@ import { Answers } from './answers.svelte';
 import type { Door } from './doors';
 import type { House } from './house.svelte';
 import { pageOf, turnOf } from './turns';
-import { about, arrange, iconOf, inside, partOf, peopleOf, linesOf, lookOf, matches, noteOf, pathOf, personOf, ranked, sourceOf, titleOf, trailed, wayOf, type Control, type Item, type Person, type Step, type Title, type Way } from './found';
+import { about, answers, arrange, iconOf, inside, partOf, peopleOf, linesOf, lookOf, matches, noteOf, pathOf, personOf, ranked, sourceOf, titleOf, trailed, wayOf, type Control, type Item, type Person, type Step, type Title, type Way } from './found';
 
 /** What `worlds` on Coast's server answers for each, with one title of it for a picture. */
 export type WorldTile = { id: string; name: string; titles: number; have: number; seen: number; item: MediaView | null };
@@ -91,7 +91,7 @@ export class Bar {
   readonly list = $derived.by((): Item[] => {
     const text = this.query.trim(), next = this.step?.next?.() ?? [];
     if (this.step?.find) return text || !this.step.bare ? this.step.find(text).slice(0, this.#many) : [];
-    if (this.step) return text ? next.filter((item) => matches(`${item.name} ${item.also ?? ''}`, text)) : next;
+    if (this.step) return text ? next.filter((item) => answers(item, text)) : next;
     return text ? this.search(text) : [];
   });
   readonly current = $derived(this.list[Math.min(this.cursor, this.list.length - 1)]);
@@ -525,7 +525,7 @@ export class Bar {
     return all.length ? { id: `in-${of}`, name: of === 'studios' ? 'Studios' : 'Networks', icon: of === 'studios' ? 'film' : 'tv', also: one, note: String(all.length), art: wide(all[0]!.covers[0]), kind: 'page', fit: 'row', next: () => all.map(this.asMaker(of)) } : undefined;
   };
   asMaker = (of: 'studios' | 'networks') => ({ name, many, covers }: Maker): Item => ({ id: `${of}-${name}`, name, note: `${many} ${of === 'studios' ? 'movies' : 'shows'}`, icon: of === 'studios' ? 'film' : 'tv', kind: 'page', fit: 'row', art: covers[0] && picturesOf(covers[0], true)[0], to: `/${of}/${encodeURIComponent(name)}` });
-  asGenre = (name: string, at: number): Item => { const screen = [...(this.counts.movie?.covers ?? []), ...(this.counts.show?.covers ?? [])], cover = screen[at % Math.max(1, screen.length)]; return { id: `genre-${name}`, name, icon: 'layers', also: ['genre', 'theme', ...searchWords(name)].join(' '), kind: 'page', fit: 'row', art: cover && picturesOf(cover, true)[0], to: labelPath(name) }; };
+  asGenre = (name: string, at: number): Item => { const screen = [...(this.counts.movie?.covers ?? []), ...(this.counts.show?.covers ?? [])], cover = screen[at % Math.max(1, screen.length)]; return { id: `genre-${name}`, name, icon: 'layers', also: ['genre', 'theme', ...(gathers(name) ? [] : searchWords(name))].join(' '), names: gathers(name) ? searchWords(name) : undefined, kind: 'page', fit: 'row', art: cover && picturesOf(cover, true)[0], to: labelPath(name) }; };
   /** The library's places as cards: the genres, the studios and the networks, each with how many and a few posters. */
   readonly lists = $derived.by(() => {
     const tall = (covers: readonly Parameters<typeof picturesOf>[0][]) => covers.flatMap((cover) => picturesOf(cover, false).slice(0, 1)).slice(0, 6), movies = this.counts.movie?.covers ?? [], shows = this.counts.show?.covers ?? [];

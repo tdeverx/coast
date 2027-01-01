@@ -273,6 +273,7 @@ export async function syncSteamMetadata(action:OutboxAction){
   }
   // A stale Steam review does not invalidate IGDB identity, gallery or enrichment.
   // Re-evaluate each component on resume. The checkpoint holds only the frozen IDs.
+  // Reviews of a new game move by the day. Those of an older one are read again once a week.
   const candidates = sql`select e.external_id as id, g.id as game,
     (g.catalogue_facts->>'groupingVersion' is distinct from '1'
       or g.catalogue_facts->>'detailsVersion' is distinct from '2'
@@ -282,7 +283,7 @@ export async function syncSteamMetadata(action:OutboxAction){
     (coalesce((g.catalogue_facts->'enrichment'->>'checkedAt')::timestamptz,'epoch') <
       now() - case when jsonb_array_length(coalesce(g.catalogue_facts->'enrichment'->'incomplete','[]'))>0
                   then interval '1 hour' else interval '7 days' end) as enrich,
-    (coalesce((g.catalogue_facts->'reviews'->>'checkedAt')::timestamptz,'epoch') < now()-interval '1 day') as reviews,
+    (coalesce((g.catalogue_facts->'reviews'->>'checkedAt')::timestamptz,'epoch') < now()-case when g.release_date > now()-interval '90 days' then interval '1 day' else interval '7 days' end) as reviews,
     exists(select 1 from game_external_ids steam where steam.game_id=g.id and steam.provider='steam') as steam
     from game_external_ids e join games g on g.id=e.game_id
     where e.provider='igdb' and coalesce((g.catalogue_facts->>'metadataRetryAt')::timestamptz,now())<=now()`;

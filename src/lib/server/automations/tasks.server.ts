@@ -18,9 +18,9 @@ type Scope = 'all' | 'library' | 'users' | 'tracking' | 'lists' | 'metadata' | '
 /** The tasks that belong to a service. The others are the backup, how well titles match, and what Coast does beside the queue. */
 type Served = Exclude<TaskId, 'backup' | 'taste' | RoundId>;
 /** Where each task's timing is kept, which jobs it stands for, and how it is started by hand. `gate` says the scheduler can hold it back. */
-const kept: Record<Served, { providers: string[]; minutes: Field[]; on: Field; kinds: string[]; gate: boolean; runs: { provider: string; task: Scope; kind?: string }[] }> = {
+const kept: Record<Served, { providers: string[]; minutes: Field[]; on: Field; kinds: string[]; /** Goes with it, but is never held back or slowed down along. */ also?: string[]; gate: boolean; runs: { provider: string; task: Scope; kind?: string }[] }> = {
   library: { providers: ['jellyfin'], minutes: ['intervalMinutes'], on: 'libraryEnabled', kinds: ['jellyfin.library'], gate: true, runs: [{ provider: 'jellyfin', task: 'library' }] },
-  history: { providers: ['jellyfin'], minutes: ['userIntervalMinutes'], on: 'userSyncEnabled', kinds: ['jellyfin.sync'], gate: true, runs: [{ provider: 'jellyfin', task: 'users' }] },
+  history: { providers: ['jellyfin'], minutes: ['userIntervalMinutes'], on: 'userSyncEnabled', kinds: ['jellyfin.sync'], also: ['jellyfin.bootstrap'], gate: true, runs: [{ provider: 'jellyfin', task: 'users' }] },
   requests: { providers: ['seerr'], minutes: ['intervalMinutes'], on: 'enabled', kinds: ['seerr.sync'], gate: true, runs: [{ provider: 'seerr', task: 'all' }] },
   trakt: { providers: ['trakt'], minutes: ['intervalMinutes', 'listsIntervalMinutes'], on: 'enabled', kinds: ['trakt.import', 'trakt.lists-import', 'trakt.collection-project'], gate: true,
     runs: [{ provider: 'trakt', task: 'tracking', kind: 'trakt.import' }, { provider: 'trakt', task: 'lists' }] },
@@ -33,10 +33,10 @@ const kept: Record<Served, { providers: string[]; minutes: Field[]; on: Field; k
     runs: [{ provider: 'igdb', task: 'metadata', kind: 'igdb.steam-metadata' }, { provider: 'igdb', task: 'metadata', kind: 'igdb.game-credits' }] },
   // The finer ones. Each had a switch and an interval of its own with its service, and keeps them here.
   achievements: { providers: ['steam'], minutes: ['userIntervalMinutes'], on: 'userSyncEnabled', kinds: ['steam.achievements'], gate: true, runs: [{ provider: 'steam', task: 'users' }] },
-  live: { providers: ['jellyfin', 'trakt', 'steam'], minutes: ['liveIdleMinutes'], on: 'liveEnabled', kinds: ['jellyfin.live', 'trakt.live', 'steam.live'], gate: false,
+  live: { providers: ['jellyfin', 'trakt', 'steam'], minutes: ['liveIdleMinutes'], on: 'liveEnabled', kinds: ['jellyfin.live', 'trakt.live', 'steam.live'], also: ['social.checkin-complete'], gate: false,
     runs: [{ provider: 'jellyfin', task: 'live' }, { provider: 'trakt', task: 'live' }, { provider: 'steam', task: 'live' }] },
   streams: { providers: ['jellyfin'], minutes: ['streamsIntervalMinutes'], on: 'streamsEnabled', kinds: ['jellyfin.streams'], gate: false, runs: [{ provider: 'jellyfin', task: 'streams', kind: 'jellyfin.streams' }] },
-  updates: { providers: ['jellyfin'], minutes: ['updatesIntervalMinutes'], on: 'updatesEnabled', kinds: ['jellyfin.updates'], gate: false, runs: [{ provider: 'jellyfin', task: 'streams', kind: 'jellyfin.updates' }] },
+  updates: { providers: ['jellyfin'], minutes: ['updatesIntervalMinutes'], on: 'updatesEnabled', kinds: ['jellyfin.updates'], also: ['jellyfin.delta'], gate: false, runs: [{ provider: 'jellyfin', task: 'streams', kind: 'jellyfin.updates' }] },
   catalogue: { providers: ['jellyfin', 'trakt'], minutes: ['catalogueIntervalMinutes'], on: 'catalogueEnabled', kinds: ['catalogue.user-scan', 'trakt.air-schedule'], gate: true,
     runs: [{ provider: 'jellyfin', task: 'catalogue' }, { provider: 'trakt', task: 'catalogue' }, { provider: 'trakt', task: 'metadata', kind: 'trakt.air-schedule' }] },
 };
@@ -170,7 +170,7 @@ export async function taskGate(db: Sql = getSql(), paused = false) {
 }
 /** Whether a task waits right now. */
 export const waits = (id: string) => isTask(id) && kindsOf(id).some((kind) => since.has(kind));
-export const kindsOf = (id: TaskId): string[] => (id === 'backup' ? [] : isRound(id) ? [kindOf(id)] : isServed(id) ? kept[id].kinds : [tasteKind]);
+export const kindsOf = (id: TaskId): string[] => (id === 'backup' ? [] : isRound(id) ? [kindOf(id)] : isServed(id) ? [...kept[id].kinds, ...(kept[id].also ?? [])] : [tasteKind]);
 /** A task as it stands: its timing from the service, and what was added to it. */
 export function shown(id: TaskId, timing: Timing, row?: { steps: Step[]; locked: boolean }): Automation {
   const usual = taskOf(id, timing);

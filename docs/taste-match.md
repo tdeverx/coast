@@ -12,6 +12,26 @@ The page of a studio, a network, a genre, a theme or someone says the same about
 
 The movie and show scorer retains the calibrated personal estimate unless the viewer's other rated works support an adjustment. It compares verified creative teams, tests personal agreement with sufficiently supported TMDB ratings, and checks combinations of company, people, credits and story. For the last two rules the closest liked comparison limits the penalty. A comparison can cool a match towards 50 and never takes it below, so a title only counts as a dislike when the person's own fit says so. A tie keeps the personal estimate. An unseen title uses the full profile. A known title uses a model trained with its family held out, so its own rating cannot supply its prediction. [Creative teams](audits/2026-11-23-taste-raw-start/README.md) · [Personalised reception](audits/2026-11-23-taste-raw-start/positive-evidence.md) · [Similarity cap](audits/2026-11-23-taste-raw-start/margin.md) · [Highly rated titles](audits/2026-11-23-taste-raw-start/favourite-tail.md)
 
+## Movies and shows: what a title is made of
+
+The match of a movie or a show compares what titles are made of: genres, tags, cast, directors, writers, composers, studios and networks, series, year and audience score. Most of all it looks at how those go together. `taste-details.ts` does the comparing. `taste-details.server.ts` turns Coast's own details into what it reads, and someone's history into opinions.
+
+- **Nothing is stored about single titles.** `assets/taste-details.bin` holds a list of words, what each word means next to the others, and how much each kind of detail tends to matter. There are no titles, no ids, no people and no ratings in it. A title nobody has ever heard of is compared the same way as a famous one.
+- **Words, not labels.** A tag is read word by word, and words that turn up on the same kind of title lie close together. So "gay", "queer" and "lgbt" count as nearly the same, and so do "heist" and "robbery". A word it doesn't know still counts as a tag.
+- **The same themes as everywhere else.** A tag also counts as the theme the [shared vocabulary](../src/lib/topics/words.ts) puts it under, and as the wider one above that. So a title tagged "trans woman" can join a combination with Queer. Both stay known by their own name too.
+- **Tags from someone's own server.** Movies and shows bring their Jellyfin tags along, kept per server in `work_features`. `own-tags.ts` leaves out tags that only run a library: quality, source, who asked for it or may see it. A tag the title already has from TMDB counts once, by name or by theme. Own tags come first, and one that nobody else uses still counts as itself, so its ratings decide what it means. Tags also put a title on the pages of the themes they belong to. They never change who can see what. In reasons, a tag no theme has is only called "Other themes".
+- **Together.** For every title someone rated, it works out what the two have in common: the same people, the same pair of genres, the same ideas in the same genres. Titles that share more at once count for more.
+- **What goes in.** Everything someone rated, at full weight. An answer about a title counts half and a refusal a fifth, as in the personal fit. A publication keeps these opinions in `user_taste_match_models.evidence`. Movies are judged by movies and shows by shows.
+- **What comes out.** The stars this person would probably give, on the same scale as the match: 3 is 50, 4 is 80, 5 is 100. With fewer than five opinions the personal fit keeps the rest of the say.
+- **A like never counts against something similar.** Four stars or more are read as at least what was to be expected of that person for that title.
+- **Under 50 needs both.** A match goes below the middle only when the personal fit says so too and the details are clearly below it. Hiding something the viewer would like is the worse mistake.
+- **Their own words stay on top.** A statement moves this match by as many points as it moves the personal one. A combination they proved to love keeps its match.
+- **A title they watched or rated** is judged as if they had never said anything about it or its family. One they only answered about is judged without that answer. What they think of its family still counts there, as it does in the personal fit.
+
+The personal fit still decides whether there is a match at all, how sure it is, and which reasons are shown. The difference between the two is its own line, "How its details go together".
+
+`COAST_TASTE=personal` in the server's environment and a restart bring back the personal fit alone. Every match is worked out again once, either way. If the file is missing or damaged Coast logs it and does the same.
+
 ## The number on the card
 
 - Show one personal match percentage. Around 50 means the evidence for and against enjoyment balances. Higher and lower scores should both be attainable. Reserve the extremes for unusually consistent evidence. A title with too little evidence for a personal judgment can have no score.
@@ -55,7 +75,13 @@ Someone can say outright that they love, like, dislike or hate a genre, a theme,
 
 Equivalent spellings such as SciFi, Sci-Fi and Science Fiction count once. When the viewer has saved different answers under those names, the latest one determines the score. Confirmation, exceptions and offers to suggest less refer to that same saved answer. Each original stays editable. Removing the newest one leaves an earlier answer in effect if there is one.
 
-The [shared vocabulary](../src/lib/topics/words.ts) keeps a narrower subject such as Queer romance under its own name. Titles with it also appear on both wider pages. A declaration about the narrower subject never becomes a preference for either wider one.
+The [shared vocabulary](../src/lib/topics/words.ts) keeps a narrower subject such as Queer romance under its own name. Titles with it also appear on both wider pages. A topic with `searchAs`, such as Gay or Lesbian under Queer, has its own page, and search offers the wider one. A declaration about the narrower subject never becomes a preference for either wider one.
+
+### Rows on a genre or theme page
+
+`GET /api/v1/topics/rows` cuts a page into its narrower topics and its combinations: Queer has Queer horror, Queer romance, Gay and Lesbian. [The rules](../src/lib/recommendations/topic-rows.ts) hold for every topic, without a list for any one of them. A title counts only where its topic is certain. A row needs three titles, leaves out what nearly the whole page has, and goes when most of its titles already stand in a smaller row. Two themes never make a row without a genre. What the viewer likes comes first, then the fullest. A topic with `searchAs` has rows only on the page it is found in. Any other page shows the wider one, so Horror has Queer horror and no Gay horror.
+
+In search, the wider topic answers to the full names of what is in it. "gay" finds Queer. "friend" does not, although "gay friend" is one of its names.
 
 [Resolve joined provider genres](../src/lib/topics.ts) using the title’s own tags. An uncertain half cannot exclude a title, produce a score or raise a match alone. It contributes weakly alongside a confirmed preference. The learner only gets confirmed halves. An editor’s literal joined label remains intact.
 

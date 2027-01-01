@@ -34,7 +34,6 @@
   import { telling } from './reports/telling';
   import { askFor, asking } from './requests/asking';
   import { leftToAsk } from './requests/words';
-  import { asker } from './ask.svelte';
   import { Hub, provideHub } from './hub/hub.svelte';
   import { Yours } from './settings/yours.svelte';
   import { onDevice, wearThemes } from './settings/themes.svelte';
@@ -50,6 +49,7 @@
   import HubSide from './hub/HubSide.svelte';
   import { History } from './notes/history.svelte';
   import { told } from './notes/told';
+  import { cameBack } from './settings/yours/back.svelte';
   import { player, stopPlayback } from '#lib/playback/client.svelte.js';
   import { actionFeedback } from '#lib/ui/action-feedback.svelte.js';
   import { leaveSynced, pollSynced, restoreSynced, syncedPlayer } from '#lib/playback/synced/client.svelte.js';
@@ -169,12 +169,6 @@
     if (first === 'search') { if (page.url.pathname !== '/search') void search.seek(searchParams); return true; }
     if (first === 'planning' && hub.planning.can && searchParams.has('party')) { void hub.planning.read(); hub.plan(`party:${searchParams.get('party')}`); return true; }
     // What an email or another app leads to.
-    // Join the party on someone's Discord profile. A browser only plays after a press, so it asks here.
-    if (first === 'for-you' && searchParams.has('join')) {
-      const who = searchParams.get('join')!;
-      if (hub.may().parties && who !== user?.id) asker.now = { title: 'Join the party?', message: 'You watch along from where they are.', yes: 'Join', run: () => void hub.going.along(who) };
-      return true;
-    }
     if (first === 'for-you' && searchParams.has('friends') && hub.may().friends) { hub.meet(); return true; }
     if (first === 'for-you' && searchParams.has('notifications')) { hub.hear('activity'); return true; }
     // An address in Backstage someone came to with a PIN.
@@ -182,6 +176,7 @@
     // Backstage has no page but the canvas of an automation. Everything else in it opens here, for whoever runs the server.
     if (first === 'backstage') { const path = pathname.split('/').slice(2).filter(Boolean).map(decodeURIComponent); if (locked && isCanvas(path)) { hub.proves?.(() => void goto(`/${['backstage', ...path].map(encodeURIComponent).join('/')}`)); return true; } if (!(admin || locked) || restricted || isCanvas(path)) return false; hub.see(addressOf(path)); return true; }
     if (first !== 'settings') return false;
+    cameBack(searchParams.get('discord'));
     hub.set(section === 'notifications' || section === 'playback' ? [section] : section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted || searchParams.get('view') === 'profile' ? ['profile', ...(home && !restricted ? [home] : [])] : ['security']);
     const behind = new URLSearchParams(hash.slice(1)), link = behind.get('confirm'), lets = behind.get('let');
     if (link && user) void safe.read(user.id).then(() => safe.confirm(link));

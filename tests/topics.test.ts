@@ -72,3 +72,17 @@ test('joined labels use only evidence on this title, including both and neither'
   }
   expect(pageTopic('Politics')?.trait).toBe('tag:politics');
 });
+
+test('queer themes stay apart for a match and have their own pages, and say which one search offers', () => {
+  expect(canonicalTrait('tag:queer stories')).toBe('tag:queer');
+  expect(topicPath('Queer stories')).toBe('/genres/Queer');
+  expect(topicPath('Gay theme')).toBe('/genres/Gay');
+  for (const tag of ['LGBTQIA+', 'glbt', 'homosexuality']) expect(resolveTopics({tags:[tag]}).map(t => t.name)).toEqual(['Queer']);
+  for (const [tag, name] of [['gay','Gay'], ['lesbian relationship','Lesbian'], ['transgender woman','Transgender'], ['nonbinary','Non-binary'], ["boys' love (bl)","Boys' love"]]) {
+    expect(resolveTopics({tags:[tag]}).map(t => t.name)).toEqual([name]);
+    expect(pageTopics({tags:[tag]}).map(t => t.name)).toContain('Queer');
+    expect(pageTopic(tag)?.searchAs).toBe('Queer');
+  }
+  expect(pageTopic('Queer')?.searchAs).toBeUndefined();
+  for (const tag of ['drag', 'drag racing', 'trans', 'pride', 'homophobia']) expect(resolveTopics({tags:[tag]})).toEqual([]);
+});

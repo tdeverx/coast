@@ -55,14 +55,17 @@ const jellyfinPreferenceDefaults = {
 
 export async function applyJellyfinPreset(adapter:JellyfinAdapter,id:string,remote:Awaited<ReturnType<JellyfinAdapter['userForProvisioning']>>,
   defaults:InviteDefaults,coastUserId:string,disabled=false,previous:JellyfinSettings={},
-  previousConfiguration?: InviteDefaults['jellyfinConfiguration']) {
+  previousConfiguration?: InviteDefaults['jellyfinConfiguration'], enforce=true) {
   const policy={...provisionPolicy(remote.Policy,defaults.folders,defaults.jellyfin,previous),IsDisabled:disabled};
   // Coast is the managed account's connection. Keep it in an explicit allowlist.
   if(!policy.EnableAllDevices)policy.EnabledDevices=[...new Set([...(defaults.jellyfin.EnabledDevices??[]),coastUserId])];
   const released=Object.fromEntries(Object.entries(jellyfinPreferenceDefaults)
     .filter(([key])=>previousConfiguration && Object.hasOwn(previousConfiguration,key) &&
       !Object.hasOwn(defaults.jellyfinConfiguration??{},key)));
-  const preferences={...released,...defaults.jellyfinConfiguration};
+  // How someone starts out is theirs to change after, so unless it is enforced only what is said anew is written.
+  const said=Object.fromEntries(Object.entries(defaults.jellyfinConfiguration??{})
+    .filter(([key,value])=>enforce || JSON.stringify(previousConfiguration?.[key as keyof typeof previousConfiguration])!==JSON.stringify(value)));
+  const preferences={...released,...said};
   if(Object.keys(preferences).length){
     if(!remote.Configuration)throw new AppError(409,'Jellyfin did not provide this user’s configuration.');
     await adapter.setProvisionConfiguration(id,{...remote.Configuration,...preferences});

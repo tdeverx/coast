@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { flat } from '../src/lib/automations/steps';
-import { all, blockOf, blocks, open, says, type Scope } from '../src/lib/automations/blocks';
-import { cannot, runs } from '../src/lib/automations/hooked';
-import { minutesOf, named, oftenOf, ready, starters, taskOf, tasks } from '../src/lib/automations/ready';
+import { all, blockOf, blocks, choices, name, open, says, type Scope } from '../src/lib/automations/blocks';
+import { can, cannot, runs } from '../src/lib/automations/hooked';
+import { filled, minutesOf, named, oftenOf, ready, starters, taskOf, tasks } from '../src/lib/automations/ready';
 import { againstAt, find, lacks, made, put, take, touches, troubles } from '../src/lib/automations/steps';
 
 const names = (steps: Parameters<typeof flat>[0]) => flat(steps).map((step) => (step as ReturnType<typeof made>).block);
@@ -42,6 +42,8 @@ test('says what no longer fits, and what is missing', () => {
   expect(troubles(steps).get('send')).toBe('Needs a request');
   expect(lacks(steps)).toBeTruthy();
   expect(lacks([])).toBeTruthy();
+  const access = (to: string) => troubles([made('person'), made('access-to', { id: 'access', set: { do: to, what: ['every-library'], days: '7' } })]).get('access');
+  expect([access('give'), access('take-away')]).toEqual([undefined, 'Every library can only be given']);
   expect(lacks([made('request')])).toBeTruthy();
   expect(lacks([made('request'), made('approve')])).toBeUndefined();
   expect(find(steps, 'nothing')).toBeUndefined();
@@ -69,18 +71,36 @@ test('what comes with Coast works as it stands', () => {
   expect(says(blockOf('every').options![0]!, '15-minutes')).toBe('15 minutes');
 });
 test('what Coast cannot run yet is said, and only what leads nowhere stops it', () => {
-  const fair = ready().find(({ id }) => id === 'fair')!, own = [made('won'), made('note')];
+  const fair = ready().find(({ id }) => id === 'fair')!, own = [made('person'), made('season')];
   expect(runs(fair.steps)).toBe(true);
   expect(cannot(fair.steps)).toEqual([]);
   // Kept by who already had it, and said.
   expect(cannot([made('person'), made('limit')])).toEqual(['Coast can’t do “Set their Seerr quota” yet. It leaves that step out.']);
-  expect(runs(own)).toBe(false);
+  // Something it would do is only left out. All that starts, checks, waits or asks can be done today.
+  expect(runs(own)).toBe(true);
+  expect(cannot(own)).toEqual(['Coast can’t do “Set the season” yet. It leaves that step out.']);
+  expect(blocks.filter(({ id, as, old }) => as !== 'Then' && !old && !can(id))).toEqual([]);
+  expect(cannot([made('person'), made('invite')])).toEqual(['Choose a group for “Make an invite” first.']);
   expect(cannot(taskOf('library', { on: true, minutes: 10 }).steps)).toEqual([]);
 });
 
-test('one that starts from something Coast doesn’t notice says that it can’t run', () => {
+test('what Coast notices now starts one, and a step that names nothing yet says so', () => {
   const from = (id: string, set: Record<string, string | string[]>) => [made(id, { set })];
-  expect([runs(from('fails', { what: ['emails'] })), runs(from('fails', { what: ['emails', 'backups'] })), runs(from('fails', { what: [] }))]).toEqual([false, true, true]);
-  expect([runs(from('access', { what: 'playing' })), runs(from('access', { what: 'a-library' }))]).toEqual([false, true]);
+  expect([runs(from('fails', { what: ['emails'] })), runs(from('access', { what: 'playing' })), runs([made('won'), made('note')])]).toEqual([true, true, true]);
   expect(cannot(from('time', { often: 'monday' }))).toEqual([]);
+  expect(cannot([made('person'), made('move')])).toEqual(['Choose a group for “Move them to a group” first.']);
+  expect(cannot([made('person'), made('move', { set: { to: 'some-group' } })])).toEqual([]);
+});
+
+test('a choice shows what this server has to name, and only what was an example before goes back to the start', () => {
+  const which = blockOf('list').options![0]! as Parameters<typeof choices>[0], to = blockOf('move').options![0]! as Parameters<typeof choices>[0];
+  expect(choices(which).map(({ value }) => value)).toEqual(['up-next', 'later', 'watched']);
+  expect(choices(to).map(({ label }) => label)).toEqual(['None yet']);
+  name({ lists: [{ value: 'abc', label: 'Rainy days' }], groups: [{ value: 'g1', label: 'Family' }] });
+  expect(choices(which).map(({ label }) => label)).toEqual(['Up next', 'Later', 'Watched', 'Rainy days']);
+  expect(choices(to).map(({ label }) => label)).toEqual(['Family']);
+  expect([says(which, 'abc'), says(which, 'gone')]).toEqual(['Rainy days', 'Something else']);
+  name({});
+  const kept = filled([{ id: 'time', block: 'time', set: { often: 'day', at: '10:00' } }, { id: 'list', block: 'list', set: { which: 'film-night' } }, { id: 'unlist', block: 'unlist', set: { which: 'abc' } }]);
+  expect(kept.slice(1).map(({ set }) => set.which)).toEqual(['up-next', 'abc']);
 });

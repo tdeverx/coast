@@ -18,6 +18,7 @@ import { suggested } from '#lib/social/taste-said.server.js';
 import { comingUp } from './coming-up.server';
 import { interestWorks } from './interests.server';
 import { saidGenres } from './said-genres.server';
+import { knownKinds } from './known-kinds';
 import type { MakerKind } from '#lib/media/makers.js';
 import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowMedium, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
 import { followedFrom } from '#lib/catalogue/show-links.server.js';
@@ -73,8 +74,10 @@ export async function yourRows(userId: string, row: string, url: URL, signal: Ab
 async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
   const config = await getFeatureConfig(userId), db = getDb();
   const personal = config.features.personalisation, screen = config.features.screen;
+  // Each medium is asked for on its own: an answer holds so many titles, and whoever watches much would have no games or books in it.
+  const mediumsOn = [...(screen ? ['screen' as const] : []), ...OTHERS.filter(medium => categoryEnabled(config, medium))];
   const [all, sources, given, decades, albums, collections, releases, before, networks, studios, nights, loved, worlds] = await Promise.all([
-    personal ? interestWorks(userId) : [],
+    personal ? Promise.all(mediumsOn.map(medium => interestWorks(userId, medium))).then(lists => lists.flat()) : [],
     browseSources('screen', config.enableTrakt),
     screen ? db.execute<{ value: number }>(sql`
       select r.value from ratings r join media m on m.id=r.media_id and m.kind in ('movie','show') and not m.catalogue_excluded
@@ -111,6 +114,7 @@ async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
   ];
   return {
     media: media.sort((a, b) => b.much - a.much),
+    picks: personal ? knownKinds(all).filter(kind => categoryEnabled(config, kind === 'movie' || kind === 'show' ? 'screen' : kind === 'album' ? 'music' : kind)) : [],
     social: config.features.social,
     // Its name is cut out of its wide picture, so one without that cannot stand in a title.
     seeds: cards.filter(item => item.backdrop).map(item => ({ item, liked: chosen.get(item.id)!.positive })),

@@ -49,6 +49,8 @@ export type Item = {
   title?: Title; person?: Person;
   /** What else it answers to. */
   also?: string;
+  /** Whole names it answers to as well. One word of a longer one is not enough, or "friend" would find a theme for "gay friend". */
+  names?: readonly string[];
   /** Set right here, in the bar. */
   control?: Control;
   /** Where it leads outside Coast. */
@@ -131,16 +133,20 @@ function byPart(list: Item[], more: More | undefined, out = false): Item[] {
 }
 /** The best answer is the big one, when it is a good one and there is a picture to be big with. The rest stands by type. */
 function split(list: Item[], text: string, more?: More): Item[] {
-  const best = list[0]?.kind === 'title' && list[0].title?.wide && searchScore(text, labelsOf(list[0])) >= GOOD ? { ...list[0], fit: 'banner' as const } : undefined;
+  const best = list[0]?.kind === 'title' && list[0].title?.wide && searchScore(text, labelsOf(list[0], text)) >= GOOD ? { ...list[0], fit: 'banner' as const } : undefined;
   return [...(best ? [best] : []), ...byPart(best ? list.slice(1) : list, more)];
 }
 const wordsOf = (item: Item) => [item.name, item.also, item.title?.original, item.title?.by].filter(Boolean).join(' ');
-const labelsOf = (item: Item): SearchLabels => ({ title: item.name, originalTitle: item.title?.original, authors: item.title?.by ? [item.title.by] : [], captionSubtitle: item.also });
+/** Which of its whole names was typed, or the start of it. */
+const namedBy = ({ names }: Item, text: string) => { const spaced = (words: string) => plain(words.replace(/[-/]/g, ' ')), typed = spaced(text); return names?.find((name) => { const whole = spaced(name); return whole.includes(' ') ? typed.includes(' ') && whole.startsWith(typed) : matches(whole, text); }); };
+/** Whether it is an answer to what was typed. */
+export const answers = (item: Item, text: string) => matches(wordsOf(item), text) || !!namedBy(item, text);
+const labelsOf = (item: Item, text: string): SearchLabels => ({ title: item.name, originalTitle: item.title?.original, authors: item.title?.by ? [item.title.by] : [], captionSubtitle: namedBy(item, text) ?? item.also });
 /** by hand: the name itself, and a good answer, as `searchScore` counts them */
 const EXACT = 1000, GOOD = 550;
 /** The best answer first. Among titles their own come before what is only there, but never before the very name that was typed, and a poor answer stays a poor one. */
 export function ranked(list: Item[], text: string): Item[] {
-  const all = rankSearch(list.map((item) => ({ item, ...labelsOf(item) })), text), step = (one: (typeof all)[number]) => { const score = searchScore(text, one); return score >= EXACT ? 0 : score < GOOD ? 3 : one.item.title!.mine ? 1 : 2; };
+  const all = rankSearch(list.map((item) => ({ item, ...labelsOf(item, text) })), text), step = (one: (typeof all)[number]) => { const score = searchScore(text, one); return score >= EXACT ? 0 : score < GOOD ? 3 : one.item.title!.mine ? 1 : 2; };
   const titles = all.filter(({ item }) => item.title).map((one, at) => ({ one, at, step: step(one) })).sort((a, b) => a.step - b.step || a.at - b.at);
   let next = 0;
   return all.map((one) => (one.item.title ? titles[next++]!.one : one).item);
@@ -174,7 +180,7 @@ export function peopleOf(text:string, profiles:Item[], cast:Item[]) {
 type Knows = { known: Item[]; here: Item[]; /** The titles are the answer to what was typed before, so they are looked through here. */ before?: boolean };
 /** What is theirs and what is here, the best answer first. The server says which titles fit, also by a name they have elsewhere, so those stay. */
 export function inside(text: string, { known, here, before = false }: Knows): Item[] {
-  const fits = (item: Item) => matches(wordsOf(item), text);
+  const fits = (item: Item) => answers(item, text);
   return ranked([...known.filter(fits).map((item): Item => (item.fit === 'half' ? { ...item, fit: 'line' } : item)), ...(before ? here.filter(fits) : here)], text);
 }
 /**
@@ -190,8 +196,8 @@ export function arrange(text: string, { away, onward, more, cast = [], ...knows 
   if (people.length) {
     // Keep every exact title in place, including a match outside the library.
     // Never split an existing group in two to insert People.
-    const exact = results.findLastIndex(item => item.title && searchScore(text, labelsOf(item)) >= EXACT);
-    let start = people.some(item => searchScore(text, labelsOf(item)) >= EXACT)
+    const exact = results.findLastIndex(item => item.title && searchScore(text, labelsOf(item, text)) >= EXACT);
+    let start = people.some(item => searchScore(text, labelsOf(item, text)) >= EXACT)
       ? Number(local[0]?.fit === 'banner') : first >= 0 ? Math.min(first, local.length) : local.length;
     start = Math.max(start, exact + 1);
     while (start < results.length && !results[start]?.above && start > 0) start++;

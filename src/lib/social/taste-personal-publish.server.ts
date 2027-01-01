@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {sql} from 'drizzle-orm';
 import type {Database} from '#lib/server/db/index.js';
 import {getSql} from '#lib/server/db/index.js';
@@ -9,6 +10,7 @@ import {visitTasteObservations} from './taste-history.server';
 import {tasteMedia,type TasteMedium} from './taste-profile';
 import {tasteOpportunityIds} from './taste-selection.server';
 import {workTasteFeatures} from './work-features.server';
+import {personalMatchVersion,shortlistScoreFormat} from './taste-cache.server';
 import {titleVotes, type PrivateTitleVote} from './taste-root.server';
 import {savedStatements} from './taste-said.server';
 import {sharedTopics} from './taste-transfer';
@@ -16,13 +18,15 @@ import type {Said, Statement} from './taste-said';
 import {scorePersonalTaste,preparePersonalCatalogue,type PersonalTasteObservation} from './taste-personal';
 import {fitWithTitleAnswers,type TasteV2Catalogue} from './taste-v2';
 import {comparisonDonors,selectedWork,type SelectedDonor,type SelectedWork} from './taste-selected-rules';
-import {buildFamilyAliases,familyFold,familyKeys,matchMetadata,packDonor,type MatchEvidence,type MatchMetadata} from './taste-personal-evidence.server';
+import {detailTasteOn,detailVotes} from './taste-details.server';
+import {buildFamilyAliases,familyFold,familyKeys,matchMetadata,packDonor,type FamilyAliases,type MatchEvidence,type MatchMetadata} from './taste-personal-evidence.server';
 
 type Tx=Parameters<Parameters<Database['transaction']>[0]>[0];
 type Member={id:string;medium:TasteMedium;fold:number};
 /** `model` is JSON. A large account has twelve models; as objects they take several times the memory. */
 type StoredModel={medium:TasteMedium;fold:number;model:string;evidence:MatchEvidence};
-export type Publication={members:Member[];models:StoredModel[]};
+/** `kept` are the media whose saved models were worked out from just the same: they have members here, but no models. */
+export type Publication={members:Member[];models:StoredModel[];kept:ReadonlySet<TasteMedium>};
 
 async function catalogueCounts(userId:string, media:TasteMedium[],config:FeatureConfig,region:string,
   history:Map<TasteMedium,PersonalTasteObservation[]>){
@@ -58,15 +62,28 @@ async function catalogueCounts(userId:string, media:TasteMedium[],config:Feature
 const onlyAnswer = ({work,answer,credits}:PersonalTasteObservation) =>
   !!answer && work.rating === null && !work.explicit && !work.implicit && !work.consumed && !credits?.length;
 
-/** A target family and a donor family must both be hidden from the model that estimates donor errors. */
-async function prepareMedium(medium:TasteMedium,observations:PersonalTasteObservation[],metadata:Map<string,MatchMetadata>,
-  catalogue:TasteV2Catalogue,asOf:number, statements: readonly Statement[]):Promise<Publication>{
-  const answers = observations.filter(onlyAnswer);
-  const history = answers.length ? observations.filter(row => !onlyAnswer(row)) : observations;
+type Families={aliases:FamilyAliases;members:Member[]};
+function findFamilies(medium:TasteMedium,observations:PersonalTasteObservation[],metadata:Map<string,MatchMetadata>):Families{
+  const history=observations.filter(row=>!onlyAnswer(row));
   const aliases=buildFamilyAliases(history.map(({work,features})=>({id:work.id,
     keys:familyKeys(work.id,metadata.get(work.id)?.collections??[],features)})));
   for (const row of history) row.family = aliases[row.work.id];
-  const members=history.map(({work})=>({id:work.id,medium,fold:familyFold(aliases[work.id]??work.id)}));
+  return {aliases,members:history.map(({work})=>({id:work.id,medium,fold:familyFold(aliases[work.id]??work.id)}))};
+}
+
+/** One number for everything about someone that a model is worked out from. The catalogue and the passing of time count
+ * as well, but hardly move in a week, and every model is worked out again after that. */
+function sourceOf(observations:PersonalTasteObservation[],metadata:Map<string,MatchMetadata>){
+  // The database gives the titles in any order.
+  const rows=observations.map(row=>createHash('md5').update(JSON.stringify([row,metadata.get(row.work.id)??null])).digest('hex')).sort();
+  return createHash('md5').update(rows.join()).digest('hex');
+}
+
+/** A target family and a donor family must both be hidden from the model that estimates donor errors. */
+async function prepareMedium(medium:TasteMedium,observations:PersonalTasteObservation[],metadata:Map<string,MatchMetadata>,
+  {aliases,members}:Families,catalogue:TasteV2Catalogue,asOf:number, statements: readonly Statement[]):Promise<StoredModel[]>{
+  const answers = observations.filter(onlyAnswer);
+  const history = answers.length ? observations.filter(row => !onlyAnswer(row)) : observations;
   const foldById=new Map(members.map(m=>[m.id,m.fold]));
   const folds=[...new Set(members.map(m=>m.fold))].sort();
   const direct:{work:SelectedWork;stars:number;features:PersonalTasteObservation['features'];fold:number}[]=[];
@@ -115,13 +132,13 @@ async function prepareMedium(medium:TasteMedium,observations:PersonalTasteObserv
     const score=independent.get(-1)!.get(item.work.id)??null;
     return {...item.work,stars:item.stars,native:score,publicNative:score};
   });
-  const models=saved.map(({fold,model})=>{
+  const opinions=medium==='movie'||medium==='show'?await detailVotes(observations,metadata,aliases):undefined;
+  return saved.map(({fold,model})=>{
     const scores=independent.get(fold)!;
-    const evidence:MatchEvidence=fold===-1?{families:aliases,donors:comparisonDonors(donors).map(packDonor)}:
+    const evidence:MatchEvidence=fold===-1?{families:aliases,donors:comparisonDonors(donors).map(packDonor),...(opinions?.length&&{opinions})}:
       {families:{},donors:[],residuals:Object.fromEntries([...scores].filter((entry):entry is [string,number]=>entry[1]!==null))};
     return {medium,fold,model,evidence};
   });
-  return {members,models};
 }
 
 /** The private label belongs to the same canonical work as a rating.
@@ -148,7 +165,7 @@ async function addTitleVotes(userId: string, config: FeatureConfig, region: stri
   }
 }
 
-export async function buildPersonalMatches(userId:string,config:FeatureConfig,region:string,votes?:PrivateTitleVote[]):Promise<Publication>{
+export async function buildPersonalMatches(userId:string,config:FeatureConfig,region:string,votes?:PrivateTitleVote[],reuse=false):Promise<Publication>{
   const media=tasteMedia.filter(m=>categoryEnabled(config,m.category));
   const history=new Map<TasteMedium,PersonalTasteObservation[]>(media.map(m=>[m.value,[]]));
   await visitTasteObservations(userId,[...new Set(media.map(m=>m.category))],config.metadataSource,region,
@@ -168,10 +185,8 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
   await addTitleVotes(userId, config, region, history, votes ?? await titleVotes(userId));
   const nonempty=media.filter(m=>history.get(m.value)!.length).map(m=>m.value);
   const tracked = nonempty.filter(m => history.get(m)!.some(row => !onlyAnswer(row)));
-  const shared = tracked.length >= 2 && tracked.length < media.length ? sharedTopics() : undefined;
-  const counts=await catalogueCounts(userId,nonempty,config,region,history);
-  const result:Publication={members:[],models:[]};
-  const asOf=Date.now();
+  const sharing = tracked.length >= 2 && tracked.length < media.length;
+  const facts=new Map<TasteMedium,Map<string,MatchMetadata>>(),families=new Map<TasteMedium,Families>(),sources=new Map<TasteMedium,string>();
   for(const {value:medium} of media){
     const observations=history.get(medium)!;
     const metadata=new Map<string,MatchMetadata>();
@@ -179,12 +194,37 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
       const batch=await matchMetadata(observations.slice(start,start+300).filter(r => r.statementEligible !== false).map(r=>r.work.id),userId);
       for(const [i,m] of batch)metadata.set(i,m);
     }
-    const pub=await prepareMedium(medium,observations,metadata,counts.get(medium)??preparePersonalCatalogue(medium,[]),asOf,statements);
-    // prepareMedium has resolved the transitive family aliases for these works.
+    sources.set(medium,sourceOf(observations,metadata));
+    families.set(medium,findFamilies(medium,observations,metadata));
+    facts.set(medium,metadata);
+  }
+  const common=JSON.stringify([shortlistScoreFormat,detailTasteOn,config,region,statements]);
+  for(const {value:medium} of media){
+    // What someone likes elsewhere stands in for a medium they have no history in.
+    const borrowed=sharing&&!tracked.includes(medium)?tracked.map(m=>sources.get(m)):[];
+    sources.set(medium,createHash('md5').update([common,sources.get(medium),...borrowed].join()).digest('hex'));
+  }
+  const saved=reuse?await getSql()<{medium:TasteMedium}[]>`
+    select m.medium from jsonb_to_recordset(${JSON.stringify([...sources].map(([medium,source])=>({medium,source})))}::text::jsonb) now(medium text,source text)
+    join user_taste_match_models m on m.user_id=${userId} and m.fold=-1 and m.medium=now.medium and m.evidence->>'source'=now.source
+    where m.published_at>now()-interval '7 days' and split_part(m.revision,':',-1)=${personalMatchVersion}`:[];
+  const kept=new Set(saved.map(row=>row.medium)),due=media.map(m=>m.value).filter(medium=>!kept.has(medium));
+  const shared = sharing && due.some(medium=>!tracked.includes(medium)) ? sharedTopics() : undefined;
+  const counts=await catalogueCounts(userId,nonempty.filter(medium=>!kept.has(medium)),config,region,
+    new Map([...history].filter(([medium])=>!kept.has(medium))));
+  const result={members:[] as Member[],models:[] as StoredModel[],kept};
+  const asOf=Date.now();
+  for(const {value:medium} of media){
+    const observations=history.get(medium)!,family=families.get(medium)!;
+    result.members.push(...family.members);
+    if(!kept.has(medium)){
+      const models=await prepareMedium(medium,observations,facts.get(medium)!,family,counts.get(medium)??preparePersonalCatalogue(medium,[]),asOf,statements);
+      for(const model of models)if(model.fold===-1)model.evidence.source=sources.get(medium);
+      result.models.push(...models);
+    }
     shared?.absorb(medium, observations);
-    result.members.push(...pub.members);
-    result.models.push(...pub.models);
     history.delete(medium);
+    facts.delete(medium);
   }
   const hints = shared?.result();
   if (hints) for (const row of result.models) {
@@ -197,14 +237,17 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
 }
 
 export async function savePersonalMatches(tx:Tx,userId:string,revision:string,publication:Publication){
-  await tx.execute(sql`delete from user_taste_match_members where user_id=${userId}::uuid`);
-  await tx.execute(sql`delete from user_taste_match_models where user_id=${userId}::uuid`);
+  const kept=JSON.stringify([...publication.kept]),members=publication.members.filter(member=>!publication.kept.has(member.medium));
+  await tx.execute(sql`delete from user_taste_match_members where user_id=${userId}::uuid and not ${kept}::text::jsonb ? medium`);
+  await tx.execute(sql`delete from user_taste_match_models where user_id=${userId}::uuid and not ${kept}::text::jsonb ? medium`);
+  // The same model is just as good for the newer history. Its date stays, so it is still worked out again within a week.
+  if(publication.kept.size)await tx.execute(sql`update user_taste_match_models set revision=${revision} where user_id=${userId}::uuid and revision<>${revision}`);
   // Serialize one model at a time; a large account can have many materialised folds.
   for(const {medium,fold,model,evidence} of publication.models)
     await tx.execute(sql`insert into user_taste_match_models(user_id,medium,fold,revision,model,evidence)
       values(${userId}::uuid,${medium},${fold},${revision},${model}::text::jsonb,${JSON.stringify(evidence)}::text::jsonb)`);
-  for(let start=0;start<publication.members.length;start+=500){
-    const rows=publication.members.slice(start,start+500);
+  for(let start=0;start<members.length;start+=500){
+    const rows=members.slice(start,start+500);
     await tx.execute(sql`insert into user_taste_match_members(user_id,medium,root,fold)
       select ${userId}::uuid,member.medium,member.id,member.fold from jsonb_to_recordset(${JSON.stringify(rows)}::text::jsonb)
       as member(id uuid,medium text,fold smallint)`);
