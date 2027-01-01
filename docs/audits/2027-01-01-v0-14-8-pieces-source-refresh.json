@@ -6,7 +6,8 @@
     "The hero turns from one title to the next as layers a hand can hold, and what is said on a wide card keeps the same distance from its side.",
     "The picture page offers the picture of a linked Jellyfin or Trakt account.",
     "An episode opens as a card over its show, with the ones before and after beside it, made from its existing page.",
-    "Beside the open one, an episode nobody has begun is called by its number."
+    "Beside the open one, an episode nobody has begun is called by its number.",
+    "Going back at once shows the page again, and a menu opened while the hero turns keeps its title."
   ],
   "files": {
     "package.json": {

@@ -186,6 +186,8 @@
     if (!all) return;
     if ((menu() || !!dialogs?.top)) later = all; else if (link.still) shown = after(all % titles.length); else for (let i = Math.abs(all); i; i--) turns.go(Math.sign(all));
   }
+  // Opened on the way, it keeps the one it was opened on.
+  $effect(() => { if (menu() || !!dialogs?.top) untrack(() => turns.keeps()); });
   $effect(() => { if (!(menu() || !!dialogs?.top) && later) { const by = later; later = 0; untrack(() => void step(by)); } });
   $effect(() => () => { leaving++; });
 
