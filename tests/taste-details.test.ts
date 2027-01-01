@@ -134,9 +134,15 @@ test('opinions about the other kind help out lightly, less with every one of its
   const alone=own(2),helped=[...alone,...lentVotes(model,alone,other)];
   expect(ask(helped,horror)-ask(helped,romance)).toBeGreaterThan(ask(alone,horror)-ask(alone,romance)+.2);
 });
-test('one opinion against a pattern of the other kind leaves that pattern behind, and nothing else',()=>{
+test('a lone opinion against a pattern of the other kind leaves that pattern behind, and nothing else',()=>{
   const loved=[5,4.5,5,5].map(s=>vote(horror,s)),other=[...loved,...[2,2.5,2].map(s=>vote(romance,s))];
   const against=[vote(horror,1),vote({genres:['Western'],tags:['desert']},4)],left=lentVotes(model,against,other).map(({root})=>root);
   expect(left).toEqual(other.slice(4).map(({root})=>root));
   expect(lentVotes(model,[vote(horror,4.5),vote({genres:['Western'],tags:['desert']},3)],other)).toHaveLength(other.length);
+});
+test('own opinions that disagree about a pattern only leave it behind when most go against it',()=>{
+  const other=[...[5,4.5,5,5].map(s=>vote(horror,s)),...[2,2.5,2].map(s=>vote(romance,s))],kept=(stars:number[])=>lentVotes(model,stars.map(s=>vote(horror,s)),other).length;
+  expect(kept([1,5])).toBe(7);
+  expect(kept([1,5,5])).toBe(7);
+  expect(kept([1,1,5])).toBe(3);
 });
