@@ -57,7 +57,9 @@ export type FamilyAliases=Record<string,string>;
 type PublishedDonor=Omit<SelectedDonor,'synopsis'>&{synopsis?:string};
 export type MatchEvidence={families:FamilyAliases; donors:PublishedDonor[]; residuals?:Record<string,number>;
   /** Every opinion with what the title is made of, for the model that compares details. */
-  opinions?:DetailVote[]};
+  opinions?:DetailVote[];
+  /** What the model was worked out from, as one number. */
+  source?:string};
 
 /** JSONB stores every vector coordinate as a decimal. Pack the exact JS doubles once per publication. */
 export function packDonor({synopsis,...donor}:SelectedDonor):PublishedDonor{
