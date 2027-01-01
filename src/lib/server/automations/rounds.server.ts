@@ -1,4 +1,5 @@
-// The tasks Coast does itself, beside the queue: copying artwork, reading worlds, emails, webhooks, access that runs out and statistics.
+// The tasks Coast does itself, beside the queue: copying artwork, reading worlds, emails, webhooks, access that
+// runs out, followed shows, reported problems, regular notes, statistics and clean-up.
 // Each has its timing here, goes once at a time and says while it goes since when and how far it is. Nothing waits for one that is slow,
 // and one that fails leaves the others. When a task last came to its end is kept, so a restart doesn't make a weekly one go again.
 import type { TaskId, Timing } from '#lib/automations/ready.js';
@@ -30,6 +31,7 @@ type Round = {
 };
 const minute = 60_000, hour = 60 * minute;
 const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
+const endBusy = async () => (await import('#lib/social/status.server.js')).endBusy();
 const rounds = {
   // Worlds that were turned off halfway go on as soon as they are back. The covers people picked are kept in any case: they are the only copy there is.
   copies: { minutes: 360, after: 2 * minute, stage: 'artwork-copies', does: async (far) => ({ count: await (await import('#lib/media/artwork-copies.server.js')).artworkRound(true, far) }),
@@ -42,9 +44,24 @@ const rounds = {
   hooks: { stage: 'server-webhooks', operation: 'webhooks', does: async () => ({ count: await (await import('../webhooks/round.server')).webhookRound() }),
     always: async () => (await import('../webhooks/round.server')).markArrivals(), did: (n) => `${many(n, 'message', 'messages')} sent` },
   access: { needed: true, stage: 'memberships', does: async () => ({ count: await (await import('../auth/account-management.server')).expireMemberships() }), did: (n) => `${many(n, 'membership', 'memberships')} ran out` },
+  // Each of these looks often and asks a service seldom: the next season of a show once a day, what was said about a problem every few minutes.
+  follows: { stage: 'requests-ahead', does: async () => ({ count: await (await import('#lib/providers/seerr/follows.server.js')).askAhead() }), did: (n) => `${many(n, 'season', 'seasons')} asked for` },
+  reports: { stage: 'reports', operation: 'reports', does: async () => ({ count: await (await import('#lib/reports/seerr.server.js')).followIssues() }), did: (n) => `${many(n, 'problem', 'problems')} read again` },
+  // Busy ends to the minute, whether or not anyone wants the notes.
+  notices: { stage: 'notice-rounds', does: async () => { await endBusy(); return { count: await (await import('../notifications/rounds.server')).noticeRounds() }; }, always: endBusy, did: (n) => `${many(n, 'note', 'notes')} sent` },
+  // What is left goes on in a minute. Only then is the room of it given back.
+  tidy: { minutes: 60, needed: true, stage: 'retention', does: async () => {
+    const [{ pruneTransientRecords }, { pruneUnusedAvatars }, { winBackSpace }] = await Promise.all([import('../storage/retention.server'), import('#lib/core/profile/avatar-storage.server.js'), import('../storage/space.server')]);
+    const [records, pictures] = await Promise.allSettled([pruneTransientRecords(), pruneUnusedAvatars()]);
+    for (const one of [records, pictures]) if (one.status === 'rejected') throw one.reason;
+    const kept = (records as PromiseFulfilledResult<Awaited<ReturnType<typeof pruneTransientRecords>>>).value, avatars = (pictures as PromiseFulfilledResult<Awaited<ReturnType<typeof pruneUnusedAvatars>>>).value;
+    const more = kept.busy || kept.more || avatars.more;
+    if (!more) await winBackSpace();
+    return { count: kept.removed + avatars.removed, more };
+  }, did: (n) => `${many(n, 'thing', 'things')} cleared away` },
   // A little at a time, so while something is left it goes on in a minute.
   stats: { minutes: 1, needed: true, stage: 'analytics-maintenance', does: async () => { const left = await (await import('#lib/analytics/maintenance.server.js')).maintainAnalytics(); return { count: 0, more: left > 0 }; }, did: () => 'Counted' },
-} satisfies Partial<Record<TaskId, Round>> as Record<'copies' | 'worlds' | 'letters' | 'hooks' | 'access' | 'stats', Round>;
+} satisfies Partial<Record<TaskId, Round>> as Record<'copies' | 'worlds' | 'letters' | 'hooks' | 'access' | 'follows' | 'reports' | 'notices' | 'tidy' | 'stats', Round>;
 export type RoundId = keyof typeof rounds;
 export const isRound = (id: string): id is RoundId => Object.hasOwn(rounds, id);
 export const roundIds = Object.keys(rounds) as RoundId[];
@@ -67,6 +84,8 @@ export async function roundTimings(db: Sql = getSql()): Promise<Record<RoundId, 
   const { kept } = await read(db);
   return Object.fromEntries(await Promise.all(roundIds.map(async (id) => [id, { ...timingOf(id, kept), lacks: await rounds[id].lacks?.() }]))) as Record<RoundId, Timing & { lacks?: string }>;
 }
+/** Whether it is on, for what it looks after that goes along with something else. */
+export const roundOn = async (id: RoundId, db: Sql = getSql()) => timingOf(id, (await read(db)).kept).on;
 export const usualRound = (id: RoundId): Timing => ({ on: true, minutes: rounds[id].minutes });
 export const saveRound = async (id: RoundId, on: boolean, minutes?: number, db: Sql = getSql()) => { await put(db, timingKey, { [id]: { on: rounds[id].needed || on, ...(rounds[id].minutes && minutes ? { minutes } : {}) } }); };
 

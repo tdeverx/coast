@@ -13,4 +13,4 @@ export type Webhook = {
   wrong: string | null;
 };
 /** What the news is, before it is written the way someone takes it. `path` leads to it in Coast. */
-export type News = { kind: NewsKind | 'test'; title: string; lines: string[]; path: string };
+export type News = { kind: NewsKind | 'test' | 'automation'; title: string; lines: string[]; path: string };

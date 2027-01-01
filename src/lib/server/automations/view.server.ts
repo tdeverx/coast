@@ -12,6 +12,7 @@ import { requireAdmin, requireUser, type SessionUser } from '../auth';
 import { isAway, quotaOf, setQuota } from '#lib/providers/seerr/quotas.server.js';
 import { answer, release } from './engine.server';
 import { automations, standing } from './store.server';
+import { namesFor } from './names.server';
 import { kindsOf, runTask, shown, taskIds, timings, waits } from './tasks.server';
 
 type Level = 'good' | 'reduced' | 'low';
@@ -51,7 +52,7 @@ export async function automationsView(actor: SessionUser | null) {
       const auto = all.find(({ id }) => id === one.automationId), step = auto && flat(auto.steps).find(({ id }) => id === one.step);
       return !!auto && !!step && (step.block === 'admin' || (auto.how === 'ask' && !one.cleared));
     }),
-    standing: people,
+    standing: people, names: await namesFor(admin, own, db),
   };
 }
 /** What one of them did, newest first. A task's runs are the jobs Coast ran for it, beside what its automation added. */

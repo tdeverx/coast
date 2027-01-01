@@ -73,6 +73,7 @@ function fits(option: NonNullable<ReturnType<typeof blockOf>['options']>[number]
   if (option.kind === 'zone') return now.length <= 80 && isZone(now);
   if (option.kind !== 'choice') return now.length <= 200;
   // A timing from before automations may be minutes that are none of the choices.
+  if (option.from && /^[\w.:-]{1,80}$/.test(now)) return true;
   return option.options.some(({ value }) => value === now) || (option.id === 'often' && /^[1-9]\d{0,4}-minutes$/.test(now));
 }
 
@@ -92,6 +93,7 @@ export async function saveAutomation(actor: SessionUser | null, id: string, raw:
   if (input.locked !== undefined && input.locked !== now.locked && !admin.owner) throw new AppError(403, 'Only the owner locks an automation.', 'coast_owner_required');
   if ((input.name !== undefined || input.icon !== undefined) && now.ready) throw new AppError(400, 'What came with Coast keeps its name.');
   const next: Automation = { ...now, ...input, steps: input.steps ? checked(filled(input.steps, now.steps), !!task) : now.steps };
+  if (input.steps) await (await import('./names.server')).mayName(admin, next.steps, now.steps, db);
   if (task) {
     if (input.how && input.how !== 'does') throw new AppError(400, 'A task of Coast’s own runs or doesn’t.');
     taskShape(task, next.steps);
@@ -108,9 +110,10 @@ export async function saveAutomation(actor: SessionUser | null, id: string, raw:
 export async function makeAutomation(actor: SessionUser | null, raw: unknown) {
   const admin = requireAdmin(actor, 'automations');
   const input = v.parse(v.strictObject({ name: v.optional(change.entries.name, 'New automation'), icon: v.optional(change.entries.icon, 'sparkle'), steps: v.optional(v.pipe(v.array(step), v.maxLength(40)), []) }), raw);
-  const db = getSql(), id = `own-${crypto.randomUUID()}`;
+  const db = getSql(), id = `own-${crypto.randomUUID()}`, steps = named(checked(filled(input.steps)));
+  await (await import('./names.server')).mayName(admin, steps, [], db);
   if ((await read(db)).filter((one) => one.id.startsWith('own-')).length >= 100) throw new AppError(409, 'There are 100 automations of your own already.');
-  await db`insert into automations(id, name, icon, "on", how, locked, steps, made_by) values(${id}, ${input.name}, ${input.icon}, false, 'try', false, ${JSON.stringify(named(checked(filled(input.steps))))}::jsonb, ${admin.id})`;
+  await db`insert into automations(id, name, icon, "on", how, locked, steps, made_by) values(${id}, ${input.name}, ${input.icon}, false, 'try', false, ${JSON.stringify(steps)}::jsonb, ${admin.id})`;
   fresh();
   return { id };
 }

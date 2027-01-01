@@ -35,11 +35,11 @@ Companion-aware Jellyfin scheduling and recovery are documented in [Jellyfin com
 
 ## Work without a queue, and what goes on right now
 
-Six kinds of upkeep run in the application itself, not in the queue: artwork copies, worlds, letters and newsletters, webhooks, accesses that run out, and the statistics that wait to be counted. `src/lib/server/automations/rounds.server.ts` is the one place that starts them. The maintenance timer asks it once a minute which of them are due. Their switches and intervals are in the `automation-rounds` setting, and when each last ended is in `automation-rounds-ended`, so a restart keeps a long interval. A failed round with an interval waits ten minutes before it tries again. A round leaves a line under its automation only when it did something, failed, or was started by hand; the newest 50 are kept for each. Choosing pictures and marking arrivals belong to nobody's switch and always run.
+Ten kinds of upkeep run in the application itself, not in the queue: artwork copies, worlds, letters and newsletters, webhooks, accesses that run out, followed shows, reported problems, regular notes, clean-up, and the statistics that wait to be counted. `src/lib/server/automations/rounds.server.ts` is the one place that starts them. The maintenance timer asks it once a minute which of them are due. Their switches and intervals are in the `automation-rounds` setting, and when each last ended is in `automation-rounds-ended`, so a restart keeps a long interval. A failed round with an interval waits ten minutes before it tries again. A round leaves a line under its automation only when it did something, failed, or was started by hand; the newest 50 are kept for each. Choosing pictures, marking arrivals and ending "Busy" belong to nobody's switch and always run. Clean-up clears records and pictures nothing uses any more and then gives the room back; nothing waits for it.
 
 Matches between a person and a title (`taste.refresh`) and game details (`igdb.*`) stay in the queue. Each keeps its timing where the scheduler already reads it: `taste-refresh`, and `libraryEnabled` in the schedule of the IGDB service, which leaves its recommendations alone.
 
-All of them open on the automations canvas like any other task. Letters, webhooks and accesses start when something happens, so they have a starting block of their own instead of an interval, and these three blocks can't start an automation someone makes. Accesses that run out can't be turned off.
+All of them open on the automations canvas like any other task. Letters, webhooks, accesses, followed shows, reported problems and regular notes start when something happens, so they have a starting block of their own instead of an interval, and these blocks can't start an automation someone makes. Accesses that run out and clean-up can't be turned off.
 
 The library's starting block (`scan`) also holds how often everything is read again, which is `fullIntervalHours` of the Jellyfin service: in between, a scan only takes what changed. The backup's (`nightly`) holds its time and the time zone that time goes by. Both blocks start nothing else, and a copy of such a task gets the ordinary `every` or `time` instead.
 
@@ -84,6 +84,18 @@ Coast removes no files itself. The ready-made "Unwatched titles" asks whoever re
 `checks.server.ts` holds the checks that only look something up. What Coast doesn't know, like the age a title suits, takes the way "Otherwise". "Bandwidth is left" goes by the limit in "Share the bandwidth" and says yes while nothing shares it. A check of the title, like "They saw it already", is about whoever set it off, or the owner when it is about nobody.
 
 "Ask them yes or no" puts its words in a note with two answers. "Try what failed again" takes the failed tasks Coast ran by itself in the last day, never what someone did by hand. A few blocks still say "Not yet", because Coast has nothing to do them with: they are listed by `cannot` in `hooked.ts`.
+
+Lists, trouble that was solved and disagreements with Trakt keep no time of their own, so the last look at them is kept in memory: a restart starts nothing, and more than 50 at once on a list count as an import.
+
+### What an automation does elsewhere
+
+`acts.server.ts` holds what an automation does through the rest of Coast: lists, a rewatch, requests, followed shows, the limit for streams, settings, worlds, other automations, recommendations, parties, access, groups, accounts, emails and webhooks. Each calls the same function as doing it by hand, for the owner or for whoever it is about, and can be done again without doing it twice.
+
+- What a step names (a list, a world, an automation, a friend, a group) is chosen from what the admin who sets it may see (`names.server.ts`). Setting one up takes the same access as doing it by hand, and a step someone else set stays as it is.
+- A locked automation is only turned on or off by another locked one. Suspending an account needs a question before it.
+- An email only goes to people who chose emails from automations. A webhook names titles and never people.
+- "Plan a movie night", "Start a party", "Ask friends who is in", "Set the season", "Make an invite" and "Remove it" are still marked "Not yet".
+- `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-acts-db.test.ts` checks these.
 
 - `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-moments-db.test.ts` checks all of these.
 

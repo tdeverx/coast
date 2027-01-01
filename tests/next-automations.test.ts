@@ -149,5 +149,5 @@ test('every task of Coast can be chosen in "Run a task", or its automation could
 
 test('what an event starts is told apart, so nothing offers a copy of it', () => {
   const own = tasks.map(({ id }) => taskOf(id, { on: true }));
-  expect(own.filter(byEvent).map(({ id }) => id)).toEqual(['letters', 'hooks', 'access']);
+  expect(own.filter(byEvent).map(({ id }) => id)).toEqual(['letters', 'hooks', 'access', 'follows', 'reports', 'notices']);
 });

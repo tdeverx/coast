@@ -1,8 +1,6 @@
 import { sharedProviderFeatures } from '#lib/server/features.js';
 import { traktJobAllowed, traktJobDirection, type TraktDirection } from './trakt/access';
-import { pruneUnusedAvatars, stopAvatarSweep } from '#lib/core/profile/avatar-storage.server.js';
-import { pruneTransientRecords } from '#lib/server/storage/retention.server.js';
-import { winBackSpace } from '#lib/server/storage/space.server.js';
+import { stopAvatarSweep } from '#lib/core/profile/avatar-storage.server.js';
 import {expireSharedViewers} from '#lib/sharing/leases.server.js';
 import { serviceTasks, maintenanceKinds } from './tasks';
 import { jobIdentityScope } from './job-policy';
@@ -308,30 +306,8 @@ export async function scheduleProviderMaintenance(
   });
 }
 
-let retentionDue = 0;
 let maintenancePass: Promise<void> | null = null;
 let sharedCleanup: Promise<void> | null = null;
-let avatarCleanup: Promise<void> | null = null;
-let avatarRetentionDue = 0;
-function runAvatarCleanup() {
-  if (avatarCleanup || Date.now() < avatarRetentionDue) return;
-  avatarCleanup = Promise.resolve().then(() => pruneUnusedAvatars()).then(result => {
-    avatarRetentionDue = Date.now() + (result.more ? 60_000 : 3600_000);
-    if (result.removed) void logDiagnostic('info', 'job.complete', {stage:'avatar-cleanup',count:result.removed});
-  }, cause => {
-    avatarRetentionDue = Date.now() + 60_000;
-    void logDiagnostic('warn', 'job.failed', {stage:'avatar-cleanup',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
-  }).finally(() => {avatarCleanup=null;});
-}
-/** What was said and done in Seerr about problems people reported here. */
-let following: Promise<void> | null = null;
-function runReports() {
-  following ??= import('#lib/reports/seerr.server.js').then(({ followIssues }) => followIssues()).then(count => {
-    if (count) void logDiagnostic('info', 'job.complete', {operation:'reports',stage:'reports',count});
-  }).catch(cause => {
-    if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {operation:'reports',stage:'reports',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
-  }).finally(() => { following = null; });
-}
 async function maintenanceTick() {
   if (!sharedCleanup) sharedCleanup = Promise.resolve().then(()=>expireSharedViewers()).then(()=>{},cause=>{
     void logDiagnostic('warn','job.failed',{operation:'sharing',stage:'share-cleanup',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
@@ -339,32 +315,19 @@ async function maintenanceTick() {
   await startRounds(['stats']);
   const { developerMode, automationsPaused } = await getConfig();
   if(developerMode)return;
-  runAvatarCleanup();
   // Someone else's server may be slow, and copying takes its time, so nothing waits for these.
   const waits = await (await import('#lib/server/automations/tasks.server.js')).taskGate(undefined, automationsPaused !== '');
-  void startRounds(['copies', 'worlds', 'hooks', 'letters'], waits).catch(cause => {
+  void startRounds(['reports', 'copies', 'worlds', 'hooks', 'letters'], waits).catch(cause => {
     void logDiagnostic('warn','job.failed',{stage:'rounds',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
   });
-  runReports();
-  await startRounds(['access']);
-  await (await import('#lib/server/notifications/rounds.server.js')).noticeRounds().catch(cause => {
-    void logDiagnostic('warn','job.failed',{stage:'notice-rounds',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
-  });
+  await startRounds(['access', 'notices']);
   await scheduleProviderMaintenance();
-  await (await import('./seerr/follows.server')).askAhead().catch(cause => {
-    void logDiagnostic('warn','job.failed',{stage:'requests-ahead',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
-  });
+  await startRounds(['follows']);
   await (await import('#lib/server/automations/engine.server.js')).round();
-  if (Date.now() < retentionDue) return;
-  const result = await pruneTransientRecords();
-  if (!result.busy) {
-    retentionDue = Date.now() + (result.more ? 60_000 : 3600_000);
-    if (result.removed || result.expired) logDiagnostic('info', 'job.complete', { stage: 'retention', count: result.removed, expired: result.expired });
-    if (!result.more) {
-      const won = await winBackSpace();
-      if (won) logDiagnostic('info', 'job.complete', { stage: 'space', count: Math.round(won.bytes / 1024 / 1024) });
-    }
-  }
+  // Giving room back can take minutes, and nothing waits for it.
+  void startRounds(['tidy']).catch(cause => {
+    void logDiagnostic('warn','job.failed',{stage:'rounds',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
+  });
 }
 
 function runMaintenance() {
