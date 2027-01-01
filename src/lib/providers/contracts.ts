@@ -102,6 +102,10 @@ export interface AvailableItem {
   /** Distinguishes an explicit empty library source list from an omitted field. */
   emptyPlaybackSources?: boolean;
   id: string;
+  /** The service's own mark for this state of the item. The same mark means nothing about it was saved since. */
+  version?: string;
+  /** Coast already has all there is to this version. Only what changes without a new one was read again. */
+  known?: boolean;
   kind: 'movie' | 'show' | 'season' | 'episode';
   metadata: Metadata;
   addedAt?: string;

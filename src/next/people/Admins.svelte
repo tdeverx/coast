@@ -20,7 +20,7 @@
   <Cells title="Who they are">
     {#each runners(people.everyone) as one (one.id)}<Cell icon="user" art={one.avatar ?? undefined} label={nameOf(one)} value={roleOf(one)} opens onclick={() => onpath(['person', one.id])} />{/each}
   </Cells>
-  <Cells title="In Coast" message={own ? 'Each admin can turn on what you allow. “As the server” keeps their existing access.' : 'Only the owner can change this.'}>
+  <Cells title="In Coast" message={own ? 'Each admin can turn on what you allow. “As everyone” keeps their existing access.' : 'Only the owner can change this.'}>
     {#each featureRights as right (right.id)}
       <RightLine {right} server disabled={!own} value={people.adminFeatures?.[right.id] ?? null}
         onchange={(value) => void people.open({ features: { [right.id]: typeof value === 'boolean' ? value : null } })} />

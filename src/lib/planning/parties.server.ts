@@ -67,8 +67,8 @@ async function requireTitles(tx: Tx, config: Awaited<ReturnType<typeof enabled>>
   if (works.length !== titles.length || works.some(({ category }) => !categoryEnabled(config, category as Parameters<typeof categoryEnabled>[1]))) throw new AppError(404, 'Pick something that is in Coast.');
 }
 
-/** Who can be asked, and what is on the lists of those who are picked. With nobody picked it is your own list. `q` looks through everything that can be watched here instead. For someone who is asked to `party`, only friends of the host can be asked too. */
-export async function partyChoices(userId: string, url: URL): Promise<PartyChoices> {
+/** Who can be asked, and what is on the lists of those who are picked. With nobody picked it is your own list. `q` looks through everything that can be watched here instead. For someone who is asked to `party`, only friends of the host can be asked too. `unseen`: only movies you haven’t watched. */
+export async function partyChoices(userId: string, url: URL, unseen = false): Promise<PartyChoices> {
   const config = await enabled(userId);
   const picked = once(v.parse(v.pipe(v.array(uuid), v.maxLength(most.asked)), url.searchParams.getAll('friend'))), db = getDb();
   const words = v.parse(v.pipe(v.string(), v.trim(), v.maxLength(100)), url.searchParams.get('q') ?? '');
@@ -81,7 +81,7 @@ export async function partyChoices(userId: string, url: URL): Promise<PartyChoic
     union select user_id,work_id from reading_progress where state='planned' and user_id=any(${ids})) k join works kept on kept.id=k.media_id
     where k.user_id=${userId}::uuid or social_visible(k.user_id,${userId}::uuid,'collection',kept.category)`;
   // Only what can be played or opened here, a show as a whole. A recording alone is no book to read together.
-  const here = sql`${inArray(s.works.kind, kinds.filter((kind) => kind !== 'episode'))} and ${enabledCategories(sql`${s.works.category}`, config)} and not exists(select 1 from media m where m.id=${s.works.id} and m.catalogue_excluded) and ${hasPermittedCopy(userId)}`;
+  const here = sql`${inArray(s.works.kind, kinds.filter((kind) => kind !== 'episode'))} and ${enabledCategories(sql`${s.works.category}`, config)} and not exists(select 1 from media m where m.id=${s.works.id} and m.catalogue_excluded) and ${hasPermittedCopy(userId)}${unseen ? sql` and ${s.works.kind}='movie' and not exists(select 1 from tracking_state t where t.user_id=${userId}::uuid and t.media_id=${s.works.id} and t.watched)` : sql``}`;
   const title = sql`coalesce((select m.title from media m where m.id=${s.works.id}),(select m.title from music_works m where m.id=${s.works.id}),(select r.title from reading_works r where r.id=${s.works.id}))`;
   const [friends, rows] = await Promise.all([
     db.execute<PartyChoices['friends'][number]>(sql`select u.id,u.username as name,case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { artworkSizes, type ArtworkSize } from '#lib/media/artwork-sizes.js';
+import { classifyFailure, diagnosticErrorCode, logDiagnostic } from '#lib/server/diagnostics/index.js';
 import { dataDirectory } from '#lib/server/security/credentials.js';
 import { createSharedFlights } from '#lib/server/utils/shared-flights.js';
 import { createImageCache, type ImageCache, type ImageCacheLimits } from './image-cache.server';
@@ -12,6 +13,15 @@ const freeBytes = gib;
 const files = 500_000;
 const pending = { pendingBytes: 128 * 1024 ** 2, pendingWrites: 256 };
 
+const told = new Set<string>();
+/** Once for each reason, since a page asks for many pictures at once. */
+function troubled(cause: unknown) {
+  const failure = classifyFailure(cause), errorCode = diagnosticErrorCode(cause), why = errorCode ?? failure;
+  if (told.has(why)) return;
+  told.add(why);
+  logDiagnostic('warn', 'application.failed', { operation: 'artwork', failure, errorCode });
+}
+
 type Copies = { limits: ImageCacheLimits; cache: ImageCache; picked: ImageCache };
 const stores = new Map<string, Copies>();
 function copies(): Copies {
@@ -21,9 +31,9 @@ function copies(): Copies {
     const limits = { bytes: 10 * gib, files, freeBytes, ...pending };
     store = {
       limits,
-      cache: createImageCache(join(root, 'copies'), limits, ['tmdb', 'servers', 'game-logos'].map(old => join(root, old))),
+      cache: createImageCache(join(root, 'copies'), limits, ['tmdb', 'servers', 'game-logos'].map(old => join(root, old)), troubled),
       // Someone chose these, so they stay until someone chooses again and count towards no limit.
-      picked: createImageCache(join(root, 'picked'), { bytes: Number.MAX_SAFE_INTEGER, files, freeBytes, ...pending }),
+      picked: createImageCache(join(root, 'picked'), { bytes: Number.MAX_SAFE_INTEGER, files, freeBytes, ...pending }, [], troubled),
     };
     stores.set(root, store);
   }
@@ -39,6 +49,10 @@ export function artworkCopies(limitGiB: number): ImageCache {
     if (less) void cache.fit().catch(() => {});
   }
   return cache;
+}
+/** Reads what is there before the first page asks for it: with tens of thousands of copies that takes a few seconds. */
+export async function readCopies(limitGiB: number) {
+  await Promise.all([artworkCopies(limitGiB), pickedArtwork()].map(one => one.has('')));
 }
 /** The covers someone picked, as they were when they were picked. */
 export const pickedArtwork = (): ImageCache => copies().picked;

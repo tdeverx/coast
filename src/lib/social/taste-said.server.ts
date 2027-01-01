@@ -19,7 +19,7 @@ import {cardReason,type Because,type MatchReason} from './taste-reasons';
 import {personStatements, statementTarget} from './taste-people.server';
 import {isPerson, personKey, screenRoles} from './taste-people';
 import {BoundedStore} from './taste-store';
-import {publishedScoreRevisionSql,scheduleTasteRefresh} from './taste-cache.server';
+import {readableScoreSql,scheduleTasteRefresh} from './taste-cache.server';
 import {isTrait,ofOf,statementRatingMinimum,statementSources,tasteOf,traitsOf,wordOf,type Rated,type Ratings,type Reason,type Said,type Statement,type Taste,type Trait,type TasteWork} from './taste-said';
 import type {TasteFeature,TasteMedium} from './taste-profile';
 import {canonicalTrait,searchWords,topicOf} from '../topics';
@@ -349,7 +349,7 @@ export async function tasteOffers(userId:string,workId:string):Promise<TasteOffe
    && (!isPerson(trait) || (target?.roles?.get(trait) ?? 0) > .5)).slice(0, 24);
  if(!own.length)return [];
  const scored=await getDb().execute<{id:string;score:number;trained:boolean}>(query`select s.work_id as id,s.score,coalesce(s.breakdown->>'trained'='true',false) as trained
-  from user_taste_scores s where s.user_id=${userId} and s.revision=(select ${publishedScoreRevisionSql} from users u where u.id=${userId}::uuid) and s.score>50 and s.work_id<>${workId}
+  from user_taste_scores s where s.user_id=${userId} and ${readableScoreSql(userId,query`s.revision`)} and s.score>50 and s.work_id<>${workId}
   and not exists(select 1 from tracking_state t where t.media_id=s.work_id and t.user_id=${userId} and (t.watched or t.dropped)) order by s.score desc,s.work_id limit 2000`);
  const seen=new Set(await visibleTitles(userId,Array.from(scored,({id})=>id))),traits=await workTraits([...seen]);
  const open = Array.from(scored.filter(({id}) => seen.has(id)), ({id,score,trained}) => ({...(traits.get(id) ?? {id, traits:[] as Trait[]}), score:Number(score), trained}))

@@ -3,21 +3,19 @@ import { untrack } from 'svelte';
 import { goto } from '$app/navigation';
 import type { LibraryType } from '#lib/library-types.js';
 import type { ProgressExperimentContent } from '#lib/progress-experiment.js';
-import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaCardPresentation, MediaView } from '#lib/ui/types.js';
-import { page } from '$app/state';
-import { listened, type Fixed, type Kind } from '../for-you/spread';
+import { fixedOf } from '../for-you/fixed.svelte';
+import { listened, type Kind } from '../for-you/spread';
 import { visitOf, visited } from '../for-you/visit.svelte';
 import { worksOf, type Shelf } from '../library/shelf.svelte';
 import { isOf } from '../narrow';
 import { TURNS, features, picks } from '../page/features.svelte';
-import type { Acts, Fill, Hands, Sheet, Spec } from '../page/sheet';
-import { hereFirst, largeOf } from '../pictures';
+import type { Acts, Fill, Hands, Sheet } from '../page/sheet';
+import { largeOf } from '../pictures';
 import { plays } from '../plays.svelte';
 import { kindOf } from '../progress/views';
 import { Row } from '../rows.svelte';
-import { taste } from '../taste/taste.svelte';
 import { shownOf, workHero } from '../titles';
 
 /** The top for what is read, heard or played: what you are in the middle of, one after the other, or else the newest. */
@@ -48,28 +46,12 @@ export const discover = (type: LibraryType, data: () => { heroes: MediaView[]; f
   const top: Pick<Sheet, 'top' | 'acts' | 'waits' | 'covered' | 'onturn'> = type === 'movie' || type === 'show' ? features(hands, () => tops) : works(hands, type);
 
   // The rows and what is in them outlive the page, so whoever opens a title and comes back finds them where they were.
-  const name = `discover ${kind}`, had = untrack(() => visited(hands.me, name)), visit = untrack(() => visitOf(hands.me, hands.personal, name, { kind, plain: !hands.can.all })), { fresh, friends } = visit;
+  const name = `discover ${kind}`, had = untrack(() => visited(hands.me, name)), visit = untrack(() => visitOf(hands.me, hands.personal, name, { kind, plain: !hands.can.all }));
   /** What plays often stands above all albums. */
   const heard = untrack(() => (kind === 'album' ? visitOf(hands.me, false, 'music', { own: listened }) : undefined));
   $effect(() => { const now = hands.revision; untrack(() => void heard?.refresh(now)); });
-  const suits = $derived(watched && hands.personal), social = $derived(watched && hands.social), both = $derived(contentRevisionKey(page.data, ['tracking', 'social']));
-  $effect(() => { if (suits) void fresh.load(`experiments/recommendations?${new URLSearchParams({ category: 'screen', available: 'false', page: '1', seed: visit.seed })}`); });
-  $effect(() => { void both; if (social) void friends.load('social/popular?category=screen', true); });
-  // What someone just did changes what comes next, not what is there.
-  let last = untrack(() => hands.revision);
-  $effect(() => { const now = hands.revision; if (now !== last) { last = now; void visit.learn(); } });
-  const news = $derived((fresh.answer?.items ?? []).filter(fits)), shared = $derived((friends.answer?.items ?? []).filter(fits));
-  /** Between the rows: what is worth finding out about and does not already stand on top. */
-  const worth = $derived([...news, ...shared].filter((item): item is MediaView => !('href' in item) && !!item.backdrop && !item.watched && !picked().some(({ id }) => id === item.id))
-    .filter((item, at, all) => all.findIndex(({ id }) => id === item.id) === at).slice(0, 5)); // by hand: one across the page and four beside each other
-  const cards = (items: ShelfItem[]) => items.map((item) => ({ title: shownOf(item) })).filter(({ title }) => !taste.hidden(title.thing?.workId ?? title.id));
-  /** The one across the page is one that is there, if any is, so it is in colour. The others are the cards further down. */
-  const wide = $derived(hereFirst(worth)[0]);
   /** The rows only this page has. */
-  const fixed = ({ row }: Fixed): Spec | undefined => (row === 'new' ? { key: 'new', name: 'New to you', as: 'cards', why: true, cards: cards(news), waits: hands.personal && fresh.busy }
-    : row === 'across' ? wide && { key: 'across', as: 'across', item: wide }
-    : row === 'friends' ? { key: 'with', name: 'With friends', as: 'cards', why: true, cards: cards(shared), waits: hands.social && friends.busy && !friends.answer }
-    : { key: 'worth', name: 'Worth a look', as: 'cards', large: true, cards: cards(worth.filter((item) => item !== wide)) });
+  const fixed = fixedOf(hands, visit, { kind, top: picked });
   return {
     get top() { return top.top; }, get waits() { return top.waits; }, get covered() { return top.covered; }, acts: top.acts, onturn: top.onturn,
     rows: [

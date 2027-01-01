@@ -3,7 +3,7 @@
   import { Card, Cell, Cells, Empty, Field, Section, Stack } from 'coastal';
   import { message } from '#lib/ui/client.js';
   import { pictureOf } from './picture';
-  import { find, packs, pictures, setsOf } from './pictures';
+  import { find, packs, setsOf, wornOne, type Picture } from './pictures';
   let { name, face, pack, own = true, page = false, wear, onopen }: {
     name: string;
     face?: string;
@@ -21,7 +21,7 @@
   const several = 5;
   let words = $state(''), busy = $state(false), wrong = $state<string>(), going = $state<string>();
   const only = $derived(packs.find(({ id }) => id === pack)), found = $derived(find(words)), sets = $derived(setsOf(found, words ? 1 : several)), now = $derived(going ?? face);
-  const known = $derived(pictures.find(({ art }) => art === now));
+  const known = $derived(wornOne(now));
   async function puts(what: () => string | Promise<string>) {
     if (busy) return;
     busy = true; wrong = undefined;
@@ -29,7 +29,7 @@
   }
 </script>
 
-{#snippet row(all: typeof pictures, captions: boolean)}{#each all as { id, name, art } (id)}<Card shape="circle" {name} {art} caption={captions} picked={art === now || undefined} onclick={() => void puts(() => art)} />{/each}{/snippet}
+{#snippet row(all: Picture[], captions: boolean)}{#each all as { id, name, art } (id)}<Card shape="circle" {name} {art} caption={captions} picked={art === now || undefined} onclick={() => void puts(() => art)} />{/each}{/snippet}
 
 {#snippet everything()}<Cells title="Everything">{#each packs as { id, name, many } (id)}<Cell icon="layers" label={name} value={String(many)} opens onclick={() => onopen(id)} />{/each}</Cells>{/snippet}
 

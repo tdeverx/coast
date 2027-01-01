@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdtemp, readdir, rm, unlink, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, symlink, rm, unlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createImageCache } from '../src/lib/server/storage/image-cache.server';
@@ -151,5 +151,30 @@ test('serialized invalid readers cannot remove a queued replacement or overwrite
     expect(await cache.put(key(1), new Uint8Array([9]))).toBe(true);
     expect(await cache.get(key(1), bytes => bytes[0] === 1)).toEqual(replacement);
     expect((await readdir(directory)).sort()).toEqual([key(1)]);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('a file the drive will not tell about, or a folder it will not read, never costs the other pictures', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'coast-image-cache-'));
+  try {
+    await restoreFile(directory, 1, 4);
+    // A link to itself can't be looked at, and isn't simply gone either.
+    await symlink(join(directory, key(2)), join(directory, key(2)));
+    const heard: unknown[] = [], limits = { bytes: 100, files: 9, freeBytes: 0 };
+    const cache = createImageCache(directory, limits, [], error => heard.push((error as NodeJS.ErrnoException).code));
+    expect((await cache.get(key(1)))?.byteLength).toBe(4);
+    expect(heard).toEqual(['ELOOP']);
+    expect(await cache.get(key(2))).toBeNull();
+    expect(await cache.put(key(3), new Uint8Array(4))).toBe(true);
+
+    // A folder where the copies of an earlier version should be is in the way of reading at all.
+    const old = join(directory, 'old');
+    await mkdir(join(old, key(1)), { recursive: true });
+    heard.length = 0;
+    const stuck = createImageCache(directory, limits, [old], error => heard.push(error));
+    const all = await Promise.all([1, 3, 4].map(i => stuck.get(key(i))));
+    expect(all.map(bytes => bytes?.byteLength)).toEqual([4, 4, undefined]);
+    expect(await stuck.put(key(5), new Uint8Array(4))).toBe(false);
+    expect(heard.length).toBeGreaterThan(0);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

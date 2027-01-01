@@ -30,7 +30,8 @@ const adapter=new JellyfinAdapter(async(path,init)=>{
   const type=url.searchParams.get('includeItemTypes')??'';
   reads.push(type);
   const items=type==='MusicAlbum'?[album]:type==='Audio'?[track]:screenCopies;
-  const offset=Number(url.searchParams.get('startIndex')??0);
+  const offset=Number(url.searchParams.get('startIndex')??0),ids=url.searchParams.get('ids')?.split(',');
+  if(ids){const asked=items.filter(item=>ids.includes(String(item.Id)));return {Items:asked,TotalRecordCount:asked.length,StartIndex:0};}
   return {Items:items===screenCopies?items.slice(offset,offset+screenPageSize):items,TotalRecordCount:items.length,StartIndex:offset};
  }
  if(url.pathname===`/Users/${tag}/Items/${trackExternal}`){musicReads++;return track;}

@@ -31,18 +31,20 @@ async function gameIdentities(signal:AbortSignal){
 /** Weekly dataset pass: public source rows are filtered, joined and stored in Coast's DB. */
 async function importCast(signal:AbortSignal){
  const db=getDb(),[receipt]=await db.select().from(systemSettings).where(eq(systemSettings.key,key));
- const state=(receipt?.value??{}) as {completedAt?:string;retryAfter?:string};
+ const state=(receipt?.value??{}) as {completedAt?:string;addedAt?:string;retryAfter?:string};
  if(state.retryAfter&&Date.parse(state.retryAfter)>Date.now())return;
- if(state.completedAt&&Date.parse(state.completedAt)>Date.now()-week){
+ // Between two weekly passes only games without a cast yet are looked up, at most once a day.
+ const added=!!state.completedAt&&Date.parse(state.completedAt)>Date.now()-week;
+ if(added){
   const [pending]=await db.execute<{pending:boolean}>(sql`select exists(select 1 from games where catalogue_facts->'creditIdentity'->>'imdbId' is not null and catalogue_facts->>'creditsCheckedAt' is null) as pending`);
-  if(!pending.pending||Date.parse(state.completedAt)>Date.now()-86400000)return;
+  if(!pending.pending||Math.max(Date.parse(state.completedAt!),Date.parse(state.addedAt??'')||0)>Date.now()-86400000)return;
  }
  const lease=crypto.randomUUID();
  const acquired=await db.execute(sql`insert into system_settings(key,value) values(${key},${{lease,leaseUntil:new Date(Date.now()+20*60000).toISOString()}}::jsonb)
   on conflict(key) do update set value=system_settings.value || excluded.value where coalesce((system_settings.value->>'leaseUntil')::timestamptz,'epoch')<now() returning key`);
  if(!acquired.length)return;
  try{
-  const known=await db.select({id:games.id,imdbId:sql<string>`${games.catalogueFacts}->'creditIdentity'->>'imdbId'`}).from(games).where(sql`${games.catalogueFacts}->'creditIdentity'->>'imdbId' ~ '^tt[0-9]+$'`);
+  const known=await db.select({id:games.id,imdbId:sql<string>`${games.catalogueFacts}->'creditIdentity'->>'imdbId'`}).from(games).where(sql`${games.catalogueFacts}->'creditIdentity'->>'imdbId' ~ '^tt[0-9]+$' ${added?sql`and ${games.catalogueFacts}->>'creditsCheckedAt' is null`:sql``}`);
   if(!known.length)return;
   const wanted=new Set(known.map(g=>g.imdbId));
   const source=await readImdbDataset('title.principals',wanted,signal),cast=principalCast(source.rows,wanted);
@@ -54,10 +56,10 @@ async function importCast(signal:AbortSignal){
    await assertJobLease(tx,true);
    const [current]=await tx.select().from(systemSettings).where(and(eq(systemSettings.key,key),sql`${systemSettings.value}->>'lease'=${lease}`)).for('update');
    if(!current)throw new Error('IMDb refresh lease expired.');
-   for(let i=0;i<people.length;i+=500)await tx.insert(gamePeople).values(people.slice(i,i+500)).onConflictDoUpdate({target:gamePeople.imdbId,set:{name:sql`excluded.name`,updatedAt:now}});
+   for(let i=0;i<people.length;i+=500)await tx.insert(gamePeople).values(people.slice(i,i+500)).onConflictDoUpdate({target:gamePeople.imdbId,set:{name:sql`excluded.name`,updatedAt:now},setWhere:sql`${gamePeople.tmdbId} is null and ${gamePeople.name} is distinct from excluded.name`});
    // All source scans reached EOF before any previously saved credit is replaced.
    const published=await publishGameCast(tx,known,cast,now);
-   await tx.update(systemSettings).set({value:{completedAt:now.toISOString(),principalsModified:source.modified,namesModified:sourceNames.modified,games:published,people:people.length}}).where(eq(systemSettings.key,key));
+   await tx.update(systemSettings).set({value:{completedAt:added?state.completedAt:now.toISOString(),...added?{addedAt:now.toISOString()}:{},principalsModified:source.modified,namesModified:sourceNames.modified,games:published,people:people.length}}).where(eq(systemSettings.key,key));
   });
  }catch(error){await db.execute(sql`update system_settings set value=(value-'lease'-'leaseUntil') || jsonb_build_object('retryAfter',(now()+interval '1 hour')::text) where key=${key} and value->>'lease'=${lease}`);throw error;}
  finally{await db.execute(sql`update system_settings set value=value-'lease'-'leaseUntil' where key=${key} and value->>'lease'=${lease}`);}
@@ -65,7 +67,7 @@ async function importCast(signal:AbortSignal){
 /** Only stable IMDb IDs are sent to TMDB; profiles/filmographies are stored by this worker. */
 async function matchPeople(signal:AbortSignal){
  const tmdb=await getTmdb();if(!tmdb)return;
- const pending=await getDb().select({imdbId:gamePeople.imdbId}).from(gamePeople).where(sql`coalesce(${gamePeople.matchCheckedAt},'epoch')<now()-interval '7 days' or (${gamePeople.tmdbId} is not null and ${gamePeople.profile} is null)`).orderBy(gamePeople.matchCheckedAt,gamePeople.imdbId).limit(40);
+ const pending=await getDb().select({imdbId:gamePeople.imdbId}).from(gamePeople).where(sql`coalesce(${gamePeople.matchCheckedAt},'epoch')<now()-case when ${gamePeople.tmdbId} is null then interval '7 days' else interval '30 days' end or (${gamePeople.tmdbId} is not null and ${gamePeople.profile} is null)`).orderBy(gamePeople.matchCheckedAt,gamePeople.imdbId).limit(40);
  for(const person of pending){
   const match=uniqueIdentity(await tmdb.findPersonByImdb(person.imdbId,signal));
   const profile=verifiedPersonProfile(person.imdbId,match?.id,match?await tmdb.person(match.id):null);signal.throwIfAborted();
@@ -87,8 +89,12 @@ export async function publishGameCast(tx:Parameters<Parameters<ReturnType<typeof
     const batch=known.slice(offset,offset+500),expected=new Map(batch.map(game=>[game.id,game.imdbId]));
     const live=await tx.select({id:games.id,imdbId:sql<string>`${games.catalogueFacts}->'creditIdentity'->>'imdbId'`}).from(games).where(inArray(games.id,batch.map(game=>game.id))).orderBy(games.id).for('update');
     const valid=live.filter(game=>expected.get(game.id)===game.imdbId);if(!valid.length)continue;published+=valid.length;
-    await tx.delete(gameCredits).where(inArray(gameCredits.gameId,valid.map(game=>game.id)));
-    const rows=valid.flatMap(game=>(cast.get(game.imdbId)??[]).map(person=>({gameId:game.id,personImdbId:person.imdbId,characters:person.characters})));
+    // A cast that reads the same keeps its rows.
+    const print=(rows:readonly {personImdbId:string;characters:string[]}[])=>JSON.stringify(rows.map(row=>[row.personImdbId,row.characters]).sort((a,b)=>a[0]<b[0]?-1:1));
+    const saved=Map.groupBy(await tx.select({gameId:gameCredits.gameId,personImdbId:gameCredits.personImdbId,characters:gameCredits.characters}).from(gameCredits).where(inArray(gameCredits.gameId,valid.map(game=>game.id))),row=>row.gameId);
+    const changed=valid.filter(game=>print(saved.get(game.id)??[])!==print((cast.get(game.imdbId)??[]).map(person=>({personImdbId:person.imdbId,characters:person.characters}))));
+    if(changed.length)await tx.delete(gameCredits).where(inArray(gameCredits.gameId,changed.map(game=>game.id)));
+    const rows=changed.flatMap(game=>(cast.get(game.imdbId)??[]).map(person=>({gameId:game.id,personImdbId:person.imdbId,characters:person.characters})));
     for(let i=0;i<rows.length;i+=500)await tx.insert(gameCredits).values(rows.slice(i,i+500));
     await tx.update(games).set({catalogueFacts:sql`${games.catalogueFacts} || ${{creditsCheckedAt:now.toISOString()}}::jsonb`}).where(inArray(games.id,valid.map(game=>game.id)));
    }

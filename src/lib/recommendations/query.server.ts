@@ -9,7 +9,7 @@ import {AppError} from '#lib/server/security/errors.js';
 import {workCards} from '#lib/collection/query.server.js';
 import * as v from 'valibot';
 import {pagination,PAGE_SIZE} from '#lib/server/queries/pagination.js';
-import {publishedScoreRevisionSql} from '#lib/social/taste-cache.server.js';
+import {publishedScoreRevisionSql,scoreRevision} from '#lib/social/taste-cache.server.js';
 import {getDb} from '#lib/server/db/index.js';
 import {sql as drizzleSql} from 'drizzle-orm';
 import {interestWorks} from './interests.server';
@@ -49,7 +49,8 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
  const people = category === 'screen' && !workId && !genre ? statedPeople(statements) : [];
  const bring = !!(loved.length || people.length);
  const labels=await topicEvidence(category,[...seeds.flatMap(row=>row.genres),...negative,...loved],kind,genre);
- const sql=getSql();
+ const sql=getSql(),fresh=!workId&&!genre&&!available;
+ const readable=sql`concat_ws(':',split_part(ts.revision,':',1),split_part(ts.revision,':',2),split_part(ts.revision,':',-1))=${scoreRevision(revision?.revision??'')}`;
  const [result]=await sql`with topic_labels as (
   select unnest(ids) as id, genres from jsonb_to_recordset(${JSON.stringify(labels)}::text::jsonb) g(ids uuid[],genres text[])
  ), evidence as (
@@ -71,11 +72,17 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
     join provider_connections pc on pc.id=av.connection_id join provider_instances pi on pi.id=pc.instance_id
     where whole.id is not null and av.user_id=${userId} and pc.user_id=${userId} and av.state='available' and pc.status='connected' and pi.enabled
       and (pi.provider='jellyfin' or (pi.provider='steam' and av.source_id='steam-owned'))` : sql`select null::uuid as id where false`}
+ ), played as materialized (
+  -- What someone plays is no title they keep track of, so it is looked up here. Only for what should be new to them.
+  ${fresh ? category==='game' ? sql`select coast_game_root(g.game_id) as id from game_account_state g join provider_connections c on c.sync_account_id=g.account_id and c.user_id=${userId} where g.minutes_played>0`
+   : category==='music' ? sql`select r.parent_id as id from media_relationships r where r.kind='contains' and r.child_id in (
+     select track_id from music_listens where user_id=${userId} union select track_id from music_progress where user_id=${userId} and play_count>0)`
+   : sql`select null::uuid as id where false` : sql`select null::uuid as id where false`}
  ), candidates as (
-  select w.id,topics.genres as genres,coalesce(b.authors,'{}'::text[]) as authors,b.series_title as series,coalesce(p.score,0) as provider_score,case when ts.revision=${revision?.revision??''} then ts.score end as learned,case when ts.revision=${revision?.revision??''} then coalesce((ts.score-50)*ts.confidence/100*.6,0) else 0 end as taste_score,ts.confidence,
+  select w.id,topics.genres as genres,coalesce(b.authors,'{}'::text[]) as authors,b.series_title as series,coalesce(p.score,0) as provider_score,case when ${readable} then ts.score end as learned,case when ${readable} then coalesce((ts.score-50)*ts.confidence/100*.6,0) else 0 end as taste_score,ts.confidence,
    case when w.category='music' then 'music' else w.kind end as medium,
-   case when ts.revision=${revision?.revision??''} then ts.breakdown->>'trained'='true' end as trained,
-   case when ts.revision=${revision?.revision??''} and ts.score is not null then coalesce((ts.breakdown->>'returnTieBreak')::double precision,0) else 0 end as return_tie_break
+   case when ${readable} then ts.breakdown->>'trained'='true' end as trained,
+   case when ${readable} and ts.score is not null then coalesce((ts.breakdown->>'returnTieBreak')::double precision,0) else 0 end as return_tie_break
   from works w left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id ${genre ? sql`join` : sql`left join`} topic_labels topics on topics.id=w.id left join provider_matches p on p.id=w.id left join user_taste_scores ts on ts.user_id=${userId} and ts.work_id=w.id
   where (w.category=${category} or ${category}='reading' and w.kind in ('book','comic')) and (w.kind<>'book' or ${config.experimentalBooks}) and (w.kind<>'comic' or ${config.experimentalComics}) and w.kind in ('movie','show','game','album','book','comic') and (${kind}::text is null or w.kind=${kind})
   ${config.homeOwnerId ? sql`and ${homeScreenLimit(userId, sql`w.id`)}` : sql``}
@@ -84,8 +91,9 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
   and not exists(select 1 from ratings r where r.media_id=w.id and r.user_id=${userId} and r.value<2.5)
   and not exists(select 1 from game_playthroughs g where g.game_id=w.id and g.user_id=${userId} and g.status in ('completed','dropped','in-progress'))
   and not exists(select 1 from evidence e where e.id=w.id)
+  and not exists(select 1 from played p where p.id=w.id)
   and (${genre}::text is not null or coalesce(p.score,0)>0
-    or ts.revision=${revision?.revision??''} and ts.score>50 and ts.confidence>0
+    or ${readable} and ts.score>50 and ts.confidence>0
     or topics.genres && array(select distinct unnest(e.genres) from evidence e)
     or coalesce(b.authors,'{}'::text[]) && array(select distinct unnest(e.authors) from evidence e)
     or b.series_title in (select e.series from evidence e where e.series is not null)
@@ -93,7 +101,7 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
     or topics.genres && ${sql.array(loved,'TEXT')}::text[])
   and (not ${available} or w.id in(select id from available_works))
   and (m.release_date is null or m.release_date<=current_date) and (g.release_date is null or g.release_date<=current_date) and (a.release_date is null or a.release_date<=current_date) and (b.release_date is null or b.release_date<=current_date)
-  order by coalesce(p.score,0)+case when ts.revision=${revision?.revision??''} then coalesce((ts.score-50)*ts.confidence/100*.6,0) else 0 end desc,w.id limit 2000
+  order by coalesce(p.score,0)+case when ${readable} then coalesce((ts.score-50)*ts.confidence/100*.6,0) else 0 end desc,w.id limit 2000
  ), ranked as (
   -- The card scale varies by viewer. Give equal matches equal rank, within
   -- the candidates for this medium, without promoting missing or low scores.

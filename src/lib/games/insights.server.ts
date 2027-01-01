@@ -59,7 +59,7 @@ export async function refreshGameInsightsBatch(instanceId:string,ids:string[],si
    coalesce((catalogue_facts#>>'{enrichment,checkedAt}')::timestamptz,'epoch')<now()-
     case when jsonb_array_length(coalesce(catalogue_facts#>'{enrichment,incomplete}','[]'))>0
       then interval '1 hour' else interval '7 days' end as enrich,
-   coalesce((catalogue_facts#>>'{reviews,checkedAt}')::timestamptz,'epoch')<now()-interval '1 day' as reviews,
+   coalesce((catalogue_facts#>>'{reviews,checkedAt}')::timestamptz,'epoch')<now()-case when g.release_date > now()-interval '90 days' then interval '1 day' else interval '7 days' end as reviews,
    md5(jsonb_build_array(catalogue_facts->'reviews',catalogue_facts->'enrichment')::text) prior
    from games g join game_external_ids x on x.game_id=g.id and x.provider='igdb'
    where x.external_id in (select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))`);

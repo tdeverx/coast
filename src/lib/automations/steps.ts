@@ -85,7 +85,9 @@ export function short(step: Step): string {
 export function troubles(steps: Step[]): Map<string, string> {
   const found = new Map<string, string>();
   for (const step of flat(steps)) {
-    const why = against(blockOf(step.block), find(steps, step.id)!.before);
+    const why = against(blockOf(step.block), find(steps, step.id)!.before)
+      // Jellyfin always keeps someone to a library, so nobody is left without one.
+      ?? (step.block === 'access-to' && step.set.do === 'take-away' && (step.set.what as string[]).includes('every-library') ? 'Every library can only be given' : undefined);
     if (why) found.set(step.id, why);
   }
   return found;

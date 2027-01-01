@@ -26,25 +26,31 @@ test('a name is only set apart where it is a word of its own', () => {
 });
 
 test('what waits comes first, and what was there before they left is not told', () => {
-  const { stories, rest } = storiesOf([one('new', 30, 'Something new'), one('old', 5, 'Something old'), one('ask', 1, 'Bea wants to be friends', { waits: true, who: 'Bea' })], 10, 8, leads);
+  const { stories, rest } = storiesOf([one('new', 30, 'Something new'), one('old', 5, 'Something old'), one('ask', 1, 'Bea wants to be friends', { waits: true, who: 'Bea' })], 10, 50, 8, leads);
   expect(stories.map(({ id }) => id)).toEqual(['ask', 'new']);
   expect(rest).toBe(0);
 });
 
+test('what came once they were back is not told, even where it waits', () => {
+  const all = [one('asks', 70, 'Bea wants to be friends', { waits: true, who: 'Bea' }), one('later', 60, 'Something later'), one('then', 30, 'Something then')];
+  expect(storiesOf(all, 10, 50, 8, leads).stories.map(({ id }) => id)).toEqual(['then']);
+  expect(storiesOf(all.slice(0, 2), 10, 50, 8, leads).stories).toEqual([]);
+});
+
 test('several of a kind are one sentence, and what is left out is counted', () => {
   const tips = [one('a', 40, 'Theo thinks you’d like this', { about: 'Understory', kin: 'tips', who: 'Theo' }), one('b', 39, 'Theo thinks you’d like this', { about: 'Low Sun', kin: 'tips', who: 'Theo' })];
-  const { stories } = storiesOf(tips, 10, 8, leads);
+  const { stories } = storiesOf(tips, 10, 50, 8, leads);
   expect(stories.map(({ words }) => said(words))).toEqual(['Theo sent you 2 titles. Understory and Low Sun.']);
-  expect(storiesOf([...tips, one('c', 38, 'One'), one('d', 37, 'Two')], 10, 1, leads).rest).toBe(2);
+  expect(storiesOf([...tips, one('c', 38, 'One'), one('d', 37, 'Two')], 10, 50, 1, leads).rest).toBe(2);
 });
 
 test('an answer says what came of it', () => {
-  expect(said(storiesOf([one('a', 40, 'You’re in', { line: 'Night Ferry, with Joss', about: 'Night Ferry', who: 'Joss', answered: true })], 10, 8, leads).stories[0]!.words)).toBe('You’re in. Night Ferry, with Joss.');
+  expect(said(storiesOf([one('a', 40, 'You’re in', { line: 'Night Ferry, with Joss', about: 'Night Ferry', who: 'Joss', answered: true })], 10, 50, 8, leads).stories[0]!.words)).toBe('You’re in. Night Ferry, with Joss.');
 });
 
 test('how long someone was away, and when it is, in words', () => {
   const from = '2026-12-01T12:00:00Z', after = (days: number) => new Date(Date.parse(from) + days * 86_400_000).toISOString();
-  expect([1.1, 3, 7, 21, 200].map((days) => awayFor(from, after(days)))).toEqual(['You were away a day.', 'You were away 3 days.', 'You were away a week.', 'You were away 3 weeks.', 'You were away a while.']);
+  expect([6 / 24, 9.4 / 24, 23.8 / 24, 1.1, 3, 7, 21, 200].map((days) => awayFor(from, after(days)))).toEqual(['You were away 6 hours.', 'You were away 9 hours.', 'You were away a day.', 'You were away a day.', 'You were away 3 days.', 'You were away a week.', 'You were away 3 weeks.', 'You were away a while.']);
   expect([2, 8, 13, 20].map(helloAt)).toEqual(['Evening', 'Morning', 'Afternoon', 'Evening']);
   expect([0, 42, 120, 582].map(lasting)).toEqual(['0m', '42m', '2h', '9h 42m']);
 });

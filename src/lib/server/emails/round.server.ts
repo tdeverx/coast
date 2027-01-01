@@ -22,7 +22,7 @@ const MOST = 30, FRESH = 48 * 3_600_000;
 type Chosen = Reader & { kinds: EmailKind[]; news: EmailChoices['news'] };
 
 /** Whoever chose an email and can get it: an account that is in use, with an address it showed to be its own. */
-async function readers(only?: string[]): Promise<Chosen[]> {
+export async function readers(only?: string[]): Promise<Chosen[]> {
   const origin = siteOrigin()!, [{ adminAreas: areas }, all] = await Promise.all([getConfig(), getDb().execute<{ id: string; email: string; name: string; admin: boolean; owner: boolean; zone: string | null; emails: EmailChoices; since: EmailsSince | null }>(sql`
     select u.id,u.email,u.username as name,u.role='admin' as admin,u.owner,u.settings->>'timeZone' as zone,u.settings->'emails' as emails,u.settings->'emailsSince' as since from users u join account_security s on s.user_id=u.id and s.confirmed_email=lower(u.email)
     where not u.disabled and (u.membership_expires_at is null or u.membership_expires_at>now()) and (jsonb_array_length(coalesce(u.settings#>'{emails,kinds}','[]'::jsonb))>0 or coalesce(u.settings#>>'{emails,news}','off')<>'off')

@@ -94,7 +94,7 @@
 {#snippet line(one: Line)}<Cell icon={one.icon} label={one.label} line={one.line} value={says(one)} opens onclick={() => (isCanvas(one.id.split('/')) ? toCanvas(`/backstage/${one.id}`) : go(one.id))} />{/snippet}
 {#snippet lot(name: string, title = name)}{@const some = lotOf(name)}{#if some.length}<Cells {title}>{#each some as one (one.id)}{@render line(one)}{/each}</Cells>{/if}{/snippet}
 {#snippet autos(of: 'requests' | 'playback' | 'messages' | 'tasks' | 'own', title: string)}{#if may('automations') !== 'hidden' && kept.stage === 'ready'}<Kind {of} {title} {kept} onopen={auto} onmake={made} />{/if}{/snippet}
-{#snippet hours(value: Played, disabled: boolean, onchange: (value: Played) => void)}<Hours value={value.windows as Schedule[]} zone={value.zone ?? ''} {disabled} onchange={(windows, zone) => onchange({ windows: windows as Window[], zone: zone || undefined })} />{/snippet}
+{#snippet hours(value: Played, disabled: boolean, onchange: (value: Played) => void, everyone?: { on: boolean; onchange: (on: boolean) => void })}<Hours value={value.windows as Schedule[]} zone={value.zone ?? ''} {disabled} {everyone} onchange={(windows, zone) => onchange({ windows: windows as Window[], zone: zone || undefined })} />{/snippet}
 {#snippet joins()}<Cells title="Joining">{#each lotOf('New people').filter(({ id }) => id === 'people/joining') as one (one.id)}{@render line(one)}{/each}</Cells><JoiningLines {joining} onopen={toPeople} />{/snippet}
 {#snippet gone(thing: string, what: string, to: string)}<Trouble stage="gone" what={thing}><Cells label="Where to"><Cell icon="left" label={what} onclick={() => instead(to)} /></Cells></Trouble>{/snippet}
 

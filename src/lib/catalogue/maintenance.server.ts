@@ -7,6 +7,7 @@ import {
   providerInstances,
   providerItems,
   metadataSnapshots,
+  syncCheckpoints,
   media,
 } from '#lib/server/db/schema.js';
 import { refreshMedia } from './service.server';
@@ -22,7 +23,7 @@ import type { DiscoverKind } from '#lib/providers/contracts.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { providerSchedule } from '#lib/providers/schedule.js';
 import { PermanentActionError, type OutboxAction } from '#lib/server/queue/index.js';
-import { readJobCheckpoint, saveJobCheckpoint, jobCheckpoint } from '#lib/server/queue/execution.js';
+import { readJobCheckpoint, saveJobCheckpoint, jobCheckpoint, jobExecution } from '#lib/server/queue/execution.js';
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0];
 
@@ -199,6 +200,14 @@ export async function resolvedJellyfinCatalogueRoots(instanceId: string, ids: st
   return new Set(resolved.map((item) => item.id));
 }
 
+/** Trakt says when each part of an account last changed. While none of them did, its lists hold no title that wasn't
+ * looked at already. Undefined where Trakt leaves a part out. */
+async function traktCatalogueStamp(adapter: TraktAdapter, generation: string, sync: unknown) {
+  const stamp = await adapter.activitySnapshot();
+  const parts = (['history', 'progress', 'collection', 'ratings', 'watchlist', 'lists'] as const).map(stamp);
+  return parts.every(Boolean) ? JSON.stringify([generation, sync, parts]) : undefined;
+}
+
 export async function scanUserCatalogue(action: OutboxAction) {
   if (!action.connectionId) return;
   const [tmdb] = await getDb()
@@ -232,6 +241,8 @@ export async function scanUserCatalogue(action: OutboxAction) {
     if (/^[1-9]\d*$/.test(id)) pending.set(kind+':'+id,args);
     return false;
   };
+  // From before the first page, so a change made during the scan is looked at next time.
+  let opening = typeof checkpoint?.stamp === 'string' ? checkpoint.stamp : undefined;
   const committed = async (cursor: TraktCatalogueCursor | JellyfinCatalogueCursor) => {
     if (pending.size) {
       const matches = await getDb().select({id:externalIds.externalId,kind:externalIds.mediaKind})
@@ -248,16 +259,31 @@ export async function scanUserCatalogue(action: OutboxAction) {
       }
       pending.clear();
     }
-    await saveJobCheckpoint({ task: 'user-catalogue', provider: instance?.provider, cursor, added });
+    await saveJobCheckpoint({ task: 'user-catalogue', provider: instance?.provider, cursor, added, stamp: opening });
     await jobCheckpoint();
   };
   if (checkpoint && (checkpoint.task !== 'user-catalogue' || checkpoint.provider !== instance?.provider))
     throw new PermanentActionError('The catalogue scan account changed.');
   if (instance?.provider === 'trakt') {
     const { adapter, connection, sync } = await getTrakt(action.userId, action.connectionId);
+    if (!checkpoint) {
+      opening = await traktCatalogueStamp(adapter, connection.accountGeneration, sync);
+      // Once a week everything is read again, and always when someone asks for it.
+      const [known] = opening && jobExecution.getStore()?.purpose === 'scheduled'
+        ? await getDb().select({ id: syncCheckpoints.connectionId }).from(syncCheckpoints)
+          .where(and(eq(syncCheckpoints.connectionId, connection.id), eq(syncCheckpoints.kind, 'user-catalogue'),
+            eq(syncCheckpoints.cursor, opening), sql`${syncCheckpoints.completedAt} > now() - interval '7 days'`))
+        : [];
+      if (known) return { added };
+    }
     await scanTraktCatalogue(adapter, save, {
       cursor: checkpoint ? v.parse(traktCursorSchema, checkpoint.cursor) : undefined, committed,
     }, connection.settings.traktSync === undefined ? undefined : sync);
+    if (opening) {
+      const values = { cursor: opening, completedAt: new Date() };
+      await getDb().insert(syncCheckpoints).values({ connectionId: connection.id, kind: 'user-catalogue', ...values })
+        .onConflictDoUpdate({ target: [syncCheckpoints.connectionId, syncCheckpoints.kind], set: values });
+    }
   } else if (instance?.provider === 'jellyfin') {
     const { adapter, connection } = await getJellyfin(action.userId, action.connectionId);
     await scanJellyfinCatalogue(adapter, connection.externalUserId!, save,
