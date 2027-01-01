@@ -1,10 +1,11 @@
 import {beforeAll,expect,test} from 'bun:test';
 import {getSql} from '../src/lib/server/db';
+import {getFeatureConfig} from '../src/lib/server/features';
 import {topicLiking} from '../src/lib/recommendations/topic-liking.server';
 import {recommendationRows} from '../src/lib/recommendations/query.server';
 import {refreshTasteCaches} from '../src/lib/social/taste-cache.server';
 import {answerTitle} from '../src/lib/social/title-taste.server';
-import {selectedItemMatches} from '../src/lib/social/taste-personal-match.server';
+import {rowMatcher,selectedItemMatches} from '../src/lib/social/taste-personal-match.server';
 
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
 const owner = crypto.randomUUID();
@@ -110,6 +111,17 @@ run('rows and cards still read the scores that were kept', async () => {
   expect(await read()).toEqual(before);
   expect(await rank()).toEqual(ranked);
   expect(await liked()).toBe(liking);
+});
+
+run('titles the models were made from get their match also when they are all that is asked for', async () => {
+  const db = getSql();
+  await refreshTasteCaches();
+  const saved = await db<{medium:'movie'; fold:number; model:string; evidence:never}[]>`select medium,fold,model::text as model,evidence from user_taste_match_models where user_id=${owner} and medium='movie'`;
+  const members = await db<{id:string; medium:'movie'; root:string; fold:number}[]>`select root as id,medium,root,fold from user_taste_match_members where user_id=${owner} and medium='movie'`;
+  expect(members.length).toBeGreaterThan(3);
+  const match = rowMatcher(owner,await getFeatureConfig(owner),'GB',{models:[...saved],members:[...members],kept:new Set()} as never);
+  const {matches} = await match(members.map(({id}) => ({id,medium:'movie' as const})));
+  expect([...matches.values()].map(({pending}) => pending)).toEqual(members.map(() => false));
 });
 
 run('a model is worked out again after a week, and what someone says counts at once', async () => {

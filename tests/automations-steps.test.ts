@@ -42,6 +42,8 @@ test('says what no longer fits, and what is missing', () => {
   expect(troubles(steps).get('send')).toBe('Needs a request');
   expect(lacks(steps)).toBeTruthy();
   expect(lacks([])).toBeTruthy();
+  const access = (to: string) => troubles([made('person'), made('access-to', { id: 'access', set: { do: to, what: ['every-library'], days: '7' } })]).get('access');
+  expect([access('give'), access('take-away')]).toEqual([undefined, 'Every library can only be given']);
   expect(lacks([made('request')])).toBeTruthy();
   expect(lacks([made('request'), made('approve')])).toBeUndefined();
   expect(find(steps, 'nothing')).toBeUndefined();

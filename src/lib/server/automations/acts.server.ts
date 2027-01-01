@@ -204,8 +204,8 @@ export const acts: Record<string, Act> = {
   },
 
   'access-to': async ({ owner, about, began, who }, set) => {
-    const { setException } = await import('../auth/people.server'), give = set.do === 'give', until = new Date(began.getTime() + +set.days * day).toISOString(), what = (set.what as string[]).filter((one) => rights[one]);
-    for (const one of what) await setException(owner, about.person!, { right: rights[one], value: one === 'every-library' ? (give ? 'all' : []) : give, until });
+    const { setException } = await import('../auth/people.server'), give = set.do === 'give', until = new Date(began.getTime() + +set.days * day).toISOString(), what = (set.what as string[]).filter((one) => rights[one] && (give || one !== 'every-library'));
+    for (const one of what) await setException(owner, about.person!, { right: rights[one], value: one === 'every-library' ? 'all' : give, until });
     return what.length ? `${give ? 'Gave' : 'Took from'} ${await who()} ${many(what.length, 'right', 'rights')} for ${many(+set.days, 'day', 'days')}` : 'No access was chosen';
   },
   move: async ({ db, owner, about, who }, { to }) => {

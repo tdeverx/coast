@@ -17,7 +17,8 @@
     "What Everyone says along with another setting is sent too.",
     "A title can be played goes by when it was there for someone, kept in availability.since by a trigger (migration 0182), and episodes that came together are one note.",
     "A large letter drawn as a picture counts as a logo's lettering too.",
-    "A party that waited without a title counts as started once there is something to play."
+    "A party that waited without a title counts as started once there is something to play.",
+    "Titles a match was made from are scored also when they are all that is asked for, and an automation can give every library but not take it away."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -170,7 +171,7 @@
     },
     "src/lib/social/taste-personal-match.server.ts": {
       "previous": "3744991f7e227a9d6f027d7ee655017671f31967e27601c7cb89160aff200ffc",
-      "current": "001ff4de08afc0dc79166eee7d65f360b88861c85ebeff7e616ea0d17a2eaa53"
+      "current": "3aff374b4a37d3d2c0ddd263eafd8af980a2297bc6e9cfab2d8217e9b615dc8d"
     },
     "src/lib/social/taste-personal-publish.server.ts": {
       "previous": "290c23f8c801e4379a621c19bc784544cf54549ebd130fa0bd273ddfddbb86f8",

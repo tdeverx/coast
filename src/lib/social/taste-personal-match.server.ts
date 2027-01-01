@@ -292,7 +292,8 @@ export function rowMatcher(userId: string, config: FeatureConfig, region: string
   let medium: TasteMedium;
   let localNames: TraitNames;
   const read: ReadModels = async keys => {
-    for (const key of keys) {
+    // Every other model is only good next to the one from everything, so that comes along.
+    for (const key of keys.length ? [{medium, fold: -1}, ...keys] : keys) {
       const id = referenceKey(key);
       if (loaded.has(id)) continue;
       const row = saved.get(id) ?? await keptModel(userId, key);
