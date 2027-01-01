@@ -13,6 +13,7 @@ export const centre: Partial<Record<IconName, readonly [across: number, down: nu
   collection: [0.4, -0.6],
   play: [1.2, 0],
   party: [0, -0.9],
+  antenna: [0, -0.9],
   uppercase: [0, -0.4],
   lowercase: [0, -0.9],
   heart: [0, 1.2],
