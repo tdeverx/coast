@@ -39,6 +39,7 @@ Built on [Coastal](../coastal/README.md) and nothing else. Not connected to the 
 - `space/`: every way a line can start and end, together. `m` draws every distance. `compare.html` flips between two builds of it. Its `vite.config.mjs` says how to run it.
 - `weather/`: rain and snow over For You. The sidebar's own settings switch it on and off and set how strong it is, and a panel picks rain or snow. `?speed` times it. Its `vite.config.mjs` says how to run it.
 - `reader/`: the reader of the new interface with an e-book and a comic to open. It runs the real pieces from `src/next`, without a server. Its README says how to build it.
+- `alike/`: comparing taste with a friend, seven takes by number, on real covers that stay out of the repository (`ALIKE` names their file). `#3-Joss` opens the third with Joss, `plain` hides the chooser. Nothing of it is picked or in the app.
 - `shimmer/`: the shimmer in every place it is for, on its own page. Its `vite.config.mjs` says how to run it.
 
     bun run --bun vite --config coast-next/vite.config.mjs          # try it, port 4370
