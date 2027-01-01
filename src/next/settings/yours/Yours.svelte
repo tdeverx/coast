@@ -58,7 +58,7 @@
   const on = (id: string) => !settings.of([one(id)]).length || !!settings.value(one(id));
 </script>
 
-{#if path[0] === 'profile' && in1 === 'picture'}<Picture name={about.displayName || user.username} face={about.avatar ?? undefined} pack={path[2]} {wear} onopen={into} />
+{#if path[0] === 'profile' && in1 === 'picture'}<Picture name={about.displayName || user.username} face={about.avatar ?? undefined} pack={path[2]} linked {wear} onopen={into} />
 {:else if path[0] === 'profile' && in1}{#key in1}{#if homes.waiting(in1)}<Invitation id={in1} {user} onback={() => onopen(['profile'])} />{:else}<Profile path={path.slice(1)} {user} onopen={into} onback={() => onopen(['profile'])} />{/if}{/key}
 {:else if path[0] === 'profile'}<You {settings} {user} {managed} invites={!managed && page.data.capabilities?.social === true && user.role !== 'admin' && !user.adminLocked} onsees={() => onopen(['privacy'])} onopen={into} />
 {:else if !managed && path[0] === 'security' && in1 === 'passkeys'}<Passkeys who={user.id} />

@@ -3,7 +3,8 @@
   "baseline": "c6ae17c2e9fd2f22e2ec87b18b3558e2f60932c6",
   "blanketAcceptance": false,
   "review": [
-    "The hero turns from one title to the next as layers a hand can hold, and what is said on a wide card keeps the same distance from its side."
+    "The hero turns from one title to the next as layers a hand can hold, and what is said on a wide card keeps the same distance from its side.",
+    "The picture page offers the picture of a linked Jellyfin or Trakt account."
   ],
   "files": {
     "package.json": {
