@@ -5,12 +5,14 @@
   import type { Beside } from '../../coastal/studio';
   import All from './All.svelte';
   import Choosing from './Choosing.svelte';
-  import { all, names, Picking, slots, type Place, type Slot } from './picking.svelte';
+  import { all, bring, names, Picking, slots, type Place, type Slot } from './picking.svelte';
   const small = $derived(screen.narrow), every = all.map((title) => new Picking(title));
-  const read = () => { const [id, slot] = decodeURIComponent(location.hash.slice(1)).split('/'); return { id, slot: slots.find((one) => one === slot) as Slot | undefined }; };
+  const read = () => { const [id, slot] = decodeURIComponent(location.hash.slice(1)).split('--'); return { id, slot: slots.find((one) => one === slot) as Slot | undefined }; };
   let at = $state.raw(read()), open = $state(untrack(() => !small)), beside = $state.raw<Beside>(), wide = $state(0);
   const picking = $derived(every.find(({ title }) => title.id === at.id) ?? every[0]!), many = $derived(picking.changed.length);
   const places: { value: Place; label: string }[] = [{ value: 'upright', label: 'Portrait' }, { value: 'lying', label: 'Landscape' }, { value: 'large', label: 'Large' }, { value: 'page', label: 'Hero' }];
+  // A title that is opened later brings its own.
+  $effect(() => { void bring(picking.title); });
   const further = $derived(at.slot && { id: at.slot, title: names[at.slot], content: whole });
   const back = () => { location.hash = picking.title.id; };
 </script>

@@ -10,7 +10,7 @@ export const places = ['upright', 'lying', 'large', 'page'] as const;
 export type Place = (typeof places)[number];
 /** `lang` is the language of the words on it, and nothing when it has none. `large` is for what fills the screen. */
 export type Option = { id: string; art: string; large?: string; w: number; h: number; lang: string };
-export type Found = { id: string; name: string; kind: 'film' | 'series'; facts: string[]; story: string; options: Record<Slot, Option[]> };
+export type Found = { id: string; name: string; kind: 'film' | 'series'; facts: string[]; story: string; options: Record<Slot, Option[]>; /** Where its real pictures are, by name: those to pick from, and then the ones that fill the screen. */ first?: string[]; later?: string[] };
 
 /** Without real artwork: a made-up title that borrows its pictures from the others. None of them has a logo, so its name stays in words. */
 const sample = (): Found[] => {
@@ -21,6 +21,19 @@ const sample = (): Found[] => {
   } }];
 };
 export const all: Found[] = real ?? sample();
+
+/** The pictures that are in, by name. */
+let loaded = $state.raw<Record<string, string>>({});
+const load = async (files: string[]) => {
+  const all = await Promise.all(files.map(async (file) => (await fetch(file)).json() as Promise<Record<string, string>>));
+  const urls = all.flatMap((one) => Object.entries(one)).map(([name, data]) => [name, URL.createObjectURL(new Blob([Uint8Array.from(atob(data.slice(data.indexOf(',') + 1)), (sign) => sign.charCodeAt(0))], { type: 'image/webp' }))] as const);
+  loaded = { ...loaded, ...Object.fromEntries(urls) };
+};
+const asked = new Set<string>();
+/** Brings in the pictures of a title, once. The large ones follow by themselves, and the small one stands there until then. */
+export async function bring({ id, first, later }: Found) { if (!first || asked.has(id)) return; asked.add(id); const [best = [], ...rest] = (later ?? []).map((file) => [file]); await load([...first, ...best]); void (async () => { for (const file of rest) await load(file); })(); }
+/** The address of a picture, as large as it is there. */
+export const artOf = (one: Option | undefined, large = false): string | undefined => one && ((large && one.large ? loaded[one.large] : undefined) ?? loaded[one.art] ?? (real ? undefined : one.art));
 
 /** In the order someone looks through them: words they can read, then none, then every other language. */
 export const shelves = (options: Option[]) => [
