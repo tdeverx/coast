@@ -13,6 +13,7 @@ const long = seen.find((item) => item.name.length > 30 && item.name.length < 50)
 
 export const cases: { name: string; titles: Featured[] }[] = [
   { name: 'For You', titles: featured.map((item) => heroOf(item, { note: item.why })) },
+  { name: 'All sorts', titles: [first((item) => item.kind === 'album'), featured[0], first((item) => item.kind === 'comic')].flatMap((item) => (item ? [heroOf(item)] : [])) },
   ...one('Short', lengths(seen)[0], plain),
   ...one('Long', long ?? seen[0], { ...plain, ...(!long && { name: 'The Last Winter of the Night Ferry' }) }),
   ...one('Very long', longest, { ...plain, large: longest?.large ?? wild?.large ?? null, tint: longest?.large ? longest.tint : wild?.tint, ...(longest && longest.name.length < 60 && { name: 'The Last Winter of the Night Ferry and of Everyone Who Was Not on Board' }) }),

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { episodeNote, noteOf, placeOf, seasonName, standsOn, type Detail } from '../src/next/title/pages';
-import { episodeHero } from '../src/next/titles';
+import { episodeHero, sealedHero } from '../src/next/titles';
 import { writeAs } from 'coastal/plain';
 
 writeAs('en-GB');
@@ -34,6 +34,11 @@ describe('the page of a film or a series', () => {
     expect(episodeNote(view({ kind: 'episode', available: false }), now)).toBe('Not in your library');
     expect(episodeNote(view({ kind: 'episode', releaseDate: '2027-01-08' }), now)).toBe('Still to come');
     expect(episodeNote(view({ kind: 'episode' }), now)).toBe('Not seen yet');
+  });
+  test('an episode beside the open one that nobody has begun says where it is and nothing of what happens', () => {
+    const hero = sealedHero(episodeHero(view({ kind: 'episode', title: 'The Harbour Burns', overview: 'It burns.', showTitle: 'Harbour Light', seasonNumber: 2, episodeNumber: 3 })), 'Episode 3');
+    expect(JSON.stringify(hero)).not.toContain('urns');
+    expect(hero).toMatchObject({ id: 'a', name: 'Episode 3', sealed: true, path: ['Harbour Light', 'season 2', 'episode 3'] });
   });
   test('over the name of an episode stand its show, its season and its place, each with its own way', () => {
     const one = view({ kind: 'episode', title: 'The Harbour', showId: 's', showTitle: 'Harbour Light', seasonNumber: 2, episodeNumber: 3 });

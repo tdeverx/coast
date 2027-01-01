@@ -243,11 +243,14 @@ export class Bar {
   /** What the library is sorted and filtered by, when that is not how it comes. */
   readonly set = $derived(this.narrow && changed(this.narrow.settings).length ? wordsOf(this.narrow.settings) : '');
   /** Just before another page comes: what this one is called and how far down it is. */
-  leaving = () => {
+  leaving = ({ shallow }: { shallow?: boolean } = {}) => {
+    // A card over the page is no other page.
+    if (shallow) return;
     const { pathname, search } = page.url;
     this.#from = { href: pathname + search, name: this.here?.name ?? document.title.replace(/ · Coast$/, ''), top: window.scrollY, came: this.came };
   };
-  arrived = () => {
+  arrived = ({ shallow }: { shallow?: boolean } = {}) => {
+    if (shallow) return;
     const from = this.#from, to = page.url.pathname + page.url.search;
     const was = from && thingAt(new URL(from.href, page.url.origin), this.places, this.#discovers), turn = this.comes();
     this.#from = undefined;
