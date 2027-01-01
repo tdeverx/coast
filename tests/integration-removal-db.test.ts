@@ -37,6 +37,8 @@ run('deletion cancels queued work and removes bindings without losing personal d
   await getDb().insert(s.trackingEvents).values({ userId, mediaId: movie.id, action: 'watch' });
   await getDb().insert(s.userIdentities).values({ userId, instanceId: instance.id, externalUserId: connection.externalUserId! });
   const [list] = await getDb().insert(s.lists).values({ userId, name: 'Retained list', source: 'jellyfin', externalId: 'list', sourceConnectionId: connection.id, sourceAccountId: connection.syncAccountId }).returning();
+  await getDb().insert(s.workFeatures).values(['tmdb', `jellyfin:${instance.id}`, `jellyfin:${crypto.randomUUID()}`]
+    .map(provider => ({ workId: movie.id, provider, features: { tags: [{ id: 'queer', name: 'queer' }] } })));
   const actions = await getDb().insert(s.outboxActions).values([
     { userId, connectionId: connection.id, kind: 'jellyfin.sync', payload: {}, state: 'pending' },
     { userId, connectionId: connection.id, kind: 'jellyfin.favourite', payload: {}, state: 'failed' },
@@ -47,6 +49,9 @@ run('deletion cancels queued work and removes bindings without losing personal d
   expect(await getDb().select().from(s.providerConnections).where(eq(s.providerConnections.id, connection.id))).toHaveLength(0);
   expect(await getDb().select().from(s.providerItems).where(eq(s.providerItems.id, item.id))).toHaveLength(0);
   expect(await getDb().select().from(s.media).where(eq(s.media.id, movie.id))).toHaveLength(1);
+  const tagged = await getDb().select().from(s.workFeatures).where(eq(s.workFeatures.workId, movie.id));
+  expect(tagged).toHaveLength(2);
+  expect(tagged.map(row => row.provider)).not.toContain(`jellyfin:${instance.id}`);
   expect(await getDb().select().from(s.trackingEvents).where(eq(s.trackingEvents.mediaId, movie.id))).toHaveLength(1);
   expect((await getDb().select().from(s.trackingState).where(eq(s.trackingState.mediaId, movie.id)))[0]).toMatchObject({ collected: true, watchlist: true });
   expect((await getDb().select().from(s.syncAccounts).where(eq(s.syncAccounts.id, connection.syncAccountId!)))[0]).toMatchObject({ instanceId: null, externalUserId: connection.externalUserId });
