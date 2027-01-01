@@ -12,12 +12,17 @@
     "Taste works out again only what changed, and everything once a week.",
     "Something that failed again, or is open for two weeks, doesn't count as working again.",
     "The greeting in the sidebar comes after six hours away instead of a day and says how many hours it was; migration 0181 adds when someone last left.",
-    "A group that moves to another server gets the libraries of Everyone that are there, and what an automation sends goes out again each time it asks again."
+    "A group that moves to another server gets the libraries of Everyone that are there, and what an automation sends goes out again each time it asks again.",
+    "Discover leans to whoever looks and For You goes on with picks of every type; interests are read per medium. Automation notes show a title's picture, and pictures come back by themselves after a start that couldn't serve them, with more system error codes named."
   ],
   "files": {
+    "docs/behaviour.md": {
+      "previous": "3330b4ec0646a84f772605930b38c355f77949e7c5d2ce5b1a66e6ac7421f858",
+      "current": "435e9f1c1467a5cf4dd350ac3fe6e0babdfba58d95eae427a16baeaad265232d"
+    },
     "docs/experimental-features.md": {
       "previous": "e4a6547381f88a0b9491c6a3c8c0a7f80cb1c17932bf00fb7fc2ddc26b4f43e0",
-      "current": "10a340101b0e2e1aebda9ad0719173b23980ef36a716bef94c8c2a300699ef1d"
+      "current": "46206197ad724f1074909cb62d89fd905020ea6d2f84095d4ce904733244c9c7"
     },
     "docs/job-scheduling.md": {
       "previous": "7f876bf4d1f4c6437ad3ebd5624b08d5bfab3909a0d9468db6a339d0ad469ff4",
@@ -59,6 +64,10 @@
       "previous": "0f98b228fe6443dd2bcaaf37d6c96643c036c2e15b6085ef98b48f88f0c52d38",
       "current": "7d6714655852b838a0d19031725e982ab8d3164a717efa4eb9477b5a1e2b10b5"
     },
+    "src/lib/diagnostics.ts": {
+      "previous": "b534287fa055be0786ebe32b86aa6ab7678849fd31676391d894e4634fc1286f",
+      "current": "b23844080fcdc8d0517d3b1c95bf0425eba5eeb3faaca292d9788816cd5d003f"
+    },
     "src/lib/games/insights.server.ts": {
       "previous": "9a75c59a20cd0d03840e9835a2948d8b354a8a3cee6e0fff0d790da6ceeca1ee",
       "current": "98abedc1b6819566d5e43900748f08c335602ff8beb9d567989f6eed11f2c664"
@@ -95,9 +104,21 @@
       "previous": "4c8cf26af8f8a19d43e71e051cfbafbea6bbdc8431887818b67614ed9297c58d",
       "current": "52eb8b8da7dc2f868d92d399d3fcb2668f7948cdbdaa819f71e77cdfa9c6a2e0"
     },
+    "src/lib/recommendations/feed.server.ts": {
+      "previous": "e784fa453bfb4f81639491c9185b969fc5ae61e6406a1a58d447f1e8552f182d",
+      "current": "823ac20fe32653026e161af6946028d03089fe2441c429deac3d86b2e48eefc0"
+    },
+    "src/lib/recommendations/generic.server.ts": {
+      "previous": "c8cdbbc475541d22054fcb1491b22cea893f5173bdf1bf658bd5aaa658acc379",
+      "current": "5d657aff54d9836b394fe69c3258477c82495702398d2beb36d74ea054914b66"
+    },
     "src/lib/recommendations/query.server.ts": {
       "previous": "21f091db42211cbe20f967a4eb4258742d9d55986f9e86959ac3f2826a959024",
-      "current": "e948d12f98a85b709459d1b627991a6fe9c3aaccf43ad3e62d4259639f484ae4"
+      "current": "80e25f64f486cf73ee3a0737c5853f575f15789cee6288d2a70576ed9830cbbd"
+    },
+    "src/lib/recommendations/your-rows.server.ts": {
+      "previous": "89a7a717ea53e66ee37dec6359737da8c6e4016ffd23333fe172b683a233986b",
+      "current": "69e52527b20b716f8561fa409eb968593c434b2c09164e82079a854df4c2f789"
     },
     "src/lib/server/auth/account-management.server.ts": {
       "previous": "71d24c362ef4de565e54d451f3c6ee9d9ec7f86f987e7347361146e165c9ff4d",
@@ -130,6 +151,10 @@
     "src/lib/server/db/schema.ts": {
       "previous": "b02128d2605d1f062f2caca4e3db7e6b9138471bd457212cf0dcab7bac18a1ed",
       "current": "45e4f7a8d20f2276eb53761b742c5132cdb65200ac499ee30c3f81975b60879f"
+    },
+    "src/lib/server/startup.ts": {
+      "previous": "1d6c06657f929daa3fe8cd4bab5aed5be90a6cc174a36156abf1fe7223e87335",
+      "current": "7151a70728b6ab497078e325153284e77e09989e761f80b10e9fe0a2a529294a"
     },
     "src/lib/social/taste-cache.server.ts": {
       "previous": "2db1955bb23239b7ce9b722ff2faef7595c50d403eff13f6343928cd2100b5cd",
@@ -171,9 +196,21 @@
       "previous": "9ab0c65caab1137abd91357ffb990652e9a456265fde0e9e0673b587d05187b1",
       "current": "95fe5a89b580857578fb0ae7f029bbb642cd5f8e32fa228c351a2bc30b6fcf25"
     },
+    "src/next/discover/sheet.svelte.ts": {
+      "previous": "eeaf4c21a72c27a08ebb503208027ba1db4dc3793e195c56173709267ab5d39f",
+      "current": "1a003a7997ff7ea57e7d4d681e6964d28d2cfb92da2e40406b45ef3d609765a1"
+    },
+    "src/next/for-you/asks.ts": {
+      "previous": "7709dc9bea534e09f2b8c68de0302333b79d3689f23b4d4c5a3dafd8a5ef7098",
+      "current": "3c5e738a6f36a18bbc515fed0761beb0afe1e2391653cc5bac59cad4c1b144dd"
+    },
+    "src/next/for-you/visit.svelte.ts": {
+      "previous": "a9e4df8abc310593878d23c4755c442d117447a2243aae4db12c939ed43ce4df",
+      "current": "0af52108cee5c3b57ec5875af2e075b6ff321750d9db02204bc57619cf957fb6"
+    },
     "src/next/notes/kinds.ts": {
       "previous": "74fc12a98de710c9100f353688a44b8f1b2661f5e9db347e374c9893b84b8ab9",
-      "current": "4ff74d848d59841810aa3dd3b9dd977c039424bb177618aa402d3187a549973d"
+      "current": "7a32f590af96e057c51dea849bc7b8d98a0563ea32cd7426128cd042f5c1880e"
     },
     "src/next/people/Admins.svelte": {
       "previous": "2643718e65e1d3a25e69a7cf022332f9346ceabf90db4116307e1c2cbe723fb2",
@@ -194,6 +231,10 @@
     "tests/catalogue-cursor-db.test.ts": {
       "previous": "2771b6c197288cf0f49351da0c82f50043428e1752f28543455a21bb01ba5a4e",
       "current": "1383d1dcc05160113c08d73465a4298aaab20ecbc822faab65e81c281f982941"
+    },
+    "tests/dynamic-feed.test.ts": {
+      "previous": "cd62af51310e496bf6b14169fb709bc3d082b12ff4013cc3dcf9fd55598cfd44",
+      "current": "f788ad1c08a2ad7f1c569b97f9c9ed3ef56cb8e49285d5b0bf118948544d9617"
     },
     "tests/jellyfin-access-proof-db.test.ts": {
       "previous": "22ebd3f8524a3ad18fd5221c2d32d38f7499260901440e674db7d703143f6a0c",

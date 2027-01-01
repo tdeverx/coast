@@ -1,7 +1,7 @@
 import {expect,test} from 'bun:test';
 import type {InterestWork} from '../src/lib/recommendations/interests.server';
 const moduleUrl=(source:string)=>`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
-const stateUrl=moduleUrl('export let works=[],reads=0,queries=0;export const setWorks=next=>{works=next;reads=0;queries=0;};export const interestWorks=async()=>{reads++;return works;};export const catalogueTopics=async()=>{queries++;return [];};export const saidGenres=async()=>({unwanted:()=>false,wanted:[]});export const getFeatureConfig=async()=>({features:{screen:true,personalisation:true,social:true},experimentalGaming:true,experimentalMusic:true,experimentalBooks:true,experimentalComics:true});export const browseSources=async()=>({});export const libraryKinds=async()=>new Set();');
+const stateUrl=moduleUrl('export let works=[],reads=0,queries=0;export const setWorks=next=>{works=next;reads=0;queries=0;};export const interestWorks=async(_user,category)=>{reads++;return works.filter(work=>!category||work.category===category);};export const catalogueTopics=async()=>{queries++;return [];};export const saidGenres=async()=>({unwanted:()=>false,wanted:[]});export const getFeatureConfig=async()=>({features:{screen:true,personalisation:true,social:true},experimentalGaming:true,experimentalMusic:true,experimentalBooks:true,experimentalComics:true});export const browseSources=async()=>({});export const libraryKinds=async()=>new Set();');
 const source=(await Bun.file(new URL('../src/lib/recommendations/feed.server.ts',import.meta.url)).text())
  .replaceAll("'valibot'",JSON.stringify(import.meta.resolve('valibot')))
  .replaceAll("'./generic.server'",JSON.stringify(stateUrl))
@@ -24,7 +24,7 @@ test('a definition census includes every ordered identity once and never hydrate
  const initial=await dynamicFeed('viewer',feedUrl());
  expect(initial.rows).toHaveLength(62);expect(new Set(initial.rows.map(row=>row.key)).size).toBe(62);
  expect(initial.rows.every(row=>!('items' in row)&&!('weight' in row))).toBe(true);
- expect(boundary.reads).toBe(1);expect(boundary.queries).toBe(1);
+ expect(boundary.reads).toBe(4);expect(boundary.queries).toBe(1);
  expect((await dynamicFeed('viewer',feedUrl())).rows).toEqual(initial.rows);
  boundary.setWorks([work(999,['New genre'])]);await dynamicFeed('viewer',feedUrl());
  expect(initial.rows).toHaveLength(62);
