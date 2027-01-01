@@ -1,0 +1,23 @@
+{
+  "epoch": "episode-card-2027-01-01",
+  "baseline": "4d00bda5d2fe3f6fc1860cd73149113a628945a7",
+  "blanketAcceptance": false,
+  "review": [
+    "An episode opened in its show's row comes up as its page on a card, with the ones before and after beside it. What the history keeps of a page names the episode on the card.",
+    "The counts of the pieces the preview lists follow."
+  ],
+  "files": {
+    "src/app.d.ts": {
+      "previous": "19cf258a977d91c1af8767cc29cd8fe8c1b976d40fd363d2154fcf540a74f40f",
+      "current": "52114040489c6161678139f51ef487cccdbb883c661d98ce1a49b7d960b80d18"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "7a973e93a269c3a8ffa133dfa1b4c66620905469d81ac40e995edb2f69427407",
+      "current": "bb389e7be60eca474f6bf50f13a2caf7a3cb5826b831affd73491a55bc737396"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "4d66abf585bcbc8ca131e6cc13e3f643a84a9a2bfc7af2b2564995aed5d6242f",
+      "current": "b0b81ea9b6e4c1c5502e70be696899f23d192885846357ac7470c39a771f0b44"
+    }
+  }
+}

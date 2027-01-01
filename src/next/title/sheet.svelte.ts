@@ -221,7 +221,7 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
   const rows = $derived.by((): Spec[] => {
     if (stage !== 'ready' || !item) return [];
     return [
-      ...(show ? [{ key: 'episodes', as: 'episodes' as const, all: episodes === 'failed' ? 'failed' as const : episodes && list, at: begins, opened, onopened: (which?: string) => { opened = which; }, onlook: (which: string) => { watched = which; } }] : []),
+      ...(show ? [{ key: 'episodes', as: 'episodes' as const, all: episodes === 'failed' ? 'failed' as const : episodes && list, at: begins, opened, onopened: (which?: string) => { opened = which; }, onlook: (which: string) => { watched = which; }, page: visits ? undefined : (which: string) => titled(which, from) }] : []),
       // In the order it is seen, each with its number, and what you have seen has its tick whichever badges you picked.
       ...(show ? [] : [{ key: 'members', name: 'In order', as: 'cards' as const, at: Math.min(members.length - 1, Math.floor(reach)), still: true, guide: true, onlook: (which: string) => { watched = which; }, cards: members.map((one, i) => ({ title: shownOf(one), place: i + 1 })) }]),
       // Who is in an episode is its own, while what is said there is about the whole show, so its people come first.

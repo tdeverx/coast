@@ -16,3 +16,12 @@ export function onward(rests: number[], from: number, wanted: number) {
   const on = rests.filter((rest) => (wanted > from ? rest > from + 1 : rest < from - 1));
   return on.length ? nearest(on, wanted) : nearest(rests, from);
 }
+
+/** Whether its CSS lets nobody past a card in one go. */
+export const stopsAtEach = (row: Element) => !!row.firstElementChild && getComputedStyle(row.firstElementChild).scrollSnapStop === 'always';
+
+/** The one before and the one after where it rests, or its end. */
+export function beside(rests: number[], place: number): [number, number] {
+  const at = rests.indexOf(nearest(rests, place));
+  return [rests[at - 1] ?? rests[0] ?? place, rests[at + 1] ?? rests.at(-1) ?? place];
+}

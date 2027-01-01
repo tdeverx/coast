@@ -112,6 +112,8 @@
     if (!row || !one || !box) return;
     if (one.left < box.left || one.right > box.right) move(onward(restsOf(row), row.scrollLeft, row.scrollLeft + one.left - box.left));
   };
+  /** Where the one at this place stands, counted from 0. */
+  export const stands = (at: number) => row?.children[at];
   let whole = $state<HTMLElement>();
   /** Brings all of it to the top of the page. */
   export const bring = () => whole?.scrollIntoView();

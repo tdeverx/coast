@@ -39,6 +39,7 @@
   import { useDialogs } from './dialogs.svelte';
   import { factSays, type Featured } from './featured';
   import { useAnyMenu } from './menus.svelte';
+  import { useWithin } from './within';
   import { takeTurn, type Phase } from './turn';
   import { layered, turning } from './turning.svelte';
 
@@ -68,7 +69,7 @@
     /** A row of its own at its foot, on the same picture: a `Section` with `Card`s, for context, like what is in a collection. For `across`, which grows by it. */
     row?: Snippet;
   } = $props();
-  const link = useLink(), menu = useAnyMenu(), dialogs = useDialogs(), motion = useMotion(), side = useAside();
+  const link = useLink(), menu = useAnyMenu(), dialogs = useDialogs(), motion = useMotion(), side = useAside(), within = !!useWithin();
   const title = $derived(titles[Math.min(shown, titles.length - 1)]);
 
   // One between the rows runs off both sides of the page and has no edge to lift by, so it stays as it is, and only what is on it answers.
@@ -254,7 +255,7 @@
     <div class="sheet" class:comes={!mine} data-layer="picture" data-comes={mine ? undefined : ''} {@attach rests}>
       <div class="cut"><div class="in">
         <Swap id={one.id} what={art || one.sky || one.wall || one.cover ? undefined : one} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
-        <div class="sky"><Swap id={one.sky ? 'sky' : one.wall || one.cover ? one.id : art} what={art || one.sky || one.wall || one.cover ? { ...one, art } : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else if one.wall}<Wall arts={one.wall} moves={at && here} />{:else if one.cover}<Blurred art={one.cover.art} hides /><Shade />{:else}<img data-cover="out" loading={top ? undefined : 'lazy'} decoding="async" src={one.art} alt="" draggable="false" onerror={({ currentTarget }) => { const src = currentTarget.getAttribute('src')!; missed(src); broken = [...broken, src]; }} {@attach focus(one.focus)} {@attach softened} />{/if}{/snippet}</Swap></div>
+        <div class="sky"><Swap id={one.sky ? 'sky' : one.wall || one.cover ? one.id : one.sealed ? `sealed ${art}` : art} what={art || one.sky || one.wall || one.cover ? { ...one, art } : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else if one.wall}<Wall arts={one.wall} moves={at && here} />{:else if one.cover}<Blurred art={one.cover.art} hides /><Shade />{:else if one.sealed}<Blurred art={one.art!} hides />{:else}<img data-cover="out" loading={top ? undefined : 'lazy'} decoding="async" src={one.art} alt="" draggable="false" onerror={({ currentTarget }) => { const src = currentTarget.getAttribute('src')!; missed(src); broken = [...broken, src]; }} {@attach focus(one.focus)} {@attach softened} />{/if}{/snippet}</Swap></div>
         {#if mine}{#each loaded as one (one.id)}
           {@const mine = one.id === title.id}
           <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} sound={loud} play={mine && phase === 'trailer' && here && !stopped && !turns.going} stays={mine && phase === 'trailer' && (!!turns.going || (!stopped && side.near && !side.there))}
@@ -271,7 +272,7 @@
 {/snippet}
 
 {#snippet body()}
-<header class:narrow class:railed={side.rail} data-place={place} class:swiped={titles.length > 1} class:going={!!turns.going} bind:this={header} aria-label={close!.name} {@attach watch} {@attach turns.watch} {@attach (node) => pointed(node, (is) => { at = is; })} {@attach !top && attend} {@attach motion.share('--full', () => full, 'refocus')}>
+<header class:narrow class:within class:railed={side.rail && !within} data-place={place} class:swiped={titles.length > 1} class:going={!!turns.going} bind:this={header} aria-label={close!.name} {@attach watch} {@attach turns.watch} {@attach (node) => pointed(node, (is) => { at = is; })} {@attach !top && attend} {@attach motion.share('--full', () => full, 'refocus')}>
   {@render scene()}
   <Plane>
   {#if titles.some((one) => one.cover)}<div class="stands">{#each [0, 1] as i (i)}{@const one = on(i)}{#if one}<div class="layer" data-layer="words" data-comes={i === sheet ? undefined : ''} inert={i !== sheet} {@attach rests}><Swap id={one.id} what={one.cover}>{#snippet children(one)}<div class="cover" class:disc={one.as === 'record'}><Cover {...one} /></div>{/snippet}</Swap></div>{/if}{/each}</div>{/if}
@@ -312,7 +313,9 @@
 {#if title}{#if offers}<Options label={title.name} menu={offers}>{@render body()}</Options>{:else}{@render body()}{/if}{/if}
 
 <style>
-  header { --copy: var(--width-read); --more: 0px; --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
+  header { --copy: var(--width-read); --more: 0px; --full: 0; --room: 100svh; position: relative; height: calc(var(--size-hero) + max(0px, var(--room) - var(--size-hero)) * var(--full)); }
+  /* On a card it is as high as that at most. */
+  .within { --room: 100cqh; }
   [data-place='across'] { height: calc(var(--width-name) + var(--more)); }
   .scene { position: absolute; inset: 0; }
   /* It goes on past the side of the screen where the blur is, so the blur has something real to blur there. */
