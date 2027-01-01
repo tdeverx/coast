@@ -103,6 +103,9 @@ export function episodeHero(item: MediaView, more: Pick<Featured, 'note'> = {}, 
   };
 }
 
+/** One beside it that someone has not begun: where it is and no more, like in the row of its show. `place` is what it is called until then. */
+export const sealedHero = (one: Featured, place: string): Featured => ({ ...one, name: place, sealed: true, story: undefined });
+
 /** The same of a book, a comic or a game, by its card. What has only a cover shows that. */
 export function workHero(item: MediaCardPresentation, more: Partial<Featured> = {}): Featured {
   const reads = item.kind === 'book' || item.kind === 'comic', art = picturesOf(item, !reads, 'whole'), wide = !reads && isWide(item);
