@@ -1,4 +1,4 @@
-import { artworkCopies, copyKey, sizeKey, sizedCopy } from '#lib/server/storage/artwork-copies.server.js';
+import { artworkCopies, copyKey, keptAlready, sizeKey, sizedCopy } from '#lib/server/storage/artwork-copies.server.js';
 import { getConfig } from '#lib/server/config.js';
 import type { ArtworkSize } from '#lib/media/artwork-sizes.js';
 import { createArtworkFlights } from './artwork-flight.server';
@@ -11,7 +11,8 @@ function valid(bytes: Uint8Array) {
 export function webpResponse(bytes: Uint8Array) {
   return new Response(new Uint8Array(bytes), { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'private, max-age=3600', 'Vary': 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' } });
 }
-type Options = { logo?: boolean; size?: ArtworkSize };
+/** `ahead` is for copying before anyone looks: a picture that is kept is not opened. */
+type Options = { logo?: boolean; size?: ArtworkSize; ahead?: boolean };
 const keyOf = (scope: string[], logo?: boolean) => copyKey(JSON.stringify(logo ? [...scope, logoCropVariant] : scope));
 
 /** What Coast kept of a picture earlier, without asking its source. Call only for a scope this account may read. */
@@ -30,13 +31,14 @@ export async function keptArtwork(scope: string[], signal: AbortSignal, { logo, 
 }
 
 /** Call only after the relay verifies this account's current authorization/access. */
-export async function serverArtwork(scope: string[], download: (signal: AbortSignal) => Promise<Response>, signal: AbortSignal, { logo, size }: Options = {}): Promise<Response> {
+export async function serverArtwork(scope: string[], download: (signal: AbortSignal) => Promise<Response>, signal: AbortSignal, { logo, size, ahead }: Options = {}): Promise<Response> {
   signal.throwIfAborted();
   const config = await getConfig();
   signal.throwIfAborted();
   const enabled = config.cacheServerArtwork;
   const cache = enabled ? artworkCopies(config.artworkCopiesGiB) : undefined;
   const key = keyOf(scope, logo);
+  if (ahead && await cache?.has(size ? sizeKey(key, size) : key)) return keptAlready();
   if (size) {
     const sized = await cache?.get(sizeKey(key, size), valid);
     signal.throwIfAborted();

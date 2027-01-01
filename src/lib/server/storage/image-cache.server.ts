@@ -8,6 +8,11 @@ const defaults: ImageCacheLimits = { bytes: 1024 ** 3, files: 10_000, freeBytes:
 const name = /^[a-f0-9]{64}\.image$/, temporaryName = /^[a-f0-9]{64}\.image\.[a-f0-9-]+$/;
 /** How many files are looked at together while the folder is read. */
 const together = 64;
+/** The most files without a line in the list that are looked at when the folder is read. Any more count as large as these are on average. */
+const looked = 1000;
+/** How long after a change the list is written again, so a burst of new pictures costs one write. */
+const settles = 5 * 60_000;
+const listed = 'coast pictures 1', line = /^([a-f0-9]{64}) (\d{1,15}) (\d{1,15})$/;
 /** A file read again after this long is dated anew, so what is used most is still known after a restart. */
 const dated = 24 * 60 * 60_000;
 
@@ -15,6 +20,9 @@ const dated = 24 * 60 * 60_000;
  * One app process owns the cache. Admission includes temporary-file allocation. Whatever was used longest ago goes
  * first. `adopts` are folders of an earlier version, whose files move in the first time. `troubled` hears why the folder,
  * or a file in it, could not be read.
+ *
+ * How large each file is and when it was used stands in a list beside the folder, so a start reads names and touches no
+ * picture: some systems keep every file a container ever touched open. What is in the folder always wins over the list.
  */
 export function createImageCache(directory: string, limits: ImageCacheLimits = defaults, adopts: string[] = [], troubled: (error: unknown) => void = () => {}) {
   // Oldest use first: a file that is used goes to the end.
@@ -23,6 +31,8 @@ export function createImageCache(directory: string, limits: ImageCacheLimits = d
   let pendingBytes = 0;
   let pendingWrites = 0;
   let ready: Promise<void> | undefined;
+  const list = `${directory}.list`;
+  let writing: ReturnType<typeof setTimeout> | undefined;
   const maxPendingBytes = limits.pendingBytes ?? 64 * 1024 ** 2;
   const maxPendingWrites = limits.pendingWrites ?? 16;
   let tail: Promise<unknown> = Promise.resolve();
@@ -44,14 +54,48 @@ export function createImageCache(directory: string, limits: ImageCacheLimits = d
   const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
   const remove = (file: string) => unlink(file).catch(error => { if (!missing(error)) throw error; });
 
+  function changed() {
+    if (writing) return;
+    writing = setTimeout(() => { void save(); }, settles);
+    writing.unref();
+  }
+  /** Written whole and then put in place, so a list is never half one. */
+  function save() {
+    clearTimeout(writing);
+    writing = undefined;
+    return serial(async () => {
+      const lines = [listed];
+      for (const [key, { bytes, used }] of entries) lines.push(`${key.slice(0, 64)} ${bytes} ${Math.max(0, Math.round(used))}`);
+      await writeFile(`${list}.new`, lines.join('\n'), { mode: 0o600 });
+      await rename(`${list}.new`, list);
+    }).catch(troubled);
+  }
+  /** What the list says. One that is missing or broken says nothing, and the folder is enough without it. */
+  async function readList() {
+    const said = new Map<string, { bytes: number; used: number }>();
+    const text = await readFile(list, 'utf8').catch(error => { if (!missing(error)) troubled(error); return ''; });
+    const [first, ...lines] = text.split('\n');
+    if (first !== listed) return said;
+    for (const one of lines) {
+      const [, hash, bytes, used] = line.exec(one) ?? [];
+      if (hash) said.set(`${hash}.image`, { bytes: Number(bytes), used: Number(used) });
+    }
+    return said;
+  }
   function deleteEntry(key: string) {
-    totalBytes -= entries.get(key)?.bytes ?? 0;
+    const entry = entries.get(key);
+    if (!entry) return;
+    totalBytes -= entry.bytes;
     entries.delete(key);
+    changed();
   }
   function setEntry(key: string, bytes: number, used: number) {
-    deleteEntry(key);
-    totalBytes += bytes;
+    const before = entries.get(key);
+    // To the end, since this is the latest use. That alone is no reason to write the list again within a day.
+    entries.delete(key);
     entries.set(key, { bytes, used });
+    totalBytes += bytes - (before?.bytes ?? 0);
+    if (before?.bytes !== bytes || used - before.used > dated) changed();
   }
   async function adopt() {
     for (const old of adopts) {
@@ -78,19 +122,35 @@ export function createImageCache(directory: string, limits: ImageCacheLimits = d
     await mkdir(directory, { recursive: true, mode: 0o700 });
     await adopt();
     const found: { key: string; bytes: number; used: number }[] = [];
-    const files = await readdir(directory);
-    for (let at = 0; at < files.length; at += together) {
-      await Promise.all(files.slice(at, at + together).map(async file => {
-        if (temporaryName.test(file)) await remove(join(directory, file));
-        else if (name.test(file)) {
-          const info = await look(join(directory, file));
-          if (info) found.push({ key: file, bytes: info.size, used: info.mtimeMs });
-        }
+    const said = await readList(), unsaid: string[] = [], left: string[] = [];
+    for (const file of await readdir(directory)) {
+      const entry = said.get(file);
+      if (entry) found.push({ key: file, ...entry });
+      else if (name.test(file)) unsaid.push(file);
+      else if (temporaryName.test(file)) left.push(file);
+    }
+    const same = !unsaid.length && found.length === said.size;
+    for (const file of left) await remove(join(directory, file));
+    let seen = 0, seenBytes = 0;
+    for (let at = 0; at < Math.min(unsaid.length, looked); at += together) {
+      await Promise.all(unsaid.slice(at, Math.min(at + together, looked)).map(async file => {
+        const info = await look(join(directory, file));
+        if (!info) return;
+        found.push({ key: file, bytes: info.size, used: info.mtimeMs });
+        seen++;
+        seenBytes += info.size;
       }));
     }
+    // Names are hashes, so the first ones are as good a sample as any. The true size comes in when one is read, and until then it is the first to go.
+    const usual = seen ? Math.round(seenBytes / seen) : 0;
+    for (const key of unsaid.slice(looked)) found.push({ key, bytes: usual, used: 0 });
     entries.clear();
     totalBytes = 0;
-    for (const { key, bytes, used } of found.sort((a, b) => a.used - b.used)) setEntry(key, bytes, used);
+    for (const { key, bytes, used } of found.sort((a, b) => a.used - b.used)) {
+      entries.set(key, { bytes, used });
+      totalBytes += bytes;
+    }
+    if (!same) changed();
     await trim(0, 0);
     if (unread) troubled(unread);
   }
@@ -192,6 +252,11 @@ export function createImageCache(directory: string, limits: ImageCacheLimits = d
           deleteEntry(key);
         }
       });
+    },
+    /** Writes the list now, before Coast stops. Without it the next start only has more to look at. */
+    async save() {
+      if (!ready) return;
+      await ready.then(save, () => {});
     },
     get bytes() { return totalBytes; },
     get room() { return limits.bytes - totalBytes; },
