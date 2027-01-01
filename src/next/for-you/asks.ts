@@ -81,7 +81,7 @@ export class Asks {
     return { yours: rows(yours), general: general.flatMap(rows) };
   }
   /** Titles of one genre. */
-  #genre = ({ kind, genre, reason = 'liked', here, general }: { kind?: Kind; genre: string; reason?: string; here?: boolean; general?: boolean }, round: number) => this.#all(`${this.personal && !general ? 'experiments' : 'discover'}/row`, { category: kind ? mediumOf(kind) : 'screen', genre, ...(isBucket(genre) && { exact: '1' }), reason, page: String(round + 1), seed: `${this.seed}${round}`, ...(kind && { kind }), ...(here && { available: 'true' }) });
+  #genre = ({ kind, genre, also, reason = 'liked', here, general }: { kind?: Kind; genre: string; also?: string; reason?: string; here?: boolean; general?: boolean }, round: number) => this.#all(`${this.personal && !general ? 'experiments' : 'discover'}/row`, { category: kind ? mediumOf(kind) : 'screen', genre, ...(isBucket(genre) && { exact: '1' }), reason, page: String(round + 1), seed: `${this.seed}${round}`, ...(kind && { kind }), ...(also && { also }), ...(here && { available: 'true' }) });
   /** Where a row is asked for: what is picked for you, or what is the same for everyone. */
   #from = (own: Own) => (this.personal && !('general' in own && own.general) ? 'experiments' : 'discover');
   /** Nothing when there is too little for a row. `choice`: for a row that has something to choose in its title. `round`: how often the page came past it before, so it goes on where it was. */
@@ -110,7 +110,7 @@ export class Asks {
       case 'here': return { cards: (await this.#all(`${this.#from(own)}/recommendations`, { category: mediumOf(own.kind), kind: own.kind, available: 'true', page: String(round + 1), seed: `${this.seed}${round}` })).slice(0, MANY).map((item) => card(item, made(item))) };
       case 'found': return { cards: (await this.#all(`${this.#from(own)}/browse`, { category: mediumOf(own.kind), kind: own.kind, variant: own.variant, page: String(round + 1), seed: `${this.seed}${round}`, ...(own.genre && { genre: own.genre }) })).slice(0, MANY).map((item) => card(item, made(item))) };
       case 'by': return { cards: (await this.#get<ItemsAnswer>(`for-you/${own.of}`, { name: own.name })).items.map((item) => card(item, made(item))) };
-      case 'genre': return { cards: (await this.#genre(own, round)).slice(0, MANY).map((item) => card(item, made(item))) };
+      case 'genre': return { cards: (await this.#genre(own, round)).slice(0, own.fresh ? undefined : MANY).map((item) => card(item, made(item))) };
       case 'mixed': {
         // A part that does not answer is left out. With only one medium left it is the row of a genre, which stands somewhere else.
         const parts = (await Promise.allSettled(own.parts.map((part) => this.#genre(part, round)))).flatMap((one) => (one.status === 'fulfilled' && one.value.length ? [one.value] : []));

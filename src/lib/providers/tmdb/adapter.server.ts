@@ -1,6 +1,6 @@
 import type { SearchPerson } from '#lib/search-answer.js';
 import { awardArtwork } from './award-artwork.server';
-import {tmdbGallery} from './gallery.server';
+import {tmdbGallery,tmdbLogosLike} from './gallery.server';
 import { tmdbArtwork } from './artwork';
 import { tmdbCastFeatures, tmdbCrewFeatures } from './taste-credits';
 import * as v from 'valibot';
@@ -236,6 +236,7 @@ export class TmdbAdapter implements MetadataProvider {
     return awardArtwork(this.request, id, signal);
   }
   gallery(path:string,signal?:AbortSignal){return tmdbGallery(this.request,path,signal);}
+  logosLike(path: string, file: string, signal?: AbortSignal) { return tmdbLogosLike(this.request, path, file, signal); }
   async awardDiscovery(signal: AbortSignal) {
     const movie = Math.random() < 0.5;
     const data = v.parse(result, await this.request(this.path('/3/discover/' + (movie ? 'movie' : 'tv'), {

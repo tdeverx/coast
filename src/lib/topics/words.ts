@@ -7,6 +7,8 @@ export type Topic = {
   words: readonly string[];
   proper?: boolean;
   parents?: readonly string[];
+  /** Search offers this wider page instead. The topic still has a page of its own. */
+  searchAs?: string;
 };
 
 const named = (kind: 'genre' | 'tag', name: string, words: string[]): Topic => ({
@@ -17,6 +19,8 @@ const genre = (name: string, ...words: string[]) => named('genre', name, words);
 const theme = (name: string, ...words: string[]) => named('tag', name, words);
 const under = (parents: string, ...children: (Topic | string)[]): Topic[] =>
   children.map(child => ({ ...typeof child === 'string' ? genre(child) : child, parents: parents.split('/') }));
+
+const found = (searchAs: string, children: Topic[]): Topic[] => children.map(child => ({ ...child, searchAs }));
 
 export const topics: readonly Topic[] = [
   genre('Action'), genre('Adventure', 'adventure fiction'), genre('Animation', 'animated'),
@@ -37,8 +41,13 @@ export const topics: readonly Topic[] = [
   ...under('Mystery', genre('Detective'), theme('Murder mysteries', 'murder mystery')),
   ...under('Murder mysteries', theme('Whodunit', 'whodunnit')),
   genre('Romance', 'romantic', 'romance fiction', 'love story'),
-  ...under('Romance/Queer stories', 'Queer romance'),
-  ...under('Queer romance', 'Gay romance', 'Lesbian romance'),
+  ...found('Queer', [
+    ...under('Romance/Queer', genre('Queer romance', 'lgbt romance', 'lgbtq romance', 'queer love')),
+    ...under('Queer romance', genre('Gay romance', 'gay love', 'gay love story', 'm m romance', 'm/m romance'),
+      genre('Lesbian romance', 'lesbian love')),
+    ...under('Gay romance', theme("Boys' love", "boys' love (bl)", "boy's love", 'boys love', 'yaoi')),
+    ...under('Lesbian romance', theme("Girls' love", "girls' love (gl)", "girl's love", 'girls love', 'yuri')),
+  ]),
   genre('Science fiction', 'sci-fi', 'scifi', 'sci fi', 'sci‐fi', 'sci‑fi', 'science-fiction',
     'science‐fiction', 'science‑fiction'),
   genre('Thriller'), genre('Suspense'),
@@ -118,8 +127,33 @@ export const topics: readonly Topic[] = [
   theme('Martial arts'), ...under('Martial arts', theme('Kung fu')), theme('Samurai'), theme('Ninja'),
   theme('Survival'), ...under('Survival', theme('Wilderness survival')), theme('Revenge', 'vengeance'),
   theme('Growing up', 'coming of age', 'coming-of-age'), theme('High school'), theme('Teenager'),
-  theme('Queer stories', 'lgbt', 'lgbtq', 'lgbtq+', 'queer'),
-  ...under('Queer stories', theme('Gay theme'), theme('Lesbian')),
+  // Once called Queer stories. Saved answers and old addresses still say so. Only tags that can mean nothing else are here:
+  // drag can be a race, and trans, pride, gender or aids by themselves say too little.
+  theme('Queer', 'queer stories', 'lgbt', 'lgbt+', 'lgbtq', 'lgbtq+', 'lgbtqi', 'lgbtqi+', 'lgbtqia', 'lgbtqia+', 'lgbtqia2s+', 'lgbtq2s+',
+    '2slgbtq+', '2slgbtqia+', 'glbt', 'lgtbi', 'homosexual', 'homosexuality', 'homoeroticism', 'homoerotic', 'same sex relationship',
+    'same-sex relationship', 'same sex attraction', 'same-sex attraction', 'same sex marriage', 'same-sex marriage', 'lgbt teen',
+    'lgbt in the military', 'lgbt athlete', 'lgbt in africa', 'lgbt activist', 'lgbt activism', 'lgbt parenting', 'lgbt history',
+    'lgbt rights', 'lgbt cinema', 'black lgbt', 'indigenous lgbt', 'rainbow family', 'pride parade', 'stonewall riot', 'queer cinema',
+    'queer horror', 'queer history', 'queer animation', 'queer sexuality', 'queer loneliness', 'queer activism', 'queer music',
+    'queer media', 'queer-representation', 'queer representation', 'queer-coded', 'queer coded', 'pansexual'),
+  ...found('Queer', under('Queer',
+    theme('Gay', 'gay theme', 'gay men', 'gay man', 'gay people', 'gay interest', 'gay int', 'gay relationship', 'gay couple',
+      'gay marriage', 'gay friend', 'gay youth', 'gay teenager', 'gay parent', 'gay son', 'gay adoption', 'gay artist', 'gay character',
+      'gay icon', 'gay muslim', 'gay vampire', 'gay club', 'gay bar', 'gay pride', 'gay rights', 'gay liberation', 'gay history',
+      'gay kiss', 'gay sex', 'gay erotica', 'gay bashing', 'male homosexuality'),
+    theme('Lesbian', 'lesbians', 'lesbianism', 'lesbian interest', 'lesbian relationship', 'lesbian couple', 'lesbian affair',
+      'lesbian sex', 'lesbian character', 'lesbian protagonist', 'sapphic', 'wlw', 'female homosexuality'),
+    theme('Bisexual', 'bisexuality', 'bisexual man', 'bisexual men', 'bisexual male', 'bisexual woman', 'bisexual women',
+      'bisexual female'),
+    theme('Transgender', 'trans woman', 'trans man', 'trans youth', 'trans horror', 'transgender woman', 'transgender women',
+      'transgender female', 'transgender man', 'transgender men', 'transgender male', 'transgender girl', 'transgender boy',
+      'transgender rights', 'transsexual', 'transsexuality', 'transphobia', 'gender transition', 'gender dysphoria', 'ladyboy'),
+    theme('Non-binary', 'nonbinary', 'non binary', 'genderqueer', 'nonbinary director'),
+    theme('Asexual', 'asexuality'),
+    theme('Intersex', 'intersexuality'),
+    theme('Coming out', 'coming-out', 'coming out to parents', 'closeted homosexual', 'closeted'),
+    theme('Drag queens', 'drag queen', 'drag king', 'drag club', 'drag show', 'drag artist', 'drag artists', 'drag culture',
+      'drag queen competition'))),
   theme('Musicals', 'musical'), theme('Musical theatre'),
   theme('Sports', 'sport'), ...under('Sports', theme('Football (soccer)', 'soccer'),
     theme('Basketball'), theme('Boxing'), theme('Baseball')),

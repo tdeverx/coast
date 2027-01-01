@@ -1,0 +1,153 @@
+{
+  "epoch": "v0-14-6-pieces-2027-01-01",
+  "baseline": "f4b27fbe9a22e08e38e33215d423df85cc2db639",
+  "blanketAcceptance": false,
+  "review": [
+    "0.14.6: the test that counts new directors holds on New Year's morning.",
+    "0.14.6: movies and shows are matched by what they are made of and how that goes together (assets/taste-details.bin holds words and weights, nothing about single titles).",
+    "Settings says why Discord sent someone back without linking, and the Discord guide names the Social SDK form as required.",
+    "The Discord status shows a title's background art with its logo, drawn here and kept by Discord, and its party button asks on Discord instead of opening this server.",
+    "Movies and shows bring the tags of each Jellyfin server along as tags of the title, and the shared vocabulary keeps narrower queer themes under Queer.",
+    "Deleting a Jellyfin server removes the tags its movies and shows had with it.",
+    "Every genre and theme page has rows for its narrower topics and its combinations, and search offers only the wider one.",
+    "Tags of a copy that left Jellyfin stop counting once the remaining copy changes."
+  ],
+  "files": {
+    "Dockerfile": {
+      "previous": "68adef8ec9f49ce67f16dd4b94c9d3b67f469c19c24c7371e30fb0095ddda79e",
+      "current": "e5e75a1b542b82590c384736abfe97978df6174e2cd81948ed8230deb74fde52"
+    },
+    "docs/taste-match.md": {
+      "previous": "e4a387b52d25af54fa0c55e749b97997c6383b82777e1804d95e77e0830b0833",
+      "current": "769174a24756ee1a1ac35721c7a2b54788a6af2a7470362434a10cdf9faf6fbc"
+    },
+    "package.json": {
+      "previous": "74e880044e0db3e75bf03368dfd5e586f626473713c0c997dcb7a7ac5c97df80",
+      "current": "07168beb3598ddb306816f9457bd79f60e789671bce0eebf18e5e617eefdba66"
+    },
+    "src/hooks.server.ts": {
+      "previous": "43e71c41e9eba7d5041a3fc95593a1ad42fbbba73244b86f37e1a1fd6932127c",
+      "current": "5b8820e4410555be95adc27e9f1ee9b84681dbdaef0b5c6e86be8f5572a9ae63"
+    },
+    "src/lib/catalogue/service.server.ts": {
+      "previous": "a3056439c2e5702be294383935dd008681ff2a8a174e628e154c1163e2c69171",
+      "current": "5d9c4c98b78c631633ba84c8556aa475166edd592661c0b9fb02376cf1b1e976"
+    },
+    "src/lib/catalogue/topics.server.ts": {
+      "previous": "83f8c1b6f19122007877197898f62ec60fb594968a639d4d0456d7c25f04b8fa",
+      "current": "5e25f4aa48d373005ae5f9a5960e456040badda2c150af16514077567e483055"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "067ecd33189340f7c0750d952fdfaefe969a45bad3ca01fff2f2c00c6efd6294",
+      "current": "ecabf330341b9ddbbd49a31d1c95682cf94e2dc06986830e951afabe6271ac2a"
+    },
+    "src/lib/providers/tmdb/adapter.server.ts": {
+      "previous": "1aacef859c6c0c479e8317487bae9a4b72c8daacb0cf8f0cc7af5c7100d1e38e",
+      "current": "9221b049c3175f774fe678d7e6c64aec418d7444ccd6469f32ad60127d6c170e"
+    },
+    "src/lib/recommendations/generic.server.ts": {
+      "previous": "f31845cf285bb1b3411821c0a2b2ec11cd315ad3c49def9065f89f9fda74b214",
+      "current": "c8cdbbc475541d22054fcb1491b22cea893f5173bdf1bf658bd5aaa658acc379"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "b3dbf0dc9916b0a3613c5e13bb5bd3856cc9dad0fb2dea16677ab060fcbdfb0b",
+      "current": "42beab39be61f26816369f8aca743d2034a8024aa6a4ab496c7fbfe854bd1351"
+    },
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "1010d8c5bed100f81dd8fcf26625b71e25d018e48702c030a525ee7c97ed6a07",
+      "current": "2db1955bb23239b7ce9b722ff2faef7595c50d403eff13f6343928cd2100b5cd"
+    },
+    "src/lib/social/taste-personal-evidence.server.ts": {
+      "previous": "a2879741df23b93662c07d654d771c48bcf534833f6670f7d0dd1965634c9767",
+      "current": "b7272727a98429b3171d64f4e12b2b3588e07af58b22510f70381efc82b999f1"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "25bc7cbe2148edc839600e1af2a22850644135ddff31002dc0681035284a63e5",
+      "current": "3744991f7e227a9d6f027d7ee655017671f31967e27601c7cb89160aff200ffc"
+    },
+    "src/lib/social/taste-personal-publish.server.ts": {
+      "previous": "56a8e33cd99ce7937c48a9a849eb8534021edbe26d70e3d189bb1d1a78892ec1",
+      "current": "290c23f8c801e4379a621c19bc784544cf54549ebd130fa0bd273ddfddbb86f8"
+    },
+    "src/lib/social/taste-reasons.ts": {
+      "previous": "1dc01a4b45ea8dab30fbd5fc3ceab68292c4e71185faf7f1956feeae3a558e5f",
+      "current": "2fb76676e9cf616e769d86a9a6259ab24bb534ef4a022e32c228ce25c086d3ba"
+    },
+    "src/lib/social/taste-selected.ts": {
+      "previous": "964d5396e02b6148d29250e2a1922c6a3b3f46b5c2c4022a96521b217119614c",
+      "current": "db956908adb5fc2090e9204381afceed88af96a05f8f91ffbfbd32c1d4ae7bb7"
+    },
+    "src/lib/social/work-features.server.ts": {
+      "previous": "2a9c8983c343dd969ffbf75126693dabd6e80ba0dba8fd2cd0951eb39298a441",
+      "current": "625fb8e2e72899c29b6e26a855ccc9370f3ccc7330f90aba4011a93c587335ca"
+    },
+    "src/lib/sync/jellyfin-catalogue.server.ts": {
+      "previous": "91348ad42af6c3399ef92b58661721eac0e48a5689ce13f5f5551029bf5226c5",
+      "current": "2f07b4c42c33f38b13596dca4c41f18eaedeae687d2b5fbe4f20dab33a013fed"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "997424c926552c0cf61cc7c666b1e9c78d1394e1ee1fd1ed9fe54b42141c8c8b",
+      "current": "f502f6dae70c54cd3635ebe20c1172466cbbaba4e5fc5e4928f72b8e6701cb01"
+    },
+    "src/lib/topics.ts": {
+      "previous": "3d4972786bd768b7aaedc26087e886aa5a922359e7bbf43176391f9eadb93907",
+      "current": "a3ff11db1c8fa2b22e40f2e01b6d5fbcd953c1398b63284fcf59f5e233c86360"
+    },
+    "src/lib/topics/words.ts": {
+      "previous": "147f0410f666ebd35d66908c03e151754aca658d0c4caf34446a448a1e50121b",
+      "current": "1bd62601683fd6c376ba38f5edd2db23e0372d62c5d5e95fafac9be88718f060"
+    },
+    "src/next/Shell.svelte": {
+      "previous": "0febebdc6088cfbf3d67aae3a977b7dbbbe5bfb84c496208d2c154f1b633a5b9",
+      "current": "ffa45d33c3b92d7cf6d762b279612a9b51485e7521fae41b98c249d7391b5575"
+    },
+    "src/next/for-you/asks.ts": {
+      "previous": "cdf6e61ce649038a062dff2b48f5cdb79c9740982d05a3e323e1395a3333ab83",
+      "current": "7709dc9bea534e09f2b8c68de0302333b79d3689f23b4d4c5a3dafd8a5ef7098"
+    },
+    "src/next/for-you/visit.svelte.ts": {
+      "previous": "f3cc27ab7d02c061035e23398ac0d89c209c1c9c786b419319549575a91e23dc",
+      "current": "a9e4df8abc310593878d23c4755c442d117447a2243aae4db12c939ed43ce4df"
+    },
+    "src/next/genres/sheet.svelte.ts": {
+      "previous": "a1cfb5765c44926f6355e169fac387a7ef4450f3f04e9f04ddf12f04ebae48d0",
+      "current": "e9d09dfdc20fb4ab90adda385282516b1ac141dd48119d75657551ed7b86a983"
+    },
+    "src/next/search/bar.svelte.ts": {
+      "previous": "b21b86564b7e390df935881ea82be29e60d633a75261b27296ceae17957436c6",
+      "current": "e1fc62f8529b892f99f1f93eaeedc3eb9a3b3ae4c032d75d52506a35bc802f30"
+    },
+    "src/next/search/found.ts": {
+      "previous": "f940e59c37c3b2251ebd8b7fbb4e51e7584255cf825c4954fc828e16cd317dbf",
+      "current": "3b81d537c84c7f20128eb9da10a9b15f5912b16921db9fb81bd68aeccd8bcbd0"
+    },
+    "src/next/taste/words.ts": {
+      "previous": "7aa825148503ef8f0cc41513166c426172ed2de00ca0d9acaa9281afb37a06a6",
+      "current": "5347fed7ad6abed7d6bdaff21eb76d2cef0be59f8790b27a460f04c7af229b74"
+    },
+    "tests/next-search.test.ts": {
+      "previous": "39ec523152b71c1b38b2a1e95d95e779d9197ce56ed5192ade4a32918ea7ed44",
+      "current": "df003ccd2f20f4a03970e06a24df99c9773432d185f306be267cc43005b9c8d2"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "f6a6f2f2d6bd536989cff6a49c9d00948a7bdc1770093899dafc8945bc55140a",
+      "current": "162c6f3d0264b5fa8948324339323aa3725b179a48e821c7dd80163f4de8b86b"
+    },
+    "tests/taste-cache-db.test.ts": {
+      "previous": "0d52fde0277a010f3a92d9df0583344229221222772b82b4c7b17583363a8e53",
+      "current": "9a6dc59f738c020f701517c3b40ae0c1bf04ab94716bf0f19569f017ad0f997c"
+    },
+    "tests/taste-feedback.test.ts": {
+      "previous": "fa31e3163bb533c0f6180d69858276428f522053da34e2e803a26fc569016917",
+      "current": "691d3820a2e4e4842721b5eb0397935c7fd30d5aa4816a2fa7150e5cae716a65"
+    },
+    "tests/taste-personal-publication-db.test.ts": {
+      "previous": "d627ff7c4870636ea283823e6f610d40d78653b459b3b3f88c91b2143ffc2900",
+      "current": "82b7df6b7810ebe4100cac5323ce4124a2f06a90b4d4a950cff190dcf8c918b8"
+    },
+    "tests/topics-db.test.ts": {
+      "previous": "81506d8d95acde659f3d4a7cb279eea6ed64e0bdf136013bed37b8d218410a1a",
+      "current": "3656c338e7a2123801fc4ca3fb8c47b86233c73380c0011218ef7dcf4c94cc67"
+    }
+  }
+}

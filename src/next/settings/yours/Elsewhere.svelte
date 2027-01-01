@@ -9,6 +9,7 @@
   import Lines from '../Lines.svelte';
   import { group } from '../list';
   import { Does, type Accounts } from './accounts.svelte';
+  import { back } from './back.svelte';
   import OnTrakt from './OnTrakt.svelte';
   import { collectionOf, goes, isOn, syncOf, type Entry, type Impact } from './service';
   let { entry, accounts }: { entry: Entry; accounts: Accounts } = $props();
@@ -19,8 +20,11 @@
   const history = group('trakt').settings.find(({ id }) => id === 'trakt-history')!;
 
   let name = $state(''), password = $state('');
+  /** Why it isn't connected: what went wrong here, or what it said on the way back. */
+  const wrong = $derived(doing.error || (service.id === 'discord' ? back.said : ''));
   /** Signs in here, or goes to where someone signs in and comes back. */
   const connect = () => doing.run(async () => {
+    back.said = '';
     const instanceId = login.id;
     if (service.id === 'jellyfin') {
       try { await (login.managedReconnect ? change('providers/jellyfin/reconnect', { instanceId }) : change('providers/jellyfin', { instanceId, username: name, password })); } finally { password = ''; }
@@ -88,7 +92,7 @@
       <Button tinted submit wide label={`Connect ${login.name}`} busy={doing.busy} whenBusy={{ label: 'Connecting' }} />
     </Stack>
   {:else}
-    <Cells title="Connect" state={doing.error ? 'wrong' : undefined} message={doing.error || (!login.configured ? `The server is not set up for ${login.name} yet.` : login.managedReconnect ? 'Coast made this account for you, so you need no password.' : `You sign in at ${service.name} and come back here.`)}>
+    <Cells title="Connect" state={wrong ? 'wrong' : undefined} message={wrong || (!login.configured ? `The server is not set up for ${login.name} yet.` : login.managedReconnect ? 'Coast made this account for you, so you need no password.' : `You sign in at ${service.name} and come back here.`)}>
       <Cell icon="link" label={`Connect ${login.name}`} opens disabled={doing.busy || !login.configured} busy={doing.busy} onclick={() => void connect()} />
     </Cells>
   {/if}

@@ -1,6 +1,6 @@
 import {afterAll, beforeAll, expect, test} from 'bun:test';
 import {closeDb, getSql} from '../src/lib/server/db';
-import {genericRecommendationRows, searchableTopics, catalogueTopics, topicHere} from '../src/lib/recommendations/generic.server';
+import {genericRecommendationRows, searchableTopics, catalogueTopics, topicHere, topicRows} from '../src/lib/recommendations/generic.server';
 import {topicsFor, topicEvidence} from '../src/lib/catalogue/topics.server';
 import {libraryData} from '../src/lib/server/queries/library';
 import {listGames} from '../src/lib/core/games/service.server';
@@ -194,4 +194,34 @@ run('a genre counts what its viewer can play, and nothing for anyone else', asyn
   expect(await topicHere(other, 'Science fiction')).toEqual({here:[],since:undefined});
   await sql`delete from provider_instances where id=${instance!.id}`;
   await sql`delete from users where id in (${counted},${other})`;
+});
+
+run('a topic is made of rows that hold what they say, without what is only perhaps about it or not allowed to them', async () => {
+  const db = getSql(), user = crypto.randomUUID();
+  await db`insert into users(id,username) values (${user},'Rower')`;
+  const add = async (kind: string, genres: string[], tags: string[]) => {
+    const id = crypto.randomUUID();
+    await db`insert into media(id,kind,title,genres,poster_path,release_date) values (${id},${kind},${'Row ' + id},${db.array(genres,'TEXT')},'/sample','2001-01-01')`;
+    await db`insert into external_ids(media_id,provider,kind,value) values (${id},'tmdb',${kind},${id})`.catch(() => {});
+    await db`insert into work_features(work_id,provider,features) values (${id},'tmdb',${{tags:tags.map((name,i) => ({name,id:'row:'+i}))}}::jsonb)`;
+    return id;
+  };
+  const western = [await add('movie',['Western'],['heist']), await add('movie',['Western'],['heist']), await add('show',['Western'],['heist'])];
+  const fantasy = await Promise.all([1,2,3].map(() => add('show',['Sci-Fi & Fantasy'],['heist'])));
+  await Promise.all([1,2,3].map(() => add('movie',['Comedy'],['bank robbery','heist'])));
+  const {rows} = await topicRows(user,'heist');
+  expect(rows).toContainEqual({genre:'Western',also:'Heists'});
+  expect(rows).toContainEqual({genre:'Comedy',also:'Heists'});
+  expect(rows.map(({genre}) => genre)).not.toContain('Fantasy');
+  const url = new URL('https://example.invalid/?category=screen&genre=Western&also=Heists&seed=sample');
+  const answer = await genericRecommendationRows(user,'row',url);
+  expect(new Set(answer.items.map(item => item.id))).toEqual(new Set(western));
+  url.searchParams.set('genre','Fantasy');
+  expect((await genericRecommendationRows(user,'row',url)).total).toBe(0);
+  expect(fantasy).toHaveLength(3);
+  await db`insert into taste_statements(user_id,trait,name,how) values (${user},'genre:western','Western',2)`;
+  expect((await topicRows(user,'Heists')).rows[0]).toEqual({genre:'Western',also:'Heists'});
+  await db`update taste_statements set how=-2 where user_id=${user}`;
+  expect((await topicRows(user,'Heists')).rows.at(-1)).toEqual({genre:'Western',also:'Heists'});
+  expect(await topicRows(user,'Sci-Fi & Fantasy')).toEqual({rows:[]});
 });

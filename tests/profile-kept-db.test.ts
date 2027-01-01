@@ -54,7 +54,8 @@ run('Fridays count movies only, a week apart', async () => {
   expect(await of('fridays')).toMatchObject({ many: 4, last: '2024-08-23', art: { id: film } });
 });
 run('a director is new this year when nothing of theirs was seen before it', async () => {
-  const year = new Date().getUTCFullYear(), today = new Date(Date.now() - 6 * 3600000).toISOString();
+  // The year turns when the night does, at four, so on New Year's morning it is still the old one.
+  const now = new Date(), today = now.toISOString(), year = new Date(now.getTime() - 4 * 3600000).getUTCFullYear();
   await watch(me, await movie('Old', ['1']), `${year - 1}-06-01T20:00:00Z`); await watch(me, await movie('Undated', ['2']), today, false);
   for (const name of ['1', '2', '3', '4', '5']) await watch(me, await movie(`New ${name}`, [name]), today);
   expect(await of('directors')).toBeUndefined();

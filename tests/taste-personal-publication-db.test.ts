@@ -9,6 +9,8 @@ import {matchMetadata,packDonor,readDonor} from '../src/lib/social/taste-persona
 import {selectedWork} from '../src/lib/social/taste-selected-rules';
 import {tasteSynopsisModel} from '../src/lib/social/taste-synopsis.server';
 
+// Without its model file every match comes from someone's own history, which is what these tests are about.
+if(process.env.COAST_DB_TEST==='1')process.env.COAST_TASTE_MODEL='/nowhere/taste-details.bin';
 const run=process.env.COAST_DB_TEST==='1'?test:test.skip;
 run('background references serve unseen metadata, hold out related titles and stay scoped to an owner',async()=>{
   const sql=getSql(),owner=crypto.randomUUID(),other=crypto.randomUUID();

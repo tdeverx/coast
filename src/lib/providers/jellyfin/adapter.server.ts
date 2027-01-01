@@ -4,6 +4,7 @@ import {vrchatDeviceProfile,type VrchatVideoCodec} from '#lib/sharing/vrchat-pro
 import { artworkKeys, artworkTypes } from '#lib/artwork.js';
 import { version } from '#lib/version.js';
 import {activeSessionsSchema,streamPresentation} from './streams';
+import {ownTags} from '#lib/social/own-tags.js';
 import * as v from 'valibot';
 import { jellyfinAudiobookFile, jellyfinAudiobookPage } from './audiobooks.server';
 import { browseMusic, musicLyrics, musicObservation, musicItems, type MusicBrowseOptions, type MusicScanOptions } from './music.server';
@@ -220,6 +221,8 @@ function mapLibraryItem(i: v.InferOutput<typeof itemSchema>): AvailableItem {
           ? [{id:person.Id,name:person.Name.slice(0,250),role:(person.Role||person.Type).slice(0,150)}] : []),
       },
       certificate: i.OfficialRating || undefined,
+      // An empty list clears what was there. Seasons and episodes only repeat their show's.
+      tasteFeatures: i.Tags && (kind === 'movie' || kind === 'show') ? { tags: ownTags(i.Tags) } : undefined,
       externalIds: Object.fromEntries(
         Object.entries(i.ProviderIds)
           .filter(
