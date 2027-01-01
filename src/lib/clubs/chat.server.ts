@@ -18,7 +18,7 @@ export async function clubChat(viewer: string, club: string, asked: number): Pro
   const many = Math.min(MOST, Math.max(1, asked) * SCREENS);
   const rows = Array.from(await getDb().execute<{ line: Message }>(sql`
     select ${speaker(viewer)} - 'id' || jsonb_build_object('id', s.id, 'body', s.body, 'createdAt', s.created_at, 'reactions', ${felt(viewer, sql`r.message_id = s.id`)}) as line
-    from (select * from club_messages where club_id = ${club} order by created_at desc, id desc limit ${many + 1}) s join users u on u.id = s.user_id where not u.disabled
+    from (select m.* from club_messages m join users u on u.id = m.user_id where m.club_id = ${club} and not u.disabled order by m.created_at desc, m.id desc limit ${many + 1}) s join users u on u.id = s.user_id
     order by s.created_at desc, s.id desc`));
   return { messages: rows.slice(0, many).map(({ line }) => line).toReversed(), more: rows.length > many && many < MOST };
 }

@@ -245,6 +245,22 @@ run('it is handed over, and ended by who has it then', async () => {
   await expect(clubPage(ben, id)).rejects.toMatchObject({ status: 404 });
 });
 
+run('whoever is turned off is not counted, and hides nothing behind them', async () => {
+  const id = await pair([show]), track = (await clubPage(ana, id)).rounds[0]!.id, db = getSql();
+  await act(ana, id, { action: 'ask', friends: [cleo] });
+  await act(cleo, id, { action: 'answer', join: true });
+  await db`delete from tracking_state where media_id in (${one}, ${two}, ${three})`;
+  await saw(cleo, one); await saw(cleo, two);
+  await sayInClub(cleo, id, { track, body: 'Further on' });
+  await db`insert into club_messages(club_id, user_id, body, created_at) select ${id}, case when n > 51 then ${cleo}::uuid else ${ana}::uuid end, n::text, now() + n * interval '1 second' from generate_series(1, 53) n`;
+  expect(await clubPage(ben, id)).toMatchObject({ fresh: 53, rounds: [{ waiting: 1 }] });
+  await db`update users set disabled = true where id = ${cleo}`;
+  expect(await clubPage(ben, id)).toMatchObject({ fresh: 51, rounds: [{ waiting: 0, opens: null }] });
+  const chat = await clubChat(ben, id, 1);
+  expect([chat.messages.length, chat.more, chat.messages.at(-1)!.body]).toEqual([50, true, '51']);
+  await db`update users set disabled = false where id = ${cleo}`;
+});
+
 run('everyone in it sees a change come, and nobody else', async () => {
   await getSql()`delete from clubs`;
   const id = await pair([film]), track = (await clubPage(ana, id)).rounds[0]!.id, of = async (who: string) => (await contentRevision(who)).clubs;

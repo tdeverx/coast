@@ -49,7 +49,7 @@ const WALL = 24;
 async function seats(viewer: string, one?: string) {
   return rowsOf<Row>(getDb(), sql`
     select c.id, c.name, c.shared, mine.shares, own.id = ${viewer}::uuid as owns,
-      (select count(*)::int from (select 1 from club_messages s where s.club_id = c.id and s.user_id <> ${viewer} and s.created_at > mine.chat_read_at limit 100) s) as fresh,
+      (select count(*)::int from (select 1 from club_messages s join users u on u.id = s.user_id and not u.disabled where s.club_id = c.id and s.user_id <> ${viewer} and s.created_at > mine.chat_read_at limit 100) s) as fresh,
       (select jsonb_agg(${speaker(viewer)} || jsonb_build_object('owner', u.id = own.id) order by (u.id = own.id) desc, m.joined_at, u.id) from (${members(sql`c.id`)}) m join users u on u.id = m.user_id) as members,
       coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'work', t.work_id) order by t.started_at, t.id) from club_tracks t join works w on w.id = t.work_id
         where t.club_id = c.id and t.finished_at is null and coast_category_enabled(${viewer}::uuid, w.category)), '[]') as now,

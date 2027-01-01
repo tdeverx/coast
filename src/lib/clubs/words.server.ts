@@ -28,9 +28,9 @@ const readable = (viewer: string, where: SQL) => sql`${tracked(viewer, where)},
   ${wordPlaces(viewer, sql`select distinct work_id as id, kind from tracked`)},
   roots as materialized (
     select w.*, ${reachedPlace(sql`w`)} as reached from (
-      select w.id, w.track_id, t.work_id, t.kind as medium, 'comment'::text as kind, w.place_id, w.at, w.finished, w.created_at, w.body is null as erased,
+      select w.id, w.track_id, t.work_id, t.kind as medium, 'comment'::text as kind, w.place_id, w.at, w.finished, w.created_at, w.body is null or u.disabled as erased,
         coalesce(w.edited_at, w.created_at) at time zone 'UTC' as said_at
-      from club_words w join tracked t on t.id = w.track_id where w.parent_id is null
+      from club_words w join tracked t on t.id = w.track_id join users u on u.id = w.user_id where w.parent_id is null
     ) w
   ), lines as materialized (
     select l.id, l.user_id, l.parent_id, l.body, l.created_at as sent, r.id as root_id, r.track_id, r.work_id, r.medium, r.place_id, r.at, r.finished, r.created_at
