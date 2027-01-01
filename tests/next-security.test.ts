@@ -41,11 +41,26 @@ test('a sign-in from somewhere new waits for an answer, and a no goes on to a ne
   expect(noteOf({ ...entry, subjectId: null }).waits).toBe(false);
 });
 
+test('the five pictures that show nothing are not there to pick, and nobody who has one loses it', async () => {
+  const { find, packs, pictures, wornOne } = await import('../src/next/settings/yours/pictures.js'), { avatarPacks, firstPictures, packArtwork } = await import('../src/lib/auth/home-profile.js');
+  const xbox = packs.find(({ id }) => id === 'one')!, all = avatarPacks.find(({ value }) => value === 'one')!.artwork;
+  expect(xbox.many).toBe(all.length - 5);
+  for (const at of [5, 122, 139, 227, 247]) {
+    const { image } = all[at - 1]!;
+    for (const list of [xbox.pictures, pictures, find('xbox')]) expect(list.some(({ art }) => art === image)).toBe(false);
+    expect(firstPictures).not.toContain(image);
+    expect(packArtwork(image)?.image).toBe(image);
+    expect(wornOne(image)?.from).toBe('Xbox One');
+  }
+  // The ones after them keep their number.
+  expect(xbox.pictures.at(-1)).toMatchObject({ id: 'one-337', art: all[336]!.image });
+});
+
 test('every named picture is one of its pack, and looking for a title finds all of it', async () => {
-  const { find, packs, setsOf } = await import('../src/next/settings/yours/pictures.js'), { named, seen } = await import('../src/next/settings/yours/picture-names.js');
+  const { find, packs, setsOf } = await import('../src/next/settings/yours/pictures.js'), { named, seen } = await import('../src/next/settings/yours/picture-names.js'), { avatarPacks } = await import('../src/lib/auth/home-profile.js');
   for (const [id, names] of [...Object.entries(named), ...Object.entries(seen)]) {
     const pack = packs.find((one) => one.id === id)!;
-    for (const [at, [name, from]] of Object.entries(names)) expect(pack.pictures[Number(at) - 1]).toMatchObject({ name, from });
+    for (const [at, [name, from]] of Object.entries(names)) expect(pack.pictures.find((one) => one.at === Number(at))).toMatchObject({ name, from, art: avatarPacks.find(({ value }) => value === id)!.artwork[Number(at) - 1]!.image });
   }
   expect(setsOf(find('star wars')).map(({ title }) => title)).toEqual(['Star Wars']);
   // Nobody is told two things about one picture.
