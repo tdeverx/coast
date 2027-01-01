@@ -112,7 +112,9 @@
   // It is made where the small one is, and only then grows.
   let up = $state(false), landed = $state(false), still = $state(untrack(() => fresh)), from = $state.raw<Spot>(), pulled = $state(0), element = $state<HTMLElement>(), before: HTMLElement | undefined;
   onMount(() => {
-    before = (document.activeElement as HTMLElement | null) ?? undefined;
+    // Only who came to it with the keyboard goes back to it. After a click Space is for what plays, not for that button again.
+    const at = document.activeElement as HTMLElement | null;
+    before = at?.matches(':focus-visible') ? at : undefined;
     return () => { flight.open = false; flight.out = 0; flight.large = undefined; };
   });
   $effect(() => {
