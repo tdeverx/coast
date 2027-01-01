@@ -1,11 +1,11 @@
 import * as v from 'valibot';
 import {ProviderHttpError} from '#lib/server/security/provider-fetch.js';
 import {AppError} from '#lib/server/security/errors.js';
-import {galleryAsset,uniqueGallery,youtubeAsset,type GalleryAsset} from '#lib/media/gallery.js';
+import {galleryAsset,sizeOf,uniqueGallery,youtubeAsset,type GalleryAsset} from '#lib/media/gallery.js';
 import type {ArtworkType} from '#lib/artwork.js';
-const image=v.object({image_id:v.pipe(v.string(),v.regex(/^[A-Za-z0-9_-]{1,100}$/)),image_type:v.optional(v.object({name:v.string()}))});
+const image=v.object({image_id:v.pipe(v.string(),v.regex(/^[A-Za-z0-9_-]{1,100}$/)),width:v.nullish(v.number()),height:v.nullish(v.number()),image_type:v.optional(v.object({name:v.string()}))});
 const pictures=v.optional(v.pipe(v.array(image),v.maxLength(1000)),[]);
-export const igdbGalleryFields='name,cover.image_id,artworks.image_id,artworks.image_type.name,screenshots.image_id,videos.video_id,videos.name,game_localizations.name,game_localizations.cover.image_id';
+export const igdbGalleryFields='name,cover.image_id,cover.width,cover.height,artworks.image_id,artworks.width,artworks.height,artworks.image_type.name,screenshots.image_id,screenshots.width,screenshots.height,videos.video_id,videos.name,game_localizations.name,game_localizations.cover.image_id,game_localizations.cover.width,game_localizations.cover.height';
 /** Optional media can be absent or invalid. Cancellation, job policy,
  * credentials and provider cooldowns always belong to the caller. */
 export function optionalIgdbResource(error:unknown) {
@@ -22,7 +22,7 @@ export async function igdbGallery(read:(query:string,endpoint:string)=>Promise<u
   await read(`fields ${igdbGalleryFields}; where id=${id}; limit 1;`,'games'));
  if(!game||String(game.id)!==id)return [];
  const output:GalleryAsset[]=[];
- const add=(item:v.InferOutput<typeof image>,type:ArtworkType,label:string)=>output.push({...galleryAsset(`https://images.igdb.com/igdb/image/upload/t_original/${item.image_id}.${type==='logo'?'png':'jpg'}`,type,label,'IGDB'),textless:/textless|without (?:text|logo)|no (?:text|logo)/i.test(item.image_type?.name??'')});
+ const add=(item:v.InferOutput<typeof image>,type:ArtworkType,label:string)=>output.push({...galleryAsset(`https://images.igdb.com/igdb/image/upload/t_original/${item.image_id}.${type==='logo'?'png':'jpg'}`,type,label,'IGDB'),...sizeOf(item),textless:/textless|without (?:text|logo)|no (?:text|logo)/i.test(item.image_type?.name??'')});
  if(game.cover)add(game.cover,'primary',`${game.name} · Cover`);
  for(const item of game.game_localizations)if(item.cover)add(item.cover,'primary',`${item.name??game.name} · Regional cover`);
  for(const [index,item] of game.artworks.entries()){

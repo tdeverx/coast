@@ -63,6 +63,6 @@ export const pictured = (id: string): Fill => (hands) => {
       if (!one || !uses) return { back };
       return { main: [{ icon: 'image', label: 'Set as profile background', disabled: uses.busy, onclick: () => uses.background(one) }], more: [{ icon: 'user', label: 'Set as profile picture', disabled: uses.busy, onclick: () => uses.avatar(one) }], back };
     },
-    get rows(): Spec[] { return order.map((sort) => ({ key: sort, name: sorts[sort].many, as: 'pictures', sort, pictures: all[sort], here: picked, onpick, uses: mine.uses })); },
+    get rows(): Spec[] { return order.map((sort) => ({ key: sort, name: sorts[sort].many, as: 'pictures', sort, pictures: all[sort], here: picked, onpick, uses: mine.uses, sized: hands.can.titles })); },
   };
 };
