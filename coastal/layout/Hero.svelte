@@ -1,11 +1,11 @@
 <!--
   A picture to every edge with words standing on the foot of it, and what you can do. One title, or a few that take turns:
-  its picture, its trailer without a sound, its picture once more, and on to the next.
+  its picture, its trailer without a sound, its picture once more, and on to the next. That one slides over it as a layer, and a hand can hold it on the way.
   It waits while it is out of sight, while something has the whole screen or covers it, while a side is open, and while someone is at it.
   It also stands further down between the rows, across the whole page. A few of them in a row are large `Card`s.
 -->
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Arrow from '../elements/Arrow.svelte';
   import Avatar from '../elements/Avatar.svelte';
@@ -34,12 +34,13 @@
   import Soft from '../materials/Soft.svelte';
   import Sky from '../effects/Sky.svelte';
   import Swap from '../materials/Swap.svelte';
-  import { moves, lasts, waits } from '../tokens/hands';
+  import { lasts } from '../tokens/hands';
   import { useAside } from './aside.svelte';
   import { useDialogs } from './dialogs.svelte';
   import { factSays, type Featured } from './featured';
   import { useAnyMenu } from './menus.svelte';
   import { takeTurn, type Phase } from './turn';
+  import { layered, turning } from './turning.svelte';
 
   let { titles, shown = $bindable(0), place = 'top', covered = false, silent = false, full = false, hold = lasts.glance, menu: offers, onopen, onplace, actions, row }: {
     /** What it shows. With more than one they take turns, in this order. */
@@ -80,6 +81,8 @@
   let spill = $state(0);
   const past = (node: HTMLElement) => resized(() => { spill = parseFloat(getComputedStyle(node).getPropertyValue('--over')) || 0; }, node);
   const { dark } = onPicture;
+  /** by hand: the shade a layer throws on the one under it, as in the concept Taylor picked */
+  const EDGE = [[0, 0.55], [0.15, 0.35], [0.35, 0.18], [0.65, 0.05], [1, 0]] as const;
   const attend: Attachment<HTMLElement> = (node) => { const past = pointed(node, (is) => { over = is; }), gone = nearScreen(node, (is) => { near = is; }); return () => { past(); gone(); }; };
 
   /** The pointer is on it, for a wall that scrolls meanwhile. */
@@ -94,9 +97,7 @@
   const paused = $derived(stopped || (still && !asked) || phase === 'done');
   const artsOf = (one?: Featured) => (typeof one?.art === 'string' ? [one.art] : one?.art ?? []);
   /** The first of its pictures that is not known to be missing. `broken` is read so that one that fails here moves it on. */
-  const art = $derived.by(() => { void broken.length; const all = title?.sky || title?.wall || title?.cover ? [] : artsOf(title); return all[firstOf(all)]; });
-  /** The title with the one picture that is shown of it. */
-  const pictured = $derived(title && { ...title, art });
+  const artOf = (one: Featured) => { void broken.length; const all = one.sky || one.wall || one.cover ? [] : artsOf(one); return all[firstOf(all)]; };
   const trailer = $derived(top && title && !failed.includes(title.id) ? title.trailer : undefined);
   const any = $derived(top && titles.some((one) => one.trailer)), scenic = $derived(titles.some((one) => artsOf(one).length || one.sky || one.wall || one.cover));
   /** The line beside the buttons is there for every title or for none, so the buttons never move. */
@@ -123,19 +124,66 @@
     turn = mine;
     return () => mine.end();
   });
-  $effect(() => turn?.running(here && !stopped && !keyed && !(menu() || !!dialogs?.top)));
+  $effect(() => turn?.running(here && !turns.going && !stopped && !keyed && !(menu() || !!dialogs?.top)));
   $effect(() => { if (phase === 'trailer' && !trailer?.src && !trailer?.wait) turn?.ended(); });
 
+  // Two layers that take turns to be the one that counts, so nothing of the one that comes is made anew once it is there.
+  let sheet = $state(0), header = $state<HTMLElement>();
+  const after = (by: number, from = shown) => (from + by + titles.length) % titles.length;
+  const turns = turning({
+    link, many: () => titles.length, shown: () => shown, step: (by) => void step(by), draw,
+    ready: (to) => { void warm(titles[to]!); return warmed.has(titles[to]!.id) && !(menu() || !!dialogs?.top); },
+    begin: () => void tick().then(() => turns.write()),
+    land: (to) => { const same = titles[to]?.id === title?.id; loaded = []; visible.clear(); if (!same) sheet = 1 - sheet; shown = to; },
+  });
+  const coming = $derived(turns.going && titles[turns.going.to]), close = $derived(coming && turns.past ? coming : title);
+  const on = (i: number) => (i === sheet ? title : coming);
+  // What it was on the way to is gone, or someone else has put another one there.
+  let was: { going: typeof turns.going; ids: string } | undefined;
+  $effect(() => {
+    const { going } = turns, ids = `${title?.id} ${coming?.id}`, other = !!going && (!coming || (was?.going === going && was.ids !== ids));
+    was = going && { going, ids };
+    if (other) untrack(() => turns.drop());
+  });
+  /** Puts both layers where they are at this share of the way. */
+  function draw(share: number, way: 1 | -1) {
+    if (!header) return;
+    const now = layered(share, way), wide = header.clientWidth, far = (by: number) => `${(by * 100).toFixed(3)}%`;
+    for (const one of header.querySelectorAll<HTMLElement>('[data-layer]')) {
+      const { style } = one, next = one.dataset.comes !== undefined;
+      if (one.dataset.layer === 'words') { style.translate = `${((next ? now.edge : now.back) * wide).toFixed(2)}px`; style.opacity = (next ? now.next : now.old).toFixed(4); continue; }
+      style.translate = far(next ? now.edge : now.back);
+      (one.querySelector('.in') as HTMLElement).style.translate = next ? far(now.held) : '';
+      style.opacity = next ? '' : now.dims.toFixed(4);
+      const edge = one.querySelector<HTMLElement>('.edge'); if (edge) edge.style.opacity = now.shade.toFixed(4);
+    }
+  }
+  /** As it stands when nothing is on its way. */
+  const rests: Attachment<HTMLElement> = (node) => { if (!turns.going) { node.style.translate = node.style.opacity = ''; const inside = node.querySelector<HTMLElement>('.in'); if (inside) inside.style.translate = ''; } };
+
+  /** Its pictures can be drawn at once. */
+  const warmed = new Set<string>();
+  const warm = async (one: Featured) => {
+    await Promise.all([artsOf(one)[firstOf(artsOf(one))], one.logo].filter((src) => src !== undefined).map((src) => { const image = new Image(); image.src = src; return image.decode().catch(() => {}); }));
+    warmed.add(one.id);
+  };
+  // The ones on both sides, so a hand finds them there.
+  $effect(() => { if (here && titles.length > 1) for (const by of [1, -1]) { const one = titles[after(by)]!; if (!untrack(() => warmed.has(one.id))) void warm(one); } });
+
   // A menu or the keyboard keeps its title until it is let go.
-  let later = 0, leaving = 0;
+  let later = 0, leaving = 0, asks = 0;
   async function step(by: number) {
     if (titles.length < 2) return;
     if ((menu() || !!dialogs?.top)) { later = by; return; }
-    const mine = ++leaving, to = (shown + by + titles.length) % titles.length, next = titles[to];
+    if (turns.going) return turns.go(by);
+    // Pressed again before the first one came: both count.
+    const mine = ++leaving, all = (asks += by), first = titles[after(Math.sign(all))];
     // The next one only comes when its pictures can be drawn at once.
-    await Promise.all([artsOf(next)[firstOf(artsOf(next))], next.logo].filter((src) => src !== undefined).map((src) => { const image = new Image(); image.src = src; return image.decode().catch(() => {}); }));
+    if (first && !warmed.has(first.id)) await warm(first);
     if (mine !== leaving) return;
-    if ((menu() || !!dialogs?.top)) later = by; else shown = to;
+    asks = 0;
+    if (!all) return;
+    if ((menu() || !!dialogs?.top)) later = all; else if (link.still) shown = after(all % titles.length); else for (let i = Math.abs(all); i; i--) turns.go(Math.sign(all));
   }
   $effect(() => { if (!(menu() || !!dialogs?.top) && later) { const by = later; later = 0; untrack(() => void step(by)); } });
   $effect(() => () => { leaving++; });
@@ -161,24 +209,7 @@
     node.addEventListener('focusin', (event) => { keyed = (event.target as Element).matches(':focus-visible'); }, { signal });
     // A button that goes away while it has the keyboard says so in the middle of being taken down, so this waits for that.
     node.addEventListener('focusout', () => queueMicrotask(() => { if (!node.contains(document.activeElement)) keyed = false; }), { signal });
-    // Two fingers sideways, or a swipe, goes to the next one.
-    let far = 0, held = false, quiet: ReturnType<typeof setTimeout> | undefined, start: { x: number; y: number } | undefined;
-    node.addEventListener('wheel', (event) => {
-      if (titles.length < 2 || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
-      event.preventDefault();
-      clearTimeout(quiet); quiet = setTimeout(() => { held = false; far = 0; }, waits.quiet);
-      if (held) return;
-      far += event.deltaX;
-      if (Math.abs(far) > moves.turns) { held = true; void step(Math.sign(far)); }
-    }, { signal, passive: false });
-    node.addEventListener('touchstart', ({ touches: [one, two] }) => { start = two ? undefined : { x: one.clientX, y: one.clientY }; }, { signal, passive: true });
-    node.addEventListener('touchend', ({ changedTouches: [one] }) => {
-      if (!start) return;
-      const x = one.clientX - start.x, y = one.clientY - start.y;
-      start = undefined;
-      if (Math.abs(x) > moves.turns && Math.abs(x) > 2 * Math.abs(y)) void step(-Math.sign(x));
-    }, { signal, passive: true });
-    return () => { stop.abort(); clearTimeout(quiet); sight.disconnect(); stage(); size(); };
+    return () => { stop.abort(); sight.disconnect(); stage(); size(); };
   };
   /** How high the row in it is. */
   const holds: Attachment<HTMLElement> = (node) => {
@@ -219,27 +250,34 @@
   <div class="scene">
   <!-- Under the blur and the dark, all of it only to look at. A picture is told it may wait before it is told where it is: Safari's engine starts on the address at once. -->
   <div class="world" aria-hidden="true">
-    <Swap id={title.id} what={art || title.sky || title.wall || title.cover ? undefined : title} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
-    <div class="sky"><Swap id={title.sky ? 'sky' : title.wall || title.cover ? title.id : art} what={art || title.sky || title.wall || title.cover ? pictured : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else if one.wall}<Wall arts={one.wall} moves={at && here} />{:else if one.cover}<Blurred art={one.cover.art} hides /><Shade />{:else}<img data-cover="out" loading={top ? undefined : 'lazy'} decoding="async" src={one.art} alt="" draggable="false" onerror={({ currentTarget }) => { const src = currentTarget.getAttribute('src')!; missed(src); broken = [...broken, src]; }} {@attach focus(one.focus)} {@attach softened} />{/if}{/snippet}</Swap></div>
-    {#each loaded as one (one.id)}
-      {@const mine = one.id === title.id}
-      <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} sound={loud} play={mine && phase === 'trailer' && here && !stopped} stays={mine && phase === 'trailer' && !stopped && side.near && !side.there}
-        onplay={() => { visible.add(one.id); if (mine) turn?.playing(); }} onend={() => { if (mine) turn?.ended(); }} onfail={() => { failed = [...failed, one.id]; drop(one.id); }}
-        onplace={(seconds) => onplace?.(one.id, seconds)} ongone={() => { visible.delete(one.id); if (one.id !== title.id || phase === 'after' || phase === 'done') drop(one.id); }} />
-    {/each}
+    {#each [0, 1] as i (i)}{@const one = on(i)}{#if one}{@const mine = i === sheet}{@const art = artOf(one)}
+    <div class="sheet" class:comes={!mine} data-layer="picture" data-comes={mine ? undefined : ''} {@attach rests}>
+      <div class="cut"><div class="in">
+        <Swap id={one.id} what={art || one.sky || one.wall || one.cover ? undefined : one} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
+        <div class="sky"><Swap id={one.sky ? 'sky' : one.wall || one.cover ? one.id : art} what={art || one.sky || one.wall || one.cover ? { ...one, art } : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else if one.wall}<Wall arts={one.wall} moves={at && here} />{:else if one.cover}<Blurred art={one.cover.art} hides /><Shade />{:else}<img data-cover="out" loading={top ? undefined : 'lazy'} decoding="async" src={one.art} alt="" draggable="false" onerror={({ currentTarget }) => { const src = currentTarget.getAttribute('src')!; missed(src); broken = [...broken, src]; }} {@attach focus(one.focus)} {@attach softened} />{/if}{/snippet}</Swap></div>
+        {#if mine}{#each loaded as one (one.id)}
+          {@const mine = one.id === title.id}
+          <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} sound={loud} play={mine && phase === 'trailer' && here && !stopped && !turns.going} stays={mine && phase === 'trailer' && (!!turns.going || (!stopped && side.near && !side.there))}
+            onplay={() => { visible.add(one.id); if (mine) turn?.playing(); }} onend={() => { if (mine) turn?.ended(); }} onfail={() => { failed = [...failed, one.id]; drop(one.id); }}
+            onplace={(seconds) => onplace?.(one.id, seconds)} ongone={() => { visible.delete(one.id); if (one.id !== title.id || phase === 'after' || phase === 'done') drop(one.id); }} />
+        {/each}{/if}
+      </div></div>
+      {#if !mine}<div class="edge" class:left={turns.going!.way < 0} style:background={letting(turns.going!.way > 0 ? 'to left' : 'to right', EDGE)}></div>{/if}
+    </div>
+    {/if}{/each}
   </div>
   {@render veil()}
   </div>
 {/snippet}
 
 {#snippet body()}
-<header class:narrow class:railed={side.rail} data-place={place} aria-label={title!.name} {@attach watch} {@attach (node) => pointed(node, (is) => { at = is; })} {@attach !top && attend} {@attach motion.share('--full', () => full, 'refocus')}>
+<header class:narrow class:railed={side.rail} data-place={place} class:swiped={titles.length > 1} class:going={!!turns.going} bind:this={header} aria-label={close!.name} {@attach watch} {@attach turns.watch} {@attach (node) => pointed(node, (is) => { at = is; })} {@attach !top && attend} {@attach motion.share('--full', () => full, 'refocus')}>
   {@render scene()}
   <Plane>
-  {#if titles.some((one) => one.cover)}<div class="stands"><Swap id={title.id} what={title.cover}>{#snippet children(one)}<div class="cover" class:disc={one.as === 'record'}><Cover {...one} /></div>{/snippet}</Swap></div>{/if}
+  {#if titles.some((one) => one.cover)}<div class="stands">{#each [0, 1] as i (i)}{@const one = on(i)}{#if one}<div class="layer" data-layer="words" data-comes={i === sheet ? undefined : ''} inert={i !== sheet} {@attach rests}><Swap id={one.id} what={one.cover}>{#snippet children(one)}<div class="cover" class:disc={one.as === 'record'}><Cover {...one} /></div>{/snippet}</Swap></div>{/if}{/each}</div>{/if}
   {#if pressed}<button class="open" data-hit type="button" data-lg-whole data-answer={Math.max(answer.steps, Number(over))} {@attach answer.watch} aria-label={title!.name} tabindex={actions ? -1 : undefined} onclick={() => onopen!(title!)}></button>{/if}
   <div class="on">
-    <div class="says"><Swap id={title.id} what={title}>{#snippet children(one)}
+    <div class="says">{#each [0, 1] as i (i)}{@const one = on(i)}{#if one}<div class="layer" data-layer="words" data-comes={i === sheet ? undefined : ''} inert={i !== sheet} {@attach rests}><Swap id={one.id} what={one}>{#snippet children(one)}
       <div class="words">
         {#if one.loading}<Waiting as="words" label={one.name} />{:else}
         {#if one.face}<div class="face"><Avatar size="fill" {...one.face} /></div>{/if}
@@ -250,11 +288,11 @@
         {#if one.story && (!narrow || one.sky)}<div class="story"><Text as="p" role="read" lines={2}>{one.story}</Text></div>{/if}
         {/if}
       </div>
-    {/snippet}</Swap></div>
+    {/snippet}</Swap></div>{/if}{/each}</div>
     <div class="does">
-      {#if title.loading}<div class="can"><Waiting as="buttons" label={title.name} /></div>{:else if actions}<div class="can">{#if made}{@render actions(title)}{/if}</div>{/if}
+      {#if close!.loading}<div class="can"><Waiting as="buttons" label={close!.name} /></div>{:else if actions}<div class="can">{#if made}{@render actions(close!)}{/if}</div>{/if}
       {#if aside}<div class="aside">
-      <div class="note"><Swap id={title.note && title.id} what={title.note}>{#snippet children(note)}<Text lines={2}>{note}</Text>{/snippet}</Swap></div>
+      <div class="note"><Swap id={close!.note && close!.id} what={close!.note}>{#snippet children(note)}<Text lines={2}>{note}</Text>{/snippet}</Swap></div>
       {#if titles.length > 1 || any}
         <!-- A side comes in over them, and its words would stand on top of theirs. -->
         <div class="turns" inert={side.near} {@attach motion.focus(() => !side.near)}>
@@ -278,14 +316,25 @@
   [data-place='across'] { height: calc(var(--width-name) + var(--more)); }
   .scene { position: absolute; inset: 0; }
   /* It goes on past the side of the screen where the blur is, so the blur has something real to blur there. */
-  .world { position: absolute; inset: 0 0 0 calc(-1 * var(--space-section)); overflow: hidden; }
-  .sky { position: absolute; inset: 0; }
+  .world { position: absolute; inset: 0 0 0 calc(-1 * var(--space-section)); overflow: hidden; isolation: isolate; }
+  .sheet, .cut, .in, .sky { position: absolute; inset: 0; }
+  /* The one that comes lies over the other. What of its picture is past its edge isn't there. */
+  .comes { z-index: 1; }
+  .comes > .cut { overflow: hidden; }
+  /* by hand: as far as the shade of a layer reaches */
+  .edge { position: absolute; inset: 0 100% 0 auto; width: calc(var(--size-hero) * 0.5); }
+  .edge.left { inset: 0 auto 0 100%; }
+  /* A hand goes sideways over it, and the page still scrolls under the same finger. */
+  .swiped { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+  .going .on, .going .stands { overflow-x: clip; }
   .on { position: absolute; inset: 0 0 var(--more); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-edge); padding: var(--space-edge) var(--space-edge) calc(var(--space-edge) + var(--full) * var(--outer-foot, 0px)); pointer-events: none; }
   /* As far from the foot as from the sides, and from the buttons, which keep that themselves. */
   .more { position: absolute; inset: auto 0 0; padding-block-end: var(--space-edge); pointer-events: auto; }
   /* Clear of a `Rail`, which the picture goes on under. */
   .railed .on { padding-inline-end: calc(2 * var(--space-edge) + var(--size-control)); }
   .says { min-height: 0; }
+  .says, .stands { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .layer { grid-area: 1 / 1; min-width: 0; }
   .words { display: grid; align-content: end; gap: var(--space-gap); height: 100%; max-width: var(--copy); pointer-events: auto; }
   /* What is under the words and between the buttons is pressed. */
   .open ~ .on :is(.words, .does) { pointer-events: none; }
