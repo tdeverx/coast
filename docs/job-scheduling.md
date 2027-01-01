@@ -94,7 +94,9 @@ Lists, trouble that was solved and disagreements with Trakt keep no time of thei
 - What a step names (a list, a world, an automation, a friend, a group) is chosen from what the admin who sets it may see (`names.server.ts`). Setting one up takes the same access as doing it by hand, and a step someone else set stays as it is.
 - A locked automation is only turned on or off by another locked one. Suspending an account needs a question before it.
 - An email only goes to people who chose emails from automations. A webhook names titles and never people.
-- "Plan a movie night", "Start a party", "Ask friends who is in", "Set the season", "Make an invite" and "Remove it" are still marked "Not yet".
+- "Ask friends who is in", "Plan a movie night" and "Start a party" go to the owner's friends who have parties and planning, at most 15, and only the owner sets them up. Each friend answers by themselves, and the run goes on once enough are in or no longer can be. The two parties go to whoever said yes before them, and otherwise to everyone. Without a title a movie night takes an unwatched movie from their lists, then from the owner's. Coast can't press play for anyone, so "Start a party" asks for right now and reminds the owner to open it.
+- "Make an invite" names a group, ends after 1 to 30 days and is for 1 to 50 people. Setting it up takes the right to change People. The link is never kept: a note leads those admins to the invite, where they make one. While an invite of the same automation is open, no other is made.
+- "Set the season" and "Remove it" are still marked "Not yet".
 - `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-acts-db.test.ts` checks these.
 
 - `TEST_DATABASE_URL=<disposable-database-capable-url> bun scripts/test-database.ts automation-moments-db.test.ts` checks all of these.

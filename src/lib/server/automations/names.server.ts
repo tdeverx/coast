@@ -41,11 +41,14 @@ export async function namesFor(admin: SessionUser, all: Pick<Automation, 'id' | 
   return names;
 }
 /** What these reach for outside of Automations. Setting one up takes the same as doing it by hand. */
-const area: Record<string, AdminArea> = { cap: 'server', setting: 'server', world: 'services', hook: 'services', 'access-to': 'people', suspend: 'people', move: 'people', email: 'people', 'look-up': 'titles', 'ask-for': 'requests', change: 'requests' };
+const area: Record<string, AdminArea> = { cap: 'server', setting: 'server', world: 'services', hook: 'services', 'access-to': 'people', suspend: 'people', move: 'people', email: 'people', invite: 'people', 'look-up': 'titles', 'ask-for': 'requests', change: 'requests' };
+/** These ask the owner’s friends, in the owner’s name. */
+const hosted = new Set(['who-is-in', 'plan', 'open-party']);
 /** Whether this admin may save these steps. Only what is new since the last save counts. */
 export async function mayName(admin: SessionUser, steps: Step[], before: Step[], db: Sql = getSql()) {
   const { adminAreas } = await getConfig(), old = new Map(flat(before).map((step) => [step.id, JSON.stringify([step.block, step.set])])), fresh = flat(steps).filter((step) => old.get(step.id) !== JSON.stringify([step.block, step.set]));
   for (const { block } of fresh) if (area[block] && levelOf(admin, adminAreas, area[block]) !== 'change') throw new AppError(403, `“${blockOf(block).label}” needs more access than you have.`);
+  for (const { block } of fresh) if (hosted.has(block) && !admin.owner) throw new AppError(403, `“${blockOf(block).label}” goes out in the owner’s name, so only the owner sets it up.`, 'coast_owner_required');
   const had = new Set(named(before).map(({ value }) => value)), asked = named(fresh.map((step) => ({ ...step, ways: undefined }))).filter(({ value }) => !had.has(value));
   if (!asked.length) return;
   const names = await namesFor(admin, (asked.some(({ from }) => from === 'automations') ? await everyAutomation(db) : []).map((one) => ({ ...one, steps: [] })), db);

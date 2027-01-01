@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { flat } from '../src/lib/automations/steps';
 import { all, blockOf, blocks, choices, name, open, says, type Scope } from '../src/lib/automations/blocks';
-import { cannot, runs } from '../src/lib/automations/hooked';
+import { can, cannot, runs } from '../src/lib/automations/hooked';
 import { filled, minutesOf, named, oftenOf, ready, starters, taskOf, tasks } from '../src/lib/automations/ready';
 import { againstAt, find, lacks, made, put, take, touches, troubles } from '../src/lib/automations/steps';
 
@@ -69,12 +69,16 @@ test('what comes with Coast works as it stands', () => {
   expect(says(blockOf('every').options![0]!, '15-minutes')).toBe('15 minutes');
 });
 test('what Coast cannot run yet is said, and only what leads nowhere stops it', () => {
-  const fair = ready().find(({ id }) => id === 'fair')!, own = [made('person'), made('who-is-in')];
+  const fair = ready().find(({ id }) => id === 'fair')!, own = [made('person'), made('season')];
   expect(runs(fair.steps)).toBe(true);
   expect(cannot(fair.steps)).toEqual([]);
   // Kept by who already had it, and said.
   expect(cannot([made('person'), made('limit')])).toEqual(['Coast can’t do “Set their Seerr quota” yet. It leaves that step out.']);
-  expect(runs(own)).toBe(false);
+  // Something it would do is only left out. All that starts, checks, waits or asks can be done today.
+  expect(runs(own)).toBe(true);
+  expect(cannot(own)).toEqual(['Coast can’t do “Set the season” yet. It leaves that step out.']);
+  expect(blocks.filter(({ id, as, old }) => as !== 'Then' && !old && !can(id))).toEqual([]);
+  expect(cannot([made('person'), made('invite')])).toEqual(['Choose a group for “Make an invite” first.']);
   expect(cannot(taskOf('library', { on: true, minutes: 10 }).steps)).toEqual([]);
 });
 

@@ -5,7 +5,8 @@
   "review": [
     "Everyone is a group like the others, and every Jellyfin setting is on Everyone, on each group and on one person.",
     "The profile pictures have names to search for, and five empty ones are left out.",
-    "Library scans only read and write what changed, a moved file shows up at once, and every task is an automation."
+    "Library scans only read and write what changed, a moved file shows up at once, and every task is an automation.",
+    "Automations ask friends who is in, plan and start parties, and make invites."
   ],
   "files": {
     "docs/experimental-features.md": {
@@ -14,7 +15,7 @@
     },
     "docs/job-scheduling.md": {
       "previous": "7f876bf4d1f4c6437ad3ebd5624b08d5bfab3909a0d9468db6a339d0ad469ff4",
-      "current": "262311ebcee19fbafa1dc1d88e3b7bb0bf0dec6b630deee71a82b29cb7c6f000"
+      "current": "2f1114d6ab647742c151247d464e6e3023f7678ad6cc169539fb55b2bef77bf7"
     },
     "drizzle/meta/_journal.json": {
       "previous": "976075e32dadd8688483ff1d06ebb458cd8785e259ae79a06e7b7b38030c00be",
@@ -38,11 +39,11 @@
     },
     "src/lib/automations/blocks.ts": {
       "previous": "edefc774a52fa6926a4cf08bdfa53e408d1584377b8e06b72a9d10b7bbbf22cf",
-      "current": "8404d71a946975365a6c722181f2ada27146252ad106077767c47c6ccc9170ed"
+      "current": "e4f27a78b6e786c26b413797022b140dc4c987b11fe592970b8cc07af0f82774"
     },
     "src/lib/automations/hooked.ts": {
       "previous": "ef4a1ca87207fa90f7d8fe563736a15e617f2392776f2aea28cedf7b492be233",
-      "current": "6001d2bd80867929c39207946033d4f872836422588598968d9d11ca5f4dd71f"
+      "current": "27b9d67326aaf5af998c3a2d58b8c115be7e3bf2a408d06b6708788bbca5b2fd"
     },
     "src/lib/automations/ready.ts": {
       "previous": "208520954022facc3042db60a357866a0416bb7dc519d73c8387fb29f99ad284",
@@ -102,7 +103,7 @@
     },
     "src/lib/server/automations/engine.server.ts": {
       "previous": "e53d40e08c42ac33383ddd6132f80f805a333ff3460f36969c598984cc559839",
-      "current": "7ce8f9d5c678279088e7e2e1ac3e8d494eb4cfdc39b161036fcb710cdc457189"
+      "current": "0c94da52cb2c0366788113512047b48a935b77832de1917f3520d93c6a0e995e"
     },
     "src/lib/server/automations/store.server.ts": {
       "previous": "9923337d4920f20065e04e37739c036e9bf19913debf31c871da9cc2a649e8f2",
@@ -138,7 +139,7 @@
     },
     "src/next/notes/kinds.ts": {
       "previous": "74fc12a98de710c9100f353688a44b8f1b2661f5e9db347e374c9893b84b8ab9",
-      "current": "af966d4792e52b16b89d63a98f5d6f05c113c906a5aeb0bce52f89a9abdc2540"
+      "current": "4ff74d848d59841810aa3dd3b9dd977c039424bb177618aa402d3187a549973d"
     },
     "src/next/people/Admins.svelte": {
       "previous": "2643718e65e1d3a25e69a7cf022332f9346ceabf90db4116307e1c2cbe723fb2",

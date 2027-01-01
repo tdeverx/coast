@@ -8,7 +8,7 @@ import { setUpNext } from '../src/lib/core/lists/up-next.server';
 import { track } from '../src/lib/core/tracking/service.server';
 import { getConfig } from '../src/lib/server/config';
 import { answer, fire, round } from '../src/lib/server/automations/engine.server';
-import { acts } from '../src/lib/server/automations/acts.server';
+import { acts, evening } from '../src/lib/server/automations/acts.server';
 import { happened, moments } from '../src/lib/server/automations/moments.server';
 import { checks } from '../src/lib/server/automations/checks.server';
 import { everyAutomation } from '../src/lib/server/automations/names.server';
@@ -79,7 +79,7 @@ afterAll(async () => {
 test('everything Coast says it can do has something that does it', () => {
   const left = blocks.filter(({ id, as, old }) => as === 'Then' && !old && !hooked.has(id)).map(({ id }) => id);
   // These wait for Taylor's word, or have nothing behind them yet.
-  expect(left.toSorted()).toEqual(['invite', 'open-party', 'plan', 'remove', 'season']);
+  expect(left.toSorted()).toEqual(['remove', 'season']);
   for (const id of Object.keys(acts)) expect(hooked.has(id)).toBe(true);
 });
 
@@ -183,6 +183,82 @@ run('keep, pause or drop: an answer leads on, and no answer changes nothing', as
   await sql`update automation_runs set wake_at = now() - interval '1 second', about = jsonb_set(about, array['since', at_step], to_jsonb(${new Date(Date.now() - 40 * 86_400_000).toISOString()}::text)) where automation_id = ${id} and state = 'asking'`;
   await round();
   expect(await linesOf(id)).toContain('Nobody answered');
+});
+
+run('friends are asked who is in, each for themselves, and a party goes to those who are', async () => {
+  const people: string[] = [];
+  for (const name of ['ben', 'cleo']) {
+    const [{ id }] = await sql`insert into users(username, password_hash, created_at) values(${`${tag}-${name}`}, 'x', now() - interval '9 days') returning id`;
+    await sql`insert into friendships(user_a, user_b, requested_by, state) select least(${owner.id}::uuid, ${id}::uuid), greatest(${owner.id}::uuid, ${id}::uuid), ${id}, 'accepted'`;
+    people.push(id);
+  }
+  const [ben, cleo] = people as [string, string], as = (id: string) => ({ ...owner, id, role: 'user' as const, owner: false });
+  await changeConfig(owner, () => ({ experimentalParties: true }));
+  const asking = (least: string, act = 'plan') => [step('watched'), step('who-is-in', { set: { least }, ways: { 'enough-are-in': [step(act)], 'too-few': [note()] } as never })];
+  const start = async (id: string, key: string) => { await fire('watched', { title: film, person: ann }, key, { db: sql, only: id }); return (await sql`select id, state, line from automation_runs where automation_id = ${id} order by created_at desc limit 1`)[0]!; };
+  const notes = async (kind: string, run: string) => (await sql<{ id: string }[]>`select user_id as id from notifications where kind = ${kind} and source_key like ${`automation:${run}:%`}`).map(({ id }) => id).toSorted();
+
+  const id = await own('who', asking('2')), asked = await start(id, 'who');
+  expect(asked.state).toBe('asking');
+  expect(await notes('automation-in', asked.id)).toEqual([ann, ben, cleo].toSorted());
+  expect((await sql`select distinct title, body, data->>'actorId' as actor from notifications where kind = 'automation-in'`)).toEqual([{ title: 'Who’s in for Acts movie?', body: `${tag}-owner asks`, actor: owner.id }] as never);
+  await expect(answer(helper, asked.id, 'in')).rejects.toThrow('someone else');
+  await expect(answer(as(ann), asked.id, 'enough-are-in')).rejects.toThrow('Choose one');
+  await answer(as(ann), asked.id, 'out');
+  expect(await notes('automation-in', asked.id)).toEqual([ben, cleo].toSorted());
+  // Both at the same moment: neither answer is lost, and it goes on once.
+  await Promise.all([answer(as(ben), asked.id, 'in'), answer(as(cleo), asked.id, 'in')]);
+  expect(await linesOf(id)).toEqual(['Asked 2 friends to Acts movie']);
+  expect(await notes('automation-in', asked.id)).toEqual([]);
+  const plans = await sql`select p.id, p.starts_at as at, array(select user_id::text from media_plan_guests where plan_id = p.id) as who from media_plans p where user_id = ${owner.id}`;
+  expect(plans).toHaveLength(1);
+  expect(plans[0]!.who.toSorted()).toEqual([ben, cleo].toSorted());
+  expect([plans[0]!.at.getDay(), plans[0]!.at.getHours()]).toEqual([5, 20]);
+  await expect(answer(as(ann), asked.id, 'in')).rejects.toThrow('answered already');
+  expect(await does('plan', {}, { title: film })).toEqual(Array(2).fill('Acts movie is planned already'));
+
+  // Too many said no, nobody answered in time, or there are too few to begin with.
+  const no = await start(await own('no', asking('3')), 'no');
+  await answer(as(ben), no.id, 'out');
+  expect((await sql`select ways from automation_runs where id = ${no.id}`)[0]!.ways[0]).toEndWith('/too-few');
+  const late = await start(await own('late', asking('2')), 'late');
+  await answer(as(ben), late.id, 'in');
+  await sql`update automation_runs set wake_at = now() - interval '1 second', about = jsonb_set(about, array['since', at_step], to_jsonb(${new Date(Date.now() - 9 * 86_400_000).toISOString()}::text)) where id = ${late.id}`;
+  await round();
+  expect((await sql`select ways from automation_runs where id = ${late.id}`)[0]!.ways[0]).toEndWith('/too-few');
+  expect((await start(await own('few', asking('4')), 'few')).line).toContain('Only 3 friends can be asked');
+
+  // Right now, and only once.
+  expect(await does('open-party', {}, { title: second })).toEqual(['Asked 3 friends along, for right now', 'A party for Acts short is on already']);
+  expect(await sql`select 1 from outbox_actions where user_id = ${owner.id} and kind = 'planning.reminder' and state = 'pending' and next_attempt_at <= now() + interval '5 seconds'`).toHaveLength(1);
+  expect(await does('plan', { who: 'home' }, { title: second })).toEqual(Array(2).fill('Nobody can be asked to a party'));
+  expect(await does('plan')).toEqual(Array(2).fill('No movie that can be played here is on anyone’s list'));
+  // It goes out in the owner's name.
+  await expect(makeAutomation(helper, { name: 'x', steps: [step('watched'), step('open-party')] })).rejects.toThrow('only the owner');
+  await sql`delete from users where id = any(${people})`;
+});
+test('an evening is the next one that leaves time to answer', () => {
+  const friday = new Date(2027, 0, 1, 19, 30);
+  expect(evening('friday', '20:00', friday)).toEqual(new Date(2027, 0, 8, 20));
+  expect(evening('friday', '21:00', friday)).toEqual(new Date(2027, 0, 1, 21));
+  expect(evening('any-day', '20:00', friday)).toEqual(new Date(2027, 0, 2, 20));
+});
+run('an invite names a group, ends, is for so many, and only one is open at a time', async () => {
+  await sql`update invite_presets set defaults = ${{ account: 'coast', folders: [], access: {} }}::jsonb where id = ${group}`;
+  expect(await does('invite', { days: '5', most: '3' })).toEqual(Array(2).fill('Left out: nothing is chosen for “Make an invite”'));
+  const lines = await does('invite', { to: group, days: '5', most: '3' });
+  expect(lines).toEqual([`Made an invite to ${tag} family`, `An invite to ${tag} family is still open`]);
+  const made = await sql`select id, max_uses as most, preset_id as preset, round(extract(epoch from expires_at - now()) / 86400)::int as days from registration_invites where created_by = ${owner.id}`;
+  expect(made).toEqual([{ id: made[0]!.id, most: 3, preset: group, days: 5 }] as never);
+  const told = await sql<{ id: string; body: string; leads: string }[]>`select user_id as id, body, data->>'destination' as leads from notifications where title = ${`An invite to ${tag} family is ready`}`;
+  expect(told.find(({ id }) => id === owner.id)).toMatchObject({ body: 'For 3 people, good for 5 days. Open it to make its link.', leads: `/backstage/people/invites/${made[0]!.id}` });
+  await expect(makeAutomation(owner, { name: 'x', steps: [step('watched'), step('invite', { set: { to: group, days: '31' } })] })).rejects.toThrow();
+  await expect(makeAutomation(owner, { name: 'x', steps: [step('watched'), step('invite', { set: { to: group, most: '51' } })] })).rejects.toThrow();
+  // Admins who only see People can't.
+  const before = (await getConfig()).adminAreas;
+  await changeConfig(owner, () => ({ adminAreas: { ...before, automations: 'change', people: 'view' } }));
+  await expect(makeAutomation(helper, { name: 'x', steps: [step('watched'), step('invite', { set: { to: group } })] })).rejects.toThrow('more access');
+  await changeConfig(owner, () => ({ adminAreas: before }));
 });
 
 run('settings, limits and other automations are turned, and a locked one only by a locked one', async () => {
