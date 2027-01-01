@@ -10,15 +10,20 @@ import { handleProviders } from '../src/lib/server/api/providers.server';
 import { deleteInstance, disconnectProvider, setInstanceEnabled } from '../src/lib/application/provider-sources.server';
 import { configureInstance, listProviders } from '../src/lib/providers/instances.server';
 import { discordRound, forgetButtons } from '../src/lib/providers/discord/status.server';
+import { forgetPictures } from '../src/lib/providers/discord/picture.server';
+import * as tmdbs from '../src/lib/providers/tmdb/connection.server';
+import { TmdbAdapter } from '../src/lib/providers/tmdb/adapter.server';
+import sharp from 'sharp';
 import * as transport from '../src/lib/server/security/provider-fetch';
 
 const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip, origin = 'https://coast.example', password = 'A long password!', app = { clientId: '100000000000000001', clientSecret: 'a-made-up-secret' };
 
 /** A pretend Discord. `who` is signed in there. */
-const discord = { who: { id: '200000000000000001', username: 'sam' }, calls: [] as { path: string; body: any; auth: string }[], asked: '', scope: 'identify sdk.social_layer_presence', buttons: true, stale: new Set<string>(), gone: false, down: false, n: 0, during: undefined as undefined | (() => Promise<void>) };
+const discord = { who: { id: '200000000000000001', username: 'sam' }, calls: [] as { path: string; body: any; auth: string }[], asked: '', scope: 'identify sdk.social_layer_presence', buttons: true, stale: new Set<string>(), gone: false, down: false, n: 0, pictures: 'takes' as 'takes' | 'refuses' | 'hides', during: undefined as undefined | (() => Promise<void>) };
 const said = (path: string) => discord.calls.filter((call) => call.path === path);
 async function answer(path: string, init: RequestInit = {}): Promise<Response> {
-  const headers = new Headers(init.headers), auth = headers.get('authorization') ?? '', form = headers.get('content-type')?.includes('urlencoded'), text = String(init.body ?? ''), body = form ? Object.fromEntries(new URLSearchParams(text)) : text ? JSON.parse(text) : undefined;
+  if (path.startsWith('/t/p/')) return new Response(new Uint8Array(await tmdb(path)), { headers: { 'content-type': 'image/png' } });
+  const headers = new Headers(init.headers), auth = headers.get('authorization') ?? '', form = headers.get('content-type')?.includes('urlencoded'), sent = init.body instanceof FormData ? init.body : undefined, text = sent ? '' : String(init.body ?? ''), body = form ? Object.fromEntries(new URLSearchParams(text)) : text ? JSON.parse(text) : sent;
   discord.calls.push({ path: path.replace('/api/v10', ''), body, auth });
   const says = (value: unknown, status = 200) => Response.json(value, { status }), token = auth.replace('Bearer ', '');
   if (discord.down) return says({}, 500);
@@ -31,7 +36,9 @@ async function answer(path: string, init: RequestInit = {}): Promise<Response> {
     }
     // As in its docs: only with this permission.
     case '/users/@me': return discord.asked.split(' ').includes('identify') ? says(discord.who) : says({ message: '401: Unauthorized' }, 401);
+    case `/applications/${app.clientId}/attachment`: return discord.pictures === 'refuses' ? says({}, 403) : says({ attachment: { url: `https://cdn.discordapp.com/ephemeral-attachments/1/${++discord.n}/picture.jpg?ex=${Math.floor(Date.now() / 1000 + 86400).toString(16)}&is=1&hm=1` } });
     case '/users/@me/headless-sessions': {
+      if (discord.pictures === 'hides' && body.activities[0].assets?.large_image.includes('discordapp')) return says({}, 400);
       if (discord.stale.has(token)) return says({}, 401);
       if (!discord.buttons && body.activities[0].buttons) return says({}, 400);
       await discord.during?.();
@@ -40,6 +47,13 @@ async function answer(path: string, init: RequestInit = {}): Promise<Response> {
     default: return new Response(null, { status: 204 });
   }
 }
+
+/** Art that is all one colour, and a logo that is a bar: white, black, or black and full of light. */
+let pictured: string[] = [];
+const tmdb = (path: string) => (pictured.push(path), path.includes('logo'))
+  ? sharp({ create: { width: 500, height: 100, channels: 4, background: path.includes('dark') || path.includes('lost') ? '#000' : '#fff' } })
+    .composite(path.includes('lost') ? [] : [{ input: Buffer.from('<svg width="500" height="50"><rect width="100%" height="100%"/></svg>'), top: 25, left: 0, blend: 'dest-out' }]).png().toBuffer()
+  : sharp({ create: { width: 600, height: 600, channels: 3, background: '#4080c0' } }).png().toBuffer();
 
 let addresses = 0;
 class Browser {
@@ -90,7 +104,7 @@ beforeAll(async () => {
   await sql`insert into provider_items(instance_id, media_id, external_id, kind) values(${jellyfin}, ${movie}, 'dune', 'movie')`;
   for (const user of [sam, kim]) await sql`insert into provider_connections(user_id, instance_id, external_user_id, status) values(${user}, ${jellyfin}, ${user}, 'connected')`;
 });
-beforeEach(() => { discord.calls = []; discord.gone = discord.down = false; discord.buttons = true; discord.during = undefined; discord.scope = 'identify sdk.social_layer_presence'; });
+beforeEach(() => { discord.calls = []; discord.gone = discord.down = false; discord.buttons = true; discord.pictures = 'takes'; forgetPictures(); discord.during = undefined; discord.scope = 'identify sdk.social_layer_presence'; });
 afterAll(async () => { if (on) await closeDb(); });
 
 run('the server only takes an app that Discord knows, and keeps its secret sealed', async () => {
@@ -187,13 +201,55 @@ run('what is hidden in Coast, or turned off for Discord, comes down there too', 
   await down(() => getSql()`update users set disabled = true where id = ${sam}`, () => getSql()`update users set disabled = false where id = ${sam}`);
   await down(() => setInstanceEnabled(admin.id, instance, false), () => setInstanceEnabled(admin.id, instance, true));
 });
+run('the background art stands there as a square, with the logo when Discord takes it', async () => {
+  const sql = getSql(), fresh = async () => { await sql`update discord_statuses set shown = null, waits_until = now()`; const [one] = await statuses(); return one?.activities[0].assets.large_image as string; }, square = 'https://image.tmdb.org/t/p/w600_and_h600_bestv2/art.jpg';
+  const has = (art: string | null, logo?: string) => sql`insert into metadata_snapshots(media_id, provider, title, backdrop_path, raw) values(${movie}, 'tmdb', 'Dune', ${art}, ${logo ? { artwork: { logo } } : {}}::jsonb)
+    on conflict(media_id, provider, coalesce(instance_id, '00000000-0000-0000-0000-000000000000'::uuid), language, region) do update set backdrop_path = excluded.backdrop_path, raw = excluded.raw`;
+  await watches(sam);
+  await has('https://image.tmdb.org/t/p/w1280/art.jpg');
+  expect(await fresh()).toBe(square);
+  await has('https://image.tmdb.org/t/p/w1280/art.jpg', 'https://image.tmdb.org/t/p/original/logo.png');
+  const made = await fresh(), body = said(`/applications/${app.clientId}/attachment`)[0]!.body as FormData;
+  expect(made).toStartWith('https://cdn.discordapp.com/');
+  expect(await sharp(await (body.get('file') as File).arrayBuffer()).metadata()).toMatchObject({ format: 'jpeg', width: 600, height: 600 });
+  // The same title is not sent there twice, and nothing goes out while nothing changed.
+  expect(await fresh()).toBe(made);
+  expect(said(`/applications/${app.clientId}/attachment`)).toEqual([]);
+  expect(await statuses()).toEqual([]);
+  // A dark one turns white. What would only be a white shape stays away.
+  await has('https://image.tmdb.org/t/p/w1280/art.jpg', 'https://image.tmdb.org/t/p/original/logo-dark.png');
+  expect(await fresh()).toStartWith('https://cdn.discordapp.com/');
+  const white = said(`/applications/${app.clientId}/attachment`)[0]!.body as FormData, { data, info } = await sharp(await (white.get('file') as File).arrayBuffer()).raw().toBuffer({ resolveWithObject: true });
+  expect(Math.max(...data.subarray(info.width * 3 * 530, info.width * 3 * 552))).toBeGreaterThan(240);
+  await has('https://image.tmdb.org/t/p/w1280/art.jpg', 'https://image.tmdb.org/t/p/original/logo-lost.png');
+  expect(await fresh()).toBe(square);
+  // Unless TMDB has a bright one of the same title in the same language.
+  const other = spyOn(tmdbs, 'getTmdb').mockResolvedValue(new TmdbAdapter(async () => ({ logos: [{ file_path: '/logo-lost.png', iso_639_1: 'en' }, { file_path: '/logo-other.png', iso_639_1: 'ja' }, { file_path: '/logo-bright.png', iso_639_1: 'en' }] })));
+  await sql`insert into external_ids(media_id, provider, external_id, media_kind) values(${movie}, 'tmdb', '438631', 'movie')`;
+  forgetPictures(); pictured = [];
+  expect(await fresh()).toStartWith('https://cdn.discordapp.com/');
+  expect(pictured.filter((path) => path.includes('logo'))).toEqual(['/t/p/w500/logo-lost.png', '/t/p/w500/logo-bright.png']);
+  other.mockRestore();
+  // Discord won't keep it, or won't have it in a status: the art alone, and it isn't tried again.
+  await has('https://image.tmdb.org/t/p/w1280/art.jpg', 'https://image.tmdb.org/t/p/original/logo.png');
+  for (const way of ['refuses', 'hides'] as const) {
+    forgetPictures(); discord.pictures = way; await fresh();
+    expect((await sql`select shown from discord_statuses`)[0]!.shown.assets.large_image).toBe(square);
+    expect(await fresh()).toBe(square);
+    expect(said(`/applications/${app.clientId}/attachment`)).toEqual([]);
+  }
+  // Art from this server never leaves it.
+  await has('/api/v1/artwork/x/y/Backdrop?tag=1');
+  expect(await fresh()).toBe('https://image.tmdb.org/t/p/w500/dune.jpg');
+  await sql`delete from metadata_snapshots where media_id = ${movie}`;
+});
 run('the button is there while someone is Open, and the status goes without it when Discord won’t have it', async () => {
   await set(sam, { activityStatus: 'open', features: { parties: true }, featurePermissions: { parties: true } });
   await getSql()`insert into user_presence(user_id, heartbeat_at) values(${sam}, now()) on conflict (user_id) do update set heartbeat_at = now()`;
   await watches(sam);
-  expect((await statuses())[0].activities[0]).toMatchObject({ buttons: ['Join the party'], metadata: { button_urls: [`${origin}/for-you?join=${sam}`] } });
+  expect((await statuses())[0].activities[0]).toMatchObject({ buttons: ['Ask to join', 'Coast on GitHub'], metadata: { button_urls: ['https://discord.com/users/200000000000000001', 'https://github.com/tdeverx/coast'] } });
   await set(sam, { activityStatus: 'automatic' });
-  expect((await statuses())[0].activities[0].buttons).toBeUndefined();
+  expect((await statuses())[0].activities[0].buttons).toEqual(['Coast on GitHub']);
   await set(sam, { activityStatus: 'open' });
   discord.buttons = false;
   const tried = await statuses();
@@ -247,7 +303,7 @@ run('only an account that was linked and allowed to signs in, and it never makes
   await at.prove(); await turn({ signsIn: true });
   const come = async (more?: Record<string, string>, next?: string) => { const one = new Browser(), { url } = await one.ask('discord', { next }); expect(new URL(url).searchParams.get('scope')).toBe('identify'); const to = await one.back(url, more); return { to: to.split('&')[0]!, user: (await authenticateSession(one.jar.get('coast_session')))?.user.id }; };
   expect((await new Browser().page()).discord).toBe(true);
-  expect(await come(undefined, `/for-you?join=${kim}`)).toMatchObject({ user: sam });
+  expect(await come(undefined, '/for-you?notifications')).toMatchObject({ user: sam });
   expect((await come(undefined, 'https://evil.example/')).to).toStartWith('/');
   expect(await come({ error: 'access_denied' })).toMatchObject({ to: '/login?discord=no', user: undefined });
   expect(await come({ code: 'used' })).toMatchObject({ to: '/login?discord=over', user: undefined });

@@ -131,8 +131,8 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
     if (event.url.pathname.startsWith('/api/'))
       return Response.json({ error: 'Your session has expired. Sign in to continue.' }, { status: 401 });
     if (event.url.pathname === '/classic') event.cookies.set(INTERFACE_COOKIE, 'once', { ...hint, maxAge: 60 });
-    // Whoever pressed Join the party somewhere else still gets there. Links from before the new way in had these addresses to itself. The code behind the # stays with the browser.
-    redirect(303, event.locals.setup ? '/setup' : ['/next/invite', CLAIM_DOOR].includes(event.url.pathname) ? event.url.pathname.slice('/next'.length) : event.url.pathname === '/for-you' && event.url.searchParams.has('join') ? `/login?${new URLSearchParams({ next: event.url.pathname + event.url.search })}` : '/login');
+    // Links from before the new way in had these addresses to itself. The code behind the # stays with the browser.
+    redirect(303, event.locals.setup ? '/setup' : ['/next/invite', CLAIM_DOOR].includes(event.url.pathname) ? event.url.pathname.slice('/next'.length) : '/login');
   }
 
   if (event.locals.setup && !signsIn && event.url.pathname !== '/setup') redirect(303, '/setup');

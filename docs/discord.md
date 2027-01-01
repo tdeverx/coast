@@ -15,16 +15,14 @@ Every Coast needs a Discord app of its own. It is free and takes one admin a few
 
 **It comes back without connecting.** Discord refused, and Coast says why under **Connect Discord**. When it says the server's app can't show statuses yet, the form in step 2 is missing. If it is filled in, move the app to a team at Discord: others found that an app owned by one person can be refused too.
 
-`ORIGIN` must be set to an `https` address for the **Join the party** button. Everything else works without it.
-
 Each person then opens Settings, Your accounts, Discord, and connects their own.
 
 ## What shows
 
 | On | Discord says |
 | --- | --- |
-| A movie | Watching *title*, the year, the time and the poster |
-| An episode | Watching *show*, the season, the episode and its title |
+| A movie | Watching *title*, the year, the time and its picture |
+| An episode | Watching *show*, and the season, the episode and its title, like S1 E2 “Half Loop” |
 | Music | Listening to *artist*, and the song. No cover, because those are only on your own server |
 | A book or comic | Playing Coast, "Reading *title*" and who made it. Discord has no word for reading |
 
@@ -34,9 +32,13 @@ Everything is off until **Show what you're on** is on. Movies and shows, music, 
 
 **Discord decides who sees it.** Coast's choice of friends or everyone doesn't count there, only Discord's own activity settings do.
 
-**Join the party** is on the status while the person's own status in Coast is Open and they play a video. It opens Coast, asks once, and joins as any friend can. Whoever isn't let in by Coast isn't let in this way either. The button holds the address of your Coast, so everyone who sees the status can see that address. People can turn it off.
+**Ask to join** is on the status while the person's own status in Coast is Open and they play a video. It opens their Discord profile, where others can write to them, and they invite whoever they like in Coast. The button lets nobody in by itself, and the address of your Coast isn't in it. People can turn it off.
 
-Covers only come from TMDB, Open Library and Comic Vine. A picture that only your server has is left out, so its address doesn't go to Discord.
+**Coast on GitHub** is always there, and opens Coast’s page on GitHub. It says nothing about your server.
+
+The picture of a movie or show is its background art from TMDB as a square, with its logo low on it. From the top of the logo to the bottom edge the art gets gradually darker and softer. Coast draws that one and uploads it to Discord, which keeps it for a while, so this server's address isn't in it. Where the logo is too dark to read, a brighter one from TMDB takes its place, or the same one in white. Without a logo, with one that would only be a white shape, or when Discord doesn't take the upload, the art stands there alone. Without art it is the poster.
+
+Pictures only come from TMDB, Open Library and Comic Vine. A picture that only your server has is left out, so its address doesn't go to Discord.
 
 ## Signing in
 

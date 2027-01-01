@@ -3,6 +3,13 @@ import {galleryAsset,uniqueGallery,youtubeAsset,type GalleryAsset} from '#lib/me
 import type {ProviderTransport} from '../contracts';
 const image=v.object({file_path:v.pipe(v.string(),v.regex(/^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i))});
 const list=v.optional(v.pipe(v.array(image),v.maxLength(1000)),[]);
+/** The other logos of a title in the language of this one, best liked first. */
+export async function tmdbLogosLike(read: ProviderTransport, path: string, file: string, signal?: AbortSignal): Promise<string[]> {
+  if (!/^(?:movie|tv)\/[1-9][0-9]*$/.test(path)) throw new Error('Invalid TMDB artwork path.');
+  const logo = v.object({ file_path: v.pipe(v.string(), v.regex(/^\/[\w-]+\.(?:png|webp|svg)$/i)), iso_639_1: v.optional(v.nullable(v.string())) });
+  const { logos } = v.parse(v.object({ logos: v.optional(v.array(logo), []) }), await read(`/3/${path}/images`, { signal })), own = logos.find((one) => one.file_path === `/${file}`);
+  return own ? logos.filter((one) => one !== own && (one.iso_639_1 ?? null) === (own.iso_639_1 ?? null)).map((one) => one.file_path.slice(1)) : [];
+}
 export async function tmdbGallery(read:ProviderTransport,path:string,signal?:AbortSignal){
  if(!/^(?:movie|collection|tv)\/[1-9][0-9]*(?:\/season\/[0-9]+(?:\/episode\/[1-9][0-9]*)?)?$/.test(path))throw new Error('Invalid TMDB artwork path.');
  const images=v.parse(v.object({posters:list,backdrops:list,logos:list,stills:list}),await read(`/3/${path}/images`,{signal}));
