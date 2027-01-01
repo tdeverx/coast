@@ -107,12 +107,14 @@ export function preparePresentation(item: AvailableItem, instanceId: string, lib
       .digest('hex');
 }
 
-/** A server can hold a title twice, such as in 4K, with a tag on one copy only. Each copy's tags count. */
+/** A server can hold a title twice, such as in 4K, with a tag on one copy only. Each copy's tags count. One that nobody can find there any more doesn't. */
 export async function copiesTags(tx: CatalogueTransaction, instanceId: string, mediaId: string, item: AvailableItem) {
   const own = item.metadata.tasteFeatures;
   if (!own?.tags) return own;
   const copies = await tx.execute<{ tags: { id: string; name: string }[] }>(sql`select snapshot->'tasteFeatures'->'tags' as tags from provider_items
     where instance_id=${instanceId} and media_id=${mediaId} and external_id<>${item.id} and snapshot->'tasteFeatures'->'tags'->0 is not null
+    and (not exists(select 1 from availability a where a.provider_item_id=provider_items.id)
+      or exists(select 1 from availability a where a.provider_item_id=provider_items.id and a.state='available'))
     order by external_id`);
   return { ...own, tags: [...new Map([...own.tags, ...copies.flatMap(({ tags }) => tags)].map(tag => [tag.id, tag])).values()] };
 }

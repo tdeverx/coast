@@ -9,7 +9,8 @@
     "The Discord status shows a title's background art with its logo, drawn here and kept by Discord, and its party button asks on Discord instead of opening this server.",
     "Movies and shows bring the tags of each Jellyfin server along as tags of the title, and the shared vocabulary keeps narrower queer themes under Queer.",
     "Deleting a Jellyfin server removes the tags its movies and shows had with it.",
-    "Every genre and theme page has rows for its narrower topics and its combinations, and search offers only the wider one."
+    "Every genre and theme page has rows for its narrower topics and its combinations, and search offers only the wider one.",
+    "Tags of a copy that left Jellyfin stop counting once the remaining copy changes."
   ],
   "files": {
     "Dockerfile": {
@@ -82,7 +83,7 @@
     },
     "src/lib/sync/jellyfin-catalogue.server.ts": {
       "previous": "91348ad42af6c3399ef92b58661721eac0e48a5689ce13f5f5551029bf5226c5",
-      "current": "2b486fe6c6f02fd2539f30de202d31f48d66e6fb6e2ea141c8bdfe6be1c9fa0c"
+      "current": "2f07b4c42c33f38b13596dca4c41f18eaedeae687d2b5fbe4f20dab33a013fed"
     },
     "src/lib/sync/jellyfin.server.ts": {
       "previous": "997424c926552c0cf61cc7c666b1e9c78d1394e1ee1fd1ed9fe54b42141c8c8b",

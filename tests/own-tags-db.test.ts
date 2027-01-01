@@ -33,7 +33,7 @@ run('tags from two servers and two copies meet TMDB’s, follow every change, an
   const tags = async () => (await workTasteFeatures([film.id])).get(film.id)?.tags?.map(tag => tag.name);
   try {
     const plain:{Id:string; Tags?:string[]} = {Id:id(), Tags:['queer', '4K', 'comfort watch', 'Harbour']}, copy = {Id:id(), Tags:['night owl']};
-    const first = await server([plain, copy]), second = await server([{Id:id(), Tags:['slow burn']}]);
+    const held = [plain, copy], first = await server(held), second = await server([{Id:id(), Tags:['slow burn']}]);
     await first();
     expect(new Set(await tags())).toEqual(new Set(['comfort watch', 'night owl', 'harbour', 'lgbt']));
     await second();
@@ -42,6 +42,13 @@ run('tags from two servers and two copies meet TMDB’s, follow every change, an
     plain.Tags = [];
     await first();
     expect(new Set(await tags())).toEqual(new Set(['night owl', 'slow burn', 'harbour', 'lgbt']));
+    // A copy that left the server says nothing any more once the other one changes, or a tag from before could never be taken off.
+    await db.execute(sql`insert into availability(user_id,connection_id,provider_item_id,media_id,state)
+      select c.user_id,c.id,p.id,p.media_id,(case when p.external_id=${copy.Id} then 'unavailable' else 'available' end)
+      from provider_items p join provider_connections c on c.instance_id=p.instance_id where p.external_id in (${plain.Id},${copy.Id})`);
+    held.pop(); plain.Tags = ['rainy day'];
+    await first();
+    expect(new Set(await tags())).toEqual(new Set(['rainy day', 'slow burn', 'harbour', 'lgbt']));
     expect((await db.execute<{many:number}>(sql`select count(*)::int as many from media where kind='movie'`))[0].many).toBe(1);
   } finally { tmdb.mockRestore(); }
 });
