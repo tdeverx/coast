@@ -69,3 +69,11 @@ test('game logo crop URLs admit only the intended public image assets',()=>{
  expect(cardArtwork(item,'primary','poster').candidates[0]).toBe('poster');
  expect(cardArtwork(item,'backdrop','fanart').candidates[0]).toBe('backdrop');
 });
+
+test('an SVG logo on TMDB is shown as its PNG, and one odd file leaves the other pictures and the videos in place',async()=>{
+ const assets=await tmdbGallery(async path=>path.endsWith('/videos')?{results:[{key:'abcdefghijk',site:'YouTube',name:'Trailer'}]}
+  :{posters:[{file_path:'/poster.jpg'},{file_path:null},{file_path:'/../odd.jpg'}],logos:[{file_path:'/first.png'},{file_path:'/second.svg'},{file_path:'/third.gif'}],backdrops:[{file_path:'/back.jpg'}]},'tv/10');
+ expect(assets.filter(item=>item.artworkType==='logo').map(item=>item.url)).toEqual(['https://image.tmdb.org/t/p/original/first.png','https://image.tmdb.org/t/p/original/second.png']);
+ expect(assets.filter(item=>item.artworkType==='primary')).toHaveLength(1);
+ expect(assets.filter(item=>item.kind==='video')).toHaveLength(1);
+});
