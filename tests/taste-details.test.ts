@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {expect,test} from 'bun:test';
-import {DetailModel,detailMatch,starsToMatch,tagWords,type DetailVote,type TitleFacts} from '../src/lib/social/taste-details';
+import {DetailModel,detailMatch,lentVotes,starsToMatch,tagWords,type DetailVote,type TitleFacts} from '../src/lib/social/taste-details';
 import {detailVotes} from '../src/lib/social/taste-details.server';
 import {measuredReasons} from '../src/lib/social/taste-reasons';
 import {buildFamilyAliases,familyKeys,type MatchMetadata} from '../src/lib/social/taste-personal-evidence.server';
@@ -121,4 +121,22 @@ test('a tag nobody else uses still tells their favourites apart, and a theme cou
   for(const tag of ['lgbtqia+','transgender woman','bisexual','sapphic','nonbinary'])expect(theme(tag)).toContain(queer);
   expect(theme('drag racing')).not.toContain(queer);
   expect(model.details(facts({tags:['queer']})).themes).toEqual([]);
+});
+
+test('opinions about the other kind help out lightly, less with every one of its own, and stop at fifteen',()=>{
+  const other=[...[5,4.5,5,5].map(s=>vote(horror,s)),...[2,2,3].map(s=>vote(romance,s))],own=(many:number)=>Array.from({length:many},()=>vote({genres:['Western'],tags:['desert']},3.5));
+  const share=(many:number)=>lentVotes(model,own(many),other)[0]?.trust??0;
+  expect(lentVotes(model,own(1),other)).toHaveLength(other.length);
+  expect(share(1)).toBeCloseTo(.28,6);
+  expect(share(8)).toBeCloseTo(.14,6);
+  expect([0,15,40].map(share)).toEqual([0,0,0]);
+  expect(lentVotes(model,own(3),Array.from({length:200},()=>vote(horror,4)))).toHaveLength(80);
+  const alone=own(2),helped=[...alone,...lentVotes(model,alone,other)];
+  expect(ask(helped,horror)-ask(helped,romance)).toBeGreaterThan(ask(alone,horror)-ask(alone,romance)+.2);
+});
+test('one opinion against a pattern of the other kind leaves that pattern behind, and nothing else',()=>{
+  const loved=[5,4.5,5,5].map(s=>vote(horror,s)),other=[...loved,...[2,2.5,2].map(s=>vote(romance,s))];
+  const against=[vote(horror,1),vote({genres:['Western'],tags:['desert']},4)],left=lentVotes(model,against,other).map(({root})=>root);
+  expect(left).toEqual(other.slice(4).map(({root})=>root));
+  expect(lentVotes(model,[vote(horror,4.5),vote({genres:['Western'],tags:['desert']},3)],other)).toHaveLength(other.length);
 });
