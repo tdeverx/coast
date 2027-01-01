@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 
 /** How someone got in. */
-export const signInMethods = ['password', 'email', 'passkey', 'invite', 'scan'] as const;
+export const signInMethods = ['password', 'email', 'passkey', 'invite', 'scan', 'discord'] as const;
 export type SignInMethod = (typeof signInMethods)[number];
 /** What is asked for after a password. */
 export const secondSteps = ['app', 'email', 'recovery'] as const;

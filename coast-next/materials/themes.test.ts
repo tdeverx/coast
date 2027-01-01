@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { doing } from 'coastal';
-import { keptIn, presets } from '../../src/next/settings/themes';
+import { blurring, keptIn, presets } from '../../src/next/settings/themes';
 
 test('there are two themes, and plain is the one Coast comes with', () => {
   expect(presets.map(({ id }) => id)).toEqual(['plain', 'glass']);
@@ -25,6 +25,12 @@ test('what someone turned on or off in a theme comes back, for that theme alone'
   const does = { plain: { cards: false, bends: true }, glass: { words: false, flows: false } };
   expect(keptIn(JSON.stringify({ id: 'plain', mode: 'dark', does }))).toEqual({ id: 'plain', mode: 'dark', does });
   expect(keptIn('{"id":"glass","mode":"dark","does":{"plain":{"cards":"yes","wood":true},"stone":{"cards":true},"glass":7}}')).toEqual({ id: 'glass', mode: 'dark' });
+});
+
+test('a progressive blur is kept for the theme it was picked in, and neither comes with one', () => {
+  for (const { value } of blurring) expect(keptIn(JSON.stringify({ id: 'glass', mode: 'dark', blur: { glass: value } })).blur).toEqual(value === 'none' ? undefined : { glass: value });
+  expect(keptIn('{"id":"plain","mode":"dark","blur":{"plain":"lots","stone":"on"}}')).toEqual({ id: 'plain', mode: 'dark' });
+  expect(keptIn('{"id":"plain","mode":"dark","blur":"on"}').blur).toBeUndefined();
 });
 
 test('whoever had one of the earlier themes goes on with the closest of the two', () => {

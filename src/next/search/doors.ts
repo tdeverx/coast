@@ -57,7 +57,7 @@ export function pages(has: Has, does: Pick<Does, 'card'>): Door[] {
       under('security', 'second', 'Second step', 'phone', 'authenticator app two factor 2fa recovery codes'), under('security', 'passkeys', 'Passkeys', 'fingerprint', 'sign in touch face id', 'passkeys'),
       under('security', 'devices', 'Devices', 'laptop', 'signed in sessions log out everywhere', 'devices'), under('security', 'keys', 'Apps', 'layers', 'api keys tokens webhook developer', 'apps'),
     ]),
-    at('theme', 'theme', 'Theme', 'layers', 'colours glass materials look dark'), at('grey', 'grey', deeper.grey!, 'image', 'missing unavailable monochrome grey gray'), at('mix', 'mix', deeper.mix!, 'sliders', 'custom effects weather rain snow'),
+    at('theme', 'theme', 'Theme', 'layers', 'colours glass materials look dark'), under('appearance', 'blur', 'Progressive blur', 'layers', 'performance slow potato glass fade speed device', 'theme'), at('grey', 'grey', deeper.grey!, 'image', 'missing unavailable monochrome grey gray'), at('mix', 'mix', deeper.mix!, 'sliders', 'custom effects weather rain snow'),
     ...kindsOf(has.media).map(({ id, label }): Door => ({ id: `card-${id}`, name: `Cards of ${label.toLowerCase()}`, note: tabOf('cards').label, icon: signs[id], also: 'badges labels corners', run: () => does.card(id) })),
     ...(has.managed ? [] : [{ id: 'links', name: 'Links you shared', note: tabOf('links').label, icon: 'link', also: 'sharing share', path: [tabOf('links').id] } satisfies Door]),
     under('about', 'credits', 'Credits', 'heart', 'thanks makers licences', 'credits'), under('about', 'version', 'Version', 'info', 'source licence github'), under('about', 'reset', 'Everything as it was at first', 'retry', 'reset defaults start over'),

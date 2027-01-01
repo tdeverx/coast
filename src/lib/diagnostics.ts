@@ -267,7 +267,7 @@ export function safeFields(input: Record<string, unknown> = {}) {
     ].includes(String(input.errorCode))
   )
     result.errorCode = String(input.errorCode);
-  if (['jellyfin', 'trakt', 'tmdb', 'seerr', 'igdb', 'steam', 'openlibrary', 'comic-vine', 'watch-order'].includes(String(input.provider)))
+  if (['jellyfin', 'trakt', 'tmdb', 'seerr', 'igdb', 'steam', 'openlibrary', 'comic-vine', 'watch-order', 'discord'].includes(String(input.provider)))
     result.provider = String(input.provider);
   if (typeof input.stream === 'boolean') result.stream = input.stream;
   if (input.surface === 'public-api' || input.surface === 'share') result.surface = input.surface;

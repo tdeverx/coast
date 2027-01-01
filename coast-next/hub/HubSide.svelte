@@ -2,8 +2,7 @@
 <script lang="ts">
   import { wearThemes } from '../../src/next/settings/themes.svelte';
   import type { Snippet } from 'svelte';
-  import { MediaQuery } from 'svelte/reactivity';
-  import { blurs, device, Button, Cell, Cells, Rows, Side, Stack, Swap, Switcher, Timeline, screen, type NoteContent, type SidePage } from '../../coastal';
+  import { Button, Cell, Cells, Rows, Side, Stack, Swap, Switcher, Timeline, screen, type NoteContent, type SidePage } from '../../coastal';
   import Asking from '../settings/Asking.svelte';
   import HubPage from './HubPage.svelte';
   import { pageOf } from './pages';
@@ -19,14 +18,6 @@
     /** Stands in the place of what is going on, or of a page, while there is nothing in it. */
     instead?: Partial<Record<'rows' | 'activity', Snippet>>;
   } = $props();
-  // What someone chose for a slow device reaches every blur in the kit. Until then there is none. On Automatic a device held in the hand fades what scrolls away and keeps every blur that stands, and so does one that struggles.
-  const held = new MediaQuery('pointer: coarse');
-  $effect(() => {
-    const chosen = hub.settings.now.progressive;
-    blurs.none = chosen === 'none';
-    blurs.progressive = chosen !== 'off';
-    blurs.away = chosen === 'on' || (chosen !== 'off' && !held.current && !device.struggles);
-  });
   // What everything is made of, and whether it is light or dark.
   // svelte-ignore state_referenced_locally (a hub keeps its themes)
   wearThemes(hub.themes);

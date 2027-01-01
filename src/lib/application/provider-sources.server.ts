@@ -2,13 +2,16 @@ import { eq, and, sql, inArray, or } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import { providerConnections, providerInstances, availability, outboxActions } from '#lib/server/db/schema.js';
 import { connectionFor } from '#lib/providers/connections.server.js';
+import { partFromDiscord, unlinkDiscord } from '#lib/providers/discord/connection.server.js';
 import { requireProviderAdmin } from '#lib/providers/instances.server.js';
 import { resolveNotification } from '#lib/server/notifications/index.js';
+import { classifyFailure, logDiagnostic } from '#lib/server/diagnostics/index.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { validateSourceChange, markSourceChange, notifySourceChange, notifySourceChangeUsers } from '#lib/collection/source-changes.server.js';
 
 export async function disconnectProvider(userId: string, connectionId: string,previewId?:string) {
   const {instance}=await connectionFor(userId, connectionId);
+  if(instance.provider==='discord')return unlinkDiscord(connectionId);
   if(instance.provider==='jellyfin')await validateSourceChange(userId,connectionId,'connection',previewId);
   const cancelled = await getDb().transaction(async (tx) => {
     if(instance.provider==='jellyfin')await markSourceChange(tx,[connectionId],true);
@@ -52,6 +55,7 @@ export async function setInstanceEnabled(adminId:string,instanceId:string,enable
 /** Remove service bindings, never the shared catalogue or personal tracking. */
 export async function deleteInstance(adminId: string, instanceId: string, previewId?: string) {
   await requireProviderAdmin(adminId);
+  const part = await partFromDiscord(instanceId);
   const affectedUsers = await getDb().transaction(async (tx) => {
     // Coordinate with connection linking, scheduling and claims before removing credentials.
     const [locks] = await tx.execute<{ connections: boolean; maintenance: boolean; claims: boolean }>(sql`
@@ -91,5 +95,7 @@ export async function deleteInstance(adminId: string, instanceId: string, previe
     return instance.provider === 'jellyfin' ? sources.map(source => source.userId) : [];
   });
   await notifySourceChangeUsers(affectedUsers);
+  // Discord may be slow to answer, and nobody has to wait for it.
+  void part().catch((cause) => logDiagnostic('warn', 'application.failed', { operation: 'settings', failure: classifyFailure(cause) }));
   return { deleted: true };
 }

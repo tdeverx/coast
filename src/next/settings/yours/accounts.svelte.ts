@@ -1,12 +1,14 @@
 // Your accounts elsewhere: which there are and how they are, and the settings of one of them. A setting is saved by itself, one after the other, like your own settings.
 import type { ProjectionConfig } from '#lib/collection/projection.server.js';
 import { initialTraktSync, type TraktSync } from '#lib/providers/trakt/access.js';
+import { page } from '$app/state';
 import { api, change, message, refreshAfterChange } from '#lib/ui/client.js';
 import { asker } from '../../ask.svelte';
 import { told } from '../../notes/told';
 import type { Setting, Value } from '../kinds';
-import { same, type Sets } from '../sets';
-import { collected, collectionOf, entries, inCollection, isOn, previewed, read, start, syncOf, synced, waits, write, type Differs, type Kept, type Login, type Preview, type Saved } from './service';
+import { needs, same, type Sets } from '../sets';
+import { collected, collectionOf, entries, inCollection, isOn, previewed, read, settingsOf, start, syncOf, synced, waits, write, type Differs, type Kept, type Login, type Preview, type Saved } from './service';
+import { safe } from './safety.svelte';
 
 export class Accounts {
   providers = $state.raw<Login[]>([]);
@@ -69,7 +71,7 @@ export class Does implements Sets {
 
   value = (setting: Setting) => (inCollection(setting) ? read(setting, { collectionProjection: this.collection }) : read(setting, this.#kept));
   off = (setting: Setting) => {
-    if (!inCollection(setting)) return !!this.asking;
+    if (!inCollection(setting)) return !!this.asking || needs(this, settingsOf(this.#login), setting);
     const { enabled, source, availableOnly } = this.collection;
     return setting.id !== 'trakt-keeps' && (!enabled || (setting.id === 'trakt-there' && source === 'server') || (setting.id === 'trakt-servers' && source !== 'server' && !availableOnly));
   };
@@ -83,7 +85,7 @@ export class Does implements Sets {
     const connection = this.#login?.connection;
     if (!isOn(this.#login) || !connection) { this.#kept = { ...this.#kept, traktSync: synced(setting, value, this.#kept) }; return; }
     const saved = write(setting, value, this.#kept, connection);
-    if (saved.asks) void this.#ask(setting, value); else this.#send(setting, value, saved);
+    if (saved.asks) void this.#ask(setting, value); else if (saved.proves) void this.#prove(() => this.#send(setting, value, saved)); else this.#send(setting, value, saved);
   };
   #send(setting: Setting, value: Value, saved: Saved) {
     const before = this.#kept, { id } = this.#login!;
@@ -91,6 +93,7 @@ export class Does implements Sets {
     this.#waits += 1;
     this.#last = this.#last.then(() => api(saved.path, saved.body)).then(() => { void refreshAfterChange('providers').catch(() => {}); }, (cause) => {
       if (this.#login?.id === id && this.#waits === 1) this.#kept = before;
+      if (saved.proves && safe.unproved(cause, () => this.set(setting, value))) return;
       told.failed(setting.label, cause, async () => { const connection = this.#login?.connection; if (this.#login?.id !== id || !connection) return false; const next = write(setting, value, this.#kept, connection); if (next.asks) { await this.#ask(setting, value); return false; } await api(next.path, next.body); await this.again(); });
     }).finally(() => {
       this.#waits -= 1;
@@ -98,6 +101,8 @@ export class Does implements Sets {
       if (!this.#waits) void this.again();
     });
   }
+  /** Goes on once it is certain who this is. */
+  async #prove(run: () => void) { await safe.read(page.data.user?.id ?? ''); safe.prove(run); }
   /** Shows what it does with all they ever watched, and sends it once they say yes. */
   async #ask(setting: Setting, value: Value) {
     if (this.asking) return;

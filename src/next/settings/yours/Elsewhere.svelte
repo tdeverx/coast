@@ -28,14 +28,14 @@
       told.say({ icon: 'check', tone: 'success', title: `${login.name} is connected` });
       return;
     }
-    const { url } = await (service.id === 'trakt' ? api<{ url: string }>('providers/trakt/start', { instanceId, traktSync: does.sync }) : api<{ url: string }>('providers/steam/start', { instanceId }));
+    const { url } = await api<{ url: string }>(`providers/${service.id}/start`, { instanceId, ...(service.id === 'trakt' ? { traktSync: does.sync } : {}) });
     location.assign(url);
   });
   const drop = async (id: string, impact?: Impact) => { await change(`providers/${id}/disconnect`, { previewId: impact?.id }); await accounts.read(); };
   /** What goes with it is looked up first: a collection on Trakt can hold titles that are only there because of a server. */
   const disconnect = () => doing.run(async () => {
     const { id } = connection!, impact = service.id === 'jellyfin' ? await api<Impact>(`providers/${id}/source-preview`, undefined, 'GET') : undefined;
-    asker.now = { title: `Disconnect ${login.name}?`, message: goes(impact), yes: 'Disconnect', danger: true, run: () => void doing.run(() => drop(id, impact)) };
+    asker.now = { title: `Disconnect ${login.name}?`, message: goes(impact, service.id), yes: 'Disconnect', danger: true, run: () => void doing.run(() => drop(id, impact)) };
   });
 
   /** Every server of yours, for a collection on Trakt that counts only some. */

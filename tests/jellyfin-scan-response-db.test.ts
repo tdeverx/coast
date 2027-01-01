@@ -10,7 +10,7 @@ run('idle Jellyfin scan API returns null and a queued scan returns numeric count
  await sql`insert into provider_instances(id,provider,name,base_url) values(${instance},'jellyfin','Scan response fixture','https://fixture.invalid')`;
  await sql`insert into provider_connections(id,user_id,instance_id,external_user_id,status,credentials) values(${connection},${user},${instance},'fixture','connected','synthetic-unused')`;
  const url=new URL('http://localhost/api/v1/providers/'+connection+'/scan');
- const context:ApiContext={uid:user,subjectId:user,user:{id:user,username:'fixture',email:null,role:'user',settings:{}},path:['providers',connection,'scan'],method:'GET',request:new Request(url),url,locals:{} as App.Locals,body:{}};
+ const context:ApiContext={uid:user,subjectId:user,user:{id:user,username:'fixture',email:null,role:'user',settings:{}},path:['providers',connection,'scan'],method:'GET',request:new Request(url),url,locals:{} as App.Locals,cookies:{} as ApiContext['cookies'],body:{}};
  try{
   const idle=await handleProviders(context);expect(idle?.status).toBe(200);expect(await idle!.json()).toBeNull();
   await sql`insert into outbox_actions(user_id,connection_id,account_generation,kind,payload,state) select ${user},id,account_generation,'jellyfin.sync','{}'::jsonb,'pending' from provider_connections where id=${connection}`;

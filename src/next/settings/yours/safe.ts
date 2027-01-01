@@ -24,7 +24,7 @@ export function moment(at: string | null, now = new Date()): string {
 export const inside = (words: string) => words.replace(/^(Now|Today|Yesterday|Not)\b/, (first) => first.toLowerCase());
 
 export const pictured: Record<DeviceKind, IconName> = { computer: 'laptop', phone: 'phone', tablet: 'phone', tv: 'tv', unknown: 'globe' };
-export const how: Record<SignInMethod, string> = { password: 'Password', email: 'Emailed code or link', passkey: 'Passkey', invite: 'Invite', scan: 'Another device' };
+export const how: Record<SignInMethod, string> = { password: 'Password', email: 'Emailed code or link', passkey: 'Passkey', invite: 'Invite', scan: 'Another device', discord: 'Discord' };
 export const password = ({ password: { has, changedAt } }: View, now?: Date) => (!has ? 'None' : changedAt ? `Since ${inside(moment(changedAt, now)).replace(/^now$/, 'today').replace(/,.*/, '')}` : 'Set');
 /** The one that may not go, because nothing else lets them in. */
 export const only = (view: View, way: 'byMail' | 'passkeys') => view.ways === 1 && (way === 'byMail' ? view.byMail : view.passkeys.length === 1);

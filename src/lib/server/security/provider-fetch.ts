@@ -8,7 +8,7 @@ import { queueProviderRequest, deferProviderRequests, retryAfterSeconds, tmdbRea
 
 export interface ProviderFetchConfig {
   baseUrl: string;
-  provider?: 'jellyfin' | 'trakt' | 'tmdb' | 'seerr' | 'igdb' | 'steam' | 'openlibrary' | 'comic-vine' | 'watch-order';
+  provider?: 'jellyfin' | 'trakt' | 'tmdb' | 'seerr' | 'igdb' | 'steam' | 'openlibrary' | 'comic-vine' | 'watch-order' | 'discord';
   approved?: boolean;
   allowPrivateNetwork?: boolean;
   allowedPorts?: number[];
