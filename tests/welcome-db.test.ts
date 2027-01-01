@@ -24,21 +24,28 @@ beforeAll(async () => {
 });
 afterAll(async () => { if (process.env.COAST_DB_TEST === '1') await closeDb(); });
 
-run('an absence starts after a day away and stays until it is skipped', async () => {
+run('an absence starts after six hours away and stays until it is skipped', async () => {
   const db = getSql(), gone = (days: number) => db`update visits set seen_at = now() - make_interval(hours => ${days * 24 + 1}) where user_id = ${me}`;
   expect(await visit(me)).toBeNull();
   expect(await visit(me)).toBeNull();
-  await db`update visits set seen_at = now() - interval '20 hours' where user_id = ${me}`;
+  await db`update visits set seen_at = now() - interval '5 hours 50 minutes' where user_id = ${me}`;
+  expect(await visit(me)).toBeNull();
+  await db`update visits set seen_at = now() - interval '6 hours' where user_id = ${me}`;
+  const night = await visit(me);
+  expect(Date.parse(night!.to) - Date.parse(night!.from)).toBeCloseTo(6 * 3600_000, -4);
+  await skip(me);
   expect(await visit(me)).toBeNull();
   await gone(3);
   const away = await visit(me);
   expect(Date.parse(away!.to) - Date.parse(away!.from)).toBeCloseTo(73 * 3600_000, -4);
   expect(await visit(me)).toEqual(away);
-  // Away again before it was skipped: it still begins where the first one did.
+  expect(away!.left).toBe(away!.from);
+  // Away again before it was skipped: it still begins where the first one did, and says when the last one did.
   await gone(2);
   const longer = await visit(me);
   expect(longer!.from).toBe(away!.from);
   expect(Date.parse(longer!.to)).toBeGreaterThan(Date.parse(away!.to));
+  expect(Date.parse(longer!.to) - Date.parse(longer!.left)).toBeCloseTo(49 * 3600_000, -4);
   await skip(me);
   expect(await visit(me)).toBeNull();
 });

@@ -10,7 +10,8 @@
     "A change on the first page of a library counts the whole library anew.",
     "What someone goes back to are the libraries on their own server, and only friends who said yes are asked along.",
     "Taste works out again only what changed, and everything once a week.",
-    "Something that failed again, or is open for two weeks, doesn't count as working again."
+    "Something that failed again, or is open for two weeks, doesn't count as working again.",
+    "The greeting in the sidebar comes after six hours away instead of a day and says how many hours it was; migration 0181 adds when someone last left."
   ],
   "files": {
     "docs/experimental-features.md": {
@@ -23,7 +24,7 @@
     },
     "drizzle/meta/_journal.json": {
       "previous": "976075e32dadd8688483ff1d06ebb458cd8785e259ae79a06e7b7b38030c00be",
-      "current": "b7a7dda9de2e1be0552950640698b58978204cd9afc7ba67b023d632d33f27eb"
+      "current": "ece83715888c7680f65bd7639d1688aa7373d6bd736ba1755688755faa1279c1"
     },
     "package.json": {
       "previous": "07168beb3598ddb306816f9457bd79f60e789671bce0eebf18e5e617eefdba66",
@@ -127,7 +128,7 @@
     },
     "src/lib/server/db/schema.ts": {
       "previous": "b02128d2605d1f062f2caca4e3db7e6b9138471bd457212cf0dcab7bac18a1ed",
-      "current": "a0699684fc2f8a0b096eea8452c4e551b755c3ed218774c19c7518e42aa5dc36"
+      "current": "45e4f7a8d20f2276eb53761b742c5132cdb65200ac499ee30c3f81975b60879f"
     },
     "src/lib/social/taste-cache.server.ts": {
       "previous": "2db1955bb23239b7ce9b722ff2faef7595c50d403eff13f6343928cd2100b5cd",
