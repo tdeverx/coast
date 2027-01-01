@@ -11,6 +11,8 @@ test('tags about a title stay as they were given, each once', () => {
     'time loop', 'web', 'the source', 'key', 'new year', 'sharecropper'])).toEqual(
     ['queer', 'Comfort watch', 'found family', 'new york', 'private detective', 'shared apartment', 'secret access code', 'blocked road',
       'time loop', 'web', 'the source', 'key', 'new year', 'sharecropper']);
+  // Letters of any alphabet are letters. Only signs are left out.
+  expect(names(['クィア', 'драма', '★★★', '--'])).toEqual(['クィア', 'драма']);
 });
 test('a tag the title already has counts once, also under another name', () => {
   const tmdb = (...list: string[]) => list.map((name, i) => ({id: 'tmdb:' + i, name}));

@@ -5,25 +5,27 @@ import { getDb } from '#lib/server/db/index.js';
 import { discordStatuses } from '#lib/server/db/schema.js';
 import { classifyFailure, logDiagnostic } from '#lib/server/diagnostics/index.js';
 import { decryptCredential, encryptCredential } from '#lib/server/security/credentials.js';
-import { siteOrigin } from '#lib/server/security/site.js';
 import { activityOf, sameActivity, type Activity, type On } from './activity';
 import { DiscordGone, dropStatus, putStatus } from './api.server';
 import { accessOf, discordApp, lostDiscord } from './connection.server';
+import { picturesOf, refusePictures } from './picture.server';
 
 /** Minutes until a status that stands is said again. Discord forgets it after twenty. by hand */
 const again = 14;
 /** Minutes until something that did not work is tried again. by hand */
 const waits = [1, 2, 5, 15, 60];
 type Row = {
-  id: string; user_id: string; generation: string; credentials: string | null; token: string | null; shown: Activity | null; old: boolean; failures: number;
+  id: string; user_id: string; /** Their number at Discord. */ discord: string; generation: string; credentials: string | null; token: string | null; shown: Activity | null; old: boolean; failures: number;
   /** Its switches are on and they may be seen. */
   shows: boolean; joins: boolean;
+  /** The movie or show whose art stands there. */
+  pictured: string | null;
 } & { [K in keyof On]: On[K] | null };
 
 /** Everyone with something to say, or something that still stands. The same that friends in Coast would see, without games. */
 const everyone = () => getDb().execute<Row>(sql`
   with mine as (
-    select c.id, c.user_id, c.account_generation, c.settings, i.credentials, i.enabled and c.status='connected' and c.settings->>'statusOn'='true' and not u.disabled and coalesce(u.membership_expires_at>now(),true)
+    select c.id, c.user_id, c.external_user_id, c.account_generation, c.settings, i.credentials, i.enabled and c.status='connected' and c.settings->>'statusOn'='true' and not u.disabled and coalesce(u.membership_expires_at>now(),true)
         and coalesce(u.settings->>'activityStatus','automatic')<>'invisible' and coalesce(u.settings#>>'{social,audience}','friends')<>'private' and coalesce(u.settings#>>'{social,sections,presence}','friends')<>'private'
         and coast_feature_enabled(u.id,'presence') as shows,
       coalesce(u.settings#>>'{social,sections,progress}','friends')<>'private' as places,
@@ -39,12 +41,12 @@ const everyone = () => getDb().execute<Row>(sql`
     union all select c.user_id, s.work_id, 2, false, s.checked_at, null, null, false from social_live_state s join provider_connections c on c.id=s.connection_id join provider_instances i on i.id=c.instance_id
       where c.status='connected' and i.enabled and s.account_generation=c.account_generation and s.work_id is not null and s.expires_at>now()
   )
-  select mine.id, mine.user_id, mine.account_generation as generation, mine.credentials, d.token, d.shown, d.sent_at is null or d.sent_at<now()-make_interval(mins=>${again}) as old, coalesce(d.failures,0) as failures,
-    mine.shows and now.title is not null as shows, coalesce(mine.open and now.party,false) as joins, now.category, now.title, now."of", now.season, now.episode, now.year, now.art, now.paused, now.start, now."end"
+  select mine.id, mine.user_id, mine.external_user_id as discord, mine.account_generation as generation, mine.credentials, d.token, d.shown, d.sent_at is null or d.sent_at<now()-make_interval(mins=>${again}) as old, coalesce(d.failures,0) as failures,
+    mine.shows and now.title is not null as shows, coalesce(mine.open and now.party,false) as joins, now.category, now.title, now."of", now.season, now.episode, now.year, now.art, now.pictured, now.paused, now.start, now."end"
   from mine left join discord_statuses d on d.connection_id=mine.id left join lateral (
     select case when w.category in ('screen','music') then w.category else 'reading' end as category, coalesce(m.title,music.title,b.title) as title,
       case when e.media_id is not null then show.title when music.id is not null then nullif(array_to_string(music.artist_names[1:3],', '),'') when b.id is not null then nullif(array_to_string(b.authors[1:2],', '),'') end as "of",
-      e.season_number as season, e.episode_number as episode, m.year, coalesce(show.poster_path,m.poster_path,b.cover_url) as art, s.paused, s.party,
+      e.season_number as season, e.episode_number as episode, m.year, coalesce(show.poster_path,m.poster_path,b.cover_url) as art, coalesce(show.id,m.id) as pictured, s.paused, s.party,
       case when mine.places and s.lasts>0 and s.place is not null then (extract(epoch from s.at)*1000-s.place*1000)::float8 end as start, case when mine.places and s.lasts>0 and s.place is not null then (extract(epoch from s.at)*1000+(s.lasts-s.place)*1000)::float8 end as "end"
     from seen s join works w on w.id=s.work_id left join media m on m.id=w.id left join music_works music on music.id=w.id left join reading_works b on b.id=w.id left join episodes e on e.media_id=w.id left join media show on show.id=e.show_id
     where s.user_id=mine.user_id and mine.shows and w.category<>'game' and coast_category_enabled(mine.user_id,w.category) and coalesce(mine.categories->>w.category,'public')<>'private'
@@ -64,9 +66,10 @@ async function later({ id, failures }: Pick<Row, 'id' | 'failures'>, seconds: nu
 let buttons = true;
 
 async function say(row: Row): Promise<void> {
-  const { id, credentials } = row, app = await discordApp({ credentials }), site = siteOrigin();
-  const join = buttons && row.joins && site?.protocol === 'https:' ? new URL(`/for-you?join=${row.user_id}`, site).href : undefined;
-  let wanted = row.shows ? activityOf(row as On, app.clientId, join) : null;
+  const { id, credentials } = row, app = await discordApp({ credentials }), asks = row.joins ? row.discord : undefined;
+  const said = (picture?: string) => { const activity = activityOf(row as On, app.clientId, asks, picture); if (!buttons) { delete activity.buttons; delete activity.metadata; } return activity; };
+  const pictures = row.shows && row.pictured ? await picturesOf(row.pictured, app.clientId, () => accessOf(id, app)) : {}, { plain: art } = pictures;
+  let wanted = row.shows ? said(pictures.made ?? art) : null;
   if (wanted && row.token && !row.old && sameActivity(row.shown, wanted)) return;
   const db = getDb(), standing = row.token ? await decryptCredential(row.token) : null;
   if (!wanted) {
@@ -81,6 +84,11 @@ async function say(row: Row): Promise<void> {
   if (put.is === 'gone') { access = await accessOf(id, app, access); put = await putStatus(access, wanted, token); }
   // The one that stood may be over.
   if (put.is === 'no' && token) { token = null; put = await putStatus(access, wanted, null); }
+  if (put.is === 'no' && pictures.made) {
+    wanted = said(art);
+    put = await putStatus(access, wanted, null);
+    if (put.is === 'up') refusePictures();
+  }
   if (put.is === 'no' && wanted.buttons) {
     const { buttons: _, metadata: __, ...plain } = wanted;
     put = await putStatus(access, plain, null);

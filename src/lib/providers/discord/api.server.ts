@@ -78,6 +78,17 @@ export async function putStatus(access: string, activity: Activity, token: strin
   if (status === 429) return { is: 'later', wait: wait ?? (typeof body.retry_after === 'number' ? body.retry_after : null) };
   return status >= 400 && status < 500 ? { is: 'no' } : { is: 'later', wait: null };
 }
+/** Has Discord keep a picture for a while. Meant for what apps inside Discord share, and open to every app. */
+export async function putPicture(app: string, access: string, picture: Uint8Array): Promise<{ is: 'up'; url: string } | { is: 'no' | 'later' }> {
+  const file = new FormData();
+  file.set('file', new Blob([new Uint8Array(picture)], { type: 'image/jpeg' }), 'picture.jpg');
+  const { status, body } = await ask(`/applications/${app}/attachment`, { method: 'POST', headers: { authorization: `Bearer ${access}` }, body: file });
+  // A person's token that ran out is renewed with their status, and then this is asked again.
+  if (status === 401 || status === 429 || status >= 500) return { is: 'later' };
+  // by hand: what Discord takes for the picture of a status at the most
+  const url = (body.attachment as { url?: unknown } | undefined)?.url;
+  return status < 300 && typeof url === 'string' && url.length <= 313 && /^https:\/\/(?:cdn\.discordapp\.com|media\.discordapp\.net)\//.test(url) ? { is: 'up', url } : { is: 'no' };
+}
 /** One that is not there any more is down too. */
 export async function dropStatus(access: string, token: string): Promise<boolean> {
   const { status } = await ask('/users/@me/headless-sessions/delete', { method: 'POST', headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json' }, body: JSON.stringify({ token }) });
