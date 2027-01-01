@@ -5,7 +5,7 @@ import { collectionFreshnessSql } from '#lib/collection/freshness.server.js';
 export type ContentRevision = { tracking: string; social: string; planning: string; clubs: string };
 
 /** Durable counters cover provider/public API writes, deletion and reordering.
- * Reads scale with accepted friends and their active connections, never history
+ * Reads scale with accepted friends, people in the same clubs and active connections, never history
  * or the shared catalogue. Presence heartbeat timestamps are not content. */
 export async function contentRevision(userId: string, viewedUsername: string|null=null): Promise<ContentRevision> {
   const [row] = await getSql()`with peers as (
@@ -28,6 +28,9 @@ export async function contentRevision(userId: string, viewedUsername: string|nul
       (select count(*) from social_checkins s join peers p on p.id=s.user_id where s.state='active' and s.expires_at>now()),
       (select count(*) from social_live_state s join provider_connections c on c.id=s.connection_id join peers p on p.id=c.user_id where s.work_id is not null and s.expires_at>now())) as social,
     concat_ws(':',current_date::text,coalesce((select revision from own where domain='planning'),'0')) as planning,
-    concat_ws(':',current_date::text,coalesce((select revision from own where domain='clubs'),'0')) as clubs`;
+    concat_ws(':',current_date::text,coalesce((select revision from own where domain='clubs'),'0'),
+      (select md5(string_agg(r.scope||':'||r.revision::text,',' order by r.scope)) from content_revisions r where r.domain='social' and r.scope in (
+        select theirs.user_id::text from club_members mine join club_members theirs on theirs.club_id=mine.club_id and theirs.user_id<>mine.user_id
+        where mine.user_id=${userId} and mine.joined_at is not null and theirs.joined_at is not null and theirs.shares))) as clubs`;
   return row as ContentRevision;
 }

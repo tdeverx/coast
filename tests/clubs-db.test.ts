@@ -246,13 +246,25 @@ run('it is handed over, and ended by who has it then', async () => {
 });
 
 run('everyone in it sees a change come, and nobody else', async () => {
+  await getSql()`delete from clubs`;
   const id = await pair([film]), track = (await clubPage(ana, id)).rounds[0]!.id, of = async (who: string) => (await contentRevision(who)).clubs;
   const [mine, others] = [await of(ben), await of(out)];
   await sayInClub(ana, id, { track, body: 'New' });
   const said = await of(ben);
   expect(said).not.toBe(mine);
   await chatInClub(ana, id, { body: 'New' });
-  expect(await of(ben)).not.toBe(said);
+  const chatted = await of(ben);
+  expect(chatted).not.toBe(said);
+  // How far someone gets and what they give it shows too, for as long as they share that.
+  await saw(ana, film);
+  const further = await of(ben);
+  expect(further).not.toBe(chatted);
+  await rate(ana, { mediaId: film, value: 4 });
+  expect(await of(ben)).not.toBe(further);
+  await act(ana, id, { action: 'show', on: false });
+  const hidden = await of(ben);
+  await saw(ana, film, false);
+  expect(await of(ben)).toBe(hidden);
   expect(await of(out)).toBe(others);
 });
 
