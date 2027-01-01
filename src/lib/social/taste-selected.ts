@@ -3,7 +3,7 @@ export const selectedRuleLabels = {
   'exact-team': 'Creative team',
   'personalised-tmdb': 'Your agreement with TMDB audiences',
   'story-credit': 'Similar story and credits',
-  crowd: 'People with similar taste',
+  details: 'How its details go together',
   'person-company': 'Similar work from the same person and company',
 } as const;
 

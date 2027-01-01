@@ -12,8 +12,6 @@ The physical book/comic presentation uses Three.js 0.187.0 (MIT), copyright 2010
 
 The experimental Liquid lens preview adapts optical shader code from liquidGL v3.0.0 by NaughtyDuk. The upstream MIT notice is included in `static/licenses/liquidGL-MIT.txt`.
 
-The movie model in `assets/taste-movies.bin` was trained on the [MovieLens 32M dataset](https://grouplens.org/datasets/movielens/32m/) by GroupLens at the University of Minnesota (F. Maxwell Harper and Joseph A. Konstan, 2015, *The MovieLens Datasets: History and Context*, [doi:10.1145/2827872](https://doi.org/10.1145/2827872)). It holds no ratings and no people. As something derived from that dataset the file keeps the dataset's own conditions: no commercial use without permission from GroupLens, redistribution under the same conditions, no warranty, and no endorsement by the University of Minnesota or GroupLens is stated or implied. It is data beside the program, and Coast runs without it. Coast's licence is unchanged.
-
 Contributions are accepted under the same AGPL-3.0-only license. Coast does not require a separate CLA or claim an additional proprietary license.
 
 TMDB, Jellyfin, Trakt and Seerr are independent services. Their names are used to identify integrations. Metadata and artwork remain subject to their providers' terms. This product uses the TMDB API but is not endorsed or certified by TMDB.
