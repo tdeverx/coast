@@ -3,16 +3,61 @@
   "baseline": "f4b27fbe9a22e08e38e33215d423df85cc2db639",
   "blanketAcceptance": false,
   "review": [
-    "0.14.6: the test that counts new directors holds on New Year's morning."
+    "0.14.6: the test that counts new directors holds on New Year's morning.",
+    "0.14.6: movies and shows are matched by what they are made of and how that goes together (assets/taste-details.bin holds words and weights, nothing about single titles)."
   ],
   "files": {
+    "Dockerfile": {
+      "previous": "68adef8ec9f49ce67f16dd4b94c9d3b67f469c19c24c7371e30fb0095ddda79e",
+      "current": "e5e75a1b542b82590c384736abfe97978df6174e2cd81948ed8230deb74fde52"
+    },
+    "docs/taste-match.md": {
+      "previous": "e4a387b52d25af54fa0c55e749b97997c6383b82777e1804d95e77e0830b0833",
+      "current": "8142c62749127f94c269c782f58f26e83d203aac59956c9e00ee1e721e3e1d23"
+    },
     "package.json": {
       "previous": "74e880044e0db3e75bf03368dfd5e586f626473713c0c997dcb7a7ac5c97df80",
       "current": "07168beb3598ddb306816f9457bd79f60e789671bce0eebf18e5e617eefdba66"
     },
+    "src/lib/social/taste-cache.server.ts": {
+      "previous": "1010d8c5bed100f81dd8fcf26625b71e25d018e48702c030a525ee7c97ed6a07",
+      "current": "9b546fe12d1a937284a650737e807a19972b0d521d272bbac180feeb3847486b"
+    },
+    "src/lib/social/taste-personal-evidence.server.ts": {
+      "previous": "a2879741df23b93662c07d654d771c48bcf534833f6670f7d0dd1965634c9767",
+      "current": "b7272727a98429b3171d64f4e12b2b3588e07af58b22510f70381efc82b999f1"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "25bc7cbe2148edc839600e1af2a22850644135ddff31002dc0681035284a63e5",
+      "current": "3744991f7e227a9d6f027d7ee655017671f31967e27601c7cb89160aff200ffc"
+    },
+    "src/lib/social/taste-personal-publish.server.ts": {
+      "previous": "56a8e33cd99ce7937c48a9a849eb8534021edbe26d70e3d189bb1d1a78892ec1",
+      "current": "290c23f8c801e4379a621c19bc784544cf54549ebd130fa0bd273ddfddbb86f8"
+    },
+    "src/lib/social/taste-reasons.ts": {
+      "previous": "1dc01a4b45ea8dab30fbd5fc3ceab68292c4e71185faf7f1956feeae3a558e5f",
+      "current": "2fb76676e9cf616e769d86a9a6259ab24bb534ef4a022e32c228ce25c086d3ba"
+    },
+    "src/lib/social/taste-selected.ts": {
+      "previous": "964d5396e02b6148d29250e2a1922c6a3b3f46b5c2c4022a96521b217119614c",
+      "current": "db956908adb5fc2090e9204381afceed88af96a05f8f91ffbfbd32c1d4ae7bb7"
+    },
+    "src/next/taste/words.ts": {
+      "previous": "7aa825148503ef8f0cc41513166c426172ed2de00ca0d9acaa9281afb37a06a6",
+      "current": "5347fed7ad6abed7d6bdaff21eb76d2cef0be59f8790b27a460f04c7af229b74"
+    },
     "tests/performance-audit-register.test.ts": {
       "previous": "f6a6f2f2d6bd536989cff6a49c9d00948a7bdc1770093899dafc8945bc55140a",
       "current": "162c6f3d0264b5fa8948324339323aa3725b179a48e821c7dd80163f4de8b86b"
+    },
+    "tests/taste-cache-db.test.ts": {
+      "previous": "0d52fde0277a010f3a92d9df0583344229221222772b82b4c7b17583363a8e53",
+      "current": "9a6dc59f738c020f701517c3b40ae0c1bf04ab94716bf0f19569f017ad0f997c"
+    },
+    "tests/taste-personal-publication-db.test.ts": {
+      "previous": "d627ff7c4870636ea283823e6f610d40d78653b459b3b3f88c91b2143ffc2900",
+      "current": "82b7df6b7810ebe4100cac5323ce4124a2f06a90b4d4a950cff190dcf8c918b8"
     }
   }
 }
