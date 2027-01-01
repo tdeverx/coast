@@ -31,7 +31,7 @@ export type Featured = {
   focus?: string;
   /** A colour out of its picture, for the dark under the words. */
   tint?: string;
-  /** What it belongs to, like the show of an episode. In parts, each with a comma after it, where some of them lead somewhere like a fact does. */
+  /** What it belongs to, like the show of an episode. In parts, as far apart as the facts, where some of them lead somewhere like a fact does. */
   path?: string | (string | Fact)[];
   /** Which part of it this is about, under its logo or name, like the name of an episode under that of its show. */
   part?: string;

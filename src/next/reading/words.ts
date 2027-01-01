@@ -16,7 +16,7 @@ export type Reads = { id: string; card: MediaCardPresentation; number?: string; 
 export type Sort = 'book' | 'comic';
 const at = (card: MediaCardPresentation) => card.trackingProgress?.value ?? 0;
 export const begun = (card: MediaCardPresentation) => !card.watched && at(card) > 0;
-const part = (kind: Sort, number?: string) => (number ? `${kind === 'book' ? 'book' : 'issue'} ${number}` : '');
+const part = (kind: Sort, number?: string) => (number ? `${kind === 'book' ? 'Book' : 'Issue'} ${number}` : '');
 /** by hand: as many pages as the thickest book here has, and the thinnest a book still looks like one */
 const THICK = 900, THIN = 0.15;
 
@@ -30,8 +30,7 @@ export function cardFrom({ item, progress }: ReadingDetailData, known?: MediaCar
 /** Its number says enough where its name is only that of the series. */
 export function readingHero(kind: Sort, one: Reads, series?: { name: string; all: number; read: number }, leads = true): Featured {
   const { card, number, year, story, pages, by } = one, only = !!series && card.title.replace(/\s*#?\s*[\d.]+$/, '').trim().toLowerCase() === series.name.trim().toLowerCase(), makers = by?.length ? by.slice(0, 2).join(' and ') : undefined;
-  const hero = workHero(card, { story: story || undefined, path: series ? [only ? undefined : series.name, part(kind, number)].filter(Boolean).join(', ') || undefined : makers });
-  if (typeof hero.path === 'string' && hero.path) hero.path = hero.path.charAt(0).toUpperCase() + hero.path.slice(1);
+  const hero = workHero(card, { story: story || undefined, path: series ? [only ? '' : series.name, part(kind, number)].filter(Boolean) : makers });
   return {
     ...hero, name: only ? series!.name : card.title, cover: hero.cover && { ...hero.cover, thick: Math.min(1, Math.max(THIN, (pages ?? THICK / 3) / THICK)) },
     facts: [...[series ? makers : undefined, year ? String(year) : undefined, pages ? many(pages, 'page') : undefined, series ? `${series.read} of ${series.all} read` : undefined].filter((fact): fact is string => !!fact), ...topicFacts(one.topics?.slice(0, 2) ?? [], leads)],

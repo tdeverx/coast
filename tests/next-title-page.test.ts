@@ -38,14 +38,14 @@ describe('the page of a film or a series', () => {
   test('an episode beside the open one that nobody has begun says where it is and nothing of what happens', () => {
     const hero = sealedHero(episodeHero(view({ kind: 'episode', title: 'The Harbour Burns', overview: 'It burns.', showTitle: 'Harbour Light', seasonNumber: 2, episodeNumber: 3 })), 'Episode 3');
     expect(JSON.stringify(hero)).not.toContain('urns');
-    expect(hero).toMatchObject({ id: 'a', name: 'Episode 3', sealed: true, path: ['Harbour Light', 'season 2', 'episode 3'] });
+    expect(hero).toMatchObject({ id: 'a', name: 'Episode 3', sealed: true, path: ['Harbour Light', 'Season 2', 'Episode 3'] });
   });
   test('over the name of an episode stand its show, its season and its place, each with its own way', () => {
     const one = view({ kind: 'episode', title: 'The Harbour', showId: 's', showTitle: 'Harbour Light', seasonNumber: 2, episodeNumber: 3 });
-    expect(episodeHero(one, {}, true, { season: 'n' }).path).toEqual([{ label: 'Harbour Light', href: '/media/s' }, { label: 'season 2', href: '/media/n' }, { label: 'episode 3', href: '/media/s?at=a' }]);
+    expect(episodeHero(one, {}, true, { season: 'n' }).path).toEqual([{ label: 'Harbour Light', href: '/media/s' }, { label: 'Season 2', href: '/media/n' }, { label: 'Episode 3', href: '/media/s?at=a' }]);
     // Until its season is known, and for whoever may not go anywhere, it is only a word.
-    expect(episodeHero(one, {}, true).path).toEqual([{ label: 'Harbour Light', href: '/media/s' }, 'season 2', { label: 'episode 3', href: '/media/s?at=a' }]);
-    expect(episodeHero(one).path).toEqual(['Harbour Light', 'season 2', 'episode 3']);
-    expect(episodeHero({ ...one, showTitle: undefined, seasonNumber: 0 }).path).toEqual(['Specials', 'episode 3']);
+    expect(episodeHero(one, {}, true).path).toEqual([{ label: 'Harbour Light', href: '/media/s' }, 'Season 2', { label: 'Episode 3', href: '/media/s?at=a' }]);
+    expect(episodeHero(one).path).toEqual(['Harbour Light', 'Season 2', 'Episode 3']);
+    expect(episodeHero({ ...one, showTitle: undefined, seasonNumber: 0 }).path).toEqual(['Specials', 'Episode 3']);
   });
 });
