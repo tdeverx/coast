@@ -100,7 +100,7 @@
   $effect(() => {
     if (!element) return;
     const places = new MutationObserver(measure);
-    places.observe(element, { subtree: true, attributeFilter: ['data-from', 'data-to', 'data-stop'] });
+    places.observe(element, { subtree: true, attributeFilter: ['data-to', 'data-stop'] });
     return () => places.disconnect();
   });
   $effect(() => {
