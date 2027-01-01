@@ -157,3 +157,5 @@ export function begin(name: string, who: string[], now: Thing) {
 export const everyone = friends.map(({ name }) => name);
 /** What each take looks like, by its address: `1` where clubs live, `1-club` in one. */
 export const shots: Record<string, string> = kept.shots ?? {};
+/** The posters of all a club has to do with: what it is on, what it finished, and what is in the vote. */
+export const wallOf = (club: Club) => [...new Set([club.now!, ...club.done.map(({ title }) => title), ...club.offers.map(({ title }) => title)].map(({ tall }) => tall))];

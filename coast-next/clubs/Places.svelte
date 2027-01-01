@@ -1,8 +1,9 @@
 <!-- Where clubs live in each take: on Friends, on For You, on your profile, or as a way of Home of their own. Around them stands what is there today. -->
 <script lang="ts">
-  import { Bubble, Button, Card, Deck, Group, Heads, Hero, Page, Section, Stack, Text, type CardBadge } from '../../coastal';
+  import { Bubble, Button, Card, Deck, Group, Heads, Hero, Page, Section, Stack, Text, World, type CardBadge } from '../../coastal';
   import { app } from './app.svelte';
-  import { YOU, and, dated, face, faces, heroOf, lineOf, clubs, month, thing, weekday, wideOf, type Club } from './club.svelte';
+  import { YOU, and, dated, face, faces, heroOf, lineOf, clubs, month, thing, wallOf, weekday, wideOf, type Club } from './club.svelte';
+  import Feature from './Feature.svelte';
   import Nights from './Nights.svelte';
   import Thing from './Thing.svelte';
   const way = $derived(app.way ?? app.take.way), no = $derived(app.way ? 0 : app.take.no);
@@ -33,7 +34,9 @@
 
 <Page hero={way && way !== 'for-you' ? undefined : top}>
   {#if no === 1}
-    <Section title="Your clubs" end={begin}>{#each clubs as club (club.id)}<Card shape="wide" caption name={club.name} line={meet(club)} art={wideOf(club.now!)} badges={badges(club)} {corners} onclick={() => app.open(club)} />{/each}</Section>
+    {#if app.look === 'feature'}<Section title="Your clubs" size="large" end={begin}>{#each clubs as club (club.id)}<Feature {club} />{/each}</Section>
+    {:else if app.look === 'wall'}<Section title="Your clubs" end={begin}>{#each clubs as club (club.id)}<World as="wall" name={club.name} line={meet(club)} arts={wallOf(club)} onclick={() => app.open(club)} />{/each}</Section>
+    {:else}<Section title="Your clubs" end={begin}>{#each clubs as club (club.id)}<Card shape="wide" caption name={club.name} line={meet(club)} art={wideOf(club.now!)} badges={badges(club)} {corners} onclick={() => app.open(club)} />{/each}</Section>{/if}
     {@render watching()}
     {@render row('Most watched between you', picks)}
   {:else if no === 2}

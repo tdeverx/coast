@@ -4,6 +4,7 @@ import { takes, type Way } from './takes';
 
 const words = () => location.hash.slice(1).split('-');
 const asked = () => takes.find(({ no }) => no === Number(words()[0])) ?? takes[0]!;
+export type Look = 'feature' | 'wall' | 'picture';
 type Beside = 'hub' | 'talk' | 'new' | 'offer' | 'people';
 class App {
   take = $state.raw(asked());
@@ -15,6 +16,8 @@ class App {
   /** In the club itself, or where clubs live. */
   inside = $state(words().includes('club'));
   beside = $state<Beside>();
+  /** How clubs look in Friends, in the first take. */
+  look = $state<Look>('feature');
   write = () => history.replaceState(null, '', this.all ? '#all' : `#${[this.take.no, this.inside && 'club', this.club.id !== 'show' && this.club.id].filter(Boolean).join('-')}`);
   /** Where clubs live in this take. The fourth has no page of its own, so there the sidebar is where it all is. */
   home = () => { this.way = undefined; this.inside = false; this.beside = this.take.side ? 'hub' : undefined; scrollTo(0, 0); this.write(); };
