@@ -206,7 +206,7 @@ export const titled = (id: string, from: Source = coast, came?: string): Fill =>
   const talks = discussions(hands, () => (wide ? (item?.kind === 'movie' ? item : series?.item) : undefined), // everything said about a show is one conversation, also on the page of an episode
     { ask: tell, get part() { return !!episode; }, get said() { return outsideOf(tmdb, trakt); }, get scores() { return outsideScores(tmdb, trakt); } });
   // An episode is a part of its show, which has them.
-  const numbers = stats(hands, () => (visits || !item || (item.kind !== 'movie' && item.kind !== 'show') ? undefined : item.id), (all, crowd) => (item?.kind === 'movie' ? ofMovie(item, all, crowd, tmdb?.money) : item ? ofShow(item, line, at, all, crowd) : []), () => (item?.kind === 'movie' ? tell() : undefined));
+  const numbers = stats(hands, () => (visits || !item || (item.kind !== 'movie' && item.kind !== 'show') ? undefined : item.id), (all, crowd) => (item?.kind === 'movie' ? ofMovie(item, all, crowd) : item ? ofShow(item, line, at, all, crowd) : []));
   const usual = $derived<Record<Row, Spec>>({
     stats: numbers.row,
     media: pictures.row,
