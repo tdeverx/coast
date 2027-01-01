@@ -1,4 +1,4 @@
-<!-- Ten ways to look through what is inside one title. Top left which take, top right what it is tried with. `#4` in the address opens one, `#4-short` with something else in it. -->
+<!-- Eleven ways to look through what is inside one title. Top left which take, top right what it is tried with. `#4` in the address opens one, `#4-short` with something else in it. -->
 <script lang="ts">
   import { Button, Cell, Dock, Frame, Stack, Text, blurs, scheme, screen, theme } from '../../coastal';
   import { presets } from '../../src/next/settings/themes';
@@ -10,7 +10,7 @@
   const words = () => location.hash.slice(1).split('-'), glass = words().includes('glass');
   const { dark } = presets[glass ? 1 : 0]; scheme.now = 'dark'; Object.assign(theme, { primary: dark.primary, secondary: dark.secondary, controls: dark.controls, does: dark.does });
   blurs.none = true;
-  const asked = () => takes.find(({ no }) => no === Number(words()[0])) ?? takes[0]!, with_ = () => insides.find(({ id }) => words().includes(id))?.id;
+  const asked = () => takes.find(({ no }) => no === Number(words()[0])) ?? takes.find(({ no }) => no === 11)!, with_ = () => insides.find(({ id }) => words().includes(id))?.id;
   let take = $state.raw(asked()), what = $state(with_() ?? asked().starts), again = $state(0), room = $state(0);
   const inside = $derived(insideOf(what)), Page = $derived(take.page);
   const write = () => history.replaceState(null, '', `#${[take.no, what !== take.starts && what, glass && 'glass'].filter(Boolean).join('-')}`);

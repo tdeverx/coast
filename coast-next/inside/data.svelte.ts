@@ -3,10 +3,11 @@ import json from 'virtual:inside';
 import type { Featured, IconName } from '../../coastal';
 
 export type State = 'seen' | 'half' | 'new' | 'missing' | 'soon';
-export type Part = { id: string; n: number; name: string; art?: string | null; mini?: string | null; tint?: string | null; tall?: string; story?: string | null; out?: string | null; minutes?: number; secs?: number; pages?: number; left?: number; state: State };
+export type Part = { id: string; n: number; name: string; art?: string | null; mini?: string | null; tint?: string | null; tall?: string; story?: string | null; out?: string | null; minutes?: number; secs?: number; pages?: number; left?: number; state: State; /** Who made it, by what they did. */ makes?: Record<string, string[]>; cast?: Someone[] };
+export type Someone = { name: string; line?: string; art?: string };
 export type Group = { name: string; n: number; art?: string; wide?: string; parts: Part[] };
 export type Thread = { name: string; ids: string[] };
-export type Inside = { id: string; name: string; by?: string; back?: string; tall?: string; logo?: string; story?: string; tint?: string; year?: number; genres: string[]; kind: 'show' | 'album' | 'comic' | 'collection'; one: string; many: string; group: string; shape: 'wide' | 'square' | 'poster'; groups: Group[]; threads: Thread[] };
+export type Inside = { id: string; name: string; by?: string; back?: string; tall?: string; logo?: string; story?: string; tint?: string; year?: number; genres: string[]; kind: 'show' | 'album' | 'comic' | 'collection'; one: string; many: string; group: string; shape: 'wide' | 'square' | 'poster'; groups: Group[]; threads: Thread[]; /** Who is in all of it. */ cast?: Someone[] };
 /** A part and where it stands. */
 export type Place = { part: Part; group: Group; g: number; p: number; i: number };
 
@@ -39,7 +40,9 @@ class Mine {
   flip = (part: Part) => { this.states[part.id] = this.state(part) === 'seen' ? 'new' : 'seen'; };
   /** Where someone is: halfway in one, or else the first they have not seen. */
   at = (inside: Inside) => { const list = placesOf(inside), half = list.findIndex(({ part }) => this.state(part) === 'half'), next = list.findIndex(({ part }) => this.state(part) !== 'seen'); return Math.max(0, half >= 0 ? half : next); };
-  forget = () => { this.states = {}; this.peeked = {}; };
+  /** Stars somebody gave here. */
+  stars = $state<Record<string, number>>({});
+  forget = () => { this.states = {}; this.stars = {}; this.peeked = {}; };
 }
 export const mine = new Mine();
 
@@ -50,6 +53,9 @@ export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ?
 export const placeWords = (inside: Inside, { group, part }: Place) => { const which = `${inside.one} ${part.n}`; return inside.groups.length > 1 && inside.kind !== 'comic' ? `${group.name}, ${which}` : inside.kind === 'comic' ? `${group.name}, ${which}` : `${large(which)} of ${group.parts.length}`; };
 export const shortWords = (inside: Inside, { group, part }: Place) => (inside.groups.length > 1 && inside.kind === 'show' ? `S${group.n} E${part.n}` : `${part.n}`);
 const date = (out: string) => { const [year, month, day] = out.split('-').map(Number); return month ? new Date(year!, month - 1, day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : String(year); };
+export { date as dateOf };
+/** How long it is. */
+export const lastsOf = (part: Part) => factsOf({ ...part, out: null })[0];
 export const factsOf = (part: Part) => [part.out && date(part.out), part.minutes && `${part.minutes} min`, part.secs && `${Math.floor(part.secs / 60)}:${String(part.secs % 60).padStart(2, '0')}`, part.pages && `${part.pages} pages`].filter((fact): fact is string => !!fact);
 export const stateWords = (inside: Inside, part: Part) => {
   const state = mine.state(part);

@@ -50,7 +50,7 @@ export function useTurn({ count, step, start = 0, free = false, on = 'push', ont
 export type Follows = { grab(): void; move(px: number): void; drop(thrown?: boolean): void; by?(far: number): void };
 
 /** Takes a hand on it to `x` or `y`, whichever way it sets off. With one of them, a wheel turned either way goes there. What was dragged was not pressed. */
-export function held({ x, y, wheel = true }: { x?: Follows; y?: Follows; /** `x`: a wheel only goes there, whichever way it is turned. */ wheel?: boolean | 'x' }): Attachment<HTMLElement> {
+export function held({ x, y, wheel = true }: { x?: Follows; y?: Follows; /** `x`: a wheel only goes there, whichever way it is turned. `flat`: only one turned sideways does, the other way scrolls what is in it. */ wheel?: boolean | 'x' | 'flat' }): Attachment<HTMLElement> {
   return (node) => {
     let start: { id: number; x: number; y: number } | undefined, way: Follows | undefined, across = false, dragged = false;
     const down = (event: PointerEvent) => { dragged = false; if (event.isPrimary && event.button === 0 && !(event.target as Element).closest('[data-own-hand]')) start = { id: event.pointerId, x: event.clientX, y: event.clientY }; };
@@ -77,7 +77,7 @@ export function held({ x, y, wheel = true }: { x?: Follows; y?: Follows; /** `x`
     const roll = (event: WheelEvent) => {
       if (!wheel || (event.target as Element).closest('[data-own-hand]')) return;
       const flat = Math.abs(event.deltaX) > Math.abs(event.deltaY), to = wheel === 'x' ? x : x && y ? (flat ? x : y) : flat && !x ? undefined : (x ?? y), by = flat ? event.deltaX : event.deltaY;
-      if (!to || event.ctrlKey) return;
+      if (!to || event.ctrlKey || (wheel === 'flat' && !flat)) return;
       event.preventDefault();
       const notch = event.deltaMode > 0 || (Number.isInteger(by) && Math.abs(by) >= 100 && !rolls);
       if (notch && to.by) { if (event.timeStamp - wait > waits.opens) { wait = event.timeStamp; to.by(Math.sign(by)); } return; }

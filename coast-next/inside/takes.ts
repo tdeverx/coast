@@ -1,5 +1,6 @@
 import type { Component } from 'svelte';
 import Between from './Between.svelte';
+import Cascade from './Cascade.svelte';
 import Contents from './Contents.svelte';
 import Cross from './Cross.svelte';
 import Opens from './Opens.svelte';
@@ -23,4 +24,5 @@ export const takes: Take[] = [
   { no: 8, name: 'Opens where it stands', how: 'Press a title in any row and its parts come out beside it, without going to a page.', suits: 'Every row in Coast, with all kinds of media mixed.', needs: 'A row that can open. The cards are the ones we have.', starts: 'short', page: Opens },
   { no: 9, name: 'Before and next', how: 'Only the one you are in, the one before and the one after. The rest is a number at either end.', suits: 'Shows you are in the middle of. It would take the place of the episodes row.', needs: 'A card with a story on it, as in 1.', starts: 'short', page: Between },
   { no: 10, name: 'Threads', how: 'Pick someone or a story, and only the episodes about that are left, from every season.', suits: 'Long shows. For the rest it has the first and last ones, the longest and what you have not seen.', needs: 'Who is in each episode. The server does not keep that for whole shows yet.', starts: 'long', page: Threads },
+  { no: 11, name: 'Posters that fan out', how: 'Seasons are posters. Press one and its episodes come out from under it, already at your next one. Press that, and everything about it is on one card, with the one before and after at its sides.', suits: 'Shows with more than one season. What has no seasons opens from its own poster.', needs: 'A row that opens in place, and a page that stands on a card.', starts: 'many', page: Cascade },
 ];
