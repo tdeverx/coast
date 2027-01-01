@@ -54,7 +54,6 @@ function sentence(one: Reason, to: (one: Pick<Reason, 'trait' | 'name'>) => Said
   if (one.as === 'pair') { const [a, b] = one.name.split(' + '); return a && b ? [plain(a), ' and ', plain(b), good ? ' together usually work for you' : ' together rarely work for you'] : [name, good ? ' works for you' : ' rarely works for you']; }
   if (one.as === 'habit') return [good ? `it is close to what you usually choose` : `it is not what you usually choose`];
   if (one.as === 'likeness') return [good ? `the ${thing}s most like it did well with you` : `the ${thing}s most like it did not do well with you`];
-  if (one.as === 'crowd') return [good ? `people who rate ${thing}s like you do tend to enjoy it` : `people who rate ${thing}s like you do tend to enjoy it less`];
   if (one.minor) return [good ? `the smaller things in it are ones you tend to like` : `the smaller things in it are ones you tend not to like`];
   if (ratings && fits) return ratings.many === 1 ? [name, ` is also ${inside(one)} ${ratings.best.title}, which you gave ${stars(ratings.stars)}`] : ['you rate ', name, ` ${starred(ratings, thing, good, whole)}`];
   if (one.like) return [name, ` is also ${inside(one)} ${one.like}, which you rated ${good ? 'high' : 'low'}`];

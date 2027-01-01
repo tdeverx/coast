@@ -23,12 +23,8 @@ import {BoundedStore} from './taste-store';
 import type {Trait} from './taste-said';
 import {measuredReasons,type MatchReason} from './taste-reasons';
 import {withSaid} from './taste-said.server';
-import {crowdMatch,type CrowdModel,type CrowdReader} from './taste-crowd';
-import {crowdModel,crowdMovie} from './taste-crowd.server';
-import {favouritePattern} from './taste-patterns';
-import {patternTraits} from './taste-feedback';
 
-type Stored={stamp:string;crowd?:CrowdReader;updating?:boolean;model:PersonalTasteProfile;families:MatchEvidence['families'];reference:ReturnType<typeof buildSelectedReference>|null;
+type Stored={stamp:string;updating?:boolean;model:PersonalTasteProfile;families:MatchEvidence['families'];reference:ReturnType<typeof buildSelectedReference>|null;
   residuals?:ReadonlyMap<string,number>;known:boolean;bytes:number};
 type Key={medium:TasteMedium;fold:number};
 type StoredRow=Key&{stamp:string;model:PersonalTasteProfile|null;evidence:MatchEvidence|null};
@@ -60,8 +56,8 @@ function inTurn<T>(work:()=>Promise<T>):Promise<T>{
 }
 const cacheKey=(owner:string,k:Key)=>[owner,k.medium,k.fold].join('/');
 const referenceKey=(k:Key)=>k.medium+'/'+k.fold;
-const BYTES={signed:110,fitted:24,donor:1000,credit:128,name:130,vote:3000};
-function keep({model,evidence,stamp,fold,medium}:StoredRow,whole:boolean,localNames?:TraitNames,movies?:CrowdModel|null):Stored{
+const BYTES={signed:110,fitted:24,donor:1000,credit:128,name:130};
+function keep({model,evidence,stamp,fold,medium}:StoredRow,whole:boolean,localNames?:TraitNames):Stored{
   const {affinities}=model!,compact=whole?undefined:compactTraits(affinities,localNames ?? namesFor(medium));
   // Measured per entry. The names are counted in as well, because they are only given back with the last model.
   const signed=Object.values(model!.signed?.dimensions??{}).reduce((sum,entries)=>sum+Object.keys(entries).length,0);
@@ -70,9 +66,8 @@ function keep({model,evidence,stamp,fold,medium}:StoredRow,whole:boolean,localNa
   const peers=evidence!.donors.reduce((n,d)=>n+BYTES.donor+(d.people.length+d.credits.length)*BYTES.credit
     +(d.synopsis ? 384*8 : 0),0);
   const bytes=statementBytes+(compact?.bytes??0)+signed*BYTES.signed+Object.keys(model!.ordinal?.coefficients??{}).length*BYTES.fitted
-    +peers+(evidence!.crowd?.length??0)*BYTES.vote+(fold===-1?affinities.length*BYTES.name:0);
-  const crowd=evidence!.crowd&&movies?movies.reader(evidence!.crowd):undefined;
-  return {stamp,crowd,known:affinities.length>0 || !!model!.statements || !!model!.patterns,bytes,
+    +peers+(fold===-1?affinities.length*BYTES.name:0);
+  return {stamp,known:affinities.length>0 || !!model!.statements || !!model!.patterns,bytes,
     model:compact?{...model!,affinities:[],traits:compact}:model!,families:evidence!.families,
     // Shares the full peer index across folds. Per-fold entries hold only independent predictions.
     reference:fold===-1?buildSelectedReference(evidence!.donors.map(readDonor)):null,
@@ -105,7 +100,7 @@ async function references(owner:string,keys:Key[],whole=false){
       if(waited)return waited;
       const [row]=Array.from(await read([k],true),found=>found as StoredRow);
       if(!row?.model||!row.evidence)return;
-      const fresh=keep(row,whole,undefined,row.evidence.crowd?await crowdModel():null);
+      const fresh=keep(row,whole);
       if(!whole)cache.set(key,fresh);
       return fresh;
     });
@@ -209,7 +204,6 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
     return ['movie','show'].includes(t.medium)&&!primary.has(referenceKey(key))?[key]:[];
   });
   const related = await read(missing);
-  const crowd = active.some(t => t.medium === 'movie') ? await crowdModel() : null;
   for(const {target:t,full,family,ambiguous,evidenceFold} of contexts){
     const withheld=t.fold!==null;
     const entry=withheld?primary.get(referenceKey({medium:t.medium,fold:t.fold!})):full;
@@ -229,32 +223,19 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
       match.learned = baseline;
       if (baseline !== null && match.base !== undefined) match.base -= own.score! - baseline;
     }
-    if(own.score===null||baseline===null||(t.medium!=='movie'&&t.medium!=='show'))continue;
-    const reference = baseline ?? own.score;
+    if(own.score===null||baseline===null||ambiguous||(t.medium!=='movie'&&t.medium!=='show'))continue;
     const key=referenceKey({medium:t.medium,fold:evidenceFold});
     const evidence=primary.get(key)??related.get(key);
-    if(!ambiguous&&full?.reference&&evidence&&evidence.stamp===entry.stamp){
-      const work=selectedWork(t.root,family,t.medium,item,metadata.get(t.root)??{});
-      const overrides=evidence.residuals?{exact:evidence.residuals,public:evidence.residuals}:undefined;
-      // Estimate the correction on the same scale as the donors. Neither its
-      // eligibility nor its size can change just because a viewer added a like.
-      const outcome=scoreSelected(full.reference,{...work,cast:item.cast},reference,()=>selectedLowerScore(independent,item),overrides);
-      match.score = Math.max(0, Math.min(100, own.score + (outcome.score - reference)));
-      if (baseline !== undefined && baseline !== own.score) match.learned = outcome.score;
-      match.rule = outcome.rule;
-    }
-    if(t.medium!=='movie'||!full?.crowd||!crowd)continue;
-    // A title they watched or rated is judged as if they had not said anything about it or its family yet. One they
-    // only answered about loses just that answer, like in the personal fit.
-    const except=match.withheld?[t.root,...(withheld?[family]:[])]:[];
-    const stars=full.crowd.stars(crowd.title(crowdMovie(item,metadata.get(t.root))),except);
-    if(stars===null)continue;
-    const opinions=full.crowd.opinionsWithout(except);
-    const floor=favouritePattern(independent.patterns,patternTraits('movie',item,true))?.score??0;
-    const learned=crowdMatch(stars,opinions,match.learned??match.score!,0,floor);
-    match.score=crowdMatch(stars,opinions,match.score!,own.score-reference,floor);
-    if(match.learned!==undefined)match.learned=learned;
-    if(learned!==reference)match.rule='crowd';
+    if(!full?.reference||!evidence||evidence.stamp!==entry.stamp)continue;
+    const work=selectedWork(t.root,family,t.medium,item,metadata.get(t.root)??{});
+    const overrides=evidence.residuals?{exact:evidence.residuals,public:evidence.residuals}:undefined;
+    // Estimate the correction on the same scale as the donors. Neither its
+    // eligibility nor its size can change just because a viewer added a like.
+    const reference = baseline ?? own.score;
+    const outcome=scoreSelected(full.reference,{...work,cast:item.cast},reference,()=>selectedLowerScore(independent,item),overrides);
+    match.score = Math.max(0, Math.min(100, own.score + (outcome.score - reference)));
+    if (baseline !== undefined && baseline !== own.score) match.learned = outcome.score;
+    match.rule = outcome.rule;
   }
   return { matches: result, trained, features };
 }
@@ -277,7 +258,7 @@ export function rowMatcher(userId: string, config: FeatureConfig, region: string
       const id = referenceKey(key);
       if (loaded.has(id)) continue;
       const row = saved.get(id)!;
-      loaded.set(id, keep({ ...row, model: JSON.parse(row.model), stamp: 'building' }, false, localNames, row.evidence.crowd ? await crowdModel() : null));
+      loaded.set(id, keep({ ...row, model: JSON.parse(row.model), stamp: 'building' }, false, localNames));
     }
     return loaded;
   };

@@ -23,7 +23,7 @@ RUN bun install --frozen-lockfile --production
 # Stage the selected runtime files once, keeping VFS build snapshots bounded.
 FROM build AS runtime-payload
 RUN mkdir -p /runtime-rootfs/app \
-    && cp -a --parents build drizzle assets/taste-movies.bin src/lib/server/db src/lib/server/build-identity.ts \
+    && cp -a --parents build drizzle src/lib/server/db src/lib/server/build-identity.ts \
         src/lib/server/security/credentials.ts scripts/container-restore.ts scripts/migrate.ts scripts/runtime-audit.ts scripts/container-postgres.ts \
         scripts/container-child-exit.ts scripts/container-application.ts scripts/container-stderr.ts \
         scripts/container-shutdown-event.ts package.json LICENSE NOTICE.md THIRD_PARTY_NOTICES.md /runtime-rootfs/app/ \

@@ -16,7 +16,6 @@ import type {Said, Statement} from './taste-said';
 import {scorePersonalTaste,preparePersonalCatalogue,type PersonalTasteObservation} from './taste-personal';
 import {fitWithTitleAnswers,type TasteV2Catalogue} from './taste-v2';
 import {comparisonDonors,selectedWork,type SelectedDonor,type SelectedWork} from './taste-selected-rules';
-import {crowdVotes} from './taste-crowd.server';
 import {buildFamilyAliases,familyFold,familyKeys,matchMetadata,packDonor,type MatchEvidence,type MatchMetadata} from './taste-personal-evidence.server';
 
 type Tx=Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -116,10 +115,9 @@ async function prepareMedium(medium:TasteMedium,observations:PersonalTasteObserv
     const score=independent.get(-1)!.get(item.work.id)??null;
     return {...item.work,stars:item.stars,native:score,publicNative:score};
   });
-  const crowd=medium==='movie'?await crowdVotes(observations,metadata,aliases):undefined;
   const models=saved.map(({fold,model})=>{
     const scores=independent.get(fold)!;
-    const evidence:MatchEvidence=fold===-1?{families:aliases,donors:comparisonDonors(donors).map(packDonor),...(crowd?.length&&{crowd})}:
+    const evidence:MatchEvidence=fold===-1?{families:aliases,donors:comparisonDonors(donors).map(packDonor)}:
       {families:{},donors:[],residuals:Object.fromEntries([...scores].filter((entry):entry is [string,number]=>entry[1]!==null))};
     return {medium,fold,model,evidence};
   });
