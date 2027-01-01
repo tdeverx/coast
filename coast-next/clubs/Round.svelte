@@ -10,9 +10,8 @@
 </script>
 
 {#snippet says()}<Cutout text={now.name} art={backOf(now)} onclick={read} />{#if who.length}<Heads faces={faces(who)} />{/if}{#if club.waits}<Text quiet>{club.waits}</Text>{/if}{/snippet}
-{#snippet end()}<Button icon="chat" label="Comment" onclick={read} />{/snippet}
 {#snippet does()}{#if !club.through}<Button bare material="none" icon="check" label={club.single ? 'I’ve seen it' : `I’m at ${club.place(club.mine + 1).toLowerCase()}`} onclick={club.on} />{/if}{/snippet}
 {#snippet nest(above: boolean)}
   <Stack gap="nest" end={!above}>{#each places(above) as [at, lines] (at)}<Text quiet>{club.place(at)}</Text><Group down end={!above} gap="nest">{#each lines as one (one.id)}<Bubble line={lineOf(one)} at={above ? 'left' : 'right'} lines={above ? 3 : 2} you={face('You')} onclick={read} />{/each}</Group>{/each}</Stack>
 {/snippet}
-<Section title={now.name} {says} {end} list="whole"><Card across name={now.name} shape="wide" size="large" logo={now.logo} art={backOf(now)} leads={{ icon: 'chat', label: 'Everything said' }} onclick={read} {nest} {does} /></Section>
+<Section title={now.name} {says} list="whole"><Card across name={now.name} shape="wide" size="large" logo={now.logo} art={backOf(now)} leads={{ icon: 'chat', label: last.length ? 'Everything said' : 'Comment' }} onclick={read} {nest} {does} /></Section>
