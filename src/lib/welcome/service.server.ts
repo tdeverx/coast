@@ -10,21 +10,26 @@ const NIGHT_ENDS = 4;
 /** This many marked in one minute were ticked off, not watched. */
 const TICKED = 3;
 
-type Seen = { away_at: Date | null; back_at: Date | null };
-const awayOf = (row?: Seen): Away | null => (row?.away_at && row.back_at ? { from: new Date(row.away_at).toISOString(), to: new Date(row.back_at).toISOString() } : null);
+/** In hours: gone for as long as this, someone is greeted. A night is enough, an evening out is not. */
+const AWAY = 6;
 
-/** They are here. More than a day after the last time that ends an absence, which is kept until they skip its greeting. */
+type Seen = { away_at: Date | null; left_at: Date | null; back_at: Date | null };
+const awayOf = (row?: Seen): Away | null => (row?.away_at && row.back_at ? { from: new Date(row.away_at).toISOString(), left: new Date(row.left_at ?? row.away_at).toISOString(), to: new Date(row.back_at).toISOString() } : null);
+
+/** They are here. Long enough after the last time that ends an absence, which is kept until they skip its greeting. */
 export async function visit(userId: string): Promise<Away | null> {
+  const gone = sql`v.seen_at <= now() - make_interval(hours => ${AWAY})`;
   const [row] = Array.from(await getDb().execute(sql`
     insert into visits as v (user_id, seen_at) values (${userId}, now())
     on conflict (user_id) do update set seen_at = now(),
-      away_at = case when v.seen_at < now() - interval '1 day' then coalesce(v.away_at, v.seen_at) else v.away_at end,
-      back_at = case when v.seen_at < now() - interval '1 day' then now() else v.back_at end
-    returning away_at, back_at`));
+      away_at = case when ${gone} then coalesce(v.away_at, v.seen_at) else v.away_at end,
+      left_at = case when ${gone} then v.seen_at else v.left_at end,
+      back_at = case when ${gone} then now() else v.back_at end
+    returning away_at, left_at, back_at`));
   return awayOf(row as Seen | undefined);
 }
 export async function skip(userId: string) {
-  await getDb().execute(sql`update visits set away_at = null, back_at = null where user_id = ${userId}`);
+  await getDb().execute(sql`update visits set away_at = null, left_at = null, back_at = null where user_id = ${userId}`);
 }
 
 type Day = { day: string; minutes: number; title: string | null };

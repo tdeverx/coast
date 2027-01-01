@@ -37,6 +37,8 @@ export class Asks {
     asked.catch(() => this.#had.delete(whole));
     return asked;
   };
+  /** What is the same for everyone leans to who looks: what fits them comes more often and sooner, and nothing is left out for it. */
+  get #leans(): Record<string, string> { return this.personal ? { leans: 'true' } : {}; }
   #all = (path: string, query: Record<string, string>) => this.#get<{ items: ShelfItem[] }>(path, query).then(({ items }) => items);
   #items = (path: string, query: Record<string, string>) => this.#all(path, query).then((items) => items.filter(known));
   /** The titles whose rows are wanted now. Rows come near a few at a time, and those few are asked for in one go. */
@@ -76,12 +78,12 @@ export class Asks {
   /** What the server would show further down, in another order each round. One that does not answer is left out, and only when none does is there nothing. */
   async onward(round: number, media: readonly DynamicMedium[]): Promise<Said> {
     const feed = (from: string, query: Record<string, string>) => this.#get<{ rows: DynamicRow[] }>(`${from}/feed`, { ...query, seed: `${this.seed}${round}` }).then(({ rows }) => rows);
-    const [yours, ...general] = await Promise.allSettled([this.personal ? feed('experiments', {}) : Promise.resolve([]), ...media.map((category) => feed('discover', { category }))]);
+    const [yours, ...general] = await Promise.allSettled([this.personal ? feed('experiments', {}) : Promise.resolve([]), ...media.map((category) => feed('discover', { category, ...this.#leans }))]);
     const rows = (one: PromiseSettledResult<DynamicRow[]>) => (one.status === 'fulfilled' ? one.value : []);
     return { yours: rows(yours), general: general.flatMap(rows) };
   }
   /** Titles of one genre. */
-  #genre = ({ kind, genre, also, reason = 'liked', here, general }: { kind?: Kind; genre: string; also?: string; reason?: string; here?: boolean; general?: boolean }, round: number) => this.#all(`${this.personal && !general ? 'experiments' : 'discover'}/row`, { category: kind ? mediumOf(kind) : 'screen', genre, ...(isBucket(genre) && { exact: '1' }), reason, page: String(round + 1), seed: `${this.seed}${round}`, ...(kind && { kind }), ...(also && { also }), ...(here && { available: 'true' }) });
+  #genre = ({ kind, genre, also, reason = 'liked', here, general }: { kind?: Kind; genre: string; also?: string; reason?: string; here?: boolean; general?: boolean }, round: number) => this.#all(`${this.personal && !general ? 'experiments' : 'discover'}/row`, { category: kind ? mediumOf(kind) : 'screen', genre, ...(isBucket(genre) && { exact: '1' }), reason, page: String(round + 1), seed: `${this.seed}${round}`, ...(kind && { kind }), ...(also && { also }), ...this.#leans, ...(here && { available: 'true' }) });
   /** Where a row is asked for: what is picked for you, or what is the same for everyone. */
   #from = (own: Own) => (this.personal && !('general' in own && own.general) ? 'experiments' : 'discover');
   /** Nothing when there is too little for a row. `choice`: for a row that has something to choose in its title. `round`: how often the page came past it before, so it goes on where it was. */
@@ -108,7 +110,7 @@ export class Asks {
         return undefined;
       }
       case 'here': return { cards: (await this.#all(`${this.#from(own)}/recommendations`, { category: mediumOf(own.kind), kind: own.kind, available: 'true', page: String(round + 1), seed: `${this.seed}${round}` })).slice(0, MANY).map((item) => card(item, made(item))) };
-      case 'found': return { cards: (await this.#all(`${this.#from(own)}/browse`, { category: mediumOf(own.kind), kind: own.kind, variant: own.variant, page: String(round + 1), seed: `${this.seed}${round}`, ...(own.genre && { genre: own.genre }) })).slice(0, MANY).map((item) => card(item, made(item))) };
+      case 'found': return { cards: (await this.#all(`${this.#from(own)}/browse`, { category: mediumOf(own.kind), kind: own.kind, variant: own.variant, page: String(round + 1), seed: `${this.seed}${round}`, ...this.#leans, ...(own.genre && { genre: own.genre }) })).slice(0, MANY).map((item) => card(item, made(item))) };
       case 'by': return { cards: (await this.#get<ItemsAnswer>(`for-you/${own.of}`, { name: own.name })).items.map((item) => card(item, made(item))) };
       case 'genre': return { cards: (await this.#genre(own, round)).slice(0, own.fresh ? undefined : MANY).map((item) => card(item, made(item))) };
       case 'mixed': {

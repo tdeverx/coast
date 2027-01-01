@@ -1226,6 +1226,27 @@
       "when": 1798755898324,
       "tag": "0179_discord_statuses",
       "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1798817459388,
+      "tag": "0180_open_rights",
+      "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1798821931774,
+      "tag": "0181_last_left",
+      "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1798822342630,
+      "tag": "0182_playable_since",
+      "breakpoints": true
     }
   ]
 }

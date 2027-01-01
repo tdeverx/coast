@@ -1,6 +1,6 @@
 <!--
   One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this.
-  A picture that does not load counts as none: the next one it was given is tried, and after the last the icon of what it is stands there, never the browser's broken picture.
+  A picture that does not load counts as none: the next one it was given is tried, and after the last the icon of what it is stands there, never the browser's broken picture. Without any, one that failed for the first time is asked for once more after a moment.
   One that takes a moment to load is there in a smaller size first, where whoever uses the kit says there is one.
   One of something that is still on its way can come into focus as that comes nearer, see `clear`.
 -->
@@ -8,7 +8,7 @@
   import Icon, { type IconName } from './Icon.svelte';
   import Clearing from '../materials/Clearing.svelte';
   import { softened } from '../materials/softer';
-  import { firstOf, missed } from './missing';
+  import { again, firstOf, missed } from './missing';
   import Text from './Text.svelte';
   let { art, name, shape = 'poster', size = 'card', across = false, large = false, icon, says, clear }: {
     /** Its picture, or several to try in turn: the next one is only asked for when the one before did not load. */
@@ -33,9 +33,18 @@
   const all = $derived(typeof art === 'string' ? [art] : art ?? []);
   /** How many of them did not load. One that failed anywhere in the last while is passed over without asking. */
   let past = $state(0);
-  const at = $derived(firstOf(all, past)), picture = $derived(all[at]);
+  /** Goes up when one of them is worth asking for once more. */
+  let round = $state(0);
+  const at = $derived.by(() => { void round; return firstOf(all, past); }), picture = $derived(all[at]);
   const fail = () => { if (picture) missed(picture); past = at + 1; };
   $effect.pre(() => { void all.join('\n'); past = 0; });
+  $effect(() => {
+    void round;
+    const wait = picture ? undefined : again(all);
+    if (wait === undefined) return;
+    const timer = setTimeout(() => { past = 0; round++; }, wait);
+    return () => clearTimeout(timer);
+  });
 </script>
 
 {#snippet drawn()}{#key picture}<img data-cover="out" loading="lazy" decoding="async" src={picture} alt={name} draggable="false" onerror={fail} {@attach softened} />{/key}{/snippet}

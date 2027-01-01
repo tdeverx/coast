@@ -60,11 +60,15 @@ export const tasks = [
   { id: 'streams', name: 'Server streams', icon: 'server', which: 'server-streams', locked: false },
   { id: 'updates', name: 'Changes from Jellyfin', icon: 'refresh', which: 'changes-from-jellyfin', locked: false },
   { id: 'catalogue', name: 'New titles and airtimes', icon: 'calendar', which: 'new-titles-and-airtimes', locked: false },
-  // These three have nothing to time: they go as soon as there is something for them.
+  // These have nothing to time: they go as soon as there is something for them.
   { id: 'letters', name: 'Emails and newsletters', icon: 'mail', which: 'emails-and-newsletters', starts: 'mail-due', locked: false },
   { id: 'hooks', name: 'Webhooks', icon: 'link', which: 'webhooks', starts: 'news-due', locked: false },
   { id: 'access', name: 'Memberships and access', icon: 'key', which: 'memberships-and-access', starts: 'access-ends', needed: true, locked: true },
+  { id: 'follows', name: 'Followed shows', icon: 'bell', which: 'followed-shows', starts: 'season-due', locked: false },
+  { id: 'reports', name: 'Reported problems', icon: 'warning', which: 'reported-problems', starts: 'problem-due', locked: false },
+  { id: 'notices', name: 'Regular notes', icon: 'bell', which: 'regular-notes', starts: 'notes-due', locked: false },
   { id: 'stats', name: 'Statistics', icon: 'history', which: 'statistics', needed: true, locked: true },
+  { id: 'tidy', name: 'Clean-up', icon: 'trash', which: 'clean-up', needed: true, locked: true },
   { id: 'backup', name: 'Backup', icon: 'save', which: 'backup', locked: true },
 ] as const;
 /** The tasks by what they look after. */
@@ -72,8 +76,8 @@ export const taskGroups: { id: string; name: string; icon: string; has: string[]
   { id: 'library', name: 'Library and history', icon: 'library', has: ['library', 'updates', 'history', 'trakt'] },
   { id: 'titles', name: 'Titles', icon: 'film', has: ['catalogue', 'details', 'copies', 'picks', 'taste', 'worlds'] },
   { id: 'games', name: 'Games', icon: 'gamepad', has: ['steam', 'achievements', 'games'] },
-  { id: 'messages', name: 'Requests and messages', icon: 'ticket', has: ['requests', 'letters', 'hooks'] },
-  { id: 'server', name: 'Server', icon: 'server', has: ['live', 'streams', 'backup', 'access', 'stats'] },
+  { id: 'messages', name: 'Requests and messages', icon: 'ticket', has: ['requests', 'follows', 'reports', 'notices', 'letters', 'hooks'] },
+  { id: 'server', name: 'Server', icon: 'server', has: ['live', 'streams', 'backup', 'access', 'stats', 'tidy'] },
 ];
 export type TaskId = (typeof tasks)[number]['id'];
 /** When a task runs today, read from the service it belongs to. */
@@ -94,7 +98,8 @@ export function filled(steps: Step[], usual: Step[] = []): Step[] {
   const ours = flat(usual);
   return steps.map((step) => {
     const block = blocks.find(({ id }) => id === step.block), like = ours.find(({ id, block }) => id === step.id && block === step.block);
-    const lacks = (block?.options ?? []).filter(({ id }) => !(id in step.set));
+    // What was only there as an example before it could be named goes back to the start.
+    const lacks = (block?.options ?? []).filter((option) => !(option.id in step.set) || option.kind === 'choice' && option.from && ['film-night', 'members', 'admins'].includes(`${step.set[option.id]}`));
     return { ...step, ...(lacks.length && { set: { ...step.set, ...Object.fromEntries(lacks.map(({ id, start }) => [id, like?.set[id] ?? start])) } }), ...(step.ways && { ways: step.ways.map((way) => ({ ...way, steps: filled(way.steps, usual) })) }) };
   });
 }
@@ -135,7 +140,7 @@ export const ready = (): Automation[] => [
 
 /** What never waits, slows down or turns off, so there is nothing to set. */
 export const always: { label: string; icon: string }[] = [
-  { label: 'Playback and progress', icon: 'play' }, { label: 'What people mark and rate', icon: 'check' }, { label: 'Sign-in and access', icon: 'key' }, { label: 'Clean-up', icon: 'trash' },
+  { label: 'Playback and progress', icon: 'play' }, { label: 'What people mark and rate', icon: 'check' }, { label: 'Sign-in and access', icon: 'key' },
 ];
 
 /** Something to start your own with. */

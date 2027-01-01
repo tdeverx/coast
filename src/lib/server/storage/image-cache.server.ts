@@ -13,9 +13,10 @@ const dated = 24 * 60 * 60_000;
 
 /**
  * One app process owns the cache. Admission includes temporary-file allocation. Whatever was used longest ago goes
- * first. `adopts` are folders of an earlier version, whose files move in the first time.
+ * first. `adopts` are folders of an earlier version, whose files move in the first time. `troubled` hears why the folder,
+ * or a file in it, could not be read.
  */
-export function createImageCache(directory: string, limits: ImageCacheLimits = defaults, adopts: string[] = []) {
+export function createImageCache(directory: string, limits: ImageCacheLimits = defaults, adopts: string[] = [], troubled: (error: unknown) => void = () => {}) {
   // Oldest use first: a file that is used goes to the end.
   const entries = new Map<string, { bytes: number; used: number }>();
   let totalBytes = 0;
@@ -38,6 +39,8 @@ export function createImageCache(directory: string, limits: ImageCacheLimits = d
     turns.set(key, settled);
     return mine;
   };
+  /** The first file of this round that could not be looked at. */
+  let unread: unknown;
   const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
   const remove = (file: string) => unlink(file).catch(error => { if (!missing(error)) throw error; });
 
@@ -61,7 +64,17 @@ export function createImageCache(directory: string, limits: ImageCacheLimits = d
       await rmdir(old).catch(() => {});
     }
   }
+  /** One file that is gone, or that the drive won't tell about, doesn't cost all the others. Read later, it counts from then on. */
+  async function look(file: string) {
+    try {
+      return await stat(file);
+    } catch (error) {
+      if (!missing(error)) unread ??= error;
+      return undefined;
+    }
+  }
   async function initialize() {
+    unread = undefined;
     await mkdir(directory, { recursive: true, mode: 0o700 });
     await adopt();
     const found: { key: string; bytes: number; used: number }[] = [];
@@ -70,8 +83,8 @@ export function createImageCache(directory: string, limits: ImageCacheLimits = d
       await Promise.all(files.slice(at, at + together).map(async file => {
         if (temporaryName.test(file)) await remove(join(directory, file));
         else if (name.test(file)) {
-          const info = await stat(join(directory, file));
-          found.push({ key: file, bytes: info.size, used: info.mtimeMs });
+          const info = await look(join(directory, file));
+          if (info) found.push({ key: file, bytes: info.size, used: info.mtimeMs });
         }
       }));
     }
@@ -79,11 +92,13 @@ export function createImageCache(directory: string, limits: ImageCacheLimits = d
     totalBytes = 0;
     for (const { key, bytes, used } of found.sort((a, b) => a.used - b.used)) setEntry(key, bytes, used);
     await trim(0, 0);
+    if (unread) troubled(unread);
   }
   /** Reads the folder once. A folder that could not be read is tried again the next time. */
   function start() {
     ready ??= serial(initialize).catch(error => {
       ready = undefined;
+      troubled(error);
       throw error;
     });
     return ready;
@@ -99,8 +114,9 @@ export function createImageCache(directory: string, limits: ImageCacheLimits = d
     try {
       return await readFile(join(directory, key));
     } catch (error) {
-      if (!missing(error)) throw error;
-      deleteEntry(key);
+      // Its source may well have it while the drive doesn't.
+      if (missing(error)) deleteEntry(key);
+      else troubled(error);
       return null;
     }
   }
@@ -111,11 +127,11 @@ export function createImageCache(directory: string, limits: ImageCacheLimits = d
     return bytes;
   }
   return {
-    /** Reads of different pictures do not wait for each other, nor for what is being written. */
+    /** Reads of different pictures do not wait for each other, nor for what is being written. Without the list of what is there the file itself still says. */
     get(key: string, valid?: (bytes: Uint8Array) => boolean): Promise<Uint8Array | null> {
       return inTurn(key, async before => {
         await before;
-        await start();
+        await start().catch(() => {});
         const bytes = await read(key);
         if (!bytes) return null;
         // A validator failure must propagate without being mistaken for a missing file.
@@ -136,9 +152,10 @@ export function createImageCache(directory: string, limits: ImageCacheLimits = d
       pendingWrites++;
       pendingBytes += reservedBytes;
       try {
-        const up = start();
+        // Keeping it is only for the next time, so whoever has the picture in hand gets it all the same.
+        const up = start().then(() => true, () => false);
         return await inTurn(key, before => serial(async () => {
-          await up;
+          if (!await up) return false;
           await before;
           if (entries.has(key)) return true;
           if (reservedBytes > limits.bytes || limits.files < 1) return false;

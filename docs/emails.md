@@ -16,7 +16,7 @@ Letters about signing in are described in [Signing in and security](sign-in.md).
 | Your services | One of your accounts signed you out |
 | Homes | Someone asks you to join a home or hands you theirs |
 | From whoever runs it | An admin wrote to everyone and chose to send it by email too |
-| Automations | A message from one of your automations |
+| Automations | A message from one of your automations, or an email one sends you |
 | People wait for you | Admins, once a day from 8:00, when somebody new waits for an answer |
 | Something is broken | Admins, after 1 hour, and once more when it works again |
 

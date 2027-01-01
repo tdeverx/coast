@@ -135,11 +135,12 @@ export const userPresence = pgTable('user_presence', {
   activeAt: timestamp('active_at', { withTimezone: true }),
 });
 
-/** When someone was last here. After more than a day away it also keeps from when to when that was, until they skipped the greeting. */
+/** When someone was last here. After six hours away it also keeps from when to when that was, until they skipped the greeting, and when they last left, as they can go again before they skip it. */
 export const visits = pgTable('visits', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   seenAt: timestamp('seen_at', { withTimezone: true }).notNull(),
   awayAt: timestamp('away_at', { withTimezone: true }),
+  leftAt: timestamp('left_at', { withTimezone: true }),
   backAt: timestamp('back_at', { withTimezone: true }),
 });
 
@@ -1003,6 +1004,8 @@ export const availability = pgTable(
     source: jsonb('source').$type<JsonObject>().notNull().default({}),
     verifiedAt: timestamp('verified_at', { withTimezone: true }).notNull().defaultNow(),
     scanId: uuid('scan_id'),
+    /** Since when it can be played, or since when it can't any more. A database trigger keeps it. Empty: from before Coast kept it, or it was away for less than a day. */
+    since: timestamp('since', { withTimezone: true }),
   },
   (t) => [
     uniqueIndex('availability_source_unique').on(
@@ -1014,6 +1017,7 @@ export const availability = pgTable(
     index('availability_user_media_idx').on(t.userId, t.mediaId),
     // Holds all it takes to answer what someone can play.
     index('availability_playable_idx').on(t.userId, t.connectionId, t.mediaId, t.showId, t.seasonId).where(sql`${t.state}='available'`),
+    index('availability_since_idx').on(t.userId, t.since).where(sql`${t.state}='available' and ${t.since} is not null`),
     index('availability_expiry_idx').on(t.userId,t.connectionId,t.verifiedAt).where(sql`${t.state}='available' or (${t.state}='unavailable' and ${t.source}->>'authoritative'='true')`),
   ]
 );
@@ -1903,6 +1907,8 @@ export const invitePresets = pgTable('invite_presets', {
   defaults: jsonb('defaults').$type<import('../../auth/invites').InviteDefaults>().notNull(),
   /** What of Coast the people in the group get, by feature. Only what is named here is the group's to say. */
   features: jsonb('features').$type<import('../../features').FeatureChoices>().notNull().default({}),
+  /** What of Jellyfin the group leaves to Everyone, by right. It stands filled in among the defaults. Nothing is a group from before this, which leaves open what it never said. */
+  openRights: jsonb('open_rights').$type<string[]>(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, t => [uniqueIndex('invite_presets_name_idx').on(sql`lower(${t.name})`)]);

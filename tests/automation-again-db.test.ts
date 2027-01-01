@@ -125,6 +125,23 @@ run('keeping it asks again later, for as long as nobody watches it', async () =>
   await sql`delete from media_requests where id = ${request}`;
 });
 
+run('what is sent on the way goes out again each time it was asked, and once each time', async () => {
+  const [{ id: request }] = await sql`insert into media_requests(user_id, media_id, instance_id, state, ready_at) values(${ann.id}, ${film}, ${seerr}, 'available', now() - interval '40 days') returning id`;
+  await sql`insert into server_webhooks(name, format, address, host, kinds) values(${`${tag} hook`}, 'ntfy', 'x', 'fixture.invalid', '{}'::jsonb)`;
+  const id = await own('sends', [step('quiet'), step('keep', { ways: { 'keep-it': [step('hook', { set: { to: 'ntfy' } }), step('save', { set: { days: '30' } })] } })]);
+  const start = Date.now(), at = (days: number) => new Date(start + days * day), sent = async () => (await sql`select 1 from server_webhook_sends s join server_webhooks h on h.id = s.webhook_id where h.name = ${`${tag} hook`}`).length;
+  await round(sql, at(0));
+  await answer(ann, (await runsOf(id))[0].id, 'keep-it', at(1));
+  await round(sql, at(2));
+  expect(await sent()).toBe(1);
+  await round(sql, at(32));
+  await answer(ann, (await runsOf(id))[0].id, 'keep-it', at(33));
+  expect(await sent()).toBe(2);
+  await sql`delete from server_webhooks where name = ${`${tag} hook`}`;
+  await sql`delete from media_requests where id = ${request}`;
+  await saveAutomation(owner, id, { on: false });
+});
+
 run('it isn’t asked again once somebody watched it, or it is gone', async () => {
   const later = async (between: () => PromiseLike<unknown>) => {
     const [{ id: request }] = await sql`insert into media_requests(user_id, media_id, instance_id, state, ready_at) values(${ann.id}, ${film}, ${seerr}, 'available', now() - interval '40 days') returning id`;

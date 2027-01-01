@@ -17,7 +17,9 @@ export async function dynamicFeed(userId:string,url:URL){
  const seed=url.searchParams.has('seed')?v.parse(v.pipe(v.string(),v.minLength(1),v.maxLength(64),v.regex(/^[a-zA-Z0-9-]+$/)),url.searchParams.get('seed')):`${userId}:${new Date().toISOString().slice(0,10)}`;
  const selected=v.parse(v.optional(v.picklist(['screen','music','game','reading'])),url.searchParams.get('category')??undefined);
  const enabled=(category:DynamicMedium)=>(!selected||category===selected)&&categoryEnabled(config,category);
- const interests=(await interestWorks(userId,selected)).filter(work=>enabled(work.category)&&(work.kind!=='book'||config.experimentalBooks)&&(work.kind!=='comic'||config.experimentalComics));
+ // Each medium on its own: one answer holds so many titles, and whoever watches much would have no games or books in it.
+ const asked=(['screen','game','music','reading'] as const).filter(enabled);
+ const interests=(await Promise.all(asked.map(category=>interestWorks(userId,category)))).flat().filter(work=>enabled(work.category)&&(work.kind!=='book'||config.experimentalBooks)&&(work.kind!=='comic'||config.experimentalComics));
  const positives = new Set(interests.filter(work=>work.weight>0).map(work=>work.category));
  const {unwanted,wanted}=await saidGenres(userId);
  for(const {category} of wanted)if(enabled(category))positives.add(category);

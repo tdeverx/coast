@@ -1,10 +1,10 @@
 // Everyone on the server, their groups and what they asked for, as Coast keeps them. Every change is sent by itself, one after the other, and then read again.
 import type { AdminAreas } from '#lib/auth/admin-areas.js';
-import { rightOf, sameValue, type GroupFeature, type RightValue, type ServerFeatures, type Sheet } from '#lib/auth/rights.js';
+import { rightOf, sameValue, type GroupFeature, type RightValue, type Sheet } from '#lib/auth/rights.js';
 import { api, ApiError, change, message } from '#lib/ui/client.js';
 import { told } from '../notes/told';
 import { Homes } from '../settings/yours/homes.svelte';
-import { bodyOf, inside, labelOf, meant, missedWords, nameOf, refuses, type Ask, type Behind, type Change, type Details, type Did, type Everything, type Has, type Library, type Missed, type Server, type Someone, type Wish } from './access';
+import { bodyOf, everyoneBody, everyoneOf, inside, labelOf, meant, missedWords, nameOf, refuses, type Ask, type Behind, type Change, type Details, type Did, type Draft, type Everything, type Has, type Library, type Missed, type Server, type Someone, type Wish } from './access';
 
 const get = <T>(path: string) => api<T>(path, undefined, 'GET');
 type Look = { version: string; changes: Change[] };
@@ -53,7 +53,11 @@ export class People {
   readonly makes = $derived(this.#all?.makes ?? false);
   readonly areas = $derived(this.#all?.areas);
   readonly adminFeatures = $derived(this.#all?.adminFeatures);
-  readonly gets = $derived(this.#all?.gets);
+  /** Everyone, as the group everyone is in. */
+  readonly base = $derived(everyoneOf(this.#all ?? { gets: {} as Everything['gets'], base: {} }));
+  /** What someone is changing about a group and has not saved, by its ID. It stays while they go through its pages. */
+  drafts = $state.raw<Record<string, Draft>>({});
+  draft = (id: string, to?: Draft) => { const { [id]: _, ...rest } = this.drafts; this.drafts = to ? { ...rest, [id]: to } : rest; };
   one = (id: string | undefined | null) => this.everyone.find((one) => one.id === id);
   group = (id: string | undefined | null) => this.groups.find((one) => one.id === id);
   inside = (group: string | null) => inside(this.everyone, group);
@@ -133,8 +137,6 @@ export class People {
   /** Throws when it can't be, like with another password. Whoever did it is an admin after it, so the rest of Coast is read again too. */
   hand = (who: Someone, password: string) => this.#run(() => change('admin/owner', { to: who.id, password }), who.id);
 
-  /** What everyone on the server gets. */
-  give = (changes: Partial<ServerFeatures>) => this.#does('What everyone gets', () => api('admin/everyone', changes));
   open = (changes: { areas?: Partial<AdminAreas>; features?: Partial<Record<GroupFeature, boolean | null>>; makes?: boolean }) => this.#does('What admins get to', () => api('admin/areas', changes));
 
   /** Yes, with what and until when, or no. */
@@ -157,13 +159,16 @@ export class People {
   }, moves.length === 1 ? moves[0]!.who.id : undefined);
 
   /** What saving a group would change, person by person. */
-  weigh = async (name: string, sheet: Sheet, id?: string) => { const { version, effects } = await api<{ version: string; effects: Effect[] }>('admin/groups', bodyOf(name, sheet, id)); return { version, effects: effects.filter(({ id }) => this.one(id)?.role !== 'admin') }; };
+  weigh = async (name: string, sheet: Sheet, id?: string, open?: string[]) => { const { version, effects } = await api<{ version: string; effects: Effect[] }>('admin/groups', bodyOf(name, sheet, id, open)); return { version, effects: effects.filter(({ id }) => this.one(id)?.role !== 'admin') }; };
   /** Saves it as it was looked at, and hands back which one it is. */
-  save = (name: string, sheet: Sheet, confirm: string, id?: string) => this.#run(async () => {
-    const saved = await api<{ id: string; missed: Missed[] }>('admin/groups', { ...bodyOf(name, sheet, id), confirm });
+  save = (name: string, sheet: Sheet, confirm: string, id?: string, open?: string[]) => this.#run(async () => {
+    const saved = await api<{ id: string; missed: Missed[] }>('admin/groups', { ...bodyOf(name, sheet, id, open), confirm });
     // An admin may still stand in a group from when they were a member. It says nothing about them any more.
     this.#tell(saved.missed.filter(({ id }) => this.one(id)?.role !== 'admin'));
     return saved.id;
   });
+  /** The same for Everyone, which also reaches the groups that leave it open. */
+  weighAll = (sheet: Sheet) => api<{ version: string; effects: Effect[] }>('admin/everyone', everyoneBody(sheet, this.base.sheet));
+  saveAll = (sheet: Sheet, confirm: string) => { const body = everyoneBody(sheet, this.base.sheet); return this.#run(async () => this.#tell((await api<{ missed: Missed[] }>('admin/everyone', { ...body, confirm })).missed)); };
   drop = (id: string, name: string) => this.#does(`Deleting ${name}`, () => api(`admin/groups/${id}`, {}, 'DELETE'));
 }

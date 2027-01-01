@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this. A picture that does not load counts as none: the next one it was given is tried, and after the last the icon of what it is stands there, never the browser's broken picture. One that takes a moment to load is there in a smaller size first, where whoever uses the kit says there is one. One of something that is still on its way can come into focus as that comes nearer, see `clear`.
+One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this. A picture that does not load counts as none: the next one it was given is tried, and after the last the icon of what it is stands there, never the browser's broken picture. Without any, one that failed for the first time is asked for once more after a moment. One that takes a moment to load is there in a smaller size first, where whoever uses the kit says there is one. One of something that is still on its way can come into focus as that comes nearer, see `clear`.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |

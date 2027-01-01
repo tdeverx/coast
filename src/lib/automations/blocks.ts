@@ -18,9 +18,13 @@ export const subjects = [
 ] as const satisfies { id: string; label: string; icon: IconName }[];
 export type Subject = (typeof subjects)[number]['id'];
 type Choice = { value: string; label: string; /** Choosing it reaches further than the block does. */ scope?: Scope };
+/** What a choice can name beside its own options: something that is only known on this server. */
+export const sources = ['lists', 'worlds', 'automations', 'friends', 'groups'] as const;
+export type Source = (typeof sources)[number];
+export type Names = Record<Source, Choice[]>;
 type Kind =
   | { kind: 'number'; note?: string; min?: number; max?: number; start: string }
-  | { kind: 'choice'; options: Choice[]; start: string }
+  | { kind: 'choice'; options: Choice[]; start: string; /** These can be chosen too. `cannot` says it while the one it starts with names nothing. */ from?: Source }
   | { kind: 'several'; options: Choice[]; start: string[]; empty: string; all?: string }
   | { kind: 'time' | 'text' | 'zone'; start: string }
   | { kind: 'switch'; start: boolean };
@@ -57,9 +61,12 @@ const days = (id: string, label: string, start: string, icon: IconName = 'clock'
 const streams = (label: string, start: string): Option => ({ id: 'streams', label, icon: 'play', kind: 'number', min: 0, max: 100, start });
 /** The things Coast does by itself, by the name people know them by. */
 export const jobs: Choice[] = [...list('Library', 'Watch history', 'Requests', 'Trakt'), { value: 'recommendations', label: 'Find suggestions' }, { value: 'taste', label: 'Work out matches' },
-  ...list('Details and artwork', 'Artwork copies', 'Worlds', 'Steam', 'Game achievements', 'Game details', 'Live activity', 'Server streams', 'Changes from Jellyfin', 'New titles and airtimes', 'Emails and newsletters', 'Webhooks', 'Memberships and access', 'Statistics', 'Backup')];
+  ...list('Details and artwork', 'Artwork copies', 'Worlds', 'Steam', 'Game achievements', 'Game details', 'Live activity', 'Server streams', 'Changes from Jellyfin', 'New titles and airtimes', 'Emails and newsletters', 'Webhooks', 'Memberships and access', 'Followed shows', 'Reported problems', 'Regular notes', 'Statistics', 'Clean-up', 'Backup')];
 const kinds: Option = { id: 'kinds', label: 'Kind', icon: 'film', alone: true, kind: 'several', options: [{ value: 'films', label: 'Movies' }, { value: 'series', label: 'Shows' }, ...list('Music', 'Books', 'Comics', 'Games')], start: [], empty: 'Everything' };
-const which: Option = { id: 'which', label: 'List', icon: 'list', alone: true, kind: 'choice', options: [...list('Up next'), { value: 'film-night', label: 'Movie night' }, ...list('Watched')], start: 'up-next' };
+const which: Option = { id: 'which', label: 'List', icon: 'list', alone: true, kind: 'choice', options: list('Up next', 'Later', 'Watched'), start: 'up-next', from: 'lists' };
+/** Only what has an order of its own. */
+const ordered: Option = { ...which, options: [{ value: 'none', label: 'None yet' }], start: 'none' };
+const one = (id: string, label: string, icon: IconName, from: Source): Option => ({ id, label, icon, alone: true, kind: 'choice', options: [{ value: 'none', label: 'None yet' }], start: 'none', from });
 const whose: Option & { kind: 'choice' } = { id: 'whose', label: 'Whose', icon: 'friends', alone: true, kind: 'choice', options: list('Everyone', 'Members', 'Managed profiles'), start: 'everyone' };
 /** The same, for what someone may also have for themselves alone. */
 const mine: Option = { ...whose, options: [...whose.options.map((one) => ({ ...one, scope: 'people' as const })), { value: 'me', label: 'Mine' }] };
@@ -90,6 +97,9 @@ export const blocks: Block[] = [
   { id: 'mail-due', as: 'When', of: 'messages', scope: 'server', label: 'An email is due', icon: 'mail', task: true },
   { id: 'news-due', as: 'When', of: 'messages', scope: 'server', label: 'There is news for a webhook', icon: 'link', task: true },
   { id: 'access-ends', as: 'When', of: 'people', scope: 'server', label: 'Access runs out', icon: 'key', task: true },
+  { id: 'season-due', as: 'When', of: 'requests', scope: 'server', label: 'A followed show may have more', icon: 'bell', task: true },
+  { id: 'problem-due', as: 'When', of: 'server', scope: 'server', label: 'Something is said about a problem', icon: 'warning', task: true },
+  { id: 'notes-due', as: 'When', of: 'messages', scope: 'server', label: 'It’s time for a note', icon: 'bell', task: true },
   { id: 'arrived', as: 'When', of: 'titles', label: 'Something new arrives', icon: 'sparkle', gives: ['title'], options: [kinds] },
   { id: 'airs', as: 'When', of: 'titles', label: 'A new episode airs', icon: 'calendar', gives: ['title'], options: [{ id: 'mine', label: 'Only what I follow', icon: 'bookmark', kind: 'switch', start: true }] },
   { id: 'finished', as: 'When', of: 'titles', label: 'Someone finishes a show', icon: 'check', gives: ['title', 'person'] },
@@ -158,7 +168,7 @@ export const blocks: Block[] = [
   { id: 'admin', as: 'Ask', of: 'people', scope: 'people', label: 'Ask an admin', icon: 'shield', ways: list('Approve', 'Decline', 'No answer'), options: [days('days', 'Time to answer', '3')] },
   { id: 'still', as: 'Ask', of: 'playback', scope: 'people', label: 'Still watching?', icon: 'eye', needs: 'person', ways: list('Yes', 'No answer'), options: [{ id: 'for', label: 'Time to answer', icon: 'clock', kind: 'number', note: 'minutes', min: 1, max: 60, start: '10' }] },
   { id: 'pick', as: 'Ask', of: 'titles', scope: 'notes', label: 'Keep, pause or drop?', icon: 'bell', needs: 'title', ways: list('Keep', 'Pause', 'Drop'), options: [days('days', 'Time to answer', '7')] },
-  { id: 'who-is-in', as: 'Ask', of: 'social', label: 'Ask friends who is in', icon: 'party', scope: 'people', ways: list('Enough are in', 'Too few'), options: [{ id: 'least', label: 'At least', icon: 'friends', kind: 'number', note: 'people', min: 1, max: 20, start: '2' }, days('days', 'Time to answer', '2')] },
+  { id: 'who-is-in', as: 'Ask', of: 'social', label: 'Ask friends who is in', icon: 'party', scope: 'people', ways: list('Enough are in', 'Too few'), options: [{ id: 'least', label: 'At least', icon: 'friends', kind: 'number', note: 'people', min: 1, max: 15, start: '2' }, days('days', 'Time to answer', '2')] },
   { id: 'question', as: 'Ask', of: 'people', label: 'Ask them yes or no', icon: 'user', scope: 'people', needs: 'person', ways: list('Yes', 'No', 'No answer'), options: [{ id: 'words', label: 'Asks', icon: 'mail', kind: 'text', start: '' }, days('days', 'Time to answer', '3')] },
 
   { id: 'approve', as: 'Then', of: 'requests', scope: 'people', label: 'Send it to Seerr', icon: 'check', needs: 'request' },
@@ -167,8 +177,9 @@ export const blocks: Block[] = [
   { id: 'save', as: 'Then', of: 'lists', scope: 'lists', label: 'Keep it for later', icon: 'bookmark', needs: 'title', options: [days('days', 'Ask again after', '30')] },
   { id: 'list', as: 'Then', of: 'lists', scope: 'lists', label: 'Add it to a list', icon: 'list', needs: 'title', options: [which] },
   { id: 'unlist', as: 'Then', of: 'lists', scope: 'lists', label: 'Take it off a list', icon: 'minusCircle', needs: 'title', options: [which] },
-  { id: 'sort', as: 'Then', of: 'lists', scope: 'lists', label: 'Sort a list', icon: 'sliders', options: [which, { id: 'by', label: 'By', icon: 'sliders', kind: 'choice', options: list('Newest first', 'Shortest first', 'Best match first'), start: 'newest-first' }] },
-  { id: 'plan', as: 'Then', of: 'social', scope: 'people', label: 'Plan a movie night', icon: 'party', options: [{ id: 'who', label: 'With', icon: 'friends', kind: 'choice', options: list('Friends', 'Home'), start: 'friends' }] },
+  { id: 'sort', as: 'Then', of: 'lists', scope: 'lists', label: 'Sort a list', icon: 'sliders', options: [ordered, { id: 'by', label: 'By', icon: 'sliders', kind: 'choice', options: list('Newest first', 'Shortest first', 'Best match first'), start: 'newest-first' }] },
+  { id: 'plan', as: 'Then', of: 'social', scope: 'people', label: 'Plan a movie night', icon: 'party', options: [{ id: 'who', label: 'With', icon: 'friends', kind: 'choice', options: list('Friends', 'Home'), start: 'friends' },
+    { id: 'day', label: 'On', icon: 'calendar', kind: 'choice', options: list('Any day', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'), start: 'friday' }, { id: 'at', label: 'At', icon: 'clock', kind: 'time', start: '20:00' }] },
   { id: 'set', as: 'Then', of: 'people', scope: 'people', label: 'Set their standing', icon: 'userCheck', needs: 'person', options: [{ id: 'level', label: 'To', icon: 'star', kind: 'choice', options: [...list('Good', 'Reduced', 'Low'), { value: 'down', label: 'One lower' }], start: 'good' }] },
   { id: 'limit', as: 'Then', of: 'requests', scope: 'people', label: 'Set their Seerr quota', icon: 'ticket', old: true, needs: 'person', options: [{ id: 'share', label: 'To', icon: 'sliders', kind: 'choice', options: list('All of it', 'Half', 'A quarter'), start: 'all-of-it' }] },
   { id: 'more-quota', as: 'Then', of: 'requests', scope: 'people', label: 'Raise their Seerr quota', icon: 'plus', needs: 'person', options: [{ id: 'by', label: 'By', icon: 'ticket', kind: 'number', min: 1, max: 20, start: '1' }, { id: 'most', label: 'Up to', icon: 'sliders', kind: 'number', min: 1, max: 100, start: '10' }] },
@@ -194,22 +205,31 @@ export const blocks: Block[] = [
   { id: 'change', as: 'Then', of: 'requests', label: 'Change the request', icon: 'sliders', scope: 'people', needs: 'request', options: [{ id: 'seasons', label: 'Seasons', icon: 'layers', kind: 'choice', options: list('The first', 'The newest', 'All of them'), start: 'the-first' }] },
   { id: 'new-list', as: 'Then', of: 'lists', label: 'Make a list', icon: 'plus', scope: 'lists', options: [{ id: 'words', label: 'Name', icon: 'uppercase', kind: 'text', start: '' }] },
   { id: 'cap', as: 'Then', of: 'playback', label: 'Limit every stream', icon: 'hd', scope: 'server', options: [{ id: 'to', label: 'To', icon: 'hd', kind: 'number', note: 'Mbps', min: 1, max: 400, start: '40' }] },
-  { id: 'recommend', as: 'Then', of: 'social', label: 'Recommend it to a friend', icon: 'sparkle', scope: 'people', needs: 'title' },
+  { id: 'recommend', as: 'Then', of: 'social', label: 'Recommend it to a friend', icon: 'sparkle', scope: 'people', needs: 'title', options: [one('who', 'To', 'friends', 'friends')] },
   { id: 'open-party', as: 'Then', of: 'social', label: 'Start a party', icon: 'party', scope: 'people', needs: 'title' },
   { id: 'end-party', as: 'Then', of: 'social', label: 'End a party', icon: 'stop', scope: 'people' },
   { id: 'access-to', as: 'Then', of: 'people', label: 'Give or take access', icon: 'key', scope: 'people', needs: 'person', options: [{ id: 'do', label: 'Do', icon: 'sliders', alone: true, kind: 'choice', options: list('Give', 'Take away'), start: 'give' }, { id: 'what', label: 'What', icon: 'key', alone: true, kind: 'several', options: list('Playing', 'Requests', 'Parties', 'Sharing', 'Converting', 'Every library'), start: [], empty: 'Nothing' }, days('days', 'For', '7')] },
-  { id: 'move', as: 'Then', of: 'people', label: 'Move them to a group', icon: 'friends', scope: 'people', needs: 'person', options: [{ id: 'to', label: 'To', icon: 'friends', kind: 'choice', options: list('Members', 'Admins'), start: 'members' }] },
+  { id: 'move', as: 'Then', of: 'people', label: 'Move them to a group', icon: 'friends', scope: 'people', needs: 'person', options: [one('to', 'To', 'friends', 'groups')] },
   { id: 'extend', as: 'Then', of: 'people', label: 'Extend their membership', icon: 'calendar', scope: 'people', needs: 'person', options: [days('days', 'By', '30')] },
   { id: 'sign-out', as: 'Then', of: 'people', label: 'Sign their devices out', icon: 'logout', scope: 'people', needs: 'person' },
   { id: 'suspend', as: 'Then', of: 'people', label: 'Suspend their account', icon: 'minusCircle', scope: 'people', needs: 'person', final: true },
-  { id: 'invite', as: 'Then', of: 'people', label: 'Make an invite', icon: 'mail', scope: 'people', options: [days('days', 'Good for', '7')] },
+  { id: 'invite', as: 'Then', of: 'people', label: 'Make an invite', icon: 'mail', scope: 'people', options: [one('to', 'Group', 'friends', 'groups'),
+    { id: 'days', label: 'Good for', icon: 'clock', kind: 'number', note: 'days', min: 1, max: 30, start: '7' }, { id: 'most', label: 'For at most', icon: 'user', kind: 'number', note: 'people', min: 1, max: 50, start: '1' }] },
   { id: 'email', as: 'Then', of: 'messages', label: 'Send an email', icon: 'mail', scope: 'people', options: [{ id: 'who', label: 'To', icon: 'user', kind: 'choice', options: list('Whoever it is about', 'Me', 'Admins', 'Everyone'), start: 'whoever-it-is-about' }, { id: 'words', label: 'Says', icon: 'mail', kind: 'text', start: '' }] },
   { id: 'hook', as: 'Then', of: 'messages', label: 'Send to a webhook', icon: 'link', scope: 'server', options: [{ id: 'to', label: 'To', icon: 'link', alone: true, kind: 'choice', options: list('Discord', 'ntfy', 'Gotify', 'Home Assistant'), start: 'discord' }, { id: 'words', label: 'Says', icon: 'mail', kind: 'text', start: '' }] },
   { id: 'setting', as: 'Then', of: 'server', label: 'Turn a setting on or off', icon: 'sliders', scope: 'server', options: [{ id: 'which', label: 'Which', icon: 'sliders', alone: true, kind: 'choice', options: list('Requests', 'Converting', 'New accounts', 'Artwork copies'), start: 'converting' }, { id: 'to', label: 'To', icon: 'check', alone: true, kind: 'choice', options: list('On', 'Off'), start: 'off' }] },
-  { id: 'other', as: 'Then', of: 'server', label: 'Turn an automation on or off', icon: 'sparkle', scope: 'server', options: [{ id: 'to', label: 'To', icon: 'check', alone: true, kind: 'choice', options: list('On', 'Off'), start: 'on' }] },
+  { id: 'other', as: 'Then', of: 'server', label: 'Turn an automation on or off', icon: 'sparkle', scope: 'server', options: [one('which', 'Which', 'sparkle', 'automations'), { id: 'to', label: 'To', icon: 'check', alone: true, kind: 'choice', options: list('On', 'Off'), start: 'on' }] },
   { id: 'again', as: 'Then', of: 'server', label: 'Try what failed again', icon: 'retry', scope: 'server' },
-  { id: 'world', as: 'Then', of: 'server', label: 'Show or hide a world', icon: 'globe', scope: 'server', options: [{ id: 'to', label: 'To', icon: 'eye', alone: true, kind: 'choice', options: list('Shown', 'Hidden'), start: 'shown' }] },
+  { id: 'world', as: 'Then', of: 'server', label: 'Show or hide a world', icon: 'globe', scope: 'server', options: [one('which', 'Which', 'globe', 'worlds'), { id: 'to', label: 'To', icon: 'eye', alone: true, kind: 'choice', options: list('Shown', 'Hidden'), start: 'shown' }] },
 ];
+/** What there is to name on this server. Only a browser sets it, with what its own admin may see. */
+let names: Partial<Names> = {};
+export const name = (now: Partial<Names>) => { names = now; };
+/** Everything a choice can be set to. What names nothing goes once there is something to name. */
+export const choices = (option: Option & { kind: 'choice' }): Choice[] => {
+  const more = (option.from && names[option.from]) ?? [];
+  return more.length ? [...option.options.filter(({ value }) => value !== 'none'), ...more] : option.options;
+};
 /** What an option is set to, in words, for someone who may only look. */
 export function says(option: Option, now: Value): string {
   if (option.kind === 'switch') return now ? 'On' : 'Off';
@@ -217,6 +237,7 @@ export function says(option: Option, now: Value): string {
   // A timing from before automations that is none of the choices stays what it was, and is said as it is.
   const kept = option.kind === 'choice' && typeof now === 'string' && !option.options.some(({ value }) => value === now) && /^(\d+)-minutes$/.exec(now);
   if (kept) return `${kept[1]} minutes`;
+  if (option.kind === 'choice' && option.from) return [...option.options, ...(names[option.from] ?? [])].find(({ value }) => value === now)?.label ?? 'Something else';
   if (option.kind === 'choice' || option.kind === 'several') return option.options.filter(({ value }) => (Array.isArray(now) ? now.includes(value) : now === value)).map(({ label }) => label).join(', ') || (option.kind === 'several' ? option.empty : '');
   if (option.kind === 'zone') return place(`${now}`);
   return `${now}` || 'Nothing';

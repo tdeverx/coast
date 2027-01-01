@@ -25,8 +25,8 @@ export const lines: Line[] = [
   { id: 'automations/waiting', part: 'now', label: 'Requests on hold', icon: 'hourglass' },
   { id: 'server/jobs', part: 'now', label: 'Jobs', icon: 'layers' },
   { id: 'people/admins', part: 'people', label: 'What admins get to', icon: 'shield', with: 'Runs the server' },
-  { id: 'people/everyone', part: 'people', label: 'Everyone', icon: 'friends', with: 'Members' },
-  { id: 'people/server', part: 'people', label: 'What everyone gets', icon: 'sliders', with: 'Members' },
+  { id: 'people/everyone', part: 'people', label: 'All people', icon: 'friends', with: 'Members' },
+  { id: 'people/server', part: 'people', label: 'Everyone', icon: 'sliders', with: 'Members' },
   { id: 'people/changes', part: 'people', label: 'What changed', icon: 'list', with: 'Members' },
   { id: 'people/joining', part: 'people', label: 'Joining', icon: 'key', with: 'New people', also: 'server', says: 'register' },
   { id: 'people/invites', part: 'people', label: 'Invites', icon: 'mail', with: 'New people' },
@@ -81,7 +81,7 @@ export function partOf(address: string, about?: (id: string) => PartId | undefin
 export function trailOf(address: string, about?: (id: string) => PartId | undefined): string[] {
   if (!address) return [];
   const part = partOf(address, about), [area, kind, id, deeper] = address.split('/');
-  const between = area !== 'people' ? [] : deeper ? [`people/person/${id}`] : kind === 'invites' && id ? ['people/invites'] : [];
+  const between = area !== 'people' ? [] : kind === 'server' && id ? ['people/server'] : kind === 'group' && deeper ? [`people/group/${id}`] : deeper ? [`people/person/${id}`] : kind === 'invites' && id ? ['people/invites'] : [];
   const split = area === 'services' && kind === 'split' && id ? ['services/split'] : [];
   return [...new Set([part, ...between, ...split, address])];
 }

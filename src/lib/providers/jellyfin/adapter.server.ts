@@ -81,6 +81,7 @@ const userDataSchema = v.object({
 });
 const itemSchema = v.object({
   Id: v.string(),
+  Etag: str,
   Name: str,
   Type: v.picklist(['Movie', 'Series', 'Season', 'Episode']),
   UserData: v.nullish(userDataSchema),
@@ -191,6 +192,7 @@ function mapLibraryItem(i: v.InferOutput<typeof itemSchema>): AvailableItem {
     (kind === 'episode' ? `Episode ${i.IndexNumber ?? '?'}` : i.Id);
   return {
     id: i.Id,
+    version: i.Etag || undefined,
     kind,
     emptyPlaybackSources: i.MediaSources?.length === 0 || undefined,
     addedAt: jellyfinAddedDate(i.DateCreated),
@@ -251,6 +253,10 @@ function mapLibraryItem(i: v.InferOutput<typeof itemSchema>): AvailableItem {
     ),
   };
 }
+/** What every listing needs. `Etag` changes whenever Jellyfin saves the item, its files or its subtitles, never when somebody watches it. */
+const briefFields = 'Etag,DateCreated,ProviderIds,RecursiveItemCount,Tags,CustomRating,ParentId';
+const memberFields = `${briefFields},MediaSources`;
+const libraryFields = `${briefFields},Overview,Genres,OriginalTitle,Chapters,AirTime,SortName,Taglines,Studios`;
 export class JellyfinAdapter {
   private memberLimit = 500;
   async mediaSegments(itemId:string,signal?:AbortSignal) {
@@ -357,18 +363,18 @@ export class JellyfinAdapter {
       serverId: auth.ServerId,
     };
   }
-  async library(userId: string, offset = 0, since?: string, scope: 'library' | 'user' | 'seed' = 'library', filter?: 'IsPlayed' | 'IsResumable' | 'IsFavorite', parentId?: string): Promise<LibraryPage> {
+  async library(userId: string, offset = 0, since?: string, scope: 'library' | 'user' | 'seed' = 'library', filter?: 'IsPlayed' | 'IsResumable' | 'IsFavorite', parentId?: string, brief = false): Promise<LibraryPage> {
     // A filtered bootstrap can hydrate an entire page of missing titles.
     // Keep it smaller than a full inventory. Detail requests still use 100 IDs.
-    let limit = scope === 'seed' ? 10 : scope === 'user' ? Math.min(this.memberLimit, filter ? 250 : 500) : 100;
+    let limit = scope === 'seed' ? 10 : scope === 'user' ? Math.min(this.memberLimit, filter ? 250 : 500) : brief ? 500 : 100;
     const query = new URLSearchParams({
       userId,
       recursive: 'true',
       includeItemTypes: scope === 'seed' ? 'Movie,Episode' : 'Movie,Series,Season,Episode',
       // Source identities/editions are needed for per-user access. Individual
       // streams are obtained from playback info when playback is requested.
-      fields: scope !== 'library' ? 'DateCreated,ProviderIds,MediaSources,RecursiveItemCount,Tags,CustomRating,ParentId' : 'DateCreated,ProviderIds,Overview,Genres,OriginalTitle,Chapters,RecursiveItemCount,Tags,CustomRating,ParentId,AirTime,SortName,Taglines,Studios',
-      enableImages: String(scope === 'library'),
+      fields: brief ? briefFields : scope !== 'library' ? memberFields : libraryFields,
+      enableImages: String(scope === 'library' && !brief),
       enableUserData: String(scope !== 'library'),
       enableImageTypes: artworkKeys.map((type) => artworkTypes[type].jellyfin).join(','),
       startIndex: String(offset),
@@ -518,7 +524,7 @@ export class JellyfinAdapter {
       const batch = requested.slice(offset, offset + 100);
       const query = new URLSearchParams({userId, ids: batch.join(','), recursive: 'true',
         includeItemTypes: 'Movie,Series,Season,Episode',
-        fields: 'DateCreated,ProviderIds,MediaSources,Overview,Genres,OriginalTitle,Chapters,RecursiveItemCount,ParentId',
+        fields: 'Etag,DateCreated,ProviderIds,MediaSources,Overview,Genres,OriginalTitle,Chapters,RecursiveItemCount,ParentId',
         enableImages: 'true', enableUserData: 'true', enableTotalRecordCount: 'true',
         startIndex: '0', limit: String(batch.length)});
       const page = v.parse(v.object({Items: v.array(itemSchema), TotalRecordCount: v.number(), StartIndex: v.optional(v.number())}), await this.call(`/Items?${query}`));
@@ -534,6 +540,23 @@ export class JellyfinAdapter {
         viewingKeys.set(identities.get(key)!,data.Key);
       }
       result.push(...page.Items.map(item => mapLibraryItem({...item, Id: identities.get(jellyfinItemKey(item.Id))!})));
+    }
+    return result;
+  }
+  /** The same as a full listing says, for the items a brief one showed to be new or changed. */
+  async listed(userId: string, ids: string[], scope: 'library' | 'user') {
+    const result: AvailableItem[] = [];
+    for (let offset = 0; offset < ids.length; offset += 100) {
+      const batch = ids.slice(offset, offset + 100);
+      const query = new URLSearchParams({userId, ids: batch.join(','), recursive: 'true', includeItemTypes: 'Movie,Series,Season,Episode',
+        fields: scope === 'library' ? libraryFields : memberFields,
+        enableImages: String(scope === 'library'), enableUserData: String(scope === 'user'),
+        enableImageTypes: artworkKeys.map((type) => artworkTypes[type].jellyfin).join(','),
+        startIndex: '0', limit: String(batch.length), enableTotalRecordCount: 'true'});
+      const page = v.parse(v.object({Items: v.array(itemSchema), TotalRecordCount: v.number(), StartIndex: v.optional(v.number())}), await this.call(`/Items?${query}`));
+      validateJellyfinPage(page, 0, batch.length, 'library');
+      validateJellyfinItems(page.Items, batch);
+      result.push(...page.Items.map(mapLibraryItem));
     }
     return result;
   }

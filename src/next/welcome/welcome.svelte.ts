@@ -27,7 +27,7 @@ export class Welcome {
   #said = 0;
   constructor(private hub: Hub, private go: () => void) {}
 
-  readonly #all = $derived.by(() => (this.#away ? storiesOf(this.hub.told()?.each ?? [], Date.parse(this.#away.from), MOST, { someone: (name) => { const one = this.hub.friends.all.find((friend) => friend.name === name); return one && (() => this.hub.meet(one.id)); } }) : { stories: [], rest: 0 }));
+  readonly #all = $derived.by(() => (this.#away ? storiesOf(this.hub.told()?.each ?? [], Date.parse(this.#away.from), Date.parse(this.#away.to), MOST, { someone: (name) => { const one = this.hub.friends.all.find((friend) => friend.name === name); return one && (() => this.hub.meet(one.id)); } }) : { stories: [], rest: 0 }));
   /** For whoever looks after the server: whether it managed. */
   readonly #server = $derived.by((): Story[] => {
     const { waits } = this.hub, needs = this.hub.told()?.needs, { admin, locked } = this.hub.may();
@@ -40,7 +40,7 @@ export class Welcome {
     // What is on tonight is nice to know, and no reason to greet someone by itself.
     return many ? [...stories, ...this.#server, ...this.#soon, ...(rest ? [{ id: 'rest', words: [`${rest === 1 ? 'One more thing' : `${rest} more things`} happened.`], actions: [{ text: 'See all', run: () => this.hub.hear('activity') }] }] : [])] : [];
   });
-  readonly line = $derived(this.#away ? awayFor(this.#away.from, this.#away.to) : '');
+  readonly line = $derived(this.#away ? awayFor(this.#away.left, this.#away.to) : '');
   hello = $state('');
 
   /** They are here. Gives back how to stop saying so. */
@@ -50,7 +50,8 @@ export class Welcome {
     const timer = setInterval(say, AGAIN);
     document.addEventListener('visibilitychange', say);
     // It is there from the start or not at all: nothing takes the place of what someone already looks at.
-    const stop = $effect.root(() => { $effect(() => { const { open } = this.hub, due = !!this.hub.told()?.ready && this.stories.length > 0; untrack(() => { if (!open) { this.greets = due; this.hello = helloAt(new Date().getHours()); } else if (!this.#away) this.greets = false; }); }); });
+    // Nothing happened while they were away, and they have looked: that absence is over, so the next one doesn't begin where it did.
+    const stop = $effect.root(() => { $effect(() => { const { open } = this.hub, ready = !!this.hub.told()?.ready, due = ready && this.stories.length > 0; untrack(() => { if (!open) { this.greets = due; this.hello = helloAt(new Date().getHours()); } else if (!this.#away) this.greets = false; else if (ready && !due && !this.greets) this.skip(); }); }); });
     return () => { stop(); clearInterval(timer); document.removeEventListener('visibilitychange', say); };
   };
   async #evening() {

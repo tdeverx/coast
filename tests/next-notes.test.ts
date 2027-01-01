@@ -151,3 +151,11 @@ test('what may be removed stands Backstage and opens its title', () => {
   const note = noteOf(entry('request-remove', 'Night Ferry can be removed', { media: film, subjectId: 'r1', body: 'Everyone who asked has watched it' }), { friends: true, plays: true, runs: true } as never)!;
   expect(note).toMatchObject({ side: 'backstage', open: film!.href, words: { title: 'Night Ferry can be removed', line: 'Everyone who asked has watched it' } });
 });
+
+test('whatever is about a title shows its picture, also what an automation says', () => {
+  for (const kind of ['automation', 'automation-keep', 'automation-still', 'automation-ask', 'automation-admin', 'administrator', 'planning', 'request', 'availability', 'report', 'report-told', 'request-bump', 'request-remove', 'home-request', 'recommendation', 'reaction', 'word-reply', 'synced-invite', 'shared-link', 'friend-near'])
+    expect([kind, noteOf(entry(kind, 'Night Ferry can be played', { media: film })).words.art]).toEqual([kind, '/a.jpg']);
+  expect(noteOf(entry('automation', 'A task failed')).words).toMatchObject({ icon: 'sparkle', art: undefined });
+  // What went wrong says so first.
+  expect(noteOf(entry('external-action', 'Something else', { media: film })).words).toMatchObject({ icon: 'warning', art: undefined });
+});

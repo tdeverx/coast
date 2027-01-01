@@ -1,6 +1,6 @@
 import { seedTmdbCatalogue } from './support/tmdb-catalogue';
 import {beforeAll,expect,test} from 'bun:test';
-import {and,eq,sql} from 'drizzle-orm';
+import {and,eq,sql,inArray} from 'drizzle-orm';
 import {getDb} from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import {jobExecution,JobYield,jobCheckpointLimit} from '../src/lib/server/queue/execution';
@@ -15,7 +15,7 @@ const movies='a'.repeat(32),shows='b'.repeat(32);
 const unrestricted=()=>({IsDisabled:false,EnableMediaPlayback:true,EnableRemoteAccess:true,EnableAllDevices:true,
   EnableAllFolders:true,EnabledFolders:[],BlockedMediaFolders:[],
   BlockedTags:[],AllowedTags:[],BlockUnratedItems:[],AccessSchedules:[]});
-type Remote={ProviderIds?:{Tmdb:string};Id:string;Type:string;Name:string;LocationType:string;SourceType?:string;RecursiveItemCount?:number;ParentId?:string;SeriesId?:string;IndexNumber?:number;ParentIndexNumber?:number;UserData:{Played:boolean;IsFavorite:boolean;PlayCount:number;PlaybackPositionTicks:number}};
+type Remote={ProviderIds?:{Tmdb:string};Id:string;Type:string;Name:string;LocationType:string;SourceType?:string;RecursiveItemCount?:number;OfficialRating?:string;ParentId?:string;SeriesId?:string;IndexNumber?:number;ParentIndexNumber?:number;UserData:{Played:boolean;IsFavorite:boolean;PlayCount:number;PlaybackPositionTicks:number}};
 beforeAll(async()=>{
   if(process.env.COAST_DB_TEST!=='1')return;
   await getDb().insert(s.systemSettings).values({key:'coast',value:{experimentalMusic:false,developerMode:true}})
@@ -272,6 +272,22 @@ run('C inherits the last completed inventory while B full verification is interr
   const [after]=await db.select().from(s.providerInstances).where(eq(s.providerInstances.id,f.instance.id));
   expect((after.settings.screenLibraryCensus as Record<string,{scanId:string}>)[movies].scanId).not.toBe(old);
   const d=await f.account();expect(await tryReuseScreenAccess(d.context)).toBe(f.titles.length);
+});
+
+run('a change on the first page counts the whole library anew, also when the scan stops in between',async()=>{
+  for(const stops of [false,true]) {
+    const f=await fixture(),db=getDb(),scan=()=>syncJellyfinUser(f.a.user.id,f.a.context.connection.id,undefined,f.a.context);
+    const census=async()=>((await db.select().from(s.providerInstances).where(eq(s.providerInstances.id,f.instance.id)))[0].settings.screenLibraryCensus as Record<string,{scanId:string}>)[movies]?.scanId;
+    await scan();const first=await census();
+    await scan();expect(await census()).toBe(first); // Nothing changed, so the count stands.
+    f.remote[0].OfficialRating='R';
+    if(stops){f.a.fail(100);await expect(scan()).rejects.toThrow('Census interruption');f.a.fail(null);}
+    await scan();
+    const now=await census();expect(now).toBeString();expect(now).not.toBe(first);
+    const filed=await db.select({snapshot:s.providerItems.snapshot}).from(s.providerItems).where(and(eq(s.providerItems.instanceId,f.instance.id),inArray(s.providerItems.externalId,[f.mappings[0].externalId,f.mappings[103].externalId])));
+    expect(filed.map(({snapshot})=>(snapshot.screenAccess as {libraries:Record<string,{scanId:string}>}).libraries[movies].scanId)).toEqual([now,now]);
+    const b=await f.account();expect(await tryReuseScreenAccess(b.context)).toBe(f.titles.length);
+  }
 });
 
 run('new Channel, unknown source or unknown location invalidates the retained completed library slot',async()=>{

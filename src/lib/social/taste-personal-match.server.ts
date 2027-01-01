@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {featureLabel} from '../topics';
 import {visibleTasteEvidence} from './taste-history.server';
 import {sql} from 'drizzle-orm';
@@ -10,7 +11,7 @@ import {maxTasteBatchSize} from './card-taste';
 import {feedbackRevisionSql,personalMatchVersion,tasteRevisionSql,targetFeatures} from './taste-cache.server';
 import {tasteRootJoin} from './taste-root.server';
 import {workTasteFeatures} from './work-features.server';
-import {familyKeys,familyFold,matchMetadata,readDonor,type MatchEvidence} from './taste-personal-evidence.server';
+import {familyKeys,familyFold,matchMetadata,readDonor,type MatchEvidence,type MatchMetadata} from './taste-personal-evidence.server';
 import {scorePersonalTaste,type PersonalTasteProfile} from './taste-personal';
 import type {TasteFeatures,TasteMedium} from './taste-profile';
 import type {Publication} from './taste-personal-publish.server';
@@ -173,10 +174,19 @@ async function publishedTargets(userId: string, workIds: readonly string[]) {
 }
 
 type ReadModels = (keys: Key[]) => Promise<Map<string, Stored>>;
+type Facts = {features: Map<string, TasteFeatures>; metadata: Map<string, MatchMetadata>};
+
+async function targetFacts(userId: string, targets: readonly Target[], config: FeatureConfig): Promise<Facts> {
+  const [features, metadata] = await Promise.all([
+    workTasteFeatures([...new Set(targets.flatMap(t=>[t.id,t.root]))],config.metadataSource,undefined,targets[0].region,userId,true),
+    matchMetadata([...new Set(targets.filter(t=>t.medium==='show'||t.medium==='movie').map(t=>t.root))])
+  ]);
+  return { features, metadata };
+}
 
 /** Both readers use the same features, independent family predictions and selected rules.
  * During a refresh the new publication is still private to the job until it commits. */
-async function matchTargets(userId: string, targets: Target[], config: FeatureConfig, inspect: boolean, read: ReadModels, traces?:Map<string,Map<Trait,number>>) {
+async function matchTargets(userId: string, targets: Target[], config: FeatureConfig, inspect: boolean, read: ReadModels, traces?:Map<string,Map<Trait,number>>, facts?: Facts) {
   const result = new Map<string, PersonalItemMatch>();
   const trained = new Set<string>();
   const primary = await read(targets.map(t => ({ medium: t.medium, fold: t.fold ?? -1 })));
@@ -190,10 +200,7 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
     return false;
   });
   if (!active.length) return { matches: result, trained, features: new Map<string, TasteFeatures>() };
-  const [features,metadata]=await Promise.all([
-    workTasteFeatures([...new Set(active.flatMap(t=>[t.id,t.root]))],config.metadataSource,undefined,active[0].region,userId,true),
-    matchMetadata([...new Set(active.filter(t=>t.medium==='show'||t.medium==='movie').map(t=>t.root))])
-  ]);
+  const { features, metadata } = facts ?? await targetFacts(userId, active, config);
   function keys(target:Target){
     const full=primary.get(referenceKey({medium:target.medium,fold:-1}));
     const aliases=full?.families??{};
@@ -260,24 +267,36 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
   return { matches: result, trained, features };
 }
 
+/** What a saved score was worked out from, next to the model: everything known about the title, as one short number. */
+const factsOf = (id: string, { features, metadata }: Facts) =>
+  createHash('md5').update(JSON.stringify([features.get(id) ?? null, metadata.get(id) ?? null])).digest('base64url').slice(0, 12);
+
 /** Provider-only refreshes read the published models. New models are decoded on demand,
- * one medium at a time, without populating the request cache before the revision check. */
-export function rowMatcher(userId: string, config: FeatureConfig, region: string, publication: Publication | null) {
+ * one medium at a time, without populating the request cache before the revision check.
+ * `same` says whether a title still has the score it was given for these facts, by this very model. */
+export function rowMatcher(userId: string, config: FeatureConfig, region: string, publication: Publication | null,
+  same: (id: string, facts: string) => boolean = () => false) {
   type Candidate = { id: string; medium: TasteMedium };
-  if (!publication) return async (batch: Candidate[]) => {
-    const targets = await publishedTargets(userId, batch.map(t => t.id));
-    return matchTargets(userId, targets, config, false, keys => references(userId, keys));
-  };
+  async function score(targets: Target[], read: ReadModels) {
+    const facts = targets.length ? await targetFacts(userId, targets, config) : { features: new Map<string, TasteFeatures>(), metadata: new Map<string, MatchMetadata>() };
+    const from = new Map(targets.map(({ id }) => [id, factsOf(id, facts)]));
+    const changed = targets.filter(({ id }) => !same(id, from.get(id)!));
+    const { matches, trained } = await matchTargets(userId, changed, config, false, read, undefined, facts);
+    return { matches, trained, from, features: facts.features };
+  }
+  if (!publication) return async (batch: Candidate[]) =>
+    score(await publishedTargets(userId, batch.map(t => t.id)), keys => references(userId, keys));
   const members = new Map(publication.members.map(m => [m.id, m.fold]));
   const saved = new Map(publication.models.map(m => [referenceKey(m), m]));
   const loaded = new Map<string, Stored>();
   let medium: TasteMedium;
   let localNames: TraitNames;
   const read: ReadModels = async keys => {
-    for (const key of keys) {
+    // Every other model is only good next to the one from everything, so that comes along.
+    for (const key of keys.length ? [{medium, fold: -1}, ...keys] : keys) {
       const id = referenceKey(key);
       if (loaded.has(id)) continue;
-      const row = saved.get(id)!;
+      const row = saved.get(id) ?? await keptModel(userId, key);
       loaded.set(id, keep({ ...row, model: JSON.parse(row.model), stamp: 'building' }, false, localNames, row.evidence.opinions ? await detailModel() : null));
     }
     return loaded;
@@ -288,11 +307,16 @@ export function rowMatcher(userId: string, config: FeatureConfig, region: string
       localNames = new TraitNames();
       medium = batch[0].medium;
     }
-    const targets = batch.map(({ id, medium }) => ({
+    return score(batch.map(({ id, medium }) => ({
       id, medium, root: id, kind: medium === 'music' ? 'album' : medium, region,
       fold: members.get(id) ?? null, stamp: 'building',
-    }));
-    await read([{medium, fold: -1}]);
-    return matchTargets(userId, targets, config, false, read);
+    })), read);
   };
+}
+
+/** A model that is as good for the new history as for the one it was made from. */
+async function keptModel(userId: string, {medium, fold}: Key) {
+  const [row] = await getSql()<{medium: TasteMedium; fold: number; model: string; evidence: MatchEvidence}[]>`
+    select medium,fold,model::text as model,evidence from user_taste_match_models where user_id=${userId} and medium=${medium} and fold=${fold}`;
+  return row;
 }

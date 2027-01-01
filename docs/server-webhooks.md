@@ -30,7 +30,7 @@ Home Assistant and “Something else” get this:
 { "id": "…", "kind": "arrivals", "title": "2 new on the server", "message": "Harbour Lights (2021)\nKeepers, 3 episodes", "lines": ["Harbour Lights (2021)", "Keepers, 3 episodes"], "url": "https://coast.example/library", "at": "2026-12-28T10:00:00.000Z" }
 ```
 
-`kind` is `arrivals`, `requests`, `trouble` or `test`. The `id` stays the same when a message is sent again. With a key, `x-coast-timestamp` holds the time in seconds and `x-coast-signature` holds `sha256=` and the HMAC-SHA256 of `<timestamp>.<body>`.
+`kind` is `arrivals`, `requests`, `trouble`, `automation` or `test`. An automation with “Send to a webhook” sends to every webhook of that kind that is on, whatever news it gets otherwise. The `id` stays the same when a message is sent again. With a key, `x-coast-timestamp` holds the time in seconds and `x-coast-signature` holds `sha256=` and the HMAC-SHA256 of `<timestamp>.<body>`.
 
 ## What keeps it safe
 

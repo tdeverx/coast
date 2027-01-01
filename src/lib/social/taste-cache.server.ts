@@ -1,6 +1,6 @@
 import { getFeatureConfig, requireFeature, type FeatureConfig } from '#lib/server/features.js';
 import { categoryEnabled } from '#lib/experimental.js';
-import {sql as query} from 'drizzle-orm';
+import {sql as query,type SQL} from 'drizzle-orm';
 import {getDb,getSql,type Database} from '#lib/server/db/index.js';
 import {getConfig} from '#lib/server/config.js';
 import {interestWorks} from '#lib/recommendations/interests.server.js';
@@ -32,7 +32,7 @@ export const readableTasteProfileSql=query`coast_feature_enabled(u.id,'personali
 // numeric result if it was calculated with the same scorer used for cache misses.
 // This one change schedules the existing worker once for the profile,
 // fitted models and ranked rows. Topic reads never queue an extra refresh.
-const shortlistScoreFormat = 'personal-6';
+export const shortlistScoreFormat = 'personal-6';
 /** Presence and ordinary shelf refreshes do not change a published taste profile. */
 export async function cardTastePublication(userId:string) {
  const [row]=await getDb().execute<{scope:string|null;revision:string|null}>(query`
@@ -58,6 +58,16 @@ export const tasteRevisionSql=query`${tastePolicySql}||':'||${feedbackRevisionSq
 export const publishedScoreRevisionSql=query`coalesce((select p.revision from user_taste_profiles p
  where p.user_id=u.id and ${readableTasteProfileSql} and split_part(p.revision,':',2)=${feedbackRevisionSql}
  and split_part(p.revision,':',-1)=${shortlistScoreFormat}::text order by p.medium limit 1),${tasteRevisionSql})`;
+/** A score stays as it was written for as long as nothing changes it. It can be read while the permissions, what
+ * they said and the scorer are the ones it was written under, whatever happened to their history since. */
+export const scoreRevision=(revision:string)=>{
+ const parts=revision.split(':');
+ return [parts[0],parts[1]??'',parts.at(-1)].join(':');
+};
+const scoreRevisionSql=(revision:SQL)=>query`concat_ws(':',split_part(${revision},':',1),split_part(${revision},':',2),split_part(${revision},':',-1))`;
+/** Whether a row of user_taste_scores can be read, by its revision. Every reader asks this. The person is looked up once, not for every row. */
+export const readableScoreSql=(userId:string,revision:SQL)=>query`${scoreRevisionSql(revision)}=(select ${scoreRevisionSql(query`published.revision`)}
+ from (select ${publishedScoreRevisionSql} as revision from users u where u.id=${userId}::uuid) published)`;
 // A provider list changes which titles need a warm score, independently of the viewer's evidence.
 const shortlistRevisionSql=query`coalesce((select max(s.updated_at)::text from recommendation_sets s
  left join provider_connections c on c.id=s.connection_id where s.connection_id is null or c.user_id=u.id),'')`;
@@ -69,8 +79,9 @@ const hasFreshShortlist=query`exists(select 1 from user_taste_profiles p where p
 export const personalMatchVersion=detailTasteOn?'personal-v11':'personal-v10';
 export const personalMatchRevision=query`${tasteRevisionSql}||':'||${personalMatchVersion}::text`;
 // A publication updates all admitted media atomically. Empty histories publish an empty model.
-const hasFreshMatches=query`exists(select 1 from user_taste_match_models m where m.user_id=u.id and m.fold=-1
- and m.revision=${personalMatchRevision} and m.published_at>now()-interval '7 days')`;
+// A medium that nothing changed keeps its model and the date of it, until that is a week old.
+const hasFreshMatches=query`coalesce((select min(m.revision)=max(m.revision) and min(m.revision)=${personalMatchRevision}
+ and min(m.published_at)>now()-interval '7 days' from user_taste_match_models m where m.user_id=u.id and m.fold=-1),false)`;
 const tasteRefreshDue=query`(not ${hasFreshTasteProfile} or not ${hasFreshShortlist} or not ${hasFreshMatches})`;
 /** Whose turn it is. A quick follow-up run is for those it is about: who said something new, has no profile yet, or
  * waited out the interval. Everyone else's history changes all day, and is worked out once per interval. */
@@ -254,7 +265,7 @@ async function buildLifetimeProfiles(userId:string,config:FeatureConfig,region:s
 }
 
 /** The same permissions, the same words of their own and the same scorer, whatever happened to their history. */
-const sameSay=(one:string,other:string)=>[one,other].map(revision=>revision.split(':')).map(parts=>[parts[0],parts[1],parts.at(-1)].join(':')).every((said,_,all)=>said===all[0]);
+const sameSay=(one:string,other:string)=>scoreRevision(one)===scoreRevision(other);
 async function loadPublishedProfiles(userId:string,revision:string){
  const rows=await getSql()<Array<{medium:TasteMedium;profile:LifetimeTasteProfile;reference:TasteReference}>>`
   select medium,profile,scoring as reference from user_taste_profiles where user_id=${userId} and revision=${revision}`;
@@ -288,9 +299,10 @@ export async function refreshTasteCaches(){
     snapshot.reuse?loadPublishedProfiles(user.id,snapshot.revision):buildLifetimeProfiles(user.id,config,snapshot.region),
     interestWorks(user.id)]):[new Map(),[]];
   const personal=await import('./taste-personal-publish.server');
-  const matches=snapshot.freshMatches?null:await personal.buildPersonalMatches(user.id,config,snapshot.region,votes);
+  const matches=snapshot.freshMatches?null:await personal.buildPersonalMatches(user.id,config,snapshot.region,votes,true);
   const { warmTasteScores } = await import('./taste-shortlist.server');
-  const scores = needsShortlist ? await warmTasteScores(user.id, snapshot.region, config, evidence, profiles, matches) : [];
+  const scores = needsShortlist ? await warmTasteScores(user.id, snapshot.region, config, evidence, profiles, matches,
+   revision => sameSay(revision, snapshot.revision)) : {write:[],remove:[]};
   // Recheck revisions after calculation; concurrent imports invalidate the result, not history.
   const progress:RefreshCheckpoint=checkpoint;
   checkpoint=await getDb().transaction<RefreshCheckpoint>(async(tx):Promise<RefreshCheckpoint>=>{
@@ -303,18 +315,21 @@ export async function refreshTasteCaches(){
    const applied=!!current&&(current.revision===snapshot.revision||current.late&&sameSay(current.revision,snapshot.revision))&&(!needsShortlist || (profiles.size > 0 && current.shortlist === snapshot.shortlist));
    if(applied&&matches)await personal.savePersonalMatches(tx,user.id,snapshot.revision+':'+personalMatchVersion,matches);
    if(applied&&needsShortlist){
-    await tx.execute(query`delete from user_taste_scores where user_id=${user.id}::uuid`);
+    // Most scores are what they were. Only the others are written.
+    if(scores.remove.length)await tx.execute(query`delete from user_taste_scores where user_id=${user.id}::uuid
+      and work_id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(scores.remove)}::text::jsonb))`);
     // Publish the complete enabled-medium set. An old disabled medium must not satisfy a later refresh.
     if(!snapshot.reuse)await tx.execute(query`delete from user_taste_profiles where user_id=${user.id}::uuid
       and not (medium = any(array[${query.join([...profiles.keys()].map(medium=>query`${medium}`),query`, `)}]::text[]))`);
     if(!snapshot.reuse)for(const [medium,{profile,reference}] of profiles)await tx.execute(query`insert into user_taste_profiles(user_id,medium,revision,profile,scoring,shortlist_revision) values(${user.id}::uuid,${medium},${snapshot.revision},${profile}::jsonb,${reference}::jsonb,${snapshot.shortlist}) on conflict(user_id,medium) do update set revision=excluded.revision,profile=excluded.profile,scoring=excluded.scoring,shortlist_revision=excluded.shortlist_revision,updated_at=now()`);
     if(snapshot.reuse)await tx.execute(query`update user_taste_profiles set shortlist_revision=${snapshot.shortlist} where user_id=${user.id}::uuid and revision=${snapshot.revision}`);
-    for (let offset = 0; offset < scores.length; offset += 1000) {
-     const batch = scores.slice(offset, offset + 1000);
+    for (let offset = 0; offset < scores.write.length; offset += 1000) {
+     const batch = scores.write.slice(offset, offset + 1000);
      await tx.execute(query`insert into user_taste_scores(user_id,work_id,score,confidence,revision,breakdown)
      select ${user.id}::uuid,(r->>'workId')::uuid,(r->>'score')::real,(r->>'confidence')::real,${snapshot.revision},
-      jsonb_build_object('returnTieBreak', r->'returnTieBreak', 'trained', r->'trained')
-     from jsonb_array_elements(${JSON.stringify(batch)}::text::jsonb) r`);
+      jsonb_build_object('returnTieBreak', r->'returnTieBreak', 'trained', r->'trained', 'from', r->'from')
+     from jsonb_array_elements(${JSON.stringify(batch)}::text::jsonb) r join works w on w.id=(r->>'workId')::uuid
+     on conflict(user_id,work_id) do update set score=excluded.score,confidence=excluded.confidence,revision=excluded.revision,breakdown=excluded.breakdown,updated_at=now()`);
     }
    }
    const next:RefreshCheckpoint={...progress,next:progress.next+1,checked:progress.checked+1,refreshed:progress.refreshed+Number(applied),deferred:progress.deferred+Number(!applied)};

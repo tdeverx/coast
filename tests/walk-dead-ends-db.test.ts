@@ -3,7 +3,7 @@ import { beforeAll, expect, test } from 'bun:test';
 import { getSql } from '../src/lib/server/db';
 import { getConfig } from '../src/lib/server/config';
 import { getFeatureConfig } from '../src/lib/server/features';
-import { people, saveEveryone } from '../src/lib/server/auth/people.server';
+import { people, saveEveryone as weighEveryone } from '../src/lib/server/auth/people.server';
 import { asksAnywhere } from '../src/lib/providers/seerr/connection.server';
 import { libraryArrives } from '../src/lib/server/queries/library-arrives';
 import { partyLacks } from '../src/lib/planning/parties.server';
@@ -23,6 +23,12 @@ beforeAll(async () => {
   owner = await user('owner', 'admin', true); admin = await user('admin', 'admin'); member = await user('member', 'user');
   [{ id: instance }] = await db<[{ id: string }]>`insert into provider_instances(provider,name,base_url,enabled) values('jellyfin',${`Walk ${crypto.randomUUID()}`},'http://walk.invalid',true) returning id`;
 });
+
+/** Looks at who it changes and then saves it, as the page does. */
+const saveEveryone = async (who: SessionUser, features: Record<string, boolean>) => {
+  const {version} = await weighEveryone(who, {features}) as {version:string};
+  return await weighEveryone(who, {features, confirm:version}) as {gets:Record<string, boolean>};
+};
 
 run('what everyone gets counts at once, and only for whoever has no other answer', async () => {
   expect((await people(owner)).gets).toMatchObject({ screen: true, homeProfiles: false });
