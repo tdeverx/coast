@@ -90,10 +90,14 @@ for (const topic of topics) {
 /** Raw spellings to check while gathering candidates. A candidate still
  * needs a title-level decision before it can appear on a page. */
 export const wordsFor = (trait: string) => [...(labels.get(trait) ?? [trait.slice(trait.indexOf(':') + 1)])];
+/** What search offers for a topic: itself, or the wider one it is found in. */
+export const searchName = (name: string) => byWord.get(key(name))?.searchAs ?? name;
+/** Whether narrower ones are found in it, so it answers to far more than its own name. */
+export const gathers = (name: string) => topics.some(({searchAs}) => searchAs === name);
 export const searchWords = (name: string) => {
   const topic = byWord.get(key(name));
   if (!topic) return [];
-  return [...topic.words, ...joined.flatMap(({words, sides}) => sides[0][0] === topic.name ? words : [])];
+  return [...topic.words, ...topics.flatMap(({words, searchAs}) => searchAs === topic.name ? words : []), ...joined.flatMap(({words, sides}) => sides[0][0] === topic.name ? words : [])];
 };
 
 export function joinedTopics(word: string, tags: readonly string[]): WorkTopic[] | undefined {
@@ -149,6 +153,10 @@ export function featureLabel({dimension, name}: {dimension:string; name:string})
 export function pageTopics(input: TopicInput): WorkTopic[] {
   return includingParents(resolveTopics(input));
 }
+
+/** What two wide topics are called together, where that has a name and a page of its own. */
+export const bothOf = (one: string, two: string) => topics.find(({ trait, parents }) => trait.startsWith('genre:') && parents?.length === 2
+  && parents.includes(one) && parents.includes(two) && one !== two);
 
 export function includingParents(topics: readonly WorkTopic[]): WorkTopic[] {
   const all = new Map<TopicKey, WorkTopic>();

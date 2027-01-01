@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { sql, type SQL } from 'drizzle-orm';
-import { topicFilter, topicsFor } from '#lib/catalogue/topics.server.js';
-import { isBucket, topicAt } from '#lib/topics.js';
+import { surePages, topicFilter, topicsFor } from '#lib/catalogue/topics.server.js';
+import { isBucket, searchName, topicAt } from '#lib/topics.js';
 import { categoryEnabled } from '#lib/experimental.js';
 import { workCards } from '#lib/collection/query.server.js';
 import { getDb, getSql } from '#lib/server/db/index.js';
@@ -13,8 +13,10 @@ import { PAGE_SIZE, pageNumberSchema, pagination } from '#lib/server/queries/pag
 import { permittedMediaSources } from '#lib/server/queries/media.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { publicMedia } from '#lib/social/public.server.js';
-import { browseRowTitle, catalogueRowTitle } from './row-titles';
-import { browseVariants, dynamicKinds, type BrowseVariant, type DynamicKind, type DynamicMedium, type DynamicRow, type TopicHere } from './model';
+import { browseRowTitle, catalogueRowTitle, genreRowTitle } from './row-titles';
+import { browseVariants, dynamicKinds, type BrowseVariant, type DynamicKind, type DynamicMedium, type DynamicRow, type TopicHere, type TopicRow } from './model';
+import { topicRowsOf } from './topic-rows';
+import { topicLiking } from './topic-liking.server';
 import { browseSources, libraryKinds } from './browse-sources.server';
 import { kindsByMedium, providerGenreKey, starterGenres, supportsProviderRow } from './row-catalog';
 import { providerCards, unseenProviderCards } from './browse-remote.server';
@@ -92,7 +94,8 @@ export function searchableTopics(userId: string, signal?: AbortSignal) {
   return withReadCancellation(signal, async () => {
     const topics = await catalogueTopics(userId, {search:true});
     const seen = new Set<string>();
-    return topics.flatMap(({genre}) => {
+    return topics.flatMap(one => {
+      const genre = searchName(one.genre);
       const key = genre.toLowerCase();
       if (seen.has(key)) return [];
       seen.add(key);
@@ -116,6 +119,31 @@ export function topicHere(userId: string, asked: string, signal?: AbortSignal): 
         where ${matches!} and kind in (${sql.join(kinds.map(kind => sql`${kind}`), sql`,`)}) group by kind`));
     }))).flat(), years = all.flatMap(({since}) => since ?? []);
     return { here: all.map(({kind, total}) => ({kind, total})), since: years.length ? Math.min(...years) : undefined };
+  });
+}
+
+/** The rows that a genre or a theme is made of, out of the titles the viewer may see. What fits them best comes first. */
+export function topicRows(userId: string, asked: string, signal?: AbortSignal): Promise<{ rows: TopicRow[] }> {
+  const name = topicAt(v.parse(genreSchema, asked), new URLSearchParams({ exact: isBucket(asked) ? '1' : '' }));
+  return withReadCancellation(signal, async () => {
+    const config = await getFeatureConfig(userId);
+    if (isBucket(name) || config.libraryOnly && !config.homeParts?.discover) return { rows: [] };
+    const categories = mediumSchema.options.filter(category => categoryEnabled(config, category) && (!config.libraryOnly || category === 'screen'));
+    const limit = await homeLimit(userId, sql`item.id`);
+    const liking = config.features.personalisation ? await topicLiking(userId) : undefined;
+    const lists = await Promise.all(categories.map(async category => {
+      const matches = await topicFilter(category, sql`id`, name);
+      const kinds = kindsByMedium[category].filter(kind => kind !== 'comic' && kind !== 'book' || categoryEnabled(config, kind));
+      const titles = Array.from(await getDb().execute<{id:string;kind:DynamicKind}>(sql`
+        select id,kind from (${catalogue(category, userId, limit, false)}) eligible
+        where ${matches!} and kind in (${sql.join(kinds.map(kind => sql`${kind}`), sql`,`)})`));
+      const labels = await topicsFor(titles.map(({id}) => id), category);
+      const of = (kind?: DynamicKind) => titles.filter(one => !kind || one.kind === kind).map(({id}) => ({ id, pages: labels.has(id) ? surePages(labels.get(id)!) : [] }));
+      // Movies and shows are one row, as a theme seldom has enough of each. The other kinds have their own.
+      return category === 'screen' ? topicRowsOf(name, of(), liking)
+        : kinds.flatMap(kind => topicRowsOf(name, of(kind), liking, true).map(row => ({ ...row, kind: kind as TopicRow['kind'] })));
+    }));
+    return { rows: lists.flat() };
   });
 }
 
@@ -176,22 +204,24 @@ export async function genericFeed(userId: string | null, url: URL, signal?: Abor
 
 export async function genericRecommendationRows(userId: string | null, feature: 'row' | 'recommendations', url: URL, signal?: AbortSignal) {
   const { category, seed, kinds, limit } = await discoveryScope(userId, url, signal);
-  const kind = v.parse(v.picklist(dynamicKinds), url.searchParams.get('kind'));
-  if (!kinds.includes(kind)) throw new AppError(404, 'This discovery type is unavailable.', 'feature_disabled');
+  // Only a row about a topic can hold movies and shows together.
+  const kind = feature === 'row' && category === 'screen' && !url.searchParams.has('kind') ? undefined : v.parse(v.picklist(dynamicKinds), url.searchParams.get('kind'));
+  if (kind && !kinds.includes(kind)) throw new AppError(404, 'This discovery type is unavailable.', 'feature_disabled');
+  const also = feature === 'row' && url.searchParams.has('also') ? topicAt(v.parse(genreSchema, url.searchParams.get('also'))) : null;
   const genre = feature === 'row' ? topicAt(v.parse(genreSchema,url.searchParams.get('genre')), url.searchParams) : null;
   const number = v.parse(pageNumberSchema,Number(url.searchParams.get('page')??1));
   const available = url.searchParams.get('available')==='true';
-  const {total,items} = await cataloguePage(userId,limit,category,kind,number,seed,genre,available,false,signal);
-  return {...pagination(total,number),total,items,title:catalogueRowTitle(kind,genre)};
+  const {total,items} = await cataloguePage(userId,limit,category,kind ? [kind] : kinds,number,seed,genre,available,false,signal,also);
+  return {...pagination(total,number),total,items,title:kind ? catalogueRowTitle(kind,genre) : genreRowTitle(category,genre!)};
 }
 
-async function cataloguePage(userId: string | null, limit: SQL | undefined, category: DynamicMedium, kind: DynamicKind, number: number, seed: string,
-  genre: string | null, available: boolean, upcoming: boolean, signal?: AbortSignal) {
-  const matches = await topicFilter(category, sql`id`, genre);
+async function cataloguePage(userId: string | null, limit: SQL | undefined, category: DynamicMedium, kinds: readonly DynamicKind[], number: number, seed: string,
+  genre: string | null, available: boolean, upcoming: boolean, signal?: AbortSignal, also?: string | null) {
+  const matches = await topicFilter(category, sql`id`, genre, also);
   const dateOrder = upcoming ? sql`asc` : sql`desc nulls last`;
   const [row] = await getDb().execute<{total:number;ids:string[]}>(sql`
     with catalogue as not materialized (${catalogue(category,userId,limit,available,upcoming)}), sample as materialized (
-      select id,release_date from catalogue where kind=${kind}
+      select id,release_date from catalogue where kind in (${sql.join(kinds.map(kind => sql`${kind}`), sql`,`)})
       ${matches ? sql`and ${matches}` : sql``}
       order by release_date ${dateOrder},id limit ${samplePerKind}
     ), count as (select count(*)::int as total from sample)
@@ -218,7 +248,7 @@ export async function browseRows(userId: string | null, mode: 'generic' | 'perso
     throw new AppError(404,'This discovery row is unavailable.','feature_disabled');
   const title = browseRowTitle(kind,variant,genre);
   if (variant==='library' || variant==='upcoming') {
-    const {total,items} = await withReadCancellation(signal,()=>cataloguePage(userId,limit,category,kind,number,seed,genre??null,variant==='library',variant==='upcoming',signal));
+    const {total,items} = await withReadCancellation(signal,()=>cataloguePage(userId,limit,category,[kind],number,seed,genre??null,variant==='library',variant==='upcoming',signal));
     return {...pagination(total,number),total,items,title};
   }
   const sources = await withReadCancellation(signal,()=>browseSources(category,config.enableTrakt));

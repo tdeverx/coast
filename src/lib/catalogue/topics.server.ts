@@ -119,14 +119,22 @@ export async function topicsFor(ids: string[], category?: DynamicMedium) {
   return (await readTopics(metadataSource, [...new Set(ids)])).titles;
 }
 
+/** The pages a title is on for certain: not those of the other side of a joined label. */
+export const surePages = ({ names, pages, certain }: Pick<Labels, 'names' | 'pages' | 'certain'>) =>
+  pages.filter(page => certain.includes(page) || !names.includes(page));
+
 /** Candidate IDs only. The enclosing catalogue query applies scope,
- * availability, home limits and pagination in that order. */
-export async function topicFilter(category: DynamicMedium, id: SQL, name?: string | null) {
+ * availability, home limits and pagination in that order.
+ * `also`: only what is about this too, and about both for certain. */
+export async function topicFilter(category: DynamicMedium, id: SQL, name?: string | null, also?: string | null) {
   if (!name) return;
   const {metadataSource} = await getConfig();
   const {groups} = await indexFor(category, metadataSource);
-  const match = (isBucket(name) ? name : topicName(name)).toLowerCase();
-  const matches = groups.flatMap(({ids, labels}) => labels.pages.some(label => label.toLowerCase() === match) ? ids : []);
+  const wanted = [name, ...(also ? [also] : [])].map(name => (isBucket(name) ? name : topicName(name)).toLowerCase());
+  const matches = groups.flatMap(({ids, labels}) => {
+    const pages = (also ? surePages(labels) : labels.pages).map(label => label.toLowerCase());
+    return wanted.every(name => pages.includes(name)) ? ids : [];
+  });
   // Unnest once, avoiding repeated scans of a large array in a prepared generic plan.
   return sql`${id} in (select unnest(${'{' + matches.join(',') + '}'}::uuid[]))`;
 }
