@@ -48,7 +48,7 @@ export const genre = (name: string): Fill => (hands) => {
   const asked = new Asked<TopicHere>(`topics/here?${new URLSearchParams({ name })}`);
   $effect(() => { if (!hands.can.all) return; void hands.revision; untrack(() => void asked.load()); return asked.stop; });
   /** The way to the page it is part of: the one search finds it in, or else the ones right above it. */
-  const within = (topic?.searchAs ? [topic.searchAs] : (topic && topicOf.get(topic.trait)?.parents) ?? []).map((one) => ({ label: `Part of ${one}`, href: hands.can.all ? labelPath(one) : undefined }));
+  const within = (topic?.searchAs ? [topic.searchAs] : (topic && topicOf.get(topic.trait)?.parents) ?? []).map((one) => (hands.can.all ? { label: one, href: labelPath(one) } : one));
   const here = $derived(asked.answer?.here ?? []), total = $derived(here.reduce((sum, one) => sum + one.total, 0));
   /** Out of the first rows, so nothing more is asked for, a movie and a show in turn. They are picked once, so the top stays as it is while more rows come. */
   let picked = $state.raw<Shown[]>([]);
@@ -65,7 +65,7 @@ export const genre = (name: string): Fill => (hands) => {
   const none = $derived(visit.over && !visit.items.length);
   return {
     name, get waits() { return waits ? { stage: 'loading' as const, what: 'genre', again: () => {} } : none ? { stage: 'gone' as const, what: 'genre', again: () => {} } : undefined; },
-    get top() { return [{ id: `genre ${name}`, name, wall: walled(picked.flatMap(({ talls }) => talls.slice(0, 1))), facts: [kind, ...within, ...here.map((one) => many(one.total, one.kind))], note: total ? `${total.toLocaleString()} in your library` : undefined }]; },
+    get top() { return [{ id: `genre ${name}`, name, wall: walled(picked.flatMap(({ talls }) => talls.slice(0, 1))), path: within, facts: [kind, ...here.map((one) => many(one.total, one.kind))], note: total ? `${total.toLocaleString()} in your library` : undefined }]; },
     acts: () => ({ main: main && [main], person: what }),
     get rows() {
       return [
