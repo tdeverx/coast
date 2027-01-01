@@ -222,14 +222,17 @@ export function linkScroll(host: HTMLElement, link: Link, held: () => boolean = 
     event.preventDefault();
     if (!stuck(el)) glide(el, way, by);
   };
-  const doc = host.ownerDocument;
+  const doc = host.ownerDocument, view = doc.defaultView;
+  // Space belongs first to what plays, which listens on the window. So that is asked last of all there, as the browser's own scrolling is.
+  const onDown = (event: KeyboardEvent) => { if (event.key === ' ' && view) view.addEventListener('keydown', onKey, { once: true }); else onKey(event); };
   host.addEventListener('wheel', onWheel, { passive: false });
-  doc.addEventListener('keydown', onKey);
+  doc.addEventListener('keydown', onDown);
   return () => {
     halt();
     for (const row of rows.values()) leave(row);
     host.removeEventListener('wheel', onWheel);
-    doc.removeEventListener('keydown', onKey);
+    doc.removeEventListener('keydown', onDown);
+    view?.removeEventListener('keydown', onKey);
   };
 }
 
