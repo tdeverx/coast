@@ -16,7 +16,7 @@
   import { resized } from '../../coastal/materials/resized';
   import Soft from '../../coastal/materials/Soft.svelte';
   import { moves, waits } from '../../coastal/tokens/hands';
-  import { heart, painter, type Shot, type Sign } from './painter';
+  import { painter, type Shot, type Sign } from './painter';
   import { takes, type Put, type Take } from './takes';
 
   let { titles, take, slow = false, trailers = false, hold = 2.5, shown = $bindable(0), actions }: {
@@ -44,12 +44,12 @@
     shots.set(one.id, paint!.shot(art, art.naturalWidth, art.naturalHeight));
     if (one.logo) {
       const logo = await load(one.logo); solidOf(logo);
-      signs.set(one.id, { ...paint!.sign(logo), ...heart(logo, logo.naturalWidth, logo.naturalHeight) });
+      signs.set(one.id, paint!.sign(logo, logo.naturalWidth, logo.naturalHeight));
     } else {
       // A name in letters is a window as well.
       const room = new OffscreenCanvas(1024, 256), pen = room.getContext('2d')!; await document.fonts.ready;
-      pen.font = '800 200px Inter'; const size = Math.min(200, (200 * 1000) / pen.measureText(one.name).width); pen.font = `800 ${size}px Inter`; pen.textBaseline = 'middle'; pen.fillText(one.name, 0, 128);
-      signs.set(one.id, { ...paint!.sign(room), ...heart(room, 1024, 256) });
+      pen.font = '800 200px Inter'; const size = Math.min(200, (200 * 1000) / pen.measureText(one.name).width); pen.font = `800 ${size}px Inter`; pen.textBaseline = 'middle'; pen.fillStyle = 'white'; pen.fillText(one.name, 0, 128);
+      signs.set(one.id, paint!.sign(room, 1024, 256));
     }
   }
 
@@ -62,10 +62,17 @@
   const words = (id: string) => header?.querySelector<HTMLElement>(`[data-words="${CSS.escape(id)}"]`);
   const write = (id: string, [name, rest]: readonly [Put, Put]) => { const on = words(id); put(on?.querySelector<HTMLElement>('.name'), name); put(on?.querySelector<HTMLElement>('.rest'), rest); };
 
+  /** The logo that comes, where it will stand. Asked until it is there: a slow page draws it a moment later. */
+  function find(id: string) {
+    const on = words(id)?.querySelector('.name'), own = signs.get(id); if (!on || !own) return;
+    const logo = on.querySelector('img') ?? on, [x, y, w, h] = boxOf(logo) as [number, number, number, number]; if (w < 2) return;
+    return { ...own, box: logo === on ? [x, y + h / 2 - w / 8, w, w / 4] : [x, y, w, h] };
+  }
   /** Everything as it is at this moment. */
   function draw() {
     if (!paint || !canvas || !header || !ready) return;
     const from = titles[shown]!, d = going?.d ?? 1, to = titles[going?.to ?? at(shown + 1)]!, of = (i: number) => shots.get(titles[at(i)]!.id)!;
+    if (going && way.shader === 'name') sign ??= find(to.id);
     paint.draw({
       shader: way.shader, p: going ? p : 0, d, from: held ?? shots.get(from.id)!, to: shots.get(to.id)!, behind: of(shown - d), beyond: of(shown + 2 * d),
       ground: getComputedStyle(header).getPropertyValue('--canvas').trim(), corner: 20, card, ages: [age.get(from.id) ?? 0, age.get(to.id) ?? 0], sign,
@@ -85,11 +92,7 @@
     card = corner ? boxOf(corner) : undefined;
     going = { to: at(shown + d), d }; p = 0; past = false; sign = undefined; phase = 'picture';
     const to = titles[going.to]!; age.set(to.id, 0);
-    void tick().then(() => {
-      const on = going && words(to.id)?.querySelector('.name'), own = signs.get(to.id); if (!on || !own) return;
-      const logo = on.querySelector('img') ?? on; let box = boxOf(logo); if (logo === on) box = [box[0]!, box[1]! + box[3]! / 2 - box[2]! / 8, box[2]!, box[2]! / 4];
-      sign = { ...own, box }; draw();
-    });
+    void tick().then(draw);
     draw();
   }
   function done(there: boolean) {

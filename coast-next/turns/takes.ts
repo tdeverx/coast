@@ -39,7 +39,7 @@ export const takes: Take[] = [
     words: refocus(0.35, 0.5) },
   { no: 5, name: 'Step back', shader: 'back', on: 1.5, how: 'The view steps back until the titles stand in a row, moves one along, and goes in again.', suits: 'Showing that there are more of them, and where you are.', but: 'Long, so better by hand than every ten seconds.', veil: (p) => 1 - e(0, 0.3, p) * (1 - e(0.7, 1, p)),
     words: (p) => ({ old: [soft(1 - e(0, 0.2, p)), soft(1 - e(0, 0.15, p))], next: [soft(e(0.75, 0.95, p)), soft(e(0.82, 1, p))] }) },
-  { no: 6, name: 'Through the name', shader: 'name', on: 1.7, how: 'The next logo lights up as a window into its picture, and you fly through a letter.', suits: 'The one people remember. Good for a premiere or a picked title.', but: 'Too much for every turn, and a title without a logo uses its name in letters.',
+  { no: 6, name: 'Through the name', shader: 'name', on: 1.7, how: 'The next logo comes to the middle, its picture opens up inside the letters, and you fly into one of them.', suits: 'The one people remember. Good for a premiere or a picked title.', but: 'Too much for every turn, and a title without a logo uses its name in letters.',
     veil: (p) => 1 - 0.85 * e(0, 0.15, p) * (1 - e(0.7, 0.95, p)),
     words: (p) => ({ old: [soft(1 - e(0, 0.16, p)), soft(1 - e(0, 0.12, p))], next: [soft(e(0.8, 1, p)), soft(e(0.84, 1, p))] }) },
   { no: 7, name: 'Slats', shader: 'slats', on: 1.2, how: 'The picture is a wall of slats that turn over one after another, like an old billboard.', suits: 'Something playful, and it goes with the slices on show pages.', but: 'Cuts through faces while it turns.',

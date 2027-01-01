@@ -28,7 +28,7 @@ export const head = `#version 300 es
 precision highp float;
 in vec2 q; out vec4 o;
 uniform vec2 px; uniform float p, d, corner; uniform vec3 ground; uniform vec4 card; uniform vec2 ages;
-uniform sampler2D uN; uniform vec4 sign; uniform vec2 pivot; uniform float deep;
+uniform sampler2D uN, uW; uniform vec4 sign; uniform vec2 pivot; uniform float deep;
 const float PI = 3.14159265;
 float e(float a, float b, float x) { return smoothstep(a, b, x); }
 float lum(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
@@ -91,16 +91,30 @@ export const shaders: Record<string, string> = {
     return mix(ground, c, clamp(.5 - off, 0., 1.) * mix(1., mix(.45, 1., lit), away));
   }`,
 
-  name: `vec3 turn(float a) {
-    float r = clamp(p, 0., 1.), fly = clamp((r - .14) / .74, 0., 1.); fly = fly * fly * .6 + fly * .4;
-    float s = exp(min(fly, 1.) * deep); vec2 hub = sign.xy + pivot * sign.zw;
-    vec2 v = pivot + (q * px - hub) / (sign.zw * s);
-    float in_ = v.x > 0. && v.x < 1. && v.y > 0. && v.y < 1. ? textureLod(uN, v, 0.).a : 0.;
-    float m = max(e(.35, .65, in_) * e(0., .16, r), e(.72, .94, r));
-    vec3 t = T((q - .5) / (1. + .12 * (1. - e(.2, 1., r))) + .5, a, 0.);
-    /* Lit from behind until it is the picture itself. */
-    t = mix(t, t * 1.35 + .14, 1. - e(.3, .8, r));
-    vec3 f = mix(ground, F((q - .5) / (1. + .08 * r) + .5, a, 2. * e(0., .3, r)), 1. - .72 * e(0., .22, r));
+  name: `/* In curves between the spots instead of straight lines, so a letter stays round at any size. */
+  float smoothly(sampler2D t, vec2 v) {
+    vec2 n = vec2(textureSize(t, 0)), c = v * n - .5, i = floor(c), f = c - i, g = 1. - f;
+    vec2 w0 = g * g * g / 6., w1 = (4. - 6. * f * f + 3. * f * f * f) / 6., w3 = f * f * f / 6., w2 = 1. - w0 - w1 - w3, a = w0 + w1, b = w2 + w3;
+    vec2 lo = (i - .5 + w1 / a) / n, hi = (i + 1.5 + w3 / b) / n;
+    return a.y * (a.x * texture(t, lo).r + b.x * texture(t, vec2(hi.x, lo.y)).r) + b.y * (a.x * texture(t, vec2(lo.x, hi.y)).r + b.x * texture(t, hi).r);
+  }
+  vec3 turn(float a) {
+    float r = clamp(p, 0., 1.), fly = clamp((r - .16) / .7, 0., 1.), far = length(px);
+    float s = exp(fly * fly * (3. - 2. * fly) * deep);
+    /* From where the logo stands to the middle of the picture, so what it flies into is in front of whoever looks. */
+    vec2 hub = mix(sign.xy + pivot * sign.zw, px * vec2(.5, .45), e(.12, .62, r)), v = pivot + (q * px - hub) / (sign.zw * s);
+    /* How far inside of a letter, in px. Near the end the letters swell until they meet, so nothing of the old picture is ever left over. */
+    vec2 in_ = clamp(v, 0., 1.);
+    float inside = smoothly(uW, in_) * sign.z * s - length((v - in_) * sign.zw * s), swell = far * pow(e(.5, .92, r), 2.2);
+    vec3 f = mix(ground, F((q - .5) / (1. + .1 * r) + .5, a, 2.5 * e(0., .3, r)), 1. - .68 * e(0., .2, r));
+    vec3 t = T((q - .5) / (1. + .16 * (1. - e(.2, 1., r))) + .5, a, 0.);
+    /* It is the logo in its own colours first, and its picture comes up in it as it grows. So it can be read over and with every picture. */
+    vec4 own = textureLod(uN, in_, max(0., -log2(s)));
+    /* As drawn while it is small, glow and small print too, and by its shape once it is large. */
+    float m = mix(v == in_ ? own.a : 0., clamp(.5 + inside + swell, 0., 1.), e(1.4, 3.2, s)) * e(.02, .15, r);
+    vec3 ink = own.rgb / max(own.a, .05); ink = mix(ink, vec3(1.), .25 * (1. - lum(ink)));
+    float open_ = e(.2, .46, r);
+    t = mix(ink, t, open_) + (.35 + .6 * t) * exp(-max(inside + swell, 0.) / (2. + min(s, 8.))) * open_ * (1. - e(.6, .9, r));
     return mix(f, t, m);
   }`,
 
