@@ -1,6 +1,6 @@
 import { getFeatureConfig, requireFeature, type FeatureConfig } from '#lib/server/features.js';
 import { categoryEnabled } from '#lib/experimental.js';
-import {sql as query} from 'drizzle-orm';
+import {sql as query,type SQL} from 'drizzle-orm';
 import {getDb,getSql,type Database} from '#lib/server/db/index.js';
 import {getConfig} from '#lib/server/config.js';
 import {interestWorks} from '#lib/recommendations/interests.server.js';
@@ -64,6 +64,10 @@ export const scoreRevision=(revision:string)=>{
  const parts=revision.split(':');
  return [parts[0],parts[1]??'',parts.at(-1)].join(':');
 };
+const scoreRevisionSql=(revision:SQL)=>query`concat_ws(':',split_part(${revision},':',1),split_part(${revision},':',2),split_part(${revision},':',-1))`;
+/** Whether a row of user_taste_scores can be read, by its revision. Every reader asks this. The person is looked up once, not for every row. */
+export const readableScoreSql=(userId:string,revision:SQL)=>query`${scoreRevisionSql(revision)}=(select ${scoreRevisionSql(query`published.revision`)}
+ from (select ${publishedScoreRevisionSql} as revision from users u where u.id=${userId}::uuid) published)`;
 // A provider list changes which titles need a warm score, independently of the viewer's evidence.
 const shortlistRevisionSql=query`coalesce((select max(s.updated_at)::text from recommendation_sets s
  left join provider_connections c on c.id=s.connection_id where s.connection_id is null or c.user_id=u.id),'')`;

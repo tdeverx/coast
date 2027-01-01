@@ -1,5 +1,6 @@
 import {beforeAll,expect,test} from 'bun:test';
 import {getSql} from '../src/lib/server/db';
+import {topicLiking} from '../src/lib/recommendations/topic-liking.server';
 import {recommendationRows} from '../src/lib/recommendations/query.server';
 import {refreshTasteCaches} from '../src/lib/social/taste-cache.server';
 import {answerTitle} from '../src/lib/social/title-taste.server';
@@ -102,11 +103,13 @@ run('rows and cards still read the scores that were kept', async () => {
   const read = async () => [...await selectedItemMatches(owner,ids)].map(([id,{score,pending}]) => [id,score,pending]);
   const before = await read();
   expect(before.every(([,,pending]) => pending === false)).toBe(true);
-  const ranked = await rank();
+  const ranked = await rank(), liked = async () => (await topicLiking(owner))(ids.slice(0,4),'genre:drama'), liking = await liked();
+  expect(liking).not.toBe(0);
   await stir();
   await refreshTasteCaches();
   expect(await read()).toEqual(before);
   expect(await rank()).toEqual(ranked);
+  expect(await liked()).toBe(liking);
 });
 
 run('a model is worked out again after a week, and what someone says counts at once', async () => {
