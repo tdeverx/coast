@@ -32,7 +32,7 @@
   const picks = $derived(everyone && (isSwitch ? pair : setting?.kind === 'choice' ? setting.options : kind === 'age' || kind === 'bitrate' ? choices(right, value) : undefined));
   const pick = (to: string) => (to === same ? everyone!.onleave() : onchange(isSwitch ? to === 'on' : setting ? to : valueOf(right, to)));
   /** One of Jellyfin's own settings, for the line every page of settings draws. Its libraries are those of the server. */
-  const drawn = $derived(setting && { ...setting, line: line ?? (everyone?.on ? 'As everyone' : setting.line) });
+  const drawn = $derived(setting && { ...setting, line: line ?? ([everyone?.on && 'As everyone', setting.line].filter(Boolean).join(', ') || undefined) });
   const sets: Sets = {
     value: () => value as Value, set: (_, to) => onchange(to), off: () => false, changed: () => !!onreset, back: () => onreset?.(), of: (all) => all,
     options: ({ id }) => (id === 'EnableContentDeletionFromFolders' ? [...shelves, ...some.filter((id) => !shelves.some(({ value }) => value === id)).map((id) => ({ value: id, label: names[id] ?? 'A library' }))] : undefined),

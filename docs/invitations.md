@@ -8,6 +8,16 @@ For a group with a Jellyfin account, Coast selects the server automatically when
 
 **Backstage → People** changes one person’s access or a whole group’s. Coast keeps existing restrictions until a queued Jellyfin policy change is verified. Expiring memberships receive a renewal notice during the last seven days. Renewal preserves account history. Submitting Profile opens Library as soon as the required access checks finish. Invited users can review or retry background imports from their account settings.
 
+## Everyone and the other groups
+
+**Everyone** is the group everyone is in. It has the same page and the same settings as any other group; only its name, deleting it and choosing who is in it are left out. What a person has of their own counts before their group, and their group before Everyone. A group leaves a setting to Everyone with **As everyone**, and whoever has no group follows Everyone. The limits of the server itself still hold for all of them.
+
+**More in Jellyfin**, on Everyone, a group and a person, holds the rest of what Jellyfin keeps of an account: downloads, Live TV, devices and how many can be signed in at once, tags, what they may change and how Jellyfin starts out. Only accounts Coast made in Jellyfin have it.
+
+An update changes nobody. A group from before keeps what it said, and leaves open what it never did. Saving Everyone first says who it changes. Whoever has no group and had something else than everyone keeps that, and it then stands on their page as their own. A library Everyone names only counts for a group on the server that has it. How Jellyfin starts out is written when it changes, so what someone later chose in Jellyfin stays.
+
+What a group leaves open stands filled in among its defaults, with the list of it in `invite_presets.open_rights`, so an invitation never has to look further than its group. What Everyone says about Jellyfin is in `system_settings` under `everyone`.
+
 An invitation can also go to an email address, once the server can [send email](sign-in.md#letters). The letter has a link and a short code of its own, on a ticket, separate from the code the inviter sees. The short code is eight letters that are hard to mix up, and works wherever Coast asks for an invite. Coast keeps it only with its own key over it, and takes ten tries from one address and 300 from everyone together in 15 minutes. Whoever joins with either has shown that the address is theirs, so Coast confirms it, and they can join without a password. The inviter’s own code does not confirm anything. If the letter cannot be sent, the invitation is revoked and the inviter is told. Replacing such an invitation sends a new letter.
 
 An invitation with only a Coast account counts as the answer for that person: they get in without Jellyfin, also where the server asks everyone else for it. A server that asks for Trakt still does. In new Coast, whoever invites or makes an account says which group it is for, or **No group**, before it can be sent.

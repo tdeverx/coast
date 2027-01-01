@@ -6,13 +6,13 @@ An administrator decides who may use a feature in **Backstage → People** in th
 
 Only the server owner can change **Backstage → People → Admins → In Coast**. Other admins with access to People can see the settings. One choice applies to all admins for each of Movies and shows, Music, Games, Books, Comics, Playing, Reader, Friends, Online status, Parties, Planning and Upcoming, Sharing links, Requests, Recommendations, Matches on cards, Home profiles, Keys for apps and New interface.
 
-- **As the server** keeps each account’s existing permissions, including personal grants and refusals. This is the default for everything except New interface.
+- **As everyone** keeps each account’s existing permissions, including personal grants and refusals. This is the default for everything except New interface.
 - **On** gives permission. Each admin still chooses whether to use it in **Settings → Features**. New interface starts with permission for all admins and remains available to the owner.
 - **Off** withdraws permission. Coast ends affected work and closes a withdrawn home’s shared sessions. The personal choice is kept for later.
 
 The owner is exempt from these shared choices. Library-only accounts are excluded. Membership restrictions and dependencies still apply, including Social for Parties and Playback for sharing. A managed home follows the effective interface of the person who runs it. Changes of role or ownership take effect without overwriting personal feature settings.
 
-The owner’s `POST /api/v1/admin/areas` accepts a `features` object. Send `true` for On, `false` for Off or `null` to return a feature to As the server. Omitted keys stay unchanged. Coast records the change in `admins.areas` and stores the shared choices in `adminFeatures` alongside `adminAreas`. General server settings cannot change them.
+The owner’s `POST /api/v1/admin/areas` accepts a `features` object. Send `true` for On, `false` for Off or `null` to return a feature to As everyone. Omitted keys stay unchanged. Coast records the change in `admins.areas` and stores the shared choices in `adminFeatures` alongside `adminAreas`. General server settings cannot change them.
 
 ## Titles and artwork
 
@@ -20,13 +20,13 @@ Under **Backstage → People → Admins → Parts of the server**, **Titles and 
 
 ## Features for everyone
 
-**Backstage → People → What everyone gets** sets what the server gives each account that has no other answer from its group or of its own: everything in the list above except New interface. This is what **As the server** means in a group. Admins who can change People can change it, and others can look.
+**Backstage → People → Everyone** is the group everyone is in. Under **In Coast** it says what each account gets that has no other answer from its group or of its own: everything in the list above except New interface. This is what **As everyone** means in a group. What it says about Jellyfin is in [Invitations](invitations.md#everyone-and-the-other-groups). Admins who can change People can change it, and others can look.
 
 Planning and Upcoming and Matches on cards are on for everyone, also after an update from a version where they were off. Planning a party needs Parties as well as Planning and Upcoming. A line under a feature says what else it needs: Friends for Online status and Parties, Playing for Sharing links, Recommendations for Matches on cards.
 
 Home profiles are allowed by this, and each person still turns them on. Sharing links reach admins, and everyone else gets them from their group or of their own. New interface is given to groups and people only.
 
-`POST /api/v1/admin/everyone` takes any of the features with `true` or `false`. Coast records the change in `server.features`. General server settings cannot change them.
+`POST /api/v1/admin/everyone` takes `features`, any of them with `true` or `false`, and `rights`, all of what Everyone says about Jellyfin. Without `confirm` it changes nothing and answers with who it would change and a `version`; sent again with that as `confirm`, it saves. Coast records the change in `server.features`. General server settings cannot change them.
 
 ## Other experiments
 

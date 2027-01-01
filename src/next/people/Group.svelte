@@ -86,7 +86,7 @@
   const remove = (group: Group) => { asker.now = { title: `Delete ${group.name}?`, message: inside.length ? 'Whoever is in it keeps what they have, without a group.' : 'Nobody is in it, so nobody loses anything.', yes: 'Delete', danger: true, run: () => void people.drop(group.id, group.name).then((gone) => { if (gone) ongone?.(); }) }; };
   /** What a line says that only Everyone has to say. */
   const about = (right: Right) => (right.id !== 'sharing' ? undefined : everyone ? 'Only admins, others get it from their group' : undefined);
-  const gets = (right: Right) => about(right) ?? (!everyone && right.kind === 'feature' && right.read(next) === null && right.id !== 'sharing' ? [right.read(people.base.sheet) ? 'On for everyone' : 'Off for everyone', right.needs].filter(Boolean).join(', ') : undefined);
+  const gets = (right: Right) => about(right) ?? (!everyone && right.kind === 'feature' && right.read(next) === null && right.id !== 'sharing' ? [right.read(people.base.sheet) ? 'On for everyone' : 'Off for everyone', right.needs?.replace(/^N/, 'n')].filter(Boolean).join(', ') : undefined);
 </script>
 
 <!-- Where the page ends, as with every form. -->
