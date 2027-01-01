@@ -11,7 +11,8 @@ import { logoCropVariant } from '#lib/providers/logo-crop.server.js';
 import { sizedArtwork } from './artwork-sizes';
 
 type Account = { id: string; restricted: boolean };
-type Source = { key: string; load: (account: Account, address: string, signal: AbortSignal) => Promise<Response> };
+/** With `ahead` a picture that is kept is not opened, so the answer may be empty. */
+type Source = { key: string; load: (account: Account, address: string, signal: AbortSignal, ahead?: boolean) => Promise<Response> };
 const here = 'http://coast.invalid';
 
 /** Which picture an address of Coast's own stands for. Any other address is none of ours to keep. */
@@ -20,7 +21,7 @@ export function artworkSource(address: string): Source | undefined {
   const url = new URL(address, here);
   const tmdb = /^\/api\/v1\/artwork\/tmdb\/([^/]+)\/([^/]+)$/.exec(url.pathname);
   const request = (to: string, signal: AbortSignal) => new Request(new URL(to, here), { signal });
-  if (tmdb) return { key: tmdbCopyKey(`/${tmdb[1]}/${tmdb[2]}`, url.searchParams.get('variant') === logoCropVariant), load: (_account, to, signal) => streamTmdbArtwork(tmdb[1], tmdb[2], request(to, signal)) };
+  if (tmdb) return { key: tmdbCopyKey(`/${tmdb[1]}/${tmdb[2]}`, url.searchParams.get('variant') === logoCropVariant), load: (_account, to, signal, ahead) => streamTmdbArtwork(tmdb[1], tmdb[2], request(to, signal), ahead) };
   const comic = /^\/api\/v1\/artwork\/comic-vine\/(.+)$/.exec(url.pathname)?.[1], cover = comic && comicCoverSource(comic);
   if (cover) return { key: comicCopyKey(cover), load: (_account, to, signal) => streamComicCover(comic, request(to, signal)) };
   const item = /^\/api\/v1\/artwork\/([0-9a-f-]{36})\/([-\w]+)\/([A-Za-z]+)$/.exec(url.pathname), tag = url.searchParams.get('tag');
@@ -28,7 +29,7 @@ export function artworkSource(address: string): Source | undefined {
   if (!item || !tag) return;
   return {
     key: copyKey(versionedArtwork(item[1], item[2], item[3], tag, url.searchParams.get('index') || '0')),
-    load: (account, to, signal) => streamArtwork(account.id, item[1], item[2], item[3], request(to, signal), account.restricted),
+    load: (account, to, signal, ahead) => streamArtwork(account.id, item[1], item[2], item[3], request(to, signal), account.restricted, ahead),
   };
 }
 
@@ -111,7 +112,7 @@ export async function keepLibrary(signal: AbortSignal, rest = 1, far?: (done: nu
           if (copies.bytes > share * artworkCopiesGiB * 1024 ** 3) return kept;
           const began = performance.now();
           // The card is drawn from the whole picture, so asking for it keeps every size.
-          const response = await source.load(account, sizedArtwork(address, 'card') ?? address, signal).catch(() => { signal.throwIfAborted(); });
+          const response = await source.load(account, sizedArtwork(address, 'card') ?? address, signal, true).catch(() => { signal.throwIfAborted(); });
           if (response?.status === 200) { seen.add(address); kept++; }
           await pause(Math.min(3000, rest * (performance.now() - began)), signal);
         }

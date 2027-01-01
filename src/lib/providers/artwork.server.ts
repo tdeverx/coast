@@ -2,7 +2,7 @@ import { inheritedScreenAccess } from './jellyfin/access-query';
 import { jellyfinArtworkReference } from './jellyfin/artwork-reference';
 import { keptArtwork, serverArtwork, webpResponse } from './server-artwork.server';
 import { artworkSize } from '#lib/media/artwork-sizes.js';
-import { pickedCopy } from '#lib/server/storage/artwork-copies.server.js';
+import { keptAlready, pickedAlready, pickedCopy } from '#lib/server/storage/artwork-copies.server.js';
 import { classifyFailure } from '#lib/server/diagnostics/index.js';
 import { fallbackArtwork } from './tmdb/fallback.server';
 import { artworkTypes, isArtworkType } from '#lib/artwork.js';
@@ -32,7 +32,8 @@ export async function streamArtwork(
   itemId: string,
   type: string,
   request: Request,
-  restricted = false
+  restricted = false,
+  ahead = false
 ) {
   request.signal.throwIfAborted();
   if (!isArtworkType(type) || !/^[-\w]{1,100}$/.test(itemId))
@@ -107,7 +108,9 @@ export async function streamArtwork(
   const currentReference = reference?.index === Number(index) && (!requestedTag || requestedTag === reference.tag) ? reference : null;
   const tag = currentReference?.tag ?? requestedTag;
   // Someone picked this very version, so it is shown as it was then, whatever the server has now.
-  const picked = requestedTag ? await pickedCopy(versionedArtwork(instance.id, itemId, type, requestedTag, index), request.signal, size) : null;
+  const chosen = requestedTag && versionedArtwork(instance.id, itemId, type, requestedTag, index);
+  if (ahead && chosen && await pickedAlready(chosen, size)) return keptAlready();
+  const picked = chosen ? await pickedCopy(chosen, request.signal, size) : null;
   request.signal.throwIfAborted();
   if (picked) return webpResponse(picked);
   const query = new URLSearchParams({
@@ -130,7 +133,7 @@ export async function streamArtwork(
   const everyones = [...origin, instanceServerUrl(instance), 'screen', itemId, record.mediaId, type, String(Number(index)), query.toString(), version];
   const scope = shareable && record.proven ? everyones
     : [...origin, record.connectionId, record.generation, itemId, type, index, query.toString(), version];
-  const options = { logo: type === 'logo', size };
+  const options = { logo: type === 'logo', size, ahead };
   // The server can't be asked, so what it said last about this account counts for the copy Coast already has.
   const earlier = () => shareable && record.known ? keptArtwork(everyones, request.signal, options) : null;
   if (!record.proven && (silent.get(instance.id) ?? 0) > Date.now()) {

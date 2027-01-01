@@ -50,9 +50,13 @@ export function artworkCopies(limitGiB: number): ImageCache {
   }
   return cache;
 }
-/** Reads what is there before the first page asks for it: with tens of thousands of copies that takes a few seconds. */
+/** Reads what is there before the first page asks for it: with tens of thousands of copies that takes a moment. */
 export async function readCopies(limitGiB: number) {
   await Promise.all([artworkCopies(limitGiB), pickedArtwork()].map(one => one.has('')));
+}
+/** Writes down what is there, so the next start needn't look at every copy. */
+export async function saveCopies() {
+  await Promise.all([...stores.values()].flatMap(({ cache, picked }) => [cache.save(), picked.save()]));
 }
 /** The covers someone picked, as they were when they were picked. */
 export const pickedArtwork = (): ImageCache => copies().picked;
@@ -99,6 +103,14 @@ export async function sizedCopy(store: Pick<ImageCache, 'put'> | undefined, key:
     return made;
   }));
   return sizes?.[size] ?? source;
+}
+
+/** What asking ahead of time gets for a picture that is kept already: that it is there, without opening it. */
+export const keptAlready = () => new Response(null);
+/** Whether `pickedCopy` would have this size of it ready. */
+export async function pickedAlready(address: string, size?: ArtworkSize) {
+  const { picked, cache } = copies(), key = copyKey(address);
+  return await picked.has(key) && (!size || await cache.has(sizeKey(key, size)));
 }
 
 /** The cover someone picked, under the address it was picked by. Its sizes are ordinary copies, since they can be drawn again. */
