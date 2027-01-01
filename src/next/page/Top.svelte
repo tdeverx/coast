@@ -15,14 +15,14 @@
   import { told } from '../notes/told';
   import { asking, isAsked } from '../requests/asking';
   import type { Act, Acts } from './sheet';
-  let { acts, match }: { acts: Acts; /** How well it fits whoever looks. The menu has the whole reason. */ match?: number } = $props();
+  let { acts, match, card = false }: { acts: Acts; /** It stands on a card, which leaves it less room than the screen has. */ card?: boolean; /** How well it fits whoever looks. The menu has the whole reason. */ match?: number } = $props();
   const can = $derived(canOf(page.data)), { main = [], more = [], title, person, stars, part, back, links = [] } = $derived(acts), facts = $derived({ ...(acts.facts ?? title?.facts), match });
-  /** Beside the stars, or a moment to play from, a narrow screen has no room for these. They are behind the More button too. */
-  const keeps = $derived(!(screen.narrow && (stars || acts.tight)));
-  /** by hand: on the smallest phones the word of the first button would run into the next. Beside the stars it is its icon alone. */
-  const small = $derived((innerWidth.current ?? Infinity) < 340);
+  /** by hand: on the smallest phones the word of the first button would run into the next. Beside the stars it is its icon alone. A card is narrower than its screen by what shows of the ones beside it. */
+  const small = $derived((innerWidth.current ?? Infinity) - (card ? 56 : 0) < 340);
   /** It is not here, and there is no server to ask for it. */
   const tracks = $derived(!main.length && !!title?.away && !can.request);
+  /** Beside the stars, or a moment to play from, a narrow screen has no room for these. They are behind the More button too. */
+  const keeps = $derived(!(screen.narrow && (stars || acts.tight)) && !(small && tracks));
   /** One more that stands beside the first on a phone, or a first one with a long name, leaves no room for a friend, who is behind the More button too. Neither does the smallest phone. */
   const sends = $derived(keeps && !small && !(screen.narrow && (more.length || tracks)));
   const run = async (task: ReturnType<Catalogue['save']>) => { const done = await task; if (!done.ok && done.why) told.failed(title!.name, new Error(done.why)); return done.ok; };

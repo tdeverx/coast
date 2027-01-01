@@ -119,3 +119,5 @@
 }
 /* A dark picture shows through white far more than a light one through black, so by day there is more of it: as much as leaves room for the shimmer. */
 :root[data-scheme='light'] { --fill-shade: color-mix(in srgb, var(--canvas) calc(100% - var(--opacity-shimmer)), transparent); }
+/* A page on a card of `Sheets`: the same two, by the card in place of the screen. */
+[data-sheet] { --size-hero: min(100cqh, clamp(500px, 72cqh, 700px)); --width-page: calc(100cqw - 2 * var(--space-edge)); }
