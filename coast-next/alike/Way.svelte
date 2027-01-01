@@ -6,7 +6,7 @@
   import type { Pair } from './taste.svelte';
   let { pair }: { pair: Pair } = $props();
   const both = $derived(pair.both.filter(({ you, them }) => you >= 4.5 && them >= 4.5)), posters = $derived([...pair.both.filter(({ them }) => them >= 4.5), ...pair.onlyThem].map(({ tall }) => tall));
-  const open = () => app.go('1');
+  const open = () => app.go('joined');
 </script>
 
 {#snippet hero()}

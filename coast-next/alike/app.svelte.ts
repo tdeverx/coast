@@ -4,9 +4,9 @@ import { takes } from './takes';
 
 const words = () => location.hash.slice(1).split('-'), names = Object.keys(pairs) as Friend[];
 const friendIn = () => names.find((name) => words().includes(name)) ?? 'Mira';
-const pageIn = () => { const [first] = words(); return first === 'profile' ? 'profile' : takes.some(({ no }) => no === Number(first)) ? first! : 'all'; };
+const pageIn = () => { const [first] = words(); return first === 'profile' || first === 'joined' || first === 'friends' ? first : takes.some(({ no }) => no === Number(first)) ? first! : first === 'all' ? 'all' : 'joined'; };
 class App {
-  /** `all`, `profile`, or the number of a take. */
+  /** `joined`, `friends`, `all`, `profile`, or the number of a take. */
   page = $state(pageIn());
   friend = $state<Friend>(friendIn());
   get pair() { return pairs[this.friend]; }

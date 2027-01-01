@@ -8,6 +8,7 @@
 </script>
 
 <Page>
+  <Section title="Joined from what you liked" list="cards"><Card shape="wide" caption name="You and a friend" line="The top of 3, then 5, 2 and 6 on one line" art={shots.joined} onclick={() => app.go('joined')} /><Card shape="wide" caption name="Friends" line="7 as rows among the others" art={shots.friends} onclick={() => app.go('friends')} /></Section>
   <Section title="Coast has the numbers" list="cards">{#each ready as take (take.no)}<Card shape="wide" caption name={`${take.no}. ${take.name}`} line={take.first} art={shots[take.no]} onclick={() => app.go(String(take.no))} />{/each}</Section>
   <Section title="Waits for the stats in 0.15" list="cards">{#each waits as take (take.no)}<Card shape="wide" caption name={`${take.no}. ${take.name}`} line={take.first} art={shots[take.no]} onclick={() => app.go(String(take.no))} />{/each}</Section>
   <Section title="The way in" list="cards"><Card shape="wide" caption name="Their profile" line="“82% alike” is there today. It becomes the door" art={shots.profile} onclick={() => app.go('profile')} /></Section>

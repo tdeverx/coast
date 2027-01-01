@@ -5,7 +5,7 @@
   import { pointed } from '../../../coastal/materials/pointed';
   import { resized } from '../../../coastal/materials/resized';
   import { useField } from '../field.svelte';
-  import { useFoot } from '../foot';
+  import { useFoot } from '../foot.svelte';
   import { many, said5, type Pair, type Title } from '../taste.svelte';
   import { byKind, bySide, byStars, type Laid } from './lay';
   import Says from './Says.svelte';
