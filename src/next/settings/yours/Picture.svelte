@@ -1,16 +1,20 @@
 <!-- Picking a picture, for yourself or for someone in your home. It counts at once, and the face on top shows it. -->
 <script lang="ts">
   import { Card, Cell, Cells, Empty, Field, Section, Stack } from 'coastal';
-  import { message } from '#lib/ui/client.js';
+  import { untrack } from 'svelte';
+  import { api, message } from '#lib/ui/client.js';
+  import { createResource } from '#lib/ui/resource.svelte.js';
   import { pictureOf } from './picture';
   import { find, packs, setsOf, wornOne, type Picture } from './pictures';
-  let { name, face, pack, own = true, page = false, wear, onopen }: {
+  let { name, face, pack, own = true, linked = false, page = false, wear, onopen }: {
     name: string;
     face?: string;
     /** Only the pictures of this one. */
     pack?: string;
     /** One from their own device too. Not for a guest, whom nobody knows. */
     own?: boolean;
+    /** The one they have on Jellyfin or Trakt too. Only for whoever is signed in: the accounts are theirs. */
+    linked?: boolean;
     /** On a page of its own, not in the sidebar. */
     page?: boolean;
     /** Puts it on. Throws when Coast would not have it. */
@@ -22,6 +26,17 @@
   let words = $state(''), busy = $state(false), wrong = $state<string>(), going = $state<string>();
   const only = $derived(packs.find(({ id }) => id === pack)), found = $derived(find(words)), sets = $derived(setsOf(found, words ? 1 : several)), now = $derived(going ?? face);
   const known = $derived(wornOne(now));
+  /** The accounts that may have one, as the classic interface asks for them. Without an answer there are none. */
+  const accounts = createResource<{ id: string; provider: string; name: string }[]>([]), services = { jellyfin: { name: 'Jellyfin', icon: 'server' }, trakt: { name: 'Trakt', icon: 'history' } } as const;
+  $effect(() => { if (linked && own) untrack(() => void accounts.load((signal) => api('profile/avatars', undefined, 'GET', { signal }))); });
+  $effect(() => accounts.dispose);
+  const theirs = $derived(accounts.data.flatMap(({ id, provider, name }) => { const service = services[provider as keyof typeof services]; return service ? [{ id, ...service, line: name === service.name ? undefined : name }] : []; }));
+  /** Coast fetches it, so the browser never talks to the service. */
+  async function fetched(id: string) {
+    const answer = await fetch(`/api/v1/profile/avatars/${id}`);
+    if (!answer.ok) throw new Error(answer.status === 404 ? 'That account has no picture.' : 'That picture didn’t come. Try again.');
+    return pictureOf(await answer.blob());
+  }
   async function puts(what: () => string | Promise<string>) {
     if (busy) return;
     busy = true; wrong = undefined;
@@ -39,6 +54,7 @@
   {#if !only}
     {#if own}<Cells label="Your own" disabled={busy} state={wrong ? 'wrong' : undefined} message={wrong}>
       <Cell icon="upload" label="From this device" {busy}><Field kind="file" accept="image/png,image/jpeg,image/webp,image/gif" onfiles={(files) => { const file = files[0]; if (file) void puts(() => pictureOf(file)); }} /></Cell>
+      {#each theirs as { id, name, icon, line } (id)}<Cell {icon} label={`From ${name}`} {line} onclick={() => void puts(() => fetched(id))} />{/each}
     </Cells>{/if}
     <Cells label="Look for one" state={!own && wrong ? 'wrong' : undefined} message={own ? undefined : wrong}><Cell icon="search" label="Find"><Field kind="search" placeholder="A name or a title" bind:value={words} /></Cell></Cells>
     {#if words && !found.length}<Empty icon="search" title="Nobody by that name" />{/if}
