@@ -17,7 +17,7 @@ import { featureChoicesSchema, getFeatureConfig, userFeatureGrant } from '../fea
 import { AppError } from '../security/errors';
 import { changeMemberAccess } from './account-management.server';
 import { applyFeatureWithdrawal, hashToken, requireArea, requireUser, updateMemberFeatures, type SessionUser } from './index';
-import { librariesOf, saveInvitePreset } from './invites.server';
+import { authorityFor, librariesOf, saveInvitePreset } from './invites.server';
 import { requireProof } from './security.server';
 
 type Sql = ReturnType<typeof getSql>;
@@ -207,7 +207,7 @@ export async function saveGroup(actor: SessionUser | null, raw: unknown) {
   if (input.id && !before) throw new AppError(404, 'Group not found.');
   const exceptions = await exceptionsOf(db, inside.map(({ id }) => id));
   const said: Sheet = { defaults: input.sheet.defaults as InviteDefaults, features: input.sheet.features }, base = baseSheet(await baseNow(db)), open = openOf(said, input.open, base);
-  const whole = open.includes('libraries') ? await onServer()(base, said.defaults.connectionId ?? before?.defaults.connectionId ?? input.serverId ?? said.defaults.serverId) : base;
+  const whole = open.includes('libraries') ? await onServer()(base, await authorityFor(said.defaults, input.serverId)) : base;
   const defaults = fits(input.name, filled(said, open, whole));
   const draft: GroupRow = { id: input.id ?? '', name: input.name, defaults, features: input.sheet.features, serverId: input.serverId ?? before?.serverId ?? null };
   const next = inside.map((target) => ({ target, next: wanted(target, draft, exceptions.filter(({ userId }) => userId === target.id)) }));

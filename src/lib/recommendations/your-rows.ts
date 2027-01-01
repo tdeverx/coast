@@ -1,6 +1,6 @@
 import type { MediaView } from '#lib/ui/types.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
-import type { DynamicMedium } from './model';
+import type { DynamicKind, DynamicMedium } from './model';
 
 /** Something in your history that other titles can be like. `liked`: you said so, with a heart or a rating. */
 export type RowSeed<Item extends ShelfItem = MediaView> = { item: Item; liked: boolean };
@@ -11,6 +11,8 @@ export type RowMedium = { medium: DynamicMedium; much: number; /** Of what is no
 export type RowPlan = {
   /** Everything that is switched on, movies and shows among them. What you do most comes first. */
   media: RowMedium[];
+  /** The kinds Coast knows enough about someone in to pick for them out of everything there is. Movies and shows always are, as they are matched title by title. */
+  picks: DynamicKind[];
   /** Friends can be asked what they are into. */
   social: boolean;
   /** The strongest first. */

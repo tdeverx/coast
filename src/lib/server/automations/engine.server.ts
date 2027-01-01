@@ -124,10 +124,12 @@ async function friendsWatched(db: Sql, people: string[]) {
     join media m on m.id = t.media_id left join episodes e on e.media_id = t.media_id group by p.id`;
   return new Map(rows.map(({ id, many }) => [id, many]));
 }
+/** Which time it is asked, behind the key of what a step does, so that the next time does it again and the same time doesn't. */
+const nth = ({ round }: About) => (round ? `~${round}` : '');
 /** A note to people, kept under the run and the step so that sending it again changes nothing. */
 async function tell(c: Walk, step: Step, to: string[], kind: string, title: string, body?: string, persistent = false, actor?: string) {
   const { about } = c.run, opens = about.part?.show ?? about.title, base = { kind, title, body, level: persistent ? 'persistent' as const : undefined };
-  const notes: NotificationInput[] = to.map((userId) => ({ ...base, userId, sourceKey: `automation:${c.run.id}:${step.id}${about.round ? `~${about.round}` : ''}`,
+  const notes: NotificationInput[] = to.map((userId) => ({ ...base, userId, sourceKey: `automation:${c.run.id}:${step.id}${nth(about)}`,
     data: { actorId: actor ?? about.person ?? userId, subjectId: c.run.id!, destination: opens ? `/media/${opens}` : '/for-you', ...(opens ? { workId: opens } : {}) } }));
   await notifyMany(notes, c.db);
 }
@@ -179,7 +181,7 @@ const lookups = Object.fromEntries(Object.entries(checks).map(([id, check]) => [
 const doing = Object.fromEntries(Object.entries(acts).map(([id, act]) => [id, async (c: Walk, step: Step): Promise<Out> => {
   if (blockOf(id).options?.some((option) => option.kind === 'choice' && option.from && step.set[option.id] === 'none')) { c.said.push(`Left out: nothing is chosen for “${blockOf(id).label}”`); return; }
   const { about } = c.run, owner = await ownerOf(c), to = step.set.who;
-  c.said.push(await act({ db: c.db, now: c.now, about, owner, auto: c.auto, person: await subjectOf(c), key: `${c.run.id}:${step.id}`, began: since(c, step), who: () => who(c), what: () => what(c),
+  c.said.push(await act({ db: c.db, now: c.now, about, owner, auto: c.auto, person: await subjectOf(c), key: `${c.run.id}:${step.id}${nth(about)}`, began: since(c, step), who: () => who(c), what: () => what(c),
     people: async () => (to === 'everyone' ? everyone(c.db) : to === 'admins' ? admins(c.db) : to === 'me' ? [owner.id] : about.person ? [about.person] : []) }, step.set));
 }]));
 

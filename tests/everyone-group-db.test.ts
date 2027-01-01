@@ -14,13 +14,13 @@ const library = 'a'.repeat(32), elsewhere = 'b'.repeat(32);
 /** The account Coast asks Jellyfin as, and what it last made of someone there. */
 let asks = '';
 const generation = crypto.randomUUID(), policies: Record<string, unknown>[] = [];
-if (process.env.COAST_DB_TEST === '1') mock.module('../src/lib/providers/jellyfin/connection.server', () => ({ ...connection, getJellyfin: async () => ({
+if (process.env.COAST_DB_TEST === '1') mock.module('../src/lib/providers/jellyfin/connection.server', () => ({ ...connection, getJellyfin: async (_: string, on?: string) => ({
   connection: { externalUserId: 'admin', accountGeneration: generation }, instance: { id: server, serverIdentity: 'pinned' },
-  adapter: { identity: async () => {}, userPolicy: async () => ({ administrator: true, disabled: false }), virtualFolders: async () => [{ ItemId: library }],
+  adapter: { identity: async () => {}, userPolicy: async () => ({ administrator: true, disabled: false }), virtualFolders: async () => [{ ItemId: on === other ? elsewhere : library }],
     userForProvisioning: async () => ({ Name: 'someone', Policy: {} }), setProvisionPolicy: async (_: string, policy: Record<string, unknown>) => { policies.push(policy); } },
 }) }));
 type Look = { version: string; effects: { username: string; changes: { right: string; from: RightValue; to: RightValue }[] }[] };
-let owner: SessionUser, server = '';
+let owner: SessionUser, server = '', other = '';
 const who: Record<string, string> = {};
 const jellyfin = (settings: InviteDefaults['jellyfin'] = {}): InviteDefaults => ({ account: 'managed', ...(asks && { connectionId: asks }), folders: [], jellyfin: { EnableAllFolders: true, ...settings }, access: {}, preferences: {}, membershipDays: null });
 async function member(name: string, active: InviteDefaults, group?: string) {
@@ -130,6 +130,15 @@ run('a group gets the libraries of Everyone that are on its server', async () =>
   expect(await stored(own, 'libraries')).toBe('all');
   // An age limit fits then for who follows, but not for who has all libraries of their own.
   await expect(saveEveryone(owner, { rights: { ...rights, age: 12 } })).rejects.toMatchObject({ status: 409 });
+});
+
+run('a group that moves to another server gets the libraries of Everyone that are there', async () => {
+  const db = getSql(), [{ id: second }] = await db<[{ id: string }]>`insert into provider_instances(provider, name, base_url) values('jellyfin', 'Second', 'https://second.invalid') returning id`;
+  [{ id: other }] = await db<[{ id: string }]>`insert into provider_connections(user_id, instance_id, status, account_generation, credentials) values(${owner.id}, ${second}, 'connected', ${generation}, 'x') returning id`;
+  const id = await group('Moves', jellyfin()), { connectionId: _, ...defaults } = jellyfin();
+  const body = { id, name: 'Moves', sheet: { defaults: { ...defaults, serverId: second }, features: {} }, open: ['libraries'], serverId: second }, { version } = await saveGroup(owner, body) as { version: string };
+  await saveGroup(owner, { ...body, confirm: version });
+  expect(await stored(id, 'libraries')).toEqual([elsewhere]);
 });
 
 run('what someone goes back to are the libraries of Everyone on their own server', async () => {

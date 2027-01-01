@@ -74,6 +74,8 @@ export const systemDiagnosticCodes = [
   '22P02', '23502', '23503', '23505', '25P02', '40001', '42703', '42P01',
   '53300', '55000', '55P03', '57014', '57P01', '57P02', '57P03',
   'EACCES', 'EDQUOT', 'EIO', 'ENOENT', 'ENOSPC', 'EPERM', 'EROFS',
+  // What a shared or busy drive fails with.
+  'EAGAIN', 'EBUSY', 'EDEADLK', 'EINTR', 'EMFILE', 'ENFILE', 'ESTALE',
 ] as const;
 const jobKinds = new Set([
   ...serviceTraversalKinds, 'feature.reconcile', 'benchmark.run', 'webhook.deliver', 'planning.reminder', 'social.checkin-complete',

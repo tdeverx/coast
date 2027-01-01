@@ -75,8 +75,8 @@ function knownOf({ media, actor, body }: NotificationEntry): Known {
   const title = media?.title ?? body?.split(' · ')[0] ?? '';
   return { title, art: media ? artOf(media.artwork, media.card) : undefined, who: actor?.username ?? 'Someone', faces: actor ? [{ name: actor.username, art: actor.avatar ?? undefined }] : undefined };
 }
-/** The server's words as they are, for what has no note of its own. */
-const plain = ({ title, body }: NotificationEntry, icon: IconName = 'bell'): Words => ({ icon, title: title || 'Something happened', line: body || undefined });
+/** The server's words as they are, for what has no note of its own, like all an automation says. About a title it has its picture. What went wrong keeps its sign. */
+const plain = ({ title, body, media }: NotificationEntry, icon: IconName = 'bell'): Words => ({ icon, art: media && icon !== 'warning' ? artOf(media.artwork, media.card) : undefined, title: title || 'Something happened', line: body || undefined });
 
 const did: Record<string, string> = { rating: 'your rating', favourite: 'your pin', watch: 'what you watched', listen: 'what you played', watchlist: 'what you saved' };
 function reaction(entry: NotificationEntry): Told {
