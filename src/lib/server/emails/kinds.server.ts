@@ -23,6 +23,7 @@ export type About =
   | { is: 'asked' | 'soon'; plan: string } | { is: 'friend'; friendship: string } | { is: 'tips' | 'later'; ids: string[] } | { is: 'near'; friend: string; show: string; episode: string; togo: number }
   | { is: 'request'; how: 'ready' | 'approved' | 'waits'; ids: string[] } | { is: 'ends'; at: string } | { is: 'answer'; ask: string } | { is: 'account' | 'automation'; note: string }
   | { is: 'handover'; profile: string } | { is: 'join'; invitation: string } | { is: 'notice'; from: string; title: string; body: string; picks: string[] }
+  | { is: 'said'; title: string; body?: string; from: string; work?: string }
   | { is: 'waiting' } | { is: 'trouble'; key: string; title: string; line: string; since: string } | { is: 'works'; title: string; since: string; at: string } | { is: 'news'; every: 'week' | 'month'; day: string };
 export type Found = { user: string; keys: string[]; about: About };
 type Rows<T> = Promise<Iterable<T>>;
@@ -58,7 +59,7 @@ async function partyOf(plan: string, reader: Reader) {
   return { ...party, at: new Date(party.startsAt), guests, look: first.title, name: party.name ?? first.title.name, on: party.name ? (titles.length > 1 ? manySays(titles.map(({ item }) => item)) : first.title.name) : titles.length > 1 ? `And ${titles.length - 1} more` : undefined, long: long(lasts(titles.map(({ item }) => item), party.pause)) };
 }
 /** What still needs an admin, by the note there is of it. */
-const openTrouble = () => rows<{ key: string; title: string; body: string | null; at: string }>(sql`
+export const openTrouble = () => rows<{ key: string; title: string; body: string | null; at: string }>(sql`
   select 'note:'||n.source_key as key,min(n.title) as title,min(n.body) as body,min(n.created_at)::text as at from notifications n join users u on u.id=n.user_id and u.role='admin'
     where n.kind='external-action' and (n.source_key like 'job-attention:%' or n.source_key like 'admin-attention:%') and n.source_key not like 'admin-attention:day:%' and n.created_at>now()-interval '14 days'
       and not exists(select 1 from outbox_actions job where job.id=${sql.raw(notificationJobSql('n'))} and job.state in ('cancelled','succeeded') and not ${sql.raw(causeOpenSql('n', 'job'))}) group by n.source_key
@@ -245,6 +246,10 @@ export async function write(about: Exclude<About, { is: 'news' }>, reader: Reade
       const [one] = [...await rows<{ title: string; body: string | null; work: string | null; from: string | null }>(sql`select n.title,n.body,n.data->>'workId' as work,a.name as from from notifications n left join automation_runs run on run.id::text=n.data->>'subjectId' left join automations a on a.id=run.automation_id where n.id=${about.note}::uuid`)];
       const [title] = one?.work ? await titlesOf(reader, [one.work]) : [];
       return one && automationLetter({ title: one.title, body: one.body ?? undefined }, one.from ?? undefined, title?.title, at('/for-you?notifications=true'));
+    }
+    case 'said': {
+      const [title] = about.work ? await titlesOf(reader, [about.work]) : [];
+      return automationLetter(about, about.from, title?.title, at('/for-you'));
     }
     case 'waiting': {
       const all = await waits(reader), requests = all.every(({ key }) => key.startsWith('request:'));

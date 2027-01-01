@@ -1,6 +1,6 @@
 // What the Automations tab says and offers, worked out from what the server handed over. No looks and no asking in here.
 import type { FlowPlace, IconName } from 'coastal';
-import { blockOf, blocks, open, says, subjects, type Block, type Option, type Scope, type Value } from '#lib/automations/blocks.js';
+import { blockOf, blocks, choices, open, says, subjects, type Block, type Option, type Scope, type Value } from '#lib/automations/blocks.js';
 import { can, cannot, runs } from '#lib/automations/hooked.js';
 import type { Automation, How } from '#lib/automations/ready.js';
 import { against, againstAt, find, lacks, plain, type Step } from '#lib/automations/steps.js';
@@ -14,7 +14,7 @@ export type Held = Sent<AutomationsView['held'][number]>;
 export type Asked = Sent<AutomationsView['asked'][number]>;
 export type Stands = AutomationsView['standing'][number];
 export type Level = NonNullable<Stands['level']>;
-export type View = Pick<AutomationsView, 'you' | 'may' | 'paused' | 'developer'> & { all: One[]; held: Held[]; asked: Asked[]; standing: Stands[] };
+export type View = Pick<AutomationsView, 'you' | 'may' | 'paused' | 'developer' | 'names'> & { all: One[]; held: Held[]; asked: Asked[]; standing: Stands[] };
 /** One time it did something, or would have. */
 export type Run = { id: string; title: string; line: string; state: string; ways: string[]; when: string };
 /** What was changed about one and is not saved yet. */
@@ -139,7 +139,7 @@ export const fixed = (one: Pick<Automation, 'about'>, step: Step) => isTask(one)
 /** The choices of an option, with what it is set to when that is none of them, like a timing from before automations. */
 export function choicesOf(option: Option, now: Value, may: ReadonlySet<Scope>): Choice[] {
   if (option.kind !== 'choice' && option.kind !== 'several') return [];
-  const all = option.kind === 'choice' ? open(option.options, may) : option.options;
+  const all = option.kind === 'choice' ? open(choices(option), may) : option.options;
   return typeof now === 'string' && !all.some(({ value }) => value === now) ? [{ value: now, label: says(option, now) || now }, ...all] : all;
 }
 /** Whether something typed is what the option takes. */

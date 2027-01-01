@@ -89,13 +89,15 @@ export async function askAhead(options: typeof requestOptions = requestOptions, 
       order by f.checked_at limit ${some})
     update request_follows f set checked_at = now(), looked_for = due.season from due where f.user_id = due.user_id and f.media_id = due.media_id
     returning f.user_id as "userId", f.media_id as "mediaId", f.instance_id as "instanceId", f.is_4k as "is4k", due.season, f.remove_watched as "removeWatched"`;
+  let asked = 0;
   for (const { userId, mediaId, instanceId, is4k, season, removeWatched } of due) try {
     const variant = await variantOf(options, userId, mediaId, instanceId, is4k), one = variant?.seasons.find(({ number }) => number === season);
     // Not there to ask for yet, or on its way already: it is looked at again tomorrow.
-    if (one && canRequestSeason(variant, one)) await ask(userId, { mediaId, instanceId, is4k, seasons: [season], addToWatchlist: false, removeWatched });
+    if (one && canRequestSeason(variant, one)) { await ask(userId, { mediaId, instanceId, is4k, seasons: [season], addToWatchlist: false, removeWatched }); asked += 1; }
   } catch (cause) {
     // No quota left, or Seerr away. It is tried again in an hour.
     await db`update request_follows set checked_at = now() - make_interval(hours => ${every - 1}) where user_id = ${userId} and media_id = ${mediaId}`;
     void failed(cause);
   }
+  return asked;
 }

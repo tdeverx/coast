@@ -20,7 +20,8 @@ import { notifyMany, type NotificationInput } from '../notifications';
 import { AppError } from '../security/errors';
 import type { SessionUser } from '../auth';
 import { automations, paused } from './store.server';
-import { checks, isDay, playableBy, watchesNow } from './checks.server';
+import { acts } from './acts.server';
+import { checks, isDay, playableBy, titleOf, watchesNow } from './checks.server';
 import { happened, moments } from './moments.server';
 import { lookAtPace, slowAll, type Speed } from './pace.server';
 import { runTask, watching } from './tasks.server';
@@ -67,7 +68,7 @@ const nameOf = async (c: Walk, id: string | undefined, table: 'users' | 'media')
   if (!id) return table === 'users' ? 'someone' : 'a title';
   if (!c.names.has(id)) {
     const [row] = table === 'users' ? await c.db<{ name: string }[]>`select coalesce(nullif(settings#>>'{profile,displayName}', ''), username) as name from users where id = ${id}`
-      : await c.db<{ name: string }[]>`select coalesce((select w.title || ' · S' || e.season_number || ' E' || e.episode_number from episodes e join media w on w.id = e.show_id where e.media_id = media.id), title) as name from media where id = ${id}`;
+      : await c.db<{ name: string }[]>`select coalesce((select w.title || ' · S' || e.season_number || ' E' || e.episode_number from episodes e join media w on w.id = e.show_id where e.media_id = ${id}), ${titleOf(c.db, c.db`${id}::uuid`)}) as name`;
     c.names.set(id, row?.name ?? (table === 'users' ? 'someone' : 'a title'));
   }
   return c.names.get(id)!;
@@ -170,6 +171,14 @@ const subjectOf = async (c: Walk) => c.run.about.person ?? (await ownerOf(c)).id
 const lookups = Object.fromEntries(Object.entries(checks).map(([id, check]) => [id, async (c: Walk, step: Step): Promise<Out> =>
   ({ way: await check({ db: c.db, now: c.now, about: c.run.about, person: await subjectOf(c), owner: (await ownerOf(c)).id }, step.set) ? 'yes' : 'no' })]));
 
+/** What it does through what Coast has elsewhere. Without something chosen there is nothing to do it with. */
+const doing = Object.fromEntries(Object.entries(acts).map(([id, act]) => [id, async (c: Walk, step: Step): Promise<Out> => {
+  if (blockOf(id).options?.some((option) => option.kind === 'choice' && option.from && step.set[option.id] === 'none')) { c.said.push(`Left out: nothing is chosen for “${blockOf(id).label}”`); return; }
+  const { about } = c.run, owner = await ownerOf(c), to = step.set.who;
+  c.said.push(await act({ db: c.db, now: c.now, about, owner, auto: c.auto, person: await subjectOf(c), key: `${c.run.id}:${step.id}`, began: since(c, step), who: () => who(c), what: () => what(c),
+    people: async () => (to === 'everyone' ? everyone(c.db) : to === 'admins' ? admins(c.db) : to === 'me' ? [owner.id] : about.person ? [about.person] : []) }, step.set));
+}]));
+
 /** What each block does when a run reaches it. `again` says the run was put down here before. What isn't here Coast can't do yet. */
 const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>> = {
   // Checks
@@ -259,6 +268,12 @@ const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>
     }
     return { ask: c.now < last ? last : ends };
   },
+  // No answer is no "drop": it changes nothing.
+  pick: async (c, step, again) => {
+    const ends = new Date(since(c, step).getTime() + +step.set.days * day);
+    if (!again) await tell(c, step, [await subjectOf(c)], 'automation-pick', `Keep, pause or drop ${await what(c)}?`, undefined, true);
+    return c.now >= ends ? { end: 'Nobody answered' } : { ask: ends };
+  },
   admin: async (c, step, again) => {
     const ends = new Date(since(c, step).getTime() + +step.set.days * day);
     if (!again) await tell(c, step, await admins(c.db, 'change'), 'automation-admin', `${c.auto.name}: ${await subject(c)}`, 'Approve or decline it in Automations.', true);
@@ -273,6 +288,7 @@ const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>
   },
 
   // What it does
+  ...doing,
   // Letting a request through is this automation's yes. It goes to Seerr once no other automation still looks at it.
   approve: async (c) => {
     c.run.about.passed = true;
@@ -547,7 +563,7 @@ const same = async (db: Sql, run: Run) => (await db<{ line: string }[]>`select l
 const kindOf = (kind: string) => ({ movie: 'films', artist: 'music', album: 'music', track: 'music', book: 'books', audiobook: 'books', comic: 'comics', game: 'games' }[kind] ?? 'series');
 /** The right behind each thing someone can ask for. Without a choice it is a higher bitrate. */
 const askedFor: Record<string, string> = { 'higher-bitrate': 'bitrate', 'managed-profiles': 'homeProfiles', 'an-invitation': 'invitation',
-  'a-library': 'libraries', requests: 'requests', parties: 'parties', sharing: 'sharing', converting: 'convert', 'other-hours': 'hours' };
+  'a-library': 'libraries', requests: 'requests', playing: 'playback', parties: 'parties', sharing: 'sharing', converting: 'convert', 'other-hours': 'hours' };
 /** Whether what set it off is something this automation is for. */
 async function meant(db: Sql, auto: Automation, about: About): Promise<boolean> {
   const { set } = auto.steps[0], { person, title } = about;
@@ -614,7 +630,7 @@ export async function answer(actor: SessionUser, id: string, way: string, now = 
   if (!run || !auto || !at) throw new AppError(404, 'This was answered already.');
   const step = at.list[at.at], block = blockOf(step.block), clearing = auto.how === 'ask' && !run.about.cleared;
   const admin = clearing || step.block === 'admin';
-  if (admin ? levelOf(actor, (await getConfig()).adminAreas, 'automations') !== 'change' : actor.id !== run.about.person) throw new AppError(403, 'This question is for someone else.');
+  if (admin ? levelOf(actor, (await getConfig()).adminAreas, 'automations') !== 'change' : actor.id !== (run.about.person ?? (await ownerOf({ db })).id)) throw new AppError(403, 'This question is for someone else.');
   const ways = (block.ways ?? []).map(({ value }) => value), chosen = clearing ? way : ways.includes(way) ? way : way === 'accept' ? ways[0] : way === 'decline' ? ways[1] : undefined;
   if (!chosen || chosen === 'no-answer' || (clearing && way !== 'accept' && way !== 'decline')) throw new AppError(400, 'Choose one of the answers.');
   if (!await claim(db, run.id)) throw new AppError(404, 'This was answered already.');
@@ -754,6 +770,12 @@ async function timed(db: Sql, now: Date) {
           const [job] = await db<{ state: string; at: string | null }[]>`select value->>'state' as state, coalesce(value->>'startedAt', updated_at::text) as at from system_settings where key = 'backup-job'`;
           if (job?.state === 'failed') await fire('fails', { what: 'A backup failed' }, `backup:${job.at}`, { db, now, only: auto.id });
         }
+        // What was tried to the end. An email that had nothing left to say was never tried. The mail server is one thing that fails, so that is said once a day.
+        if (any || what.includes('emails')) if ((await db`select 1 from email_sends where state = 'dropped' and attempts > 0 and created_at > ${new Date(now.getTime() - day)} limit 1`).length)
+          await fire('fails', { what: 'An email couldn’t be sent' }, `emails:${dayOf(now)}`, { db, now, only: auto.id });
+        if (any || what.includes('webhooks')) for (const hook of await db<{ id: string; name: string }[]>`select distinct h.id, h.name from server_webhook_sends s join server_webhooks h on h.id = s.webhook_id
+          where s.state = 'dropped' and s.created_at > ${new Date(now.getTime() - day)} and h.wrong is not null limit 10`)
+          await fire('fails', { what: `A webhook failed: ${hook.name}` }, `webhook:${hook.id}:${dayOf(now)}`, { db, now, only: auto.id });
       } else if (await once(db, auto, now, mark)) {
         looked.set(auto.id, mark);
         if (trigger === 'person' || trigger === 'weekly') {

@@ -4,7 +4,7 @@ import {getMetadataEditor, saveMetadataOverrides} from '../src/lib/catalogue/ove
 import {plannedParties} from '../src/lib/planning/parties.server';
 import {handleAudiobooks} from '../src/lib/server/api/audiobooks.server';
 import type {ApiContext} from '../src/lib/server/api/context.server';
-import {moveToGroup, people, saveAdminAreas, saveEveryone, saveGroup} from '../src/lib/server/auth/people.server';
+import {moveToGroup, people, saveAdminAreas, saveEveryone as weighEveryone, saveGroup} from '../src/lib/server/auth/people.server';
 import type {SessionUser} from '../src/lib/server/auth';
 import {getConfig} from '../src/lib/server/config';
 import {closeDb, getSql} from '../src/lib/server/db';
@@ -32,6 +32,12 @@ async function has({id}:SessionUser) {
   expect(flags).toEqual(features);
   return features;
 }
+
+/** Looks at who it changes and then saves it, as the page does. */
+const saveEveryone = async (who: SessionUser, features: Record<string, boolean>) => {
+  const {version} = await weighEveryone(who, {features}) as {version:string};
+  return await weighEveryone(who, {features, confirm:version}) as {gets:Record<string, boolean>};
+};
 
 run('planning and matches are there for everyone, before anything is saved and after', async () => {
   for (const who of [owner, admin, member]) expect(await has(who)).toMatchObject({planning:true, cardTasteScores:true});

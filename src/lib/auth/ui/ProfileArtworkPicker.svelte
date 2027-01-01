@@ -6,7 +6,7 @@
   import InlineField from '#lib/ui/components/InlineField.svelte';
   import MediaCard from '#lib/ui/components/MediaCard.svelte';
   import SegmentedControl from '#lib/ui/components/SegmentedControl.svelte';
-  import { avatarPacks } from '#lib/auth/home-profile.js';
+  import { avatarPacks, pickable } from '#lib/auth/home-profile.js';
 
   let { current, scrollRoot, onselect }: {
     current?: string | null; scrollRoot?: HTMLDivElement; onselect: (image: string) => void;
@@ -18,7 +18,7 @@
   let search = $state('');
   let visibleArtwork = $state(initialPack.batchSize);
   const artworkPack = $derived(avatarPacks.find(option => option.value === pack) ?? avatarPacks[0]);
-  const matches = $derived(artworkPack.artwork.filter(artwork => artwork.name.toLowerCase().includes(search.trim().toLowerCase())));
+  const matches = $derived(artworkPack.artwork.filter(artwork => pickable(artwork) && artwork.name.toLowerCase().includes(search.trim().toLowerCase())));
   const results = $derived(matches.slice(0, visibleArtwork));
 
   function selectPack(value: string) {

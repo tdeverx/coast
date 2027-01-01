@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import * as v from 'valibot';
 import { openAreas } from '../src/lib/auth/admin-areas';
 import { inviteDraftSchema } from '../src/lib/auth/invites';
-import { rightOf, rights, type Sheet } from '../src/lib/auth/rights';
-import { about, blank, bodyOf, changesLine, choices, counted, didWords, differs, endOf, held, iconOf, inside, lengths, lines, meant, member, missedWords, outside, picked, reach, reachCount, refuses, runners, said, seen, sheetOf, terms, told, underway, until, valueOf, withAccount, type Did, type Someone } from '../src/next/people/access';
+import { baseSheet, filled, following, managedRights, openOf, rightOf, rights, type Sheet } from '../src/lib/auth/rights';
+import { about, blank, bodyOf, changesLine, choices, comesTo, counted, didWords, differs, endOf, every, everyoneBody, finer, held, iconOf, inside, leaving, lengths, lines, meant, member, missedWords, outside, picked, reach, reachCount, refuses, runners, said, saying, seen, sheetOf, terms, told, underway, until, valueOf, withAccount, type Did, type Someone } from '../src/next/people/access';
 import { writeAs } from 'coastal/plain';
 
 writeAs('en-GB');
@@ -55,7 +55,7 @@ test('it says why someone cannot be changed', () => {
 });
 test('every right has an icon, and every choice comes back as what it stands for', () => {
   for (const one of rights) {
-    expect([one.id, iconOf(one)]).not.toEqual([one.id, 'sliders']);
+    if (!one.setting) expect([one.id, iconOf(one)]).not.toEqual([one.id, 'sliders']);
     if (!['feature', 'age', 'bitrate'].includes(one.kind)) continue;
     for (const value of one.kind === 'feature' ? [true, false, null] : [null, 7, 40]) {
       expect(valueOf(one, picked(value))).toBe(value);
@@ -64,7 +64,7 @@ test('every right has an icon, and every choice comes back as what it stands for
   }
   // Only what can be left to the server says so.
   expect(choices(right('music'), true).map(({ label }) => label)).toEqual(['On', 'Off']);
-  expect(choices(right('music'), true, true).map(({ label }) => label)).toEqual(['As the server', 'On', 'Off']);
+  expect(choices(right('music'), true, true).map(({ label }) => label)).toEqual(['As everyone', 'On', 'Off']);
 });
 test('what only Jellyfin keeps is there for an account Coast made in it', () => {
   expect(lines(false).map(({ name }) => name)).toEqual(['In Coast']);
@@ -104,7 +104,7 @@ test('a group is changed once something else is said, and is sent as Coast takes
   expect(Object.keys(sheetOf({ ...start, id: 'g', name: 'x' } as Sheet))).toEqual(['defaults', 'features']);
 });
 test('what changes, who it did not reach and what admins get to, in words', () => {
-  expect(changesLine([{ right: 'music', from: null, to: true }, { right: 'libraries', from: 'all', to: [library] }, { right: 'gone', from: null, to: true }], { [library]: 'Films' })).toBe('Music: As the server to On. Libraries: All to Films');
+  expect(changesLine([{ right: 'music', from: null, to: true }, { right: 'libraries', from: 'all', to: [library] }, { right: 'gone', from: null, to: true }], { [library]: 'Films' })).toBe('Music: As everyone to On. Libraries: All to Films');
   expect(missedWords([{ id: 'a', username: 'joss', message: 'Wait.' }])).toEqual({ what: 'The change for joss', why: 'Wait.' });
   expect(missedWords([{ id: 'a', username: 'joss', message: 'Wait.' }, { id: 'b', username: 'pip', message: 'No.' }]).what).toBe('The change for 2 people');
   expect(reach(openAreas)).toBe('Everything');
@@ -136,4 +136,62 @@ test('a number someone writes is one Coast takes, or nothing at all', () => {
   expect(['', ' ', '1', '12.5', '1000'].map((text) => counted(text, 1000))).toEqual([null, null, 1, 12.5, 1000]);
   expect(['0', '-4', '1001', 'fast'].map((text) => counted(text, 1000))).toEqual([undefined, undefined, undefined, undefined]);
   expect([counted('2.5', 50, true), counted('50', 50, true)]).toEqual([undefined, 50]);
+});
+
+const age = right('age'), tv = right('EnableLiveTvAccess'), downloads = right('EnableContentDownloading'), convert = right('convert'), sound = right('EnableAudioPlaybackTranscoding');
+test('every setting of Jellyfin stands on one page behind, and not on the first', () => {
+  expect(finer.flatMap(({ rights }) => rights.map(({ id }) => id)).sort()).toEqual(rights.filter(({ setting }) => setting).map(({ id }) => id).sort());
+  expect(finer.map(({ name }) => name)).toEqual(['What they see', 'Playing', 'What they may change', 'From where', 'Live TV', 'How Jellyfin starts out']);
+  // None of them comes back as something else than it was set to, and setting what is there changes nothing.
+  for (const one of managedRights) { const sheet = managed(); expect([one.id, one.read(one.write(sheet, one.read(sheet)))]).toEqual([one.id, one.read(sheet)]); }
+});
+test('a group from before says what it said, and leaves open what it never did', () => {
+  const group = age.write(right('libraries').write(managed(), [library]), 12), everyone = baseSheet({});
+  const open = openOf(group, null, everyone);
+  expect(open).not.toContain('age'); expect(open).not.toContain('libraries'); expect(open).toContain('bitrate'); expect(open).toContain('EnableLiveTvAccess');
+  // Filled in it is what it was, so nobody gets anything else.
+  const whole = filled(group, open, everyone);
+  for (const one of managedRights) expect([one.id, one.read(whole)]).toEqual([one.id, one.read(group)]);
+  // Said with a word it is the group's own, also where that comes to the same.
+  expect(openOf(tv.write(group, false), null, everyone)).not.toContain('EnableLiveTvAccess');
+  // Where Everyone has come to say something else, one without a word keeps what it had.
+  expect(openOf(group, null, baseSheet({ EnableLiveTvAccess: true }))).not.toContain('EnableLiveTvAccess');
+});
+test('a group follows Everyone where it says nothing, and only there', () => {
+  const kept = managed(), everyone = baseSheet({ EnableLiveTvAccess: true, bitrate: 20, libraries: [library, 'b'.repeat(32)] });
+  let draft = { name: 'Friends', sheet: kept, open: every }, whole = comesTo(draft, kept, everyone, [{ ItemId: library }]);
+  // Of the libraries the ones on its server.
+  expect([tv, right('bitrate'), right('libraries')].map((one) => one.read(whole))).toEqual([true, 20, [library]]);
+  draft = saying(draft, whole, tv, false); whole = comesTo(draft, kept, everyone);
+  expect([tv.read(whole), draft.open.includes(tv.id)]).toEqual([false, false]);
+  draft = leaving(draft, tv);
+  expect(tv.read(comesTo(draft, kept, everyone))).toBe(true);
+  // Converting says the sound along, so that is the group's own then too, and is left along with it.
+  draft = saying(draft, whole, convert, false);
+  expect([draft.open.includes(sound.id), sound.read(comesTo(draft, kept, everyone))]).toEqual([false, false]);
+  draft = saying(draft, comesTo(draft, kept, everyone), sound, true);
+  expect([convert, sound].map((one) => one.read(comesTo(draft, kept, everyone)))).toEqual([false, true]);
+  expect(comesTo(leaving(draft, convert), kept, everyone)).toMatchObject({ defaults: { jellyfin: { EnableVideoPlaybackTranscoding: true, EnableAudioPlaybackTranscoding: true } } });
+});
+test('who has no group goes along where they were as everyone was', () => {
+  const before = baseSheet({}), after = baseSheet({ EnableLiveTvAccess: true, bitrate: 20, EnableContentDownloading: true }), now = right('bitrate').write(managed(), 8);
+  const { sheet, kept } = following(now, before, after, ['EnableContentDownloading']);
+  expect([tv, right('bitrate'), downloads].map((one) => one.read(sheet))).toEqual([true, 8, false]);
+  expect(kept).toEqual([{ right: 'bitrate', value: 8 }]);
+});
+test('once the last limit is gone, Coast no longer keeps the rest away', () => {
+  const limited = age.write(right('libraries').write(managed(), [library]), 12), kept: Sheet = { ...limited, defaults: { ...limited.defaults, access: { libraryOnly: true } } };
+  const draft = { name: 'Kids', sheet: kept, open: [] as string[] };
+  expect(held(comesTo(draft, kept, baseSheet({})))).toBe(true);
+  expect(held(comesTo(saying(draft, kept, age, null), kept, baseSheet({})))).toBe(false);
+  // Someone who was held to their libraries without a limit stays so.
+  const only: Sheet = { ...managed(), defaults: { ...managed().defaults, access: { libraryOnly: true } } };
+  expect(held(comesTo({ name: '', sheet: only, open: [] }, only, baseSheet({})))).toBe(true);
+});
+test('of Everyone only what changed is sent', () => {
+  const kept = { ...baseSheet({ bitrate: 20 }), features: { music: true } };
+  expect(everyoneBody(right('music').write(kept, false), kept)).toEqual({ features: { music: false } });
+  expect(everyoneBody(tv.write(kept, true), kept)).toEqual({ features: {}, rights: { bitrate: 20, EnableLiveTvAccess: true } });
+  expect(everyoneBody(right('bitrate').write(kept, null), kept)).toEqual({ features: {}, rights: {} });
+  expect(didWords({ event: 'server.features', details: { features: { music: false }, rights: { SubtitleMode: 'Always' } } })).toEqual({ label: 'Everyone changed', line: 'Music: Off, Subtitles (How Jellyfin starts out): Always' });
 });

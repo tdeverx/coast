@@ -10,7 +10,8 @@ export type Kind =
   /** A share in percent. With `tells` it says which. */
   | { kind: 'slider'; start: number; max?: number; step?: number; tells?: boolean }
   | { kind: 'number'; start: number; min: number; max: number; unit: string }
-  | { kind: 'words'; start: string; hint: string };
+  /** With `digits` only a whole number, or nothing. */
+  | { kind: 'words'; start: string; hint: string; digits?: boolean };
 export type Setting = Kind & {
   id: string;
   label: string;
@@ -47,6 +48,6 @@ export const one = (id: string, label: string, icon: IconName, options: Choice[]
 export const several = (id: string, label: string, icon: IconName, options: Choice[], more: More & { start?: string[]; all?: string; none?: string }): Setting => { const { start, all = 'All', none = 'None', ...others } = more; return { ...rest(id, label, icon, others), kind: 'several', options, all, none, start: start ?? options.map(({ value }) => value) }; };
 export const number = (id: string, label: string, icon: IconName, start: number, [min, max, unit]: [number, number, string], more: More): Setting => ({ ...rest(id, label, icon, more), kind: 'number', start, min, max, unit });
 export const slider = (id: string, label: string, icon: IconName, start: number, { max, step, tells, ...more }: More & { max?: number; step?: number; tells?: boolean }): Setting => ({ ...rest(id, label, icon, more), kind: 'slider', start, max, step, tells });
-export const words = (id: string, label: string, icon: IconName, start: string, hint: string, more: More): Setting => ({ ...rest(id, label, icon, more), kind: 'words', start, hint });
+export const words = (id: string, label: string, icon: IconName, start: string, hint: string, { digits, ...more }: More & { digits?: boolean }): Setting => ({ ...rest(id, label, icon, more), kind: 'words', start, hint, digits });
 export const choices = (of: Record<string, string>): Choice[] => Object.entries(of).map(([value, label]) => ({ value, label }));
 export const languages = choices({ en: 'English', de: 'German', fr: 'French', es: 'Spanish', nl: 'Dutch', ja: 'Japanese' });

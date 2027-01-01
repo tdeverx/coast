@@ -4,7 +4,7 @@ import { homeParts, homePartsOf, homeProfileFeatures, type HomePart } from '#lib
 import { initialManagedAccess, primaryProfile, type HandoverPreview, type HomeAccessScope, type HomeAsked, type HomeInvited, type ManagedProfileAccess, type OwnProfile, type Profile, type ProfileLibrary } from '#lib/auth/home-profile.js';
 import { homeJellyfinConfigurationSchema, homeJellyfinPolicySchema } from '#lib/auth/jellyfin-preset.js';
 import type { Schedule } from '../../people/hours';
-import { jellyfin } from '../jellyfin';
+import { idles, jellyfin, kept, placeOf, shown } from '../jellyfin';
 import type { Setting, Value } from '../kinds';
 import { same } from '../sets';
 import { many as count } from '../../when';
@@ -107,7 +107,6 @@ export const hoursTo = (value: Schedule[], zone: string): Change => inAccess(({ 
 // What Jellyfin itself holds a profile to. Never more than whoever looks after the home has, so what is not said is as theirs is.
 type Kept = Record<string, unknown>;
 const policy = Object.keys(homeJellyfinPolicySchema.entries), configuration = Object.keys(homeJellyfinConfigurationSchema.entries);
-const placeOf = ({ keeps: [key] }: Setting) => { const [part, name] = key!.split('.'); return { part: part === 'policy' ? 'jellyfin' as const : 'jellyfinConfiguration' as const, name: name! }; };
 // Another score for the age, of which 0 is one too, so it can't say here that there is none.
 const unsaid = 'MaxParentalSubRating';
 const there = (setting: Setting) => { const { part, name } = placeOf(setting); return name !== unsaid && (part === 'jellyfin' ? policy : configuration).includes(name); };
@@ -117,28 +116,15 @@ export const isInside = there;
 /** These start off for a profile, where Jellyfin itself would have them on. */
 const starts: Record<string, Value> = { EnableContentDownloading: false, EnableSyncTranscoding: false, EnableLiveTvAccess: false, IsHidden: true, SyncPlayAccess: 'None' };
 export const startOf = (setting: Setting): Value => starts[setting.id] ?? setting.start;
-// Jellyfin calls a language by three letters.
-const spoken: Record<string, string> = { en: 'eng', de: 'ger', fr: 'fre', es: 'spa', nl: 'dut', ja: 'jpn' }, also: Record<string, string> = { deu: 'de', fra: 'fr', nld: 'nl' };
-const isLanguage = ({ id }: Setting) => id.endsWith('LanguagePreference');
 
-export function read(setting: Setting, one: Profile): Value {
-  const { part, name } = placeOf(setting), now = (accessOf(one)[part] as Kept)[name];
-  if (now === undefined || now === null) return startOf(setting);
-  if (isLanguage(setting)) return Object.entries(spoken).find(([, three]) => three === now)?.[0] ?? also[now as string] ?? (now as string);
-  return setting.kind === 'words' && Array.isArray(now) ? now.join(', ') : (now as Value);
-}
+export const read = (setting: Setting, one: Profile): Value => { const { part, name } = placeOf(setting); return shown(setting, (accessOf(one)[part] as Kept)[name]) ?? startOf(setting); };
 export const changeTo = (setting: Setting, value: Value): Change => inAccess((access) => {
   const { part, name } = placeOf(setting), { [name]: _, ...rest } = access[part] as Kept;
   // How someone starts out is only changed in Jellyfin when it is said, so that is kept also when it is the usual.
   if (part === 'jellyfin' && same(value, startOf(setting))) return { [part]: rest };
-  const kept = isLanguage(setting) ? (value === 'auto' ? null : spoken[value as string] ?? value) : setting.kind === 'words' ? String(value).split(',').map((word) => word.trim()).filter(Boolean) : value;
-  return { [part]: Array.isArray(kept) && !kept.length ? rest : { ...rest, [name]: kept } };
+  const now = kept(setting, value);
+  return { [part]: Array.isArray(now) && !now.length ? rest : { ...rest, [name]: now } };
 });
 export const forget = (setting: Setting): Change => inAccess((access) => { const { part, name } = placeOf(setting), { [name]: _, ...rest } = access[part] as Kept; return { [part]: rest }; });
-/** A list of some means nothing while it is all of them, and channels mean nothing without Live TV. */
-export function idle({ id }: Setting, one: Profile) {
-  const { jellyfin } = accessOf(one), tv = jellyfin.EnableLiveTvAccess === true;
-  if (id === 'EnabledDevices') return jellyfin.EnableAllDevices !== false;
-  if (id === 'EnabledChannels') return !tv || jellyfin.EnableAllChannels !== false;
-  return !tv && ['EnableLiveTvManagement', 'EnableAllChannels', 'BlockedChannels'].includes(id);
-}
+/** What means nothing beside the rest. All devices and all channels are what it is without a word. */
+export const idle = ({ id }: Setting, one: Profile) => { const { jellyfin } = accessOf(one); return idles(id, (other) => jellyfin[other as keyof typeof jellyfin]); };

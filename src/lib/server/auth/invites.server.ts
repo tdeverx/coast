@@ -40,6 +40,9 @@ async function inviteAuthority(authorityId:string) {
   return {adapter:context.adapter,connection:null,instance:id,generation:context.generation};
 }
 
+/** The libraries on the server this account or key is for. */
+export const librariesOf = async (authorityId: string) => (await (await inviteAuthority(authorityId)).adapter.virtualFolders()).map(({ItemId}) => ItemId);
+
 async function presetServers(serverId?: string): Promise<InviteServer[]> {
   return getSql()<InviteServer[]>`
     select i.id, i.name, case when i.credentials is not null and i.settings->>'managementKeyGeneration' is not null
@@ -93,7 +96,7 @@ export async function saveInvitePreset(actor: SessionUser | null, raw: unknown) 
   await validateJellyfin(defaults);
   return getSql().begin(async db => {
     const [row] = input.id
-      ? await db`update invite_presets set name=${input.name},defaults=${defaults}::jsonb,updated_at=now() where id=${input.id} returning id`
+      ? await db`update invite_presets set name=${input.name},defaults=${defaults}::jsonb,open_rights=null,updated_at=now() where id=${input.id} returning id`
       : await db`insert into invite_presets(name,defaults) values(${input.name},${defaults}::jsonb) returning id`;
     if (!row) throw new AppError(404,'Invite preset not found.');
     await recordAccountEvent(db,'preset.saved',admin.id,row.id);
