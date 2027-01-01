@@ -247,7 +247,7 @@
         {#if !round}<div class="corner" bind:this={spots['bottom-right']}>{@render corner('bottom-right')}</div>{/if}
       </div>
     </Themed>{/if}
-    {#if nest && place === 'page' && size !== 'small'}<Plane><div class="nest" class:quiets inert={hushed} {@attach quietly} {@attach (node) => { node.style.setProperty('--room', spans && above && room !== undefined ? `${room}px` : '100%'); }}>{@render nest(spans && above)}</div></Plane>{/if}
+    {#if nest && place === 'page' && size !== 'small'}<Plane><div class="nest" class:above={spans && above} class:quiets inert={hushed} {@attach quietly} {@attach (node) => { node.style.setProperty('--room', spans && above && room !== undefined ? `${room}px` : '100%'); }}>{@render nest(spans && above)}</div></Plane>{/if}
     {#if large && leads && picked === undefined && (near || at)}<Plane><div class="leads" class:quiets inert={hushed} {@attach quietly}><Button material="clear" icon={leads.icon} label={leads.label} pressed={leads.pressed} href={leads.onclick ? undefined : href} onclick={leads.onclick ?? onclick} />{@render does?.()}{#if aloud}<div class="aloud">{@render aloud()}</div>{/if}</div></Plane>{/if}
     {#if made}<Themed pictured>
       <div class="controls" inert={!here || hushed || slim} {@attach focus(() => here && !hushed && !slim, 'carry', { gone })} {@attach still}>
@@ -321,6 +321,8 @@
   .card.spans, .picture.spans { width: 100%; }
   .nest { --room: 100%; position: absolute; inset: var(--in); container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; justify-items: start; pointer-events: none; }
   .spans .nest { inset: var(--space-gap) var(--space-gap) auto auto; width: var(--size-panel); max-width: calc(100% - 2 * var(--space-gap)); height: calc(var(--room) - 2 * var(--space-gap)); }
+  /* At the far end, however wide it is, so it is as far from that side on every card. */
+  .spans .nest:not(.above) { justify-items: end; }
   .nest > :global(*) { pointer-events: auto; }
   .aloud { margin-inline-start: auto; }
   .quiets { opacity: 0; visibility: hidden; }
