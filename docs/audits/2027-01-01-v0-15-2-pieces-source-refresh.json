@@ -8,7 +8,8 @@
     "An admin who may change titles sees all artwork there is of one, Jellyfin's included.",
     "Each picture on a title's page of images says how large it is, for admins who may change titles.",
     "Someone's own mix of what they have seen, on like live television",
-    "A mix tells Jellyfin nothing halfway, and goes on after a missed report"
+    "A mix tells Jellyfin nothing halfway, and goes on after a missed report",
+    "Space reaches what plays before it scrolls the page"
   ],
   "files": {
     "coastal/elements/Icon.svelte": {
