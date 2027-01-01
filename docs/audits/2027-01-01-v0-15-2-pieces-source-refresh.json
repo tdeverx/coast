@@ -1,0 +1,26 @@
+{
+  "epoch": "v0-15-2-pieces-2027-01-01",
+  "baseline": "b432cf277a5ba622ed25e88f808ae552cc39ce5a",
+  "blanketAcceptance": false,
+  "review": [
+    "A few ratings of movies or shows are helped by those of the other kind."
+  ],
+  "files": {
+    "docs/taste-match.md": {
+      "previous": "769174a24756ee1a1ac35721c7a2b54788a6af2a7470362434a10cdf9faf6fbc",
+      "current": "803ce22e43efbe47e377b27d1294977c553c2ce3a6861b09cd2735ef2dad9dda"
+    },
+    "package.json": {
+      "previous": "8ad20b1805c71e569e160f0d403e1c90bb3bd9555e76edc4bd0932129aa88c48",
+      "current": "cfe19539dfc1a19dfaa486bcf16e7d973bd5ddcb9246588a080c6f45df306d6f"
+    },
+    "src/lib/social/taste-personal-publish.server.ts": {
+      "previous": "abca12bb47d4d038a9cf61eecdbdc8a5a2e3473881ce944d7574ff9c97640955",
+      "current": "0d17f0baf77c49d13e3d887f97a3fc45dbc78293ef0e0b241c9a830015d7c5cf"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "4c4ffd7acb039971283ceab66d9d2a0d2fca90c4f55f4da03c9843236562125a",
+      "current": "f70aeac2d4452cea8fad57755aaa3814f7430eb61f5297a3f5efaa87b68580c3"
+    }
+  }
+}
