@@ -36,7 +36,7 @@ Everything is off until **Show what you're on** is on. Movies and shows, music, 
 
 **Coast on GitHub** is always there, and opens Coast’s page on GitHub. It says nothing about your server.
 
-The picture of a movie or show is its background art from TMDB as a square, with its logo low on it. From the top of the logo to the bottom edge the art gets gradually darker and softer. Coast draws that one and uploads it to Discord, which keeps it for a while, so this server's address isn't in it. Where the logo is too dark to read, a brighter one from TMDB takes its place, or the same one in white. Without a logo, with one that would only be a white shape, or when Discord doesn't take the upload, the art stands there alone. Without art it is the poster.
+The picture of a movie or show is its background art from TMDB as a square, with its logo low on it. From the top of the logo to the bottom edge the art gets gradually darker and softer. Coast draws that one and uploads it to Discord, which keeps it for a while, so this server's address isn't in it. Where the logo is too dark to read, a brighter one from TMDB takes its place if there is one. Without a logo, or when Discord doesn't take the upload, the art stands there alone. Without art it is the poster.
 
 Pictures only come from TMDB, Open Library and Comic Vine. A picture that only your server has is left out, so its address doesn't go to Discord.
 

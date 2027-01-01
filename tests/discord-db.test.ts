@@ -48,11 +48,10 @@ async function answer(path: string, init: RequestInit = {}): Promise<Response> {
   }
 }
 
-/** Art that is all one colour, and a logo that is a bar: white, black, or black and full of light. */
+/** Art that is all one colour, and a logo that is a white or a black bar. */
 let pictured: string[] = [];
 const tmdb = (path: string) => (pictured.push(path), path.includes('logo'))
-  ? sharp({ create: { width: 500, height: 100, channels: 4, background: path.includes('dark') || path.includes('lost') ? '#000' : '#fff' } })
-    .composite(path.includes('lost') ? [] : [{ input: Buffer.from('<svg width="500" height="50"><rect width="100%" height="100%"/></svg>'), top: 25, left: 0, blend: 'dest-out' }]).png().toBuffer()
+  ? sharp({ create: { width: 500, height: 100, channels: 4, background: path.includes('dark') ? '#000' : '#fff' } }).png().toBuffer()
   : sharp({ create: { width: 600, height: 600, channels: 3, background: '#4080c0' } }).png().toBuffer();
 
 let addresses = 0;
@@ -216,19 +215,16 @@ run('the background art stands there as a square, with the logo when Discord tak
   expect(await fresh()).toBe(made);
   expect(said(`/applications/${app.clientId}/attachment`)).toEqual([]);
   expect(await statuses()).toEqual([]);
-  // A dark one turns white. What would only be a white shape stays away.
+  // A dark one still stands there.
   await has('https://image.tmdb.org/t/p/w1280/art.jpg', 'https://image.tmdb.org/t/p/original/logo-dark.png');
   expect(await fresh()).toStartWith('https://cdn.discordapp.com/');
-  const white = said(`/applications/${app.clientId}/attachment`)[0]!.body as FormData, { data, info } = await sharp(await (white.get('file') as File).arrayBuffer()).raw().toBuffer({ resolveWithObject: true });
-  expect(Math.max(...data.subarray(info.width * 3 * 530, info.width * 3 * 552))).toBeGreaterThan(240);
-  await has('https://image.tmdb.org/t/p/w1280/art.jpg', 'https://image.tmdb.org/t/p/original/logo-lost.png');
-  expect(await fresh()).toBe(square);
+  expect(said(`/applications/${app.clientId}/attachment`)).toHaveLength(1);
   // Unless TMDB has a bright one of the same title in the same language.
-  const other = spyOn(tmdbs, 'getTmdb').mockResolvedValue(new TmdbAdapter(async () => ({ logos: [{ file_path: '/logo-lost.png', iso_639_1: 'en' }, { file_path: '/logo-other.png', iso_639_1: 'ja' }, { file_path: '/logo-bright.png', iso_639_1: 'en' }] })));
+  const other = spyOn(tmdbs, 'getTmdb').mockResolvedValue(new TmdbAdapter(async () => ({ logos: [{ file_path: '/logo-dark.png', iso_639_1: 'en' }, { file_path: '/logo-other.png', iso_639_1: 'ja' }, { file_path: '/logo-bright.png', iso_639_1: 'en' }] })));
   await sql`insert into external_ids(media_id, provider, external_id, media_kind) values(${movie}, 'tmdb', '438631', 'movie')`;
   forgetPictures(); pictured = [];
   expect(await fresh()).toStartWith('https://cdn.discordapp.com/');
-  expect(pictured.filter((path) => path.includes('logo'))).toEqual(['/t/p/w500/logo-lost.png', '/t/p/w500/logo-bright.png']);
+  expect(pictured.filter((path) => path.includes('logo'))).toEqual(['/t/p/w500/logo-dark.png', '/t/p/w500/logo-bright.png']);
   other.mockRestore();
   // Discord won't keep it, or won't have it in a status: the art alone, and it isn't tried again.
   await has('https://image.tmdb.org/t/p/w1280/art.jpg', 'https://image.tmdb.org/t/p/original/logo.png');

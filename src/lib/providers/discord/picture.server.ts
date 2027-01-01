@@ -14,10 +14,8 @@ import { putPicture } from './api.server';
 const SIDE = 600, SQUARE = `w${SIDE}_and_h${SIDE}_bestv2`;
 /** by hand: shares of the side. A tall logo gets smaller, so that most of the art stays clear. */
 const WIDE = 0.84, HIGH = 0.32, FOOT = 0.08;
-/** by hand: of 255, how bright lettering is on average before it can be read on the fade. Measured on 120 logos: what was lost had 54 at the most. */
+/** by hand: of 255, how bright lettering is on average before it reads well. Measured on 120 logos: what was lost had 54 at the most. */
 const BRIGHT = 60;
-/** by hand: a dark logo with this much difference within it, or with this much of its box filled, turns into one white shape. Measured on the 13 dark ones: those that can be read have 44 and 0.54 at the most, the others 77 or 0.66. */
-const APART = 60, FULL = 0.6;
 /** by hand: how many other logos are looked at for a brighter one */
 const OTHERS = 6;
 /** by hand: how dark it is at the bottom edge */
@@ -41,24 +39,16 @@ const PIXELS = 40_000_000, MINUTE = 60_000;
 export const atTmdb = (path: string | null | undefined) => /^(?:https:\/\/image\.tmdb\.org\/t\/p\/\w+)?\/([\w-]+\.(?:jpe?g|png|webp|svg))$/.exec(path ?? '')?.[1];
 export const squareArt = (file: string) => `https://image.tmdb.org/t/p/${SQUARE}/${file}`;
 
-type Logo = { data: Buffer; width: number; height: number; solid: Solid; /** `dark`: only white can it be read on the fade. `lost`: not even then, as it would be one white shape. */ is: 'bright' | 'dark' | 'lost' };
-/** The pixels of a logo, where its lettering is, and whether that can be read on the fade. */
+type Logo = { data: Buffer; width: number; height: number; solid: Solid; bright: boolean };
+/** The pixels of a logo, where its lettering is, and whether that reads well. */
 export async function readLogo(logo: Uint8Array): Promise<Logo> {
   const { data, info: { width, height } } = await sharp(logo, { limitInputPixels: PIXELS }).ensureAlpha().toColourspace('srgb').raw().toBuffer({ resolveWithObject: true });
-  const solid = solidIn(data, width, height);
-  let light = 0, square = 0, there = 0, inside = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    const much = data[i + 3]!, one = 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!, x = i / 4 % width, y = Math.floor(i / 4 / width);
-    there += much; light += much * one; square += much * one * one;
-    if (x >= solid.left && x < solid.left + solid.width && y >= solid.top && y < solid.top + solid.height) inside += much / 255;
-  }
-  const mean = there ? light / there : 0, apart = there ? Math.sqrt(Math.max(0, square / there - mean * mean)) : 0;
-  return { data, width, height, solid, is: !there ? 'lost' : mean >= BRIGHT ? 'bright' : apart > APART || inside / (solid.width * solid.height) > FULL ? 'lost' : 'dark' };
+  let light = 0, there = 0;
+  for (let i = 0; i < data.length; i += 4) { const much = data[i + 3]!; there += much; light += much * (0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!); }
+  return { data, width, height, solid: solidIn(data, width, height), bright: light >= BRIGHT * there };
 }
-/** The art with the logo on it, as large as its lettering allows. A dark one turns white. */
-export async function drawPicture(art: Uint8Array, { data: own, width, height, solid, is }: Logo): Promise<Uint8Array> {
-  const data = Buffer.from(own);
-  if (is !== 'bright') for (let i = 0; i < data.length; i += 4) data[i] = data[i + 1] = data[i + 2] = 255;
+/** The art with the logo on it, as large as its lettering allows. */
+export async function drawPicture(art: Uint8Array, { data, width, height, solid }: Logo): Promise<Uint8Array> {
   const by = Math.min(SIDE * WIDE / solid.width, SIDE * HIGH / solid.height);
   const size = { width: Math.max(1, Math.round(width * by)), height: Math.max(1, Math.round(height * by)) };
   const left = Math.round((SIDE - solid.width * by) / 2 - solid.left * by), top = Math.round(SIDE * (1 - FOOT) - (solid.top + solid.height) * by);
@@ -88,25 +78,24 @@ function until(url: string) {
   return ends > now ? ends - Math.min(20 * MINUTE, (ends - now) / 2) : now + 60 * MINUTE;
 }
 const logoAt = async (file: string) => readLogo(await load(`w500/${file.replace(/\.svg$/, '.png')}`));
-/** The logo of a title that can be read: its own, else a bright one of the same title in the same language, else its own in white. */
-async function readable(media: string, file: string): Promise<Logo | undefined> {
+/** The logo of a title. For a dark one a bright one of the same title in the same language, where TMDB has that. */
+async function logoOf(media: string, file: string): Promise<Logo> {
   const own = await logoAt(file);
-  if (own.is === 'bright') return own;
+  if (own.bright) return own;
   try {
     const [known] = await getDb().execute<{ id: string; kind: string }>(sql`select external_id as id, media_kind as kind from external_ids where media_id=${media} and provider='tmdb' and media_kind in ('movie','show') limit 1`);
     const others = known ? await (await getTmdb())?.logosLike(`${known.kind === 'movie' ? 'movie' : 'tv'}/${known.id}`, file, AbortSignal.timeout(8000)) : undefined;
-    for (const other of (others ?? []).slice(0, OTHERS)) { const one = await logoAt(other).catch(() => undefined); if (one?.is === 'bright') return one; }
+    for (const other of (others ?? []).slice(0, OTHERS)) { const one = await logoAt(other).catch(() => undefined); if (one?.bright) return one; }
   } catch (cause) { logDiagnostic('warn', 'application.failed', { operation: 'social', failure: classifyFailure(cause) }); }
-  return own.is === 'dark' ? own : undefined;
+  return own;
 }
 async function make(media: string, app: string, art: string, logo: string, access: () => Promise<string>): Promise<{ url?: string; until: number }> {
-  const never = { until: Infinity }, soon = () => ({ until: Date.now() + 10 * MINUTE });
-  let made: Uint8Array | undefined;
+  const soon = () => ({ until: Date.now() + 10 * MINUTE });
+  let made: Uint8Array;
   try {
-    const [back, name] = await Promise.all([load(`${SQUARE}/${art}`), readable(media, logo)]);
-    made = name && await drawPicture(back, name);
+    const [back, name] = await Promise.all([load(`${SQUARE}/${art}`), logoOf(media, logo)]);
+    made = await drawPicture(back, name);
   } catch (cause) { logDiagnostic('warn', 'application.failed', { operation: 'social', failure: classifyFailure(cause) }); return soon(); }
-  if (!made) return never;
   const put = await putPicture(app, await access(), made);
   if (put.is === 'up') return { url: put.url, until: until(put.url) };
   if (put.is === 'no') { refusePictures(); logDiagnostic('warn', 'application.failed', { operation: 'social', failure: 'http' }); }
