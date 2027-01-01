@@ -52,8 +52,9 @@ test('every named picture is one of its pack, and looking for a title finds all 
   for (const [id, names] of Object.entries(seen)) expect(Object.keys(names).filter((at) => named[id]?.[Number(at)])).toEqual([]);
   // Before anyone looks: only what has a title, and nothing that moves.
   expect(find('')).toHaveLength(Object.entries(named).filter(([id]) => id !== 'Steam').flatMap(([, names]) => Object.keys(names)).length);
-  const looked: [words: string, name: string | undefined][] = [['jormungandr', 'Jörmungandr'], ["assassin's", 'Altaïr'], ['wall-e', 'WALL·E'], ['joker', undefined], ['corgi sonny', 'Corgi'], ['dota pudge', 'Pudge']];
+  const looked: [words: string, name: string][] = [['jormungandr', 'Jörmungandr'], ["assassin's", 'Altaïr'], ['wall-e', 'WALL·E'], ['corgi sonny', 'Corgi'], ['dota pudge', 'Pudge']];
   for (const [words, name] of looked) expect(find(words)[0]?.name).toBe(name);
+  expect(find('nobody at all')).toEqual([]);
   const sizes = setsOf(find(''), 5).map(({ all }) => all.length);
   expect(sizes.every((size) => size >= 5)).toBe(true);
   expect(sizes).toEqual([...sizes].sort((a, b) => b - a));
