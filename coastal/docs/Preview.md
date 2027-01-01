@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-What someone sets up, small, for above its options where the side covers the page. `Studio` draws it by itself. Use it alone for something that is not in a `Studio`, like a film that plays on behind the side.
+What someone sets up, small, for above its options where the side covers the page. What is larger than the room it has is drawn smaller, so all of it is in sight. `Studio` draws it by itself. Use it alone for something that is not in a `Studio`, like a film that plays on behind the side.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |

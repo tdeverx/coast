@@ -10,6 +10,9 @@ export type Beside = {
   preview?: Snippet;
   /** One page further in it that is open, which comes over the first. `back` leads out of it. */
   further?: { id: string; title: string; content: Snippet<[here: boolean, page: { id: string }]>; back: () => void };
+  /** What someone does with all of it, like saving, at the foot of the side. It comes up while `footed`. */
+  foot?: Snippet;
+  footed?: boolean;
   /** Someone is done with it: they closed the side, or went back. */
   gone?: () => void;
 };

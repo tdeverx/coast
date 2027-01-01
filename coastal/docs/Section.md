@@ -15,7 +15,7 @@ One titled part of a page. A row runs past both edges and always settles on a ca
 | `alone` | `boolean` | `false` | What chooses says it all, or the page does, so the title is only heard. |
 | `aside` | `boolean` | `false` | A side stays open next to it, so what is in it ends clear of that. Not on a screen too small for both. |
 | `says` | `Snippet` |  | The title drawn in another way, with what the row is there for in it: a cover, faces, a `Cutout`. `title` is still what a screen reader says. |
-| `size` | `'normal' \| 'large'` | `'normal'` | How high its cards are. `large` is as high as a panel, as a large card is. With `list="cards"` they are as large in a `Side` as they are on a page. |
+| `size` | `'normal' \| 'large'` | `'normal'` | How high its cards are. `large` is as high as a panel, as a large card is. In a `Side` a wide one is then as wide as that. With `list="cards"` they are as large in a `Side` as they are on a page. |
 | `mark` | `string` |  | A small number after the title, to speak of it by, and its first one is where a link can go. Only for trying things out. |
 | `foot` | `boolean` | `false` | What is in it stands on one line at its foot, for things that are not as high as each other. |
 | `high` | `1 \| 2 \| 4` | `1` | How many lines a row has under each other. Two are together as high as one card. Four are for cards that are lines. A `Rank` that `spans` takes all of them. |
