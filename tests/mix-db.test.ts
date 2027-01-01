@@ -169,6 +169,24 @@ run('only when asked for it is told elsewhere, all of it at once, and what comes
   expect(await getSql()`select 1 from tracking_events where user_id = ${user} and media_id = ${parts[0]!} and source = 'jellyfin'`).toHaveLength(0);
 });
 
+run('a place in the same episode outside the mix survives Jellyfin forgetting it after the mix', async () => {
+  const db = getSql(), [part] = parts as [string];
+  const back = (playCount: number, positionSeconds: number, at: Date) => importJellyfinPlayback(user, account, part, { kind: 'episode', userData: { played: true, playCount, positionSeconds, lastPlayedAt: at.toISOString() } as never, sources: [{ durationSeconds: long }], metadata: {} });
+  const place = async () => Number((await db`select position_seconds from tracking_state where user_id = ${user} and media_id = ${part}`)[0]!.position_seconds);
+  await db`update tracking_state set position_seconds = 300, duration_seconds = ${long} where user_id = ${user} and media_id = ${part}`;
+  await back(1, 300, new Date(old));
+  await act({ action: 'add', workId: show });
+  await act({ action: 'tell', on: true });
+  await play(long, 'ended');
+  await db`delete from outbox_actions where user_id = ${user}`;
+  const told = new Date();
+  for (const _ of [1, 2]) { await back(2, 0, told); expect(await place()).toBe(300); }
+  expect(await db`select 1 from sync_values where connection_id = ${account} and media_id = ${part} and conflict`).toHaveLength(0);
+  // A new place from Jellyfin itself still counts.
+  await back(2, 450, new Date(told.getTime() + 2 * 3600e3));
+  expect(await place()).toBe(450);
+});
+
 run('only what is on can play in it, and a file that is gone makes way', async () => {
   await act({ action: 'add', workId: show });
   await expect(startPlayback(user, { mediaId: parts[2]!, mix: true, browser })).rejects.toMatchObject({ status: 409 });

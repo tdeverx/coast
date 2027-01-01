@@ -12,7 +12,8 @@
     "Space reaches what plays before it scrolls the page",
     "Space pauses in the small player after a click on Play",
     "What is said about mixed opinions of someone's own is what the code does",
-    "A mix goes on as one viewing across devices, and keeps to what a shared library gives"
+    "A mix goes on as one viewing across devices, and keeps to what a shared library gives",
+    "A place outside the mix survives Jellyfin forgetting its own after a told mix."
   ],
   "files": {
     "coastal/elements/Icon.svelte": {
@@ -127,6 +128,10 @@
       "previous": "65e91418891ac4ae1c01a7f2e9b7dc5ae16cd96a8726d9c2d1d9d87a3f08fe79",
       "current": "141c31738bcb564ee2b2b74a7f49484fd894bfb09fa795a640edac655dd46b1c"
     },
+    "src/lib/sync/jellyfin-playback.server.ts": {
+      "previous": "d21997c3831640da1ac53e32dc32a2d8746c1fc8c8692669d8da03730f744062",
+      "current": "6c2c89227785ff5b2efb80cf8fd7113c115699e20b59c4ad94196955209d7b39"
+    },
     "src/lib/sync/jellyfin.server.ts": {
       "previous": "f6d0680ef9485bfe9400a8bb68ed26ec2db92b4701e4f603f33d849431777104",
       "current": "be35935fd3f56e46f45528ecf0b1531e77cd912b5f450b5f31d1a4da854d7646"
@@ -134,6 +139,10 @@
     "src/lib/sync/trakt-export.server.ts": {
       "previous": "3c5654dde5c7da13fc8151899b5728eb62ddd873b7916e06374840e67a01541e",
       "current": "69d034c7ab3b1e2cb545f15d5ce8192b0482a60a461e3dce711d56a695a7319e"
+    },
+    "src/lib/sync/values.server.ts": {
+      "previous": "88252c48b64fd05cb61c69ff23570ed9308c84716ddf0ba1c646ab7088e5a7b6",
+      "current": "af7844afd99467cc3539fadbcb6638d6d3d990b4ded8ff06d7f90778bd774b04"
     },
     "src/lib/ui/types.ts": {
       "previous": "8515669f2b44fed18b9a9f8757157ce1484218595961a82bee6040db3b4914a8",

@@ -14,6 +14,7 @@ import {
 import type { AvailableItem } from '#lib/providers/contracts.js';
 import { lockSyncUser, sameValue, planSyncBatch, reconcileProviderValue } from './values.server';
 import { assertJobLease } from '#lib/server/queue/execution.js';
+import { APART } from '#lib/core/tracking/apart.js';
 import { emptyTrackingState, projectTracking } from '#lib/core/tracking/state.js';
 import { refreshAncestors, trackInTransaction } from '#lib/core/tracking/service.server.js';
 import { linkWatch, nearbyUnlinkedWatch, watchLink, type WatchTransaction } from './watch-links.server';
@@ -580,6 +581,12 @@ async function seedUnderLock(tx: WatchTransaction,userId:string,connectionId:str
   return ids;
 }
 
+async function apart(tx: WatchTransaction, watchId: string | null) {
+  if (!watchId) return false;
+  const [watch] = await tx.select({ source: trackingEvents.source }).from(trackingEvents).where(eq(trackingEvents.id, watchId));
+  return watch?.source === APART;
+}
+
 /** Import current user state, retaining a baseline so remote removals and conflicts are detectable. */
 export async function importJellyfinPlayback(
   userId: string,
@@ -618,6 +625,8 @@ export async function importJellyfinPlayback(
   const position = duration ? Math.min(remote.positionSeconds, duration) : remote.positionSeconds;
   if (!Number.isFinite(position) || position > 2592000 || duration > 2592000) return;
   let removedObservation = false;
+  // What comes back of a viewing in someone's own mix. It cleared the place in Jellyfin, which says nothing about the place in Coast.
+  let echo = false;
   const history = await reconcileProviderValue(
     userId,
     connectionId,
@@ -644,6 +653,7 @@ export async function importJellyfinPlayback(
                 const [linked] = await watchLink(tx, connection.id, mediaId, reference);
                 if (linked) {
                   removedObservation = linked.watchId === null;
+                  echo = await apart(tx, linked.watchId);
                   return { duplicate: true };
                 }
                 const nearby = await nearbyUnlinkedWatch(tx, userId, connection.id, mediaId, at, {
@@ -662,6 +672,7 @@ export async function importJellyfinPlayback(
                     nearby,
                     evidence
                   );
+                  echo = await apart(tx, nearby);
                   return { duplicate: true };
                 }
               }
@@ -717,7 +728,7 @@ export async function importJellyfinPlayback(
     mediaId,
     'progress',
     { positionSeconds: Math.round(position * 1000) / 1000, durationSeconds: Math.round(duration) },
-    options
+    { ...options, echo: echo && position === 0 }
   );
   if (remote.played && !removedObservation && history !== 'local')
     await getDb()
