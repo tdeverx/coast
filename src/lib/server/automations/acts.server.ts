@@ -56,6 +56,34 @@ const turn = (on: boolean): Act => async ({ db, about, person, what }, { which }
 const chosen = (set: Step['set'], all: number[]) => { const seasons = all.toSorted((a, b) => a - b); return set.seasons === 'all-of-them' ? seasons : seasons.length ? [set.seasons === 'the-first' ? seasons[0] : seasons.at(-1)!] : []; };
 const rights: Record<string, string> = { playing: 'playback', requests: 'requests', parties: 'parties', sharing: 'sharing', converting: 'convert', 'every-library': 'libraries' };
 
+/** The friends of the owner who can be asked to a party, those who were here last first, and at most as many as fit in one. */
+export async function askable(db: Sql, owner: string, home = false) {
+  const { most } = await import('#lib/planning/parties.js');
+  return (await db<{ id: string }[]>`select u.id from friendships f join users u on u.id = case when f.user_a = ${owner} then f.user_b else f.user_a end left join user_presence p on p.user_id = u.id
+    where f.state = 'accepted' and ${owner}::uuid in (f.user_a, f.user_b) and not u.disabled and coalesce(u.membership_expires_at > now(), true)
+      and coast_feature_enabled(u.id, 'social') and coast_feature_enabled(u.id, 'parties') and coast_feature_enabled(u.id, 'planning')
+      and (not ${home} or u.id in (select member_id from home_profiles where owner_id = coalesce((select owner_id from home_profiles where member_id = ${owner}), ${owner}) union all select owner_id from home_profiles where member_id = ${owner}))
+    order by p.active_at desc nulls last, u.id limit ${most.asked}`).map(({ id }) => id);
+}
+/** Whoever said they are in, when someone asked before, and otherwise everyone who can be asked. */
+const along = async ({ db, about, owner }: Doing, home = false) => {
+  const all = await askable(db, owner.id, home), said = about.came && all.filter((id) => about.came![id] === 'in');
+  return said?.length ? said : all;
+};
+/** Asks them to a party, unless the same title is planned in that time already. */
+async function party({ db, owner }: Doing, title: string, friends: string[], at: Date, from: Date, to: Date | null) {
+  if ((await db`select 1 from media_plans where user_id = ${owner.id} and state = 'scheduled' and titles @> jsonb_build_array(${title}::text) and starts_at > ${from} and (${to}::timestamptz is null or starts_at < ${to}) limit 1`).length) return false;
+  await (await import('#lib/planning/parties.server.js')).planParty(owner.id, { titles: [title], friends, startsAt: at.toISOString() });
+  return true;
+}
+const week = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'], hour = 3_600_000;
+/** The next such evening, far enough ahead for people to answer. */
+export function evening(day: unknown, at: unknown, now: Date) {
+  const [h, m] = `${at}`.split(':').map(Number), next = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
+  while (next.getTime() < now.getTime() + hour || (day !== 'any-day' && week[next.getDay()] !== day)) next.setDate(next.getDate() + 1);
+  return next;
+}
+
 export const acts: Record<string, Act> = {
   list: turn(true),
   unlist: turn(false),
@@ -147,6 +175,25 @@ export const acts: Record<string, Act> = {
     return `Recommended ${await what()}`;
   },
   // The one they host now. Someone may begin or end something in it just then, so it is tried once more.
+  // Without a title it takes a movie that is on the lists of those who are asked, as far as they let the owner see them, or on the owner's own.
+  plan: async (c, set) => {
+    const friends = await along(c, set.who === 'home');
+    if (!friends.length) return 'Nobody can be asked to a party';
+    let title = c.about.title;
+    if (!title) {
+      const { partyChoices } = await import('#lib/planning/parties.server.js');
+      for (const whose of [friends, []]) title ??= (await partyChoices(c.owner.id, new URL(`http://coast/?${new URLSearchParams(whose.map((id) => ['friend', id]))}`), true)).titles[0]?.id;
+      if (!title) return 'No movie that can be played here is on anyone’s list';
+    }
+    const at = evening(set.day, set.at, c.now), [row] = await c.db<{ name: string }[]>`select coalesce((select title from media where id = ${title}), (select title from music_works where id = ${title}), (select title from reading_works where id = ${title}), 'A title') as name`;
+    return await party(c, title, friends, at, c.now, null) ? `Asked ${many(friends.length, 'friend', 'friends')} to ${row.name}` : `${row.name} is planned already`;
+  },
+  // Nobody can press play for someone else. So everyone is asked for right now, and the owner is told to open it.
+  'open-party': async (c) => {
+    const friends = await along(c), now = Math.max(c.now.getTime(), Date.now());
+    if (!friends.length) return 'Nobody can be asked to a party';
+    return await party(c, c.about.title!, friends, new Date(now + 5 * 60_000), new Date(now - 3 * hour), new Date(now + hour)) ? `Asked ${many(friends.length, 'friend', 'friends')} along, for right now` : `A party for ${await c.what()} is on already`;
+  },
   'end-party': async ({ db, about, person, who }) => {
     const { commandRoom } = await import('#lib/playback/synced/service.server.js'), host = about.person ?? person;
     for (let tries = 0; ; tries++) {
@@ -168,6 +215,19 @@ export const acts: Record<string, Act> = {
     const { version } = await moveToGroup(owner, about.person!, { groupId: group.id }) as { version: string };
     await moveToGroup(owner, about.person!, { groupId: group.id, confirm: version });
     return `${await who()} is in ${group.name}`;
+  },
+  // The link itself is never kept, so the note leads to the invite, where whoever may invite makes its link. One that is still open is enough.
+  invite: async ({ db, owner, auto, key }, set) => {
+    const [group] = await db<{ name: string }[]>`select name from invite_presets where id::text = ${`${set.to}`}`;
+    if (!group) throw new AppError(404, 'This group is gone.');
+    if ((await db`select 1 from registration_invites where preset_id::text = ${`${set.to}`} and created_by = ${owner.id} and label = ${auto.name} and not member_issued and revoked_at is null and expires_at > now() and claim_count < max_uses limit 1`).length) return `An invite to ${group.name} is still open`;
+    const { createInvite } = await import('../auth/invites.server'), { notifyMany } = await import('../notifications'), { getConfig } = await import('../config'), { reaches } = await import('#lib/auth/admin-areas.js');
+    const { id, expiresAt } = await createInvite(owner, { presetId: `${set.to}`, days: +set.days, maxUses: +set.most, label: auto.name });
+    const others = reaches((await getConfig()).adminAreas.people, 'change');
+    const to = await db<{ id: string }[]>`select id from users where role = 'admin' and not disabled and coalesce(membership_expires_at > now(), true) and (owner or ${others})`;
+    await notifyMany(to.map((admin) => ({ userId: admin.id, kind: 'automation', sourceKey: `automation:${key}`, title: `An invite to ${group.name} is ready`,
+      body: `For ${many(+set.most, 'person', 'people')}, good for ${many(Math.round((expiresAt.getTime() - Date.now()) / day), 'day', 'days')}. Open it to make its link.`, data: { actorId: admin.id, subjectId: key.split(':')[0], destination: `/backstage/people/invites/${id}` } })), db);
+    return `Made an invite to ${group.name}`;
   },
   suspend: async ({ owner, about, who }) => {
     await (await import('../auth')).updateUser(owner, about.person!, { disabled: true });

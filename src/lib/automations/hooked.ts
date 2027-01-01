@@ -11,9 +11,9 @@ export const hooked: ReadonlySet<string> = new Set([
   'quota', 'started', 'habit', 'lately', 'standing', 'title', 'hours', 'streams',
   'bandwidth', 'day', 'genre', 'year', 'score', 'age', 'there', 'seen', 'seasons', 'waiting', 'away', 'friends', 'group', 'may', 'on-list', 'storage',
   'wait', 'until-watched', 'until-quota', 'until-quiet', 'until', 'until-day', 'until-there', 'until-done', 'until-back',
-  'keep', 'admin', 'still', 'question', 'pick',
+  'keep', 'admin', 'still', 'question', 'pick', 'who-is-in',
   'approve', 'decline', 'note', 'set', 'more-quota', 'less-quota', 'bitrate', 'job', 'round-up', 'save', 'share', 'stop', 'slow', 'extend', 'sign-out', 'mark', 'again',
-  'list', 'unlist', 'sort', 'new-list', 'rewatch', 'look-up', 'ask-for', 'follow', 'change', 'cap', 'setting', 'other', 'world', 'recommend', 'end-party', 'access-to', 'move', 'suspend', 'email', 'hook',
+  'list', 'unlist', 'sort', 'new-list', 'rewatch', 'look-up', 'ask-for', 'follow', 'change', 'cap', 'setting', 'other', 'world', 'recommend', 'end-party', 'access-to', 'move', 'suspend', 'email', 'hook', 'plan', 'open-party', 'invite',
 ]);
 /** Tasks that don't go in pieces, so there is nothing to rest between. */
 const whole = new Set(['artwork-copies', 'worlds', 'emails-and-newsletters', 'webhooks', 'memberships-and-access', 'followed-shows', 'reported-problems', 'regular-notes', 'statistics', 'clean-up', 'backup']);
