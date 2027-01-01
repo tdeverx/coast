@@ -123,6 +123,7 @@ run('what arrives is told once for a show, only when it is followed, and not on 
     await sql`insert into availability(user_id, connection_id, provider_item_id, media_id, source_id, state) values(${owner.id}, ${connection}, ${here.id}, ${media}, 'a', 'available')`;
   };
   await add(film); await add(episodes[1]); await add(episodes[2]);
+  await sql`update availability set since = now() - interval '20 minutes' where user_id = ${owner.id}`;
   await round();
   expect(await runsOf(playable)).toHaveLength(0);
   await track(owner.id, { mediaId: episodes[0], action: 'watch' });
@@ -130,7 +131,7 @@ run('what arrives is told once for a show, only when it is followed, and not on 
   const [one, ...rest] = await runsOf(playable);
   expect(rest).toHaveLength(0);
   expect(one.about).toMatchObject({ title: episodes[1], person: owner.id });
-  expect(await said(playable)).toEqual(['Moments show · S1 E2 can be played']);
+  expect(await said(playable)).toEqual(['Moments show · 2 episodes can be played']);
 
   await sql`update provider_instances set created_at = now() where id = ${jellyfin}`;
   const arrived = await own('arrived', [step('arrived'), note()]);
@@ -139,6 +140,98 @@ run('what arrives is told once for a show, only when it is followed, and not on 
   await sql`update provider_instances set created_at = now() - interval '9 days' where id = ${jellyfin}`;
   await round(); await round();
   expect((await said(arrived)).sort()).toEqual(['Moments movie is new', 'Moments show is new']);
+});
+
+/** A show of its own for each case, kept for later, with a file for every episode. `seasons`: how many episodes each has. */
+async function aShow(name: string, seasons: number[], arrived: string | null = null) {
+  const [{ id }] = await sql`insert into media(kind, title) values('show', ${name}) returning id`, parts: { id: string; row: string }[][] = [];
+  await sql`insert into shows(media_id) values(${id})`;
+  for (const [at, count] of seasons.entries()) {
+    parts.push([]);
+    for (let number = 1; number <= count; number++) {
+      const [{ id: episode }] = await sql`insert into media(kind, title) values('episode', ${`${name} ${number}`}) returning id`;
+      await sql`insert into episodes(media_id, show_id, season_number, episode_number) values(${episode}, ${id}, ${at + 1}, ${number})`;
+      const [file] = await sql`insert into provider_items(instance_id, media_id, external_id, kind, arrived_at) values(${jellyfin}, ${episode}, ${crypto.randomUUID()}, 'episode', ${arrived}) returning id`;
+      const [row] = await sql`insert into availability(user_id, connection_id, provider_item_id, media_id, source_id, state) values(${owner.id}, ${connection}, ${file.id}, ${episode}, 'a', 'unavailable') returning id`;
+      parts[at].push({ id: episode, row: row.id });
+      episodes.push(episode);
+    }
+  }
+  episodes.push(id);
+  await sql`insert into tracking_state(user_id, media_id, watchlist) values(${owner.id}, ${id}, true)`;
+  return { id: id as string, parts };
+}
+/** They can be played, since so many minutes. */
+const opens = async (rows: { row: string }[], ago = 20) => {
+  for (const { row } of rows) { await sql`update availability set state = 'available' where id = ${row}`; await sql`update availability set since = now() - make_interval(mins => ${ago}) where id = ${row}`; }
+};
+
+run('episodes that come together are one note, by what there is to play now and not by when a file arrived', async () => {
+  await sql`update provider_connections set created_at = now() - interval '9 days' where id = ${connection}`;
+  await sql`update availability set since = null`;
+  const id = await own('together', [step('playable'), step('note')]);
+  // As it was with a show whose files were there for weeks, of which two were replaced since.
+  const whole = await aShow('Whole season', [7], '2026-06-07T10:00:00Z');
+  await sql`update provider_items set arrived_at = now() - interval '20 minutes' where media_id in (${whole.parts[0][3].id}, ${whole.parts[0][4].id})`;
+  await opens(whole.parts[0].slice(3, 5), 3);
+  await round();
+  expect(await said(id)).toEqual([]);
+  await opens(whole.parts[0].filter((_, at) => at < 3 || at > 4), 1);
+  await round();
+  expect(await said(id)).toEqual([]);
+  await sql`update availability set since = since - interval '12 minutes' where show_id = ${whole.id}`;
+  await round(); await round();
+  expect(await said(id)).toEqual(['Whole season · All of season 1 can be played']);
+  const [{ data }] = await sql`select n.data from notifications n join automation_runs r on n.source_key like 'automation:' || r.id || ':%' where r.automation_id = ${id}`;
+  expect(data).toMatchObject({ destination: `/media/${whole.id}`, workId: whole.id });
+  expect((await runsOf(id))[0].about).toMatchObject({ title: whole.parts[0][0].id });
+});
+
+run('a new season, several seasons, some of one and a single episode each say so', async () => {
+  await sql`update availability set since = null`;
+  const id = await own('kinds', [step('playable'), step('note')]), old = (parts: { row: string }[]) => opens(parts, 60 * 24 * 30);
+  const begins = await aShow('Begins', [2, 8]), one = await aShow('One more', [8]), all = await aShow('All of it', [2, 3]), some = await aShow('Some', [8]), first = await aShow('First', [1, 8]);
+  await old(begins.parts[0]); await opens(begins.parts[1].slice(0, 2));
+  await old(one.parts[0].slice(0, 3)); await opens([one.parts[0][3]]);
+  await opens(all.parts.flat());
+  await old(some.parts[0].slice(0, 2)); await opens(some.parts[0].slice(2, 5));
+  await old(first.parts[0]); await opens([first.parts[1][0]]);
+  await round(); await round();
+  expect((await said(id)).sort()).toEqual(['All of it · 2 seasons can be played', 'Begins · The first 2 episodes of season 2 can be played', 'First · The first episode of season 2 can be played', 'One more · S1 E4 can be played', 'Some · 3 episodes can be played']);
+});
+
+run('a new file, a short outage and a drive that is back are no news, and one show that is back is', async () => {
+  await sql`update availability set since = null`;
+  const id = await own('no flood', [step('playable'), step('note')]);
+  const away = async (rows: { row: string }[], days: number) => { for (const { row } of rows) { await sql`update availability set state = 'unavailable' where id = ${row}`; await sql`update availability set since = now() - make_interval(days => ${days}) where id = ${row}`; } };
+  // Away for an hour: as if nothing happened.
+  const short = await aShow('Short', [3], '2026-06-07T10:00:00Z');
+  await opens(short.parts[0], 60 * 24 * 30);
+  for (const { row } of short.parts[0]) { await sql`update availability set state = 'unavailable' where id = ${row}`; await sql`update availability set state = 'available' where id = ${row}`; }
+  expect((await sql`select since from availability where show_id = ${short.id}`).every(({ since }: { since: Date | null }) => since === null)).toBe(true);
+  // A better file of an episode takes the place of the old one.
+  const better = await aShow('Better', [3], '2026-06-07T10:00:00Z');
+  await opens(better.parts[0], 60 * 24 * 30);
+  await sql`update availability set state = 'unavailable' where id = ${better.parts[0][1].row}`;
+  const [file] = await sql`insert into provider_items(instance_id, media_id, external_id, kind) values(${jellyfin}, ${better.parts[0][1].id}, ${crypto.randomUUID()}, 'episode') returning id`;
+  const [row] = await sql`insert into availability(user_id, connection_id, provider_item_id, media_id, source_id, state) values(${owner.id}, ${connection}, ${file.id}, ${better.parts[0][1].id}, 'a', 'available') returning id, since`;
+  expect(row.since).not.toBeNull();
+  await sql`update availability set since = now() - interval '20 minutes' where id = ${row.id}`;
+  await sql`update availability set since = now() - interval '21 minutes' where id = ${better.parts[0][1].row}`;
+  // What was there before an update has no time, and stays without one.
+  const before = await aShow('Before', [3], '2026-06-07T10:00:00Z');
+  await opens(before.parts[0]);
+  await sql`update availability set since = null where show_id = ${before.id}`;
+  await round();
+  expect(await said(id)).toEqual([]);
+
+  const gone = await Promise.all([1, 2, 3, 4].map((n) => aShow(`Gone ${n}`, [3], '2026-06-07T10:00:00Z')));
+  for (const { parts } of gone) { await opens(parts[0]); await away(parts[0], 9); await opens(parts[0]); }
+  await round();
+  expect(await said(id)).toEqual([]);
+  await sql`update availability set since = now() - interval '9 days' where show_id = any(${sql.array(gone.slice(1).map((one) => one.id), 'uuid')})`;
+  await round();
+  expect(await said(id)).toEqual(['Gone 1 · All of season 1 can be played']);
 });
 
 run('a busy server and a quiet one, each once', async () => {

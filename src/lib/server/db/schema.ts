@@ -1004,6 +1004,8 @@ export const availability = pgTable(
     source: jsonb('source').$type<JsonObject>().notNull().default({}),
     verifiedAt: timestamp('verified_at', { withTimezone: true }).notNull().defaultNow(),
     scanId: uuid('scan_id'),
+    /** Since when it can be played, or since when it can't any more. A database trigger keeps it. Empty: from before Coast kept it, or it was away for less than a day. */
+    since: timestamp('since', { withTimezone: true }),
   },
   (t) => [
     uniqueIndex('availability_source_unique').on(
@@ -1015,6 +1017,7 @@ export const availability = pgTable(
     index('availability_user_media_idx').on(t.userId, t.mediaId),
     // Holds all it takes to answer what someone can play.
     index('availability_playable_idx').on(t.userId, t.connectionId, t.mediaId, t.showId, t.seasonId).where(sql`${t.state}='available'`),
+    index('availability_since_idx').on(t.userId, t.since).where(sql`${t.state}='available' and ${t.since} is not null`),
     index('availability_expiry_idx').on(t.userId,t.connectionId,t.verifiedAt).where(sql`${t.state}='available' or (${t.state}='unavailable' and ${t.source}->>'authoritative'='true')`),
   ]
 );
