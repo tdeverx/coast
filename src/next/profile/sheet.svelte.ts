@@ -214,7 +214,7 @@ export const profile = (username: string): Fill => hands => {
     if (keeps.length) rows.push(together('keeps', { as: 'keeps', name: one.mine ? 'What you keep up' : `What ${one.name} keeps up`, keeps }));
     if (one.mine && hands.can.lists) rows.push(...listsRow(lists));
     if (further) rows.push(...moreFrom(one.name, further));
-    const nights = hub.planning.can && !one.home && !one.shares ? hub.planning.parties.filter(party =>
+    const nights = hub.planning.can && !one.home && !one.shares ? hub.planning.open.filter(party =>
       one!.mine || party.host.id === one!.id || party.asked.some(person => person.id === one!.id && person.answer !== 'no')) : [];
     if (nights.length) rows.push(together('plans', { as: 'nights', name: 'Planned together', nights }));
     if (been.length) rows.push(together('been', { as: 'been', name: one.mine ? 'Nights with friends' : 'Nights together', nights: been }));

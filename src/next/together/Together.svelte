@@ -6,6 +6,8 @@
   import Trouble from '../Trouble.svelte';
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
+  import Clubs from '../clubs/Clubs.svelte';
+  import { planFor } from '../clubs/words';
   import { useHub } from '../hub/hub.svelte';
   import { and, faceOf, whenOf } from '../planning/planning.svelte';
   import Ticket from '../planning/Ticket.svelte';
@@ -30,11 +32,13 @@
     by, badges: all ? [{ id: 'friends', faces: all, of: who ? undefined : met?.total, label: and(all.map(one => one.name)) }] : [], corners: { 'top-left': ['friends'] },
   }} />
 {/snippet}
-{#snippet plan()}<Button icon="calendar" label="Plan a night" onclick={() => hub.planning.begin()} />{/snippet}
+{#snippet plan()}<Button icon="calendar" label="Plan a night" onclick={() => (piece.as === 'nights' && piece.club ? planFor(hub, piece.club) : hub.planning.begin())} />{/snippet}
 {#if piece.as === 'watching'}
   <Watching people={piece.people} onProfile={piece.onProfile} {onnear} />
 {:else if piece.as === 'comments'}
   <Round round={piece.round} {onnear} />
+{:else if piece.as === 'clubs'}
+  <Clubs clubs={piece.clubs} asks={piece.asks} {onnear} />
 {:else if piece.as === 'words'}
   {@const { said, name, on } = piece}
   <Section title={name} onend={piece.more} {onnear}>

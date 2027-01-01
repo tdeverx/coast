@@ -5,6 +5,7 @@
   import Quick from '../settings/backstage/Quick.svelte';
   import Mini from '../settings/Mini.svelte';
   import Yours from '../settings/yours/Yours.svelte';
+  import Club from '../clubs/Side.svelte';
   import Planning from '../planning/Page.svelte';
   import Top from '../profile/Top.svelte';
   import Talk from '../together/Talk.svelte';
@@ -42,6 +43,7 @@
 {:else if id === 'backstage'}<Quick {hub} />
 {:else if path[0] === 'backstage' && hub.may().admin}<Deep {hub} at={path.slice(1).join('/')} />
 {:else if path[0] === 'planning'}<Planning {hub} at={path[1]!} />
+{:else if path[0] === 'club' && hub.may().social}{#key id}<Club {hub} at={path[1]!} />{/key}
 {:else if id === 'top' && hub.editing && hub.user()?.id === hub.editing.owner.id}
   <Top editing={hub.editing} friends={hub.may().social || hub.friends.all.length > 0} />
 {:else if path[0] === 'talk' && hub.topic?.view === 'outside' && talkId(hub.topic) === id}<Outside topic={hub.topic} />

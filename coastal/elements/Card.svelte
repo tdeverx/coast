@@ -33,14 +33,18 @@
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   import Trailer from './Trailer.svelte';
+  import Shade from '../materials/Shade.svelte';
+  import Wall from './Wall.svelte';
   import type { Part } from './crop';
   import Changing from './Changing.svelte';
   import Named from './Named.svelte';
-  let { name, art, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, by, leads, does, across = false, nest, aloud, trailer, hushed, badges = [], corners = {}, slim = false, action, menu, place = 'page', kind, picked, aside: told = false, same, as, href, onclick, onpoint, onrest, out = false }: {
+  let { name, art, wall, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, by, leads, does, across = false, nest, aloud, trailer, hushed, badges = [], corners = {}, slim = false, action, menu, place = 'page', kind, picked, aside: told = false, same, as, href, onclick, onpoint, onrest, out = false }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     /** Its picture, or several to try in turn, see `Media`. */
     art?: string | string[];
+    /** In place of `art`, on a `large` one: posters as a wall behind its name, for what has no picture of its own but many titles, like a club. It scrolls while someone points at it, see `Wall`. */
+    wall?: string[];
     /** In place of `art`: what draws the picture, for a card that is cut another way, like in a `Strip` or a `Guide`. */
     picture?: Snippet;
     /** What it is, like a film or a book. It stands where the picture is missing, and without one the name does. */
@@ -233,7 +237,7 @@
 
 {#snippet picture()}
   <div class="picture" data-lg-apart class:out class:spans data-shape={shape} {@attach spans && nest && measureNest} {@attach round && follow('--wide', () => wide || undefined, 'push')} {@attach whole} {@attach attend} {@attach watch} {@attach onrest && waitsFor}>
-    <Look {shape} {large} across={spans} beside={spans && !!nest && !above} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} clears={!!action && !does && !slim} onroom={(px) => { room = px; }}>{#if drawn}{@render drawn()}{:else}<Media {art} {name} {shape} {icon} across={spans} large={size === 'alone'} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{/if}{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
+    <Look {shape} {large} across={spans} beside={spans && !!nest && !above} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} clears={!!action && !does && !slim} onroom={(px) => { room = px; }}>{#if drawn}{@render drawn()}{:else if large && wall?.length}<div class="wall" class:spans data-corner><Wall arts={wall} moves={over || at || kept} /><Shade edge="bottom" /></div>{:else}<Media {art} {name} {shape} {icon} across={spans} large={size === 'alone'} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{/if}{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
     {#if href}<a class="open" data-hit data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" data-hit type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>
     {:else if presses}<button class="open" data-hit type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint bind:this={body} {@attach answer.watch} aria-label={says} aria-haspopup="menu" aria-expanded={opener.open} onclick={() => opener.toggle()}></button>{/if}
@@ -324,6 +328,10 @@
   /* At the far end, however wide it is, so it is as far from that side on every card. */
   .spans .nest:not(.above) { justify-items: end; }
   .nest > :global(*) { pointer-events: auto; }
+  /* As large as a picture there would be. */
+  .wall { --corner: var(--radius); --side: var(--outer-card, var(--size-card)); position: relative; height: var(--side); overflow: hidden; }
+  .wall:not(.spans) { aspect-ratio: var(--shape-wide); max-width: var(--width-page); }
+  .wall.spans { width: 100%; }
   .aloud { margin-inline-start: auto; }
   .quiets { opacity: 0; visibility: hidden; }
   .film { --corner: var(--radius); --side: var(--outer-card, var(--size-card)); position: absolute; inset: 0; overflow: clip; pointer-events: none; }

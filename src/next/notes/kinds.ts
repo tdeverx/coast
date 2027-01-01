@@ -258,7 +258,7 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     case 'club-invite': {
       const club = entry.club?.name ?? entry.body ?? 'a club', send = `clubs/${subjectId}`;
       return told({ faces, icon: 'friends', title: `${who} asks you into ${club}`, line: 'Watch, read and play together' }, {
-        waits: true, from: { kind: 'friends' }, about: club, same: `club ${subjectId}`, open: '/together',
+        waits: true, from: { kind: 'friends' }, about: club, same: `club ${subjectId}`, open: '/for-you?view=friends',
         answers: subjectId ? [
           { text: 'Join', icon: 'check', tone: 'success', does: { send, body: { action: 'answer', join: true } }, then: { faces, icon: 'friends', title: `You’re in ${club}` }, leads: `/clubs/${subjectId}` },
           { text: 'No thanks', icon: 'close', tone: 'danger', does: { send, body: { action: 'answer', join: false } }, then: { icon: 'friends', title: `Not ${club}, then`, line: `${who} can ask again` } },

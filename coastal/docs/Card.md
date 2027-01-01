@@ -8,6 +8,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | --- | --- | --- | --- |
 | `name` | `string` | required | Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. |
 | `art` | `string \| string[]` |  | Its picture, or several to try in turn, see `Media`. |
+| `wall` | `string[]` |  | In place of `art`, on a `large` one: posters as a wall behind its name, for what has no picture of its own but many titles, like a club. It scrolls while someone points at it, see `Wall`. |
 | `picture` | `Snippet` |  | In place of `art`: what draws the picture, for a card that is cut another way, like in a `Strip` or a `Guide`. |
 | `icon` | `IconName` |  | What it is, like a film or a book. It stands where the picture is missing, and without one the name does. |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | A circle is for a person. |
@@ -78,6 +79,7 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 
 - `size="large"` is for a few worth stopping at between the rows, or for many titles as one, like a collection. It is the same card as high as a panel, so it lifts, is picked and has its badges and its menu like every other. On a phone it is as wide as the page has room for.
 - Its name always stands in its foot, as its `logo` where it has one, and the `line` under it stays: that is what is always true, like its year and how long it is.
+- What has many titles and no picture of its own, like a club, hands their posters over as `wall`: the same [Wall](Wall.md) a studio has behind its name, scrolling while someone points at the card.
 - One title across the whole page is a [Hero](Hero.md).
 - With a `trailer` it plays that over its picture. What else to do with the title then goes beside `leads`, as `does`, so nothing stands in the middle of the trailer, and the button for its sound is `aloud`. `hushed` takes the words and buttons off while someone only watches.
 - Any size hears `onrest` when someone stays on it. A card in a row can then grow into a large one, see [Grows](Grows.md).

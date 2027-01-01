@@ -20,4 +20,4 @@ Behind the name of a network or a studio at the top of its page. Hand the poster
 <Wall arts={posters} moves={pointed} />
 ```
 
-As one thing to open in a row the same wall is a [World](World.md).
+As one thing to open in a row the same wall is a [World](World.md), or the `wall` of a large [Card](Card.md) where there is something to do with it right there.
