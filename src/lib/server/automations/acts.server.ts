@@ -65,10 +65,10 @@ export async function askable(db: Sql, owner: string, home = false) {
       and (not ${home} or u.id in (select member_id from home_profiles where owner_id = coalesce((select owner_id from home_profiles where member_id = ${owner}), ${owner}) union all select owner_id from home_profiles where member_id = ${owner}))
     order by p.active_at desc nulls last, u.id limit ${most.asked}`).map(({ id }) => id);
 }
-/** Whoever said they are in, when someone asked before, and otherwise everyone who can be asked. */
+/** Whoever said they are in, when they were asked before, also when that is nobody. Otherwise everyone who can be asked. */
 const along = async ({ db, about, owner }: Doing, home = false) => {
   const all = await askable(db, owner.id, home), said = about.came && all.filter((id) => about.came![id] === 'in');
-  return said?.length ? said : all;
+  return said ?? all;
 };
 /** Asks them to a party, unless the same title is planned in that time already. */
 async function party({ db, owner }: Doing, title: string, friends: string[], at: Date, from: Date, to: Date | null) {
@@ -177,7 +177,7 @@ export const acts: Record<string, Act> = {
   // Without a title it takes a movie that is on the lists of those who are asked, as far as they let the owner see them, or on the owner's own.
   plan: async (c, set) => {
     const friends = await along(c, set.who === 'home');
-    if (!friends.length) return 'Nobody can be asked to a party';
+    if (!friends.length) return c.about.came ? 'Nobody said they are in' : 'Nobody can be asked to a party';
     let title = c.about.title;
     if (!title) {
       const { partyChoices } = await import('#lib/planning/parties.server.js');
@@ -190,7 +190,7 @@ export const acts: Record<string, Act> = {
   // Nobody can press play for someone else. So everyone is asked for right now, and the owner is told to open it.
   'open-party': async (c) => {
     const friends = await along(c), now = Math.max(c.now.getTime(), Date.now());
-    if (!friends.length) return 'Nobody can be asked to a party';
+    if (!friends.length) return c.about.came ? 'Nobody said they are in' : 'Nobody can be asked to a party';
     return await party(c, c.about.title!, friends, new Date(now + 5 * 60_000), new Date(now - 3 * hour), new Date(now + hour)) ? `Asked ${many(friends.length, 'friend', 'friends')} along, for right now` : `A party for ${await c.what()} is on already`;
   },
   // The one they host now. Someone may begin or end something in it just then, so it is tried once more.

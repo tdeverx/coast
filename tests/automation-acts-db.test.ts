@@ -221,6 +221,10 @@ run('friends are asked who is in, each for themselves, and a party goes to those
   const no = await start(await own('no', asking('3')), 'no');
   await answer(as(ben), no.id, 'out');
   expect((await sql`select ways from automation_runs where id = ${no.id}`)[0]!.ways[0]).toEndWith('/too-few');
+  // Whoever didn't say yes isn't asked along after all.
+  const none = await own('none', [step('watched'), step('who-is-in', { set: { least: '3' }, ways: { 'enough-are-in': [note()], 'too-few': [step('plan')] } as never })]);
+  await answer(as(ben), (await start(none, 'none')).id, 'out');
+  expect(await linesOf(none)).toEqual(['Nobody said they are in']);
   const late = await start(await own('late', asking('2')), 'late');
   await answer(as(ben), late.id, 'in');
   await sql`update automation_runs set wake_at = now() - interval '1 second', about = jsonb_set(about, array['since', at_step], to_jsonb(${new Date(Date.now() - 9 * 86_400_000).toISOString()}::text)) where id = ${late.id}`;

@@ -131,3 +131,13 @@ run('a group gets the libraries of Everyone that are on its server', async () =>
   // An age limit fits then for who follows, but not for who has all libraries of their own.
   await expect(saveEveryone(owner, { rights: { ...rights, age: 12 } })).rejects.toMatchObject({ status: 409 });
 });
+
+run('what someone goes back to are the libraries of Everyone on their own server', async () => {
+  const back = async () => (await getSql()<[{ back: unknown }]>`select back from access_exceptions where user_id = ${who.cy!} and "right" = 'libraries'`)[0].back;
+  const libraries = async (value: RightValue) => { await (await all({ EnableContentDownloading: true, bitrate: 60, libraries: value })).save(); return back(); };
+  await setException(owner, who.cy!, { right: 'libraries', value: 'all' });
+  expect(await back()).toEqual({ was: [library] });
+  expect(await libraries('all')).toEqual({ was: 'all' });
+  expect(await libraries([library, elsewhere])).toEqual({ was: [library] });
+  expect(await libraries('all')).toEqual({ was: 'all' });
+});

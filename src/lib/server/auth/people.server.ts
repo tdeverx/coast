@@ -546,7 +546,9 @@ export async function saveEveryone(actor: SessionUser | null, raw: unknown) {
   }
 
   const everyone = await targets(db, { all: true }), exceptions = Map.groupBy(await exceptionsOf(db, everyone.map(({ id }) => id)), ({ userId }) => userId);
-  const people: { target: Target; next: Sheet; kept: { right: string; value: RightValue }[]; changes: Change[] }[] = [];
+  const people: { target: Target; next: Sheet; changes: Change[] }[] = [];
+  /** What someone goes back to once something of their own ends, as Everyone is on their server. */
+  const backs: { user: string; right: string; was: RightValue; kept?: RightValue }[] = [];
   for (const target of everyone) {
     const granted = (config: CoastConfig, key: GroupFeature) => userFeatureGrant(config, { role: target.role, owner: target.owner, access: target.access, settings: { featurePermissions: target.permissions, allowPlaybackSharing: target.shares } }, key);
     const changes: Change[] = (Object.keys(features) as GroupFeature[]).map((right) => ({ right, from: granted(config, right), to: granted(then, right) })).filter(({ from, to }) => from !== to);
@@ -560,7 +562,14 @@ export async function saveEveryone(actor: SessionUser | null, raw: unknown) {
       changes.push(...inJellyfin);
       if (group) kept = [];
     }
-    people.push({ target, next, kept, changes });
+    for (const right of changed) {
+      const mine = exceptions.get(target.id)?.find((one) => one.right === right.id)?.back, own = kept.find((one) => one.right === right.id);
+      if (!mine && !own) continue;
+      const was = right.read(await at(before, target.authority)), to = right.read(await at(after, target.authority));
+      // It moves along where it was as everyone was.
+      if (own) backs.push({ user: target.id, right: right.id, was: to, kept: own.value }); else if (sameValue(mine!.was, was)) backs.push({ user: target.id, right: right.id, was: to });
+    }
+    people.push({ target, next, changes });
   }
   const effects = people.filter(({ changes }) => changes.length).map(({ target, changes }) => ({ id: target.id, username: target.username, changes }));
   const version = await fingerprint({ features, rights, effects, groups: [...touched.values()].map(({ group }) => group.defaults) });
@@ -573,10 +582,10 @@ export async function saveEveryone(actor: SessionUser | null, raw: unknown) {
     if (still?.role !== 'admin' || levelOf(still, previous.adminAreas, 'people') !== 'change') throw new AppError(403, 'Only the owner changes this part of Coast.', 'coast_owner_required');
     if (input.rights) await db`insert into system_settings(key, value) values('everyone', ${{ rights }}::jsonb) on conflict (key) do update set value = excluded.value`;
     for (const { group, open } of touched.values()) await db`update invite_presets set defaults = ${group.defaults}::jsonb, open_rights = ${open}::jsonb, updated_at = now() where id = ${group.id}`;
-    for (const { target, kept } of people) for (const { right, value } of kept)
-      await db`insert into access_exceptions(user_id, "right", value, back, created_by) values(${target.id}, ${right}, ${json(value)}::jsonb, ${json({ was: rightOf(right)!.read(after) })}::jsonb, ${admin.id}) on conflict (user_id, "right") do nothing`;
-    // What someone goes back to once something of their own ends moves along, where that was as everyone was.
-    for (const right of changed) await db`update access_exceptions set back = ${json({ was: right.read(after) })}::jsonb where "right" = ${right.id} and back is not null and back->'was' = ${json(right.read(before))}::jsonb`;
+    for (const { user, right, was, kept } of backs) {
+      if (kept === undefined) await db`update access_exceptions set back = ${json({ was })}::jsonb where user_id = ${user} and "right" = ${right} and back is not null`;
+      else await db`insert into access_exceptions(user_id, "right", value, back, created_by) values(${user}, ${right}, ${json(kept)}::jsonb, ${json({ was })}::jsonb, ${admin.id}) on conflict (user_id, "right") do nothing`;
+    }
     await audit(db, 'server.features', admin.id, null, { features, ...(changed.length && { rights: Object.fromEntries(changed.map((right) => [right.id, right.read(after)])) }) });
     return patch;
   });

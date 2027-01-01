@@ -7,7 +7,8 @@
     "The profile pictures have names to search for, and five empty ones are left out.",
     "Library scans only read and write what changed, a moved file shows up at once, and every task is an automation.",
     "Automations ask friends who is in, plan and start parties, and make invites.",
-    "A change on the first page of a library counts the whole library anew."
+    "A change on the first page of a library counts the whole library anew.",
+    "What someone goes back to are the libraries on their own server, and only friends who said yes are asked along."
   ],
   "files": {
     "docs/experimental-features.md": {
@@ -100,7 +101,7 @@
     },
     "src/lib/server/auth/people.server.ts": {
       "previous": "3738b87f974606ea5ff8c5adde2ea6cfb9dbcdb1fdd3ff54758083104b747595",
-      "current": "1be1e03a3392e699835ec14dc35fab7b3ca97f24260b03310904c73714b1dc21"
+      "current": "0a89cc21fb8093b9ae6db831eeb089f141b0d56aae9cc4d31da70d072977408c"
     },
     "src/lib/server/automations/engine.server.ts": {
       "previous": "e53d40e08c42ac33383ddd6132f80f805a333ff3460f36969c598984cc559839",
