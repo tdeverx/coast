@@ -8,6 +8,7 @@ import {
   type CatalogueTransaction
 } from '#lib/catalogue/service.server.js';
 import { conflictingIds, jellyfinCatalogueIdentity, titleDifference } from '#lib/catalogue/tmdb-match.server.js';
+import { moved } from './jellyfin-moved.server';
 import type { AvailableItem, Metadata } from '#lib/providers/contracts.js';
 import {
   externalIds,
@@ -320,6 +321,7 @@ export async function linkCataloguePage(
           ...item.metadata,
           addedAt: item.addedAt,
           libraryHash,
+          libraryVersion: library ? item.version : undefined,
           catalogueMatch: jellyfinCatalogueIdentity(item),
           cataloguePlacement: existingMember ? undefined : row.placement
         }
@@ -355,7 +357,7 @@ export async function linkCataloguePage(
   if (existingMember) {
     // An authenticated light page confirms ownership only. As in the
     // single-item path, leave the shared presentation and taste data alone.
-    await tx.execute(sql`update availability a set state='unavailable' from provider_items pi
+    await tx.execute(sql`update availability a set state='unavailable',source=a.source || ${moved} from provider_items pi
       where a.provider_item_id=pi.id and a.state='available' and a.media_id<>pi.media_id
         and pi.id in (${sql.join(written.map(row=>sql`${row.id}::uuid`),sql`,`)})`);
   } else {

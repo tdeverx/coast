@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { SoundFile } from '../src/lib/audiobooks/model';
 import { audiobook, audiobookOf, keepPlace, streamAudiobook } from '../src/lib/audiobooks/query.server';
@@ -58,6 +58,13 @@ run('A folder comes in as one book, joined with the same book to read', async ()
   expect(titles.map(({ id }) => id).sort()).toEqual([ebook, unknown].sort());
   const { items } = await worksCards(me, [ebook, unknown].join(','));
   expect(items.map((item) => ['href' in item && item.href, 'listens' in item && item.listens, item.available])).toEqual([[`/media/${ebook}`, true, false], [`/audiobooks/${unknown}`, true, true]]);
+});
+run('Nothing new writes nothing but that it is still there', async () => {
+  const marks = async () => (await getDb().execute<{ mark: string }>(sql`select xmin::text || ':' || ctid::text as mark from audiobooks where instance_id=${instance} union all
+    select f.xmin::text || ':' || f.ctid::text from audiobook_files f join audiobooks b on b.id=f.audiobook_id where b.instance_id=${instance} order by mark`)).map(({ mark }) => mark);
+  const before = await marks();
+  expect(await sync()).toBe(2);
+  expect(await marks()).toEqual(before);
 });
 run('Someone else hears nothing of it until Jellyfin lets them', async () => {
   const id = await idOf('Low Tide');

@@ -4,7 +4,7 @@ import {and,eq,inArray,sql} from 'drizzle-orm';
 import {getDb,getSql} from '../src/lib/server/db';
 import {getConfig} from '../src/lib/server/config';
 import * as s from '../src/lib/server/db/schema';
-import {observeMusicLibraryAccess,observeMusicPageAccess,persistMusic} from '../src/lib/music/persistence.server';
+import {observeMusicLibraryAccess,observeMusicPageAccess,persistMusic,persistMusicPage} from '../src/lib/music/persistence.server';
 import type {MusicItem} from '../src/lib/music/model';
 import {jellyfinItemKey} from '../src/lib/providers/jellyfin/paging';
 import {musicQueue} from '../src/lib/music/queue.server';
@@ -41,6 +41,21 @@ run('shared music snapshots omit account observations and replace obsolete perso
   expect(row.snapshot.overview).toBe(rich.overview);expect(row.snapshot.externalIds).toEqual(rich.externalIds);
   for(const key of ['favourite','playCount','positionSeconds','expectedMembers','workId','artworkUrl'])expect(key in row.snapshot).toBe(false);
   expect(saved.favourite).toBe(true);
+});
+
+run('a listed song Coast has just so is not written again, and a changed one is',async()=>{
+  const db=getDb(),song={...item(crypto.randomUUID()),playCount:1},other=item(crypto.randomUUID());
+  type Row={id:string;mark:string;title:string;workId:string};
+  const marks=async():Promise<Record<string,Row>>=>Object.fromEntries((await db.execute<Row>(sql`select external_id as id,xmin::text || ctid::text as mark,snapshot->>'title' as title,media_id as "workId"
+    from provider_items where instance_id=${instanceId} and external_id in (${song.id},${other.id})`)).map(row=>[row.id,row]));
+  await persistMusicPage(instanceId,[song,other],false);
+  const first=await marks();workIds.push(...Object.values(first).map(row=>row.workId));
+  await persistMusicPage(instanceId,[{...song,playCount:5},{...other,title:'Called otherwise'}],false);
+  const second=await marks();
+  expect(second[song.id]).toEqual(first[song.id]);
+  expect(second[other.id].title).toBe('Called otherwise');
+  await persistMusicPage(instanceId,[song],true);
+  expect((await marks())[song.id].mark).not.toBe(first[song.id].mark);
 });
 
 run('light access pages batch missing metadata and omit items removed during hydration',async()=>{

@@ -137,6 +137,18 @@ export async function persistMusic(instanceId: string, item: MusicItem): Promise
   });
 }
 
+/** What a library scan lists and Coast already has just so is left alone. A song takes about fifteen questions to the database, this takes one a page. */
+export async function persistMusicPage(instanceId: string, items: MusicItem[], everything: boolean) {
+  const db=getDb(),hashes=new Map(items.map(({favourite:_favourite,playCount:_plays,positionSeconds:_at,...item})=>[item.id,createHash('sha256').update(JSON.stringify(item)).digest('hex')]));
+  const listed=JSON.stringify(Object.fromEntries(hashes));
+  const same=new Set(everything||!items.length?[]:(await db.execute<{id:string}>(sql`select l.key as id from jsonb_each_text(${listed}::text::jsonb) l
+    join provider_items pi on pi.instance_id=${instanceId} and replace(lower(pi.external_id),'-','')=l.key and pi.snapshot->>'musicHash'=l.value`)).map(row=>row.id));
+  const changed=items.filter(item=>!same.has(item.id));
+  for(const item of changed)await persistMusic(instanceId,item);
+  if(changed.length)await db.execute(sql`update provider_items pi set snapshot=pi.snapshot || jsonb_build_object('musicHash',l.value)
+    from jsonb_each_text(${JSON.stringify(Object.fromEntries(changed.map(item=>[item.id,hashes.get(item.id)])))}::text::jsonb) l
+    where pi.instance_id=${instanceId} and replace(lower(pi.external_id),'-','')=l.key`);
+}
 async function persistArtist(tx: Transaction,instanceId:string,externalId:string,name:string,identifier?:string){
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`music:${instanceId}:${externalId}`},0))`);
   const verified=identifier && v.safeParse(v.pipe(v.string(),v.uuid()),identifier).success?identifier.toLowerCase():null;
