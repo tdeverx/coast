@@ -7,31 +7,18 @@ import { requireFeature } from '#lib/server/features.js';
 import { PAGE_SIZE, pageNumberSchema, requestedPageInterval } from '#lib/server/queries/pagination.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { conversationTitle, visibleLines, wordAccess } from './word-access.server';
-import { currentPlace, type WordTitle } from './word-place.server';
+import { currentPlace, placeLabel, placeOrder, placePart, type WordTitle } from './word-place.server';
 import type { Conversation, WordCards, WordPage, WordPlace } from './words';
 
 type Read = { where: SQL; page: number; limit: number; title?: WordTitle; preview?: boolean; replies?: boolean };
 const speaker = (viewer: string) => sql`jsonb_build_object(
   'username', u.username, 'avatar', u.settings->'profile'->>'avatar', 'mine', u.id = ${viewer})`;
 
-/** All coordinates are derived from the same place used to admit the words. */
-function label(place: SQL, kind: SQL) {
-  return sql`jsonb_build_object(
-    'at', ${place}.at, 'finished', coalesce(${place}.finished, false),
-    'unit', case when ${kind} = 'game' then 'minutes'
-      when ${kind} in ('book','comic') and ${place}.place_id is null then 'pages' else 'seconds' end,
-    'season', episode.season_number, 'episode', episode.episode_number, 'track', track.position)`;
-}
-
-const part = (place: SQL, work: SQL) => sql`
-  left join show_episodes episode on episode.media_id = ${place}.place_id and episode.show_id = ${work}
-  left join tracks track on track.part = ${place}.place_id and track.work_id = ${work}`;
-
 function here(viewer: string, title: WordTitle) {
-  return sql`select ${label(sql`p`, sql`${title.kind}::text`)} as here,
+  return sql`select ${placeLabel(sql`p`, sql`${title.kind}::text`)} as here,
     (select value from ratings where user_id = ${viewer} and media_id = ${title.workId}) as stars
     from (values (${title.workId}::uuid)) t(id)
-    left join lateral (${currentPlace(sql`t.id`)}) p on true ${part(sql`p`, sql`t.id`)}`;
+    left join lateral (${currentPlace(sql`t.id`)}) p on true ${placePart(sql`p`, sql`t.id`)}`;
 }
 
 /** Limit before fetching bodies and faces. A title preview takes just the newest three comments. */
@@ -54,13 +41,10 @@ function selection(viewer: string, read: Read) {
     union all select ${place}, line_id, sent from (${replies}) a
   )
     select a.* from lines a
-    ${part(sql`a`, sql`a.work_id`)}
+    ${placePart(sql`a`, sql`a.work_id`)}
     order by ${placeOrder}, a.line_id <> a.id, a.sent, a.line_id
     limit ${read.limit + 1} offset ${(read.page - 1) * PAGE_SIZE}`;
 }
-
-const placeOrder = sql`(a.place_id is null and a.finished), coalesce(episode.season_number, 0),
-  coalesce(episode.episode_number, track.position, 0), a.finished, a.at nulls first, a.created_at, a.id`;
 
 function reactions(viewer: string) {
   const visible = visibleLines(viewer, sql`
@@ -84,10 +68,10 @@ async function readWords(viewer: string, read: Read): Promise<Answer> {
       select l.id, a.category, a.reached, l.user_id, l.kind, l.work_id, l.created_at, l.parent_id,
         case when a.reached or l.kind = 'review' and l.user_id = ${viewer} then l.body end as body,
         l.kind = 'review' and not a.reached and l.user_id <> ${viewer} and l.body is not null as sealed,
-        case when l.kind = 'review' then a.stars end as stars, ${label(sql`a`, sql`a.medium`)} as place,
+        case when l.kind = 'review' then a.stars end as stars, ${placeLabel(sql`a`, sql`a.medium`)} as place,
         row_number() over (order by ${order}) as pos
       from selected a join social_words l on l.id = a.line_id
-      ${part(sql`a`, sql`a.work_id`)}
+      ${placePart(sql`a`, sql`a.work_id`)}
     ), signs as materialized (${reactions(viewer)}),
     answers as (
       select c.pos, ${speaker(viewer)} || jsonb_build_object(

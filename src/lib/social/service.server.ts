@@ -97,6 +97,14 @@ export async function requireFriends(userId:string,otherIds:string[],database?:R
  order by target.ordinal limit 1`;
  if(missing)throw new AppError(403,'This action is available between friends.');
 }
+/** Whoever is in a club with someone can also come to an evening of theirs, friends or not. */
+export async function requireFellows(userId:string,otherIds:string[],database?:ReturnType<typeof getSql>) {
+ if(!otherIds.length)return;
+ const db=database??getSql();
+ const [missing]=await db`select other.id from unnest(${db.array(otherIds,'UUID')}::uuid[]) as other(id)
+ where not exists(select 1 from users u where u.id=other.id and not u.disabled and coast_feature_enabled(${userId}::uuid,'social') and coast_feature_enabled(u.id,'social') and coast_fellows(${userId}::uuid,u.id)) limit 1`;
+ if(missing)throw new AppError(403,'This action is available between friends, and in a club.');
+}
 export async function requireFriend(userId:string,otherId:string) {
  await requireFriends(userId,[otherId]);
 }

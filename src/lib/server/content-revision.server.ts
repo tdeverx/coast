@@ -2,7 +2,7 @@ import { getSql } from '#lib/server/db/index.js';
 import { friendStatusSql } from '#lib/social/status.server.js';
 import { collectionFreshnessSql } from '#lib/collection/freshness.server.js';
 
-export type ContentRevision = { tracking: string; social: string; planning: string };
+export type ContentRevision = { tracking: string; social: string; planning: string; clubs: string };
 
 /** Durable counters cover provider/public API writes, deletion and reordering.
  * Reads scale with accepted friends and their active connections, never history
@@ -27,6 +27,7 @@ export async function contentRevision(userId: string, viewedUsername: string|nul
       (select md5(string_agg(u.id::text||':'||${friendStatusSql(userId)},',' order by u.id)) from users u join peers p on p.id=u.id left join user_presence up on up.user_id=u.id where not u.disabled),
       (select count(*) from social_checkins s join peers p on p.id=s.user_id where s.state='active' and s.expires_at>now()),
       (select count(*) from social_live_state s join provider_connections c on c.id=s.connection_id join peers p on p.id=c.user_id where s.work_id is not null and s.expires_at>now())) as social,
-    concat_ws(':',current_date::text,coalesce((select revision from own where domain='planning'),'0')) as planning`;
+    concat_ws(':',current_date::text,coalesce((select revision from own where domain='planning'),'0')) as planning,
+    concat_ws(':',current_date::text,coalesce((select revision from own where domain='clubs'),'0')) as clubs`;
   return row as ContentRevision;
 }

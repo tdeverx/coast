@@ -254,6 +254,21 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
           : { view: 'comments', title: topic } : undefined,
       });
     }
+    // Joining says what the others see of you, so a yes leads on to the club, where that can be switched off.
+    case 'club-invite': {
+      const club = entry.club?.name ?? entry.body ?? 'a club', send = `clubs/${subjectId}`;
+      return told({ faces, icon: 'friends', title: `${who} asks you into ${club}`, line: 'Watch, read and play together' }, {
+        waits: true, from: { kind: 'friends' }, about: club, same: `club ${subjectId}`, open: '/together',
+        answers: subjectId ? [
+          { text: 'Join', icon: 'check', tone: 'success', does: { send, body: { action: 'answer', join: true } }, then: { faces, icon: 'friends', title: `You’re in ${club}` }, leads: `/clubs/${subjectId}` },
+          { text: 'No thanks', icon: 'close', tone: 'danger', does: { send, body: { action: 'answer', join: false } }, then: { icon: 'friends', title: `Not ${club}, then`, line: `${who} can ask again` } },
+        ] : undefined,
+      });
+    }
+    case 'club-news': return told({ faces, icon: 'friends', art, title: title ? `${entry.club?.name ?? 'Your club'} begins ${title}` : entry.title, line: entry.actor ? `${who} picked it` : undefined }, { from: fromOf(entry, 'plans'), about: title || undefined, open: subjectId ? `/clubs/${subjectId}` : undefined });
+    case 'club-reply': return told({ faces, icon: 'chat', art, title: `${who} answered your comment`, line: [title, entry.club && `in ${entry.club.name}`].filter(Boolean).join(', ') || undefined }, {
+      from: fromOf(entry, 'reactions'), about: title || undefined, open: subjectId ? `/clubs/${subjectId}${entry.club?.track ? `?talk=${entry.club.track}` : ''}` : undefined,
+    });
     case 'planning': return plan(entry, can);
     case 'request': return request(entry, can);
     // Someone says once a day that they still want what they asked for. It opens where it can be answered. The title has their name, also for whoever isn't friends with them.

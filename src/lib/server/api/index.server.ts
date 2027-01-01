@@ -101,6 +101,7 @@ import { handleQueue } from './queue.server';
 import { handleSettings } from './settings.server';
 import { handleAdmin } from './admin.server';
 import { handleHandover, handleHomeProfiles, handleInvitation } from './home-profiles.server';
+import { handleClubs } from './clubs.server';
 import { handlePlanning } from './planning.server';
 import { handleWorlds } from './worlds.server';
 import { handleSecurity } from './security.server';
@@ -198,6 +199,7 @@ export const handler: RequestHandler = async (event) => {
       if(path.length===2&&method==='DELETE'){await revokeShare(user,path[1]);return Response.json({revoked:true});}
       if(path.length===2&&path[1]==='sources'&&method==='GET'){await requireFeature(uid,'sharing');const workId=uuid(url.searchParams.get('workId')??'');return Response.json(await getSql()`select distinct c.id,i.name from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id where a.user_id=${uid} and a.media_id=${workId} and a.state='available' and c.status='connected' and i.enabled and exists(select 1 from works where id=${workId}::uuid and coast_category_enabled(${uid}::uuid,category))`);}
     }
+    if(path[0]==='clubs'&&path.length<5){const answer=await handleClubs(uid,path,request,url.searchParams);if(answer!==undefined)return Response.json(answer,{headers:{'Cache-Control':'private, no-store'}});}
     if(path[0]==='planning'){const answer=await handlePlanning(uid,path,method,url,request);if(answer!==undefined)return Response.json(answer);}
     if(path[0]==='experiments'&&path.length===2&&method==='GET') {
       if (path[1]==='browse') { const answer=await browseRows(uid,'personal',url,request.signal); return Response.json({...answer,items:await suggested(uid,answer.items as unknown[],url.searchParams.get('genre'))}); }

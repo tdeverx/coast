@@ -11,7 +11,7 @@ import { asksAnywhere } from '#lib/providers/seerr/connection.server.js';
 import { activeShareExpiry } from '#lib/sharing/links.server.js';
 import { looking } from '#lib/server/push/index.server.js';
 export const load = (async ({ locals, depends,params,url }) => {
-  depends('coast:session', 'coast:notifications', 'coast:social', 'coast:tracking', 'coast:planning', 'coast:sharing', 'coast:home-profiles');
+  depends('coast:session', 'coast:notifications', 'coast:social', 'coast:tracking', 'coast:planning', 'coast:clubs', 'coast:sharing', 'coast:home-profiles');
   const profilePicker=locals.home?.choosing===true;
   // Setup owns its sign-out form. Keep the signed-in shell and its API clients
   // inactive until the installation can accept ordinary authenticated requests.
