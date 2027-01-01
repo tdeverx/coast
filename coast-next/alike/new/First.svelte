@@ -55,7 +55,7 @@
   {#each all as title (title.id)}{#each ['you', 'them'] as side (side)}<button type="button" aria-label={`${title.name}, ${side === 'you' ? 'you' : pair.who}. ${tell(title)}`} class:at={at === title.id} {@attach field.keep(`${side} ${title.id}`)} {@attach (node) => pointed(node, (is) => { if (is) at = title.id; else if (at === title.id) at = undefined; })} onclick={() => { at = title.id; }} onfocus={({ currentTarget }) => { if (currentTarget.matches(':focus-visible')) at = title.id; }}><span class="face" data-corner><img src={title.tall} alt="" draggable="false" /><i></i></span></button>{/each}{/each}
 </div>{/snippet}
 {#snippet named()}<Text role="title">{one ? one.name : leads ? `${pair.who} gets there first` : 'You get there first'}</Text><Text quiet>{one ? tell(one) : `${Math.max(early.length, late.length)} of ${all.length} you both saw in 2026`}</Text>{/snippet}
-{#if part}<Section title="Who got there first" says={named} end={foot} list="whole">{@render drawn()}</Section>{:else}<Page hero={drawn}>
+{#if part}<Section title="Who got there first" says={named} list="whole">{@render drawn()}</Section>{:else}<Page hero={drawn}>
   {#if close.length}<Section title="At about the same time">{#each close as title (title.id)}<Of of={title} line={tell(title)} />{/each}</Section>{/if}
   <Section title="It took a while">{#each longest.slice(0, 8) as title (title.id)}<Of of={title} line={tell(title)} />{/each}</Section>
 </Page>{/if}
