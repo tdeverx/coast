@@ -91,6 +91,9 @@ export async function deleteInstance(adminId: string, instanceId: string, previe
       .where(and(actions, inArray(outboxActions.state, ['pending', 'failed'])))
       .returning({ id: outboxActions.id, userId: outboxActions.userId });
     for (const action of cancelled) await tx.execute(sql`delete from notifications where user_id=${action.userId} and source_key=${`outbox:${action.id}`}`);
+    // The tags a movie or show had on this server are not the catalogue's. They go with it.
+    await tx.execute(sql`delete from work_features f using works w where f.provider=${'jellyfin:' + instanceId}
+      and w.id=f.work_id and w.kind in ('movie','show')`);
     await tx.delete(providerInstances).where(eq(providerInstances.id, instanceId));
     return instance.provider === 'jellyfin' ? sources.map(source => source.userId) : [];
   });

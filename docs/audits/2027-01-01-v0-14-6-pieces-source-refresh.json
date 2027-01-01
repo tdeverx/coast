@@ -7,7 +7,8 @@
     "0.14.6: movies and shows are matched by what they are made of and how that goes together (assets/taste-details.bin holds words and weights, nothing about single titles).",
     "Settings says why Discord sent someone back without linking, and the Discord guide names the Social SDK form as required.",
     "The Discord status shows a title's background art with its logo, drawn here and kept by Discord, and its party button asks on Discord instead of opening this server.",
-    "Movies and shows bring the tags of each Jellyfin server along as tags of the title, and the shared vocabulary keeps narrower queer themes under Queer."
+    "Movies and shows bring the tags of each Jellyfin server along as tags of the title, and the shared vocabulary keeps narrower queer themes under Queer.",
+    "Deleting a Jellyfin server removes the tags its movies and shows had with it."
   ],
   "files": {
     "Dockerfile": {
