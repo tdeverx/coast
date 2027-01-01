@@ -1,0 +1,1 @@
+ALTER TABLE "invite_presets" ADD COLUMN "open_rights" jsonb;

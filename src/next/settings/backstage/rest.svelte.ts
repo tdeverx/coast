@@ -15,7 +15,8 @@ export class Rest {
   readonly joining = new Joining();
   /** What stands over a page that is about one of them. */
   titleOf = (address: string): string | undefined => {
-    const [area, kind = '', id = '', , profile] = address.split('/');
+    const [area, kind = '', id = '', deeper, profile] = address.split('/');
+    if (area === 'people' && (kind === 'server' ? id : deeper) === 'jellyfin') return 'Jellyfin';
     if (area === 'people' && kind === 'person') { const who = this.people.one(id); return profile ? this.people.home(id).one(profile)?.name ?? 'Profile' : who ? nameOf(who) : 'Someone'; }
     if (area === 'people' && kind === 'group') return id === 'new' ? 'New group' : this.people.group(id)?.name ?? 'Group';
     if (area === 'people') return 'Invite';

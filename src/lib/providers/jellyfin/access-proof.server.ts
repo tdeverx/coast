@@ -84,6 +84,29 @@ function libraryEvidence(item:AvailableItem,scanId:string) {
     parentId:item.parentId??null,officialRating:item.access?.officialRating??null,customRating:item.access?.customRating??null,
     tags:item.access?.tags??null,expectedMembers:item.expectedMembers??null};
 }
+/** Somebody's scan counted this library not long ago and found it just as this page shows it. That says the same for everyone,
+ * so nothing has to be written once more. A page that differs takes the count away, unless it is the first: then this scan counts anew. */
+export async function pageCounted(context:JellyfinAccessContext,proof:ScreenAccessProof,libraryId:string,items:AvailableItem[],total:number,offset:number):Promise<boolean> {
+  return getDb().transaction(async tx=>{
+    const {instance}=await assertContext(tx,context);
+    const parsed=v.safeParse(censusSchema,(instance.settings.screenLibraryCensus as Record<string,unknown>|undefined)?.[libraryId]);
+    if(!parsed.success)return false;
+    const census=parsed.output,age=Date.now()-Date.parse(census.completedAt);
+    if(census.serverIdentity!==proof.serverIdentity||census.serverVersion!==proof.serverVersion||age<0||age>screenCensusMaxAgeMs(instance.settings.schedule)/4)return false;
+    // Jellyfin leaves out how many episodes a season has unless it is asked for somebody's own state.
+    // Counted for an account that is gone it no longer stands, as for everyone who wants to rely on it.
+    const [found]=await tx.execute<{same:number;source:boolean}>(sql`select (select count(*)::int from
+        jsonb_each(${JSON.stringify(Object.fromEntries(items.map(item=>[item.id,libraryEvidence(item,census.scanId)])))}::text::jsonb) e
+        join provider_items pi on pi.instance_id=${instance.id} and pi.external_id=e.key
+        cross join lateral (select pi.snapshot->'screenAccess'->'libraries'->(${libraryId}::text) as value) filed
+        where filed.value=case when e.value->>'expectedMembers' is null then e.value || jsonb_build_object('expectedMembers',filed.value->'expectedMembers') else e.value end) as same,
+      exists(select 1 from provider_connections c join users u on u.id=c.user_id and not u.disabled where c.id=${census.sourceConnectionId}::uuid and c.status='connected'
+        and c.account_generation=${census.accountGeneration}::uuid and c.external_user_id=${census.externalUserId} and coalesce(c.credentials,'')<>'') as source`);
+    if(found.source&&census.total===total&&found.same===items.length)return true;
+    if(offset)await tx.update(providerInstances).set({settings:sql`${providerInstances.settings} #- array['screenLibraryCensus',${libraryId}]::text[]`}).where(eq(providerInstances.id,instance.id));
+    return false;
+  });
+}
 /** Attach actual library membership after canonical metadata was committed. No user observation is stored. */
 export async function observeScreenLibraryPage(context:JellyfinAccessContext,proof:ScreenAccessProof,libraryId:string,scanId:string,items:AvailableItem[],offset:number) {
   if(!proof.libraryIds.includes(libraryId)||proof.connectionId!==context.connection.id||proof.accountGeneration!==context.connection.accountGeneration)throw new Error('Invalid Jellyfin library census scope.');

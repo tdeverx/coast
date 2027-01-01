@@ -1,0 +1,185 @@
+{
+  "epoch": "v0-14-7-pieces-2027-01-01",
+  "baseline": "aaabeb51e7eb22873d9d48af1911f084d20c18a1",
+  "blanketAcceptance": false,
+  "review": [
+    "Everyone is a group like the others, and every Jellyfin setting is on Everyone, on each group and on one person.",
+    "The profile pictures have names to search for, and five empty ones are left out.",
+    "Library scans only read and write what changed, a moved file shows up at once, and every task is an automation.",
+    "Automations ask friends who is in, plan and start parties, and make invites."
+  ],
+  "files": {
+    "docs/experimental-features.md": {
+      "previous": "e4a6547381f88a0b9491c6a3c8c0a7f80cb1c17932bf00fb7fc2ddc26b4f43e0",
+      "current": "46fbbef8dd41c058c2b39a0161f91e171a425c3a6bcb18db5ca09e3dbc02fae3"
+    },
+    "docs/job-scheduling.md": {
+      "previous": "7f876bf4d1f4c6437ad3ebd5624b08d5bfab3909a0d9468db6a339d0ad469ff4",
+      "current": "2f1114d6ab647742c151247d464e6e3023f7678ad6cc169539fb55b2bef77bf7"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "976075e32dadd8688483ff1d06ebb458cd8785e259ae79a06e7b7b38030c00be",
+      "current": "b7a7dda9de2e1be0552950640698b58978204cd9afc7ba67b023d632d33f27eb"
+    },
+    "package.json": {
+      "previous": "07168beb3598ddb306816f9457bd79f60e789671bce0eebf18e5e617eefdba66",
+      "current": "b0cb68dc0bcd95bf5a0c59376c5d41b85a336ff214e6ce0ee4ef5f6e26ba6746"
+    },
+    "src/lib/auth/home-profile.ts": {
+      "previous": "fb5920d2ea2e02db9915d173c03c34faf9b05aec96cc3dd9324eb77c04c92ea2",
+      "current": "a5320f2895953cc3a8d5d5af957e9c63b4aed1e4f96242b4f8d3971cdb0b152a"
+    },
+    "src/lib/auth/rights.ts": {
+      "previous": "3faa0be22c206bc3b4d8ea9bff80cce880264ce6da63666cdb2d9445ec270dd7",
+      "current": "006f255a5762192b3b67a6852071455eb9da6ea79a1ec4cce03df4e3e54873bc"
+    },
+    "src/lib/auth/ui/ProfileArtworkPicker.svelte": {
+      "previous": "72b09b0866c42aa1fc776f018c6fa820a91e8cfc53697cc698f720912db78dfb",
+      "current": "ade67c5499ffc35cfd15d8684a77f424ce410b190588a0747194ed6ad260265c"
+    },
+    "src/lib/automations/blocks.ts": {
+      "previous": "edefc774a52fa6926a4cf08bdfa53e408d1584377b8e06b72a9d10b7bbbf22cf",
+      "current": "e4f27a78b6e786c26b413797022b140dc4c987b11fe592970b8cc07af0f82774"
+    },
+    "src/lib/automations/hooked.ts": {
+      "previous": "ef4a1ca87207fa90f7d8fe563736a15e617f2392776f2aea28cedf7b492be233",
+      "current": "27b9d67326aaf5af998c3a2d58b8c115be7e3bf2a408d06b6708788bbca5b2fd"
+    },
+    "src/lib/automations/ready.ts": {
+      "previous": "208520954022facc3042db60a357866a0416bb7dc519d73c8387fb29f99ad284",
+      "current": "33dac316e0282eb9ddb2705b1bdc1263b36192d23968836ede213136adf0cb34"
+    },
+    "src/lib/catalogue/maintenance.server.ts": {
+      "previous": "0f98b228fe6443dd2bcaaf37d6c96643c036c2e15b6085ef98b48f88f0c52d38",
+      "current": "7d6714655852b838a0d19031725e982ab8d3164a717efa4eb9477b5a1e2b10b5"
+    },
+    "src/lib/games/insights.server.ts": {
+      "previous": "9a75c59a20cd0d03840e9835a2948d8b354a8a3cee6e0fff0d790da6ceeca1ee",
+      "current": "98abedc1b6819566d5e43900748f08c335602ff8beb9d567989f6eed11f2c664"
+    },
+    "src/lib/music/persistence.server.ts": {
+      "previous": "8f4928212e83c9887cc4352c98ec2ac954db2b8ae0bb1bd452653ce9fce95ca2",
+      "current": "c619e81d7e896d7351037f1257bcf52c9a9848c843c6f4d420c61e01d6dcdb59"
+    },
+    "src/lib/providers/actions.server.ts": {
+      "previous": "27ef66e2ba090b907e8c503741d16a764eaa99be6c56519cf899b39fa2aa93ae",
+      "current": "cf1cd09bccb91debc9ff62610e90cc9c28a79eb46e723e04d74d74e1aa027a4a"
+    },
+    "src/lib/providers/contracts.ts": {
+      "previous": "dfdcbdf5bdd3e04f102ddbb83ab8bab9e2027926c5e32a84a3d22c0173e245c1",
+      "current": "ae753e506f6179e8598bb69e20c920a92b9e66cacf708f11f6c34f73e4ea5541"
+    },
+    "src/lib/providers/jellyfin/access-proof.server.ts": {
+      "previous": "a62afddab44b2b5fa411db63cc2109d96ebd05c20f9b124f166e3c373714e3cd",
+      "current": "027263508d59daa520f3058f1af422016e6adfd13fc249c930e15203b18a0983"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "ecabf330341b9ddbbd49a31d1c95682cf94e2dc06986830e951afabe6271ac2a",
+      "current": "81e34627f9f8a7141949a45f05707e3806c1002cd8f2c0fb4270102c5c3a504d"
+    },
+    "src/lib/providers/jellyfin/provisioning.server.ts": {
+      "previous": "3d18aca04ef4f2fd9c2d1c61ca9fbd5fbfaa8eb238caa608e989b9cce8642c23",
+      "current": "a8f1b14deff4bc0a87c1d82da18385f33592774ee256d0675982c60f491f1b17"
+    },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "699293797d382cffbd2f25ff11167cf4e2fd9c85d6e94f289fa8626afa6f7643",
+      "current": "93a074861ba7fbfe9411729f047ba8e7b4995dbaaa96de4281ff67332c744339"
+    },
+    "src/lib/providers/steam/sync.server.ts": {
+      "previous": "4c8cf26af8f8a19d43e71e051cfbafbea6bbdc8431887818b67614ed9297c58d",
+      "current": "52eb8b8da7dc2f868d92d399d3fcb2668f7948cdbdaa819f71e77cdfa9c6a2e0"
+    },
+    "src/lib/server/auth/account-management.server.ts": {
+      "previous": "71d24c362ef4de565e54d451f3c6ee9d9ec7f86f987e7347361146e165c9ff4d",
+      "current": "c195d9748b497bd7b7845085a214efd837046aa5b68bf5b8a163b6a87815c507"
+    },
+    "src/lib/server/auth/invites.server.ts": {
+      "previous": "665e8687315b49fba58cc61b82f1c81a169d9a9dfcb5728d416c573a4ce1ab2e",
+      "current": "9da39069a4eec8dd928a07df32f5f5b5cfc33720f138dc65c192b229cd3402ac"
+    },
+    "src/lib/server/auth/people.server.ts": {
+      "previous": "3738b87f974606ea5ff8c5adde2ea6cfb9dbcdb1fdd3ff54758083104b747595",
+      "current": "1be1e03a3392e699835ec14dc35fab7b3ca97f24260b03310904c73714b1dc21"
+    },
+    "src/lib/server/automations/engine.server.ts": {
+      "previous": "e53d40e08c42ac33383ddd6132f80f805a333ff3460f36969c598984cc559839",
+      "current": "0c94da52cb2c0366788113512047b48a935b77832de1917f3520d93c6a0e995e"
+    },
+    "src/lib/server/automations/store.server.ts": {
+      "previous": "9923337d4920f20065e04e37739c036e9bf19913debf31c871da9cc2a649e8f2",
+      "current": "ce81d68bbb98b0c69ccb796725066b8834d0abc260e73f32afb39cdc1ba6592e"
+    },
+    "src/lib/server/automations/tasks.server.ts": {
+      "previous": "28c1de51d4ce29e7b969ba38fb9ff5e11da57b5c75c5652162c8cdb4c464c2a1",
+      "current": "354eb47b44d6e6d8c9468fbdfacc864c30a28221ac69dd320e79c03a078d2596"
+    },
+    "src/lib/server/automations/view.server.ts": {
+      "previous": "85a7c6897917fe78528161537cfc1ec51f5feac3dc0d2e87f998d79d5ed5bf0e",
+      "current": "4ea9df054fe9000888279570301f080739e42b7afbdb16f4b8c6aedc103ecb8a"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "b02128d2605d1f062f2caca4e3db7e6b9138471bd457212cf0dcab7bac18a1ed",
+      "current": "a0699684fc2f8a0b096eea8452c4e551b755c3ed218774c19c7518e42aa5dc36"
+    },
+    "src/lib/sync/jellyfin-catalogue.server.ts": {
+      "previous": "2f07b4c42c33f38b13596dca4c41f18eaedeae687d2b5fbe4f20dab33a013fed",
+      "current": "ff750b911e1ba7cb6b1f8f870899338943eb7fd0f00d55d691c6c8630f3ef65a"
+    },
+    "src/lib/sync/jellyfin-progress.ts": {
+      "previous": "907052593e78b505e4f57f886aa04191ea1437d97912cef417caa36f1183dcdb",
+      "current": "b92122fb4aaa582c13b02b44c73191a392dfc28f535fdc43ecca85830d12c248"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "f502f6dae70c54cd3635ebe20c1172466cbbaba4e5fc5e4928f72b8e6701cb01",
+      "current": "d68e6d873cdd5321dad9784b7fe4d60584ed1edb785b43fec0372ff455d37b80"
+    },
+    "src/next/automations/words.ts": {
+      "previous": "9ab0c65caab1137abd91357ffb990652e9a456265fde0e9e0673b587d05187b1",
+      "current": "95fe5a89b580857578fb0ae7f029bbb642cd5f8e32fa228c351a2bc30b6fcf25"
+    },
+    "src/next/notes/kinds.ts": {
+      "previous": "74fc12a98de710c9100f353688a44b8f1b2661f5e9db347e374c9893b84b8ab9",
+      "current": "4ff74d848d59841810aa3dd3b9dd977c039424bb177618aa402d3187a549973d"
+    },
+    "src/next/people/Admins.svelte": {
+      "previous": "2643718e65e1d3a25e69a7cf022332f9346ceabf90db4116307e1c2cbe723fb2",
+      "current": "08bc6315383d80d348f9a2a8c765ae36af2a445e88fe7f90bacfa19a49520e2f"
+    },
+    "src/next/people/access.ts": {
+      "previous": "83617aca24f34d554ada59e0aba80732845fb7543af59719db047026e0af99d5",
+      "current": "078c9778d2010900d54951c59687106f1f7b047cbf4556508daae576ae664445"
+    },
+    "src/next/people/roster.svelte.ts": {
+      "previous": "81bfdf4b23d72dbbfb4b00415085417e04e21916d78001025f8312bca7a406dc",
+      "current": "c9e70594378bd87f8959d3a627208ffb4397c5e62f9fff355cfee059ef6cb315"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "1c42f8dc873b26a70d2c481ceab1562a210d59e92c9b86bcbe3c4fc597a84cc1",
+      "current": "7a973e93a269c3a8ffa133dfa1b4c66620905469d81ac40e995edb2f69427407"
+    },
+    "tests/catalogue-cursor-db.test.ts": {
+      "previous": "2771b6c197288cf0f49351da0c82f50043428e1752f28543455a21bb01ba5a4e",
+      "current": "1383d1dcc05160113c08d73465a4298aaab20ecbc822faab65e81c281f982941"
+    },
+    "tests/jellyfin-music-persistence-db.test.ts": {
+      "previous": "dc451ae42799e788222206630ba64296006ffc000ef361c8af38dbb5479d7ab9",
+      "current": "b97d751b9ac00d2c33c0506a4bcc4912d84fd5855287ebf8a95e9a4b45c25cf0"
+    },
+    "tests/jellyfin-reconciliation-db.test.ts": {
+      "previous": "e6f7a5e1ccd9961a671adb0d65d7e57e535dc7c2a35a2eb33b39c8c19be3530e",
+      "current": "30c1f9e41dad1c3256e74852c3c276eab84e6abde8fa0b326c2055b0b2da1a9a"
+    },
+    "tests/maintenance-lifecycle.test.ts": {
+      "previous": "e9787d15faba4b855880f934b79535e8e5176977c80efa3ee80e3e9522cae4a8",
+      "current": "27556da9653969d6743251ab148990e326e3ce3834ee7fab4ad26916257d7464"
+    },
+    "tests/next-automations.test.ts": {
+      "previous": "0c370722d51838d0f5ab7381017fc20347d5b78aedd07fa435ebbf148c3c5011",
+      "current": "69582a231bcacc7a1195fdb1737bb6ee2d4c492f1598bff39aeb718b9f2f87a0"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "162c6f3d0264b5fa8948324339323aa3725b179a48e821c7dd80163f4de8b86b",
+      "current": "029f9e4060f422aadd86aea94a79670584b3a2597d5376102b293432766f2c44"
+    }
+  }
+}

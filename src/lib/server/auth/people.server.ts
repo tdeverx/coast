@@ -5,18 +5,19 @@
 import * as v from 'valibot';
 import { adminAreas, adminLevels, levelOf, mayChange, mayMakeAdmin, type AdminArea, type AdminAreas } from '#lib/auth/admin-areas.js';
 import { emptyInviteDefaults, inviteDefaultsSchema, inviteDraftSchema, uuid, type CoastAccess, type InviteDefaults } from '#lib/auth/invites.js';
-import { coastOnly, differences, featureRights, laid, rightOf, sameValue, type GroupFeature, type RightValue, type Sheet } from '#lib/auth/rights.js';
+import { baseSheet, coastOnly, differences, featureRights, filled, following, laid, managedRights, openOf, rightOf, sameValue, type Base, type GroupFeature, type RightValue, type Sheet } from '#lib/auth/rights.js';
+import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
 import { changeConfig } from '#lib/application/configuration.server.js';
 import { everyoneGets, everyoneSettings, type FeaturePermissions } from '#lib/features.js';
 import { classifyFailure, logDiagnostic } from '../diagnostics';
-import { getConfig, invalidateFeatureSubject } from '../config';
+import { getConfig, invalidateFeatureSubject, type CoastConfig } from '../config';
 import { getSql } from '../db';
 import { notify, notifyMany } from '../notifications';
-import { featureChoicesSchema, getFeatureConfig } from '../features';
+import { featureChoicesSchema, getFeatureConfig, userFeatureGrant } from '../features';
 import { AppError } from '../security/errors';
 import { changeMemberAccess } from './account-management.server';
 import { applyFeatureWithdrawal, hashToken, requireArea, requireUser, updateMemberFeatures, type SessionUser } from './index';
-import { saveInvitePreset } from './invites.server';
+import { librariesOf, saveInvitePreset } from './invites.server';
 import { requireProof } from './security.server';
 
 type Sql = ReturnType<typeof getSql>;
@@ -25,21 +26,29 @@ type Target = {
   /** Coast made and looks after their Jellyfin account, on this server. */
   managed: boolean; authority: string | null; serverId: string | null;
   access: CoastAccess; active: InviteDefaults | null; permissions: FeaturePermissions;
+  /** They got to share before there were permissions for it. */
+  shares: boolean;
+  /** What is on its way to Jellyfin, or what Jellyfin didn't take. Until it does, `active` is what they had. */
+  waits: { defaults: InviteDefaults; failed: boolean } | null;
 };
-type GroupRow = { id: string; name: string; defaults: InviteDefaults; features: FeaturePermissions; serverId: string | null };
+type GroupRow = { id: string; name: string; defaults: InviteDefaults; features: FeaturePermissions; serverId: string | null; open?: string[] | null };
 /** `back` is what someone without a group had before, wrapped so that "nothing said" can be told from "nothing kept". */
 type Exception = { userId: string; right: string; value: RightValue; back: { was: RightValue } | null; until: Date | null };
 export type Change = { right: string; from: RightValue; to: RightValue };
 
-async function targets(db: Sql, where: { ids?: string[]; group?: string }): Promise<Target[]> {
+async function targets(db: Sql, where: { ids?: string[]; group?: string; all?: true }): Promise<Target[]> {
   return db<Target[]>`select u.id, u.username, u.role, u.owner, u.group_id as "groupId", coalesce(p.state = 'complete', false) as managed,
       coalesce(p.authority_instance_id, p.connection_id) as authority, coalesce(p.authority_instance_id, c.instance_id) as "serverId",
-      u.access_defaults as access, p.active_defaults as active, coalesce(u.settings->'featurePermissions', '{}'::jsonb) as permissions
+      u.access_defaults as access, p.active_defaults as active, coalesce(u.settings->'featurePermissions', '{}'::jsonb) as permissions,
+      (u.settings->'allowPlaybackSharing') is not distinct from 'true'::jsonb as shares, w.waits
     from users u left join onboarding_provisioning p on p.user_id = u.id left join provider_connections c on c.id = p.connection_id
-    where ${where.group ? db`u.group_id = ${where.group}::uuid` : db`u.id = any(${where.ids ?? []}::uuid[])`} order by u.id`;
+    left join lateral (select jsonb_build_object('defaults', t.payload->'defaults', 'failed', t.state = 'failed') as waits from outbox_actions t
+      where p.lifecycle = 'apply-pending' and t.user_id = case when p.authority_instance_id is null then c.user_id else p.user_id end and t.kind = 'jellyfin.member-policy'
+        and t.compaction_key = 'member-policy:' || p.user_id::text and t.payload->>'version' = p.xmin::text and t.payload ? 'defaults' order by t.created_at desc limit 1) w on true
+    where ${where.all ? db`not exists(select 1 from home_profiles h where h.member_id = u.id and u.password_hash is null)` : where.group ? db`u.group_id = ${where.group}::uuid` : db`u.id = any(${where.ids ?? []}::uuid[])`} order by u.id`;
 }
 async function groupRows(db: Sql, id?: string): Promise<GroupRow[]> {
-  return db<GroupRow[]>`select g.id, g.name, g.defaults, g.features, coalesce((g.defaults->>'serverId')::uuid, c.instance_id, i.id) as "serverId"
+  return db<GroupRow[]>`select g.id, g.name, g.defaults, g.features, g.open_rights as open, coalesce((g.defaults->>'serverId')::uuid, c.instance_id, i.id) as "serverId"
     from invite_presets g left join provider_connections c on c.id = (g.defaults->>'connectionId')::uuid
     left join provider_instances i on i.id = (g.defaults->>'connectionId')::uuid
     where ${id ?? null}::uuid is null or g.id = ${id ?? null}::uuid order by lower(g.name), g.id limit 100`;
@@ -55,6 +64,8 @@ function sheetNow(target: Target): Sheet {
   const defaults = { ...(known.success ? known.output : { ...emptyInviteDefaults, ...target.active }), access: target.access };
   return { defaults, features: target.permissions };
 }
+/** The same once Jellyfin has what is on its way to it. What someone is to have starts from there, or a second change would bring back what the first one took away. */
+const going = (target: Target): Sheet => sheetNow(target.waits ? { ...target, active: target.waits.defaults } : target);
 /** What a group gives one person. A right the group says nothing about is the server's choice again, whatever they had: only then does
  * nothing stay behind when an exception ends or the group stops saying something. Permissions that are no right of a group stay theirs. */
 function groupSheet(target: Target, group: GroupRow): Sheet {
@@ -65,10 +76,33 @@ function groupSheet(target: Target, group: GroupRow): Sheet {
 }
 /** What someone should have: their group, or without one what they had before anything was laid over it, and then what is theirs alone. */
 function wanted(target: Target, group: GroupRow | undefined, exceptions: Exception[], without: string[] = []): Sheet {
-  const base = group ? groupSheet(target, group) : laid(sheetNow(target), exceptions.flatMap(({ right, back }) => (back ? [{ right, value: back.was }] : [])));
+  const base = group ? groupSheet(target, group) : laid(going(target), exceptions.flatMap(({ right, back }) => (back ? [{ right, value: back.was }] : [])));
   return laid(base, exceptions.filter(({ right }) => !without.includes(right)));
 }
-const changesFor = (target: Target, next: Sheet): Change[] => differences(sheetNow(target), next, target.managed);
+/** A group that is only about Coast says nothing about the Jellyfin account of whoever is in it. */
+const changesFor = (target: Target, next: Sheet): Change[] => differences(going(target), next, target.managed && next.defaults.account !== 'coast');
+
+/** What Everyone says about what Jellyfin keeps. What of Coast everyone gets is a setting of the server, as it always was. */
+async function baseNow(db: Sql): Promise<Base> {
+  const [row] = await db<{ value: { rights?: Base } }[]>`select value from system_settings where key = 'everyone'`;
+  return row?.value.rights ?? {};
+}
+/** Everyone as it is on one server: of the libraries it names, the ones that are there. */
+function onServer(asked = new Map<string, Promise<string[]>>()) {
+  return async (base: Sheet, authority: string | null | undefined): Promise<Sheet> => {
+    const { folders, jellyfin } = base.defaults;
+    if (jellyfin.EnableAllFolders || !authority) return base;
+    if (!asked.has(authority)) asked.set(authority, librariesOf(authority));
+    const there = new Set((await asked.get(authority)!).map(jellyfinItemKey));
+    return { ...base, defaults: { ...base.defaults, folders: folders.filter((id) => there.has(jellyfinItemKey(id))) } };
+  };
+}
+/** What Coast would not take, said about whoever it is for. */
+function fits(whose: string, { defaults }: Sheet) {
+  const known = v.safeParse(inviteDraftSchema, structuredClone(defaults));
+  if (!known.success) throw new AppError(409, `${whose} can’t have this. ${known.issues[0].message}`);
+  return known.output as InviteDefaults;
+}
 
 const unchanged = (one: unknown, other: unknown) => JSON.stringify(one ?? null) === JSON.stringify(other ?? null);
 /** Writes what someone should have, through the functions that write access already. Only what differs is written. */
@@ -82,7 +116,8 @@ async function apply(actor: SessionUser, target: Target, next: Sheet) {
   const same = unchanged(change.before, change.after) && change.sharing.before === change.sharing.after && (!change.jellyfin
     || unchanged(change.jellyfin.before, change.jellyfin.after) && unchanged(change.jellyfin.foldersBefore, change.jellyfin.foldersAfter)
       && unchanged(change.jellyfin.preferencesBefore, change.jellyfin.preferencesAfter));
-  if (!same) await changeMemberAccess(actor, { ...request, confirm: preview.versions });
+  const waits = jellyfin && target.waits;
+  if (waits ? waits.failed || changesFor(target, next).length : !same) await changeMemberAccess(actor, { ...request, confirm: preview.versions });
   // A permission that is no longer said is taken away again, which leaves it to the server.
   const permissions = Object.fromEntries([...new Set([...Object.keys(next.features), ...Object.keys(target.permissions)])].flatMap((key) => {
     const now = target.permissions[key as keyof FeaturePermissions], then = next.features[key as keyof FeaturePermissions];
@@ -118,7 +153,7 @@ export async function ensureOwner(db: Sql = getSql()) {
 export async function people(actor: SessionUser | null) {
   const admin = await requireArea(actor, 'people', 'view');
   const db = getSql(), config = await getConfig();
-  const [everyone, groups, asks] = await Promise.all([
+  const [everyone, groups, asks, base] = await Promise.all([
     db<{ id: string; username: string; name: string | null; avatar: string | null; role: 'admin' | 'user'; owner: boolean; groupId: string | null; disabled: boolean;
       expiresAt: Date | null; seenAt: Date | null; managed: boolean; homeOf: string | null; exceptions: number; createdAt: Date }[]>`
       select u.id, u.username, u.settings#>>'{profile,displayName}' as name, u.settings#>>'{profile,avatar}' as avatar, u.role, u.owner, u.group_id as "groupId",
@@ -132,6 +167,7 @@ export async function people(actor: SessionUser | null) {
       from access_asks where settled_at is null
         and not exists(select 1 from home_profiles h join users m on m.id = h.member_id where m.id = access_asks.user_id and m.password_hash is null and h.claim_expires_at > now() is not true)
       order by created_at, id limit 100`,
+    baseNow(db),
   ]);
   if (!everyone.some(({ owner }) => owner)) {
     await ensureOwner(db);
@@ -143,7 +179,7 @@ export async function people(actor: SessionUser | null) {
     areas: config.adminAreas, adminFeatures: config.adminFeatures, makes: config.adminsMakeAdmins, gets: everyoneGets(config),
     may: { change: levelOf(admin, config.adminAreas, 'people') === 'change', makeAdmins: mayMakeAdmin(admin, config.adminAreas, config.adminsMakeAdmins) },
     everyone: everyone.map((one) => ({ ...one, mayChange: one.id !== admin.id && mayChange(admin, config.adminAreas, one) })),
-    groups, asks,
+    groups: groups.map((group) => ({ ...group, open: openOf(group, group.open, baseSheet(base)) })), base, asks,
   };
 }
 
@@ -165,23 +201,26 @@ const groupName = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(80));
 /** Makes or changes a group. Without `confirm` it only says what would change, person by person; with it, everyone in the group gets it. */
 export async function saveGroup(actor: SessionUser | null, raw: unknown) {
   const admin = await requireArea(actor, 'people');
-  const input = v.parse(v.strictObject({ id: v.optional(uuid), name: groupName, sheet: sheetSchema, serverId: v.optional(uuid), confirm: v.optional(v.string()) }), raw);
+  const input = v.parse(v.strictObject({ id: v.optional(uuid), name: groupName, sheet: sheetSchema, /** What it leaves to Everyone. */ open: v.optional(v.array(v.string())), serverId: v.optional(uuid), confirm: v.optional(v.string()) }), raw);
   const db = getSql(), inside = input.id ? await targets(db, { group: input.id }) : [];
   const [before] = input.id ? await groupRows(db, input.id) : [];
   if (input.id && !before) throw new AppError(404, 'Group not found.');
   const exceptions = await exceptionsOf(db, inside.map(({ id }) => id));
-  const draft: GroupRow = { id: input.id ?? '', name: input.name, defaults: input.sheet.defaults as InviteDefaults, features: input.sheet.features, serverId: input.serverId ?? before?.serverId ?? null };
+  const said: Sheet = { defaults: input.sheet.defaults as InviteDefaults, features: input.sheet.features }, base = baseSheet(await baseNow(db)), open = openOf(said, input.open, base);
+  const whole = open.includes('libraries') ? await onServer()(base, said.defaults.connectionId ?? before?.defaults.connectionId ?? input.serverId ?? said.defaults.serverId) : base;
+  const defaults = fits(input.name, filled(said, open, whole));
+  const draft: GroupRow = { id: input.id ?? '', name: input.name, defaults, features: input.sheet.features, serverId: input.serverId ?? before?.serverId ?? null };
   const next = inside.map((target) => ({ target, next: wanted(target, draft, exceptions.filter(({ userId }) => userId === target.id)) }));
   const effects = next.map(({ target, next }) => ({ id: target.id, username: target.username, changes: changesFor(target, next) })).filter(({ changes }) => changes.length);
-  const version = await fingerprint({ input: { ...input, confirm: undefined }, effects });
+  const version = await fingerprint({ input: { ...input, confirm: undefined }, effects, defaults });
   if (!input.confirm) return { version, effects };
   if (input.confirm !== version) throw new AppError(409, 'The group or the people in it changed. Look at the changes again.');
-  const { id } = await saveInvitePreset(admin, { id: input.id, name: input.name, defaults: input.sheet.defaults, serverId: input.serverId }).catch((cause: unknown) => {
+  const { id } = await saveInvitePreset(admin, { id: input.id, name: input.name, defaults, serverId: input.serverId }).catch((cause: unknown) => {
     // Two groups never share a name, and the database is what knows.
     if ((cause as { errno?: string }).errno === '23505') throw new AppError(409, 'A group already has that name.', 'coast_group_name_taken');
     throw cause;
   });
-  await db`update invite_presets set features = ${input.sheet.features}::jsonb where id = ${id}`;
+  await db`update invite_presets set features = ${input.sheet.features}::jsonb, open_rights = ${open}::jsonb where id = ${id}`;
   const [saved] = await groupRows(db, id);
   // With what was saved, which knows its Jellyfin server now.
   const missed = await applyAll(admin, inside.map((target) => ({ target, next: wanted(target, saved, exceptions.filter(({ userId }) => userId === target.id)) })));
@@ -221,7 +260,7 @@ export async function moveToGroup(actor: SessionUser | null, userId: string, raw
   const [previous] = target.groupId ? await groupRows(db, target.groupId) : [];
   const exceptions = await exceptionsOf(db, [target.id]);
   // Leaving for no group changes nothing by itself: they keep what they have.
-  const next = group ? wanted(target, group, exceptions) : sheetNow(target), changes = changesFor(target, next);
+  const next = group ? wanted(target, group, exceptions) : going(target), changes = changesFor(target, next);
   const version = await fingerprint({ userId, groupId: input.groupId, changes });
   if (!input.confirm) return { version, changes };
   if (input.confirm !== version) throw new AppError(409, 'This account or the group changed. Look at the changes again.');
@@ -235,7 +274,7 @@ export async function moveToGroup(actor: SessionUser | null, userId: string, raw
   return { ok: true, missed };
 }
 
-const rightValue = v.union([v.boolean(), v.null(), v.number(), v.array(v.string()), v.literal('all'),
+const rightValue = v.union([v.boolean(), v.null(), v.number(), v.array(v.string()), v.pipe(v.string(), v.maxLength(4000)),
   v.strictObject({ windows: v.array(v.strictObject({ DayOfWeek: v.string(), StartHour: v.number(), EndHour: v.number() })), zone: v.optional(v.string()) })]);
 const until = v.optional(v.nullable(v.pipe(v.string(), v.isoTimestamp())));
 async function member(db: Sql, userId: string) {
@@ -255,10 +294,11 @@ export async function setException(actor: SessionUser | null, userId: string, ra
   const db = getSql(), { target, group, exceptions } = await member(db, userId);
   if (right.managed && !target.managed) throw new AppError(409, 'This needs a Jellyfin account Coast made for them.');
   if (right.kind === 'feature' && input.value === null) throw new AppError(400, 'Choose on or off.');
-  const mine = exceptions.find((one) => one.right === right.id), others = exceptions.filter((one) => one !== mine);
+  const mine = exceptions.find((one) => one.right === right.id);
   const base = wanted(target, group, exceptions, [right.id]), usual = right.read(base);
   const lifts = sameValue(usual, input.value as RightValue);
-  const next = lifts ? base : right.write(base, input.value as RightValue);
+  // Over the others once more, in order: what this one says along is theirs where they have that as their own.
+  const next = lifts ? base : laid(base, [...exceptions.filter((one) => one.right !== right.id), { right: right.id, value: input.value as RightValue }]);
   await db.begin(async (tx) => {
     if (lifts) await tx`delete from access_exceptions where user_id = ${target.id} and "right" = ${right.id}`;
     else await tx`insert into access_exceptions(user_id, "right", value, back, until, created_by)
@@ -266,7 +306,6 @@ export async function setException(actor: SessionUser | null, userId: string, ra
       on conflict (user_id, "right") do update set value = excluded.value, until = excluded.until, created_by = excluded.created_by`;
     await audit(tx as unknown as Sql, lifts ? 'account.exception-lifted' : 'account.exception', admin.id, target.id, { right: right.id, value: input.value, until: input.until ?? null });
   });
-  void others;
   // What can't be written is not kept either: an exception that stayed without being in force would stand in the way of every later one.
   const back = async () => {
     if (mine) await db`insert into access_exceptions(user_id, "right", value, back, until, created_by) values(${target.id}, ${right.id}, ${json(mine.value)}::jsonb, ${mine.back ? json(mine.back) : null}::jsonb, ${mine.until}, ${admin.id})
@@ -350,7 +389,8 @@ export async function endExceptions() {
 export async function askAccess(actor: SessionUser | null, raw: unknown) {
   const user = requireUser(actor);
   const input = v.parse(v.strictObject({ right: v.string(), value: rightValue, why: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(300)), '') }), raw);
-  if (!rightOf(input.right)) throw new AppError(400, 'Coast does not know this right.');
+  // What only stands among the settings of Jellyfin is not for asking.
+  if (!rightOf(input.right) || rightOf(input.right)?.kind === 'setting') throw new AppError(400, 'Coast does not know this right.');
   if (user.role !== 'user') throw new AppError(409, 'An admin gets everything already.');
   if (input.right === 'bitrate' && input.value !== null && !(typeof input.value === 'number' && input.value >= 1 && input.value <= 1000)) throw new AppError(400, 'Choose from 1 to 1000 Mbps, or no limit.');
   const db = getSql();
@@ -483,17 +523,65 @@ export async function settleAsk(actor: SessionUser | null, id: string, raw: unkn
 }
 
 const everyonePatch = v.partial(v.strictObject(Object.fromEntries(featureRights.map(({ id }) => [id, v.boolean()])) as Record<GroupFeature, v.BooleanSchema<undefined>>));
-/** What everyone on the server gets, unless their group or they themselves have another answer. */
+const rightValues = v.record(v.picklist(managedRights.map(({ id }) => id)), rightValue);
+/** Changes Everyone, the group everyone is in: what of Coast everyone gets, and what Jellyfin holds them to. It counts wherever a group
+ * leaves something open, and for whoever no group speaks for. Without `confirm` it only says who it changes. Whoever has something
+ * else than everyone had keeps it, as something of their own. */
 export async function saveEveryone(actor: SessionUser | null, raw: unknown) {
-  const admin = await requireArea(actor, 'people', 'change'), features = v.parse(everyonePatch, raw);
-  const next = await changeConfig(admin, async (previous, db) => {
+  const admin = await requireArea(actor, 'people', 'change');
+  const input = v.parse(v.strictObject({ features: v.optional(everyonePatch, {}), rights: v.optional(rightValues), confirm: v.optional(v.string()) }), raw);
+  const db = getSql(), config = await getConfig(), rights = (input.rights ?? await baseNow(db)) as Base, before = baseSheet(await baseNow(db)), after = baseSheet(rights);
+  fits('Everyone', after);
+  const gets = everyoneGets(config), features = Object.fromEntries(Object.entries(input.features).filter(([id, on]) => gets[id as GroupFeature] !== on)) as Partial<Record<GroupFeature, boolean>>;
+  const patch = everyoneSettings(features), then: CoastConfig = { ...config, ...patch, features: { ...config.features, ...patch.features } };
+  const changed = managedRights.filter((right) => !sameValue(right.read(before), right.read(after))), at = onServer();
+
+  // The groups that leave open what changes, with it filled in.
+  const groups = new Map((await groupRows(db)).map((group) => [group.id, group])), touched = new Map<string, { group: GroupRow; open: string[] }>();
+  if (changed.length) for (const group of groups.values()) {
+    const open = openOf(group, group.open, before);
+    if (group.defaults.account === 'coast' || !changed.some(({ id }) => open.includes(id))) continue;
+    const next = { ...group, defaults: fits(group.name, filled(group, open, open.includes('libraries') ? await at(after, group.defaults.connectionId) : after)) };
+    touched.set(group.id, { group: next, open });
+  }
+
+  const everyone = await targets(db, { all: true }), exceptions = Map.groupBy(await exceptionsOf(db, everyone.map(({ id }) => id)), ({ userId }) => userId);
+  const people: { target: Target; next: Sheet; kept: { right: string; value: RightValue }[]; changes: Change[] }[] = [];
+  for (const target of everyone) {
+    const granted = (config: CoastConfig, key: GroupFeature) => userFeatureGrant(config, { role: target.role, owner: target.owner, access: target.access, settings: { featurePermissions: target.permissions, allowPlaybackSharing: target.shares } }, key);
+    const changes: Change[] = (Object.keys(features) as GroupFeature[]).map((right) => ({ right, from: granted(config, right), to: granted(then, right) })).filter(({ from, to }) => from !== to);
+    let next = going(target), kept: { right: string; value: RightValue }[] = [];
+    if (target.role === 'user' && target.managed && changed.length) {
+      const own = exceptions.get(target.id) ?? [], group = target.groupId ? groups.get(target.groupId) : undefined;
+      if (group && groupSheet(target, group).defaults.account !== 'coast') { const now = touched.get(group.id); if (now) next = wanted(target, now.group, own); }
+      else ({ sheet: next, kept } = following(next, await at(before, target.authority), await at(after, target.authority), own.map(({ right }) => right)));
+      const inJellyfin = changesFor(target, next);
+      if (inJellyfin.length) fits(target.username, next);
+      changes.push(...inJellyfin);
+      if (group) kept = [];
+    }
+    people.push({ target, next, kept, changes });
+  }
+  const effects = people.filter(({ changes }) => changes.length).map(({ target, changes }) => ({ id: target.id, username: target.username, changes }));
+  const version = await fingerprint({ features, rights, effects, groups: [...touched.values()].map(({ group }) => group.defaults) });
+  if (!input.confirm) return { version, effects };
+  if (input.confirm !== version) throw new AppError(409, 'Something changed meanwhile. Look at the changes again.');
+
+  const saved = await changeConfig(admin, async (previous, db) => {
     // The owner may have closed People, or the account, since the request was let in.
     const [still] = await db<{ role: 'admin' | 'user'; owner: boolean }[]>`select role, owner from users where id = ${admin.id} and not disabled for update`;
     if (still?.role !== 'admin' || levelOf(still, previous.adminAreas, 'people') !== 'change') throw new AppError(403, 'Only the owner changes this part of Coast.', 'coast_owner_required');
-    await audit(db, 'server.features', admin.id, null, { features });
-    return everyoneSettings(features);
+    if (input.rights) await db`insert into system_settings(key, value) values('everyone', ${{ rights }}::jsonb) on conflict (key) do update set value = excluded.value`;
+    for (const { group, open } of touched.values()) await db`update invite_presets set defaults = ${group.defaults}::jsonb, open_rights = ${open}::jsonb, updated_at = now() where id = ${group.id}`;
+    for (const { target, kept } of people) for (const { right, value } of kept)
+      await db`insert into access_exceptions(user_id, "right", value, back, created_by) values(${target.id}, ${right}, ${json(value)}::jsonb, ${json({ was: rightOf(right)!.read(after) })}::jsonb, ${admin.id}) on conflict (user_id, "right") do nothing`;
+    // What someone goes back to once something of their own ends moves along, where that was as everyone was.
+    for (const right of changed) await db`update access_exceptions set back = ${json({ was: right.read(after) })}::jsonb where "right" = ${right.id} and back is not null and back->'was' = ${json(right.read(before))}::jsonb`;
+    await audit(db, 'server.features', admin.id, null, { features, ...(changed.length && { rights: Object.fromEntries(changed.map((right) => [right.id, right.read(after)])) }) });
+    return patch;
   });
-  return { gets: everyoneGets(next) };
+  const missed = await applyAll(admin, people.filter(({ target, next }) => target.role === 'user' && changesFor(target, next).length));
+  return { gets: everyoneGets(saved), missed };
 }
 
 const areasPatch = v.strictObject({

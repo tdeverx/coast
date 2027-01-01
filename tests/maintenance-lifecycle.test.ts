@@ -11,7 +11,7 @@ const deferred=()=>{let resolve;const promise=new Promise(done=>resolve=done);re
 const cleanupGate=deferred(),scheduleGate=deferred(),avatarGate=deferred(),pictureGate=deferred();
 let pictures=0,picturesStopped=false;
 let avatars=0,avatarStopped=false;
-let cleanup=0,schedules=0,retention=0,memberships=0,rounds=0,notices=0,ahead=0,developerMode=false,timer,cleared=false,logs=[];
+let cleanup=0,schedules=0,retention=0,memberships=0,rounds=0,notices=0,ahead=0,reports=0,busy=0,developerMode=false,timer,cleared=false,logs=[];
 let cleanupResult=()=>cleanupGate.promise;
 const check=(condition,detail)=>{if(!condition)throw new Error(detail+' '+JSON.stringify({cleanup,schedules,retention}));};
 const settle=async()=>{for(let i=0;i<30;i++)await new Promise(done=>setImmediate(done));};
@@ -19,6 +19,9 @@ mock.module(lib+'core/profile/avatar-storage.server.ts',()=>({pruneUnusedAvatars
 mock.module(lib+'media/artwork-copies.server.ts',()=>({artworkRound:library=>{if(library)throw new Error('the library was copied right after the start');pictures++;return pictureGate.promise;},stopArtworkRound:()=>{picturesStopped=true;pictureGate.resolve({});}}));
 mock.module(lib+'sharing/leases.server.ts',()=>({expireSharedViewers:()=>{cleanup++;return cleanupResult();}}));
 mock.module(lib+'server/storage/retention.server.ts',()=>({pruneTransientRecords:async()=>{retention++;return {busy:false,removed:0,expired:0,more:false};}}));
+mock.module(lib+'server/storage/space.server.ts',()=>({winBackSpace:async()=>{}}));
+mock.module(lib+'reports/seerr.server.ts',()=>({followIssues:async()=>{reports++;throw new Error('synthetic report failure');}}));
+mock.module(lib+'social/status.server.ts',()=>({endBusy:async()=>{busy++;}}));
 mock.module(lib+'server/auth/account-management.server.ts',()=>({expireMemberships:async()=>{memberships++;return 0;}}));
 mock.module(lib+'analytics/maintenance.server.ts',()=>({maintainAnalytics:async()=>0}));
 mock.module(lib+'server/automations/tasks.server.ts',()=>({taskGate:async()=>undefined}));
@@ -58,6 +61,8 @@ check(memberships===6,'membership maintenance did not follow ordinary scheduling
 check(rounds===6,'automations did not follow ordinary scheduling, or ran in developer mode');
 check(ahead===6,'asking for the next season did not follow ordinary scheduling, or a failure of its stopped the rest');
 check(notices===6,'notices did not follow ordinary scheduling, or a failure of theirs stopped it');
+check(reports===6,'reading problems did not follow ordinary scheduling');
+check(busy===6,'busy did not end with the notices');
 check(cleared,'maintenance timer was not stopped');
 check(avatars===1&&avatarStopped,'avatar cleanup overlapped or failed to release its owner');
 await settle();check(pictures===1&&picturesStopped,'copying pictures overlapped or was not told to stop');

@@ -1,6 +1,7 @@
 // Every automation, what waits because of one, and how everyone stands, as Coast keeps them. What is changed shows at once, is sent one after the other, and is then read again.
 import { startGround, type Ground } from 'coastal/studio';
 import { api, ApiError, message } from '#lib/ui/client.js';
+import { name } from '#lib/automations/blocks.js';
 import { ownSteps, type starters } from '#lib/automations/ready.js';
 import { again as copied, type Step } from '#lib/automations/steps.js';
 import { told } from '../notes/told';
@@ -25,7 +26,7 @@ export class Kept {
   #last: Promise<unknown> = Promise.resolve();
   #turn = 0;
 
-  readonly view = $derived(this.#view ?? { you: { owner: false }, may: { change: false }, paused: '' as const, developer: false, all: [], held: [], asked: [], standing: [] });
+  readonly view = $derived(this.#view ?? { you: { owner: false }, may: { change: false }, paused: '' as const, developer: false, all: [], held: [], asked: [], standing: [], names: {} });
   readonly all = $derived(this.view.all.map((one) => laid(one, this.#edits[one.id])));
   one = (id: string | undefined) => this.all.find((one) => one.id === id);
   /** Only to look at: the owner locked it. */
@@ -36,7 +37,7 @@ export class Kept {
   load = async (quiet = false) => {
     const turn = ++this.#turn;
     if (!quiet) this.stage = 'loading';
-    try { const view = await get<View>(base); if (turn !== this.#turn) return; this.#view = view; this.stage = 'ready'; }
+    try { const view = await get<View>(base); if (turn !== this.#turn) return; name(view.names); this.#view = view; this.stage = 'ready'; }
     catch (cause) { if (turn !== this.#turn) return; if (cause instanceof ApiError && cause.status === 403) this.stage = 'closed'; else if (!quiet) this.stage = 'failed'; }
   };
   /** What waits and when things run changes by itself. For as long as someone looks. */

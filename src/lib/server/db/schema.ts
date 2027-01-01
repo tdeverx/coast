@@ -1903,6 +1903,8 @@ export const invitePresets = pgTable('invite_presets', {
   defaults: jsonb('defaults').$type<import('../../auth/invites').InviteDefaults>().notNull(),
   /** What of Coast the people in the group get, by feature. Only what is named here is the group's to say. */
   features: jsonb('features').$type<import('../../features').FeatureChoices>().notNull().default({}),
+  /** What of Jellyfin the group leaves to Everyone, by right. It stands filled in among the defaults. Nothing is a group from before this, which leaves open what it never said. */
+  openRights: jsonb('open_rights').$type<string[]>(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, t => [uniqueIndex('invite_presets_name_idx').on(sql`lower(${t.name})`)]);

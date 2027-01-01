@@ -6,7 +6,7 @@ import { traitsOf } from '#lib/social/taste-said.js';
 import { Row } from '../rows.svelte';
 import { suggests, taste } from '../taste/taste.svelte';
 import { Asks } from './asks';
-import { doingsOf, endings, type Choice, type Filled } from './cards';
+import { MANY, doingsOf, endings, type Choice, type Filled } from './cards';
 import { isOf } from '../narrow';
 import { aboutOf, keyOf, mediumOf, onward, soon, spread, type Fixed, type Kind, type Own, type Spread } from './spread';
 
@@ -23,14 +23,18 @@ export class Line {
   /** What each choice holds, once it was looked at. */
   #given: Record<string, Filled> = {};
   #chosen = false;
-  constructor(readonly key: string, readonly own: Own, private asks: Asks, readonly rated: number[], private round = 0, /** What stands further up, for a row that should have something new. */ private seen?: Set<string>, readonly large = false) {
+  constructor(readonly key: string, readonly own: Own, private asks: Asks, readonly rated: number[], private round = 0, /** What stands further up, for a row that should have something new. */ private seen?: Set<string>, readonly large = false, /** What stands further up by now, for a row that begins with what does not. */ private above?: Set<string>) {
     this.chooses = own.row === 'stars' || own.row === 'in-time';
     this.choice = this.#first = own.row === 'stars' ? rated[0] ?? 5 : own.row === 'in-time' ? this.ends.first : '';
   }
   get all() { return typeof this.filled === 'object' ? this.filled : undefined; }
   choose(which: Choice) { this.choice = which; if (which !== this.#first) this.#chosen = true; void this.load(); }
+  #fresh(answer: Filled): Filled {
+    const old = ({ title }: Filled['cards'][number]) => !!this.above?.has(title.id);
+    return this.above ? { ...answer, cards: [...answer.cards.filter((one) => !old(one)), ...answer.cards.filter(old)].slice(0, MANY) } : answer;
+  }
   /** Asked for once more, without taking away what is there. */
-  async again() { try { this.filled = await this.asks.fill(this.own, this.choice, this.round) ?? 'none'; } catch { /* What was there stays. */ } }
+  async again() { try { const answer = await this.asks.fill(this.own, this.choice, this.round); this.filled = answer ? this.#fresh(answer) : 'none'; } catch { /* What was there stays. */ } }
   /** It is about something they don't like after all. */
   drop() { this.filled = 'none'; }
   #asked?: Promise<Filled | undefined>;
@@ -45,6 +49,7 @@ export class Line {
       this.#asked = undefined;
       let answer = await asked;
       if (answer && this.seen && !answer.piles && !answer.next) { const cards = answer.cards.filter(({ title }) => !this.seen!.has(title.id)); answer = cards.length < this.asks.minimum || (this.own.row === 'mixed' && doingsOf(cards).length < 2) ? undefined : { ...answer, cards }; }
+      if (answer && this.above) { this.above = new Set(this.above); answer = this.#fresh(answer); }
       if (answer && this.chooses) this.#given[which] = answer;
       if (which !== this.choice) return;
       // Nothing for what it begins with is no row. Once someone chose, it says so.
@@ -57,7 +62,7 @@ const unwanted = (own: Own) => !('general' in own && own.general) && 'genre' in 
 export type Item = { key: string; one: Fixed; line?: undefined } | { key: string; one: Own; line: Line };
 
 /** What a page of rows is about. Without anything it is all there is, and never ends. */
-export type About = { /** In a catalogue even one matching title counts. */ minimum?: number; /** Only this. */ kind?: Kind; /** Not this one: the rows stand on its own page. */ but?: string; /** No more than this many rows. */ many?: number; /** These rows first, and then right on to those about its kind, once through and without the ones a page of its own begins with. */ first?: Own[]; /** Not made for whoever looks: the server isn't asked for a plan of theirs. */ plain?: boolean; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[]; /** These rows, made from what the server says someone has, and then no more. Each is asked for as it comes near. */ rows?: (plan: RowPlan | undefined) => Own[] };
+export type About = { /** In a catalogue even one matching title counts. */ minimum?: number; /** Only this. */ kind?: Kind; /** Not this one: the rows stand on its own page. */ but?: string; /** No more than this many rows. */ many?: number; /** These rows first, and then right on to those about its kind, once through and without the ones a page of its own begins with. */ first?: Own[]; /** Not made for whoever looks: the server isn't asked for a plan of theirs. */ plain?: boolean; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[]; /** These rows, made from what the server says someone has, and then no more. Each is asked for as it comes near. */ rows?: (plan: RowPlan | undefined) => Own[]; /** What comes after those, where that has to be asked for. They are filled one after the other. */ then?: () => Promise<Own[]> };
 /** by hand: how many rows are asked for at once, which of those further down is a larger one, after how many others a row may come again, and how long someone can be away and find the page as it was */
 const AT_ONCE = 4, LARGE = 6, APART = 8, KEPT = 30 * 60000;
 /** by hand: how many pages of rows are held on to. Every title has some under it, and nobody goes back through all of those */
@@ -95,6 +100,8 @@ export class Visit {
   coming = $derived(this.#busy && this.#round >= 0);
   #again = false;
   #seen = new Set<string>();
+  /** What comes after its own rows was asked for. */
+  #then = false;
   /** The rows right above the end. */
   #lately: string[] = [];
   #shown = 0;
@@ -174,6 +181,11 @@ export class Visit {
       if (!this.#next.length) {
         // A whole round without anything to show: the next would have nothing either.
         if (lines.length || items.length) break;
+        if (this.about.then && !this.#then) {
+          this.#then = true;
+          this.#next = await this.about.then();
+          if (this.#next.length) continue;
+        }
         if (this.about.rows) { this.over = true; break; }
         if ((this.#round > 0 && !this.#found) || ((this.about.ahead || this.about.first) && this.#round >= 0)) { this.over = true; break; }
         this.#round += 1; this.#found = 0;
@@ -192,7 +204,7 @@ export class Visit {
       if (had.has(key) || this.#broken.has(keyOf(one))) continue;
       had.add(key);
       if (isFixed(one)) { items.push({ key, one }); continue; }
-      const down = this.#round >= 0, line = new Line(key, one, this.asks, this.plan?.stars ?? [], round, down ? this.#seen : undefined, down && ++this.#after % LARGE === 0 && aboutOf(one).every((kind) => kind === 'movie' || kind === 'show'));
+      const down = this.#round >= 0, line = new Line(key, one, this.asks, this.plan?.stars ?? [], round, down ? this.#seen : undefined, down && ++this.#after % LARGE === 0 && aboutOf(one).every((kind) => kind === 'movie' || kind === 'show'), 'fresh' in one && one.fresh ? this.#seen : undefined);
       lines.push(line); items.push({ key, one, line });
     }
     if (!items.length) return;
@@ -200,13 +212,13 @@ export class Visit {
     const down = this.#round >= 0;
     if (!down) this.#items = [...this.#items, ...items];
     // One after the other further down, so that none has what the one above it has.
-    if (this.#round < 0) await Promise.all(lines.map((line) => line.load()));
+    if (this.#round < 0 && !this.#then) await Promise.all(lines.map((line) => line.load()));
     else {
       // They are asked for together all the same: what two of them ask for goes out once, and nobody waits for each in turn.
       await Promise.allSettled(lines.map((line) => line.ask()));
       for (const line of lines) { await line.load(); this.#keep(line); }
     }
-    if (this.#round < 0) for (const line of lines) this.#keep(line);
+    if (this.#round < 0 && !this.#then) for (const line of lines) this.#keep(line);
     const failed = lines.filter(({ filled }) => filled === 'failed');
     // Nothing answers any more: each of them says so and can be asked again. With only one or two, nobody misses what is not there yet.
     if (failed.length === AT_ONCE) this.over = this.#broke = true;

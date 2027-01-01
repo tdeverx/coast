@@ -77,6 +77,12 @@ Equivalent spellings such as SciFi, Sci-Fi and Science Fiction count once. When 
 
 The [shared vocabulary](../src/lib/topics/words.ts) keeps a narrower subject such as Queer romance under its own name. Titles with it also appear on both wider pages. A topic with `searchAs`, such as Gay or Lesbian under Queer, has its own page, and search offers the wider one. A declaration about the narrower subject never becomes a preference for either wider one.
 
+### Rows on a genre or theme page
+
+`GET /api/v1/topics/rows` cuts a page into its narrower topics and its combinations: Queer has Queer horror, Queer romance, Gay and Lesbian. [The rules](../src/lib/recommendations/topic-rows.ts) hold for every topic, without a list for any one of them. A title counts only where its topic is certain. A row needs three titles, leaves out what nearly the whole page has, and goes when most of its titles already stand in a smaller row. Two themes never make a row without a genre. What the viewer likes comes first, then the fullest. A topic with `searchAs` has rows only on the page it is found in. Any other page shows the wider one, so Horror has Queer horror and no Gay horror.
+
+In search, the wider topic answers to the full names of what is in it. "gay" finds Queer. "friend" does not, although "gay friend" is one of its names.
+
 [Resolve joined provider genres](../src/lib/topics.ts) using the title’s own tags. An uncertain half cannot exclude a title, produce a score or raise a match alone. It contributes weakly alongside a confirmed preference. The learner only gets confirmed halves. An editor’s literal joined label remains intact.
 
 The [frozen comparison](audits/2026-12-30-shared-topics/README.md) found lower accuracy on books when all the learner’s provider identifiers were replaced. Ordinary features therefore keep their original identifiers. Shared names apply to statements, explanations, navigation and confirmed splits. An unknown tag can still contribute under Other themes. The one change to the published score format queues an ordinary refresh. Browsing a topic does not queue another.

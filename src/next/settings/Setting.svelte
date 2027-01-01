@@ -24,7 +24,7 @@
 {:else if setting.kind === 'number'}{@const { min, max, unit } = setting}
   <Cell {icon} {label} {line} long disabled={off} {onreset}><Field kind="number" {min} {max} note={unit} value={String(now)} ondone={(text) => { const value = Number(text); if (text && value >= min && value <= max && value !== now) set(value); }} /></Cell>
 {:else if setting.kind === 'words'}
-  <Cell {icon} {label} {line} long disabled={off} {onreset}><Field placeholder={setting.hint} value={now as string} ondone={(text) => { if (text !== now) set(text); }} /></Cell>
+  <Cell {icon} {label} {line} long disabled={off} {onreset}><Field kind={setting.digits ? 'number' : undefined} placeholder={setting.hint} value={now as string} ondone={(text) => { if (text !== now) set(text); }} /></Cell>
 {:else}
   <Picker {icon} {label} {line} long disabled={off} {onreset} {options} all={setting.kind === 'several' ? setting.all : undefined} empty={setting.kind === 'several' ? setting.none : undefined}
     bind:value={() => now as string | string[], (value) => set(value!)} />

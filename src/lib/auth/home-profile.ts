@@ -36,11 +36,12 @@ function xboxExtension(number: number) {
 
 const disney = avatarPack('dp', 'Disney+', 210, 'png');
 const netflix = avatarPack('nf', 'Netflix', 320, 'png');
+const xbox = avatarPack('one', 'Xbox One', 337, xboxExtension);
 const playstation = avatarPack('playstation', 'PlayStation', 386, 'png');
 export const avatarPacks = [
   disney,
   netflix,
-  avatarPack('one', 'Xbox One', 337, xboxExtension),
+  xbox,
   playstation,
   avatarPack('pp', 'Paramount+', 138, 'png'),
   avatarPack('pv', 'Prime Video', 257, 'png'),
@@ -82,8 +83,13 @@ export type Profile = {
   account?: AccountNames;
 };
 
+// Four of these are empty files and the fifth is the logo of an image host.
+const showsNothing = new Set([5, 122, 139, 227, 247].map((number) => xbox.artwork[number - 1]!.image));
+/** Whether a picture of a pack is there to pick. The others stay in their pack, so the rest keep their numbers and whoever has one keeps it. */
+export const pickable = ({ image }: ProfileArtwork) => !showsNothing.has(image);
+
 /** What someone can start with: everything in the packs that holds still. */
-export const firstPictures = avatarPacks.filter(({ value }) => value !== 'Steam').flatMap(({ artwork }) => artwork.map(({ image }) => image));
+export const firstPictures = avatarPacks.filter(({ value }) => value !== 'Steam').flatMap(({ artwork }) => artwork.filter(pickable).map(({ image }) => image));
 /** Nobody is without a picture. A new account or profile gets one of these, until they choose another. */
 export const firstPicture = () => firstPictures[crypto.getRandomValues(new Uint32Array(1))[0]! % firstPictures.length]!;
 

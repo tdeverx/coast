@@ -17,7 +17,7 @@ export type Own =
   | { row: 'in-time' } | { row: 'tonight' } | { row: 'networks' } | { row: 'studios' } | { row: 'nights' } | { row: 'worlds' } | { row: 'loved' }
   | { row: 'top'; kind: 'movie' | 'show' }
   | { row: 'because'; seed: RowSeed<ShelfItem> } | { row: 'like'; seed: RowSeed<ShelfItem> } | { row: 'meets'; seeds: RowSeed[] }
-  | { row: 'genre'; genre: string; kind?: Kind; reason?: string; here?: boolean; /** Picked for everyone, not for you. */ general?: boolean }
+  | { row: 'genre'; genre: string; /** Only what is about this too: the page it stands on. */ also?: string; /** It begins with what stands in none of the rows above it. */ fresh?: boolean; kind?: Kind; reason?: string; here?: boolean; /** Picked for everyone, not for you. */ general?: boolean }
   | { row: 'by'; of: 'network' | 'studio'; name: string } | { row: 'here'; kind: Kind }
   | { row: 'found'; kind: Kind; variant: BrowseVariant; genre?: string; general?: boolean }
   /** What you listen to: what you had on this week, who you play, and what has one song only. For the page about music. */
@@ -33,7 +33,7 @@ export type Fixed = { row: 'new' } | { row: 'across' } | { row: 'friends' } | { 
 export type Spread = Own | Fixed;
 /** Walls of what someone made. Each leads to its page. */
 export const makes = (own: Own) => own.row === 'networks' || own.row === 'studios';
-export const keyOf = (one: Spread) => [one.row, 'medium' in one && one.medium, 'section' in one && one.section, 'kind' in one && one.kind, 'variant' in one && one.variant, 'genre' in one && one.genre, 'here' in one && 'here', 'of' in one && one.of, 'name' in one && one.name, 'at' in one && one.at > 0 && one.at, 'seed' in one && idOf(one.seed.item), 'seeds' in one && one.seeds.map(({ item }) => item.id).join()].filter(Boolean).join(' ');
+export const keyOf = (one: Spread) => [one.row, 'medium' in one && one.medium, 'section' in one && one.section, 'kind' in one && one.kind, 'variant' in one && one.variant, 'genre' in one && one.genre, 'also' in one && one.also, 'here' in one && 'here', 'of' in one && one.of, 'name' in one && one.name, 'at' in one && one.at > 0 && one.at, 'seed' in one && idOf(one.seed.item), 'seeds' in one && one.seeds.map(({ item }) => item.id).join()].filter(Boolean).join(' ');
 
 /** What stands above all albums. For You has none of these. */
 export const listened: Own[] = [{ row: 'music', of: 'repeat' }, { row: 'music', of: 'artists' }, { row: 'music', of: 'singles' }];

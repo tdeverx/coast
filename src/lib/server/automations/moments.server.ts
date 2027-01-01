@@ -4,6 +4,7 @@
 import type { SQL } from 'bun';
 import type { Step } from '#lib/automations/steps.js';
 import type { getSql } from '../db';
+import { titleOf } from './checks.server';
 import type { About } from './engine.server';
 
 type Sql = ReturnType<typeof getSql>;
@@ -14,6 +15,7 @@ type Look = (db: Sql, now: Date, set: Step['set'], own: { id: string; automation
 const minute = 60_000, hour = 60 * minute, day = 24 * hour, most = 50;
 /** Long enough that a round that came late misses nothing. */
 const back = (now: Date, by = 15 * minute) => new Date(now.getTime() - by);
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const two = (part: number) => String(part).padStart(2, '0');
 const dateOf = (at: Date) => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
 const list = (now: unknown) => (Array.isArray(now) ? (now as string[]) : []);
@@ -34,6 +36,25 @@ const arrivals = (db: Sql, now: Date, more: Part = db``) => db<{ title: string; 
 /** How many streams play, the oldest first. One that only changed its quality is still the same. */
 const live = (db: Sql, now: Date) => db<{ id: string }[]>`select coalesce(viewing_id, id) as id, min(created_at) as began from playback_sessions
   where state = 'active' and updated_at > ${back(now, 2 * minute)} group by 1 order by began, id limit 500`;
+/** How something stood in the last round, by automation, for what keeps no time of its own. The first look only remembers, so a restart starts nothing. */
+const stood = new Map<string, Map<string, string>>();
+function changes(of: string, now: Map<string, string>) {
+  const before = stood.get(of);
+  stood.set(of, now);
+  const only = (one: Map<string, string>, other: Map<string, string>) => [...one].filter(([key]) => !other.has(key));
+  return before ? { came: only(now, before), gone: only(before, now) } : { came: [], gone: [] };
+}
+/** What is on a list now. Up next and Later are the owner's, a list with a name of its own is whoever's made it. */
+const onList = (db: Sql, which: string, person: string) => (which === 'up-next' ? db<{ title: string }[]>`select media_id as title from up_next where user_id = ${person}`
+  : which === 'later' ? db<{ title: string }[]>`select media_id as title from tracking_state where user_id = ${person} and watchlist`
+  : uuid.test(which) ? db<{ title: string }[]>`select distinct media_id as title from list_items where list_id = ${which}` : Promise.resolve([]));
+/** Many at once are an import, and that is no news. */
+const turned = (which: 'came' | 'gone'): Look => async (db, now, set, { id, automation }) => {
+  if (set.which === 'watched') return (await db<{ title: string; at: Date }[]>`select media_id as title, max(created_at) as at from tracking_events where user_id = ${id} and action = ${which === 'came' ? 'watch' : 'unwatch'} and applied and merged_into is null
+    and created_at > ${back(now)} and occurred_at > created_at - interval '1 day' group by media_id limit ${most}`).map(({ title, at }) => ({ title, person: id, key: `${title}:${at.toISOString()}` }));
+  const found = changes(`${automation}:${set.which}`, new Map((await onList(db, `${set.which}`, id)).map(({ title }) => [title, ''])))[which];
+  return found.length > most ? [] : found.map(([title]) => ({ title, person: id, key: `${title}:${Math.floor(now.getTime() / minute)}` }));
+};
 /** When the server was last busy, by automation, so that one stream more or less isn't said again and again. */
 const busy = new Map<string, number>();
 
@@ -98,6 +119,40 @@ export const moments: Record<string, Look> = {
     .filter(({ provider }) => !list(set.what).length || list(set.what).includes(provider)).map(({ id, name }) => ({ what: `${name} needs signing in`, key: `${id}:${dateOf(now)}` })),
   friend: (db, now, _, { id }) => db<Moment[]>`select requested_by as person, id::text as key from friendships
     where state = 'pending' and ${id}::uuid in (user_a, user_b) and requested_by <> ${id} and updated_at > ${back(now)} order by updated_at limit ${most}`,
+  listed: turned('came'),
+  unlisted: turned('gone'),
+  // By when it was won, so that connecting Steam doesn't bring years of them.
+  won: async (db, now) => (await db<{ person: string; title: string; name: string; game: string; who: string; key: string }[]>`select a.user_id as person, coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as who, g.game_id as title, g.name, ${titleOf(db, db`g.game_id`)} as game, a.user_id || ':' || g.id as key
+    from game_achievement_progress p join sync_accounts a on a.id = p.account_id join users u on u.id = a.user_id join game_achievements g on g.id = p.achievement_id
+    where p.unlocked and p.unlocked_at > ${back(now, day)} and p.updated_at > ${back(now)} order by p.unlocked_at desc limit ${most}`).map(({ name, game, who, ...one }) => ({ ...one, what: `${who} won “${name}” in ${game}` })),
+  'new-season': async (db, now) => (await db<{ person: string; title: string; name: string; season: number }[]>`select distinct f.user_id as person, f.media_id as title, ${titleOf(db, db`f.media_id`)} as name, s.season_number as season from request_follows f join seasons s on s.show_id = f.media_id
+      join media m on m.id = s.media_id join media w on w.id = f.media_id where s.season_number > 0 and m.created_at > ${back(now)} and w.created_at < m.created_at - interval '1 hour' limit ${most}`)
+    .map(({ name, season, ...one }) => ({ ...one, what: `${name} gets season ${season}`, key: `${one.person}:${one.title}:${season}` })),
+  converted: (db, now) => db<Moment[]>`select distinct on (key) user_id as person, media_id as title, coalesce(viewing_id, id)::text as key from playback_sessions
+    where delivery = 'transcode' and share_id is null and created_at > ${back(now)} order by key, created_at desc limit ${most}`,
+  nearly: (db, now, _, { id }) => db<Moment[]>`select data->>'actorId' as person, w.id as title, source_key as key from notifications n join works w on w.id::text = n.data->>'subjectId'
+    where n.user_id = ${id} and n.kind = 'friend-near' and n.created_at > ${back(now)} order by n.created_at limit ${most}`,
+  // One that waits without a title begins once there is something to play.
+  party: async (db, now) => (await db<{ id: string; person: string; title: string; ended: boolean; name: string; who: string }[]>`select r.id, host_id as person, media_id as title, ended_at is not null as ended, ${titleOf(db, db`r.media_id`)} as name, coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as who
+    from synced_rooms r join users u on u.id = r.host_id where media_id is not null and (r.created_at > ${back(now, hour)} or ended_at > ${back(now)}) order by r.created_at limit ${most}`).map(({ id, ended, name, who, ...one }) => ({ ...one, stopped: ended, what: ended ? `${who}’s party with ${name} ended` : `${who} started a party with ${name}`, key: `${id}:${ended}` })),
+  // What the owner was told about parties: their own, and those they are asked to.
+  planned: async (db, now, set, { id }) => (await db<{ person: string; title: string | null; what: string; source: string; at: Date }[]>`select coalesce(n.data->>'actorId', n.user_id::text) as person, w.id as title, n.title as what, n.source_key as source, n.created_at as at
+      from notifications n left join works w on w.id::text = n.data->>'workId' where n.user_id = ${id} and n.kind = 'planning' and n.created_at > ${back(now)} and n.source_key like 'plan:%:%' order by n.created_at limit ${most}`).flatMap(({ source, title, at, ...one }) => {
+    const parts = source.split(':').slice(2), is = parts[0] === 'soon' ? 'it-is-about-to-start' : parts[0] === 'off' ? 'it-is-called-off' : parts[0] === 'at' || parts[0] === 'change' ? 'it-moves' : 'someone-answers';
+    return list(set.what).length && !list(set.what).includes(is) ? [] : [{ ...one, title: title ?? undefined, key: `${source}:${at.toISOString()}` }];
+  }),
+  opened: (db, now) => db<Moment[]>`select work_id as title, id::text as key from playback_shares where claimed_at > ${back(now)} order by claimed_at limit ${most}`,
+  lapsed: (db, now) => db<Moment[]>`select subject_id as person, a.id::text as key from account_audit a join users u on u.id = a.subject_id where event = 'account.exception-ended' and a.created_at > ${back(now)} order by a.created_at limit ${most}`,
+  // What an admin was told two weeks ago is forgotten, which doesn't mean that it works.
+  works: async (_db, now, _, { automation }) => {
+    const { openTrouble, troubleWords } = await import('../emails/kinds.server'), open = Array.from(await openTrouble()).filter(({ at }) => Date.parse(at) > now.getTime() - 13 * day);
+    const { gone } = changes(`${automation}:works`, new Map(open.map(({ key, title, body, at }) => [`${key}:${at}`, troubleWords(title, body).title])));
+    return gone.map(([key, title]) => ({ what: title.endsWith(' needs you') ? `${title.slice(0, -' needs you'.length)} works again` : `Solved: ${title}`, key }));
+  },
+  disagrees: async (db, now, _, { automation }) => {
+    const { came } = changes(`${automation}:disagrees`, new Map((await db<{ id: string }[]>`select v.id from sync_values v join provider_connections c on c.id = v.connection_id join provider_instances i on i.id = c.instance_id where v.conflict and i.provider = 'trakt'`).map(({ id }) => [id, ''])));
+    return came.length ? [{ what: `Coast and Trakt disagree about ${came.length === 1 ? 'something' : `${came.length} things`}`, key: `${came[0][0]}:${Math.floor(now.getTime() / minute)}` }] : [];
+  },
   tip: (db, now, _, { id }) => db<Moment[]>`select sender_id as person, work_id as title, id::text as key from social_recommendations where recipient_id = ${id} and created_at > ${back(now)} order by created_at limit ${most}`,
 };
 
@@ -114,6 +169,12 @@ export const happened: Record<string, (you: boolean, who: string, what: string) 
   stuck: (_, __, what) => `${what} is still not here`,
   joined: (you, who) => (you ? 'Welcome to Coast' : `${who} is new here`),
   device: (you, who) => `${you ? 'You' : who} signed in on a new device`,
+  listed: (_, __, what) => `${what} is on your list`,
+  unlisted: (_, __, what) => `${what} left your list`,
+  converted: (you, who, what) => `${you ? 'Your' : `${who}’s`} stream of ${what} is converted`,
+  nearly: (you, who, what) => `${you ? 'You are' : `${who} is`} nearly as far in ${what}`,
+  opened: (_, __, what) => `A shared link to ${what} was opened`,
+  lapsed: (you, who) => `${you ? 'Your' : `${who}’s`} extra access ran out`,
   friend: (you, who) => (you ? 'You asked to be friends' : `${who} wants to be friends`),
   tip: (you, who, what) => `${you ? 'You' : who} recommended ${what}`,
 };

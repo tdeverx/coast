@@ -20,7 +20,8 @@ import { notifyMany, type NotificationInput } from '../notifications';
 import { AppError } from '../security/errors';
 import type { SessionUser } from '../auth';
 import { automations, paused } from './store.server';
-import { checks, isDay, playableBy, watchesNow } from './checks.server';
+import { acts, askable } from './acts.server';
+import { checks, isDay, playableBy, titleOf, watchesNow } from './checks.server';
 import { happened, moments } from './moments.server';
 import { lookAtPace, slowAll, type Speed } from './pace.server';
 import { runTask, watching } from './tasks.server';
@@ -49,6 +50,8 @@ export type About = {
   /** An automation let the request through. It goes once no other still looks at it. */
   passed?: boolean;
   reminded?: boolean;
+  /** Which friends were asked along, and what each of them said. */
+  asked?: string[]; came?: Record<string, 'in' | 'out'>;
   /** Requests of theirs this looks at for the first time, and how much of them they watched. They are counted once it is through. */
   lately?: { ids: string[]; watched: number };
 };
@@ -67,7 +70,7 @@ const nameOf = async (c: Walk, id: string | undefined, table: 'users' | 'media')
   if (!id) return table === 'users' ? 'someone' : 'a title';
   if (!c.names.has(id)) {
     const [row] = table === 'users' ? await c.db<{ name: string }[]>`select coalesce(nullif(settings#>>'{profile,displayName}', ''), username) as name from users where id = ${id}`
-      : await c.db<{ name: string }[]>`select coalesce((select w.title || ' · S' || e.season_number || ' E' || e.episode_number from episodes e join media w on w.id = e.show_id where e.media_id = media.id), title) as name from media where id = ${id}`;
+      : await c.db<{ name: string }[]>`select coalesce((select w.title || ' · S' || e.season_number || ' E' || e.episode_number from episodes e join media w on w.id = e.show_id where e.media_id = ${id}), ${titleOf(c.db, c.db`${id}::uuid`)}) as name`;
     c.names.set(id, row?.name ?? (table === 'users' ? 'someone' : 'a title'));
   }
   return c.names.get(id)!;
@@ -120,10 +123,10 @@ async function friendsWatched(db: Sql, people: string[]) {
   return new Map(rows.map(({ id, many }) => [id, many]));
 }
 /** A note to people, kept under the run and the step so that sending it again changes nothing. */
-async function tell(c: Walk, step: Step, to: string[], kind: string, title: string, body?: string, persistent = false) {
+async function tell(c: Walk, step: Step, to: string[], kind: string, title: string, body?: string, persistent = false, actor?: string) {
   const { about } = c.run, base = { kind, title, body, level: persistent ? 'persistent' as const : undefined };
   const notes: NotificationInput[] = to.map((userId) => ({ ...base, userId, sourceKey: `automation:${c.run.id}:${step.id}${about.round ? `~${about.round}` : ''}`,
-    data: { actorId: about.person ?? userId, subjectId: c.run.id!, destination: about.title ? `/media/${about.title}` : '/for-you', ...(about.title ? { workId: about.title } : {}) } }));
+    data: { actorId: actor ?? about.person ?? userId, subjectId: c.run.id!, destination: about.title ? `/media/${about.title}` : '/for-you', ...(about.title ? { workId: about.title } : {}) } }));
   await notifyMany(notes, c.db);
 }
 /** The admins who get far enough into Automations: the owner, and the others when the owner lets admins that far. */
@@ -170,6 +173,19 @@ const subjectOf = async (c: Walk) => c.run.about.person ?? (await ownerOf(c)).id
 const lookups = Object.fromEntries(Object.entries(checks).map(([id, check]) => [id, async (c: Walk, step: Step): Promise<Out> =>
   ({ way: await check({ db: c.db, now: c.now, about: c.run.about, person: await subjectOf(c), owner: (await ownerOf(c)).id }, step.set) ? 'yes' : 'no' })]));
 
+/** What it does through what Coast has elsewhere. Without something chosen there is nothing to do it with. */
+const doing = Object.fromEntries(Object.entries(acts).map(([id, act]) => [id, async (c: Walk, step: Step): Promise<Out> => {
+  if (blockOf(id).options?.some((option) => option.kind === 'choice' && option.from && step.set[option.id] === 'none')) { c.said.push(`Left out: nothing is chosen for “${blockOf(id).label}”`); return; }
+  const { about } = c.run, owner = await ownerOf(c), to = step.set.who;
+  c.said.push(await act({ db: c.db, now: c.now, about, owner, auto: c.auto, person: await subjectOf(c), key: `${c.run.id}:${step.id}`, began: since(c, step), who: () => who(c), what: () => what(c),
+    people: async () => (to === 'everyone' ? everyone(c.db) : to === 'admins' ? admins(c.db) : to === 'me' ? [owner.id] : about.person ? [about.person] : []) }, step.set));
+}]));
+
+/** Where the question who is in leads, once that is clear. */
+const enough = ({ asked = [], came = {} }: About, least: number): { way: string } | undefined => {
+  const said = Object.values(came), yes = said.filter((one) => one === 'in').length;
+  return yes >= least ? { way: 'enough-are-in' } : yes + asked.length - said.length < least ? { way: 'too-few' } : undefined;
+};
 /** What each block does when a run reaches it. `again` says the run was put down here before. What isn't here Coast can't do yet. */
 const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>> = {
   // Checks
@@ -259,6 +275,26 @@ const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>
     }
     return { ask: c.now < last ? last : ends };
   },
+  // No answer is no "drop": it changes nothing.
+  pick: async (c, step, again) => {
+    const ends = new Date(since(c, step).getTime() + +step.set.days * day);
+    if (!again) await tell(c, step, [await subjectOf(c)], 'automation-pick', `Keep, pause or drop ${await what(c)}?`, undefined, true);
+    return c.now >= ends ? { end: 'Nobody answered' } : { ask: ends };
+  },
+  // It asks the owner's friends, each for themselves. Whoever doesn't answer isn't in.
+  'who-is-in': async (c, step, again) => {
+    const { about } = c.run, ends = new Date(since(c, step).getTime() + +step.set.days * day), least = +step.set.least;
+    if (!again) {
+      const owner = await ownerOf(c);
+      about.came = {}; about.asked = await askable(c.db, owner.id);
+      if (about.asked.length < least) { c.said.push(`Only ${many(about.asked.length, 'friend', 'friends')} can be asked`); return { way: 'too-few' }; }
+      await tell(c, step, about.asked, 'automation-in', about.title ? `Who’s in for ${await what(c)}?` : 'Who’s in for a party?', `${await nameOf(c, owner.id, 'users')} asks`, true, owner.id);
+      return { ask: ends };
+    }
+    // Someone may have answered just as the time ran out.
+    about.came = (await c.db<{ came: About['came'] }[]>`select about->'came' as came from automation_runs where id = ${c.run.id!}`)[0]?.came ?? about.came;
+    return enough(about, least) ?? (c.now >= ends ? { way: 'too-few' } : { ask: ends });
+  },
   admin: async (c, step, again) => {
     const ends = new Date(since(c, step).getTime() + +step.set.days * day);
     if (!again) await tell(c, step, await admins(c.db, 'change'), 'automation-admin', `${c.auto.name}: ${await subject(c)}`, 'Approve or decline it in Automations.', true);
@@ -273,6 +309,7 @@ const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>
   },
 
   // What it does
+  ...doing,
   // Letting a request through is this automation's yes. It goes to Seerr once no other automation still looks at it.
   approve: async (c) => {
     c.run.about.passed = true;
@@ -403,6 +440,7 @@ async function would(c: Walk, step: Step): Promise<string> {
   if (block === 'share') return divided(c, step, true);
   if (block === 'slow') return `Would have ${set.to === 'a-stop' ? 'stopped' : 'slowed'} all tasks`;
   if (block === 'stop') return `Would have stopped ${person}’s stream`;
+  if (block === 'who-is-in') return `Would have asked ${many((await askable(c.db, (await ownerOf(c)).id)).length, 'friend', 'friends')} who is in`;
   if (blockOf(block).as === 'Ask') return `Would have asked ${block === 'admin' ? 'an admin' : person}`;
   return `Would have: ${lower(blockOf(block).label)}`;
 }
@@ -547,7 +585,7 @@ const same = async (db: Sql, run: Run) => (await db<{ line: string }[]>`select l
 const kindOf = (kind: string) => ({ movie: 'films', artist: 'music', album: 'music', track: 'music', book: 'books', audiobook: 'books', comic: 'comics', game: 'games' }[kind] ?? 'series');
 /** The right behind each thing someone can ask for. Without a choice it is a higher bitrate. */
 const askedFor: Record<string, string> = { 'higher-bitrate': 'bitrate', 'managed-profiles': 'homeProfiles', 'an-invitation': 'invitation',
-  'a-library': 'libraries', requests: 'requests', parties: 'parties', sharing: 'sharing', converting: 'convert', 'other-hours': 'hours' };
+  'a-library': 'libraries', requests: 'requests', playing: 'playback', parties: 'parties', sharing: 'sharing', converting: 'convert', 'other-hours': 'hours' };
 /** Whether what set it off is something this automation is for. */
 async function meant(db: Sql, auto: Automation, about: About): Promise<boolean> {
   const { set } = auto.steps[0], { person, title } = about;
@@ -606,6 +644,20 @@ export async function wake(db: Sql = getSql(), now = new Date()) {
 /** Takes a run for one walk, so that an answer and the round, or two answers, never go on with the same run together. */
 const claim = async (db: Sql, id: string, stale?: Date) => (await db`update automation_runs set state = 'going', updated_at = now() where id = ${id}
   and (state in ('waiting', 'asking') ${stale ? db`or state = 'going' and updated_at < ${stale}` : db``}) returning id`).length > 0;
+/** What one of several friends said. They answer on their own, also at the same moment, and the run only goes on once it is clear. */
+async function comes(db: Sql, auto: Automation, run: Required<Run>, step: Step, person: string, way: string, now: Date) {
+  if (!run.about.asked?.includes(person)) throw new AppError(403, 'This question is for someone else.');
+  if (way !== 'in' && way !== 'out') throw new AppError(400, 'Choose one of the answers.');
+  const [row] = await db<{ about: About }[]>`update automation_runs set about = about || jsonb_build_object('came', coalesce(about->'came', '{}'::jsonb) || jsonb_build_object(${person}::text, ${way}::text)) where id = ${run.id} and state = 'asking' returning about`;
+  if (!row) throw new AppError(404, 'This was answered already.');
+  const settled = enough(row.about, +step.set.least), key = `automation:${run.id}:${step.id}%`;
+  // Once it is clear, nobody is asked any longer.
+  await db`update notifications set kind = 'automation' where source_key like ${key} and kind = 'automation-in' and (${!!settled} or user_id = ${person})`;
+  if (!settled || !await claim(db, run.id)) return { ok: true };
+  (row.about.answered ??= {})[step.id] = settled.way;
+  await go(db, auto, { ...run, about: row.about, state: 'going' }, now);
+  return { ok: true };
+}
 /** An answer to a question a run asked. `way` is "accept" or "decline", or one of the question's own ways. */
 export async function answer(actor: SessionUser, id: string, way: string, now = new Date()) {
   const db = getSql();
@@ -613,8 +665,9 @@ export async function answer(actor: SessionUser, id: string, way: string, now = 
   const auto = run && (await automations(db)).find((one) => one.id === run.automationId), at = auto && run.atStep ? find(auto.steps, run.atStep) : undefined;
   if (!run || !auto || !at) throw new AppError(404, 'This was answered already.');
   const step = at.list[at.at], block = blockOf(step.block), clearing = auto.how === 'ask' && !run.about.cleared;
+  if (step.block === 'who-is-in' && !clearing) return comes(db, auto, run, step, actor.id, way, now);
   const admin = clearing || step.block === 'admin';
-  if (admin ? levelOf(actor, (await getConfig()).adminAreas, 'automations') !== 'change' : actor.id !== run.about.person) throw new AppError(403, 'This question is for someone else.');
+  if (admin ? levelOf(actor, (await getConfig()).adminAreas, 'automations') !== 'change' : actor.id !== (run.about.person ?? (await ownerOf({ db })).id)) throw new AppError(403, 'This question is for someone else.');
   const ways = (block.ways ?? []).map(({ value }) => value), chosen = clearing ? way : ways.includes(way) ? way : way === 'accept' ? ways[0] : way === 'decline' ? ways[1] : undefined;
   if (!chosen || chosen === 'no-answer' || (clearing && way !== 'accept' && way !== 'decline')) throw new AppError(400, 'Choose one of the answers.');
   if (!await claim(db, run.id)) throw new AppError(404, 'This was answered already.');
@@ -754,6 +807,12 @@ async function timed(db: Sql, now: Date) {
           const [job] = await db<{ state: string; at: string | null }[]>`select value->>'state' as state, coalesce(value->>'startedAt', updated_at::text) as at from system_settings where key = 'backup-job'`;
           if (job?.state === 'failed') await fire('fails', { what: 'A backup failed' }, `backup:${job.at}`, { db, now, only: auto.id });
         }
+        // What was tried to the end. An email that had nothing left to say was never tried. The mail server is one thing that fails, so that is said once a day.
+        if (any || what.includes('emails')) if ((await db`select 1 from email_sends where state = 'dropped' and attempts > 0 and created_at > ${new Date(now.getTime() - day)} limit 1`).length)
+          await fire('fails', { what: 'An email couldn’t be sent' }, `emails:${dayOf(now)}`, { db, now, only: auto.id });
+        if (any || what.includes('webhooks')) for (const hook of await db<{ id: string; name: string }[]>`select distinct h.id, h.name from server_webhook_sends s join server_webhooks h on h.id = s.webhook_id
+          where s.state = 'dropped' and s.created_at > ${new Date(now.getTime() - day)} and h.wrong is not null limit 10`)
+          await fire('fails', { what: `A webhook failed: ${hook.name}` }, `webhook:${hook.id}:${dayOf(now)}`, { db, now, only: auto.id });
       } else if (await once(db, auto, now, mark)) {
         looked.set(auto.id, mark);
         if (trigger === 'person' || trigger === 'weekly') {
