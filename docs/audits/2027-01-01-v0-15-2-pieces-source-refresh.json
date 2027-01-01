@@ -4,9 +4,14 @@
   "blanketAcceptance": false,
   "review": [
     "A few ratings of movies or shows are helped by those of the other kind.",
-    "An SVG logo on TMDB no longer costs a title its other pictures and its trailer."
+    "An SVG logo on TMDB no longer costs a title its other pictures and its trailer.",
+    "An admin who may change titles sees all artwork there is of one, Jellyfin's included."
   ],
   "files": {
+    "docs/providers.md": {
+      "previous": "ac1e4fb675347c5b9fd8aa6c57a46a3a9177fe49aa4f4995d03b8c24b4a87f21",
+      "current": "56c301589e4ab36114671130697f3f55bea5fce2b792c666378b154883a6effb"
+    },
     "docs/taste-match.md": {
       "previous": "769174a24756ee1a1ac35721c7a2b54788a6af2a7470362434a10cdf9faf6fbc",
       "current": "803ce22e43efbe47e377b27d1294977c553c2ce3a6861b09cd2735ef2dad9dda"
@@ -14,6 +19,14 @@
     "package.json": {
       "previous": "8ad20b1805c71e569e160f0d403e1c90bb3bd9555e76edc4bd0932129aa88c48",
       "current": "cfe19539dfc1a19dfaa486bcf16e7d973bd5ddcb9246588a080c6f45df306d6f"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "81e34627f9f8a7141949a45f05707e3806c1002cd8f2c0fb4270102c5c3a504d",
+      "current": "51f6af2a1b3957c72242eb344afb816b8204851e8cc653f48ba9797b2cf805b6"
+    },
+    "src/lib/server/api/media.server.ts": {
+      "previous": "1d3af7832295b355dc469c4937ad3276e4e82c6227cd4152e7cec28d55200ab4",
+      "current": "f62f3af64a6a1b521344fec4bb993957e60796ebfd4129197bc60cc43e29bc92"
     },
     "src/lib/social/taste-personal-publish.server.ts": {
       "previous": "abca12bb47d4d038a9cf61eecdbdc8a5a2e3473881ce944d7574ff9c97640955",
