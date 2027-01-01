@@ -24,9 +24,10 @@ beforeAll(async () => {
   }
   network = spyOn(transport, 'createProviderTransport').mockImplementation(() => async (path: string) => {
     asked.push(path);
+    if (path.endsWith('/Images')) { if (offers === 'refused') throw new Error('Refused'); return [{ ImageTag: 'one', Width: 2000, Height: 3000 }, { ImageTag: 'b2', Width: 0, Height: 0 }]; }
     if (!path.includes('/RemoteImages')) return { Id: item, ImageTags: { Primary: 'one' }, BackdropImageTags: ['b1', 'b2'] };
     if (offers === 'refused') throw new Error('Refused');
-    return { Images: [{ Type: 'Backdrop', Url: fan.replace('https', 'http') }, { Type: 'Primary', Url: 'javascript:alert(1)' }, { Type: 'Logo', Url: 'https://image.tmdb.org/t/p/original/name.svg' }] };
+    return { Images: [{ Type: 'Backdrop', Url: fan.replace('https', 'http'), Width: 1920, Height: 1080 }, { Type: 'Primary', Url: 'javascript:alert(1)' }, { Type: 'Logo', Url: 'https://image.tmdb.org/t/p/original/name.svg' }] };
   });
 });
 afterAll(async () => { if (process.env.COAST_DB_TEST !== '1') return; network.mockRestore(); await getSql()`delete from users where id in (${admin},${member})`; await getSql()`delete from works where id=${movie}`; });
@@ -42,6 +43,7 @@ run('an admin gets all Jellyfin has and is offered, each once, and nobody else d
   const { items, failures } = await workGallery(admin, movie, undefined, true);
   expect(failures).toBeUndefined();
   expect(items.map(({ url }) => url)).toEqual([own, `${base}/backdrop?tag=b1&index=0`, `${base}/backdrop?tag=b2&index=1`, fan, 'https://image.tmdb.org/t/p/original/name.png']);
+  expect(items.map(({ width, height }) => width && `${width}x${height}`)).toEqual(['2000x3000', undefined, undefined, '1920x1080', undefined]);
   asked = [];
   expect((await workGallery(admin, movie)).items.map(({ url }) => url)).toEqual([own]);
   await expect(workGallery(member, movie, undefined, true)).rejects.toMatchObject({ status: 403 });

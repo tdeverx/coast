@@ -87,3 +87,15 @@ test('a picture Jellyfin is offered is shown over https, joins the same one from
  expect(offeredAsset({type:'logo',url:'https://image.tmdb.org/t/p/original/name.svg'},'Logo')?.url).toBe('https://image.tmdb.org/t/p/original/name.png');
  for(const url of ['javascript:alert(1)','http://media.local:8080/a.jpg','https://name:word@example.com/a.jpg',''])expect(offeredAsset({type:'primary',url},'Poster')).toBeUndefined();
 });
+
+test('a picture keeps its size when another source has the same one without, and an SVG has none',async()=>{
+ const items=await tmdbGallery(async path=>path.endsWith('/images')?{posters:[{file_path:'/a.jpg',width:2000,height:3000}],logos:[{file_path:'/b.svg',width:53,height:24},{file_path:'/c.png',width:null,height:9}]}:{results:[]},'movie/1');
+ expect(items.map(({width,height})=>[width,height])).toEqual([[2000,3000],[undefined,undefined],[undefined,undefined]]);
+ expect(uniqueGallery([items[0],offeredAsset({type:'primary',url:items[0].url},'Poster')!])).toMatchObject([{source:'Jellyfin',width:2000,height:3000}]);
+});
+
+test('the picture a title has now, handed out by Coast, is the same one TMDB has',()=>{
+ const now=galleryAsset('/api/v1/artwork/tmdb/original/a.jpg?variant=x','primary','Poster','Coast'),one={...galleryAsset('https://image.tmdb.org/t/p/original/a.jpg','primary','Poster 1','TMDB'),width:2000,height:3000};
+ expect(uniqueGallery([now,one])).toMatchObject([{source:'TMDB',width:2000}]);
+ expect(uniqueGallery([now])).toMatchObject([{url:now.url}]);
+});

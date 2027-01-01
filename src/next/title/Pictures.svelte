@@ -31,7 +31,7 @@
     {/if}
     <Cell icon="link" label="Open the whole image" href={picture.whole} away />
   {/snippet}
-  <Card shape={one.sort === 'poster' ? 'poster' : 'wide'} size={logos ? 'large' : 'card'} name={picture.name} logo={logos ? picture.art : undefined} art={logos ? picture.behind : picture.art} icon="image" {menu} badges={badges(picture.id)} corners={{ 'top-right': ['here'] }} onclick={() => onpick(picture.id)} />
+  <Card shape={one.sort === 'poster' ? 'poster' : 'wide'} size={logos ? 'large' : 'card'} name={picture.name} logo={logos ? picture.art : undefined} art={logos ? picture.behind : picture.art} icon="image" {menu} badges={[...badges(picture.id), ...(one.sized && picture.size ? [{ id: 'size', label: picture.size }] : [])]} corners={{ 'top-left': ['size'], 'top-right': ['here'] }} onclick={() => onpick(picture.id)} />
 {/snippet}
 
 {#snippet video({ id, name, art, href }: Video)}
