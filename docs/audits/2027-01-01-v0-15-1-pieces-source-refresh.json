@@ -5,7 +5,8 @@
   "review": [
     "The money stat comes off movie pages.",
     "You and a friend have a page that compares what you both gave stars.",
-    "The line over a title sets its parts apart like the facts, without commas."
+    "The line over a title sets its parts apart like the facts, without commas.",
+    "A narrower genre or theme page says which wider one it belongs to."
   ],
   "files": {
     "docs/social.md": {
@@ -27,6 +28,10 @@
     "src/lib/server/api/profile.server.ts": {
       "previous": "a8cb1368691cfd051d3b596a9d865eadd58b60fe8017066ba98c339abbbd9af2",
       "current": "63852f51e79d434cc464e244b7ab97b1fa97440777542a3c8fa9a85adc75c36e"
+    },
+    "src/next/genres/sheet.svelte.ts": {
+      "previous": "e9d09dfdc20fb4ab90adda385282516b1ac141dd48119d75657551ed7b86a983",
+      "current": "2b38db5d99916fce7f01a7daee21cf7584ea1a352d35c43711eeb2b90e0ccae1"
     },
     "src/next/reading/words.ts": {
       "previous": "dab8f114bc53c2e728369716187770f904f17f568a4c350bbbf37b84d6254f18",
