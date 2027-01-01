@@ -42,13 +42,18 @@ test('a sign-in from somewhere new waits for an answer, and a no goes on to a ne
 });
 
 test('every named picture is one of its pack, and looking for a title finds all of it', async () => {
-  const { find, packs, setsOf } = await import('../src/next/settings/yours/pictures.js'), { named } = await import('../src/next/settings/yours/picture-names.js');
-  for (const [id, names] of Object.entries(named)) {
+  const { find, packs, setsOf } = await import('../src/next/settings/yours/pictures.js'), { named, seen } = await import('../src/next/settings/yours/picture-names.js');
+  for (const [id, names] of [...Object.entries(named), ...Object.entries(seen)]) {
     const pack = packs.find((one) => one.id === id)!;
     for (const [at, [name, from]] of Object.entries(names)) expect(pack.pictures[Number(at) - 1]).toMatchObject({ name, from });
   }
   expect(setsOf(find('star wars')).map(({ title }) => title)).toEqual(['Star Wars']);
-  expect(find('')).toHaveLength(Object.values(named).flatMap((names) => Object.keys(names)).length);
+  // Nobody is told two things about one picture.
+  for (const [id, names] of Object.entries(seen)) expect(Object.keys(names).filter((at) => named[id]?.[Number(at)])).toEqual([]);
+  // Before anyone looks: only what has a title, and nothing that moves.
+  expect(find('')).toHaveLength(Object.entries(named).filter(([id]) => id !== 'Steam').flatMap(([, names]) => Object.keys(names)).length);
+  const looked: [words: string, name: string | undefined][] = [['jormungandr', 'Jörmungandr'], ["assassin's", 'Altaïr'], ['wall-e', 'WALL·E'], ['joker', undefined], ['corgi sonny', 'Corgi'], ['dota pudge', 'Pudge']];
+  for (const [words, name] of looked) expect(find(words)[0]?.name).toBe(name);
   const sizes = setsOf(find(''), 5).map(({ all }) => all.length);
   expect(sizes.every((size) => size >= 5)).toBe(true);
   expect(sizes).toEqual([...sizes].sort((a, b) => b - a));
