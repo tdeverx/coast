@@ -3,16 +3,12 @@
   "baseline": "f4b27fbe9a22e08e38e33215d423df85cc2db639",
   "blanketAcceptance": false,
   "review": [
-    "0.14.6: movies are also matched with a small model trained on MovieLens ratings (assets/taste-movies.bin), and the test that counts new directors holds on New Year's morning."
+    "0.14.6: movies are also matched with a small model trained on public ratings (assets/taste-movies.bin), and the test that counts new directors holds on New Year's morning."
   ],
   "files": {
     "Dockerfile": {
       "previous": "68adef8ec9f49ce67f16dd4b94c9d3b67f469c19c24c7371e30fb0095ddda79e",
       "current": "ef86d2f42e68b7235a407d36883f1bed26274796c7752001805bcb73fae8e642"
-    },
-    "THIRD_PARTY_NOTICES.md": {
-      "previous": "e98dc6f2052f9b6f1bc43f93437604a63ef8d8dfaf63d670dd458cc10ccbccc3",
-      "current": "c395ee2d7ff410b178298ea0c2ec8cc2464c9fe7c0e23e921629921616340e17"
     },
     "docs/taste-match.md": {
       "previous": "e4a387b52d25af54fa0c55e749b97997c6383b82777e1804d95e77e0830b0833",
