@@ -11,7 +11,8 @@
     "What someone goes back to are the libraries on their own server, and only friends who said yes are asked along.",
     "Taste works out again only what changed, and everything once a week.",
     "Something that failed again, or is open for two weeks, doesn't count as working again.",
-    "The greeting in the sidebar comes after six hours away instead of a day and says how many hours it was; migration 0181 adds when someone last left."
+    "The greeting in the sidebar comes after six hours away instead of a day and says how many hours it was; migration 0181 adds when someone last left.",
+    "A group that moves to another server gets the libraries of Everyone that are there, and what an automation sends goes out again each time it asks again."
   ],
   "files": {
     "docs/experimental-features.md": {
@@ -104,15 +105,15 @@
     },
     "src/lib/server/auth/invites.server.ts": {
       "previous": "665e8687315b49fba58cc61b82f1c81a169d9a9dfcb5728d416c573a4ce1ab2e",
-      "current": "9da39069a4eec8dd928a07df32f5f5b5cfc33720f138dc65c192b229cd3402ac"
+      "current": "eb83bf34fb8829b6ccfc851f26a5054a0eec232a011d8b1567e6f42ef046e98f"
     },
     "src/lib/server/auth/people.server.ts": {
       "previous": "3738b87f974606ea5ff8c5adde2ea6cfb9dbcdb1fdd3ff54758083104b747595",
-      "current": "0a89cc21fb8093b9ae6db831eeb089f141b0d56aae9cc4d31da70d072977408c"
+      "current": "3d1d6768de35017274c09fe2aa17b39655dd83c7c631c71a61aaa2d66a5a93d8"
     },
     "src/lib/server/automations/engine.server.ts": {
       "previous": "e53d40e08c42ac33383ddd6132f80f805a333ff3460f36969c598984cc559839",
-      "current": "0c94da52cb2c0366788113512047b48a935b77832de1917f3520d93c6a0e995e"
+      "current": "647333b6614b2c168006ed2a0c8c7e4b9b3e6dd2da022195a08b0f53711612a3"
     },
     "src/lib/server/automations/store.server.ts": {
       "previous": "9923337d4920f20065e04e37739c036e9bf19913debf31c871da9cc2a649e8f2",

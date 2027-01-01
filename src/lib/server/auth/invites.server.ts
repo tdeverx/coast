@@ -77,6 +77,9 @@ async function resolveInviteDraft(draft: InviteDefaults, reviewedServer?: string
   return {...draft, serverId: server.id, connectionId: server.authorityId};
 }
 
+/** The account or key a draft would be saved with. */
+export const authorityFor = async (draft: InviteDefaults, serverId?: string) => (await resolveInviteDraft(draft, serverId)).connectionId;
+
 export async function inviteJellyfinAuthority(actor:SessionUser|null,connectionId:string) {
   requireAdmin(actor, 'people', 'view');
   return inviteAuthority(connectionId);
