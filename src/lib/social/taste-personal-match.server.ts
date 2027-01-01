@@ -244,7 +244,8 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
       match.rule = outcome.rule;
     }
     if(!full?.reader||!details)continue;
-    // A title they know is judged as if they had not said anything about it or its family yet.
+    // A title they watched or rated is judged as if they had not said anything about it or its family yet. One they
+    // only answered about loses just that answer, like in the personal fit.
     const except=match.withheld?[t.root,...(withheld?[family]:[])]:[];
     const title=details.title(details.details(titleFacts(item,metadata.get(t.root)))),stars=full.reader.stars(title,except);
     if(stars===null)continue;

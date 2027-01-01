@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {DetailModel,type DetailVote,type TitleFacts} from './taste-details';
-import type {MatchMetadata} from './taste-personal-evidence.server';
+import {familyKeys,type MatchMetadata} from './taste-personal-evidence.server';
 import type {PersonalTasteObservation} from './taste-personal';
 import type {TasteFeature,TasteFeatures} from './taste-profile';
 
@@ -39,6 +39,8 @@ export async function detailVotes(observations:readonly PersonalTasteObservation
     if(statementEligible===false)return [];
     const [stars,trust]=work.rating!==null?[work.rating,1]:answer?[answerStars[answer],.5]:refused?[2,.2]:[];
     if(stars===undefined||trust===undefined)return [];
-    return [{root:work.id,family:families[work.id]??work.id,stars,trust,title:known.details(titleFacts(features,metadata.get(work.id)))}];
+    // The families are those of what someone watched or rated. An answer alone joins the one it belongs to.
+    const family=families[work.id]??familyKeys(work.id,metadata.get(work.id)?.collections??[],features).map(key=>families[key]).find(Boolean);
+    return [{root:work.id,family:family??work.id,stars,trust,title:known.details(titleFacts(features,metadata.get(work.id)))}];
   });
 }
