@@ -20,10 +20,11 @@
   import { cardAt } from './kept';
   import { kindAt } from '../places';
   import { taste as said } from '../taste/taste.svelte';
+  import { sealedHero } from '../titles';
   import Row from './Row.svelte';
   import { aboutFits, asking, loads, there, topFits, type Fill, type Spec } from './sheet';
   import Top from './Top.svelte';
-  let { fill, onname, at = page.url.pathname, card: lies = false, front = true, sealed = false }: {
+  let { fill, onname, at = page.url.pathname, card: lies = false, front = true, sealed }: {
     fill: Fill;
     /** Hears what the page is about, for the name of the tab. */
     onname?: (name: string) => void;
@@ -33,8 +34,8 @@
     card?: boolean;
     /** It is the one someone is at, and not one at the side of that. */
     front?: boolean;
-    /** At the side it says nothing of what someone has not seen. */
-    sealed?: boolean;
+    /** What it is called at the side, where it says nothing of what someone has not seen. */
+    sealed?: string;
   } = $props();
   const may = $derived<Partial<NonNullable<typeof page.data.capabilities>>>(page.data.capabilities ?? {}), can = $derived(canOf(page.data)), me = $derived(page.data.user?.id ?? ''), revision = $derived(contentRevisionKey(page.data, ['tracking']));
   // As plain answers: the session check every minute brings new data that says the same, and nothing is asked for again because of it.
@@ -78,7 +79,7 @@
   const whyOf = ({ name }: Featured) => { const about = fitted(name); if (about) said.open?.('why', about); };
   /** What the card said that someone came by, until Coast has answered. */
   const card = untrack(() => cardAt(at)), early = $derived(sheet.waits?.stage === 'loading' ? card : undefined), told = $derived(early ? [earlyHero(early, { can })] : sheet.waits ? undefined : score === undefined || score === '' ? sheet.top : sheet.top?.map((one) => topFits(one, score, reason, can.suggest ? () => whyOf(one) : undefined)));
-  const top = $derived(front || !sealed ? told : told?.map((one) => ({ ...one, sealed: true, story: undefined })));
+  const top = $derived(front || !sealed ? told : told?.map((one) => sealedHero(one, sealed)));
   whileEmpty(() => !lies && sheet.waits?.stage === 'loading' && !early);
   const lost = $derived(sheet.waits && sheet.waits.stage !== 'loading' ? sheet.waits : undefined);
 </script>

@@ -69,6 +69,6 @@
 
 {#snippet cards(covered: boolean)}
   <Sheets {covered} label="Episodes" count={list.length} bind:at={() => at, turn} {open} from={() => row?.stands(at)?.querySelector('[data-strip]') ?? undefined} onclose={() => history.back()} ongone={() => { up = undefined; }}>
-    {#snippet children(i, front)}{@const one = list[i]}{#if one && fillOf}{#key one.item.id}<Sheet card fill={fillOf(one.item.id)} at={href(one.item.id)} {front} sealed={one.sealed} onname={(now) => { name = now; }} />{/key}{/if}{/snippet}
+    {#snippet children(i, front)}{@const one = list[i]}{#if one && fillOf}{#key one.item.id}<Sheet card fill={fillOf(one.item.id)} at={href(one.item.id)} {front} sealed={one.sealed ? `Episode ${one.item.episodeNumber ?? i + 1}` : undefined} onname={(now) => { name = now; }} />{/key}{/if}{/snippet}
   </Sheets>
 {/snippet}

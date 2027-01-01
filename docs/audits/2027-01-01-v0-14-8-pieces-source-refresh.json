@@ -5,7 +5,8 @@
   "review": [
     "The hero turns from one title to the next as layers a hand can hold, and what is said on a wide card keeps the same distance from its side.",
     "The picture page offers the picture of a linked Jellyfin or Trakt account.",
-    "An episode opens as a card over its show, with the ones before and after beside it, made from its existing page."
+    "An episode opens as a card over its show, with the ones before and after beside it, made from its existing page.",
+    "Beside the open one, an episode nobody has begun is called by its number."
   ],
   "files": {
     "package.json": {
@@ -26,7 +27,7 @@
     },
     "src/next/page/Sheet.svelte": {
       "previous": "676cd3ea56b466b346f62f9fadee8d6013e482591c8e97ebc06ddba8befe1c30",
-      "current": "879ed59a8cb7406ff2eb29e2b88ca49a4e99207dd03acbd4040f43ce5790414d"
+      "current": "b479b6840ebe03db560bbdf52d9fe6c1cf7a88518f0da8bfdf1a435d2e187ad2"
     },
     "src/next/page/Top.svelte": {
       "previous": "e0575ed12c8035d2ce4f1aa3e9575f42140581e7d3680ebea4f55d89bf45118f",
@@ -43,6 +44,10 @@
     "src/next/title/sheet.svelte.ts": {
       "previous": "34ef400c586196256bbf5f1e5385ce55075d6a88d37b29411ec66c072164209e",
       "current": "a69a7902ed913cd990e292cf6273186e7613dcd9c9863d3f3d3b22ad95c86018"
+    },
+    "src/next/titles.ts": {
+      "previous": "c4fbe87ad18d9c478a19c1ff2a68c6871e4894fefad1eb4a149e23d813c1193b",
+      "current": "416f2d0745cf82864ed58bd41aa8eb83722a91cfcc770af668ef39e2b8708681"
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "7a973e93a269c3a8ffa133dfa1b4c66620905469d81ac40e995edb2f69427407",
