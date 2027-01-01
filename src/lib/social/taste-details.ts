@@ -102,7 +102,8 @@ const MOST_LENT = 80;
 const APART = .5, PATTERN = .15;
 
 /** What someone said about shows, to go on for movies while they said little about those, or the other way around.
- * It fades with every opinion of their own. One of those against a pattern is enough to leave that pattern behind. */
+ * It fades with every opinion of their own. A pattern is left behind once more of those go against it than along with
+ * it: a single one is enough when they have no other about that genre or tag, and as many of both leave it in. */
 export function lentVotes(model: DetailModel, own: readonly DetailVote[], other: readonly DetailVote[]): DetailVote[] {
   const amount = own.reduce((sum, { trust }) => sum + trust, 0), share = LENT * (1 - amount / ALONE);
   if (!amount || share <= 0) return [];

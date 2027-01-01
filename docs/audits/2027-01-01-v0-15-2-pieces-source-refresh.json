@@ -10,7 +10,8 @@
     "Someone's own mix of what they have seen, on like live television",
     "A mix tells Jellyfin nothing halfway, and goes on after a missed report",
     "Space reaches what plays before it scrolls the page",
-    "Space pauses in the small player after a click on Play"
+    "Space pauses in the small player after a click on Play",
+    "What is said about mixed opinions of someone's own is what the code does"
   ],
   "files": {
     "coastal/elements/Icon.svelte": {
@@ -39,7 +40,7 @@
     },
     "docs/taste-match.md": {
       "previous": "769174a24756ee1a1ac35721c7a2b54788a6af2a7470362434a10cdf9faf6fbc",
-      "current": "803ce22e43efbe47e377b27d1294977c553c2ce3a6861b09cd2735ef2dad9dda"
+      "current": "7beec96a40be302b103f15dfee0dd8fb29c335fbe283ff97fe832f02dea8c451"
     },
     "drizzle/meta/_journal.json": {
       "previous": "2ee86d835c08354514dc4999782df712b3b45d1cf1f7e75b0b06559fe1b550ed",
