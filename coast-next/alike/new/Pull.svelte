@@ -9,7 +9,7 @@
   let { pair, part = false }: { pair: Pair; /** One part of a page, under a title of its own. */ part?: boolean } = $props();
   const { follow } = useMotion();
   /** by hand: the ten with the most behind them, so that all of them are on the page at once */
-  const all = $derived(pair.themes.sort((a, b) => b.titles.length - a.titles.length).slice(0, 10).sort((a, b) => a.lean - b.lean)), most = $derived(Math.max(1, ...all.map(({ lean }) => Math.abs(lean))));
+  const all = $derived(pair.themes.sort((a, b) => b.titles.length - a.titles.length).slice(0, 10).sort((a, b) => (part ? Math.abs(a.lean) - Math.abs(b.lean) : a.lean - b.lean))), most = $derived(Math.max(1, ...all.map(({ lean }) => Math.abs(lean))));
   const ours = $derived(all.toSorted((a, b) => b.you + b.them - Math.abs(b.lean) * 2 - a.you - a.them + Math.abs(a.lean) * 2)[0]);
   let near = $state<string>(), picked = $state<string>(), ready = $state(false);
   const shown = $derived(all.find(({ id }) => id === near)), open = $derived(all.find(({ id }) => id === picked) ?? ours);

@@ -3,10 +3,10 @@
   import { Bubble, Card, Group, Section, Stack, Stop } from '../../coastal';
   import Of from './Of.svelte';
   import { backOf, icons, one, said5, type Both, type Pair } from './taste.svelte';
-  let { pair }: { pair: Pair } = $props();
+  let { pair, closest = false }: { pair: Pair; /** Begins with the same five and ends the farthest apart, in place of the other way round. */ closest?: boolean } = $props();
   const far = $derived(pair.both.toSorted((a, b) => b.apart - a.apart || Number(!!pair.words(b, 'them')) - Number(!!pair.words(a, 'them'))));
   /** The same distance is one place on the line. In each, the one there is most to say about stands large. */
-  const places = $derived([...Map.groupBy(far, ({ apart }) => (apart >= 3.5 ? 3.5 : apart >= 2 ? apart : apart >= 1 ? 1 : apart > 0 ? 0.5 : 0))].map(([apart, all]) => { const order = all.toSorted((a, b) => Number(!!b.back) - Number(!!a.back) || Number(!!pair.words(b, 'them')) - Number(!!pair.words(a, 'them')) || b.apart - a.apart || (apart ? 0 : b.them - a.them)); return { apart, first: order[0]!, rest: order.slice(1) }; }));
+  const places = $derived([...Map.groupBy(far, ({ apart }) => (apart >= 3.5 ? 3.5 : apart >= 2 ? apart : apart >= 1 ? 1 : apart > 0 ? 0.5 : 0))].map(([apart, all]) => { const order = all.toSorted((a, b) => Number(!!b.back) - Number(!!a.back) || Number(!!pair.words(b, 'them')) - Number(!!pair.words(a, 'them')) || (closest ? a.apart - b.apart : b.apart - a.apart) || (apart ? 0 : b.them - a.them)); return { apart, first: order[0]!, rest: order.slice(1) }; }).sort((a, b) => (closest ? a.apart - b.apart : 0)));
   const name = (apart: number, first: Both) => (apart >= 3.5 ? 'Worlds apart' : apart >= 3 ? (first.you > first.them ? `You would defend it. ${pair.who} would not` : `${pair.who} would defend it. You would not`) : apart >= 2.5 ? 'One of you is wrong' : apart >= 2 ? 'Worth a long evening' : apart >= 1 ? 'Close enough to argue' : apart > 0 ? 'Half a star between you' : 'Exactly the same');
   /** The stars stand in what someone says, since the picture can be any colour. */
   const says = (first: Both, whose: 'you' | 'them') => [said5(first[whose]), pair.words(first, whose)].filter(Boolean).join('. ');
