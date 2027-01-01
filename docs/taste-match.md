@@ -12,6 +12,24 @@ The page of a studio, a network, a genre, a theme or someone says the same about
 
 The movie and show scorer retains the calibrated personal estimate unless the viewer's other rated works support an adjustment. It compares verified creative teams, tests personal agreement with sufficiently supported TMDB ratings, and checks combinations of company, people, credits and story. For the last two rules the closest liked comparison limits the penalty. A comparison can cool a match towards 50 and never takes it below, so a title only counts as a dislike when the person's own fit says so. A tie keeps the personal estimate. An unseen title uses the full profile. A known title uses a model trained with its family held out, so its own rating cannot supply its prediction. [Creative teams](audits/2026-11-23-taste-raw-start/README.md) · [Personalised reception](audits/2026-11-23-taste-raw-start/positive-evidence.md) · [Similarity cap](audits/2026-11-23-taste-raw-start/margin.md) · [Highly rated titles](audits/2026-11-23-taste-raw-start/favourite-tail.md)
 
+## Movies and shows: what a title is made of
+
+The match of a movie or a show compares what titles are made of: genres, tags, cast, directors, writers, composers, studios and networks, series, year and audience score. Most of all it looks at how those go together. `taste-details.ts` does the comparing. `taste-details.server.ts` turns Coast's own details into what it reads, and someone's history into opinions.
+
+- **Nothing is stored about single titles.** `assets/taste-details.bin` holds a list of words, what each word means next to the others, and how much each kind of detail tends to matter. There are no titles, no ids, no people and no ratings in it. A title nobody has ever heard of is compared the same way as a famous one.
+- **Words, not labels.** A tag is read word by word, and words that turn up on the same kind of title lie close together. So "gay", "queer" and "lgbt" count as nearly the same, and so do "heist" and "robbery". A word it doesn't know still counts as a tag.
+- **Together.** For every title someone rated, it works out what the two have in common: the same people, the same pair of genres, the same ideas in the same genres. Titles that share more at once count for more.
+- **What goes in.** Everything someone rated, at full weight. An answer about a title counts half and a refusal a fifth, as in the personal fit. A publication keeps these opinions in `user_taste_match_models.evidence`. Movies are judged by movies and shows by shows.
+- **What comes out.** The stars this person would probably give, on the same scale as the match: 3 is 50, 4 is 80, 5 is 100. With fewer than five opinions the personal fit keeps the rest of the say.
+- **A like never counts against something similar.** Four stars or more are read as at least what was to be expected of that person for that title.
+- **Under 50 needs both.** A match goes below the middle only when the personal fit says so too and the details are clearly below it. Hiding something the viewer would like is the worse mistake.
+- **Their own words stay on top.** A statement moves this match by as many points as it moves the personal one. A combination they proved to love keeps its match.
+- **A title they know** is judged as if they had never said anything about it or its family.
+
+The personal fit still decides whether there is a match at all, how sure it is, and which reasons are shown. The difference between the two is its own line, "How its details go together".
+
+`COAST_TASTE=personal` in the server's environment and a restart bring back the personal fit alone. Every match is worked out again once, either way. If the file is missing or damaged Coast logs it and does the same.
+
 ## The number on the card
 
 - Show one personal match percentage. Around 50 means the evidence for and against enjoyment balances. Higher and lower scores should both be attainable. Reserve the extremes for unusually consistent evidence. A title with too little evidence for a personal judgment can have no score.
