@@ -3,7 +3,8 @@
   "baseline": "b432cf277a5ba622ed25e88f808ae552cc39ce5a",
   "blanketAcceptance": false,
   "review": [
-    "A few ratings of movies or shows are helped by those of the other kind."
+    "A few ratings of movies or shows are helped by those of the other kind.",
+    "An SVG logo on TMDB no longer costs a title its other pictures and its trailer."
   ],
   "files": {
     "docs/taste-match.md": {
