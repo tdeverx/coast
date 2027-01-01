@@ -28,16 +28,6 @@ export function partOf(mine: number, all: number, one: string): string {
   const share = mine / all;
   return share > 0.9 ? 'Almost all of it' : share > 0.55 ? 'More than half' : share > 0.45 ? 'About half' : `One ${one} in ${Math.round(all / mine)}`;
 }
-/** Dollars, as they are said out loud. */
-export const dollars = (much: number) => `$${new Intl.NumberFormat('en-GB', { notation: 'compact', compactDisplay: 'long', maximumSignificantDigits: 3 }).format(much)}`;
-/** What a movie brought in beside what it took to make. */
-export function backAgain(cost: number, made: number): string {
-  const times = made / cost, whole = Math.round(times);
-  if (times < 0.95) return 'It never made it back';
-  if (times < 1.1) return 'Just made it back';
-  if (times < 1.8) return 'More than it cost';
-  return times < whole - 0.05 ? `Almost ${whole} times back` : times > whole + 0.05 ? `Over ${Math.floor(times)} times back` : `${whole} times back`;
-}
 /** A long time in a few letters: `42h 10m`. */
 export const shortly = (minutes: number) => [minutes >= 60 && `${Math.floor(minutes / 60)}h`, minutes % 60 && `${minutes % 60}m`].filter(Boolean).join(' ') || '0m';
 /** The same in words. */

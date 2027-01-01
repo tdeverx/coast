@@ -1,0 +1,30 @@
+{
+  "epoch": "v0-15-1-pieces-2027-01-01",
+  "baseline": "fe85198e6c8f399d860de1294bc142f68fd7ba8c",
+  "blanketAcceptance": false,
+  "review": [
+    "The money stat comes off movie pages."
+  ],
+  "files": {
+    "package.json": {
+      "previous": "dd570467cacf3b0474ca7c74a8dce4f43987d2d0363998cb0ebf21b982a3effa",
+      "current": "8ad20b1805c71e569e160f0d403e1c90bb3bd9555e76edc4bd0932129aa88c48"
+    },
+    "src/lib/media/details.ts": {
+      "previous": "55ed83649ed8d3bc96a9e7d912f666621102885b10f72bb3c4fcc9b0f291b743",
+      "current": "5dafa6862ad45b7f75895fc336d0e6bc9961d0c34013b54ebcf3a5393b7d2f62"
+    },
+    "src/lib/providers/tmdb/details.server.ts": {
+      "previous": "35ed440ab9890f9911815647373b7eacc6f1239b766b1af143d38cb2270f58d0",
+      "current": "2aa7195829f5b5ebe81c435a88aad5712a5d8d6b6b551c3008dd30e511b639b7"
+    },
+    "src/next/title/sheet.svelte.ts": {
+      "previous": "a69a7902ed913cd990e292cf6273186e7613dcd9c9863d3f3d3b22ad95c86018",
+      "current": "a32268f51d2e76fa41af1357a1b50c1e54558a8096c18324a14e74530cf41018"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "20eed173d29cedd43bac9db89fcbcec860128e5c4a6ae19f713e14548fb70c7a",
+      "current": "4c4ffd7acb039971283ceab66d9d2a0d2fca90c4f55f4da03c9843236562125a"
+    }
+  }
+}

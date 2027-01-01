@@ -3,7 +3,7 @@ import type { GraphForm } from 'coastal';
 import { written } from 'coastal/plain';
 import type { Stats, Time } from '#lib/stats/model.js';
 import { day, lasting, many, weekday } from '../when';
-import { asLong, backAgain, beside, dated, daysOf, dollars, faceOf, nameOf, partOf, placed, shortly, spelled, type Crowd } from './says';
+import { asLong, beside, dated, daysOf, faceOf, nameOf, partOf, placed, shortly, spelled, type Crowd } from './says';
 
 /** One of them. `label`: what it is called where someone chooses between them. `paces`: the same at another speed. */
 export type Drawing = { id: string; label: string; form: GraphForm; paces?: { value: string; label: string; form: GraphForm }[] };
@@ -39,12 +39,6 @@ export function card(all: Time[], crowd: Crowd, art: string | undefined, moment 
       return { who: faceOf(crowd, who), from: moment ? dated(to!, now).replace(/ ’\d+$/, '') : dated(begun, now), to: moment ? String(new Date(to!).getFullYear()) : open ? 'Still in it' : from && to ? dated(to, now) : '', open, stars, big: stars ? `${stars} of 5 stars` : open ? 'Still in it' : 'No stars yet', line: [name, moment ? undefined : took(one)].filter(Boolean).join(', ') };
     }),
   } };
-}
-/** What it cost inside what it made. */
-export function money(of: { cost: number; made: number } | undefined, art?: string): Maybe {
-  if (!of) return;
-  const { cost, made } = of, parts = [{ much: made, label: dollars(made), big: `It made ${dollars(made)}`, line: 'In cinemas' }, { much: cost, label: dollars(cost), big: `It cost ${dollars(cost)}`, line: 'To make' }];
-  return { id: 'share', label: 'Money', form: { as: 'within', art, says: { big: backAgain(cost, made), line: `It cost ${dollars(cost)} and made ${dollars(made)}` }, parts: made >= cost ? parts : parts.reverse() } };
 }
 /** How much of all of it this was. `says`: an amount in words, `all`: what all of it is. */
 export function share(of: Stats['share'], words: { one: string; says: (much: number) => string; this: string; all: string }, art?: string): Maybe {

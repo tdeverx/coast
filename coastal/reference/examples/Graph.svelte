@@ -8,7 +8,7 @@
   const all: [string, GraphForm][] = [
     ['years', { as: 'years', says: { big: '4 times', line: 'About once every three years' }, parts: [2015, 2018, 2021, 2026].map((year, i) => ({ text: String(year), art: titles[i]!.wide, big: String(year), line: 'With June, on 26 April' })) }],
     ['made', { as: 'made', says: { big: 'More than a night', line: '9 hours and 47 minutes in all' }, text: '9h 47m', arts: titles.map(({ wide }) => wide), parts: [] }],
-    ['within', { as: 'within', says: { big: 'Almost 4 times back', line: 'It cost $365 million and made $1.41 billion' }, art: ferry.wide, parts: [{ much: 1405, label: '$1.41 billion', big: 'It made $1.41 billion', line: 'In cinemas' }, { much: 365, label: '$365 million', big: 'It cost $365 million', line: 'To make' }] }],
+    ['within', { as: 'within', says: { big: 'One hour in 4', line: '12 hours of all 46 hours you watched' }, art: ferry.wide, parts: [{ much: 46, label: '46 hours', big: '46 hours', line: 'All you watched' }, { much: 12, label: '12 hours', big: '12 hours', line: 'This one' }] }],
     ['wall', { as: 'wall', says: { big: '4.1 on average', line: 'Two episodes got all five' }, parts: eps.map((one, i) => { const stars = [4, 4, 3, 5, 4.5, 4, 3.5, 4, 2.5, 4.5, 4, 5][i]!; return { ...one, much: (stars - 2.5) / 2.5, label: String(stars) }; }) }],
     ['nights', { as: 'nights', says: { big: 'Done on Monday', line: '9 episodes left' }, days: ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed'], each: 2, parts: eps.slice(3) }],
     ['road', { as: 'road', says: { big: 'June is with you', line: 'Rowan is done' }, you: 5, on: [{ who: who(morgan), at: 5 }, { who: who(june), at: 5 }, { who: who(rowan), at: 11 }, { who: who(sol), at: 3 }], parts: eps }],
