@@ -4,21 +4,24 @@
   import { Button, Cell, Cells, Dialog, Field, Picker, Stack, Switch, Waiting } from 'coastal';
   import Again from '../Again.svelte';
   import type { Hours, Right, RightValue } from '#lib/auth/rights.js';
-  import { rightOf, says } from '#lib/auth/rights.js';
+  import { managedRights, rightOf, says } from '#lib/auth/rights.js';
   import { message } from '#lib/ui/client.js';
   import { asker } from '../ask.svelte';
   import { didWords, endOf, held, heldLine, iconOf, labelOf, lengths, lines, meant, member, nameOf, newLine, outside, reach, reachCount, said, seen, terms, told, underway, until, type Exception, type Someone } from './access';
   import type { People } from './roster.svelte';
   import Allowance from './Allowance.svelte';
+  import Finer from './Finer.svelte';
   import Household from './Household.svelte';
   import Password from './Password.svelte';
   import RightLine from './RightLine.svelte';
   import Speed from './Speed.svelte';
   import { fullDay } from '../when';
-  let { who, people, busy, hours, onmove, onpath, ongone }: {
+  let { who, people, finer = false, busy, hours, onmove, onpath, ongone }: {
     who: Someone; people: People; busy: boolean;
+    /** The page with the rest of what Jellyfin can do. */
+    finer?: boolean;
     /** Draws the hours someone can play in, for whoever has a way to change them. */
-    hours?: Snippet<[value: Hours, disabled: boolean, onchange: (value: Hours) => void]>;
+    hours?: Snippet<[value: Hours, disabled: boolean, onchange: (value: Hours) => void, everyone?: { on: boolean; onchange: (on: boolean) => void }]>;
     onmove: (who: Someone[], to: string | null) => void;
     onpath: (path: string[]) => void;
     /** Their account was deleted. */
@@ -34,6 +37,7 @@
   let secret = $state(false);
   const own = $derived(has?.exceptions ?? []), of = (right: string) => own.find((one) => one.right === right);
   const usual = $derived(group?.name ?? 'what they had'), parts = $derived(lines(!!has?.managed));
+  const deep = $derived(finer && isMember && !!has?.managed);
   const set = (right: string, value: RightValue, end = of(right)?.until ?? null) => {
     // Left to the server is what it is without anything of their own.
     if (value === null && rightOf(right)?.kind === 'feature') { if (of(right)) void people.back(who, right); return; }
@@ -46,7 +50,7 @@
     const late = has && underway(right, has) && (details?.remoteFailure ? 'Jellyfin didn’t take it' : 'on its way to Jellyfin');
     return [one ? `Only for ${name}` : late && group && `${group.name} says ${says(right, right.read(meant(has!)), people.names)}`, one?.until && until(one.until).replace(/^./, (first) => first.toLowerCase()), late].filter(Boolean).join(', ') || undefined;
   };
-  const late = $derived(!!has && !details?.remoteFailure && parts.some(({ rights }) => rights.some((right) => underway(right, has))));
+  const late = $derived(!!has && !details?.remoteFailure && managedRights.some((right) => underway(right, has)));
   $effect(() => { if (!late && !shut?.late) return; const { id } = who, timer = setInterval(() => { if (!document.hidden) void people.read(id); }, 5000); return () => clearInterval(timer); });
   /** The list of everyone says more about each, for as long as it is in there. */
   const changed = $derived(told((details?.audit ?? []).map((one) => people.did.find(({ id }) => id === one.id) ?? one)).slice(0, 6));
@@ -76,8 +80,9 @@
   {#if details && isMember}<Allowance {who} {people} {details} disabled={off} />{/if}
   {#if details?.homeProfileCount && !me}<Household homes={people.home(who.id)} onopen={(id) => onpath(['person', who.id, 'home', id])} />{/if}
 {/if}{/snippet}
+{#snippet line(right: Right, idle = false)}{@const one = of(right.id)}<RightLine {right} value={people.value(who.id, right.id)} server={server(right)} libraries={people.libraries(details?.authority)} names={people.names} line={why(right, one)} disabled={off || idle} onreset={!off && one ? () => void people.back(who, right.id) : undefined} onchange={(value) => set(right.id, value)} />{/snippet}
 
-<Stack>
+{#if deep}<Stack><Finer value={(right) => people.value(who.id, right.id)} {line} /></Stack>{:else}<Stack>
   <Cells label={name} message={said(who, people)}>
     {#if name !== who.username}<Cell icon="atSign" label="Username" value={who.username} />{/if}
     {#if home}<Cell icon="home" label="Profile in" value={`${nameOf(home)}’s home`} opens onclick={() => onpath(['person', home.id])} />
@@ -120,17 +125,16 @@
     {#each parts as { name: section, rights }, i (section)}
       {#if section === 'Hours' && hours}{@render hours(people.value(who.id, 'hours') as Hours, off, (value) => set('hours', value))}
       {:else}<Cells title={section} message={i !== 0 ? undefined : held(has.now) ? heldLine : newLine}>
-          {#if i === 0 && group}<Cell icon="sliders" label="What the group can do" value={group.name} opens onclick={() => onpath(['group', group.id])} />{/if}
-          {#each rights as right (right.id)}{@const one = of(right.id)}
-            <RightLine {right} value={people.value(who.id, right.id)} server={server(right)} libraries={people.libraries(details?.authority)} names={people.names} line={why(right, one)} disabled={off} onreset={!off && one ? () => void people.back(who, right.id) : undefined} onchange={(value) => set(right.id, value)} />
-          {/each}
+          {#if i === 0}<Cell icon="sliders" label="What the group can do" value={group?.name ?? 'Everyone'} opens onclick={() => onpath(group ? ['group', group.id] : ['server'])} />{/if}
+          {#each rights as right (right.id)}{@render line(right)}{/each}
         </Cells>{/if}
     {/each}
+    {#if has.managed}<Cells label="Jellyfin"><Cell icon="server" label="More in Jellyfin" line="Downloads, Live TV, devices and the rest" long opens onclick={() => onpath(['person', who.id, 'jellyfin'])} /></Cells>{/if}
     {@render more()}
   {:else if people.lost.includes(who.id)}<Cells title="What they can do"><Again onretry={() => void people.read(who.id)} /></Cells>
   {:else}{@render waiting()}{/if}
   {#if changed.length}<Cells title="What changed">{#each changed as one (one.id)}{@const words = didWords(one, people.names)!}<Cell icon="history" label={words.label} line={words.line} long value={seen(one.createdAt)} />{/each}</Cells>{/if}
-</Stack>
+</Stack>{/if}
 
 <Dialog bind:open={handing} busy={sending} title={`Make ${name} the owner of this server?`} message={`${name} can then change everything, also what you can do. You become an admin, and only ${name} can give it back.`} onsend={hand} onclose={() => { word = wrong = ''; }}>
   <Cells material="fill" disabled={sending} state={wrong ? 'wrong' : undefined} message={wrong || undefined}>

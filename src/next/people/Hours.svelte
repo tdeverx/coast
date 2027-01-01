@@ -1,14 +1,16 @@
 <!-- The hours someone can play in: as many windows as they need, in quarters of an hour. Without one it is any time. It saves nothing itself, it hands over what changed. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Cell, Cells, Field, Picker, Swap } from 'coastal';
+  import { Cell, Cells, Field, Picker, Swap, Switch } from 'coastal';
   import { asTime, dayOf, days, fresh, good, most, ofTime, same, says, schedulesOf, windowsOf, zoneHere, type Day, type Schedule, type Window } from './hours';
   import Zone from '../Zone.svelte';
-  let { value, zone, disabled = false, onchange }: {
+  let { value, zone, disabled = false, everyone, onchange }: {
     value: Schedule[];
     /** Whose clock they go by. Empty while there are none. */
     zone: string;
     disabled?: boolean;
+    /** For a group: whether it leaves this to Everyone, and how it does or no longer does. */
+    everyone?: { on: boolean; onchange: (on: boolean) => void };
     onchange: (value: Schedule[], zone: string) => void;
   } = $props();
   let made = 0;
@@ -32,6 +34,7 @@
 </script>
 
 <Cells title="When" message={windows.length ? 'Outside these nothing plays. With hours, requests, parties, Upcoming, recommendations and sharing are off.' : undefined}>
+  {#if everyone}<Cell icon="friends" label="As everyone" {disabled}><Switch bind:on={() => everyone.on, (on) => everyone.onchange(on)} /></Cell>{/if}
   {#if !windows.length}<Cell icon="check" label="Any time" />{/if}
   {#each windows as one (one.id)}
     {#snippet details()}

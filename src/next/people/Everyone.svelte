@@ -38,6 +38,6 @@
       {#each people.inside(group.id) as one (one.id)}{@render person(one)}{/each}
     </Cells>
   {/each}
-  {#if alone.length}<Cells title="No group">{#each alone as one (one.id)}{@render person(one)}{/each}</Cells>{/if}
+  {#if alone.length}<Cells title="No group"><Cell icon="sliders" label="What they can do" value="Everyone" opens disabled={choosing} onclick={() => onpath(['server'])} />{#each alone as one (one.id)}{@render person(one)}{/each}</Cells>{/if}
   <Cells title="Runs the server">{#each runners(people.everyone) as one (one.id)}{@render person(one)}{/each}</Cells>
 </Stack>

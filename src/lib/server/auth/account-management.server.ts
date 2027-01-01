@@ -252,7 +252,7 @@ export async function executeMemberPolicy(job:OutboxAction) {
   } else if(defaults) {
     await validatePresetLibraries(authority.adapter,defaults.folders,defaults.jellyfin);
     await applyJellyfinPreset(authority.adapter,target.remote_id,remote,defaults,userId,remote.Policy.IsDisabled===true,target.active_defaults?.jellyfin,
-      target.household ? target.active_defaults?.jellyfinConfiguration : undefined);
+      target.active_defaults?.jellyfinConfiguration,target.household===true);
     if(remote.Policy.IsDisabled===true)lifecycle='disabled-external';
   }
   await getDb().transaction(async tx=>{
