@@ -32,6 +32,19 @@ Only the writer can edit or delete a comment. An edit changes the words in place
 
 Replying to someone else's message notifies the writer of the selected line in Activity, subject to their reaction notification preferences. The notice contains no message text. Coast checks access again when reading the notice and opens the same sidebar conversation as the title, Friends and profile cards.
 
+## Clubs
+
+A club is a few friends going through movies, shows, books, comics, games or music together, each at their own pace. It is under the same feature as the rest of Friends. Up to 16 people are in one, and it can be on eight things at once.
+
+- **Getting in** is by invite, and everyone in it can ask their own friends, also those who are no friends of its owner. Until they join they see the name, who asked and how many people are in it. People in a club need not be friends with each other, and see each other's name and picture there.
+- **Joining** lets the others see how far someone is in what the club is on, and the stars they gave it. A switch in the club turns that off. Nothing else of their history shows, and nothing said in a club reaches the feed of anyone outside it.
+- **Comments** belong to one title in one club and follow the rule of every other comment: each stands at the place its writer had reached, and waits until the reader gets there. The **group chat** is apart from them and has no places.
+- **What comes next** is one row in the order of votes. Anyone suggests something, with a reason if they like, and votes. Whoever leaves takes their votes along, and their suggestions nobody else voted for. Their words stay.
+- **Evenings** are planned parties that belong to the club. Everyone in it can be asked, and who joins later is asked to those still to come. Someone who said no still sees them on the page of the club.
+- **Running it** is up to its owner: the name, taking people out, and beginning and finishing things. The owner can let everyone do that, hand the club over, or end it, which removes all of it. When the owner leaves, whoever has been in it longest looks after it. A club nobody is left in is removed.
+
+Clubs are the first row of Friends. The page of one is a single line like a universe: it opens at now, up is what was, down is what comes. Everything there is to set is in the sidebar. The code is in `src/lib/clubs` and `src/next/clubs`, and has no counterpart in the classic interface.
+
 ## Sending a title to a friend
 
 A recommendation can carry up to 200 characters. Only the friend who gets it reads them, in the notice and under Sent to you. The notice itself holds no words: they come from the recommendation and leave with it. Sending the same title again while it waits replaces the words only if there are new ones.
@@ -130,7 +143,7 @@ The audience, reaction cardinality, check-in behavior, bidirectional Trakt scope
 
 ## Roadmap
 
-What is still to come stands in the one [roadmap](roadmap.md): recaps, clubs, group suggestions, lists made together, controls on each profile row and what the marks on a friend's picture mean. Movie nights with answers, chat and reactions in parties, guests in parties, comments and reviews are built.
+What is still to come stands in the one [roadmap](roadmap.md): recaps, lists made together, controls on each profile row and what the marks on a friend's picture mean. Movie nights with answers, chat and reactions in parties, guests in parties, clubs with their votes, comments and reviews are built.
 
 These limits still hold:
 

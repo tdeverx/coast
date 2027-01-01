@@ -96,6 +96,13 @@
   }
   const see = () => { if (goal === undefined) look = lineAt(eye(page().scrollTop)); };
   $effect(() => (element ? resized(measure, element) : undefined));
+  // What moves up the line can leave the page exactly as long as it was, and then only the places have changed.
+  $effect(() => {
+    if (!element) return;
+    const places = new MutationObserver(measure);
+    places.observe(element, { subtree: true, attributeFilter: ['data-to', 'data-stop'] });
+    return () => places.disconnect();
+  });
   $effect(() => {
     const now = at;
     if (!element || now === opened) return;

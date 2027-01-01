@@ -10,6 +10,7 @@ export type NoticeKind = (typeof noticeKinds)[number];
 const kinds: Record<string, NoticeKind> = {
   reaction: 'reactions', 'word-reply': 'reactions', recommendation: 'tips', 'friend-accepted': 'friends', 'profile-ask': 'friends', planning: 'plans', 'friend-near': 'near',
   request: 'requests', 'request-bump': 'requests', 'request-remove': 'requests', 'home-request': 'requests', report: 'reports', 'report-told': 'reports', availability: 'new', 'new-week': 'episodes', sync: 'sync', administrator: 'notices',
+  'club-news': 'plans', 'club-reply': 'reactions',
 };
 export const noticeKindOf = (kind: string): NoticeKind | undefined => kinds[kind];
 /** The classic interface has a switch for these, under the name the server gives them. Off there is off here. */

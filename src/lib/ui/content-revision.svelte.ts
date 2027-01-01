@@ -1,4 +1,4 @@
-export type ContentDomain = 'tracking' | 'social' | 'planning';
+export type ContentDomain = 'tracking' | 'social' | 'planning' | 'clubs';
 export type ContentRevisionData = {
   [key: string]: unknown;
   user?: { id: string } | null;

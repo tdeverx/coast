@@ -1,5 +1,6 @@
 import type { Face } from 'coastal';
 import { profilePath } from '#lib/profile/url.js';
+import type { Clubs } from '#lib/clubs/model.js';
 import type { PlannedParty } from '#lib/planning/parties.js';
 import type { Highlights } from '#lib/social/highlights.js';
 import type { WordCards } from '#lib/social/words.js';
@@ -126,6 +127,15 @@ export function pastRows(weeks: Week[], more: boolean, now: number, around: Arou
     return [row, ...(ask ? [together(`moment ${week.name}`, { as: 'prompt', ask })] : []), ...rounds.splice(0, 1)];
   });
   return more ? rows : [...rows, ...rounds];
+}
+
+/** Clubs come first for who is in one or asked into one. For everyone else the way to a first one stands further down, before all friends, and only once there are any. */
+export function clubRows(all: Clubs | undefined, rows: Spec[]): Spec[] {
+  if (!all) return rows;
+  const row = together('clubs', { as: 'clubs', clubs: all.clubs, asks: all.asks });
+  if (all.clubs.length || all.asks.length) return [row, ...rows];
+  const at = rows.findIndex(({ key }) => key === 'friends');
+  return at < 0 ? rows : rows.toSpliced(at, 0, row);
 }
 
 export function homeRows(

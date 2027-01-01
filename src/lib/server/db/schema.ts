@@ -1864,6 +1864,108 @@ export const socialWords = pgTable('social_words', {
     or (${t.placeId} is null and ${t.at} is null and not ${t.finished})`),
 ]);
 
+/** A few friends who go through the same things. Nobody finds one: whoever is in it asks a friend of theirs. */
+export const clubs = pgTable('clubs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  /** Without one, whoever has been in it longest looks after it. See `coast_club_owner`. */
+  ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
+  /** Everyone in it may do what its owner does, but for ending it and handing it on. */
+  shared: boolean('shared').notNull().default(false),
+  createdAt: createdAt(),
+}, t => [index('clubs_owner_idx').on(t.ownerId), check('clubs_name', sql`char_length(${t.name}) between 1 and 40 and btrim(${t.name}) <> ''`)]);
+
+export const clubMembers = pgTable('club_members', {
+  clubId: uuid('club_id').notNull().references(() => clubs.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  invitedBy: uuid('invited_by').references(() => users.id, { onDelete: 'set null' }),
+  /** Until then they are only asked, and see its name and who asks. */
+  joinedAt: timestamp('joined_at', { withTimezone: true }),
+  /** The others see how far they are in what the club is on, and the stars they gave it. */
+  shares: boolean('shares').notNull().default(true),
+  /** What came in the group chat after this is new. */
+  chatReadAt: timestamp('chat_read_at', { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, t => [primaryKey({ columns: [t.clubId, t.userId] }), index('club_members_user_idx').on(t.userId), index('club_members_invited_by_idx').on(t.invitedBy)]);
+
+/** What a club is on, and what it has finished. It can go through the same one again later. */
+export const clubTracks = pgTable('club_tracks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  clubId: uuid('club_id').notNull().references(() => clubs.id, { onDelete: 'cascade' }),
+  workId: uuid('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+  /** Who picked it. */
+  addedBy: uuid('added_by').references(() => users.id, { onDelete: 'set null' }),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+}, t => [
+  uniqueIndex('club_tracks_now_unique').on(t.clubId, t.workId).where(sql`${t.finishedAt} is null`),
+  index('club_tracks_club_idx').on(t.clubId, t.finishedAt, t.startedAt), index('club_tracks_work_idx').on(t.workId), index('club_tracks_added_by_idx').on(t.addedBy),
+]);
+
+/** What was said about one of them, at the place it was said, by the same rules as `socialWords`. Only the club reads it. */
+export const clubWords = pgTable('club_words', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  trackId: uuid('track_id').notNull().references(() => clubTracks.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  parentId: uuid('parent_id').references((): AnyPgColumn => clubWords.id, { onDelete: 'cascade' }),
+  placeId: uuid('place_id'),
+  at: integer('at'),
+  finished: boolean('finished').notNull().default(false),
+  /** Gone once its writer took it back, while answers to it still stand. */
+  body: text('body'),
+  createdAt: createdAt(),
+  editedAt: timestamp('edited_at', { withTimezone: true }),
+}, t => [
+  index('club_words_track_idx').on(t.trackId, t.createdAt, t.id), index('club_words_user_idx').on(t.userId), index('club_words_parent_idx').on(t.parentId),
+  check('club_words_body', sql`case when ${t.body} is null then ${t.parentId} is null else char_length(${t.body}) between 1 and 2000 and btrim(${t.body}) <> '' end`),
+  check('club_words_at', sql`${t.at} >= 0 and not ${t.finished} or ${t.at} is null`),
+  check('club_words_reply', sql`${t.parentId} is null or ${t.parentId} <> ${t.id} and ${t.placeId} is null and ${t.at} is null and not ${t.finished}`),
+]);
+
+/** The group chat: about nothing in particular, so everyone in the club reads all of it. */
+export const clubMessages = pgTable('club_messages', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  clubId: uuid('club_id').notNull().references(() => clubs.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  body: text('body').notNull(),
+  createdAt: createdAt(),
+  editedAt: timestamp('edited_at', { withTimezone: true }),
+}, t => [
+  index('club_messages_club_idx').on(t.clubId, t.createdAt, t.id), index('club_messages_user_idx').on(t.userId),
+  check('club_messages_body', sql`char_length(${t.body}) between 1 and 2000 and btrim(${t.body}) <> ''`),
+]);
+
+/** What someone felt about a comment or a message. It goes with that. */
+export const clubReactions = pgTable('club_reactions', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  wordId: uuid('word_id').references(() => clubWords.id, { onDelete: 'cascade' }),
+  messageId: uuid('message_id').references(() => clubMessages.id, { onDelete: 'cascade' }),
+  emoji: text('emoji').notNull(),
+  updatedAt: updatedAt(),
+}, t => [
+  uniqueIndex('club_reactions_word_unique').on(t.wordId, t.userId), uniqueIndex('club_reactions_message_unique').on(t.messageId, t.userId), index('club_reactions_user_idx').on(t.userId),
+  check('club_reactions_target', sql`num_nonnulls(${t.wordId}, ${t.messageId}) = 1`),
+  check('club_reactions_emoji', sql`${t.emoji} in ('❤️','😂','😮','😢','🔥')`),
+]);
+
+/** What could come next, and why. */
+export const clubIdeas = pgTable('club_ideas', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  clubId: uuid('club_id').notNull().references(() => clubs.id, { onDelete: 'cascade' }),
+  workId: uuid('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  why: text('why'),
+  createdAt: createdAt(),
+}, t => [
+  uniqueIndex('club_ideas_work_unique').on(t.clubId, t.workId), index('club_ideas_work_idx').on(t.workId), index('club_ideas_user_idx').on(t.userId),
+  check('club_ideas_why', sql`${t.why} is null or char_length(${t.why}) between 1 and 140`),
+]);
+export const clubVotes = pgTable('club_votes', {
+  ideaId: uuid('idea_id').notNull().references(() => clubIdeas.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+}, t => [primaryKey({ columns: [t.ideaId, t.userId] }), index('club_votes_user_idx').on(t.userId)]);
+
 export const socialRecommendations = pgTable('social_recommendations', {
   id:uuid('id').primaryKey().defaultRandom(), senderId:uuid('sender_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
   recipientId:uuid('recipient_id').notNull().references(()=>users.id,{onDelete:'cascade'}),workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),
@@ -2195,7 +2297,9 @@ export const mediaPlans = pgTable('media_plans',{
  remind:integer('remind').notNull().default(15),
  /** By title, who would like to have it on too. */
  ideas:jsonb('ideas').$type<Record<string,string[]>>().notNull().default({}),
-},t=>[index('media_plans_user_start_idx').on(t.userId,t.startsAt)]);
+ /** An evening of this club. */
+ clubId:uuid('club_id').references(()=>clubs.id,{onDelete:'set null'}),
+},t=>[index('media_plans_user_start_idx').on(t.userId,t.startsAt),index('media_plans_club_idx').on(t.clubId).where(sql`${t.clubId} is not null`)]);
 
 /** Who is asked to a planned party, and what they said. */
 export const mediaPlanGuests = pgTable('media_plan_guests',{

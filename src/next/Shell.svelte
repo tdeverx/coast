@@ -221,7 +221,7 @@
   onMount(() => { void switching.arrive(); });
   // Whatever else there is to open is found by the search as well.
   search.house = new House(hub, () => ({ ...hub.may(), planning: hub.planning.can, screen: data.capabilities.screen === true, admin: admin && !restricted, managed: yours.account.managed, pins: !restricted || !!data.homeParts?.later, lists: !restricted || !!data.homeParts?.lists, media: data }), {
-    activity: () => hub.hear('activity'), settings: () => hub.set([]), friends: () => hub.meet(), asked: () => hub.ask('list'), asking: () => hub.ask('people'), told: () => hub.report('list'), reports: () => hub.report('waits'), plan: () => hub.planning.begin(), list: () => making.begin(),
+    activity: () => hub.hear('activity'), settings: () => hub.set([]), friends: () => hub.meet(), asked: () => hub.ask('list'), asking: () => hub.ask('people'), told: () => hub.report('list'), reports: () => hub.report('waits'), plan: () => hub.planning.begin(), club: () => hub.clubs.open('new'), list: () => making.begin(),
     who: () => void switching.widen(), leave: () => { hub.open = hub.who = true; }, classic: () => location.assign('/classic'), backstage: () => hub.see(''), served: () => hub.hear('backstage'), card: (kind) => hub.makes?.(kind),
   }, (address) => search.sets!.reaches(['server', ...address.split('/')]));
 

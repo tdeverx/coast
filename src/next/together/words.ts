@@ -30,6 +30,9 @@ export function placeOf(place: WordPlace) {
   return [part, label].filter(Boolean).join(' · ');
 }
 
+/** One part of it as a whole, in a word or two: an episode, a song, or the page someone is on. */
+export const partOf = (place: WordPlace) => place.episode != null ? episodeOf(place.season, place.episode) : place.track != null ? `Track ${place.track}` : placeOf(place);
+
 export const waitingFor = (count: number) => `${many(count, 'comment waits', 'comments wait')} further on`;
 
 export function lineOf(word: Word): ChatLine {

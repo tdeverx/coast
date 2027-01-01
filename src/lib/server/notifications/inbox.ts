@@ -14,7 +14,7 @@ import { nearLiveSql } from '#lib/social/near-live.server.js';
 import { friendOpenSql } from '#lib/social/status.server.js';
 import type { ToastNotification } from '#lib/ui/controls/notification-toasts.js';
 
-const socialKinds = ['friend-near','profile-ask','friend-request','friend-accepted','recommendation','reaction','word-reply','synced-invite'];
+const socialKinds = ['friend-near','profile-ask','friend-request','friend-accepted','recommendation','reaction','word-reply','synced-invite','club-invite','club-news','club-reply'];
 function notificationActors(userId: string, ids: string[]) {
  const db = getSql();
  return ids.length ? db<{id:string;username:string;avatar:string|null}[]>`select u.id,u.username,case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar from users u where u.id in ${db(ids)} and not u.disabled` : [];
@@ -122,6 +122,12 @@ async function automationsOf(rows:any[]){
   return {id,server:steps[0]?.block==='fails'||said?.list[said.at].set.who==='admins'};
  };
 }
+/** What a club is called now. Whoever is asked in may know that much of it. */
+async function clubsIn(rows:any[]){
+ const ids=[...new Set(rows.flatMap(row=>String(row.kind).startsWith('club-')&&v.is(runId,row.data?.subjectId)?[String(row.data.subjectId)]:[]))];
+ const db=getSql();
+ return new Map(ids.length?(await db<{id:string;name:string}[]>`select id,name from clubs where id in ${db(ids)}`).map(club=>[club.id,club.name]):[]);
+}
 async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>{
  const userId=user.id;
  if(!rows.length)return [];
@@ -134,11 +140,11 @@ async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>
  const friendCards=friendIds.length?await friends(userId,1,'accepted',friendIds):[];
  const artworkIds=[...new Set([...rows.flatMap(row=>row.kind==='friend-near'&&row.data?.subjectId?[String(row.data.subjectId)]:[]),...ids,...friendCards.flatMap(friend=>friend.backgroundWorkId?[friend.backgroundWorkId]:[]),...parents.flatMap(parent=>parent.root_id?[String(parent.root_id)]:[])])];
  const [cards,assessments,actors,statuses,activity,reactions]=await Promise.all([workCardsById(userId,userId,artworkIds),workAssessments(userId,userId,ids),notificationActors(userId,actorIds),statusesForUsers(userId,actorIds),activityIds.length?activityFeed(userId,{},activityIds):{items:[]},activityIds.length?db`select target_id,user_id,emoji from social_reactions where target_kind='activity' and target_id in ${db(activityIds)}`:[]]);
- const [open,episodes,automation]=await Promise.all([joinable(userId,rows),episodesOf(userId,rows),automationsOf(rows)]);
+ const [open,episodes,automation,clubs]=await Promise.all([joinable(userId,rows),episodesOf(userId,rows),automationsOf(rows),clubsIn(rows)]);
  return rows.map(row=>{
   const card=cards.get(row.work_id),assessment=assessments.find(a=>a.id===row.work_id),actor=socialKinds.includes(row.kind)?actors.find(actor=>actor.id===row.data?.actorId):null;
   const parent=parents.find(parent=>parent.id===row.work_id);
-  const specific=['recommendation','reaction','word-reply','synced-invite'].includes(row.kind);
+  const specific=['recommendation','reaction','word-reply','synced-invite','club-news','club-reply'].includes(row.kind);
   const artworkCard=!specific&&parent?.root_id?cards.get(parent.root_id)??card:card;
   const task=row.provider_kind?serviceTasks(row.provider_kind).find(task=>task.kinds.includes(row.job_kind)):null;
   const destination=row.kind==='external-action'&&row.data?.destination==='/settings/jobs'&&user.role!=='admin'
@@ -159,6 +165,7 @@ async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>
    },
    near:row.kind==='friend-near'?{step:row.data?.step==='behind'?'behind':'same',open:open.has(`${row.data?.actorId} ${row.work_id}`),show:cards.get(row.data?.subjectId)?.title??''}:null,
    episodes:row.kind==='new-week'?(row.data?.workIds??[]).flatMap((id:string)=>episodes.get(id)??[]):null,
+   ...clubs.has(row.data?.subjectId)&&{club:{id:row.data.subjectId,name:clubs.get(row.data.subjectId)!,track:row.data.trackId}},
    automation:automation(row)};
  });
 }

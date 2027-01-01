@@ -9,7 +9,7 @@ import { notify, notifyMany, resolveNotification, type NotificationInput } from 
 import { hasPermittedCopy, permittedWorkSources } from '#lib/server/queries/media.js';
 import * as s from '#lib/server/db/schema.js';
 import { AppError } from '#lib/server/security/errors.js';
-import { requireFriends } from '#lib/social/service.server.js';
+import { requireFellows } from '#lib/social/service.server.js';
 import { inArray, sql } from 'drizzle-orm';
 import { kinds, lets, most, reminders, type PartyAnswer, type PartyChoices, type PlannedParty } from './parties';
 
@@ -31,6 +31,8 @@ const plan = {
     // A browser from before these were there leaves them as every party has them.
     ready: v.optional(v.boolean(), lets.ready), waits: v.optional(v.boolean(), lets.waits), drops: v.optional(v.picklist(['wait', 'continue', 'transfer']), lets.drops) }), lets),
   remind: v.optional(v.picklist(reminders), 15),
+  // Whose evening it is stays as it was planned, so a change says nothing of it.
+  club: v.optional(uuid),
 };
 const planSchema = v.union([
   v.strictObject({ ...plan, startsAt: moment }),
@@ -58,22 +60,31 @@ async function enabled(userId: string, tx?: Tx) {
 }
 const both = (id: string) => sql.raw(`coast_feature_enabled(${id},'parties') and coast_feature_enabled(${id},'planning')`);
 async function requireAskable(tx: Tx, userId: string, friends: string[]) {
-  await requireFriends(userId, friends, tx);
+  await requireFellows(userId, friends, tx);
   const [other] = await tx`select id from unnest(${tx.array(friends, 'UUID')}::uuid[]) id where not (coast_feature_enabled(id,'parties') and coast_feature_enabled(id,'planning')) limit 1`;
   if (other) throw new AppError(409, 'Someone you picked can’t be asked to a party.');
+}
+/** An evening of a club is for the people in it. */
+async function requireSameClub(tx: Tx, club: string, people: string[]) {
+  const [other] = await tx`select id from unnest(${tx.array(people, 'UUID')}::uuid[]) id where coast_in_club(id,${club}::uuid) is not true limit 1`;
+  if (other) throw new AppError(403, 'Everyone has to be in the club.');
 }
 async function requireTitles(tx: Tx, config: Awaited<ReturnType<typeof enabled>>, titles: string[]) {
   const works = await tx<{ id: string; category: string }[]>`select w.id,w.category from works w where w.id=any(${tx.array(titles, 'UUID')}::uuid[]) and w.kind=any(${tx.array([...kinds], 'TEXT')}) and not exists(select 1 from media m where m.id=w.id and m.catalogue_excluded)`;
   if (works.length !== titles.length || works.some(({ category }) => !categoryEnabled(config, category as Parameters<typeof categoryEnabled>[1]))) throw new AppError(404, 'Pick something that is in Coast.');
 }
 
-/** Who can be asked, and what is on the lists of those who are picked. With nobody picked it is your own list. `q` looks through everything that can be watched here instead. For someone who is asked to `party`, only friends of the host can be asked too. `unseen`: only movies you haven’t watched. */
+/** Who can be asked, and what is on the lists of those who are picked. With nobody picked it is your own list. `q` looks through everything that can be watched here instead. For someone who is asked to `party`, only friends of the host can be asked too. `club`: the people in that club. `unseen`: only movies you haven’t watched. */
 export async function partyChoices(userId: string, url: URL, unseen = false): Promise<PartyChoices> {
   const config = await enabled(userId);
   const picked = once(v.parse(v.pipe(v.array(uuid), v.maxLength(most.asked)), url.searchParams.getAll('friend'))), db = getDb();
   const words = v.parse(v.pipe(v.string(), v.trim(), v.maxLength(100)), url.searchParams.get('q') ?? '');
   const party = url.searchParams.get('party'), host = party ? (await plannedParty(userId, party)).host.id : userId;
-  await requireFriends(userId, picked);
+  const asked = url.searchParams.get('club'), club = asked ? v.parse(uuid, asked) : null;
+  // Whoever is not in it finds nobody in it.
+  const among = club ? sql`coast_in_club(${userId}::uuid,${club}::uuid) and coast_in_club(u.id,${club}::uuid) and u.id<>${userId}::uuid`
+    : sql`exists(select 1 from friendships f where f.user_a=least(u.id,${userId}::uuid) and f.user_b=greatest(u.id,${userId}::uuid) and f.state='accepted')`;
+  await requireFellows(userId, picked);
   const who = picked.length ? picked : [userId], ids = sql`array[${sql.join(who.map((id) => sql`${id}::uuid`), sql`,`)}]`;
   const like = (text: string) => sql`${text.replace(/[\\%_]/g, '\\$&')}`;
   // What is on a list: kept for later, and for a book or a comic also planned to read. Only what they let you see.
@@ -85,9 +96,8 @@ export async function partyChoices(userId: string, url: URL, unseen = false): Pr
   const title = sql`coalesce((select m.title from media m where m.id=${s.works.id}),(select m.title from music_works m where m.id=${s.works.id}),(select r.title from reading_works r where r.id=${s.works.id}))`;
   const [friends, rows] = await Promise.all([
     db.execute<PartyChoices['friends'][number]>(sql`select u.id,u.username as name,case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar
-      from friendships f join users u on u.id=case when f.user_a=${userId}::uuid then f.user_b else f.user_a end
-      where (f.user_a=${userId}::uuid or f.user_b=${userId}::uuid) and f.state='accepted' and not u.disabled and ${both('u.id')}
-        and (${host}::uuid=${userId}::uuid or exists(select 1 from friendships k where k.user_a=least(u.id,${host}::uuid) and k.user_b=greatest(u.id,${host}::uuid) and k.state='accepted')) order by lower(u.username),u.id`),
+      from users u where ${among} and not u.disabled and ${both('u.id')}
+        and (${host}::uuid=${userId}::uuid or coast_fellows(u.id,${host}::uuid)) order by lower(u.username),u.id`),
     db.execute<{ id: string; wants: string[] }>(words
       ? sql`select ${s.works.id} as id,array(select l.user_id::text from (${listed}) l where l.media_id=${s.works.id} order by array_position(${ids},l.user_id)) as wants from ${s.works}
         where ${title} ilike '%'||${like(words)}||'%' and ${here} order by ${title} ilike ${like(words)}||'%' desc,${s.works.kind}='track',${title},${s.works.id} limit ${LISTED}`
@@ -101,8 +111,9 @@ export async function partyChoices(userId: string, url: URL, unseen = false): Pr
 export async function partyLacks(userId: string, url: URL): Promise<Record<string, string[]>> {
   await requireFeature(userId, 'parties');
   const titles = once(v.parse(v.pipe(v.array(uuid), v.minLength(1), v.maxLength(most.titles)), url.searchParams.getAll('title')));
-  const friends = await getSql()<{ id: string }[]>`select u.id from friendships f join users u on u.id=case when f.user_a=${userId}::uuid then f.user_b else f.user_a end
-    where (f.user_a=${userId}::uuid or f.user_b=${userId}::uuid) and f.state='accepted' and not u.disabled and coast_feature_enabled(u.id,'parties') order by u.id limit ${ASKABLE}`;
+  const friends = await getSql()<{ id: string }[]>`select u.id from users u where u.id in (select case when user_a=${userId}::uuid then user_b else user_a end from friendships where (user_a=${userId}::uuid or user_b=${userId}::uuid) and state='accepted'
+      union select b.user_id from club_members a join club_members b on b.club_id=a.club_id and b.user_id<>a.user_id where a.user_id=${userId}::uuid and coast_in_club(a.user_id,a.club_id) and coast_in_club(b.user_id,b.club_id))
+    and not u.disabled and coast_feature_enabled(u.id,'parties') order by u.id limit ${ASKABLE}`;
   const all: [string, string[]][] = [];
   // A few at a time, so that many friends don't take every connection.
   for (let at = 0; at < friends.length; at += 4) all.push(...await Promise.all(friends.slice(at, at + 4).map(async ({ id }): Promise<[string, string[]]> => {
@@ -114,19 +125,19 @@ export async function partyLacks(userId: string, url: URL): Promise<Record<strin
 /** Music goes by the name its server gave it. Here everything goes by the one Coast knows it by. */
 const cardOf = (cards: Awaited<ReturnType<typeof workCardsById>>, id: string): PlannedParty['titles'] => { const card = cards.get(id); return card ? ['href' in card ? { ...card, id, workId: id } : card] : []; };
 
-type Row = { id: string; name: string | null; userId: string; host: string; avatar: string | null; startsAt: Date; titles: string[]; pause: number; slots: string[] } & Pick<PlannedParty, 'look' | 'note' | 'lets' | 'remind'> & { ideas: Record<string, string[]> };
+type Row = { club: PlannedParty['club']; id: string; name: string | null; userId: string; host: string; avatar: string | null; startsAt: Date; titles: string[]; pause: number; slots: string[] } & Pick<PlannedParty, 'look' | 'note' | 'lets' | 'remind'> & { ideas: Record<string, string[]> };
 type Guest = { planId: string; id: string; name: string; avatar: string | null; answer: PartyAnswer; slots: string[]; wish: Date | null };
-/** Every party that is ahead, your own and those you are asked to. Once you said no, it is gone from your list. */
+/** Every party that is ahead, your own and those you are asked to. Once you said no, it is gone from your list. A club's own stay, so that whoever can come after all still finds it. */
 export async function plannedParties(userId: string, one?: string): Promise<PlannedParty[]> {
   await enabled(userId);
   if (one) v.parse(uuid, one);
   const db = getSql();
-  const rows = await db<Row[]>`select p.id,p.name,p.user_id as "userId",u.username as host,case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar,p.starts_at as "startsAt",p.titles,p.pause,p.slots,p.look,p.note,p.lets,p.remind,p.ideas
+  const rows = await db<Row[]>`select p.id,p.name,p.user_id as "userId",u.username as host,case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar,p.starts_at as "startsAt",p.titles,p.pause,p.slots,p.look,p.note,p.lets,p.remind,p.ideas,case when coast_in_club(${userId}::uuid,p.club_id) then (select jsonb_build_object('id',c.id,'name',c.name) from clubs c where c.id=p.club_id) end as club
     from media_plans p join users u on u.id=p.user_id
     where p.titles<>'[]'::jsonb and p.state='scheduled' and not u.disabled and (${one ?? null}::uuid is null or p.id=${one ?? null}::uuid)
       and coalesce((select max(slot::timestamptz) from jsonb_array_elements_text(p.slots) slot),p.starts_at)>now()-make_interval(hours=>${SHOWN})
-      and (p.user_id=${userId} or exists(select 1 from media_plan_guests g join friendships f on f.user_a=least(g.user_id,p.user_id) and f.user_b=greatest(g.user_id,p.user_id) and f.state='accepted'
-        where g.plan_id=p.id and g.user_id=${userId} and (g.answer<>'no' or ${!!one})))
+      and (p.user_id=${userId} or exists(select 1 from media_plan_guests g where g.plan_id=p.id and g.user_id=${userId} and coast_fellows(g.user_id,p.user_id)
+        and (g.answer<>'no' or ${!!one} or coast_in_club(${userId}::uuid,p.club_id))))
     order by p.starts_at,p.id limit 100`;
   if (!rows.length) return [];
   const [guests, cards] = await Promise.all([
@@ -136,7 +147,7 @@ export async function plannedParties(userId: string, one?: string): Promise<Plan
   ]);
   const card = (id: string) => cardOf(cards, id);
   return rows.map((row) => ({
-    id: row.id, name: row.name, host: { id: row.userId, name: row.host, avatar: row.avatar }, pause: row.pause, slots: row.slots, startsAt: row.slots.length ? null : new Date(row.startsAt).toISOString(),
+    id: row.id, name: row.name, club: row.club, host: { id: row.userId, name: row.host, avatar: row.avatar }, pause: row.pause, slots: row.slots, startsAt: row.slots.length ? null : new Date(row.startsAt).toISOString(),
     titles: row.titles.flatMap(card), look: row.look && row.titles.includes(row.look) ? row.look : null, note: row.note, lets: { ...lets, ...row.lets }, remind: row.remind,
     ideas: Object.entries(row.ideas).filter(([id]) => !row.titles.includes(id)).toSorted(([, one], [, other]) => other.length - one.length).flatMap(([id, likes]) => card(id).map((title) => ({ title, likes }))),
     // Why someone would rather have another time is between them and the host.
@@ -179,11 +190,12 @@ export async function planParty(userId: string, input: unknown) {
     const config = await enabled(userId, tx as Tx);
     await requireTitles(tx as Tx, config, wanted.titles);
     await requireAskable(tx as Tx, userId, wanted.friends);
+    if (wanted.club) await requireSameClub(tx as Tx, wanted.club, [userId, ...wanted.friends]);
     await tx`select pg_advisory_xact_lock(hashtextextended(${userId},0))`;
     const [count] = await tx`select count(*)::int as total from media_plans where user_id=${userId} and state='scheduled'`;
     if (count.total >= 100) throw new AppError(409, 'Complete or cancel a plan before adding more.');
-    const [row] = await tx<{ id: string }[]>`insert into media_plans(user_id,work_id,starts_at,party,name,titles,pause,slots,note,look,lets,remind)
-      values(${userId},${wanted.titles[0]!},${startOf(wanted)}::timestamptz,true,${wanted.name},${text(wanted.titles)}::text::jsonb,${wanted.pause},${text(slotsOf(wanted))}::text::jsonb,${wanted.note},${wanted.look},${text(wanted.lets)}::text::jsonb,${wanted.remind}) returning id`;
+    const [row] = await tx<{ id: string }[]>`insert into media_plans(user_id,work_id,starts_at,party,name,titles,pause,slots,note,look,lets,remind,club_id)
+      values(${userId},${wanted.titles[0]!},${startOf(wanted)}::timestamptz,true,${wanted.name},${text(wanted.titles)}::text::jsonb,${wanted.pause},${text(slotsOf(wanted))}::text::jsonb,${wanted.note},${wanted.look},${text(wanted.lets)}::text::jsonb,${wanted.remind},${wanted.club ?? null}) returning id`;
     await tx`insert into media_plan_guests(plan_id,user_id) select ${row!.id},unnest(${tx.array(wanted.friends, 'UUID')}::uuid[])`;
     if ('startsAt' in wanted) await remindAt(tx as Tx, userId, row!.id, wanted.startsAt, wanted.remind);
     await tellGuests(tx as Tx, wanted.friends, { id: row!.id, workId: wanted.titles[0]! }, userId, 'asked', { title: `${await nameOf(tx as Tx, userId)} asks you along`, body: invited({ slots: slotsOf(wanted), at: startOf(wanted) }) });
@@ -212,14 +224,14 @@ export async function partyCommand(userId: string, id: string, input: unknown) {
     const thinks = (ideas: Record<string, string[]>) => tx`update media_plans set ideas=${text(Object.fromEntries(Object.entries(ideas).filter(([, likes]) => likes.length)))}::text::jsonb where id=${id}`;
     if (data.action === 'answer' || data.action === 'wish' || data.action === 'bring' || data.action === 'like') {
       if (!me) throw new AppError(403, 'Only someone who is asked can answer.');
-      await requireFriends(userId, [row.hostId], tx);
+      await requireFellows(userId, [row.hostId], tx);
       const name = await nameOf(tx, userId), tell = (what: string, title: string, body?: string) => notify({ userId: row.hostId, kind: 'planning', sourceKey: `plan:${id}:${userId}:${what}`, title, body, data: about(facts, userId) }, tx);
       if (data.action === 'bring') {
         if (!row.lets.bring) throw new AppError(403, 'Only the host asks people to this party.');
         if (everyone.includes(data.friendId) || data.friendId === row.hostId) return;
         if (everyone.length >= most.asked) throw new AppError(409, 'That is as many as fit in a party.');
         // Whoever is in a party is a friend of its host, as in one that is on already.
-        await requireFriends(userId, [data.friendId], tx);
+        await requireFellows(userId, [data.friendId], tx);
         await requireAskable(tx, row.hostId, [data.friendId]);
         await tx`insert into media_plan_guests(plan_id,user_id) values(${id},${data.friendId})`;
         await tellGuests(tx, [data.friendId], facts, row.hostId, 'asked', { title: `${await nameOf(tx, row.hostId)} asks you along`, body: invited({ slots: row.slots, at: row.startsAt }) });
@@ -325,6 +337,5 @@ export async function partyCommand(userId: string, id: string, input: unknown) {
 /** Whoever comes to a planned party, for its reminder. */
 export async function comingTo(planId: string) {
   return (await getSql()<{ id: string }[]>`select g.user_id as id from media_plan_guests g join media_plans p on p.id=g.plan_id join users u on u.id=g.user_id
-    join friendships f on f.user_a=least(g.user_id,p.user_id) and f.user_b=greatest(g.user_id,p.user_id) and f.state='accepted'
-    where g.plan_id=${planId} and g.answer='yes' and not u.disabled and coast_feature_enabled(g.user_id,'parties')`).map(({ id }) => id);
+    where g.plan_id=${planId} and coast_fellows(g.user_id,p.user_id) and g.answer='yes' and not u.disabled and coast_feature_enabled(g.user_id,'parties')`).map(({ id }) => id);
 }

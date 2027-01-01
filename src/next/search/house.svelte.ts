@@ -15,6 +15,9 @@ export class House {
   constructor(readonly hub: Hub, readonly has: () => Has, readonly does: Does, readonly reaches: (address: string) => boolean) {}
   #lists = $derived.by(() => { const who = this.hub.user()?.id; return who ? listsOf(who) : undefined; });
 
+  /** The clubs someone is in, for their pages. */
+  clubs = () => this.hub.clubs.all?.clubs ?? [];
+
   /** The search opened: what has a name can be asked for again. */
   fresh = () => { this.#asked = false; };
   /** Someone types. What did not come just isn't found. */
@@ -22,6 +25,7 @@ export class House {
     if (this.#asked) return;
     this.#asked = true;
     if (this.has().lists) void this.#lists?.load();
+    if (this.has().friends && !this.hub.clubs.all) void this.hub.clubs.read();
     // A profile in someone's home has no accounts elsewhere.
     if (this.has().managed) return;
     void api<Login[]>('providers', undefined, 'GET').then((all) => { this.#accounts = entries(all).map(({ id }) => id); }, () => {});

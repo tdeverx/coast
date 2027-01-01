@@ -22,10 +22,12 @@ const models = async () => Object.fromEntries((await getSql()<{medium:string; at
 /** The place of every row in the table: it moves when a row is written again. */
 const places = async () => new Map((await getSql()<{id:string; at:string}[]>`
   select work_id as id,ctid::text as at from user_taste_scores where user_id=${owner}`).map(row => [row.id,row.at]));
+/** Numbers to nine places: what is really zero comes out as another tiny number when the same sum is done in another order. */
+const rounded = (_: string, value: unknown) => typeof value === 'number' ? Number(value.toFixed(9)) : value;
 const result = async () => JSON.stringify([
   await getSql()`select work_id,score,confidence,breakdown from user_taste_scores where user_id=${owner} order by work_id`,
   await getSql()`select medium,fold,model,evidence-'source' as evidence from user_taste_match_models where user_id=${owner} order by medium,fold`,
-  await getSql()`select medium,root,fold from user_taste_match_members where user_id=${owner} order by root`]);
+  await getSql()`select medium,root,fold from user_taste_match_members where user_id=${owner} order by root`], rounded);
 /** What a refresh that keeps nothing makes of the same account. */
 async function fromScratch() {
   await getSql()`update user_taste_match_models set evidence=evidence-'source' where user_id=${owner}`;

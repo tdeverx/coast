@@ -1,0 +1,102 @@
+{
+  "epoch": "v0-15-0-clubs-2027-01-01",
+  "baseline": "7f1d36a806e0be86233f9c24186206d5d7228581",
+  "blanketAcceptance": false,
+  "review": [
+    "Clubs are new: who is in one, what it is on, comments by place, a group chat, votes, and what it finished, under the same feature as Friends.",
+    "Somebody sees how far another member is, and their stars, only in what the club is on and only while that member shares it.",
+    "A planned party can belong to a club. Then everyone in the club can be asked, and the rest of planning is as it was.",
+    "The sidebar’s conversation also serves clubs, and its title search is shared with the planner.",
+    "A large card can have a wall of posters behind it, and a page on a line notices when only its places changed."
+  ],
+  "files": {
+    "docs/code-organization.md": {
+      "previous": "10ab6422b744ec8c5d2b44e6a8dab67d874d34bdccf6f47b6cefa3b620ba89d6",
+      "current": "70ee4d7a728151cd92260c46ca498076843fafd7cdcc421a3ccf7b528ca48f4d"
+    },
+    "docs/roadmap.md": {
+      "previous": "df4807b743e6961e119ffa22960948e934e703b9c37e8f390b0f04bbe6a478fe",
+      "current": "5baf3ac2bd4814f51e8479d8eb33484850788f7930248ffc386cb1782448f832"
+    },
+    "docs/social.md": {
+      "previous": "fd637b2421c00d1a144d052e75e58efceedf01b887f3499ebabbe7eacbf9290b",
+      "current": "cdd35ab18cbadc9fadf301006b1901a735fa2e01cd9ca45c9c788b9c204b1c78"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "6ade985b9340ee168fc8c104c93857fa550b8e3eb126821323c522b81e993ca5",
+      "current": "2ee86d835c08354514dc4999782df712b3b45d1cf1f7e75b0b06559fe1b550ed"
+    },
+    "package.json": {
+      "previous": "dfc7840778dedc0177369544117e61e7ab2b19a1f22209a1e27187091feaf781",
+      "current": "dd570467cacf3b0474ca7c74a8dce4f43987d2d0363998cb0ebf21b982a3effa"
+    },
+    "src/lib/core/profile/avatar-storage.server.ts": {
+      "previous": "bfef4392d4768545c1307d023170c988e2f049466be43675853f24f792116e36",
+      "current": "487f08f05644bf9be4ebbc5a2b6684e170911b1b50270f623ab59fb1e08cf4fb"
+    },
+    "src/lib/notifications/model.ts": {
+      "previous": "1dd18c104142518849894ac363f2d62e653e22e3ac476b360aa3f447775ccd48",
+      "current": "f636d809d4d748bd68588b01da75073bee9c903b0f98a4e391a1049ef1214c6d"
+    },
+    "src/lib/playback/synced/service.server.ts": {
+      "previous": "bbb69442320e4fc7080af71a1043ed6248d86c8bbd2f1ce8a9251edd6928ae6e",
+      "current": "aa12af95855aa279999762f5a34ba1edcd49c04f1099941cc6702b27f71f01a4"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "42beab39be61f26816369f8aca743d2034a8024aa6a4ab496c7fbfe854bd1351",
+      "current": "51c5efe877a13f8fded050cc607eaf845779c8baae5d037512c2d3f4ceaf083d"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "4a1d2fa649f3bcf1b71bd32698a924cdc8710b11e581a8cb46d69f26843207f9",
+      "current": "154763e5511e1c010f70fabd2becee0853db076d466ba838b546c5f6475a8961"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "a429a4a44d84a1cf33155d2c139f4d59f79f976f926ae621ffa2772cc53ac864",
+      "current": "c0ab69b496b8af06ddbd24cb9a8c349bdbf7fd0466f60ddcd2d49f9532e3214c"
+    },
+    "src/lib/social/model.ts": {
+      "previous": "993972a0a7cbbc72296171d954cd295193274db51100c5e469c0d3f9276424f4",
+      "current": "e09efa9cf1815e81ae5cd329056a4dd54c2f040154e61624acb3a1d23384227d"
+    },
+    "src/lib/social/service.server.ts": {
+      "previous": "e4d84d2f60a3731f4c3fc21d6345c27dd05cc7343490960b4592714077e9488b",
+      "current": "1a970fd287c29fac1df23a6395bc3fd75b1e149952dc55f8a143d796926598a2"
+    },
+    "src/lib/ui/client.ts": {
+      "previous": "42779f3fa55e80333ffa107f5e63a68b5e1b0e47af2c04304b3433031b938cb4",
+      "current": "ef6fe20575cc3f91c31716f5d477560a3674e307a3eadf8e24c0e1c8fdc6da80"
+    },
+    "src/lib/ui/content-revision.svelte.ts": {
+      "previous": "9b76a0e98d134e44ae732fad90a7932d50b4e6f0870ca598a03ac8c1dda30a08",
+      "current": "6798817b7ea0b4ead85a5ae32418d29c70da8aec47a5e21fc740bf42cb26f799"
+    },
+    "src/next/Shell.svelte": {
+      "previous": "1a08edfc430db135eb1faa5929b548df314f2bc8683cb25b9debd923ce8c94c4",
+      "current": "22ac81f477107a6c801494a998c134996ca16135dd4fdbcfe321b1b8d3a967c8"
+    },
+    "src/next/notes/kinds.ts": {
+      "previous": "7a32f590af96e057c51dea849bc7b8d98a0563ea32cd7426128cd042f5c1880e",
+      "current": "718f08305349d1ca47f3e26b7ec4ab287dd4d080d3a9238e93f637b6bbf3b690"
+    },
+    "src/next/search/bar.svelte.ts": {
+      "previous": "0da047d0795710a3195a7e3229e8bb9e87c3f4c59c4d8df3093a83e4e793f758",
+      "current": "c0a092866e934804401f58a3061dcc35aabbbab1c0062dda13d273410f36486c"
+    },
+    "src/next/search/doors.ts": {
+      "previous": "e4b04f056f4300dc8360bc094faa822bd754eb9042046f209663d64ac93cfd58",
+      "current": "caec256ae3d440f63c71fc291ea83c46c08c4ce847535cc6b68a7ce1c8c472bf"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "bb389e7be60eca474f6bf50f13a2caf7a3cb5826b831affd73491a55bc737396",
+      "current": "76aa2ca97f9dfd0fd1bcbf380aa38d4150c3f59963729866c4cdccab92e9c38b"
+    },
+    "src/routes/+layout.server.ts": {
+      "previous": "8647864adb3c2c6242efe2d47fcaea0d33fd6d8c59c43d67d37e5d2025204643",
+      "current": "893c2936a1654215a9a3706804c777fa95e8cb49354a644937106185a714839a"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "4d66abf585bcbc8ca131e6cc13e3f643a84a9a2bfc7af2b2564995aed5d6242f",
+      "current": "20eed173d29cedd43bac9db89fcbcec860128e5c4a6ae19f713e14548fb70c7a"
+    }
+  }
+}
