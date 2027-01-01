@@ -14,7 +14,8 @@
     "The greeting in the sidebar comes after six hours away instead of a day and says how many hours it was; migration 0181 adds when someone last left.",
     "A group that moves to another server gets the libraries of Everyone that are there, and what an automation sends goes out again each time it asks again.",
     "Discover leans to whoever looks and For You goes on with picks of every type; interests are read per medium. Automation notes show a title's picture, and pictures come back by themselves after a start that couldn't serve them, with more system error codes named.",
-    "What Everyone says along with another setting is sent too."
+    "What Everyone says along with another setting is sent too.",
+    "A title can be played goes by when it was there for someone, kept in availability.since by a trigger (migration 0182), and episodes that came together are one note."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -27,11 +28,11 @@
     },
     "docs/job-scheduling.md": {
       "previous": "7f876bf4d1f4c6437ad3ebd5624b08d5bfab3909a0d9468db6a339d0ad469ff4",
-      "current": "2f1114d6ab647742c151247d464e6e3023f7678ad6cc169539fb55b2bef77bf7"
+      "current": "9a89fee1d04e37da31cec98cf1d5c30fba9e6eac9fcd445143a41173d79a5c07"
     },
     "drizzle/meta/_journal.json": {
       "previous": "976075e32dadd8688483ff1d06ebb458cd8785e259ae79a06e7b7b38030c00be",
-      "current": "ece83715888c7680f65bd7639d1688aa7373d6bd736ba1755688755faa1279c1"
+      "current": "6ade985b9340ee168fc8c104c93857fa550b8e3eb126821323c522b81e993ca5"
     },
     "package.json": {
       "previous": "07168beb3598ddb306816f9457bd79f60e789671bce0eebf18e5e617eefdba66",
@@ -135,7 +136,7 @@
     },
     "src/lib/server/automations/engine.server.ts": {
       "previous": "e53d40e08c42ac33383ddd6132f80f805a333ff3460f36969c598984cc559839",
-      "current": "647333b6614b2c168006ed2a0c8c7e4b9b3e6dd2da022195a08b0f53711612a3"
+      "current": "38febe5ede65f3e9d92e2d9e416e24fee41fcad130f752247113becf5ad6cb59"
     },
     "src/lib/server/automations/store.server.ts": {
       "previous": "9923337d4920f20065e04e37739c036e9bf19913debf31c871da9cc2a649e8f2",
@@ -151,7 +152,7 @@
     },
     "src/lib/server/db/schema.ts": {
       "previous": "b02128d2605d1f062f2caca4e3db7e6b9138471bd457212cf0dcab7bac18a1ed",
-      "current": "45e4f7a8d20f2276eb53761b742c5132cdb65200ac499ee30c3f81975b60879f"
+      "current": "4a1d2fa649f3bcf1b71bd32698a924cdc8710b11e581a8cb46d69f26843207f9"
     },
     "src/lib/server/startup.ts": {
       "previous": "1d6c06657f929daa3fe8cd4bab5aed5be90a6cc174a36156abf1fe7223e87335",

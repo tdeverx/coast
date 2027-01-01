@@ -35,6 +35,8 @@ export type About = {
   stopped?: boolean;
   /** How often it went back to asking. */
   round?: number;
+  /** Several episodes that came together, in words, and their show. `title` is the first of them. */
+  part?: { show: string; words: string };
   /** What failed, or what was asked for, in words. */
   what?: string;
   /** The right that was asked for, or an invitation. */
@@ -75,7 +77,7 @@ const nameOf = async (c: Walk, id: string | undefined, table: 'users' | 'media')
   }
   return c.names.get(id)!;
 };
-const who = (c: Walk) => nameOf(c, c.run.about.person, 'users'), what = (c: Walk) => nameOf(c, c.run.about.title, 'media');
+const who = (c: Walk) => nameOf(c, c.run.about.person, 'users'), what = async (c: Walk) => { const { title, part } = c.run.about; return part ? `${await nameOf(c, part.show, 'media')} · ${part.words}` : nameOf(c, title, 'media'); };
 /** Whoever acts where a person has to: the owner. */
 async function ownerOf(c: Pick<Walk, 'db' | 'owner'>): Promise<SessionUser> {
   if (c.owner) return c.owner;
@@ -126,9 +128,9 @@ async function friendsWatched(db: Sql, people: string[]) {
 const nth = ({ round }: About) => (round ? `~${round}` : '');
 /** A note to people, kept under the run and the step so that sending it again changes nothing. */
 async function tell(c: Walk, step: Step, to: string[], kind: string, title: string, body?: string, persistent = false, actor?: string) {
-  const { about } = c.run, base = { kind, title, body, level: persistent ? 'persistent' as const : undefined };
+  const { about } = c.run, opens = about.part?.show ?? about.title, base = { kind, title, body, level: persistent ? 'persistent' as const : undefined };
   const notes: NotificationInput[] = to.map((userId) => ({ ...base, userId, sourceKey: `automation:${c.run.id}:${step.id}${nth(about)}`,
-    data: { actorId: actor ?? about.person ?? userId, subjectId: c.run.id!, destination: about.title ? `/media/${about.title}` : '/for-you', ...(about.title ? { workId: about.title } : {}) } }));
+    data: { actorId: actor ?? about.person ?? userId, subjectId: c.run.id!, destination: opens ? `/media/${opens}` : '/for-you', ...(opens ? { workId: opens } : {}) } }));
   await notifyMany(notes, c.db);
 }
 /** The admins who get far enough into Automations: the owner, and the others when the owner lets admins that far. */

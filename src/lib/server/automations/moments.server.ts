@@ -27,11 +27,61 @@ const follows = (db: Sql, person: string, title: Part, show: Part): Part => db`(
         and not exists (select 1 from tracking_state gone where gone.user_id = ${person} and gone.media_id = l.root_id and gone.dropped))))
   and not exists (select 1 from tracking_state t where t.user_id = ${person} and t.media_id in (${title}, ${show}) and (t.dropped or t.media_id = ${title} and t.watched))`;
 /** What can be played here for the first time. Episodes of one show count once a day, with the first of them. */
-const arrivals = (db: Sql, now: Date, more: Part = db``) => db<{ title: string; whole: string }[]>`select distinct on (coalesce(e.show_id, i.media_id)) i.media_id as title, coalesce(e.show_id, i.media_id) as whole
+const arrivals = (db: Sql, now: Date) => db<{ title: string; whole: string }[]>`select distinct on (coalesce(e.show_id, i.media_id)) i.media_id as title, coalesce(e.show_id, i.media_id) as whole
   from provider_items i join provider_instances s on s.id = i.instance_id join media m on m.id = i.media_id left join episodes e on e.media_id = i.media_id
   where i.arrived_at > ${back(now, hour)} and i.arrived_at > s.created_at + interval '1 day' and not m.catalogue_excluded
-    and not exists (select 1 from provider_items o where o.media_id = i.media_id and o.id <> i.id and o.arrived_at < i.arrived_at) ${more}
+    and not exists (select 1 from provider_items o where o.media_id = i.media_id and o.id <> i.id and o.arrived_at < i.arrived_at)
   order by coalesce(e.show_id, i.media_id), e.season_number, e.episode_number limit ${most}`;
+
+/** `first`: the server never had it before. `follows`: they follow it and haven't seen it. */
+type Fresh = { title: string; whole: string; season: number | null; number: number | null; at: Date; first: boolean; follows: boolean };
+/** What of a show came, in words: a whole season, the first of a new one, or how many. Nothing for a single episode that is neither, which has a name. */
+function partOf(came: Fresh[], count: number, seasons: { season: number; total: number; before: number }[]) {
+  const of = (season: number) => came.filter((one) => one.season === season);
+  const now = [...new Set(came.map(({ season }) => season!))], known = now.map((season) => ({ total: 0, before: 0, ...seasons.find((one) => one.season === season), season }));
+  const full = known.every(({ season, total }) => season > 0 && total > 1 && of(season).length >= total);
+  if (full) return now.length === 1 ? `All of season ${now[0]}` : `${now.length} seasons`;
+  const [only] = known, these = of(only.season);
+  if (now.length === 1 && only.season > 0 && !only.before && count === these.length && these.every(({ number }, at) => number === at + 1))
+    return count === 1 ? `The first episode of season ${only.season}` : `The first ${count} episodes of season ${only.season}`;
+  return count > 1 ? `${count} episodes` : undefined;
+}
+/** What someone can play now and couldn't before, one for each show. That goes by when it was there for them, not by when its file arrived: a file can lie on the
+    server for weeks before Coast finds out what it is. Coast takes in a library page by page, so a show waits until nothing of it came for ten minutes, or an hour at
+    the most. Otherwise it would speak of whichever episode happened to be first. */
+async function playable(db: Sql, now: Date, mine: boolean, id: string): Promise<Moment[]> {
+  // Another file of something they could play until lately is not news.
+  const rows = await db<Fresh[]>`select i.media_id as title, coalesce(e.show_id, i.media_id) as whole, e.season_number as season, e.episode_number as number, min(a.since) as at,
+      bool_or(coalesce(i.arrived_at > ${back(now, 2 * hour)}, true) and not exists (select 1 from provider_items o where o.media_id = i.media_id and o.id <> i.id and o.arrived_at < a.since - interval '2 hours')) as first,
+      ${mine ? follows(db, id, db`i.media_id`, db`e.show_id`) : db`true`} as follows
+    from availability a join provider_items i on i.id = a.provider_item_id join provider_instances s on s.id = i.instance_id join provider_connections c on c.id = a.connection_id
+      join media m on m.id = i.media_id left join episodes e on e.media_id = i.media_id
+    where a.user_id = ${id} and a.state = 'available' and a.since > ${back(now, 2 * hour)} and a.since > greatest(s.created_at, c.created_at) + interval '1 day' and i.kind in ('movie', 'episode') and not m.catalogue_excluded
+      and not exists (select 1 from availability o where o.user_id = a.user_id and o.media_id = a.media_id and o.id <> a.id
+        and (o.state = 'available' and (o.since is null or o.since < a.since) or o.state <> 'available' and o.since > a.since - interval '1 day'))
+    group by i.media_id, e.media_id, e.show_id, e.season_number, e.episode_number order by 2, 3, 4 limit 5000`;
+  const found: Moment[] = [], shows: { whole: string; came: Fresh[]; next: Fresh[]; key: string }[] = [];
+  const all = [...Map.groupBy(rows, (one) => one.whole)].map(([whole, came]) => ({ whole, came, next: came.filter((one) => one.follows) })).filter(({ next }) => next.length);
+  // A few that are back are news. Many at once are a drive or a library that was away.
+  const few = all.filter(({ next }) => !next.some(({ first }) => first)).length <= 3;
+  for (const { whole, came, next } of all) {
+    const first = next.some((one) => one.first), times = came.map(({ at }) => at.getTime()), last = Math.max(...times), key = `${whole}:${dateOf(new Date(last))}`, film = next[0].season === null;
+    if (!first && !few) continue;
+    if (!(film && first) && last > now.getTime() - 10 * minute && Math.min(...times) > now.getTime() - hour) continue;
+    if (film) found.push({ title: whole, person: id, key }); else shows.push({ whole, came, next, key });
+  }
+  if (shows.length) {
+    // `before`: what of the season was there for them already.
+    const seasons = await db<{ show: string; season: number; total: number; before: number }[]>`select e.show_id as show, e.season_number as season, count(*)::int as total,
+        count(*) filter (where e.media_id <> all(${db.array(shows.flatMap(({ came }) => came.map(({ title }) => title)), 'uuid')}) and exists (select 1 from availability a where a.media_id = e.media_id and a.user_id = ${id} and a.state = 'available'))::int as before
+      from episodes e join media m on m.id = e.media_id where e.show_id = any(${db.array(shows.map(({ whole }) => whole), 'uuid')}) and not m.catalogue_excluded group by 1, 2`;
+    for (const { whole, came, next, key } of shows) {
+      const words = partOf(came, next.length, seasons.filter(({ show }) => show === whole));
+      found.push({ title: next[0].title, person: id, key, ...(words ? { part: { show: whole, words } } : {}) });
+    }
+  }
+  return found.slice(0, most);
+}
 
 /** How many streams play, the oldest first. One that only changed its quality is still the same. */
 const live = (db: Sql, now: Date) => db<{ id: string }[]>`select coalesce(viewing_id, id) as id, min(created_at) as began from playback_sessions
@@ -59,8 +109,7 @@ const turned = (which: 'came' | 'gone'): Look => async (db, now, set, { id, auto
 const busy = new Map<string, number>();
 
 export const moments: Record<string, Look> = {
-  playable: async (db, now, set, { id }) => (await arrivals(db, now, db`and exists (select 1 from availability a where a.provider_item_id = i.id and a.user_id = ${id} and a.state = 'available')
-      ${set.mine ? db`and ${follows(db, id, db`i.media_id`, db`e.show_id`)}` : db``}`)).map(({ title, whole }) => ({ title, person: id, key: `${whole}:${dateOf(now)}` })),
+  playable: (db, now, set, { id }) => playable(db, now, !!set.mine, id),
   arrived: async (db, now) => (await arrivals(db, now)).map(({ whole }) => ({ title: whole, key: `${whole}:${dateOf(now)}` })),
   // Coast knows the day an episode comes out, not the hour, so it is said in the morning.
   airs: async (db, now, set, { id }) => (now.getHours() < 9 ? [] : (await db<{ title: string }[]>`select distinct on (e.show_id) e.media_id as title from episodes e join media m on m.id = e.media_id
