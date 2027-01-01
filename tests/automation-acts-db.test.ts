@@ -128,6 +128,13 @@ run('parties, links, access that ran out, achievements, new seasons and disagree
   await sql`update synced_rooms set ended_at = now() where id = ${room.id}`;
   await round(); await round();
   expect(await said(party)).toEqual([`${tag}-ann started a party with Acts movie`, `${tag}-ann’s party with Acts movie ended`]);
+  // One that waited for hours begins once there is something to play.
+  const [waits] = await sql`insert into synced_rooms(host_id, media_type, duration_seconds, created_at) values(${ann}, 'video', 0, now() - interval '5 hours') returning id`;
+  await round();
+  await sql`update synced_rooms set media_id = ${second}, duration_seconds = 100 where id = ${waits.id}`;
+  await round(); await round();
+  expect((await said(party)).slice(2)).toEqual([`${tag}-ann started a party with Acts short`]);
+  await sql`update synced_rooms set ended_at = now() - interval '1 hour' where id = ${waits.id}`;
 
   const lapsed = await own('lapsed', [step('lapsed'), note()]);
   await sql`insert into account_audit(subject_id, event) values(${ann}, 'account.exception-ended')`;

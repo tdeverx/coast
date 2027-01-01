@@ -181,9 +181,13 @@ export const moments: Record<string, Look> = {
     where delivery = 'transcode' and share_id is null and created_at > ${back(now)} order by key, created_at desc limit ${most}`,
   nearly: (db, now, _, { id }) => db<Moment[]>`select data->>'actorId' as person, w.id as title, source_key as key from notifications n join works w on w.id::text = n.data->>'subjectId'
     where n.user_id = ${id} and n.kind = 'friend-near' and n.created_at > ${back(now)} order by n.created_at limit ${most}`,
-  // One that waits without a title begins once there is something to play.
-  party: async (db, now) => (await db<{ id: string; person: string; title: string; ended: boolean; name: string; who: string }[]>`select r.id, host_id as person, media_id as title, ended_at is not null as ended, ${titleOf(db, db`r.media_id`)} as name, coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as who
-    from synced_rooms r join users u on u.id = r.host_id where media_id is not null and (r.created_at > ${back(now, hour)} or ended_at > ${back(now)}) order by r.created_at limit ${most}`).map(({ id, ended, name, who, ...one }) => ({ ...one, stopped: ended, what: ended ? `${who}’s party with ${name} ended` : `${who} started a party with ${name}`, key: `${id}:${ended}` })),
+  // One that waits without a title begins once there is something to play, however long that was.
+  party: async (db, now, _, { automation }) => {
+    const waits = await db<{ id: string }[]>`select id from synced_rooms where media_id is null and ended_at is null and created_at > ${back(now, day)}`, { gone } = changes(`${automation}:party`, new Map(waits.map(({ id }) => [id, ''])));
+    return (await db<{ id: string; person: string; title: string; ended: boolean; name: string; who: string }[]>`select r.id, host_id as person, media_id as title, ended_at is not null as ended, ${titleOf(db, db`r.media_id`)} as name, coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as who
+      from synced_rooms r join users u on u.id = r.host_id where media_id is not null and (r.created_at > ${back(now, hour)} or ended_at > ${back(now)} or r.id = any(${db.array(gone.map(([id]) => id), 'uuid')})) order by r.created_at limit ${most}`)
+      .map(({ id, ended, name, who, ...one }) => ({ ...one, stopped: ended, what: ended ? `${who}’s party with ${name} ended` : `${who} started a party with ${name}`, key: `${id}:${ended}` }));
+  },
   // What the owner was told about parties: their own, and those they are asked to.
   planned: async (db, now, set, { id }) => (await db<{ person: string; title: string | null; what: string; source: string; at: Date }[]>`select coalesce(n.data->>'actorId', n.user_id::text) as person, w.id as title, n.title as what, n.source_key as source, n.created_at as at
       from notifications n left join works w on w.id::text = n.data->>'workId' where n.user_id = ${id} and n.kind = 'planning' and n.created_at > ${back(now)} and n.source_key like 'plan:%:%' order by n.created_at limit ${most}`).flatMap(({ source, title, at, ...one }) => {
