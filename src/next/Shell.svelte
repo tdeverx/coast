@@ -34,7 +34,6 @@
   import { telling } from './reports/telling';
   import { askFor, asking } from './requests/asking';
   import { leftToAsk } from './requests/words';
-  import { asker } from './ask.svelte';
   import { Hub, provideHub } from './hub/hub.svelte';
   import { Yours } from './settings/yours.svelte';
   import { onDevice, wearThemes } from './settings/themes.svelte';
@@ -170,12 +169,6 @@
     if (first === 'search') { if (page.url.pathname !== '/search') void search.seek(searchParams); return true; }
     if (first === 'planning' && hub.planning.can && searchParams.has('party')) { void hub.planning.read(); hub.plan(`party:${searchParams.get('party')}`); return true; }
     // What an email or another app leads to.
-    // Join the party on someone's Discord profile. A browser only plays after a press, so it asks here.
-    if (first === 'for-you' && searchParams.has('join')) {
-      const who = searchParams.get('join')!;
-      if (hub.may().parties && who !== user?.id) asker.now = { title: 'Join the party?', message: 'You watch along from where they are.', yes: 'Join', run: () => void hub.going.along(who) };
-      return true;
-    }
     if (first === 'for-you' && searchParams.has('friends') && hub.may().friends) { hub.meet(); return true; }
     if (first === 'for-you' && searchParams.has('notifications')) { hub.hear('activity'); return true; }
     // An address in Backstage someone came to with a PIN.

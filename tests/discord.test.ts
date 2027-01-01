@@ -8,14 +8,18 @@ const film: On = { category: 'screen', title: 'Dune', of: null, season: null, ep
 
 test('a movie, an episode, a song and a book each read right on Discord', () => {
   expect(activityOf(film, '1')).toMatchObject({ type: 3, name: 'Dune', details: '2021', timestamps: { start: '1000', end: '9000000' }, assets: { large_image: 'https://image.tmdb.org/t/p/w500/abc.jpg', large_text: 'Dune' } });
-  expect(activityOf({ ...film, title: 'Pilot', of: 'Severance', season: 1, episode: 2 }, '1')).toMatchObject({ type: 3, name: 'Severance', details: 'S1 E2: Pilot' });
+  expect(activityOf({ ...film, title: 'Pilot', of: 'Severance', season: 1, episode: 2 }, '1')).toMatchObject({ type: 3, name: 'Severance', details: 'S1 E2 “Pilot”' });
+  const named = (title: string) => activityOf({ ...film, title, of: 'Severance', season: 1, episode: 2 }, '1').details;
+  for (const none of ['', 'Episode 2', '2']) expect(named(none)).toBe('S1 E2');
+  expect(named('a'.repeat(200))).toMatch(/…”$/);
+  expect(named('a'.repeat(200))!.length).toBeLessThanOrEqual(128);
   expect(activityOf({ ...film, category: 'music', title: 'Song', of: 'Band', art: null }, '1')).toMatchObject({ type: 2, name: 'Band', details: 'Song', assets: undefined });
   expect(activityOf({ ...film, category: 'reading', title: 'Low Tide', of: 'Ada Moss', start: null, end: null }, '1')).toMatchObject({ type: 0, name: 'Coast', details: 'Reading Low Tide', state: 'Ada Moss', timestamps: undefined });
 });
-test('paused has no time, and only a party to join has a button', () => {
+test('paused has no time, and the way to GitHub is always there', () => {
   expect(activityOf({ ...film, paused: true }, '1')).toMatchObject({ state: 'Paused', timestamps: undefined });
-  expect(activityOf(film, '1')).not.toHaveProperty('buttons');
-  expect(activityOf(film, '1', 'https://coast.example/for-you?join=x')).toMatchObject({ buttons: ['Join the party'], metadata: { button_urls: ['https://coast.example/for-you?join=x'] } });
+  expect(activityOf(film, '1')).toMatchObject({ buttons: ['Coast on GitHub'], metadata: { button_urls: ['https://github.com/tdeverx/coast'] } });
+  expect(activityOf(film, '1', '2')).toMatchObject({ buttons: ['Ask to join', 'Coast on GitHub'], metadata: { button_urls: ['https://discord.com/users/2', 'https://github.com/tdeverx/coast'] } });
 });
 test('what is too long is cut, and too short is left out', () => {
   expect(activityOf({ ...film, title: 'a'.repeat(200) }, '1').name).toHaveLength(128);

@@ -58,7 +58,7 @@ export const logins: Service[] = [
       onOff('discord-screen', 'Movies and shows', 'film', true, { keeps: 'discord.screen', needs: 'discord-status', also: 'discord watching' }),
       onOff('discord-music', 'Music', 'music', true, { keeps: 'discord.music', needs: 'discord-status', also: 'discord listening' }),
       onOff('discord-reading', 'Books and comics', 'book', true, { keeps: 'discord.reading', needs: 'discord-status', also: 'discord reading' }),
-      onOff('discord-join', 'Join the party button', 'party', true, { keeps: 'discord.join', needs: 'discord-status', line: 'While your status is Open. It shows where your Coast is', also: 'discord watch together' }),
+      onOff('discord-join', 'Ask to join button', 'party', true, { keeps: 'discord.join', needs: 'discord-status', line: 'While your status is Open. It opens your Discord profile, where they can write to you', also: 'discord watch together' }),
     ] },
     { id: 'discord-in', name: 'Signing in', settings: [
       onOff('discord-signs-in', 'Sign in with Discord', 'key', false, { keeps: 'discord.signIn', also: 'discord login' }),

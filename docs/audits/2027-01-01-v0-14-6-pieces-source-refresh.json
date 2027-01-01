@@ -5,7 +5,8 @@
   "review": [
     "0.14.6: the test that counts new directors holds on New Year's morning.",
     "0.14.6: movies and shows are matched by what they are made of and how that goes together (assets/taste-details.bin holds words and weights, nothing about single titles).",
-    "Settings says why Discord sent someone back without linking, and the Discord guide names the Social SDK form as required."
+    "Settings says why Discord sent someone back without linking, and the Discord guide names the Social SDK form as required.",
+    "The Discord status shows a title's background art with its logo, drawn here and kept by Discord, and its party button asks on Discord instead of opening this server."
   ],
   "files": {
     "Dockerfile": {
@@ -19,6 +20,14 @@
     "package.json": {
       "previous": "74e880044e0db3e75bf03368dfd5e586f626473713c0c997dcb7a7ac5c97df80",
       "current": "07168beb3598ddb306816f9457bd79f60e789671bce0eebf18e5e617eefdba66"
+    },
+    "src/hooks.server.ts": {
+      "previous": "43e71c41e9eba7d5041a3fc95593a1ad42fbbba73244b86f37e1a1fd6932127c",
+      "current": "5b8820e4410555be95adc27e9f1ee9b84681dbdaef0b5c6e86be8f5572a9ae63"
+    },
+    "src/lib/providers/tmdb/adapter.server.ts": {
+      "previous": "1aacef859c6c0c479e8317487bae9a4b72c8daacb0cf8f0cc7af5c7100d1e38e",
+      "current": "9221b049c3175f774fe678d7e6c64aec418d7444ccd6469f32ad60127d6c170e"
     },
     "src/lib/social/taste-cache.server.ts": {
       "previous": "1010d8c5bed100f81dd8fcf26625b71e25d018e48702c030a525ee7c97ed6a07",
@@ -46,7 +55,7 @@
     },
     "src/next/Shell.svelte": {
       "previous": "0febebdc6088cfbf3d67aae3a977b7dbbbe5bfb84c496208d2c154f1b633a5b9",
-      "current": "2e6e3e4e9459d4d6e9812fdd00764885b2102b74047383efdd45c0cc343d9cb8"
+      "current": "ffa45d33c3b92d7cf6d762b279612a9b51485e7521fae41b98c249d7391b5575"
     },
     "src/next/taste/words.ts": {
       "previous": "7aa825148503ef8f0cc41513166c426172ed2de00ca0d9acaa9281afb37a06a6",
