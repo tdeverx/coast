@@ -6,7 +6,8 @@
     "0.14.6: the test that counts new directors holds on New Year's morning.",
     "0.14.6: movies and shows are matched by what they are made of and how that goes together (assets/taste-details.bin holds words and weights, nothing about single titles).",
     "Settings says why Discord sent someone back without linking, and the Discord guide names the Social SDK form as required.",
-    "The Discord status shows a title's background art with its logo, drawn here and kept by Discord, and its party button asks on Discord instead of opening this server."
+    "The Discord status shows a title's background art with its logo, drawn here and kept by Discord, and its party button asks on Discord instead of opening this server.",
+    "Movies and shows bring the tags of each Jellyfin server along as tags of the title, and the shared vocabulary keeps narrower queer themes under Queer."
   ],
   "files": {
     "Dockerfile": {
@@ -15,7 +16,7 @@
     },
     "docs/taste-match.md": {
       "previous": "e4a387b52d25af54fa0c55e749b97997c6383b82777e1804d95e77e0830b0833",
-      "current": "8142c62749127f94c269c782f58f26e83d203aac59956c9e00ee1e721e3e1d23"
+      "current": "bd3c492c417b1e3c58a7e68c1d21ffa7bdc90577243c9d6778dc4c2cc7539dea"
     },
     "package.json": {
       "previous": "74e880044e0db3e75bf03368dfd5e586f626473713c0c997dcb7a7ac5c97df80",
@@ -25,13 +26,21 @@
       "previous": "43e71c41e9eba7d5041a3fc95593a1ad42fbbba73244b86f37e1a1fd6932127c",
       "current": "5b8820e4410555be95adc27e9f1ee9b84681dbdaef0b5c6e86be8f5572a9ae63"
     },
+    "src/lib/catalogue/service.server.ts": {
+      "previous": "a3056439c2e5702be294383935dd008681ff2a8a174e628e154c1163e2c69171",
+      "current": "5d9c4c98b78c631633ba84c8556aa475166edd592661c0b9fb02376cf1b1e976"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "067ecd33189340f7c0750d952fdfaefe969a45bad3ca01fff2f2c00c6efd6294",
+      "current": "ecabf330341b9ddbbd49a31d1c95682cf94e2dc06986830e951afabe6271ac2a"
+    },
     "src/lib/providers/tmdb/adapter.server.ts": {
       "previous": "1aacef859c6c0c479e8317487bae9a4b72c8daacb0cf8f0cc7af5c7100d1e38e",
       "current": "9221b049c3175f774fe678d7e6c64aec418d7444ccd6469f32ad60127d6c170e"
     },
     "src/lib/social/taste-cache.server.ts": {
       "previous": "1010d8c5bed100f81dd8fcf26625b71e25d018e48702c030a525ee7c97ed6a07",
-      "current": "9b546fe12d1a937284a650737e807a19972b0d521d272bbac180feeb3847486b"
+      "current": "2db1955bb23239b7ce9b722ff2faef7595c50d403eff13f6343928cd2100b5cd"
     },
     "src/lib/social/taste-personal-evidence.server.ts": {
       "previous": "a2879741df23b93662c07d654d771c48bcf534833f6670f7d0dd1965634c9767",
@@ -53,6 +62,22 @@
       "previous": "964d5396e02b6148d29250e2a1922c6a3b3f46b5c2c4022a96521b217119614c",
       "current": "db956908adb5fc2090e9204381afceed88af96a05f8f91ffbfbd32c1d4ae7bb7"
     },
+    "src/lib/social/work-features.server.ts": {
+      "previous": "2a9c8983c343dd969ffbf75126693dabd6e80ba0dba8fd2cd0951eb39298a441",
+      "current": "625fb8e2e72899c29b6e26a855ccc9370f3ccc7330f90aba4011a93c587335ca"
+    },
+    "src/lib/sync/jellyfin-catalogue.server.ts": {
+      "previous": "91348ad42af6c3399ef92b58661721eac0e48a5689ce13f5f5551029bf5226c5",
+      "current": "2b486fe6c6f02fd2539f30de202d31f48d66e6fb6e2ea141c8bdfe6be1c9fa0c"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "997424c926552c0cf61cc7c666b1e9c78d1394e1ee1fd1ed9fe54b42141c8c8b",
+      "current": "f502f6dae70c54cd3635ebe20c1172466cbbaba4e5fc5e4928f72b8e6701cb01"
+    },
+    "src/lib/topics/words.ts": {
+      "previous": "147f0410f666ebd35d66908c03e151754aca658d0c4caf34446a448a1e50121b",
+      "current": "1bd62601683fd6c376ba38f5edd2db23e0372d62c5d5e95fafac9be88718f060"
+    },
     "src/next/Shell.svelte": {
       "previous": "0febebdc6088cfbf3d67aae3a977b7dbbbe5bfb84c496208d2c154f1b633a5b9",
       "current": "ffa45d33c3b92d7cf6d762b279612a9b51485e7521fae41b98c249d7391b5575"
@@ -68,6 +93,10 @@
     "tests/taste-cache-db.test.ts": {
       "previous": "0d52fde0277a010f3a92d9df0583344229221222772b82b4c7b17583363a8e53",
       "current": "9a6dc59f738c020f701517c3b40ae0c1bf04ab94716bf0f19569f017ad0f997c"
+    },
+    "tests/taste-feedback.test.ts": {
+      "previous": "fa31e3163bb533c0f6180d69858276428f522053da34e2e803a26fc569016917",
+      "current": "691d3820a2e4e4842721b5eb0397935c7fd30d5aa4816a2fa7150e5cae716a65"
     },
     "tests/taste-personal-publication-db.test.ts": {
       "previous": "d627ff7c4870636ea283823e6f610d40d78653b459b3b3f88c91b2143ffc2900",

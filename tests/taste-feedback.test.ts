@@ -26,7 +26,7 @@ test('unprompted combinations can distinguish an exception from both of its part
     expect(hit.score!).toBeGreaterThanOrEqual(80);
     const reasons = measuredReasons({...hit, native:hit.score, rule:'personal'},[],new Map());
     expect(reasons[0].name).toContain(genre);
-    expect(reasons[0].name).toContain(theme === 'Queer' ? 'Queer stories' : 'Other themes');
+    expect(reasons[0].name).toContain(theme === 'Queer' ? 'Queer' : 'Other themes');
     expect(reasons[0].name).not.toContain('Tidal clock');
     expect(reasons[0].points).toBeGreaterThan(0);
     expect(scorePersonalTaste(profile, pair(true, false)).score!).toBeLessThan(50);

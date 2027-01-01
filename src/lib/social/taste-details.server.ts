@@ -3,6 +3,7 @@ import {join} from 'node:path';
 import {DetailModel,type DetailVote,type TitleFacts} from './taste-details';
 import {familyKeys,type MatchMetadata} from './taste-personal-evidence.server';
 import type {PersonalTasteObservation} from './taste-personal';
+import {isOwnTag} from './own-tags';
 import type {TasteFeature,TasteFeatures} from './taste-profile';
 
 /** `COAST_TASTE=personal` goes back to matches from the personal fit alone. */
@@ -22,7 +23,7 @@ const names=(list?:TasteFeature[])=>(list??[]).map(item=>item.name);
 const ids=(list?:TasteFeature[])=>(list??[]).map(item=>item.id);
 export function titleFacts(features:TasteFeatures,meta?:Pick<MatchMetadata,'year'|'audience'>):TitleFacts{
   const audience=meta?.audience;
-  return {genres:names(features.genres),tags:[...names(features.tags),...names(features.themes)],year:meta?.year??null,
+  return {genres:names(features.genres),tags:[...names(features.tags),...names(features.themes)],own:names(features.tags?.filter(isOwnTag)),year:meta?.year??null,
     audience:audience&&audience.votes>0&&audience.scale>0?{score:audience.score,scale:audience.scale,votes:audience.votes}:null,
     directors:ids(features.directors),writers:ids(features.writers),cast:ids(features.cast),studios:[...ids(features.studios),...ids(features.networks)],
     series:ids(features.franchises),composers:ids(features.composers)};
