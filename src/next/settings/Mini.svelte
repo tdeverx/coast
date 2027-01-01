@@ -30,7 +30,7 @@
 
 <Stack>
   {#each shown as { name, tabs } (name)}
-    <Cells label={name}>
+    <Cells title={name}>
       {#each tabs as { id, label, icon } (id)}<Cell {icon} {label} value={said[id]} opens onclick={() => onopen(id)} />{/each}
     </Cells>
   {/each}

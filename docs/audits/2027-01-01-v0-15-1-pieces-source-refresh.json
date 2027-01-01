@@ -6,9 +6,18 @@
     "The money stat comes off movie pages.",
     "You and a friend have a page that compares what you both gave stars.",
     "The line over a title sets its parts apart like the facts, without commas.",
-    "A narrower genre or theme page says which wider one it belongs to."
+    "A narrower genre or theme page says which wider one it belongs to.",
+    "Backstage is built like the hub, in eight parts, and settings stand in named groups."
   ],
   "files": {
+    "docs/behaviour.md": {
+      "previous": "435e9f1c1467a5cf4dd350ac3fe6e0babdfba58d95eae427a16baeaad265232d",
+      "current": "771c941d387e3c73c196c535b511251ca7828719bd5da4364821f34caa7a8f0c"
+    },
+    "docs/job-scheduling.md": {
+      "previous": "9a89fee1d04e37da31cec98cf1d5c30fba9e6eac9fcd445143a41173d79a5c07",
+      "current": "13bada8b67a4438ad1602a78c90a73c2528e41223dbdbf9fc8b2afee6e37f4cf"
+    },
     "docs/social.md": {
       "previous": "cdd35ab18cbadc9fadf301006b1901a735fa2e01cd9ca45c9c788b9c204b1c78",
       "current": "abd7171ae093ee06260f0aa2d0588b0dd02c6c083af0078f9509e68e091d04ff"
@@ -29,6 +38,10 @@
       "previous": "a8cb1368691cfd051d3b596a9d865eadd58b60fe8017066ba98c339abbbd9af2",
       "current": "63852f51e79d434cc464e244b7ab97b1fa97440777542a3c8fa9a85adc75c36e"
     },
+    "src/lib/server/auth/invites.server.ts": {
+      "previous": "eb83bf34fb8829b6ccfc851f26a5054a0eec232a011d8b1567e6f42ef046e98f",
+      "current": "02fdd9a13e5de9a00e234f8139c1acfb5e6dd8e53b4cfeb15b41ab844190cdd3"
+    },
     "src/next/genres/sheet.svelte.ts": {
       "previous": "e9d09dfdc20fb4ab90adda385282516b1ac141dd48119d75657551ed7b86a983",
       "current": "2b38db5d99916fce7f01a7daee21cf7584ea1a352d35c43711eeb2b90e0ccae1"
@@ -36,6 +49,26 @@
     "src/next/reading/words.ts": {
       "previous": "dab8f114bc53c2e728369716187770f904f17f568a4c350bbbf37b84d6254f18",
       "current": "4641eac62a2026917d5db164b315c79775208bcb5c1f038e69acf5cfa2ab08f8"
+    },
+    "src/next/search/doors.ts": {
+      "previous": "caec256ae3d440f63c71fc291ea83c46c08c4ce847535cc6b68a7ce1c8c472bf",
+      "current": "be336627c71d64562d3a0de569c40ce7d4d0f853df91c461eee1e4bf93b021ca"
+    },
+    "src/next/settings/backstage/Quick.svelte": {
+      "previous": "1072da40fd67e3f03b8497a2e7ab64886d22f74a5808a4cde22d31d09223ace2",
+      "current": "a3d327bc935de11297d832184d37a5306190172ccce746b96ce1e82542c666ac"
+    },
+    "src/next/settings/backstage/Watches.svelte": {
+      "previous": "6f7e169f6f573baf87ecafad2afc555d2865b88e52071359958073d9ad3875b0",
+      "current": "bc1f9785772b18fd982e1cd49c89cde068d94bb3f18568ce0ee256a188a0deaa"
+    },
+    "src/next/settings/backstage/running.svelte.ts": {
+      "previous": "7a956e176490a469c507debf0b341f1cd9e184102d99e3924bffa0338f8fc72c",
+      "current": "9c439b7481468d7dc06c850153245f828b0d116f15330ec6dd05259ca26feac5"
+    },
+    "src/next/settings/yours.ts": {
+      "previous": "412b7c4daa5c0e7add0c04e8c7848e237ec12abd92727e4f02d13a77b86cda02",
+      "current": "2f484b3bd600aed37ff03146f1fb59eaf0164efabf0065b3e35378e0fcd79f60"
     },
     "src/next/title/sheet.svelte.ts": {
       "previous": "a69a7902ed913cd990e292cf6273186e7613dcd9c9863d3f3d3b22ad95c86018",
@@ -47,7 +80,11 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "76aa2ca97f9dfd0fd1bcbf380aa38d4150c3f59963729866c4cdccab92e9c38b",
-      "current": "2dee33d46b2a236145777046cc1861e2215a39310fda19db8b68e5e0dee5141b"
+      "current": "05ffe84c641e01d7d9ebd553b88bbae2bc81f30e2560359dd143346781902305"
+    },
+    "tests/next-search-doors.test.ts": {
+      "previous": "5d1b7e75383cd1fca3399ddcf0d9173261aa248adb9d7e7d6518752dd404c2bd",
+      "current": "aa03c1ae186f30e821c06a03b5cd566c5b5aee8c80901c77125e09e733f1ac94"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "20eed173d29cedd43bac9db89fcbcec860128e5c4a6ae19f713e14548fb70c7a",

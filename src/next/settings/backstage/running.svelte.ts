@@ -32,7 +32,7 @@ export class Running {
     void what.load(what.stage === 'ready').catch(() => { /* What is shown stays. */ });
   };
   /** The part an automation stands in, by what it is about. */
-  about = (id: string): PartId | undefined => { const one = this.kept.one(id); return one && (one.about ? ({ requests: 'library', playback: 'playing', tasks: 'upkeep' } as const)[one.about] : one.ready ? 'messages' : 'upkeep'); };
+  about = (id: string): PartId | undefined => { const one = this.kept.one(id); return one && (one.about ? ({ requests: 'requests', playback: 'playback', tasks: 'automations' } as const)[one.about] : one.ready ? 'messages' : 'automations'); };
   /** What stands over a page. */
   titleOf = (address: string): string => {
     const [area, id] = address.split('/');

@@ -1,4 +1,4 @@
-<!-- Who watches right now, each with what is known of it. On Backstage's first page and under what goes on. -->
+<!-- Who watches right now, each with what is known of it. On Backstage's first page, with the way to what was watched before. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Bars, Cell, Cells, Stack, Widget } from 'coastal';
@@ -39,5 +39,6 @@
     {/snippet}</Cell>
     {:else}{#if now.stage === 'failed'}<Again onretry={() => void now.load()} />{:else}<Cell icon="moon" label={now.stage === 'loading' ? 'Looking' : 'Nobody'} busy={now.stage === 'loading'} />{/if}{/each}
     {#each now.issues as one, i (i)}<Cell icon="warning" tone="warning" label={one.server} line={plain(one.message)} long opens={may('automations')} onclick={may('automations') ? () => onopen('automations/streams') : undefined} />{/each}
+    <Cell icon="history" label="Watched lately" opens onclick={() => onopen('server/watched')} />
   </Cells>
 </Stack>

@@ -33,7 +33,7 @@ describe('what else the search opens', () => {
   });
   test('a page in the settings is one that is there, by the name that stands over it', () => {
     for (const { path, note } of pages(everything, does)) if (path?.length) { expect(yours.map(({ id }) => id)).toContain(path[0]!); expect(titleOf([path[0]!])).toBe(note!); }
-    for (const id of ['theme', 'grey', 'mix', 'passkeys', 'devices', 'credits']) { const one = pages(everything, does).find((door) => door.id === id)!; expect(titleOf(one.path!)).toBe(one.name); }
+    for (const id of ['theme', 'grey', 'season', 'mix', 'passkeys', 'devices', 'credits']) { const one = pages(everything, does).find((door) => door.id === id)!; expect(titleOf(one.path!)).toBe(one.name); }
   });
   test('people find it by the words they would use', () => {
     for (const [text, id] of [['notifications', 'activity'], ['log out', 'leave'], ['sign out', 'leave'], ['switch profile', 'who'], ['2fa', 'second'], ['avatar', 'picture'], ['dark', 'theme'], ['playlist', 'list'], ['watch party', 'plan'], ['discord', 'webhooks'], ['jobs', 'tasks'], ['broken', 'told'], ['cache', 'forget']] as const) expect(finds(text)).toContain(id);

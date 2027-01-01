@@ -15,5 +15,5 @@
 {:else}<Cells title="Running now">{#if stage === 'failed'}<Again onretry={() => void works.load()} />{:else}<Cell icon="moon" label={!view ? 'Looking' : view.developer ? 'Nothing starts by itself in developer mode' : 'Nothing'} busy={!view} />{/if}</Cells>{/if}
 {#if view?.next.length || view?.waiting}<Cells title="Next">
   {#each view.next as { id, name, icon, at } (id)}<Cell icon={icon as IconName} label={name} value={comes(at, view.now)} opens onclick={() => open(id)} />{/each}
-  {#if view.waiting}<Cell icon="hourglass" label="Waiting for a time or an answer" value={`${view.waiting}`} opens onclick={() => onopen('automations')} />{/if}
+  {#if view.waiting}<Cell icon="hourglass" label="Waiting for a time or an answer" value={`${view.waiting}`} />{/if}
 </Cells>{/if}
