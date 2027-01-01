@@ -4,6 +4,7 @@ import { mixChoices, mixCommand, mixOf } from '../src/lib/mix/service.server';
 import { progressPlayback, startPlayback } from '../src/lib/playback/service.server';
 import * as connections from '../src/lib/providers/jellyfin/connection.server';
 import { removeHistory } from '../src/lib/sync/history-removal.server';
+import { executeJellyfinScrobble } from '../src/lib/sync/jellyfin.server';
 import { importJellyfinPlayback } from '../src/lib/sync/jellyfin-playback.server';
 import { recordedWatches } from '../src/lib/core/tracking/recorded-watches.server';
 import { encryptCredential } from '../src/lib/server/security/credentials';
@@ -17,6 +18,8 @@ const id = () => crypto.randomUUID(), user = id(), jellyfin = id(), account = id
 const browser = { containers: ['mp4'], videoCodecs: ['h264'], audioCodecs: ['aac'], nativeHls: false, hlsJs: true } as const;
 const long = 1200, old = '2020-01-01T20:00:00Z';
 let restore = () => {};
+/** What Jellyfin was told. */
+const heard: [string, number][] = [];
 
 beforeAll(async () => {
   if (process.env.COAST_DB_TEST !== '1') return;
@@ -49,6 +52,7 @@ beforeAll(async () => {
     const context = await original(...given);
     context.adapter.identity = async () => ({ id: 'synthetic', name: 'Fixture', version: 'fixture' });
     context.adapter.mediaSegments = async () => []; context.adapter.playbackChapters = async () => []; context.adapter.mediaCrop = async () => null;
+    context.adapter.scrobble = async (event, { positionSeconds }) => { heard.push([event, positionSeconds]); };
     context.adapter.playbackInfo = async () => ({ playSessionId: id(), sources: [{ id: 'source', name: 'Original', container: 'mp4', bitrate: 1_000_000, durationSeconds: long, directPlay: true, directStream: true, transcoding: false, raw: {}, streams: [{ type: 'Video', codec: 'h264', index: 0 }, { type: 'Audio', codec: 'aac', index: 1 }] } as PlaybackSource] });
     return context;
   });
@@ -172,4 +176,20 @@ run('only what is on can play in it, and a file that is gone makes way', async (
   await getSql()`update availability set state = 'missing' where media_id = ${parts[0]!}`;
   try { expect(await mixOf(user)).toMatchObject({ at: 0, list: [{ item: { id: parts[1] } }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}] }); }
   finally { await getSql()`update availability set state = 'available' where media_id = ${parts[0]!}`; }
+});
+
+run('another quality halfway tells Jellyfin nothing, and only the end does when asked for', async () => {
+  const tell = async () => { heard.length = 0; for (const { kind, payload } of await queued()) if (kind === 'jellyfin.scrobble') await executeJellyfinScrobble(user, account, payload); await getSql()`delete from outbox_actions where user_id = ${user}`; return [...heard]; };
+  await act({ action: 'add', workId: show });
+  const { item } = (await mixOf(user)).list[0]!, session = await startPlayback(user, { mediaId: item.id, mix: true, browser });
+  await progressPlayback(user, session.id, { event: 'start', positionSeconds: 0 });
+  await getSql()`update playback_sessions set updated_at = now() - interval '2 hours' where id = ${session.id}`;
+  await progressPlayback(user, session.id, { event: 'pause', positionSeconds: 600, playedSeconds: 600, durationSeconds: long });
+  expect(await startPlayback(user, { mediaId: item.id, reconfigureSessionId: session.id, reconfigurePosition: 600, browser })).toMatchObject({ mix: true });
+  expect((await queued()).length).toBeGreaterThan(0);
+  expect(await tell()).toEqual([]);
+  await act({ action: 'tell', on: true });
+  await getSql()`update playback_sessions set state = 'stopped' where user_id = ${user}`;
+  await play(long, 'ended', 600);
+  expect(await tell()).toEqual([['start', 0], ['stop', long]]);
 });

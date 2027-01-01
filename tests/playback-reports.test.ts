@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {createPlaybackReports} from '../src/lib/playback/reports';
+import {createPlaybackReports,insist} from '../src/lib/playback/reports';
 const deferred=()=>{let resolve!:(value:boolean)=>void;const promise=new Promise<boolean>(done=>resolve=done);return {promise,resolve};};
 const settle=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
 
@@ -54,4 +54,14 @@ test('the actual player stops at a withdrawn report acknowledgement without subm
   expect(await fixture.report('progress')).toBe(false);expect(calls).toEqual(['start']);
   expect(closed).toEqual(replaced?[]:[[true,true]]);expect(pauses).toEqual(replaced?[]:[true]);
  }
+});
+
+test('what is over is told again until it is heard, and no longer once it does not matter',async()=>{
+ const said=(answers:boolean[])=>{let asked=0;return {send:async()=>answers[asked++]??false,asked:()=>asked};};
+ const late=said([false,true]);
+ expect(await insist(late.send,()=>true,3,0)).toBe(true);expect(late.asked()).toBe(2);
+ const never=said([]);
+ expect(await insist(never.send,()=>true,3,0)).toBe(false);expect(never.asked()).toBe(3);
+ const left=said([]);
+ expect(await insist(left.send,()=>left.asked()<1,3,0)).toBe(false);expect(left.asked()).toBe(1);
 });

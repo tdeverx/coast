@@ -26,3 +26,12 @@ export function createPlaybackReports() {
     return promise;
   };
 }
+
+/** Says it again until it is heard, a few times with a moment between. `on` is asked before each, for when it no longer matters. */
+export async function insist(send: () => Promise<boolean>, on: () => boolean, /** by hand */ times = 3, /** In milliseconds. by hand */ pause = 2000): Promise<boolean> {
+  for (let i = 0; i < times && on(); i++) {
+    if (i) await new Promise(done => setTimeout(done, pause));
+    if (on() && await send()) return true;
+  }
+  return false;
+}

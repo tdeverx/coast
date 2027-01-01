@@ -24,7 +24,7 @@ import { keepSubtitleTimes, keptSubtitleTimes, shiftCues, withSubtitleTime } fro
 import { actualPlayedDelta } from '#lib/playback/listening.js';
 import { noCrop, resolveFrameCrop, videoFitStyle } from '#lib/playback/crop.js';
 import { message, capturePlaybackApi } from '#lib/ui/client.js';
-import { createPlaybackReports } from '#lib/playback/reports.js';
+import { createPlaybackReports, insist } from '#lib/playback/reports.js';
 import { createPlaybackStop, PlaybackSavePending, type PlaybackSave } from '#lib/playback/stop.js';
 import { useClient, reportFailure, reportImportFailure } from '#lib/ui/client-context.js';
 import { feedbackForViewer, type Feedback } from '#lib/ui/action-feedback.svelte.js';
@@ -718,6 +718,12 @@ export function createPlaybackEngine(options: {
     await refreshContinuation();
   }
 
+  /** What is over was heard of. Where the server wasn't reached at its end it is told again, as what comes next depends on it. */
+  async function settle() {
+    const id = player.session?.id;
+    return saved || (saved = await insist(() => report('ended'), () => !!id && player.session?.id === id));
+  }
+
   async function loadSequenceNext(after: string) {
     if(!player.session?.sequence)return;
     skippedEntry={sessionId:player.session.id,entryId:after};
@@ -1041,7 +1047,7 @@ export function createPlaybackEngine(options: {
   reportImportFailure(()=>startupImportError, 'current-viewer');
   reportFailure(()=>trackingNotice, undefined, 'current-viewer');
   return {
-    player, preview, subtitles, update, metadata, tracePlayback, publishSystemPosition, playing, paused, waiting, seekingStarted, seekingEnded, ended, nativeFailure, videoReady, subtitleOutcome, subtitleAdded, delaySubtitles, updateCaptions, renderCaption, expandCurrent, playContinuation, refreshContinuation, loadSequenceNext, close, seek, toggle, mutePlayback, changeVideo, switchEdition, applySubtitles, fullscreen,
+    player, preview, subtitles, update, metadata, tracePlayback, publishSystemPosition, playing, paused, waiting, seekingStarted, seekingEnded, ended, nativeFailure, videoReady, subtitleOutcome, subtitleAdded, delaySubtitles, updateCaptions, renderCaption, expandCurrent, playContinuation, refreshContinuation, settle, loadSequenceNext, close, seek, toggle, mutePlayback, changeVideo, switchEdition, applySubtitles, fullscreen,
     get audioMode() { return audioMode; },
     get sharedMode() { return sharedMode; },
     get active() { return active; },

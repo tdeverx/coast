@@ -7,7 +7,8 @@
     "An SVG logo on TMDB no longer costs a title its other pictures and its trailer.",
     "An admin who may change titles sees all artwork there is of one, Jellyfin's included.",
     "Each picture on a title's page of images says how large it is, for admins who may change titles.",
-    "Someone's own mix of what they have seen, on like live television"
+    "Someone's own mix of what they have seen, on like live television",
+    "A mix tells Jellyfin nothing halfway, and goes on after a missed report"
   ],
   "files": {
     "coastal/elements/Icon.svelte": {
@@ -76,7 +77,11 @@
     },
     "src/lib/playback/engine.svelte.ts": {
       "previous": "bdb4b6e305183f694b59c1ffdfb07baeb95d9a881ec1caa73b059eed471146b6",
-      "current": "ab7b6d6d9a5b282faa53de9b77a54c4496b528012851c4bc93d672fbd11f6e87"
+      "current": "13b642477526cf450795b1b0ef778fef9c17017ac4421069358014683625d2e8"
+    },
+    "src/lib/playback/reports.ts": {
+      "previous": "785206512a7b1459381c005cc9d4c9511a36d0eb814e39f3cd8c7b36d139bea9",
+      "current": "f2202ea6b9e3ac07813bf42610d67fb4fc17abba9ad27eb9d1126bf2cff109e5"
     },
     "src/lib/playback/service.server.ts": {
       "previous": "8f354d3faa6ddec1b02974211d6a98a715eb95a6778fb615825c0b62d609d30e",
@@ -118,6 +123,10 @@
       "previous": "65e91418891ac4ae1c01a7f2e9b7dc5ae16cd96a8726d9c2d1d9d87a3f08fe79",
       "current": "141c31738bcb564ee2b2b74a7f49484fd894bfb09fa795a640edac655dd46b1c"
     },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "f6d0680ef9485bfe9400a8bb68ed26ec2db92b4701e4f603f33d849431777104",
+      "current": "be35935fd3f56e46f45528ecf0b1531e77cd912b5f450b5f31d1a4da854d7646"
+    },
     "src/lib/sync/trakt-export.server.ts": {
       "previous": "3c5654dde5c7da13fc8151899b5728eb62ddd873b7916e06374840e67a01541e",
       "current": "69d034c7ab3b1e2cb545f15d5ce8192b0482a60a461e3dce711d56a695a7319e"
@@ -157,6 +166,10 @@
     "tests/performance-audit-register.test.ts": {
       "previous": "4c4ffd7acb039971283ceab66d9d2a0d2fca90c4f55f4da03c9843236562125a",
       "current": "f70aeac2d4452cea8fad57755aaa3814f7430eb61f5297a3f5efaa87b68580c3"
+    },
+    "tests/playback-reports.test.ts": {
+      "previous": "94f4890a2b5fa912047f6f10246fafc6427acc7e40520aca48cff958fc1e1d94",
+      "current": "8da8d4ffc05c30d2ee5d15dcb75ea3193b05ebb64dd1866d8a050c14ad9abdc7"
     },
     "tests/progress-state-admission-db.test.ts": {
       "previous": "13a2379629e34f1fce1f59f0cef9250d7189d2f08db4eec7d2a7a1c31e2f41fe",

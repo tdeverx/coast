@@ -26,6 +26,7 @@ import { jobCheckpoint, jobExecution, assertJobLease, jobLeaseValidSql, JobYield
 import { logDiagnostic } from '#lib/server/diagnostics/index.js';
 import * as v from 'valibot';
 import { and, eq, isNull, ne, or, sql, inArray, lte } from 'drizzle-orm';
+import { APART } from '#lib/core/tracking/apart.js';
 import { getDb, getSql, type Database } from '#lib/server/db/index.js';
 import {
   availability,
@@ -1631,7 +1632,10 @@ export async function executeJellyfinScrobble(
   if (!item) return;
   const { adapter, connection } = await getJellyfin(userId, connectionId);
   if(session.accountGeneration!==connection.accountGeneration || session.shareId)return;
-  if (data.cleanupOnly) {
+  // What plays in someone's own mix is only told once it is over, and only if they asked for that. Every other stop of it, wherever it comes from, just ends the stream.
+  const quiet = session.mix && !(await getDb().select({ id: trackingEvents.id }).from(trackingEvents).where(and(eq(trackingEvents.userId, userId), eq(trackingEvents.source, APART),
+    eq(trackingEvents.sourceEventId, `playback:${session.viewingId ?? session.id}`), eq(trackingEvents.value, true))).limit(1)).length;
+  if (data.cleanupOnly || quiet) {
     if (session.delivery === 'hls' && session.providerSessionId)
       await adapter.stopEncoding(session.providerDeviceId ?? userId, session.providerSessionId);
     return;
