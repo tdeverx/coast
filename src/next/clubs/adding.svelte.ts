@@ -4,10 +4,8 @@ import type { SearchAnswer } from '#lib/search-answer.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import { api } from '#lib/ui/client.js';
 import type { Finder } from '../search/finder';
-import { shownOf } from '../titles';
+import { workOf } from './far';
 
-/** The title as a whole, whoever's copy of it this is. */
-export const workOf = (item: ShelfItem) => shownOf(item).thing?.workId ?? item.id;
 const fits = ({ kind }: ShelfItem) => (kinds as readonly string[]).includes(kind);
 
 export class Adding {

@@ -27,6 +27,6 @@
   <Button bare material="none" icon="chat" label={club.fresh ? `Group chat, ${club.fresh} new` : 'Group chat'} count={club.fresh} onclick={chat} />
   {#if whole}<Button bare material="none" icon="friends" label="Who is in it" onclick={() => hub.clubs.open('about', club.id)} />{/if}
 {/snippet}
-<Card across={whole} size="large" shape="wide" icon="friends" name={club.name} line={night ? meetsOf(night) : onOf(club.now.map(({ title }) => shownOf(title).name))}
+<Card across={whole} size="large" shape="wide" name={club.name} line={night ? meetsOf(night) : onOf(club.now.map(({ title }) => shownOf(title).name))}
   badges={who.length ? [{ id: 'who', label: names(who), faces: faces(who) }] : []} corners={{ 'top-left': ['who'] }} {leads} {does} wall={arts}
   onclick={whole ? undefined : open} />

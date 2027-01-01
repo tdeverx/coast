@@ -20,7 +20,7 @@ export function clubLine({ club, spots, now, trip, may }: { club: ClubPage; spot
     pages: [wayBack(!!trip.away, () => trip.line?.back())],
     playing: {
       kind: 'page', one: 'place', step: 1, id: club.id, title: club.name, at, length: spots.length, look: trip.look, chapters: spots.map(({ name }, at) => ({ at, title: name })),
-      what: (to) => { const spot = spots[Math.max(0, Math.min(spots.length - 1, Math.floor(to)))]!; return { id: spot.id, name: spot.name, line: spot.line, art: spot.art, at: spot.name, rest: '' }; },
+      what: (to) => { const spot = spots[Math.max(0, Math.min(spots.length - 1, Math.floor(to)))]!; return { id: spot.id, name: spot.name, line: spot.line, art: spot.art, at: '', rest: '' }; },
     },
   };
 }

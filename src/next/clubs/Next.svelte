@@ -9,7 +9,7 @@
   import { iconOf } from '../pictures';
   import { shownOf } from '../titles';
   import { face, faces } from '../together/words';
-  import { workOf } from './adding.svelte';
+  import { workOf } from './far';
   import { names } from './words';
   let { club }: { club: ClubPage } = $props();
   const hub = useHub();

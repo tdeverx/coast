@@ -4,7 +4,7 @@
   import { Button } from 'coastal';
   import type { Hub } from '../hub/hub.svelte';
   import { shownOf } from '../titles';
-  import { workOf } from './adding.svelte';
+  import { workOf } from './far';
   let { hub }: { hub: Hub } = $props();
   const { clubs } = $derived(hub), { adding } = $derived(clubs);
   const missing = $derived(!adding?.who.length ? 'Pick who is in it' : !adding.titles.length ? 'Pick something to begin with' : undefined);

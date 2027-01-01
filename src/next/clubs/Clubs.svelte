@@ -16,7 +16,7 @@
 <Section title="Your clubs" size="large" end={clubs.length || asks.length ? start : undefined} instead={clubs.length || asks.length ? undefined : none} {onnear}>
   {#each asks as ask (ask.id)}
     {#snippet no()}<Button bare material="none" icon="close" label="No thanks" disabled={hub.clubs.busy} onclick={() => answer(ask, false)} />{/snippet}
-    <Card size="large" shape="wide" icon="friends" name={ask.name} line={`${ask.by ? `${ask.by.username} asks you in` : 'You are asked in'}. ${people(ask.people)}`}
+    <Card size="large" shape="wide" name={ask.name} line={`${ask.by ? `${ask.by.username} asks you in` : 'You are asked in'}. ${people(ask.people)}`}
       badges={ask.by ? [{ id: 'who', label: ask.by.username, faces: [face(ask.by)] }] : []} corners={{ 'top-left': ['who'] }}
       leads={{ icon: 'check', label: 'Join' }} does={no} onclick={() => answer(ask, true)} />
   {/each}

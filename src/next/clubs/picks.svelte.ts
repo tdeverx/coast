@@ -2,8 +2,9 @@
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { Finder } from '../search/finder';
 import { shownOf } from '../titles';
-import { workOf, type Adding } from './adding.svelte';
+import type { Adding } from './adding.svelte';
 import type { Clubs } from './all.svelte';
+import { workOf } from './far';
 
 export class Picks implements Pick<Finder, 'has' | 'pick'> {
   constructor(private clubs: Clubs, private adding: Adding) {}

@@ -8,7 +8,8 @@
   import type { Hub } from '../hub/hub.svelte';
   import { shownOf } from '../titles';
   import Trouble from '../Trouble.svelte';
-  import { workOf, type Adding } from './adding.svelte';
+  import type { Adding } from './adding.svelte';
+  import { workOf } from './far';
   import { Picks } from './picks.svelte';
   let { hub, adding, club }: { hub: Hub; adding: Adding; club?: ClubTile } = $props();
   const picks = $derived(new Picks(hub.clubs, adding)), fresh = $derived(adding.as === 'new');
@@ -19,12 +20,13 @@
   const people = $derived(hub.friends.accounts.map(({ id, name, art }) => { const comes = adding.who.includes(id); return { name, art, near: comes ? 1 : 0, sign: comes ? '👋' : undefined, open: () => adding.brings(id) }; }));
   /** What was searched for stays in sight, also when it was not kept. */
   const all = $derived([...adding.titles.filter((one) => !adding.kept?.some((two) => workOf(two) === workOf(one))), ...(adding.kept ?? [])]);
-  const busy = $derived(fresh ? adding.titles.length > 0 : all.some(picks.has));
+  /** In one that is there nothing is being picked, so it only says what became of it. */
+  const became = (title: ShelfItem) => (fresh ? undefined : picks.on(title) ? { id: 'is', label: 'You are on it', icon: 'check' as const } : adding.as === 'suggest' && picks.idea(title) ? { id: 'is', label: picks.has(title) ? 'Your vote' : 'Suggested', icon: 'thumbsUp' as const } : undefined);
 </script>
 
 {#snippet card(title: ShelfItem)}
-  {@const shown = shownOf(title)}
-  <Card name={shown.name} caption shape={heard(title) ? 'square' : 'poster'} art={shown.talls} picked={busy ? picks.has(title) : undefined} onclick={() => picks.pick(title)} />
+  {@const shown = shownOf(title)}{@const is = became(title)}
+  <Card name={shown.name} caption shape={heard(title) ? 'square' : 'poster'} art={shown.talls} picked={fresh && adding.titles.length ? picks.has(title) : undefined} badges={is ? [is] : []} corners={{ 'top-left': ['is'] }} onclick={() => picks.pick(title)} />
 {/snippet}
 {#snippet nothing()}{#if adding.lost}<Trouble what="What you kept" onretry={() => void adding.keeps()} />{:else}<Empty icon="bookmark" title="Nothing kept for later" line="Search for something instead." />{/if}{/snippet}
 {#snippet comes()}<Waiting as="tiles" many={2} />{/snippet}

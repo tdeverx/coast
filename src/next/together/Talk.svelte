@@ -42,18 +42,22 @@
     word, place: !theirs && (!i || over(all[i - 1]!) !== over(word)) ? over(word) : undefined,
   })));
   // A chat opens at its end, and stays there while more is said. Whoever reads further up stays where they are.
-  let scroller = $state<HTMLElement>(), last = '', under = 0;
+  let scroller = $state<HTMLElement>(), last = '', under = 0, ends = false;
   const near = () => !scroller || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < scroller.clientHeight / 2;
+  const toEnd = () => scroller?.scrollTo({ top: scroller.scrollHeight, behavior: 'instant' });
+  /** What was only guessed has its real height now, so the end is a bit further. */
+  const laid = () => { if (!chats || !ends) return; if (near()) toEnd(); else ends = false; };
   $effect.pre(() => {
     const newest = lines.at(-1)?.word, first = !last;
     if (!chats || !newest || newest.id === last) return;
     const goes = first || newest.mine || untrack(near);
     last = newest.id;
-    if (goes) void tick().then(() => scroller?.scrollTo({ top: scroller.scrollHeight, behavior: 'instant' }));
+    if (goes) { ends = true; void tick().then(toEnd); }
     if (club) untrack(() => hub.clubs.seen(club.id));
   });
   /** What came before goes in above, and what is read stays where it is. */
   async function earlier() {
+    ends = false;
     under = scroller ? scroller.scrollHeight - scroller.scrollTop : 0;
     await talk.more();
     await tick();
@@ -126,7 +130,7 @@
         </Cells>
       {/if}
       {#if lines.length}
-        <Lazy bind:scroller label={theirs ? 'Answers' : chats ? 'Messages' : 'Comments'} items={lines} key={one => one.word.id} onend={chats ? undefined : () => void talk.more()}>
+        <Lazy bind:scroller label={theirs ? 'Answers' : chats ? 'Messages' : 'Comments'} items={lines} key={one => one.word.id} onlaid={laid} onend={chats ? undefined : () => void talk.more()}>
           {#snippet children({ word, place })}
             <Stack gap="nest">
               {#if place}<Text quiet>{place}</Text>{/if}

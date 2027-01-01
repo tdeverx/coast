@@ -23,10 +23,11 @@
   import { many, month } from '../when';
   import { Trip } from '../world/trip.svelte';
   import { written } from 'coastal/plain';
+  import { waitsOf } from './far';
   import Feature from './Feature.svelte';
   import { clubLine, type Spot } from './line';
   import Next from './Next.svelte';
-  import { meetsOf, onOf, waitsOf } from './words';
+  import { meetsOf, onOf } from './words';
   let { id, onname }: { id: string; /** Hears what it is called, for the name of the tab. */ onname?: (name: string) => void } = $props();
   const hub = useHub(), bar = useBar(), trip = new Trip();
   let stage = $state<'loading' | 'ready' | 'gone' | 'failed'>('loading'), earlier = $state(false);
@@ -65,7 +66,7 @@
     ...(behind.length ? [{ id: 'weeks', name: 'Lately', line: many(behind.length, 'place'), art: artOf(behind[0]!.item ?? behind[0]!.round.title) }] : []),
     { id: 'top', name: 'Now', line: onOf(club.rounds.map(({ title }) => name(title))), art: club.rounds[0] && artOf(club.rounds[0].title) },
     ...(nights.length ? [{ id: 'nights', name: 'Soon', line: meetsOf(nights[0]!), art: nights[0]!.titles[0] && artOf(nights[0]!.titles[0]) }] : []),
-    { id: 'next', name: 'Next', line: onOf(club.ideas.slice(0, 2).map(({ title }) => name(title))), art: club.ideas[0] && artOf(club.ideas[0].title) },
+    { id: 'next', name: 'Next', line: club.ideas.length ? onOf(club.ideas.slice(0, 2).map(({ title }) => name(title))) : 'Nothing suggested yet', art: club.ideas[0] && artOf(club.ideas[0].title) },
   ]);
   const spot = (id: string) => spots.findIndex((one) => one.id === id);
   const can = $derived(canOf(page.data));

@@ -27,7 +27,7 @@ Alpha means features are still going in. Beta starts once they are all in and th
 | 0.12, alpha | One long pass over speed, the kit and the way through Coast; light and dark themes; phones, an installable app and notifications; automations, requests and Backstage | |
 | 0.13, alpha | Statistics and calendar | Seeing and cancelling your own plans; reactions along the timeline; watching without tracking; episodes as cards; missing episodes and specials; content warnings |
 | 0.14, alpha | Widgets and a dashboard | The sidebar, profiles, favourites in your own order, privacy for each profile row, profile pictures |
-| 0.15, alpha | Challenges, achievements and recaps; may move to after 1.0 without holding it up | |
+| 0.15, alpha | Clubs | Challenges, achievements and recaps; may move to after 1.0 without holding it up |
 | 0.16, alpha | Seasons and holidays | Recent searches and saved filters; Library and Collection together, and why a title is in your Collection; undo and unsaved edits; list descriptions; book clean-up; games in full; a personal title and artwork |
 | 0.17, alpha ends | Version numbers, a stable image, exports; then the new interface becomes the default | A clearer first visit; Caps Lock feedback; old settings links |
 | 1.0 beta 1 | No new features from here. Accessibility, and tests on real browsers, devices and services | Hardware encoding, larger parties, load with many people |
@@ -79,7 +79,7 @@ The table above says where each part goes. Whether each gap is built is still op
 
 ## Parked
 
-Clubs, group feeds and polls, comic levels from collection to issue ([investigation](audits/2026-10-17-comic-collection-providers.md)), comparing profiles, synchronising a browser with VRChat, and following, user discovery and cross-instance friendships. Direct messages, mentions, mute and block were never decided. Watching what plays in other Jellyfin apps was only kept as a discussion. Lists made together and more providers wait for a decision. Nobody picks these up without being asked.
+Group feeds and polls, comic levels from collection to issue ([investigation](audits/2026-10-17-comic-collection-providers.md)), comparing profiles, synchronising a browser with VRChat, and following, user discovery and cross-instance friendships. Direct messages, mentions, mute and block were never decided. Watching what plays in other Jellyfin apps was only kept as a discussion. Lists made together and more providers wait for a decision. Nobody picks these up without being asked.
 
 <a id="performance-follow-up--remaining-acceptance-23-october-2026"></a>
 
