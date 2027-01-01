@@ -100,7 +100,7 @@
         </Stack></Stop>
       {/each}
       {#if behind.length}<Stop id="weeks" says="Lately" passed by="top" from={spot('weeks')} to={spot('weeks') + 1}><Section title="The weeks before">
-        {#each behind as { round, place, item, last } (`${round.id} ${partOf(place)}`)}
+        {#each behind as { round, place, item, last } (last.id)}
           {@const title = shownOf(round.title)}{@const part = item ? shownOf(item) : undefined}
           {#snippet nest()}<Group down><Bubble line={lineOf(last)} lines={2} you={face(last)} /></Group>{/snippet}
           <Card shape="wide" caption name={partOf(place)} line={part ? `${title.name}, ${part.name}` : title.name} icon={iconOf(title.kind)} art={(part ?? title).thumbs} {nest} onclick={() => talk(round)} />
