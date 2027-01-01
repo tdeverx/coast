@@ -1,31 +1,49 @@
 <!-- A profile to stick things on, sheets of stickers made from a library by rules alone, and a page with all of them. What is stuck stays, also after a reload. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Avatar, Button, Cell, Dock, Frame, Page, Section, Segmented, Stack, Surface, Text } from '../../coastal';
+  import { Avatar, Button, Cell, Cells, Dock, Frame, Page, Section, Segmented, Stack, Surface, Text } from '../../coastal';
   import { people } from '../hub/people';
-  import back from '../collecting/art/ring-road-wide.webp?url';
+  import canyon from '../collecting/art/canyon-wide.webp?url';
+  import oasis from '../collecting/art/the-well-wide.webp?url';
+  import ring from '../collecting/art/ring-road-wide.webp?url';
+  import storm from '../collecting/art/black-rock-wide.webp?url';
   import { Stickers } from './scene.js';
-  import { artOf, kindOf, kinds, moods, sheetOf, tintOf, type Kind, type Library, type Stuck } from './sheets';
+  import { artOf, finishFor, kindOf, kinds, moods, sheetOf, tintOf, type Kind, type Library, type Stuck } from './sheets';
   import { bareId } from './layers.js';
   import { sound } from './sound.js';
+  import { alone, apart, hold, many as lots, pressed, type Held, type Look } from './stress.js';
 
   const { library }: { library: Library } = $props();
-  const me = people[1]!, key = 'coast-library-stickers-1', { titles, count, times, models } = library, media = [...new Set(titles.map(({ medium }) => medium))];
+  const me = people[1]!, key = 'coast-library-heroes-1', older = 'coast-library-stickers-1', tries = 'coast-library-stress-1', { titles, count, times, models } = library, media = [...new Set(titles.map(({ medium }) => medium))];
   // A few are there already, so the first one of yours has something to land on.
   const places = [[-0.12, 0.29, 0.14], [-0.02, 0.17, -0.2], [-0.16, 0.05, -0.12], [-0.03, -0.09, 0.1], [-0.15, -0.2, 0.2], [-0.01, -0.3, 0.05]] as const, wanted: [Kind, string, string?][] = [['thing', 'plain'], ['echo', 'shiny', 'print.medium.own'], ['popout', 'glow'], ['number', 'plain+own+glitter'], ['popout', 'holo+own'], ['shape', 'gold']];
   const narrow = matchMedia('(max-width: 760px)'), low = [[-0.3, 0.0, 0.14], [0.02, 0.01, -0.2], [0.32, 0.0, -0.12], [0.3, 0.15, 0.1], [-0.12, -0.08, 0.2], [0.2, -0.1, 0.05]] as const;
   const before = (): Stuck[] => wanted.flatMap(([kind, finish, on], i) => { const from = titles.map((title, at) => ({ title, at })).filter(({ title }) => title.kinds.includes(kind)), one = from[(i * 17 + 5) % from.length], spot = (narrow.matches ? low : places)[i]!; return one ? [{ id: `${one.at}/${kind}${on ? `~${on}` : ''}`, finish, x: spot[0], y: spot[1], turn: spot[2] }] : []; });
   /** Some kinds became one, one became a layer, and pixels went. What was stuck before that stays, as what it is now. */
   const now = (one: Stuck): Stuck => { const [at, kind] = String(one?.id).split('/'), has = titles[Number(at)]?.kinds ?? []; if (kind === 'stand') return { ...one, id: `${at}/popout` }; if (kind === 'print' || kind === 'pixel') return { ...one, id: `${at}/${(['cutout', 'art', 'shape'] as Kind[]).find((k) => has.includes(k))}${kind === 'print' ? '~print.medium.own' : ''}` }; return kind?.includes('~pixel') ? { ...one, id: bareId(one.id) } : one; };
-  const kept = (): Stuck[] => { try { const all = JSON.parse(localStorage.getItem(key) ?? 'null'); if (Array.isArray(all)) return all.map(now).filter((one) => typeof one?.id === 'string' && titles[Number(one.id.split('/')[0])]?.kinds.includes(kindOf(one.id)) && [one.x, one.y, one.turn].every(Number.isFinite)); } catch { /* none, then */ } return before(); };
-  const stuck = kept(), good = titles.map((_, at) => at).filter((at) => titles[at]!.kinds.includes('art') && titles[at]!.kinds.includes('cutout'));
+  /** Someone has a few heroes and shows one. Each keeps what is stuck on it. What was stuck when there was only one is on the first. */
+  const heroes = [{ name: 'Ringed planet', back: ring }, { name: 'Lighthouse', back: storm }, { name: 'Oasis', back: oasis }, { name: 'Canyon', back: canyon }];
+  const sound_ = (all: unknown): Stuck[] => (Array.isArray(all) ? all.map(now).filter((one) => typeof one?.id === 'string' && titles[Number(one.id.split('/')[0])]?.kinds.includes(kindOf(one.id)) && [one.x, one.y, one.turn].every(Number.isFinite)) : []);
+  const read = (from: string): unknown => { try { return JSON.parse(localStorage.getItem(from) ?? 'null'); } catch { return null; } };
+  const kept = (): { at: number; on: Stuck[][] } => { const all = read(key) as { at?: number; on?: unknown[] } | null, one = read(older); return Array.isArray(all?.on) ? { at: heroes[all.at ?? 0] ? all.at ?? 0 : 0, on: heroes.map((_, i) => sound_(all.on![i])) } : { at: 0, on: heroes.map((_, i) => (i ? [] : Array.isArray(one) ? sound_(one) : before())) }; };
+  const first = kept(), good = titles.map((_, at) => at).filter((at) => titles[at]!.kinds.includes('art') && titles[at]!.kinds.includes('cutout'));
 
-  let many = $state(stuck.length), hand = $state(false), loud = $state(true), dark = $state(false), finish = $state('plain'), foil = $state('own'), glitter = $state(false), view = $state('wall'), front = $state(0);
+  let hero = $state(first.at), on = $state.raw(first.on), turning = $state(false), asked = $state.raw<{ one: Stuck; x: number; y: number }>();
+  let many = $derived(on[hero]!.length), hand = $state(false), loud = $state(true), dark = $state(false), finish = $state('plain'), foil = $state('own'), glitter = $state(false), view = $state('wall'), front = $state(0);
   // A title at random, never one that was just there.
   let seen: number[] = [];
   const draw = (medium?: string) => { const all = titles.map((_, at) => at).filter((at) => !medium || titles[at]!.medium === medium); let left = all.filter((at) => !seen.includes(at)); if (!left.length) { seen = seen.filter((at) => !all.includes(at)); left = all; } const at = left[Math.floor(Math.random() * left.length)]!; seen.push(at); return sheetOf(library, at); };
   const start = good.find((at) => titles[at]!.mood === 'vibrant') ?? good[0] ?? 0, next = good.find((at) => at !== start && titles[at]!.medium === 'Shows') ?? good[1] ?? 1; seen.push(start, next);
-  const stickers = new Stickers({ first: [sheetOf(library, start), sheetOf(library, next)], more: () => draw(), art: artOf(library), tint: tintOf(library), stuck, told: (now) => { many = now.stuck.length; hand = now.hand; front = now.front ?? front; try { localStorage.setItem(key, JSON.stringify(now.stuck)); } catch { /* not kept, then */ } } });
+  const stickers = new Stickers({ first: [sheetOf(library, start), sheetOf(library, next)], more: () => draw(), art: artOf(library), tint: tintOf(library), stuck: first.on[first.at]!, told: (now) => { hand = now.hand; front = now.front ?? front; if (turning || view === 'stress') return; on = on.with(hero, now.stuck); save(); } });
+  const save = () => { try { localStorage.setItem(key, JSON.stringify({ at: hero, on })); } catch { /* not kept, then */ } };
+  const go = async (to: number) => { asked = undefined; if (turning || hand || to === hero) return; turning = true; hero = to; await stickers.show(on[to]!); turning = false; save(); };
+  /** It only leaves a hero for another one, and only once it is stuck there. */
+  const same = (a: Stuck, b: Stuck) => a.id === b.id && a.x === b.x && a.y === b.y && a.turn === b.turn;
+  const move = async (to: number) => {
+    const { one } = asked!, was = hero; if (hand || turning) return; await go(to);
+    await stickers.lift(one, (stuck) => { if (!stuck) { setTimeout(() => void go(was)); return; } const i = on[was]!.findIndex((other) => same(other, one)); on = on.with(was, on[was]!.filter((_, at) => at !== i)); });
+  };
+  stickers.picked = (one, at) => { asked = one && at && view === 'wall' && !hand ? { one, ...at } : undefined; };
   /** What it is printed on, whether it glitters, and in whose colours it shines: three choices that go together. */
   const print = () => stickers.print((own) => { const [base, ...more] = own.split('+'), on = finish === 'mixed' ? base! : finish, shines = glitter || (finish === 'mixed' && more.includes('glitter')); return [on, ...(foil === 'own' ? ['own'] : []), ...(shines ? ['glitter'] : [])].join('+'); });
   print();
@@ -38,11 +56,33 @@
   const foiled = $derived(glitter || finish === 'holo' || finish === 'mixed');
   const hush = () => { loud = !loud; sound.on = loud; };
   const lights = () => { dark = !dark; stickers.dark(dark); };
-  const open = (at: number, said?: string) => { view = 'wall'; const [on, as] = said?.split('~') ?? []; if (on) { printing = !!as; relayer(); } if (on) { finish = on; if (dark !== (on === 'glow')) lights(); print(); } seen.push(at); void stickers.bring(sheetOf(library, at)); };
+  const open = (at: number, said?: string) => { look('wall'); const [on, as] = said?.split('~') ?? []; if (on) { printing = !!as; relayer(); } if (on) { finish = on; if (dark !== (on === 'glow')) lights(); print(); } seen.push(at); void stickers.bring(sheetOf(library, at)); };
   let small = $state(narrow.matches), told = $state(!narrow.matches);
   onMount(() => { const hear = () => (small = narrow.matches); narrow.addEventListener('change', hear); return () => narrow.removeEventListener('change', hear); });
 
-  const views = [{ value: 'wall', label: 'Stick' }, { value: 'packs', label: 'Packs' }, { value: 'examples', label: 'Examples' }, { value: 'colours', label: 'Colours' }, { value: 'all', label: 'See all' }];
+  /* How many it can hold */
+  type Row = Held & { apart?: Look };
+  const counts = [50, 100, 250, 500, 1000, 2500, 5000], most = narrow.matches ? 250 : 500, told_ = (n: number) => n.toLocaleString('en');
+  const last = read(tries) as { rows?: Row[]; doing?: string; wide?: number } | null;
+  let rows = $state.raw<Row[]>(last?.rows ?? []), filled = $state('100'), doing = $state(''), broke = $state(last?.doing ?? '');
+  const note = (now: string) => { doing = now; try { localStorage.setItem(tries, JSON.stringify({ rows, doing: now })); } catch { /* not kept, then */ } };
+  let running: Promise<void> | undefined; const gone = () => view !== 'stress', run = (what: Promise<void>) => { running = what; };
+  const fill = async (n: number) => { if (doing) return; doing = `Sticking ${told_(n)}`; hold(stickers, true); await pressed(stickers, lots(n, titles, finishFor), 200); hold(stickers, false); doing = ''; };
+  /** All of them one after the other. Each by itself stops as soon as it stutters badly, since more would only freeze the page. */
+  const test = async () => {
+    if (doing) return; rows = []; broke = ''; let fine = true; hold(stickers, true);
+    for (const n of [0, ...counts]) { filled = String(n || 50); note(`Pressing ${told_(n)} into one picture`); const ones = lots(n, titles, finishFor), row: Row = await pressed(stickers, ones); if (gone()) break; rows = [...rows, row];
+      if (n && n <= most && fine) { note(`Drawing ${told_(n)} by themselves`); row.apart = await apart(stickers, ones); rows = [...rows.slice(0, -1), { ...row }]; fine = row.apart.fps > rows[1]!.fps / 4; } }
+    hold(stickers, false); note('');
+  };
+  /** A hero with a few on it is what the others are held against. */
+  const tested = $derived(rows.filter(({ n }) => n)), base = $derived(tested[0]), smooth = (look?: Look) => !!look && !!base && look.fps > base.fps * 0.85 && look.late < base.late * 1.5 + 4;
+  const verdict = $derived.by(() => { if (tested.length < 2 || doing) return ''; const most = tested.findLast(smooth)!.n, own = tested.findLast((row) => smooth(row.apart))?.n, slow = tested.find((row) => row.apart && !smooth(row.apart));
+    return `Pressed into one picture, ${told_(most)} move as smoothly as ${base!.n}. ${slow ? (own ? `Drawn by themselves they get slower after ${told_(own)}.` : `Drawn by themselves even ${slow.n} are slower.`) : `Drawn by themselves ${told_(own ?? 0)} are still fine, and I stopped there.`}`; });
+  /** Stress fills a hero of its own. What is stuck on yours comes back afterwards. */
+  const look = (to: string) => { const from = view; view = to; asked = undefined; if (to === from || (to !== 'stress' && from !== 'stress')) return; if (to === 'stress') run(fill(Number(filled))); else { turning = true; void (running ?? Promise.resolve()).then(async () => { if (view !== 'stress') { await stickers.show(on[hero]!); alone(stickers, false); } turning = false; }); } };
+
+  const views = [{ value: 'wall', label: 'Stick' }, { value: 'packs', label: 'Packs' }, { value: 'examples', label: 'Examples' }, { value: 'colours', label: 'Colours' }, { value: 'all', label: 'See all' }, { value: 'stress', label: 'Stress test' }];
   const foils = [{ value: 'own', label: 'Artwork’s' }, { value: 'rainbow', label: 'Rainbow' }], roles = ['Ground', 'Front', 'Third', 'Light', 'Dark'], sources = { cover: 'Cover', wide: 'Wide', logo: 'Logo', cutout: 'Cutout' };
   const felt = moods.map(([mood, name, says]) => ({ mood, name, says, of: titles.flatMap((title, at) => (title.mood === mood ? [at] : [])) })).filter(({ of }) => of.length), feels = (at: number) => moods.find(([mood]) => mood === titles[at]!.mood)!;
   const shows = (at: number) => (['logo', 'name', 'popout', 'echo', 'thing', 'number', 'colours'] as Kind[]).filter((kind) => titles[at]!.kinds.includes(kind)).slice(0, 5);
@@ -69,13 +109,22 @@
 {/snippet}
 {#snippet row(at: number)}<div class="row"><div class="facts"><Stack gap="nest"><Text as="h3" lines={1}>{titles[at]!.name}</Text>{@render origin(at)}</Stack></div><div class="pieces">{#each shows(at) as kind (kind)}{@render piece(at, kind)}{/each}</div></div>{/snippet}
 {#snippet content()}
-  <div class="wall" class:dark class:away={view !== 'wall'}>
+  <div class="wall" class:dark class:away={view !== 'wall' && view !== 'stress'} class:busy={view === 'stress'}>
     <div class="moves">
-      <img src={back} alt="" />
-      <div class="hands" role="application" aria-label={`Your profile with ${many} stickers on it. Pull one off the sheet and drop it here`} {@attach (host: HTMLElement) => stickers.on(host)}></div>
+      {#each heroes as { name, back }, i (name)}<img src={back} alt="" class:shown={i === hero} />{/each}
+      <div class="hands" role="application" aria-label={`${heroes[hero]!.name}, a hero with ${many} stickers on it. Pull one off the sheet and drop it here. Press one that is stuck to move it to another hero`} {@attach (host: HTMLElement) => stickers.on(host)}></div>
     </div>
-    <div class="who" class:hand class:low={foiled}><Stack gap="nest"><div class="face"><Avatar name={me.name} art={me.face} size="fill" /></div><Text as="h1" role="hero">{me.name}</Text><Text quiet>{many === 1 ? '1 sticker, there for good' : many ? `${many} stickers, there for good` : 'Nothing stuck here yet'}</Text></Stack></div>
+    {#if view !== 'stress'}<div class="who" class:hand class:low={foiled}><Stack gap="nest"><div class="face"><Avatar name={me.name} art={me.face} size="fill" /></div><Text as="h1" role="hero">{me.name}</Text><Text quiet>{many === 1 ? '1 sticker, there for good' : many ? `${many} stickers, there for good` : 'Nothing stuck here yet'}</Text></Stack></div>{/if}
   </div>
+  {#if asked && view === 'wall'}<div class="ask" style:left={`min(${asked.x}px, 100vw - var(--size-panel) * 0.7 - var(--space-edge))`} style:top={`min(${asked.y}px, 100svh - var(--size-control) * 8)`}><Cells label="Move it to another hero"><Cell heading label="Move it to" />{#each heroes as { name, back }, i (name)}{#if i !== hero}<Cell label={name} art={back} value={String(on[i]!.length)} onclick={() => void move(i)} />{/if}{/each}</Cells></div>{/if}
+  {#if view === 'stress'}<div class="made stress"><Surface material="glass" size="panel"><div class="inner"><Stack gap="nest">
+    <Stack gap="tight"><Text as="h2">{doing || (rows.length ? 'This device' : 'How many can one hero hold?')}</Text>
+      <Text role="small" quiet>{doing ? 'Leave the page open and in front.' : broke ? `The page closed last time during: ${broke.toLowerCase()}.` : verdict || 'Press a number to see it, or run the whole test. It takes a minute or two.'}</Text></Stack>
+    {#if rows.length}<div class="table" role="table" aria-label="What was measured">
+      <div role="row">{#each ['Stickers', 'Opens in', 'One picture', 'By itself', 'Can be seen'] as head (head)}<span role="columnheader"><Text role="small" quiet>{head}</Text></span>{/each}</div>
+      {#each rows as row (row.n)}<div role="row">{#each [told_(row.n), seconds(row.opens), `${Math.round(row.fps)} fps`, row.apart ? `${Math.round(row.apart.fps)} fps` : '–', row.n ? told_(row.seen) : '–'] as cell, i (i)}<span role="cell"><Text role="small" counts quiet={cell === '–'}>{cell}</Text></span>{/each}</div>{/each}
+    </div>{/if}
+  </Stack></div></Surface></div>{/if}
   {#if view === 'wall' && told}<div class="made" class:hand class:low={foiled}><Surface material="glass" size="panel"><div class="inner"><Stack gap="nest"><Stack gap="tight"><Text as="h2" lines={1}>{titles[front]!.name}</Text><Text role="small" quiet>{feels(front)[1]}, {titles[front]!.pulled.length} colours found</Text></Stack>{@render origin(front)}</Stack></div></Surface></div>{/if}
   {#if view === 'colours'}
     <Page>
@@ -182,22 +231,25 @@
 {#snippet choices(list: [string, string][], now: string, set: (value: string) => void)}{#each list as [value, label] (value)}<Cell {label} pressed={value === now} onclick={() => { set(value); relayer(); }} />{/each}{/snippet}
 {#snippet howBig()}{@render choices(details, detail, (value) => (detail = value))}{/snippet}
 {#snippet inWhat()}{@render choices(colourings, inks, (value) => (inks = value))}{/snippet}
+{#snippet titles_()}<Button icon="user" label={heroes[hero]!.name} menu={which} /><Button icon="shuffle" bare={small} label="Another title" menu={pick} />{/snippet}
 {#snippet printed()}
-  <div class="foot"><Button label="Screen print" pressed={printing} onclick={() => { printing = !printing; relayer(); }} />{#if printing}<Button label={small ? named(details, detail).split(' ')[0]! : named(details, detail)} menu={howBig} /><Button label={small ? 'Colours' : named(colourings, inks)} menu={inWhat} />{/if}</div>
+  <div class="foot">{#if small}{@render titles_()}{/if}<Button label="Screen print" pressed={printing} onclick={() => { printing = !printing; relayer(); }} />{#if printing}<Button label={small ? named(details, detail).split(' ')[0]! : named(details, detail)} menu={howBig} /><Button label={small ? 'Colours' : named(colourings, inks)} menu={inWhat} />{/if}</div>
   <Segmented label="What they are printed on" options={finishes} bind:value={finish} onchange={print} />
   <Button bare={small} icon="sparkle" label="Glitter" pressed={glitter} onclick={() => { glitter = !glitter; print(); }} />
   {#if small}{@render from()}{@render rest()}{/if}
   {#if foiled}<Segmented label="The colours holo and glitter shine in" options={foils} bind:value={foil} onchange={print} />{/if}
 {/snippet}
+{#snippet which()}{#each heroes as { name, back }, i (name)}<Cell label={name} art={back} value={String(on[i]!.length)} pressed={i === hero} onclick={() => void go(i)} />{/each}{/snippet}
+{#snippet fills()}<Segmented label="How many are stuck on it" options={counts.map((n) => ({ value: String(n), label: told_(n), disabled: !!doing }))} bind:value={filled} onchange={() => run(fill(Number(filled)))} /><Button label="Run the whole test" busy={!!doing} onclick={() => run(test())} />{/snippet}
 {#snippet pick()}{#each media as medium (medium)}<Cell label={medium} onclick={() => { void stickers.bring(draw(medium)); }} />{/each}{/snippet}
 {#snippet bar()}
   <Dock at="top">
-    {#snippet start()}<Stack across><Segmented label="What to look at" options={views} bind:value={view} /></Stack>{/snippet}
-    {#snippet end()}{#if view === 'wall'}<Stack across gap="nest"><Button icon="shuffle" bare={small} label="Another title" menu={pick} />{#if !small}{@render from()}{/if}{#if !small}{@render rest()}{/if}</Stack>{/if}{/snippet}
+    {#snippet start()}<div class="foot"><Segmented label="What to look at" options={views} bind:value={() => view, look} /></div>{/snippet}
+    {#snippet end()}{#if view === 'wall'}<Stack across gap="nest">{#if !small}{@render titles_()}{/if}{#if !small}{@render from()}{/if}{#if !small}{@render rest()}{/if}</Stack>{/if}{/snippet}
     {#snippet beside()}{/snippet}
-    {#snippet under()}{#if view === 'wall' && small}<div class="foot">{@render printed()}</div>{/if}{/snippet}
+    {#snippet under()}{#if view === 'wall' && small}<div class="foot">{@render printed()}</div>{:else if view === 'stress' && small}<div class="foot">{@render fills()}</div>{/if}{/snippet}
   </Dock>
-  {#if view === 'wall' && !small}<Dock at="bottom" wide><div class="foot">{@render printed()}</div></Dock>{/if}
+  {#if view === 'wall' && !small}<Dock at="bottom" wide><div class="foot">{@render printed()}</div></Dock>{:else if view === 'stress' && !small}<Dock at="bottom" wide><div class="foot">{@render fills()}</div></Dock>{/if}
 {/snippet}
 
 <Frame {content} {bar} />
@@ -208,8 +260,16 @@
   .moves, .hands { position: absolute; inset: 0; }
   .hands { touch-action: none; pointer-events: auto; }
   .away .hands { pointer-events: none; }
-  img { position: absolute; inset: calc(-1 * var(--space-nest)); width: calc(100% + 2 * var(--space-nest)); height: calc(100% + 2 * var(--space-nest)); object-fit: cover; pointer-events: none; transition: opacity var(--motion); }
-  .dark img { opacity: var(--opacity-hover); }
+  img { position: absolute; inset: calc(-1 * var(--space-nest)); width: calc(100% + 2 * var(--space-nest)); height: calc(100% + 2 * var(--space-nest)); object-fit: cover; pointer-events: none; opacity: 0; transition: opacity var(--motion); }
+  img.shown { opacity: 1; }
+  .dark img.shown { opacity: var(--opacity-hover); }
+  .busy .hands { pointer-events: none; }
+  .ask { position: absolute; z-index: 1; width: calc(var(--size-panel) * 0.7); }
+  .stress { width: var(--size-panel); }
+  .table { display: grid; gap: var(--space-tight) var(--space-nest); grid-template-columns: repeat(5, auto); }
+  .table > div { display: contents; }
+  .table span { text-align: end; }
+  .table span:first-child { text-align: start; }
   .who { position: absolute; left: var(--space-edge); bottom: calc(var(--space-section) + var(--size-control)); pointer-events: none; transition: opacity var(--motion); }
   /* A name has to be read on a wall full of stickers, so there is shade under it. */
   .who::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--space-section)); inset-inline-end: calc(-2 * var(--space-section)); background: radial-gradient(closest-side at 40% 50%, var(--fill-shade) 60%, transparent); }

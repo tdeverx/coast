@@ -112,6 +112,10 @@ export function makeVinyl(map, finish, size, shared, tint) {
   return { group, uniforms, dress: (finish) => dress(uniforms, finish, tint), layer(at) { flat.renderOrder = at; shadow.renderOrder = at + 0.2; mesh.renderOrder = at + 0.4; }, dispose() { down.dispose(); up.dispose(); shade.dispose(); } };
 }
 
+/** One lying flat that is drawn by itself every frame, as cheaply as that goes. Only for finding out what pressing them together saves. */
+const plain = new THREE.PlaneGeometry(1, 1);
+export function makeFlat(map, finish, size, shared, tint) { const one = makeVinyl(map, finish, size, shared, tint), mesh = one.group.children[0]; mesh.removeFromParent(); mesh.geometry = plain; return { mesh, dispose: () => one.dispose() }; }
+
 /** Everything that is stuck is four pictures: its colours, which way each spot faces, what it is printed on, and whose colours its foil has. So a full wall costs what an empty one does, and still shines. */
 export function makeWall(shared) {
   const quad = new THREE.PlaneGeometry(1, 1), flat = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, -10, 10), stage = new THREE.Scene();
@@ -131,22 +135,24 @@ export function makeWall(shared) {
   // Which three colours a number stands for. Zero is all of them. Numbers can't be blended, so that picture is read spot by spot.
   inks.texture.minFilter = inks.texture.magFilter = THREE.NearestFilter; const wells = new Uint8Array(3 * 256 * 4), known = new Map(), palette = new THREE.DataTexture(wells, 3, 256); palette.needsUpdate = true;
   const number = (tint) => { const key = tint.flat().join(); let at = known.get(key); if (!at) { at = (known.size % 255) + 1; known.set(key, at); tint.forEach((colour, i) => wells.set([...colour.map((v) => Math.round(v * 255)), 255], (at * 3 + i) * 4)); palette.needsUpdate = true; } return at; };
-  const material = new THREE.ShaderMaterial({ ...blend, depthWrite: false, uniforms: { ...shared, colours: { value: colours.texture }, facts: { value: facts.texture }, prints: { value: prints.texture }, inks: { value: inks.texture }, palette: { value: palette }, hit: { value: new THREE.Vector4(0, 0, 9, 0) } },
+  const material = new THREE.ShaderMaterial({ ...blend, depthWrite: false, uniforms: { ...shared, colours: { value: colours.texture }, facts: { value: facts.texture }, prints: { value: prints.texture }, inks: { value: inks.texture }, palette: { value: palette }, veil: { value: 1 }, hit: { value: new THREE.Vector4(0, 0, 9, 0) } },
     vertexShader: 'varying vec2 at; varying vec3 place; void main() { at = uv; vec4 w = modelMatrix * vec4(position, 1.); place = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `${light} uniform sampler2D colours, facts, prints, inks, palette; uniform vec4 hit; varying vec2 at; varying vec3 place;
+    fragmentShader: `${light} uniform sampler2D colours, facts, prints, inks, palette; uniform vec4 hit; uniform float veil; varying vec2 at; varying vec3 place;
       void main() { vec4 c = texture2D(colours, at), f = texture2D(facts, at); vec3 o = c.rgb; if (c.a < .003) discard;
         if (f.a > .01) { vec3 facing = vec3(-(f.gb / f.a * 2. - 1.) * .25, 1.);
           /* A slap goes through everything that is stuck round it. */
           vec2 d = place.xy - hit.xy; float far = length(d), ring = soft(far, hit.z * 1500., 60.) * hit.w * exp(-hit.z * 4.); facing.xy += d / max(far, 1.) * ring * .5;
           float ink = floor(texture2D(inks, at).r * 255. + .5), row = (ink + .5) / 256.; mat3 tint = mat3(texture2D(palette, vec2(1. / 6., row)).rgb, texture2D(palette, vec2(.5, row)).rgb, texture2D(palette, vec2(5. / 6., row)).rgb);
           float g = f.r / f.a * 2. - 1.; o = lit(c.rgb / f.a, normalize(facing), place, texture2D(prints, at).rgb / f.a, max(g, 0.), max(-g, 0.), place.xy, tint, step(.5, ink)) * f.a; }
-        gl_FragColor = vec4(o, c.a); }` });
+        gl_FragColor = vec4(o, c.a) * veil; }` });
   const mesh = new THREE.Mesh(quad, material); mesh.renderOrder = 0;
-  let w = 1, h = 1;
+  let w = 1, h = 1, scale = 1;
   return {
-    mesh, hit: material.uniforms.hit.value,
-    resize(wide, high, by) { w = wide; h = high; mesh.scale.set(w, h, 1); for (const target of all) target.setSize(Math.round(w * by), Math.round(h * by)); },
+    mesh, all, hit: material.uniforms.hit.value, veil: material.uniforms.veil,
+    resize(wide, high, by) { w = wide; h = high; scale = by; mesh.scale.set(w, h, 1); for (const target of all) target.setSize(Math.round(w * by), Math.round(h * by)); },
     clear(renderer) { for (const target of all) { renderer.setRenderTarget(target); renderer.clear(); } renderer.setRenderTarget(null); },
+    /** Until it is called without anything, only a square of this size is touched. */
+    within(x, y, size) { for (const target of all) { target.scissorTest = size !== undefined; if (size !== undefined) target.scissor.set(Math.round((x + (w - size) / 2) * scale), Math.round((y + (h - size) / 2) * scale), Math.round(size * scale), Math.round(size * scale)); else target.scissor.set(0, 0, target.width, target.height); } },
     /** Presses one into it. x and y in px from the middle. */
     stamp(renderer, map, finish, size, x, y, turn, tint) {
       one.position.set(x / w, y / h, 0); one.scale.set(1, 1, 1); one.matrixAutoUpdate = false;

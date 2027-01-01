@@ -11,4 +11,10 @@ export class Stickers {
   dark(is: boolean): void;
   /** Takes everything off the wall. Only a demo can. */
   clear(): void;
+  /** Another hero, with what is stuck on that one. */
+  show(stuck: Stuck[]): Promise<void>;
+  /** One from another hero hangs on the hand until it is stuck here. `landed` hears whether it was. */
+  lift(one: Stuck, landed: (stuck: boolean) => void): Promise<void>;
+  /** Hears about a press on one that is stuck, and where that was in px from the top left. Without one, the press was elsewhere. */
+  picked?: (one?: Stuck, at?: { x: number; y: number }) => void;
 }

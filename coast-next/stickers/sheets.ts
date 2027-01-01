@@ -50,8 +50,9 @@ export const finishFor = (id: string) => { let at = chance(`${id}!`) * 100; retu
 export const tintOf = (library: Library) => (id: string) => library.titles[Number(id.split('/')[0])]?.foil.map((colour) => [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16) / 255));
 export const sheetOf = ({ titles }: Library, at: number): Sheet => { const { name, medium, year, pack } = titles[at]!; return { name, line: [medium, year].filter(Boolean).join(' · '), at, ones: pack.map((kind) => ({ id: `${at}/${kind}`, finish: finishFor(`${at}/${kind}`) })) }; };
 
+/** Only the latest few stay, since a whole library of them unpacked is over half a gigabyte. */
 const pages = new Map<number, Promise<HTMLImageElement>>();
-const page = (at: number) => { let there = pages.get(at); if (!there) { const image = new Image(); image.src = `${at}.webp`; pages.set(at, there = image.decode().then(() => image)); } return there; };
+const page = (at: number) => { let there = pages.get(at); if (there) { pages.delete(at); pages.set(at, there); } else { if (pages.size > 11) pages.delete(pages.keys().next().value!); const image = new Image(); image.src = `${at}.webp`; pages.set(at, there = image.decode().then(() => image)); } return there; };
 /** The picture of one sticker, cut from the page its title has. */
 export const artOf = (library: Library) => async (id: string) => {
   const [at, kind] = bareId(id).split('/'), i = library.titles[Number(at)]?.kinds.indexOf(kind as Kind) ?? -1; if (i < 0) throw new Error(id);

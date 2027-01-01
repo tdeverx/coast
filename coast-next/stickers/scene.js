@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { sound } from './sound.js';
 import { drawSheet, makeVinyl, makeWall } from './vinyl.js';
 
-const FOV = 26, HELD = 90, PI = Math.PI;
+/** `BATCH`: how many are fetched and pressed at a time. `AT_HAND`: how many pictures stay in memory afterwards. `GRID`: how finely an outline is known. */
+const FOV = 26, HELD = 90, PI = Math.PI, BATCH = 16, AT_HAND = 64;
+export const GRID = 64;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const turned = (x, y, by) => ({ x: x * Math.cos(by) - y * Math.sin(by), y: x * Math.sin(by) + y * Math.cos(by) });
@@ -14,7 +16,7 @@ const spring = (at, stiff, damp) => ({ at, to: at, speed: 0, step(dt) { this.spe
 export class Stickers {
   /** @param first the two sheets to begin with. more: the next one, once a sheet is empty. art: the picture of a sticker. tint: the three colours its foil can have. told: hears about what is stuck, whether one is in the hand, and whose sheet is in front */
   constructor({ first, more, art, tint, stuck, told }) {
-    this.first = first; this.more = more; this.art = art; this.tint = tint; this.stuck = stuck.map((one) => ({ ...one })); this.told = told; this.maps = new Map(); this.finish = (own) => own; this.change = (id) => id; this.night = spring(0, 60, 1);
+    this.first = first; this.more = more; this.art = art; this.tint = tint; this.stuck = stuck.map((one) => ({ ...one })); this.told = told; this.maps = new Map(); this.finish = (own) => own; this.change = (id) => id; this.night = spring(0, 60, 1); this.veil = spring(1, 500, 1);
     this.live = []; this.packs = []; this.pointer = { x: 0, y: 0, vx: 0, vy: 0, down: false }; this.kick = { x: spring(0, 900, 0.32), y: spring(0, 900, 0.32) };
   }
   on(host) {
@@ -29,23 +31,28 @@ export class Stickers {
     canvas.addEventListener('pointerup', (event) => { this.move(read(event), event); this.release(); }, { signal });
     canvas.addEventListener('pointercancel', () => this.release(), { signal });
     canvas.addEventListener('wheel', (event) => { const one = this.inHand; if (!one) return; event.preventDefault(); one.rest += clamp(event.deltaY, -40, 40) * 0.006; this.wake(); }, { signal, passive: false });
-    addEventListener('keydown', (event) => { if (event.key === 'Escape' && this.inHand) this.putBack(this.inHand); }, { signal });
+    addEventListener('keydown', (event) => { if (event.key !== 'Escape' || !this.inHand) return; const one = this.inHand; if (one.sheet) this.putBack(one); else { this.drop(one); one.moved(false); this.say(); this.place(); this.wake(); } }, { signal });
     canvas.addEventListener('webglcontextrestored', () => { this.resize(); }, { signal });
     const watch = new ResizeObserver(() => this.resize()); watch.observe(host);
     void this.load().then(() => { if (!signal.aborted) { this.ready = true; this.resize(); } });
     return () => { off.abort(); watch.disconnect(); cancelAnimationFrame(this.frame); clearTimeout(this.later); renderer.dispose(); canvas.remove(); this.ready = false; };
   }
-  async load() { await Promise.all([this.need([...this.stuck, ...this.first.flatMap((sheet) => sheet.ones)]), document.fonts?.load('800 14px Inter')]); this.stuck = this.stuck.filter(({ id }) => this.maps.has(id)); }
+  async load() { await Promise.all([this.need(this.first.flatMap((sheet) => sheet.ones)), document.fonts?.load('800 14px Inter')]); }
   /** Has the pictures of these at hand. */
   async need(ones) {
-    await Promise.all(ones.filter(({ id }) => !this.maps.has(id)).map(async ({ id }) => {
+    await Promise.all([...new Map(ones.map((one) => [one.id, one])).values()].filter(({ id }) => !this.maps.get(id)?.map).map(async ({ id }) => {
       const image = await this.art(id).catch(() => undefined); if (!image) return;
       const map = new THREE.Texture(image); map.premultiplyAlpha = true; map.colorSpace = THREE.NoColorSpace; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = 8; map.needsUpdate = true;
+      const known = this.maps.get(id); if (known) { Object.assign(known, { map, image }); return; }
       // How far it goes in every direction, so a pull starts at its real edge.
-      const small = document.createElement('canvas'), n = 64; small.width = small.height = n; const g = small.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0, n, n); const data = g.getImageData(0, 0, n, n).data, spots = [];
-      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (data[(y * n + x) * 4 + 3] > 128) spots.push([(x + 0.5) / n - 0.5, 0.5 - (y + 0.5) / n]);
-      this.maps.set(id, { map, image, spots, solid: (x, y) => { const i = Math.floor((x + 0.5) * n), j = Math.floor((0.5 - y) * n); return i >= 0 && j >= 0 && i < n && j < n && data[(j * n + i) * 4 + 3] > 128; } });
+      const small = document.createElement('canvas'), n = GRID; small.width = small.height = n; const g = small.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0, n, n); const data = g.getImageData(0, 0, n, n).data, full = Uint8Array.from({ length: n * n }, (_, i) => (data[i * 4 + 3] > 128 ? 1 : 0)); let spots;
+      this.maps.set(id, { map, image, full, get spots() { if (!spots) { spots = []; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (full[y * n + x]) spots.push([(x + 0.5) / n - 0.5, 0.5 - (y + 0.5) / n]); } return spots; }, solid: (x, y) => { const i = Math.floor((x + 0.5) * n), j = Math.floor((0.5 - y) * n); return i >= 0 && j >= 0 && i < n && j < n && !!full[j * n + i]; } });
     }));
+  }
+  /** Once one is pressed into the wall its picture isn't needed, so a hero with thousands takes no more memory than one with a few. Its outline stays known. */
+  spare() {
+    const held = [...this.maps].filter(([, { map }]) => map); if (held.length <= AT_HAND) return; const used = new Set(this.live.map(({ id }) => id)); for (const pack of this.packs) for (const { id } of pack.sheet.ones) used.add(id);
+    for (const [id, one] of held) if (!used.has(id)) { one.map.dispose(); one.image.width = one.image.height = 0; one.map = one.image = undefined; }
   }
   resize() {
     if (!this.ready) return; const w = this.w = this.host.clientWidth, h = this.h = this.host.clientHeight, by = this.by = Math.min(devicePixelRatio, 2); if (!w || !h) return;
@@ -53,19 +60,42 @@ export class Stickers {
     this.tall = w < 760; this.cols = this.tall ? 4 : 2; const rows = 8 / this.cols, pad = this.tall ? 8 : 16, head = this.head = 32;
     this.size = Math.round(this.tall ? (w - 32 - 2 * pad) / 4 : Math.min((h - 144 - 2 * pad - head) / rows, 190)); this.pad = pad;
     // Whatever was in the air goes back to where it came from.
-    for (const one of [...this.live]) if (one.on !== 'sheet') { if (one.final || one.on === 'land' || one.on === 'stuck') this.keep(one); else { this.drop(one); if (one.sheet) one.sheet.left.add(one.slot); } }
+    for (const one of [...this.live]) if (one.on !== 'sheet') { if (one.final || one.on === 'land' || one.on === 'stuck') this.keep(one); else { this.drop(one); if (one.sheet) one.sheet.left.add(one.slot); else one.moved?.(false); } }
     const left = this.packs.map(({ sheet, left }) => ({ sheet, left })); for (const pack of this.packs) this.dropPack(pack);
-    this.packs = []; this.wall.resize(w, h, by); this.bake();
+    this.packs = []; this.wall.resize(w, h, by); void this.bake();
     this.building = (async () => { const turn = this.turn = (this.turn ?? 0) + 1; for (const one of left.length ? left : this.first.map((sheet) => ({ sheet }))) { const pack = await this.addPack(one.sheet, one.left); if (turn !== this.turn) { this.dropPack(pack); return; } this.packs.push(pack); } this.place(true); this.say(); this.wake(); })();
   }
 
   /* The wall */
-  bake() { this.wall.clear(this.renderer); for (const one of this.stuck) if (!one.off) this.stamp(one); this.wake(); }
-  stamp({ id, finish, x, y, turn }) { this.wall.stamp(this.renderer, this.maps.get(id).map, finish, this.size, x * this.w, y * this.h, turn, this.tint(id)); }
+  /** Presses everything that is stuck into it, a few at a time and in the order they were stuck. One that lands meanwhile waits for its turn. */
+  async bake() {
+    const run = this.run = (this.run ?? 0) + 1; this.pressing = true; this.wall.clear(this.renderer);
+    for (let i = 0; i < this.stuck.length; i += BATCH) { const some = this.stuck.slice(i, i + BATCH); await this.need(some); if (run !== this.run || !this.ready) return; for (const one of some) if (!one.off) this.stamp(one); this.spare(); this.wake(); }
+    this.pressing = false; this.wake();
+  }
+  /** Presses only what lies round one of them again, so picking at one costs the same on a full wall. */
+  async bakeRound(one) {
+    const x = one.x * this.w, y = one.y * this.h, near = this.stuck.filter((other) => !other.off && Math.hypot(other.x * this.w - x, other.y * this.h - y) < this.size * 2); await this.need(near);
+    this.wall.within(x, y, this.size * 1.5); this.wall.clear(this.renderer); for (const other of near) if (!other.off) this.stamp(other); this.wall.within(); this.spare(); this.wake();
+  }
+  stamp({ id, finish, x, y, turn }) { const map = this.maps.get(id)?.map; if (map) this.wall.stamp(this.renderer, map, finish, this.size, x * this.w, y * this.h, turn, this.tint(id)); }
+  /** Another hero, with what is stuck on that one. */
+  async show(stuck) {
+    if (!this.ready) { this.stuck = stuck.map((one) => ({ ...one })); return; }
+    for (const one of [...this.live]) if (one.final || one.on === 'stuck' || one.on === 'land') this.keep(one); else if (one.on !== 'sheet' && !one.sheet) this.drop(one);
+    const go = this.going = (this.going ?? 0) + 1; this.veil.to = 0; this.wake(); await new Promise((done) => { setTimeout(done, 160); }); if (go !== this.going) return;
+    this.stuck = stuck.map((one) => ({ ...one })); await this.bake(); if (go !== this.going) return; this.veil.to = 1; this.say(); this.wake();
+  }
+  /** One that is stuck on another hero hangs on the hand, until it is stuck on this one. It can't go back to a sheet. */
+  async lift({ id, finish, turn }, landed) {
+    await this.need([{ id }]); if (!this.maps.get(id)?.map || this.inHand || this.pulling) return; const one = this.make(id, finish), p = this.pointer, u = one.vinyl.uniforms; if (this.touch) Object.assign(p, { x: 0, y: this.h * 0.12 });
+    Object.assign(one, { on: 'hand', moved: landed, d: { x: 0, y: 1 }, pin: { x: 0, y: this.size * 0.3 }, x: p.x, y: p.y + 40, vx: 0, vy: 0, high: HELD, turn, rest: clamp(turn, -0.3, 0.3), spin: 0, flip: spring(0, 190, 0.42), curl: spring(0.2, 120, 0.3), sx: 0, sy: 0, lx: 0, ly: 0, wave: 0, clock: 0 }); one.curl.to = 0.85;
+    u.mode.value = 1; u.way.value.set(0, 1); u.pin.value.set(0, one.pin.y); u.pressed.value = -1; u.under.value = 7.5; one.vinyl.layer(10); this.scene.add(one.vinyl.group); this.inHand = one; this.say(); this.place(); this.wake();
+  }
   /** It is part of the wall from now on. */
-  keep(one) { if (one.entry) { delete one.entry.off; this.stamp(one.entry); } this.drop(one); this.wake(); }
+  keep(one) { if (one.entry) { delete one.entry.off; if (!this.pressing) this.stamp(one.entry); } this.drop(one); this.wake(); }
   drop(one) { this.live = this.live.filter((other) => other !== one); one.vinyl.group.removeFromParent(); one.vinyl.dispose(); if (this.inHand === one) this.inHand = undefined; if (this.pulling === one) this.pulling = undefined; }
-  clear() { for (const one of [...this.live]) if (one.on === 'stuck' || one.on === 'land' || one.final) this.drop(one); this.stuck = []; this.bake(); this.say(); }
+  clear() { for (const one of [...this.live]) if (one.on === 'stuck' || one.on === 'land' || one.final) this.drop(one); this.stuck = []; void this.bake(); this.say(); }
   say() { this.told({ stuck: this.stuck.map(({ id, finish, x, y, turn }) => ({ id, finish, x, y, turn })), hand: !!this.inHand, front: this.packs[0]?.sheet.at }); }
 
   /* The sheets */
@@ -136,23 +166,24 @@ export class Stickers {
   back(at) { return this.packs[1] && !this.inside(this.packs[0], at) && this.inside(this.packs[1], at); }
   extent(id, d) { let low = 9, high = -9; for (const [x, y] of this.maps.get(id).spots) { const s = x * d.x + y * d.y; if (s < low) low = s; if (s > high) high = s; } return [low * this.size, high * this.size]; }
   press() {
-    const p = this.pointer; if (!this.ready || p.down || this.pulling || this.packs.length < 2) return; p.down = true; p.from = { x: p.x, y: p.y, time: performance.now() };
+    const p = this.pointer; if (!this.ready || p.down || this.pulling || this.packs.length < 2) return; p.down = true; p.on = undefined; p.from = { x: p.x, y: p.y, time: performance.now() };
     if (this.inHand) return;
     if (this.bubbleAt(p)) { this.rubbing = true; this.rub(0, 0); return; }
     const hit = this.find(p); if (hit) return this.grab(hit.one, hit, p);
     if (this.inside(this.packs[0], p)) return; if (this.back(p)) return this.swap();
-    this.tug(p);
+    void this.tug(p);
   }
   grab(one, spot, at) { Object.assign(one, { on: 'pull', spot: { x: spot.x, y: spot.y }, start: { x: at.x, y: at.y }, d: undefined, long: one.long || 0, stuckAt: one.long || 0, step: 4 }); this.pulling = one; this.hover = undefined; one.vinyl.layer(8); this.wake(); }
   /** One that is stuck gives a little at its edge, and that is all it ever gives. */
-  tug(at) {
+  async tug(at) {
     for (const one of [...this.live]) if (one.on === 'stuck') { const q = this.onto(one, at); if (this.maps.get(one.id).solid(q.x / this.size, q.y / this.size)) this.keep(one); }
-    let i = this.stuck.length - 1; for (; i >= 0; i--) { const s = this.stuck[i], q = turned(at.x - s.x * this.w, at.y - s.y * this.h, -s.turn); if (!s.off && this.maps.get(s.id).solid(q.x / this.size, q.y / this.size)) break; }
-    if (i < 0) return; const s = this.stuck[i], x = s.x * this.w, y = s.y * this.h;
-    if (this.stuck.slice(i + 1).some((o) => this.covers(o, s))) return;
-    const one = this.make(s.id, s.finish); s.off = true; this.stuck.splice(i, 1); this.stuck.push(s); one.entry = s; one.final = true; one.turn = s.turn; one.vinyl.group.position.set(x, y, 0.8); one.vinyl.group.rotation.z = s.turn; one.vinyl.uniforms.under.value = 0.9; this.scene.add(one.vinyl.group); this.bake();
+    const s = this.pointer.on = this.stuckAt(at); if (!s || this.pressing) return; if (this.stuck.slice(this.stuck.indexOf(s) + 1).some((o) => this.covers(o, s))) return;
+    if (!this.maps.get(s.id).map) { await this.need([s]); if (!this.pointer.down || this.pulling || this.inHand || this.pressing || !this.stuck.includes(s)) return; }
+    const x = s.x * this.w, y = s.y * this.h, one = this.make(s.id, s.finish); s.off = true; this.stuck.splice(this.stuck.indexOf(s), 1); this.stuck.push(s); one.entry = s; one.final = true; one.turn = s.turn; one.vinyl.group.position.set(x, y, 0.8); one.vinyl.group.rotation.z = s.turn; one.vinyl.uniforms.under.value = 0.9; this.scene.add(one.vinyl.group); void this.bakeRound(s);
     this.grab(one, turned(at.x - x, at.y - y, -s.turn), at);
   }
+  /** The one on top where the pointer is. */
+  stuckAt(at) { for (let i = this.stuck.length - 1; i >= 0; i--) { const s = this.stuck[i], q = turned(at.x - s.x * this.w, at.y - s.y * this.h, -s.turn); if (!s.off && this.maps.get(s.id)?.solid(q.x / this.size, q.y / this.size)) return s; } }
   /** Whether one lies on the other. */
   covers(top, under) {
     const x = (top.x - under.x) * this.w, y = (top.y - under.y) * this.h, below = this.maps.get(under.id); if (Math.hypot(x, y) > this.size * 1.3) return false;
@@ -160,6 +191,8 @@ export class Stickers {
   }
   release() {
     const p = this.pointer; if (!p.down) return; p.down = false; this.rubbing = false; const quick = performance.now() - p.from.time < 280 && Math.hypot(p.x - p.from.x, p.y - p.from.y) < 6;
+    // A press on one that is stuck asks what to do with it. It only ever goes to another hero.
+    if (quick && p.on && !this.inHand) { const { off, ...one } = p.on; this.picked?.(one, { x: p.x + this.w / 2, y: this.h / 2 - p.y }); } else if (quick) this.picked?.();
     if (this.pulling) { const one = this.pulling; if (one.self !== undefined) return; if (quick && !one.final && !this.touch) { one.self = 0; one.d = undefined; } else this.letGo(one); return; }
     if (this.inHand) this.throw(this.inHand);
   }
@@ -203,7 +236,7 @@ export class Stickers {
     // Its middle hangs behind the finger, so it swings.
     const c = turned(-one.pin.x, -one.pin.y, one.turn); one.spin += ((c.x * -ay - c.y * -ax) / (this.size * this.size) * 0.95 - (one.turn - one.rest) * 70 - one.spin * 7) * dt; one.spin = clamp(one.spin, -22, 22); one.turn += one.spin * dt; one.rest += clamp(one.turn - one.rest, -0.4, 0.4) * 0.5 * dt;
     this.sway(one, dt);
-    const over = this.packs[0] && this.inside(this.packs[0], p) && !this.packs[0].leaving; if (over !== one.over) { one.over = over; this.place(); }
+    const over = one.sheet && this.packs[0] && this.inside(this.packs[0], p) && !this.packs[0].leaving; if (over !== one.over) { one.over = over; this.place(); }
   }
   /** The air on it. */
   sway(one, dt) {
@@ -241,7 +274,7 @@ export class Stickers {
     // The softer it lands, the more air is left under it.
     const many = hard > 0.8 ? 0 : hard > 0.55 ? 1 : 2 + (Math.random() < 0.5 ? 1 : 0), spots = this.maps.get(one.id).spots.filter(([x, y]) => Math.hypot(x, y) < 0.27);
     for (let i = 0, tries = 0; i < many && tries < 40; tries++) { const [x, y] = spots[Math.floor(Math.random() * spots.length)] ?? [0, 0]; if (one.bubbles.some((b) => Math.hypot(b.x - x * this.size, b.y - y * this.size) < this.size * 0.22)) continue; one.bubbles.push({ x: x * this.size, y: y * this.size, r: this.size * (0.11 + Math.random() * 0.05), high: 0, full: this.size * (0.03 + Math.random() * 0.014), out: false }); i++; }
-    this.say(); if (one.sheet.left.size === 0) void this.next();
+    one.moved?.(true); this.say(); if (one.sheet?.left.size === 0) void this.next();
   }
   /** It meets the wall under the finger, and the rest slaps down after it. */
   settle(one, dt) {
@@ -266,7 +299,7 @@ export class Stickers {
   }
 
   /* Every frame */
-  wake() { this.until = performance.now() + 700; if (!this.frame && this.ready) { this.last = performance.now(); this.frame = requestAnimationFrame(this.tick); } }
+  wake() { if (this.held) return; this.until = performance.now() + 700; if (!this.frame && this.ready) { this.last = performance.now(); this.frame = requestAnimationFrame(this.tick); } }
   tick = (now) => {
     this.frame = 0; let left = Math.min(0.05, Math.max(0.001, (now - this.last) / 1000)); this.last = now;
     while (left > 0) { const dt = Math.min(left, 1 / 120); left -= dt; this.step(dt); }
@@ -275,7 +308,7 @@ export class Stickers {
     if (now < this.until || this.inHand || this.pulling) this.frame = requestAnimationFrame(this.tick);
   };
   step(dt) {
-    let busy = this.kick.x.step(dt) + this.kick.y.step(dt) > 0.05; if (this.night.step(dt) > 0.002) busy = true; this.shared.dark.value = clamp(this.night.at, 0, 1); const hit = this.wall.hit; if (hit.z < 2) { hit.z += dt; busy = true; }
+    let busy = this.kick.x.step(dt) + this.kick.y.step(dt) > 0.05; if (this.night.step(dt) > 0.002) busy = true; if (this.veil.step(dt) > 0.002) busy = true; this.wall.veil.value = clamp(this.veil.at, 0, 1); this.shared.dark.value = clamp(this.night.at, 0, 1); const hit = this.wall.hit; if (hit.z < 2) { hit.z += dt; busy = true; }
     for (const pack of this.gone ? [...this.packs, this.gone] : this.packs) {
       if (!this.pulling || this.pulling.sheet !== pack) pack.rx.to = pack.ry.to = 0; let moves = 0; for (const key of ['x', 'y', 'turn', 'rx', 'ry']) moves += pack[key].step(dt); if (moves > 0.02) busy = true;
       const g = pack.group; g.position.x = pack.x.at; g.position.y = pack.y.at; g.rotation.set(pack.rx.at, pack.ry.at, pack.turn.at); if (pack === this.gone && Math.abs(pack.x.at - pack.x.to) + Math.abs(pack.y.at - pack.y.to) < 40) { this.dropPack(pack); this.gone = undefined; }
