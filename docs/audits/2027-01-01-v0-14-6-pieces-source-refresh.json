@@ -16,7 +16,7 @@
     },
     "docs/taste-match.md": {
       "previous": "e4a387b52d25af54fa0c55e749b97997c6383b82777e1804d95e77e0830b0833",
-      "current": "8b3ad4337f72724ff7ca3b08f782d0068dcdae6af276070f437807945cbda704"
+      "current": "9a26faf6bc0d595c27afc8bf421410bd5de8ecb24b14e97c370fcf212fbddc83"
     },
     "package.json": {
       "previous": "74e880044e0db3e75bf03368dfd5e586f626473713c0c997dcb7a7ac5c97df80",
@@ -32,7 +32,7 @@
     },
     "src/lib/social/taste-personal-match.server.ts": {
       "previous": "25bc7cbe2148edc839600e1af2a22850644135ddff31002dc0681035284a63e5",
-      "current": "fbe83baff010e2d30d92859adbd2665519d80b8a9492ab101dffdb1b05bcb707"
+      "current": "c4fb5469eaf9552b47d54128d3ca90891003256c4931f51b9b683d844b76b9eb"
     },
     "src/lib/social/taste-personal-publish.server.ts": {
       "previous": "56a8e33cd99ce7937c48a9a849eb8534021edbe26d70e3d189bb1d1a78892ec1",

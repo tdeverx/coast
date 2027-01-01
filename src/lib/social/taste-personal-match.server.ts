@@ -244,7 +244,8 @@ async function matchTargets(userId: string, targets: Target[], config: FeatureCo
       match.rule = outcome.rule;
     }
     if(t.medium!=='movie'||!full?.crowd||!crowd)continue;
-    // A title they know is judged as if they had not said anything about it or its family yet.
+    // A title they watched or rated is judged as if they had not said anything about it or its family yet. One they
+    // only answered about loses just that answer, like in the personal fit.
     const except=match.withheld?[t.root,...(withheld?[family]:[])]:[];
     const stars=full.crowd.stars(crowd.title(crowdMovie(item,metadata.get(t.root))),except);
     if(stars===null)continue;

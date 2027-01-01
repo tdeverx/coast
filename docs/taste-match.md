@@ -21,7 +21,7 @@ The match of a movie also uses a model that learned from public ratings how peop
 - **A like never counts against something similar.** Four stars or more are read as at least what was to be expected of that person for that title.
 - **Under 50 needs both.** A match goes below the middle only when the personal fit says so too and the model is clearly below it. Hiding something the viewer would like is the worse mistake.
 - **Their own words stay on top.** A statement moves this match by as many points as it moves the personal one. A combination they proved to love keeps its match.
-- **A title they know** is judged as if they had never said anything about it or its family.
+- **A title they watched or rated** is judged as if they had never said anything about it or its family. One they only answered about is judged without that answer. What they think of its family still counts there, as it does in the personal fit.
 - **Shows and everything else** use the personal fit alone. Nobody has tested this model on them.
 
 The personal fit still decides whether there is a match at all, how sure it is, and which reasons are shown. The difference between the two is its own line, "People with similar taste".
