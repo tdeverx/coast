@@ -81,6 +81,8 @@ export function turning({ link, many, shown, ready, draw, begin, land, step }: {
     /** That way, by itself. On the way already, it goes there once it has arrived. */
     // by hand: two more at most, or it goes on long after the last press
     go(by: number) { if (!going) { start(by < 0 ? -1 : 1); run(1); } else if (halt && ends) queue = Math.max(-2, Math.min(2, queue + by)); },
+    /** Someone is at the one that counts, so it goes to that and no further: back before halfway, on after it. */
+    keeps() { queue = 0; if (going && !(halt && ends === Number(past))) run(past ? 1 : 0); },
     /** Lets it stay where it is, for when what it was on the way to is gone. */
     drop() { queue = 0; if (going) done(false); },
     write,
