@@ -62,7 +62,7 @@
   const words = (id: string) => header?.querySelector<HTMLElement>(`[data-words="${CSS.escape(id)}"]`);
   const write = (id: string, [name, rest]: readonly [Put, Put]) => { const on = words(id); put(on?.querySelector<HTMLElement>('.name'), name); put(on?.querySelector<HTMLElement>('.rest'), rest); };
 
-  /** The logo that comes, where it will stand. Asked until it is there: a slow page draws it a moment later. */
+  /** The logo that is there, where it stands. Asked until it is drawn: on a slow page that takes a moment. */
   function find(id: string) {
     const on = words(id)?.querySelector('.name'), own = signs.get(id); if (!on || !own) return;
     const logo = on.querySelector('img') ?? on, [x, y, w, h] = boxOf(logo) as [number, number, number, number]; if (w < 2) return;
@@ -72,7 +72,7 @@
   function draw() {
     if (!paint || !canvas || !header || !ready) return;
     const from = titles[shown]!, d = going?.d ?? 1, to = titles[going?.to ?? at(shown + 1)]!, of = (i: number) => shots.get(titles[at(i)]!.id)!;
-    if (going && way.shader === 'name') sign ??= find(to.id);
+    if (going && way.shader === 'name') sign ??= find(from.id);
     paint.draw({
       shader: way.shader, p: going ? p : 0, d, from: held ?? shots.get(from.id)!, to: shots.get(to.id)!, behind: of(shown - d), beyond: of(shown + 2 * d),
       ground: getComputedStyle(header).getPropertyValue('--canvas').trim(), corner: 20, card, ages: [age.get(from.id) ?? 0, age.get(to.id) ?? 0], sign,
