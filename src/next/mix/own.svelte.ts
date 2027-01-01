@@ -22,15 +22,19 @@ class Own {
   /** One change after the other, so the last one made is the one that stays. */
   #last: Promise<unknown> = Promise.resolve();
 
-  /** Someone else looks: nothing of whoever was there before is left. */
+  /** Someone else looks: nothing of whoever was there before is left. A page asks before this hears who it is, so that answer is theirs the first time, and is asked again after that. */
   watch(viewer: string | undefined) {
     if (viewer === this.#viewer) return;
-    this.#viewer = viewer; this.#asked += 1; this.all = undefined; this.failed = false; this.at = 0;
+    const first = !this.#viewer, had = this.#asked > 0;
+    this.#viewer = viewer;
+    if (first) return;
+    this.#asked += 1; this.all = undefined; this.failed = false; this.at = 0;
+    if (had && viewer) void this.read();
   }
   #take(mix: Mix) { this.all = mix; this.failed = false; if (!this.on) this.at = mix.at; return mix; }
   read = async (): Promise<Mix | undefined> => {
     const asked = ++this.#asked;
-    try { const mix = await api<Mix>('mix', undefined, 'GET'); return asked === this.#asked ? this.#take(mix) : this.all; }
+    try { const mix = await api<Mix>('mix', undefined, 'GET'); if (asked === this.#asked) this.#take(mix); return mix; }
     catch { if (asked === this.#asked) this.failed = true; }
   };
   choices = (page: number, query = '', signal?: AbortSignal) => api<MixChoices>(`mix/choices?${new URLSearchParams({ page: String(page), ...(query && { q: query }) })}`, undefined, 'GET', { signal });

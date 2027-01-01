@@ -84,12 +84,13 @@
 </script>
 
 {#snippet uses()}<Bars lying label="Who uses the line" bars={streams.map((one) => ({ id: one.id, label: [faceOf(one).name, one.title, one.bitrate && `${one.bitrate} megabits a second`].filter(Boolean).join(', '), art: artOf(one), much: shares.get(one.id) ?? 0 }))} onpoint={(id) => { over = id; }} onpick={(id) => { watching.open = id; hub.go('backstage'); }} />{/snippet}
+{#snippet place({ name, line, art, onclick }: (typeof ways)[number])}<Surface material="glass" size="row" {art} {onclick}><Named {name} {line} /></Surface>{/snippet}
 
 <Arrives><Stack>
   <Rows label="What’s going on" notes={[...going, ...server, ...recent]} under={uses} lower={({ id }) => id === 'server' && !!streams.length} />
   {#if most}<Widget title="Your week" number={lasting(picked?.minutes ?? days.reduce((all, { minutes }) => all + minutes, 0))} word={picked ? dayOf(picked.day) : 'This week'}><Bars label="Your week" {bars} onpoint={(id) => { day = id; }} /></Widget>{/if}
   {#if may.friends}<Arrives waits={!whole}><Rows named label="Friends" notes={[...hub.friends.rows, ...hub.planning.another]} /></Arrives>{:else if hub.planning.can}<Rows label="Parties" notes={hub.planning.another} />{/if}
   {#if passed.length}<Arrives waits={!whole}><Titled title="From friends" runs><Page><Section title="From friends" alone>{#each passed.slice(0, 12) as { id, title, by } (id)}<Title {title} caption still more={{ by }} />{/each}</Section></Page></Titled></Arrives>{/if}
-  {#if ways.length}<Arrives waits={!whole}><Stack across>{#each ways as { name, line, art, onclick } (name)}<Surface material="glass" size="row" {art} {onclick}><Named {name} {line} /></Surface>{/each}</Stack></Arrives>{/if}
+  {#if ways.length}<Arrives waits={!whole}><Stack><Stack across>{#each ways.slice(0, 2) as way (way.name)}{@render place(way)}{/each}</Stack>{#each ways.slice(2) as way (way.name)}{@render place(way)}{/each}</Stack></Arrives>{/if}
   <Arrives name="settings" waits={!whole}><Mini settings={hub.settings} themes={hub.themes} who={hub.user()?.id ?? ''} onopen={(tab) => hub.set([tab])} /></Arrives>
 </Stack></Arrives>

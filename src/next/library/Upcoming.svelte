@@ -59,7 +59,7 @@
   const mixed = $derived(canOf(page.data).play);
   $effect(() => { void revision; if (mixed) untrack(() => void own.read()); });
   const mine = $derived.by((): (Channel & { later?: undefined })[] => {
-    const all = mixed ? own.times.map(({ on, from }): Slot => { const title = shownOf(on.item, true); return { id: `own ${on.key}`, name: title.name, line: title.line, art: backOf(on.item) ?? '', at: Math.round((from - first.getTime()) / 60000), minutes: on.minutes }; }) : [];
+    const all = mixed ? own.times.map(({ on, from }): Slot => { const title = shownOf(on.item, true); return { id: `own ${on.key}`, name: title.name, line: title.line, art: backOf(on.item) ?? '', at: Math.floor((from - first.getTime()) / 60000), minutes: on.minutes }; }) : [];
     return all.length ? [{ name: 'Your mix', icon: 'antenna', all }] : [];
   });
   /** What is on soonest first, so the page never opens on empty lines, and what is known later comes in under them. What comes stands on the first line of its network. */
@@ -79,9 +79,9 @@
   /** by hand: as much as a phone shows. An evening with nothing in it opens where the next thing begins, not on a black page. */
   const SOON = 60;
   const opens = $derived(next === ends ? ends : (next - SOON < now ? now : next) - 15);
-  /** When something begins. What comes after the hours only has its day. Nobody says it before all of a line is known. */
+  /** When something begins. What comes after the hours only has its day. Nobody says it before all of a line is known. Their own mix is on already, so nothing of it waits. */
   const waits = ({ id, at }: Omit<Slot, 'art'>) => {
-    if (!day.known) return;
+    if (!day.known || id.startsWith('own ')) return;
     const later = outs.get(id)?.day ?? (id.startsWith('party ') && at >= ends ? events.later.find((one) => one.id === id)?.day : undefined);
     return `Next, ${later === undefined ? says(at) : small(dayWord(first, later, today))}`;
   };

@@ -360,8 +360,9 @@ export class Playback {
     const session = this.engine.player.session;
     this.#turns = true;
     try {
-      const first = (await own.read())?.list[0];
+      const mix = await own.read(), first = mix?.list[0];
       if (this.engine.player.session?.id !== session?.id) return;
+      if (!mix) throw new Error('Coast did not answer.');
       if (first) await playMedia(first.item.id, { mix: true }); else this.stop();
     } catch (cause) { told.failed('Your mix', cause); this.stop(); } finally { this.#turns = false; }
   };
