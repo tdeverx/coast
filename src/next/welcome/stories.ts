@@ -45,10 +45,11 @@ export function named(text: string, all: Named[]): Story['words'] {
   return words;
 }
 
-const DAY = 86_400_000;
+const HOUR = 3_600_000, DAY = 24 * HOUR;
 /** How long someone was away. */
 export function awayFor(from: string, to: string): string {
-  const days = Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / DAY)), weeks = Math.round(days / 7);
+  const gone = Date.parse(to) - Date.parse(from), hours = Math.max(1, Math.round(gone / HOUR)), days = Math.max(1, Math.round(gone / DAY)), weeks = Math.round(days / 7);
+  if (hours < 24) return hours === 1 ? 'You were away an hour.' : `You were away ${hours} hours.`;
   if (days < 7) return days === 1 ? 'You were away a day.' : `You were away ${days} days.`;
   if (days < 60) return weeks === 1 ? 'You were away a week.' : `You were away ${weeks} weeks.`;
   return 'You were away a while.';
@@ -72,9 +73,9 @@ function story(of: One[], leads: Leads): Story {
   return { id: one.id, words: said, actions: note.actions };
 }
 
-/** All of it since `from`, and what still waits for an answer first. Several of a kind are one sentence. More than `most` are left out, and `rest` is how many. */
-export function storiesOf(all: readonly One[], from: number, most: number, leads: Leads): { stories: Story[]; rest: number } {
-  const came = all.filter(({ told, moment }) => !told.passing && (moment.waits || moment.at > from)), waits = came.filter(({ moment }) => moment.waits), kins = new Map<string, One[]>();
+/** All of it between `from` and `to`, and what still waits for an answer first, however old. What came once they were back is no news from while they were away. Several of a kind are one sentence. More than `most` are left out, and `rest` is how many. */
+export function storiesOf(all: readonly One[], from: number, to: number, most: number, leads: Leads): { stories: Story[]; rest: number } {
+  const came = all.filter(({ told, moment }) => !told.passing && moment.at <= to && (moment.waits || moment.at > from)), waits = came.filter(({ moment }) => moment.waits), kins = new Map<string, One[]>();
   // What was answered here stays where it was read, so it is not among the others of its kind.
   for (const one of came) { if (one.moment.waits) continue; const kin = one.answered || one.told.caption ? undefined : kinOf(one.told), key = kin ?? one.id; kins.set(key, [...(kins.get(key) ?? []), one]); }
   const told = [...waits.map((one) => [one]), ...kins.values()], shown = told.slice(0, most);

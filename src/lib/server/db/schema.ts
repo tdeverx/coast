@@ -135,11 +135,12 @@ export const userPresence = pgTable('user_presence', {
   activeAt: timestamp('active_at', { withTimezone: true }),
 });
 
-/** When someone was last here. After more than a day away it also keeps from when to when that was, until they skipped the greeting. */
+/** When someone was last here. After six hours away it also keeps from when to when that was, until they skipped the greeting, and when they last left, as they can go again before they skip it. */
 export const visits = pgTable('visits', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   seenAt: timestamp('seen_at', { withTimezone: true }).notNull(),
   awayAt: timestamp('away_at', { withTimezone: true }),
+  leftAt: timestamp('left_at', { withTimezone: true }),
   backAt: timestamp('back_at', { withTimezone: true }),
 });
 
