@@ -16,6 +16,10 @@ test('the thin foot of a letter counts to its end', () => expect(drawn(['###....
 test('the end of a thin outline in a glow counts, and the glow beside it does not', () => {
   expect(drawn(['######----', '-----+----', '-----+----', '-----+----', '######----'])).toEqual([0, 0, 6, 5]);
 });
+test('a title that lets a lot through counts under a small line that does not', () => {
+  expect(drawn(['...####...', '...####...', '..........', '.++++++++.', '.+#++++++.', '.++++++++.'])).toEqual([1, 0, 8, 6]);
+  expect(drawn(['...####...', '...####...', '..........', '##########', '##########', '++++..++++'])).toEqual([0, 0, 10, 5]);
+});
 test('nothing at all, or a whole picture, counts as a whole', () => {
   expect(drawn(['....', '....'])).toEqual([0, 0, 4, 2]);
   expect(drawn(['####', '####', '####'])).toEqual([0, 0, 4, 3]);
