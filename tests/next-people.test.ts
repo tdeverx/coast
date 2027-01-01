@@ -193,5 +193,9 @@ test('of Everyone only what changed is sent', () => {
   expect(everyoneBody(right('music').write(kept, false), kept)).toEqual({ features: { music: false } });
   expect(everyoneBody(tv.write(kept, true), kept)).toEqual({ features: {}, rights: { bitrate: 20, EnableLiveTvAccess: true } });
   expect(everyoneBody(right('bitrate').write(kept, null), kept)).toEqual({ features: {}, rights: {} });
+  // What another says along is sent too, also where it is as an account starts out.
+  const sound = right('EnableAudioPlaybackTranscoding'), loud = sound.write(right('convert').write(kept, false), true), sent = everyoneBody(loud, kept).rights!;
+  expect(sent).toEqual({ bitrate: 20, convert: false, EnableAudioPlaybackTranscoding: true });
+  expect(sound.read(baseSheet(sent))).toBe(true);
   expect(didWords({ event: 'server.features', details: { features: { music: false }, rights: { SubtitleMode: 'Always' } } })).toEqual({ label: 'Everyone changed', line: 'Music: Off, Subtitles (How Jellyfin starts out): Always' });
 });

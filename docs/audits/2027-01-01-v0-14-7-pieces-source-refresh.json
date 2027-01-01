@@ -13,7 +13,8 @@
     "Something that failed again, or is open for two weeks, doesn't count as working again.",
     "The greeting in the sidebar comes after six hours away instead of a day and says how many hours it was; migration 0181 adds when someone last left.",
     "A group that moves to another server gets the libraries of Everyone that are there, and what an automation sends goes out again each time it asks again.",
-    "Discover leans to whoever looks and For You goes on with picks of every type; interests are read per medium. Automation notes show a title's picture, and pictures come back by themselves after a start that couldn't serve them, with more system error codes named."
+    "Discover leans to whoever looks and For You goes on with picks of every type; interests are read per medium. Automation notes show a title's picture, and pictures come back by themselves after a start that couldn't serve them, with more system error codes named.",
+    "What Everyone says along with another setting is sent too."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -218,7 +219,7 @@
     },
     "src/next/people/access.ts": {
       "previous": "83617aca24f34d554ada59e0aba80732845fb7543af59719db047026e0af99d5",
-      "current": "078c9778d2010900d54951c59687106f1f7b047cbf4556508daae576ae664445"
+      "current": "fae15ffd5876aa63d0300be645acec5db1ba97c685c37c87098922ba77148226"
     },
     "src/next/people/roster.svelte.ts": {
       "previous": "81bfdf4b23d72dbbfb4b00415085417e04e21916d78001025f8312bca7a406dc",

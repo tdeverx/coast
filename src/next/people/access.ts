@@ -192,9 +192,9 @@ export function comesTo({ sheet, open }: Draft, kept: Sheet, everyone: Sheet, li
 export const saying = (draft: Draft, whole: Sheet, right: Right, value: RightValue): Draft => ({ ...draft, sheet: right.write(whole, value), open: draft.open.filter((id) => id !== right.id && !right.along?.includes(id)) });
 /** The draft with one thing left to Everyone. */
 export const leaving = (draft: Draft, right: Right): Draft => ({ ...draft, open: [...new Set([...draft.open, right.id, ...(right.along ?? [])])] });
-/** What of Everyone is sent: only what changed, and of Jellyfin all that is not as an account starts out. */
+/** What of Everyone is sent: only what changed, and of Jellyfin all that is not as an account starts out, with what that says along. */
 export function everyoneBody(next: Sheet, kept: Sheet) {
-  const start = baseSheet({}), now = managedRights.filter((right) => !sameValue(right.read(next), right.read(start)));
+  const start = baseSheet({}), other = managedRights.filter((right) => !sameValue(right.read(next), right.read(start))), along = other.flatMap((right) => right.along ?? []), now = managedRights.filter((right) => other.includes(right) || along.includes(right.id));
   return {
     features: Object.fromEntries(rights.filter((right) => right.kind === 'feature' && right.read(next) !== right.read(kept)).map((right) => [right.id, right.read(next) === true])),
     ...(managedRights.some((right) => !sameValue(right.read(next), right.read(kept))) && { rights: Object.fromEntries(now.map((right) => [right.id, right.read(next)])) }),
