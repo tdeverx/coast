@@ -5,12 +5,12 @@ import { picturesOf } from '../pictures';
 import type { One } from '../title/seasons';
 import { factsOf } from '../titles';
 import { many } from '../when';
-import { card, made, money, nights, road, share, some, wall, years } from './pictures';
+import { card, made, nights, road, share, some, wall, years } from './pictures';
 import type { Crowd } from './says';
 
 const wideOf = (item: MediaView) => picturesOf(item, true)[0], hours = (minutes: number) => (minutes < 60 ? many(minutes, 'minute') : many(Math.round(minutes / 60), 'hour'));
-export const ofMovie = (item: MediaView, stats: Stats, crowd: Crowd, cost?: { cost: number; made: number }) => some([
-  years(stats.years, picturesOf(item, true).slice(0, 1), 'time', true), money(cost, wideOf(item)), card(stats.times, crowd, wideOf(item), true),
+export const ofMovie = (item: MediaView, stats: Stats, crowd: Crowd) => some([
+  years(stats.years, picturesOf(item, true).slice(0, 1), 'time', true), card(stats.times, crowd, wideOf(item), true),
 ]);
 
 /** `all`: every episode that counts. `at`: where someone is, in episodes. */

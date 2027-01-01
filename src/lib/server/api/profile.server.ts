@@ -77,6 +77,11 @@ export async function handleProfile(context: ApiContext): Promise<Response | und
    const { profileLately } = await import('#lib/profile/lately.server.js');
    return Response.json(await profileLately(uid, url.searchParams.get('username') ?? ''), { headers: { 'Cache-Control': 'private, no-store' } });
  }
+ // You and a friend: where your stars meet and part, what each of you likes more, and something for both.
+ if (path[0] === 'profile' && path[1] === 'alike' && path.length === 2 && method === 'GET') {
+   const { alike } = await import('#lib/profile/alike.server.js');
+   return Response.json(await alike(uid, url.searchParams.get('username') ?? '', context.request.signal), { headers: { 'Cache-Control': 'private, no-store' } });
+ }
  if (path[0] === 'profile' && path[1] === 'pins' && path.length === 2 && method === 'GET') {
    const { selectionPinned } = await import('#lib/server/queries/lists.js');
    const pinned = await withReadCancellation(context.request.signal, () => selectionPinned(uid, url.searchParams.get('ids')?.split(',')));

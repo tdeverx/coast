@@ -40,7 +40,7 @@ It stands in a [Section](Section.md) that is `whole`. The drawing goes on to bot
 | --- | --- | --- |
 | `years` | Something short about each, cut out of its picture | When someone saw it. Up to about 8 |
 | `made` | One thing said as large as the page, made of many pictures | All the time together |
-| `within` | A part in the corner of the whole it is of, by its area. The whole is the first part | What it cost inside what it made |
+| `within` | A part in the corner of the whole it is of, by its area. The whole is the first part | One show within all the hours you watched |
 | `wall` | Pictures as large as their numbers | The stars for every episode |
 | `nights` | What is left, laid over the days to come | When someone is done |
 | `road` | A calm way that scrolls sideways, with everyone on it | Where friends are in a long show |

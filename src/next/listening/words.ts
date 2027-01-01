@@ -18,6 +18,6 @@ export function heardTo(book: AudiobookAnswer): string | undefined {
 /** Each chapter with how long it is. */
 export const partsOf = ({ chapters, seconds }: Pick<AudiobookAnswer, 'chapters' | 'seconds'>): (Chapter & { seconds: number })[] => chapters.map((one, i) => ({ ...one, seconds: (chapters[i + 1]?.at ?? seconds) - one.at }));
 export const audiobookHero = (book: AudiobookAnswer): Featured => ({
-  id: book.id, name: book.title, cover: book.art ? { art: book.art, as: 'book' } : undefined, path: book.authors.join(', ') || undefined,
+  id: book.id, name: book.title, cover: book.art ? { art: book.art, as: 'book' } : undefined, path: book.authors,
   facts: [book.year ? String(book.year) : '', hearing(book)].filter(Boolean), note: heardTo(book),
 });

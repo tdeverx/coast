@@ -1,4 +1,4 @@
-import { artworkCopies, copyKey, pickedArtwork, sizeKey, sizedCopy } from '#lib/server/storage/artwork-copies.server.js';
+import { artworkCopies, copyKey, keptAlready, pickedArtwork, sizeKey, sizedCopy } from '#lib/server/storage/artwork-copies.server.js';
 import { artworkSize, type ArtworkSize } from '#lib/media/artwork-sizes.js';
 import { getConfig } from '#lib/server/config.js';
 import { secureProviderFetch } from '#lib/server/security/provider-fetch.js';
@@ -29,7 +29,8 @@ export function imageType(bytes: Uint8Array) {
     return 'image/webp';
   return null;
 }
-export async function streamTmdbArtwork(width: string, filename: string, request: Request) {
+/** `ahead` is for copying before anyone looks: a picture that is kept is not opened. */
+export async function streamTmdbArtwork(width: string, filename: string, request: Request, ahead = false) {
   request.signal.throwIfAborted();
   const path = `/${width}/${filename}`;
   if (!imagePath.test(path)) return new Response('Image not found.', { status: 404 });
@@ -60,6 +61,7 @@ export async function streamTmdbArtwork(width: string, filename: string, request
   const isImage = (bytes: Uint8Array) => imageType(bytes) !== null;
   // The sizes are the same whichever width they are drawn from, so there is one set of them for each picture.
   const largest = tmdbCopyKey(`/original/${filename}`, logo), sized = (one: ArtworkSize) => sizeKey(largest, one);
+  if (ahead && await store?.has(size ? sized(size) : key)) return keptAlready();
   const cached = await store?.get(size ? sized(size) : key, isImage);
   request.signal.throwIfAborted();
   if (cached) return respond(cached);

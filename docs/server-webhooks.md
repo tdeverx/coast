@@ -1,6 +1,6 @@
 # News of the server in another app
 
-An administrator who gets into the services can add up to ten webhooks in Backstage, under Services. Each sends chosen news of the server to one address. There are none until someone adds one. They have nothing to do with the [webhooks of the public API](public-api.md#webhooks), which tell an app about the account of one person.
+An administrator who gets into the services can add up to ten webhooks in Backstage, under Messages. Each sends chosen news of the server to one address. There are none until someone adds one. They have nothing to do with the [webhooks of the public API](public-api.md#webhooks), which tell an app about the account of one person.
 
 ## What it tells
 

@@ -25,8 +25,10 @@ const hears = (kind: NoticeKind, label: string, icon: Setting['icon']) => one(`h
 const grey = (area: GreyArea, label: string, icon: Setting['icon'], line?: string) => onOff(`grey-${area}`, label, icon, true, { keeps: 'monochromeExcept', needs: 'missing', line, also: 'black and white missing unavailable monochrome grey gray' });
 
 /** What is a page of its own over its tab, by how its groups begin. */
-export const deeper: Record<string, string> = { mix: 'Your own mix', grey: 'Black and white' };
+export const deeper: Record<string, string> = { season: 'Seasonal effects', mix: 'Your own mix', grey: 'Black and white', parts: 'Part by part' };
 export const deeperOf = (group: string) => Object.keys(deeper).find((id) => group === id || group.startsWith(`${id}-`));
+/** The pages from the tab to it. Your own mix takes the place of the seasons, so it stands behind those. */
+export const wayTo = (id: string): string[] => (id === 'mix' ? ['season', 'mix'] : [id]);
 
 export const yours: Tab[] = [
   { id: 'profile', label: 'Profile', icon: 'user', groups: [
@@ -41,18 +43,18 @@ export const yours: Tab[] = [
   { id: 'playback', label: 'Playback', icon: 'play', groups: [
     { id: 'next', name: 'What comes next', settings: [
       onOff('next', 'Autoplay', 'autoplay', true, { keeps: 'autoplayNext', own, near, also: 'play next episode automatically' }),
-      number('countdown', 'Waits for', 'clock', 15, [1, 120, 'seconds'], { keeps: 'autoplayCountdownSeconds', own, needs: 'next', also: 'countdown autoplay next episode' }),
+      number('countdown', 'Countdown', 'clock', 15, [1, 120, 'seconds'], { keeps: 'autoplayCountdownSeconds', own, needs: 'next', also: 'countdown autoplay next episode' }),
     ] },
     { id: 'words', name: 'Language', settings: [
       onOff('original', 'Original audio', 'volume', true, { keeps: 'preferOriginalAudio', own, near, also: 'language dub sound' }),
       one('subtitles', 'Subtitles', 'subtitles', choices({ auto: 'Automatic', ask: 'Ask me', always: 'Always' }), { keeps: ['subtitlesAlways', 'subtitlePrompt'], own, near, also: 'captions language' }),
       several('subtitle-languages', 'Subtitle languages', 'globe', languages, { keeps: 'subtitleLanguages', start: ['en'], none: 'Like the server', own, also: 'captions' }),
     ] },
-    { id: 'where', name: 'In Coast', settings: [
+    { id: 'where', name: 'Player and reader', settings: [
       onOff('player', 'Play movies, shows and music', 'play', true, { keeps: 'features.playback', also: 'playback player stream' }),
       onOff('reader', 'Read books and comics', 'book', true, { keeps: 'features.reader', own, also: 'reader file open' }),
       // New: Coast's controls have one place, and it has no chat yet.
-      one('pill-side', 'Controls and chat stand', 'sliders', choices({ left: 'On the left', middle: 'In the middle', right: 'On the right' }), { keeps: 'playerPillSide', own, also: 'player pill party chat messages reactions position corner side centre center' }),
+      one('pill-side', 'Controls and chat', 'sliders', choices({ left: 'On the left', middle: 'In the middle', right: 'On the right' }), { keeps: 'playerPillSide', own, also: 'player pill party chat messages reactions position corner side centre center' }),
     ] },
     { id: 'counts', name: 'Music and comics', settings: [
       slider('heard', 'A song counts at', 'headphones', 50, { keeps: 'listenThreshold', tells: true, own, also: 'listen threshold scrobble heard percent' }),
@@ -78,12 +80,12 @@ export const yours: Tab[] = [
     ] },
   ] },
   { id: 'privacy', label: 'Privacy', icon: 'eye', groups: [
-    { id: 'sees', name: 'Who sees you', settings: [
+    { id: 'sees', name: 'Your profile', settings: [
       one('audience', 'Who sees you', 'eye', who, { keeps: 'social.audience', start: 'friends', own, near, also: 'profile privacy visibility who sees private public' }),
       several('seen-media', 'What they see', 'layers', media, { keeps: 'social.media', own, also: 'privacy media share movies films shows series music games books comics' }),
       onOff('wishes', 'Show admins what you miss', 'shield', true, { keeps: 'shareDemand', line: 'Titles you want and your requests', own, also: 'share missing titles demand' }),
     ] },
-    { id: 'parts', name: 'Part by part', settings: Object.entries(sections).map(([id, [label, icon]]) => one(`sees-${id}`, label, icon, [{ value: 'same', label: 'Same' }, ...who], { keeps: `social.sections.${id}`, own, also: 'privacy profile who sees' })) },
+    { id: 'parts', name: 'Part by part', message: 'Same is as you set it for your whole profile.', settings: Object.entries(sections).map(([id, [label, icon]]) => one(`sees-${id}`, label, icon, [{ value: 'same', label: 'Same' }, ...who], { keeps: `social.sections.${id}`, own, also: 'privacy profile who sees' })) },
     { id: 'together', name: 'Together', settings: [
       onOff('social', 'Friends', 'friends', true, { keeps: 'features.social', own, also: 'social recommendations reactions' }),
       onOff('presence', 'Show when you’re here', 'broadcast', true, { keeps: 'features.presence', own, needs: 'social', also: 'online status live activity presence' }),
@@ -114,7 +116,7 @@ export const yours: Tab[] = [
   ] },
   { id: 'appearance', label: 'Appearance', icon: 'sparkle', groups: [
     // New: Coast has no such preference yet. What everything is made of is a page of its own, `yours/Theme.svelte`, and is kept on the device.
-    { id: 'theme', name: 'Theme', settings: [] },
+    { id: 'theme', name: 'Look', settings: [] },
     { id: 'layout', name: 'Layout', settings: [
       onOff('wide', 'Use the full width', 'fullscreen', false, { keeps: 'fullWidth', also: 'layout wide screen' }),
       // New: Coast has no such preference yet.
@@ -131,7 +133,7 @@ export const yours: Tab[] = [
       grey('titles', 'Title pages', 'film', 'Also collections, worlds and people'), grey('search', 'Search', 'search'), grey('side', 'Sidebar and notifications', 'bell'),
     ] },
     { id: 'cards', name: 'Cards', settings: [onOff('badges', 'Your own badges', 'layers', true, { keeps: 'features.cardLayouts', also: 'personalise media card layout corners' })] },
-    { id: 'season', name: 'Seasons', settings: [
+    { id: 'season', name: 'Seasonal effects', settings: [
       onOff('weather', 'Seasonal effects', 'snow', false, { keeps: 'seasonalEffects.mode', near, also: 'snow rain weather' }),
       slider('strength', 'Strength', 'sliders', 65, { keeps: 'seasonalEffects.mix.intensity', needs: 'weather', near, also: 'snow rain amount intensity' }),
       ...themeGroups.map(({ label, themes }) => several(`themes-${label.toLowerCase()}`, label, label === 'Seasons' ? 'calendar' : 'sparkle', effects(themes).map(({ value, label }) => ({ value, label })), { keeps: 'seasonalEffects.disabledThemes', needs: 'weather', also: 'theme christmas halloween winter holidays' })),
@@ -158,8 +160,10 @@ export const yours: Tab[] = [
       onOff('mix-paused', 'Hold it still', 'pause', false, { keeps: 'seasonalEffects.mix.paused', needs: 'mix' }),
     ] },
     // New: Coast has no such preference, it is kept in the browser it is for.
-    { id: 'saved', name: 'Saved pictures', settings: [number('kept-pictures', 'Up to', 'image', 500, [0, 20000, 'MB'], { keeps: 'keptPictures', line: 'In this browser', also: 'cache size storage artwork posters limit' })] },
-    { id: 'debug', name: 'Debug view', settings: [onOff('numbers', 'Performance numbers', 'sliders', false, { keeps: 'performanceNumbers', line: 'On this device', also: 'debug on screen fps frames stutter performance speed slow' })] },
+    { id: 'saved', name: 'On this device', settings: [
+      onOff('numbers', 'Performance numbers', 'sliders', false, { keeps: 'performanceNumbers', line: 'Over the page, for when something is slow', also: 'debug view on screen fps frames stutter performance speed slow' }),
+      number('kept-pictures', 'Saved pictures', 'image', 500, [0, 20000, 'MB'], { keeps: 'keptPictures', line: 'The most this browser keeps', also: 'cache size storage artwork posters limit' }),
+    ] },
   ] },
   // What stands in it is no setting, see `yours/`.
   { id: 'automations', label: 'Automations', icon: 'refresh', groups: [] },
@@ -171,10 +175,8 @@ export const yours: Tab[] = [
   { id: 'about', label: 'About', icon: 'info', groups: [] },
 ];
 
-/** How they stand under each other in the settings: what is about you, what Coast is like for you, what it does for you, and the rest. */
+/** How they stand under each other in the settings: what is about you and your account, and what Coast is like for you. */
 export const parts = [
-  { name: 'You', tabs: ['profile', 'security', 'privacy'] },
-  { name: 'Coast', tabs: ['appearance', 'playback', 'library', 'notifications'] },
-  { name: 'For you', tabs: ['automations', 'services'] },
-  { name: 'More', tabs: ['about'] },
+  { name: 'Your account', tabs: ['profile', 'privacy', 'security', 'services'] },
+  { name: 'Your Coast', tabs: ['appearance', 'playback', 'library', 'notifications', 'automations', 'about'] },
 ];
