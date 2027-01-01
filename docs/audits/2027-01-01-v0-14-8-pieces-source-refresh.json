@@ -1,0 +1,18 @@
+{
+  "epoch": "v0-14-8-pieces-2027-01-01",
+  "baseline": "c6ae17c2e9fd2f22e2ec87b18b3558e2f60932c6",
+  "blanketAcceptance": false,
+  "review": [
+    "The hero turns from one title to the next as layers a hand can hold, and what is said on a wide card keeps the same distance from its side."
+  ],
+  "files": {
+    "package.json": {
+      "previous": "b0cb68dc0bcd95bf5a0c59376c5d41b85a336ff214e6ce0ee4ef5f6e26ba6746",
+      "current": "dfc7840778dedc0177369544117e61e7ab2b19a1f22209a1e27187091feaf781"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "029f9e4060f422aadd86aea94a79670584b3a2597d5376102b293432766f2c44",
+      "current": "4d66abf585bcbc8ca131e6cc13e3f643a84a9a2bfc7af2b2564995aed5d6242f"
+    }
+  }
+}
