@@ -20,7 +20,7 @@
     },
     "docs/social.md": {
       "previous": "fd637b2421c00d1a144d052e75e58efceedf01b887f3499ebabbe7eacbf9290b",
-      "current": "ca1362ce7db843efdc048e4f9255904fbddf5f279b11612de670b2443b8e8409"
+      "current": "cdd35ab18cbadc9fadf301006b1901a735fa2e01cd9ca45c9c788b9c204b1c78"
     },
     "drizzle/meta/_journal.json": {
       "previous": "6ade985b9340ee168fc8c104c93857fa550b8e3eb126821323c522b81e993ca5",
@@ -88,7 +88,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "bb389e7be60eca474f6bf50f13a2caf7a3cb5826b831affd73491a55bc737396",
-      "current": "387a47fc3af1c89ec83e87419beaadc4363ae7ce44be2c55c5144562e37b7ec4"
+      "current": "76aa2ca97f9dfd0fd1bcbf380aa38d4150c3f59963729866c4cdccab92e9c38b"
     },
     "src/routes/+layout.server.ts": {
       "previous": "8647864adb3c2c6242efe2d47fcaea0d33fd6d8c59c43d67d37e5d2025204643",

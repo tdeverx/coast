@@ -10,7 +10,6 @@
   import Trouble from '../Trouble.svelte';
   import type { Adding } from './adding.svelte';
   import { workOf } from './far';
-  import Near from './Near.svelte';
   import { Picks } from './picks.svelte';
   let { hub, adding, club }: { hub: Hub; adding: Adding; club?: ClubTile } = $props();
   const picks = $derived(new Picks(hub.clubs, adding)), fresh = $derived(adding.as === 'new');
@@ -18,8 +17,7 @@
   // Opened from Friends, its page may not be read yet, and that is what says what is suggested.
   const of = $derived(club?.id);
   $effect(() => { if (of) untrack(() => { if (!hub.clubs.page(of)) void hub.clubs.look(of).catch(() => {}); }); });
-  const people = $derived([...hub.friends.accounts, ...adding.near.filter(({ id }) => !hub.friends.accounts.some((one) => one.id === id)).map(({ id, username, avatar }) => ({ id, name: username, art: avatar ?? undefined }))].map(({ id, name, art }) => { const comes = adding.who.includes(id); return { name, art, near: comes ? 1 : 0, sign: comes ? '👋' : undefined, open: () => adding.brings(id) }; }));
-  let near = $state<Near>();
+  const people = $derived(hub.friends.accounts.map(({ id, name, art }) => { const comes = adding.who.includes(id); return { name, art, near: comes ? 1 : 0, sign: comes ? '👋' : undefined, open: () => adding.brings(id) }; }));
   /** What was searched for stays in sight, also when it was not kept. */
   const all = $derived([...adding.titles.filter((one) => !adding.kept?.some((two) => workOf(two) === workOf(one))), ...(adding.kept ?? [])]);
   /** In one that is there nothing is being picked, so it only says what became of it. */
@@ -37,7 +35,6 @@
   {#if fresh}
     <Cells><Cell icon="uppercase" label="Name"><Field label="What the club is called" placeholder="Optional" length={most.name} bind:value={adding.name} /></Cell></Cells>
     {#if people.length}<Crowd label="Who is in it" {people} />
-      <Stack onsend={() => void near?.ask()}><Cells label="Who else is in it"><Near {hub} bind:this={near} onfound={adding.meets} /></Cells></Stack>
     {:else if hub.friends.ready}<Empty icon="friends" title="Nobody to ask yet" line="A club is for friends. Add one first." />
     {:else}<Waiting as="tiles" many={3} />{/if}
   {:else if adding.as === 'suggest'}

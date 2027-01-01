@@ -3,7 +3,7 @@ import { beforeAll, expect, test } from 'bun:test';
 import { rate } from '../src/lib/core/ratings/service.server';
 import { chatInClub, clubChat, editChat, unchat } from '../src/lib/clubs/chat.server';
 import type { ClubPage } from '../src/lib/clubs/model';
-import { clubCommand, clubPage, clubsOf, nearBy, startClub } from '../src/lib/clubs/service.server';
+import { clubCommand, clubPage, clubsOf, startClub } from '../src/lib/clubs/service.server';
 import { clubWords, editInClub, feelInClub, sayInClub, unsayInClub } from '../src/lib/clubs/words.server';
 import { partyChoices, partyCommand, planParty, plannedParties } from '../src/lib/planning/parties.server';
 import { streamAvatar } from '../src/lib/core/profile/avatar-storage.server';
@@ -69,21 +69,16 @@ run('only friends are asked, and until they join there is nothing to see', async
   expect(await notes(cleo, 'club-invite')).toHaveLength(1);
 });
 
-run('a friend of a friend is asked by name, and nobody further away is found', async () => {
-  // Ben knows Cleo only through Ana.
-  expect(await nearBy(ben, ' CLUB-cleo ')).toMatchObject({ id: cleo, username: 'club-cleo' });
-  for (const name of ['club-out', 'club-nobody', 'club-ben']) await expect(nearBy(ben, name)).rejects.toMatchObject({ status: 404, message: 'Nobody by that name' });
-  const club = await startClub(ben, { name: 'Further', friends: [cleo], titles: [] });
-  expect(club.asked.map(({ id }) => id)).toEqual([cleo]);
-  expect(await notes(cleo, 'club-invite')).toContainEqual(expect.objectContaining({ actor: expect.objectContaining({ username: 'club-ben' }), club: expect.objectContaining({ id: club.id }) }));
-  await expect(act(ben, club.id, { action: 'ask', friends: [out] })).rejects.toMatchObject({ status: 403 });
-  expect((await act(cleo, club.id, { action: 'answer', join: true })) as ClubPage).toMatchObject({ runs: false });
-
-  // Who stands between them has to take part.
-  await getSql()`update users set disabled = true where id = ${ana}`;
-  await expect(nearBy(ben, 'club-cleo')).rejects.toMatchObject({ status: 404 });
-  await getSql()`update users set disabled = false where id = ${ana}`;
-  await act(ben, club.id, { action: 'end' });
+run('everyone in it asks their own friends in, also without running it', async () => {
+  // Cleo knows only Ana, and Ben looks after it.
+  const { id } = await startClub(ben, { name: 'Further', friends: [ana], titles: [] });
+  await expect(act(ana, id, { action: 'ask', friends: [cleo] })).rejects.toMatchObject({ status: 404 });
+  expect(await act(ana, id, { action: 'answer', join: true })).toMatchObject({ runs: false, shared: false });
+  await expect(act(ben, id, { action: 'ask', friends: [cleo] })).rejects.toMatchObject({ status: 403 });
+  expect((await act(ana, id, { action: 'ask', friends: [cleo] })).asked.map((one) => one.id)).toEqual([cleo]);
+  await expect(act(ana, id, { action: 'remove', person: cleo })).rejects.toMatchObject({ status: 403 });
+  expect((await act(cleo, id, { action: 'answer', join: true })).members.map((one) => one.id)).toEqual([ben, ana, cleo]);
+  await act(ben, id, { action: 'end' });
 });
 
 run('a club shows the pictures of who is in it, and nothing else of a closed profile', async () => {
@@ -94,10 +89,12 @@ run('a club shows the pictures of who is in it, and nothing else of a closed pro
   // Being asked into the same one is enough, so it starts without any.
   await db`delete from clubs`;
   expect(await sees(ben)).toBe('private');
-  const { id } = await startClub(ben, { name: 'Faces', friends: [cleo], titles: [] });
+  const { id } = await startClub(ana, { name: 'Faces', friends: [ben, cleo], titles: [] });
+  expect(await sees(ben)).toBe('private');
+  await act(ben, id, { action: 'answer', join: true });
   // There is no file behind it here, so getting as far as looking for one is being let in.
   expect([await sees(ben), await sees(ben, back), await sees(out)]).toEqual(['let in', 'private', 'private']);
-  await act(ben, id, { action: 'end' });
+  await act(ana, id, { action: 'end' });
   expect(await sees(ben)).toBe('private');
   await db`update users set settings = ${settings}::jsonb where id = ${cleo}`;
 });

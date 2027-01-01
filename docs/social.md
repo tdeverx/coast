@@ -36,12 +36,12 @@ Replying to someone else's message notifies the writer of the selected line in A
 
 A club is a few friends going through movies, shows, books, comics, games or music together, each at their own pace. It is under the same feature as the rest of Friends. Up to 16 people are in one, and it can be on eight things at once.
 
-- **Getting in** is by invite, and someone can ask their friends and the friends of those. A friend of a friend is asked by their username: nobody gets a list of who someone else's friends are, and any other name gets the same answer as one that does not exist. Until they join they see the name, who asked and how many people are in it. People in a club need not be friends with each other, and see each other's name and picture there.
+- **Getting in** is by invite, and everyone in it can ask their own friends, also those who are no friends of its owner. Until they join they see the name, who asked and how many people are in it. People in a club need not be friends with each other, and see each other's name and picture there.
 - **Joining** lets the others see how far someone is in what the club is on, and the stars they gave it. A switch in the club turns that off. Nothing else of their history shows, and nothing said in a club reaches the feed of anyone outside it.
 - **Comments** belong to one title in one club and follow the rule of every other comment: each stands at the place its writer had reached, and waits until the reader gets there. The **group chat** is apart from them and has no places.
 - **What comes next** is one row in the order of votes. Anyone suggests something, with a reason if they like, and votes. Whoever leaves takes their votes along, and their suggestions nobody else voted for. Their words stay.
 - **Evenings** are planned parties that belong to the club. Everyone in it can be asked, and who joins later is asked to those still to come. Someone who said no still sees them on the page of the club.
-- **Running it** is up to its owner: the name, people, and beginning and finishing things. The owner can let everyone do that, hand the club over, or end it, which removes all of it. When the owner leaves, whoever has been in it longest looks after it. A club nobody is left in is removed.
+- **Running it** is up to its owner: the name, taking people out, and beginning and finishing things. The owner can let everyone do that, hand the club over, or end it, which removes all of it. When the owner leaves, whoever has been in it longest looks after it. A club nobody is left in is removed.
 
 Clubs are the first row of Friends. The page of one is a single line like a universe: it opens at now, up is what was, down is what comes. Everything there is to set is in the sidebar. The code is in `src/lib/clubs` and `src/next/clubs`, and has no counterpart in the classic interface.
 

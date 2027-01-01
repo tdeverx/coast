@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { chatInClub, clubChat, editChat, unchat } from '#lib/clubs/chat.server.js';
-import { clubCommand, clubPage, clubsOf, nearBy, startClub } from '#lib/clubs/service.server.js';
+import { clubCommand, clubPage, clubsOf, startClub } from '#lib/clubs/service.server.js';
 import { clubWords, editInClub, feelInClub, sayInClub, unsayInClub } from '#lib/clubs/words.server.js';
 import { readJsonBody } from '#lib/server/security/request-body.js';
 
@@ -12,7 +12,6 @@ const pages = v.pipe(v.optional(v.string(), '1'), v.toNumber(), v.integer(), v.m
 export async function handleClubs(viewer: string, path: string[], request: Request, params: URLSearchParams): Promise<unknown> {
   const { method, signal } = request, [, club, what, one] = path, body = () => readJsonBody(request);
   if (!club) return method === 'GET' ? clubsOf(viewer, signal) : method === 'POST' ? startClub(viewer, await body()) : undefined;
-  if (club === 'near') return method === 'GET' && !what ? nearBy(viewer, params.get('name')) : undefined;
   const id = v.parse(uuid, club), many = () => v.parse(pages, params.get('pages') ?? undefined);
   if (!what) return method === 'GET' ? clubPage(viewer, id, many(), signal) : method === 'POST' ? clubCommand(viewer, id, await body()) : undefined;
   if (what === 'feel') return method === 'POST' && !one ? feelInClub(viewer, id, await body()) : undefined;

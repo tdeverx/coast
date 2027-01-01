@@ -10,11 +10,10 @@
   import { about } from '../together/model';
   import Trouble from '../Trouble.svelte';
   import { farOf, waitsOf } from './far';
-  import Near from './Near.svelte';
   import { names, others } from './words';
   let { hub, id }: { hub: Hub; id: string } = $props();
   const { clubs } = $derived(hub), club = $derived(clubs.page(id));
-  let near = $state<Near>(), failed = $state(false), asking = $state(false), name = $state<string>();
+  let failed = $state(false), asking = $state(false), name = $state<string>();
   const load = async () => { failed = false; try { await clubs.look(id); } catch { failed = true; } };
   $effect(() => { void id; untrack(() => void load()); });
   const tell = (command: ClubCommand, what?: string) => void clubs.tell(id, command, what);
@@ -30,12 +29,12 @@
   const finish = ({ id: track, title }: Round) => { asker.now = { title: `Are you all done with ${shownOf(title).name}?`, message: 'It moves up the line, with everything you said about it and what everyone gave it.', yes: 'We finished it', run: () => tell({ action: 'finish', track }, 'Finishing it') }; };
 </script>
 
-{#snippet friends()}{#each left as { id, name, art } (id)}<Cell {art} icon={art ? undefined : 'user'} label={name} disabled={clubs.busy} onclick={() => tell({ action: 'ask', friends: [id] }, `Asking ${name}`)} />{/each}<Near {hub} bind:this={near} onfound={({ id, username }) => tell({ action: 'ask', friends: [id] }, `Asking ${username}`)} />{/snippet}
+{#snippet friends()}{#each left as { id, name, art } (id)}<Cell {art} icon={art ? undefined : 'user'} label={name} disabled={clubs.busy} onclick={() => tell({ action: 'ask', friends: [id] }, `Asking ${name}`)} />{/each}{/snippet}
 {#if !club}{#if failed}<Trouble what="This club" onretry={load} />{:else}<Waiting as="tiles" />{/if}
 {:else}<Stack>
   {#if club.runs}<Cells label="Its name"><Cell icon="uppercase" label="Name"><Field label="What the club is called" length={most.name} bind:value={() => name ?? club.name, (to) => { name = to; }} ondone={rename} /></Cell></Cells>{/if}
 
-  <Stack onsend={() => void near?.ask()}><Cells title="Who is in it">
+  <Cells title="Who is in it">
     {#each club.members as one (one.id)}
       {#snippet does()}
         {#if club.owns}<Cell icon="key" label="Hand the club over" line="They look after it from then on" onclick={() => sure(`Hand ${club.name} to ${one.username}?`, `From then on ${one.username} looks after it, and only they can give it back.`, 'Hand it over', { action: 'hand', person: one.id }, 'Handing it over')} />{/if}
@@ -47,8 +46,8 @@
       {#snippet undo()}<Cell icon="minusCircle" label="Take the invite back" onclick={() => tell({ action: 'remove', person: one.id }, 'Taking it back')} />{/snippet}
       <Cell art={one.avatar ?? undefined} icon={one.avatar ? undefined : 'user'} label={one.username} value="Asked" menu={club.runs ? undo : undefined} />
     {/each}
-    {#if club.runs && club.members.length + club.asked.length < most.people}<Cell icon="plus" label="Ask someone" details={friends} bind:open={asking} />{/if}
-  </Cells></Stack>
+    {#if left.length && club.members.length + club.asked.length < most.people}<Cell icon="plus" label="Ask a friend" details={friends} bind:open={asking} />{/if}
+  </Cells>
 
   <Cells title="What you are on">
     {#each club.rounds as round (round.id)}
@@ -66,7 +65,7 @@
   <Cells title="For you" message={club.shares ? 'They see where you are in what the club is on, and the stars you gave it. Nothing else.' : 'Nobody sees where you are, or what you gave it.'}>
     <Cell icon="eye" label="Show how far you are"><Switch label="Show how far you are" bind:on={() => club.shares, (on) => tell({ action: 'show', on }, 'That switch')} /></Cell>
   </Cells>
-  {#if club.owns}<Cells title="For everyone" message="Ask people in, begin and finish things, and change the name.">
+  {#if club.owns}<Cells title="For everyone" message="Begin and finish things, take people out, and change the name.">
     <Cell icon="friends" label="Everyone can run it"><Switch label="Everyone can run it" bind:on={() => club.shared, (on) => tell({ action: 'share', on }, 'That switch')} /></Cell>
   </Cells>{/if}
 

@@ -45,9 +45,6 @@ export type Done = Omit<Track, 'opens' | 'here'> & {
 };
 export type Idea = { id: string; title: ShelfItem; by: Speaker; why: string | null; votes: (Speaker & { id: string })[]; voted: boolean };
 
-/** Someone to ask in who is a friend, or a friend of one. */
-export type Near = { id: string; username: string; avatar: string | null };
-
 /** On its card in Friends. */
 export type ClubTile = {
   id: string; name: string;

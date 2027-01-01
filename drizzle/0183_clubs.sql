@@ -146,17 +146,6 @@ CREATE FUNCTION coast_fellows(one uuid, other uuid) RETURNS boolean LANGUAGE sql
   ) OR coast_clubmates(one, other)
 $$;
 --> statement-breakpoint
--- Who someone can ask into a club: a friend, or a friend of one. Who stands between the two has to take part as well.
-CREATE FUNCTION coast_near(one uuid, other uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
-  SELECT one <> other AND EXISTS (
-    SELECT FROM friendships f CROSS JOIN LATERAL (SELECT CASE WHEN f.user_a = one THEN f.user_b ELSE f.user_a END AS id) friend
-    WHERE f.state = 'accepted' AND (f.user_a = one OR f.user_b = one) AND (friend.id = other OR EXISTS (
-      SELECT FROM friendships g JOIN users u ON u.id = friend.id
-      WHERE g.state = 'accepted' AND g.user_a = least(friend.id, other) AND g.user_b = greatest(friend.id, other)
-        AND NOT u.disabled AND coast_feature_enabled(u.id, 'social')))
-  )
-$$;
---> statement-breakpoint
 -- Whose picture a club shows someone: of everyone who is in it or asked, and of who asks them.
 CREATE FUNCTION coast_club_face(person uuid, viewer uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
   SELECT EXISTS (
