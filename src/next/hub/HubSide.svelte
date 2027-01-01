@@ -51,6 +51,10 @@
   let feed: Timeline | undefined = $state(), ahead: number | undefined = $state();
   /** What is set up on the page stays in use beside it, where there is room for both. */
   const beside = $derived(hub.open && !hub.place ? hub.beside : undefined), stays = $derived((hub.place === 'list' || !!hub.beside) && !screen.narrow);
+  /** Its foot stays as it is while it goes out of sight with it. */
+  let lastFoot = $state.raw<Snippet>();
+  $effect(() => { if (beside) lastFoot = beside.foot; });
+  const ownFoot = $derived(hub.feed ? undefined : beside ? beside.foot : lastFoot);
   /** What the bell and the settings button bring, in the place of the rows. The page of a party comes there too. */
   const pages: Partial<Record<HubPlace, SidePage>> = {
     settings: { id: 'settings', title: 'Settings', content: drawn },
@@ -98,8 +102,8 @@
 {#snippet classic()}<Button label="Classic Coast" onclick={() => location.assign('/classic')} />{/snippet}
 {#snippet finds()}{#if hub.place === 'mix'}<MixTop />{:else if hub.place === 'club'}<ClubTop {hub} />{:else}<PlanTop planning={hub.planning} />{/if}{/snippet}
 <!-- A profile in someone's home follows the interface of that home, so it has no way to the classic one. -->
-<Side bind:this={side} label="Your hub" start={hub.settings.account.managed ? undefined : classic} open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={hub.open && (hub.place === 'planning' && hub.at.at(-1) === 'what' || hub.place === 'mix' && hub.at.length || hub.place === 'club' && !hub.at.at(-1)!.startsWith('about')) ? finds : screen.narrow ? beside?.preview : undefined} {deeper} {over} back={beside?.further?.back ?? (deeper || (hub.open && hub.place) ? hub.out : hub.return)} started={main && !welcome.greets} footed={greets || hub.place === 'planning' || (hub.place === 'club' && hub.at.at(-1) === 'new') || (!!hub.feed && ahead !== undefined)}>
-  {#snippet foot()}{#if greets}<Button label="Skip" onclick={welcome.skip} />{:else if hub.place === 'planning'}<PlanFoot {hub} />{:else if hub.place === 'club'}<ClubFoot {hub} />{:else}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/if}{/snippet}
+<Side bind:this={side} label="Your hub" start={hub.settings.account.managed ? undefined : classic} open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={hub.open && (hub.place === 'planning' && hub.at.at(-1) === 'what' || hub.place === 'mix' && hub.at.length || hub.place === 'club' && !hub.at.at(-1)!.startsWith('about')) ? finds : screen.narrow ? beside?.preview : undefined} {deeper} {over} back={beside?.further?.back ?? (deeper || (hub.open && hub.place) ? hub.out : hub.return)} started={main && !welcome.greets} footed={greets || hub.place === 'planning' || (hub.place === 'club' && hub.at.at(-1) === 'new') || (!!hub.feed && ahead !== undefined) || !!beside?.footed}>
+  {#snippet foot()}{#if greets}<Button label="Skip" onclick={welcome.skip} />{:else if hub.place === 'planning'}<PlanFoot {hub} />{:else if hub.place === 'club'}<ClubFoot {hub} />{:else if ownFoot}{@render ownFoot()}{:else}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/if}{/snippet}
   {#snippet corner()}<Stack across>{#if looks && (looking.on || told?.[hub.feed === 'backstage' ? 'backstage' : 'own'].length)}<NarrowButton narrow={looking.narrow} label="Filter" />{/if}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} /></Stack>{/snippet}
   {#snippet header()}
     <Switcher as="fan" {people} bind:value={() => switching?.value(you) ?? you.id, (id) => switching?.to(id)} bind:open={hub.who} unlock={async (id, pin) => !!switching && switching.unlock(id, pin)} statuses={may.social ? statuses : undefined} bind:status={() => userStatus.preference, (to) => void chooseStatus(to as StatusPreference)} leave={hub.room}>
