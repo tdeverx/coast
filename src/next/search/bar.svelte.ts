@@ -10,9 +10,11 @@ import type { RequestDestination } from '#lib/media/requests.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { profilePath } from '#lib/profile/url.js';
 import type { FriendEntry } from '#lib/social/model.js';
+import type { ClubTile } from '#lib/clubs/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { LibraryType, LibraryTypeSummary } from '#lib/library-types.js';
 import type { Maker, MakersAnswer } from '#lib/recommendations/your-rows.js';
+import { people } from '../clubs/words';
 import { historyPath } from '../history/words';
 import { gathers, labelPath, searchWords, topicAt } from '#lib/topics.js';
 import { genreOf, historyOf, shelfOf, worksOf, type Shelf } from '../library/shelf.svelte';
@@ -243,11 +245,14 @@ export class Bar {
   /** What the library is sorted and filtered by, when that is not how it comes. */
   readonly set = $derived(this.narrow && changed(this.narrow.settings).length ? wordsOf(this.narrow.settings) : '');
   /** Just before another page comes: what this one is called and how far down it is. */
-  leaving = () => {
+  leaving = ({ shallow }: { shallow?: boolean } = {}) => {
+    // A card over the page is no other page.
+    if (shallow) return;
     const { pathname, search } = page.url;
     this.#from = { href: pathname + search, name: this.here?.name ?? document.title.replace(/ · Coast$/, ''), top: window.scrollY, came: this.came };
   };
-  arrived = () => {
+  arrived = ({ shallow }: { shallow?: boolean } = {}) => {
+    if (shallow) return;
     const from = this.#from, to = page.url.pathname + page.url.search;
     const was = from && thingAt(new URL(from.href, page.url.origin), this.places, this.#discovers), turn = this.comes();
     this.#from = undefined;
@@ -578,6 +583,7 @@ export class Bar {
     ...(['genres', 'studios', 'networks'] as const).flatMap((of) => this.inList(of) ?? []),
     ...this.genres.map(this.asGenre), ...this.walls.studios.map(this.asMaker('studios')), ...this.walls.networks.map(this.asMaker('networks')),
   ];
+  asClub = ({ id, name, now, members }: ClubTile): Item => ({ id: `club-${id}`, name, icon: 'friends', also: ['club', ...now.map(({ title }) => title.title)].join(' '), note: people(members.length), kind: 'page', fit: 'row', art: now[0] && picturesOf(now[0].title, true)[0], to: `/clubs/${id}` });
   asWorld = ({ id, name, titles, have, seen, item }: WorldTile): Item => ({ id: `world-${id}`, name, icon: 'orbit', also: 'world universe timeline watch order', note: worldSays({ titles, have, seen }), kind: 'page', fit: 'row', art: item ? picturesOf(item, true)[0] : undefined, to: `/worlds/${id}` });
   /** A direct path to your page, even before you have any friends. */
   profiles = (): Item[] => {
@@ -592,7 +598,7 @@ export class Bar {
   /** A limited profile isn't sent on to a site its home has no say in. */
   readonly #limited = $derived(!!page.data.user?.access?.libraryOnly);
   onward = (text: string, medium: SearchSurface): Item => { const { name, find } = sourceOf(medium); return { id: 'elsewhere', name: `Search ${name} for “${text}”`, icon: 'external', kind: 'outside', fit: 'line', href: find(text) }; };
-  #knows = (text: string) => ({ known: [...this.pages(), ...this.spots(), ...this.worlds.map(this.asWorld), ...this.profiles(), ...this.doors(), ...this.settings()], here: this.#answers.here.map(this.asTitle), before: !this.#answers.fits(text) });
+  #knows = (text: string) => ({ known: [...this.pages(), ...this.spots(), ...this.worlds.map(this.asWorld), ...(this.house?.clubs() ?? []).map(this.asClub), ...this.profiles(), ...this.doors(), ...this.settings()], here: this.#answers.here.map(this.asTitle), before: !this.#answers.fits(text) });
   #inside = (text: string) => inside(text, this.#knows(text));
   search(text: string): Item[] {
     const [medium] = this.mediums;

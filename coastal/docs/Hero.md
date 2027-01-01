@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A picture to every edge with words standing on the foot of it, and what you can do. One title, or a few that take turns: its picture, its trailer without a sound, its picture once more, and on to the next. It waits while it is out of sight, while something has the whole screen or covers it, while a side is open, and while someone is at it. It also stands further down between the rows, across the whole page. A few of them in a row are large `Card`s.
+A picture to every edge with words standing on the foot of it, and what you can do. One title, or a few that take turns: its picture, its trailer without a sound, its picture once more, and on to the next. That one slides over it as a layer, and a hand can hold it on the way. It waits while it is out of sight, while something has the whole screen or covers it, while a side is open, and while someone is at it. It also stands further down between the rows, across the whole page. A few of them in a row are large `Card`s.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -39,6 +39,8 @@ The first thing on a page, for one title or for a few that take turns. Hand it w
 - **What it belongs to**: `path` stands over the name, as words or as parts like `[{ label: 'Harbour Light', href: '/harbour-light' }, { label: 'season 2', href: '/harbour-light/2' }, 'episode 3']`. It puts the commas between them, and a part that leads somewhere is the same link as a fact.
 - **Buttons**: one main one on clear glass (`material="clear"`) with an icon and a word, then up to three icons without glass (`material="none"`), then More.
 - **Turns**: a picture stays `hold` seconds, then its trailer plays to its end without a sound, then its picture is back for as long again. Without a trailer it moves on after twice `hold`. One title alone stops there.
+- **From one to the next**: as layers, on `push`, like [Pages](Pages.md). The next one slides over from the side it is on, and the one before goes back a little and dims. Its trailer goes along as it stood. The buttons and the words beside them stay and change halfway. With less movement the one fades into the other.
+- **By hand**: with a few titles a finger, a mouse or two fingers on a trackpad hold the next one anywhere on its way. A third of the way or a flick goes on, less goes back. A mouse starts beside the buttons, a finger anywhere. The pictures on both sides load ahead for that. When `shown` or `titles` change from outside, it fades.
 - **Trailer**: hand over `src`, and in `part` which part of the video is film, so its black bars stay out of sight. While either is still being looked up, say `wait`. The picture stays until everything is ready, and comes back when the trailer pauses, ends or fails.
 - **Waits**: while less than a third of it is in sight, while the window is in the back, while a menu or a dialog is open, while the keyboard is on it, while something has the whole screen, like a player or a book, and while `covered` says that something else lies over it. The first it sees by itself, from what [Frame](Frame.md) says about its layer, so a page never has to pass that on. A hero on the stage itself, like the next episode at the end of one, goes on. For someone who asked for less movement nothing starts until they press play.
 - **Sound**: off until someone turns it on. Say `silent` while something else is heard, like a film in the small player. It has no sound for as long, and the button for it is out of use. After that it is as they had it.

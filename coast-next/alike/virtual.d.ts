@@ -1,1 +1,0 @@
-declare module 'virtual:alike' { const kept: { titles: Record<string, import('./taste.svelte').Thing>; /** What each take looks like, by its number. */ shots?: Record<string, string>; /** One line each: id, genre, themes, then the stars of you, Mira, Joss and Theo. */ table: string; said: Record<string, Record<string, string>> }; export default kept; }

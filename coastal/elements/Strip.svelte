@@ -43,7 +43,7 @@
 {#snippet picture()}<span class="picture" data-corner>{#if shown}{#if sealed}<span class="seal"><Blurred art={shown} hides /></span>{/if}{#key shown}<img src={shown} alt="" loading="lazy" decoding="async" draggable="false" onerror={fail} {@attach fade(() => !sealed || open, 'push')} />{/key}{/if}</span>{/snippet}
 
 <div class="strip" {@attach nears} {@attach drawn && share('--open', () => open, 'push')}>
-  {#if drawn}<div class="card">{#if made}{@render children(picture)}{/if}</div>
+  {#if drawn}<div class="card" data-strip>{#if made}{@render children(picture)}{/if}</div>
   <div class="under">{#if made}{#if short}<div class="words short" {@attach focus(() => !open, 'push')}><Text counts quiet>{short}</Text></div>{/if}<div class="words" {@attach focus(() => open, 'push')}><Named as="p" {name} {line} /></div>{/if}</div>{/if}
 </div>
 

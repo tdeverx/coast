@@ -5,7 +5,7 @@ import * as v from 'valibot';
 import {getSql} from '#lib/server/db/index.js';
 import {requireEnabledCategory} from '#lib/server/experimental.js';
 import {AppError} from '#lib/server/security/errors.js';
-import {requireFriend} from '#lib/social/service.server.js';
+import {requireFellows} from '#lib/social/service.server.js';
 import {notify} from '#lib/server/notifications/index.js';
 import {closeOthers,closePerson,closeRoom,publishRoom,publishState,roomFacts,seenPerson} from './lines.server';
 import {forgetRoom,leftOtherParties,leftParty,seenInParty} from './transcodes.server';
@@ -22,7 +22,7 @@ function permitted(r:PartyPermissions,userId:string,joined:boolean,action:string
 }
 /** A host can only be someone who is friends with everybody else: `joined` leaves out who was invited and never came. */
 async function validOwner(sql:ReturnType<typeof getSql>,id:string,userId:string,joined=false){
- const [unconnected]=await sql`SELECT 1 FROM synced_participants p WHERE p.room_id=${id} AND p.user_id<>${userId} AND (p.joined OR NOT ${joined}) AND NOT EXISTS(SELECT 1 FROM friendships f WHERE f.user_a=least(p.user_id,${userId}::uuid) AND f.user_b=greatest(p.user_id,${userId}::uuid) AND f.state='accepted') LIMIT 1`;
+ const [unconnected]=await sql`SELECT 1 FROM synced_participants p WHERE p.room_id=${id} AND p.user_id<>${userId} AND (p.joined OR NOT ${joined}) AND NOT coast_fellows(p.user_id,${userId}::uuid) LIMIT 1`;
  return !unconnected;
 }
 /** Gives a party whose host is gone to someone who is in it, or to nobody when none of them knows all the others. */
@@ -51,7 +51,7 @@ export async function authorized(userId:string,id:string,cleanup=false){
   if(!cleanup&&room.media_id&&room.media_type!=='reading')requireEnabledCategory(await requireFeature(userId,'playback'),room.media_type==='audio'?'music':'screen');
   if(!cleanup&&room.media_type==='reading'&&room.media_id){const [work]=await getSql()`SELECT kind FROM works WHERE id=${room.media_id}`;if(!work)throw new AppError(404,'Reading work not found.');requireEnabledCategory(await requireFeature(userId,'reader'),work.kind);}
   if(!cleanup)await requireFeature(room.host_id,'parties');
-  if(!cleanup&&room.host_id!==userId)await requireFriend(userId,room.host_id);
+  if(!cleanup&&room.host_id!==userId)await requireFellows(userId,[room.host_id]);
   return room;
 }
 async function playback(userId:string,id:string){
@@ -115,7 +115,7 @@ export async function createRoom(userId:string,input:unknown){
 export async function inviteParticipant(userId:string,id:string,input:unknown,told=true){
   const room=await authorized(userId,id);
   if(room.ended_at)throw new AppError(409,'This session has ended.');
-  const {friendId}=v.parse(v.object({friendId:uuid}),input);await requireFriend(userId,friendId);
+  const {friendId}=v.parse(v.object({friendId:uuid}),input);await requireFellows(userId,[friendId]);
   await getSql().begin(async sql=>{
     const [r]=await sql`SELECT * FROM synced_rooms WHERE id=${id} AND ended_at IS NULL AND created_at>NOW()-INTERVAL '24 hours' FOR UPDATE`;
     if(!r)throw new AppError(409,'This session has ended.');
@@ -124,7 +124,7 @@ export async function inviteParticipant(userId:string,id:string,input:unknown,to
     const [member]=await sql`SELECT joined FROM synced_participants WHERE room_id=${id} AND user_id=${userId}`;
     if(!r.settings.acceptInvites)throw new AppError(409,'Invitations are closed for this party.');
     if(r.host_id!==userId&&(!member?.joined||r.settings.invitations!=='everyone'))throw new AppError(403,'Only the host can invite friends to this party.');
-    if(r.host_id!==userId)await requireFriend(r.host_id,friendId);
+    if(r.host_id!==userId)await requireFellows(r.host_id,[friendId]);
     const [count]=await sql`SELECT count(*)::int AS total FROM synced_participants WHERE room_id=${id}`;
     if(count.total>=16)throw new AppError(409,'This session already has 16 participants.');
     await sql`INSERT INTO synced_participants (room_id,user_id) VALUES (${id},${friendId}) ON CONFLICT DO NOTHING`;
@@ -182,7 +182,7 @@ async function readRoom(userId:string,id:string,input?:unknown):Promise<RoomStat
     await requirePartyUse(sql,userId,r.media_id,r.media_type,r.host_id);
     if(heartbeat)await sql`UPDATE synced_participants SET heartbeat_at=NOW(),buffering=${heartbeat.buffering},unavailable=${heartbeat.unavailable} WHERE room_id=${id} AND user_id=${userId} AND joined`;
     // Friendship removal and disabled accounts revoke session participation too.
-    await sql`UPDATE synced_participants p SET joined=FALSE,buffering=FALSE WHERE p.room_id=${id} AND p.joined AND p.user_id<>${r.host_id} AND (EXISTS(SELECT 1 FROM users u WHERE u.id=p.user_id AND u.disabled) OR NOT EXISTS(SELECT 1 FROM friendships f WHERE f.user_a=least(p.user_id,${r.host_id}::uuid) AND f.user_b=greatest(p.user_id,${r.host_id}::uuid) AND f.state='accepted'))`;
+    await sql`UPDATE synced_participants p SET joined=FALSE,buffering=FALSE WHERE p.room_id=${id} AND p.joined AND p.user_id<>${r.host_id} AND (EXISTS(SELECT 1 FROM users u WHERE u.id=p.user_id AND u.disabled) OR NOT coast_fellows(p.user_id,${r.host_id}::uuid))`;
     await sql`UPDATE synced_participants p SET joined=FALSE,buffering=FALSE WHERE p.room_id=${id} AND p.joined AND p.playback_id IS NOT NULL AND NOT EXISTS(
       SELECT 1 FROM playback_sessions b JOIN provider_connections c ON c.id=b.connection_id JOIN provider_instances i ON i.id=c.instance_id
       WHERE b.id=p.playback_id AND b.user_id=p.user_id AND b.expires_at>NOW() AND c.account_generation=b.account_generation AND c.status='connected' AND i.enabled)`;
@@ -371,13 +371,13 @@ export async function listRooms(userId:string):Promise<{id:string;createdAt:stri
     (SELECT coalesce(jsonb_agg(jsonb_build_object('userId',member.id,'username',member.username,'joined',participant.joined,'avatar',CASE WHEN social_visible(member.id,${userId}::uuid,'details') THEN member.settings->'profile'->>'avatar' END) ORDER BY (member.id=r.host_id) DESC,member.username),'[]'::jsonb)
      FROM synced_participants participant JOIN users member ON member.id=participant.user_id
      WHERE participant.room_id=r.id AND NOT member.disabled AND coast_feature_enabled(member.id,'parties') AND
-     (member.id=r.host_id OR EXISTS(SELECT 1 FROM friendships f WHERE f.user_a=least(member.id,r.host_id) AND f.user_b=greatest(member.id,r.host_id) AND f.state='accepted'))) AS participants FROM synced_rooms r
+     (member.id=r.host_id OR coast_fellows(member.id,r.host_id))) AS participants FROM synced_rooms r
     JOIN synced_participants p ON p.room_id=r.id JOIN users u ON u.id=r.host_id
     WHERE p.user_id=${userId} AND NOT u.disabled AND r.ended_at IS NULL
     AND coast_feature_enabled(r.host_id,'parties')
     AND (r.media_id is null or exists(select 1 from works w where w.id=r.media_id and coast_category_enabled(${userId}::uuid,w.category) and coast_category_enabled(r.host_id,w.category) and coast_feature_enabled(${userId}::uuid,case when r.media_type='reading' then 'reader' else 'playback' end) and coast_feature_enabled(r.host_id,case when r.media_type='reading' then 'reader' else 'playback' end)))
     AND r.created_at>NOW()-INTERVAL '24 hours'
-    AND (r.host_id=${userId} OR EXISTS(SELECT 1 FROM friendships f WHERE f.user_a=least(r.host_id,${userId}::uuid) AND f.user_b=greatest(r.host_id,${userId}::uuid) AND f.state='accepted'))
+    AND (r.host_id=${userId} OR coast_fellows(r.host_id,${userId}::uuid))
     ORDER BY r.updated_at DESC LIMIT 60`;
   return rows;
 }

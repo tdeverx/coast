@@ -209,7 +209,7 @@ export async function refreshAfterChange(path: string, body?: unknown) {
   const dependencies = /^media\/[0-9a-f-]{36}\/gallery$/.test(path) ? ['session','tracking','social']
     : path === 'social/words' && body && typeof body === 'object' && 'kind' in body && body.kind === 'review' ? ['tracking', 'social']
     : path === 'settings/card-layout' ? ['session']
-    : domain === 'planning' ? ['planning'] : domain === 'social' ? ['social', 'notifications']
+    : domain === 'clubs' ? ['clubs', 'planning', 'notifications'] : domain === 'planning' ? ['planning'] : domain === 'social' ? ['social', 'notifications']
     : domain === 'notifications' ? ['notifications']
     : domain === 'sharing' ? ['sharing']
     : ['providers', 'queue', 'conflicts', 'requests', 'reports'].includes(domain) ? ['providers', 'tracking', 'notifications']
@@ -224,7 +224,7 @@ export async function refreshAfterChange(path: string, body?: unknown) {
   } finally {
     const after = page.data?.contentRevision;
     const domains = dependencies.filter((key): key is ContentDomain =>
-      key === 'tracking' || key === 'social' || key === 'planning');
+      key === 'tracking' || key === 'social' || key === 'planning' || key === 'clubs');
     invalidateContentRevision(domains, domains.filter(key => before?.[key] !== after?.[key]));
   }
 }

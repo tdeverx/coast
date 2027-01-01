@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The scrolling page: an optional hero that runs to every edge, then sections. It owns the space between sections and the room the bar and the player need. In a `Side`, which has that room itself, only the sections. Nothing blurs it but what comes over it, like a `Caption`.
+The scrolling page: an optional hero that runs to every edge, then sections. It owns the space between sections and the room the bar and the player need. In a `Side`, which has that room itself, only the sections. On a card of `Sheets` it is as high as that. Nothing blurs it but what comes over it, like a `Caption`.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |

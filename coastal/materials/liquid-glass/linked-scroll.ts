@@ -1,6 +1,6 @@
 import { springOf } from '../../tokens/motion';
 import { answerClock, shifted, type Link } from '../linked.svelte';
-import { nearest, onward, restsOf } from '../rests';
+import { beside, nearest, onward, restsOf, stopsAtEach } from '../rests';
 import { createSpring, springSet, springTo, stepSpring } from './vendor';
 
 type Axis = 'x' | 'y';
@@ -76,6 +76,8 @@ export function linkScroll(host: HTMLElement, link: Link, held: () => boolean = 
   let scroller: Element | null = null;
   // Where the gesture has got to. The browser may round what it is given, and slow swipes would get lost.
   let at = 0;
+  /** How far one swipe gets in a row that stops at each of its cards. */
+  let most: readonly [number, number] | undefined;
   const read = (el: Element) => (axis === 'x' ? el.scrollLeft : el.scrollTop);
   const stuck = (el: Element) => held() && el === host.ownerDocument.scrollingElement;
   /** Whether it got anywhere. */
@@ -203,7 +205,9 @@ export function linkScroll(host: HTMLElement, link: Link, held: () => boolean = 
     row?.stop?.();
     const now = read(scroller);
     if (Math.abs(now - at) > 1) at = now;
+    if (fresh) most = row && stopsAtEach(row.el) ? beside(restsOf(row.el), now) : undefined;
     at += delta;
+    if (most && row) at = Math.max(most[0], Math.min(most[1], at));
     put(scroller);
     if (row) { row.stop = undefined; row.wait = setTimeout(() => settle(row, nearest(restsOf(row.el), row.el.scrollLeft)), GESTURE_GAP); }
   };

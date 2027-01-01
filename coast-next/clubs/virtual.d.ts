@@ -1,1 +1,0 @@
-declare module 'virtual:clubs' { const kept: { titles: Record<string, import('./club.svelte').Thing>; parts: Record<string, { name: string; art: string }[]>; /** What each take looks like, by its address. */ shots?: Record<string, string> }; export default kept; }

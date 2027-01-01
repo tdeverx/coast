@@ -8,7 +8,7 @@ export type WordTitle = { workId: string; kind: string };
  * A rewatch moves the pen, never the reader's limit. Only current places have a timestamp
  * for writing. Retained history contributes to reading, separately for each episode or edition.
  */
-export function wordPlaces(reader: string, titles: SQL | WordTitle) {
+export function wordPlaces(reader: string | SQL, titles: SQL | WordTitle) {
   const screen = rewatchFields(reader, sql`s.media_id`, sql`s`, sql`again.since`);
   // On a title the kind was resolved with its access check. Let PostgreSQL
   // discard unrelated progress sources. Mixed feeds share their title set.
@@ -127,3 +127,21 @@ export function reachedPlace(word: SQL) {
     )
   )`;
 }
+
+/** All coordinates are derived from the same place used to admit the words. */
+export function placeLabel(place: SQL, kind: SQL) {
+  return sql`jsonb_build_object(
+    'at', ${place}.at, 'finished', coalesce(${place}.finished, false),
+    'unit', case when ${kind} = 'game' then 'minutes'
+      when ${kind} in ('book','comic') and ${place}.place_id is null then 'pages' else 'seconds' end,
+    'season', episode.season_number, 'episode', episode.episode_number, 'track', track.position)`;
+}
+
+/** Which part of the title a place is in. */
+export const placePart = (place: SQL, work: SQL) => sql`
+  left join show_episodes episode on episode.media_id = ${place}.place_id and episode.show_id = ${work}
+  left join tracks track on track.part = ${place}.place_id and track.work_id = ${work}`;
+
+/** In the order of the title itself. `a` is the word, or what has its place. */
+export const placeOrder = sql`(a.place_id is null and a.finished), coalesce(episode.season_number, 0),
+  coalesce(episode.episode_number, track.position, 0), a.finished, a.at nulls first, a.created_at, a.id`;

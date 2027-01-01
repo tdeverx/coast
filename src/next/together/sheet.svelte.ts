@@ -1,11 +1,13 @@
 import { untrack } from 'svelte';
+import { page } from '$app/state';
 import type { Highlights } from '#lib/social/highlights.js';
 import type { WordCards } from '#lib/social/words.js';
 import { api } from '#lib/ui/client.js';
+import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
 import { useHub } from '../hub/hub.svelte';
 import { narrows } from '../narrows.svelte';
 import type { Fill, Spec } from '../page/sheet';
-import { homeRows, pastRows, saidOn, weeksOf } from './feed';
+import { clubRows, homeRows, pastRows, saidOn, weeksOf } from './feed';
 import { nightsOf } from './moments';
 import { together, type Feed } from './model';
 import { sifting } from './sifting.svelte';
@@ -68,6 +70,12 @@ export const friends: Fill = hands => {
     untrack(() => void read(true));
     return () => reading?.abort();
   });
+  const clubbed = $derived(contentRevisionKey(page.data, ['clubs', 'planning', 'tracking']));
+  $effect(() => {
+    if (!hands.social) return;
+    void clubbed;
+    untrack(() => void hub.clubs.read());
+  });
   const weeks = $derived(weeksOf(events.flatMap(page => page.items), now));
   const shows = $derived(Object.assign({}, ...events.map(page => page.shows)));
   const said = $derived(saidOn(words));
@@ -86,11 +94,11 @@ export const friends: Fill = hands => {
     const { all } = hub.friends;
     const around = { friends: all, shows, plan }, told = new Set<string>();
     const lately = weeks[0]?.items.slice(0, events[0]?.items.length) ?? [];
-    const top = highlights && homeRows(said, highlights, all, me, plan ? hub.planning.parties : [], hub.may().parties, around, told, lately);
+    const top = highlights && homeRows(said, highlights, all, me, plan ? hub.planning.open : [], hub.may().parties, around, told, lately);
     const past = top ? pastRows(weeks, !!events.at(-1)?.hasMore, now, around, told, nightsOf(highlights!, around, now), top.rounds, top.asks) : [];
-    if (failed || !hub.friends.ready && hub.friends.failed) return [...top?.rows ?? [], ...past, together('retry', { as: 'more', again })];
+    if (failed || !hub.friends.ready && hub.friends.failed) return [...clubRows(hub.clubs.all, top?.rows ?? []), ...past, together('retry', { as: 'more', again })];
     if (!top) return [together('loading', { as: 'more' })];
-    return [...top.rows, ...past];
+    return [...clubRows(hub.clubs.all, top.rows), ...past];
   });
   return { name: 'Friends', get rows() { return rows; }, onend: () => (sift.on ? sift.more() : void read()) };
 };

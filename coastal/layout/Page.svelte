@@ -1,11 +1,12 @@
 <!--
   The scrolling page: an optional hero that runs to every edge, then sections.
-  It owns the space between sections and the room the bar and the player need. In a `Side`, which has that room itself, only the sections. Nothing blurs it but what comes over it, like a `Caption`.
+  It owns the space between sections and the room the bar and the player need. In a `Side`, which has that room itself, only the sections. On a card of `Sheets` it is as high as that. Nothing blurs it but what comes over it, like a `Caption`.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { useSided } from './sided';
+  import { useWithin } from './within';
   let { hero, aside = false, children }: {
     hero?: Snippet;
     /** Leaves the right side free, for a side that stays open next to the page. Not on a screen too small for both. */
@@ -13,18 +14,20 @@
     /** The sections. Without them the hero is all there is to the page, so make it a `full` one. */
     children?: Snippet;
   } = $props();
-  const link = useLink(), { share } = useMotion(), sided = useSided();
+  const link = useLink(), { share } = useMotion(), sided = useSided(), within = useWithin();
   /** Goes up to the hero, for when something further down changed what it shows. */
-  export function top() { link.glideTo(document.scrollingElement as HTMLElement, () => 0); }
+  export function top() { link.glideTo(within?.() ?? (document.scrollingElement as HTMLElement), () => 0); }
 </script>
 
-<main class:sided class:hero={!!hero} class:only={!children}>
+<svelte:element this={within ? 'div' : 'main'} class="page" class:sided class:within={!!within} class:hero={!!hero} class:only={!children}>
   {@render hero?.()}
   {#if children}<div class="sections" {@attach share('--aside', () => aside, 'push')}>{@render children()}</div>{/if}
-</main>
+</svelte:element>
 
 <style>
-  main { pointer-events: auto; padding-block: calc(var(--reach-blur) + var(--outer-head, 0px)) calc(var(--reach-blur) + var(--outer-foot, 0px)); min-height: 100svh; }
+  .page { pointer-events: auto; padding-block: calc(var(--reach-blur) + var(--outer-head, 0px)) calc(var(--reach-blur) + var(--outer-foot, 0px)); min-height: 100svh; }
+  /* On a card of `Sheets` nothing lies over it, so it only keeps clear of the card's own top, and of what goes along at the foot of the screen. */
+  .within { padding-block: var(--space-section) var(--reach-blur); min-height: 100cqh; }
   .hero { padding-top: 0; }
   /* A `Side` has that room itself, and its sections begin where everything else in it does. */
   .sided { padding-block: 0; min-height: 0; }

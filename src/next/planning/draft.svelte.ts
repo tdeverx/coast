@@ -11,6 +11,8 @@ export const isStep = (at: string): at is Step => steps.includes(at as Step);
 export class Draft {
   /** The party this changes. */
   readonly of?: PlannedParty;
+  /** The club whose evening it is. */
+  readonly club?: Begins['club'];
   name = $state('');
   titles = $state.raw<ShelfItem[]>([]);
   who = $state.raw<string[]>([]);
@@ -28,8 +30,8 @@ export class Draft {
   /** The search is open. */
   finding = $state(false);
 
-  constructor({ titles = [], friends = [], of }: Begins & { of?: PlannedParty } = {}) {
-    this.titles = titles.slice(0, most.titles); this.who = friends;
+  constructor({ titles = [], friends = [], club, of }: Begins & { of?: PlannedParty } = {}) {
+    this.titles = titles.slice(0, most.titles); this.who = friends; this.club = of?.club ?? club;
     if (!of) return;
     this.of = of; this.name = of.name ?? ''; this.titles = of.titles; this.pause = of.pause; this.note = of.note ?? ''; this.look = of.look; this.lets = { ...of.lets }; this.remind = of.remind;
     this.who = of.asked.map(({ id }) => id);
@@ -55,6 +57,6 @@ export class Draft {
   /** As the server takes it. A moment that passed while someone thought about it is no longer one. */
   get body() {
     const at = this.picked.filter((one) => !isOver(one)).map(isoOf).sort();
-    return { name: this.name.trim() || null, titles: this.titles.map(({ id }) => id), friends: this.who, pause: this.pause, note: this.note.trim() || null, look: this.look, lets: { ...this.lets }, remind: this.remind, ...(at.length > 1 ? { slots: at } : { startsAt: at[0]! }) };
+    return { name: this.name.trim() || null, titles: this.titles.map(({ id }) => id), friends: this.who, pause: this.pause, note: this.note.trim() || null, look: this.look, lets: { ...this.lets }, remind: this.remind, ...(at.length > 1 ? { slots: at } : { startsAt: at[0]! }), ...(this.club && !this.of && { club: this.club.id }) };
   }
 }

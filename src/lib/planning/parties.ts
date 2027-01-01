@@ -9,6 +9,8 @@ export type PlannedParty = {
   host: { id: string; name: string; avatar: string | null };
   /** What the host calls it. */
   name: string | null;
+  /** Whose evening it is, for whoever is in that club. */
+  club: { id: string; name: string } | null;
   /** One after another. */
   titles: ShelfItem[];
   /** Minutes between two of them. */

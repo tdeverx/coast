@@ -57,6 +57,9 @@ export class Planning {
   /** What someone goes to: their own, and what they said yes to. */
   readonly going = $derived(this.can ? this.parties.filter((party) => this.mine(party) || this.own(party)?.answer === 'yes') : []);
 
+  /** An evening of a club stays known after a no, for the page of the club. Everywhere else it is off the list. */
+  readonly open = $derived(this.parties.filter((party) => !party.club || this.own(party)?.answer !== 'no'));
+
   read = async () => {
     if (!this.can) return;
     this.#reading?.abort();
@@ -80,17 +83,20 @@ export class Planning {
 
   /** Begins one, with what is known where it was started. Without anything, one that was left half way goes on. */
   begin = (begins: Begins = {}) => {
-    if (begins.titles?.length || begins.friends?.length || !this.draft || this.draft.of) { this.draft = new Draft(begins); this.shared = this.found = this.theirs = undefined; this.yours = []; }
+    if (begins.titles?.length || begins.friends?.length || begins.club || !this.draft || this.draft.of) { this.draft = new Draft(begins); this.shared = this.found = this.theirs = undefined; this.yours = []; }
     this.go('how');
   };
   alter = (party: PlannedParty) => { this.draft = new Draft({ of: party }); this.shared = this.found = this.theirs = undefined; this.yours = []; this.go(`party:${party.id}`, 'how'); };
-  /** What there is to choose from, for whoever is picked. `query` looks through everything that can be watched, heard or read together. */
-  look = async (who: string[], query: string, signal: AbortSignal) => {
-    const asks = new URLSearchParams([...who.map((id) => ['friend', id]), ...(query ? [['q', query]] : [])]);
+  /** What there is to choose from, for whoever is picked. `query` looks through everything that can be watched, heard or read together. `club`: whose evening it is, so everyone in it can be asked. */
+  look = async (who: string[], query: string, signal: AbortSignal, club = this.draft?.club?.id) => {
+    const asks = new URLSearchParams([...(club ? [['club', club]] : []), ...who.map((id) => ['friend', id]), ...(query ? [['q', query]] : [])]);
     try {
       const all = await api<PartyChoices>(`planning/choices?${asks}`, undefined, 'GET', { signal });
       if (signal.aborted) return;
       this.friends = all.friends; this.failed = false;
+      // A club brings everyone in it along, also who has parties or planning turned off. They can’t be asked, and there is nothing to take them out with.
+      const { draft } = this;
+      if (club && draft?.club?.id === club && !draft.of && draft.who.some((id) => !this.named(id))) draft.who = draft.who.filter((id) => this.named(id));
       if (query) this.found = all; else this.shared = all;
     } catch { if (!signal.aborted) this.failed = true; }
   };
@@ -108,7 +114,7 @@ export class Planning {
   hints = async (signal: AbortSignal) => {
     const all = this.friends?.slice(0, most.asked) ?? [];
     if (!all.length) return;
-    try { const given = await api<PartyChoices>(`planning/choices?${new URLSearchParams(all.map(({ id }) => ['friend', id]))}`, undefined, 'GET', { signal }); if (!signal.aborted) this.theirs = given; } catch { /* Your own list is there, and that is enough. */ }
+    try { const given = await api<PartyChoices>(`planning/choices?${new URLSearchParams([...(this.draft?.club ? [['club', this.draft.club.id]] : []), ...all.map(({ id }) => ['friend', id])])}`, undefined, 'GET', { signal }); if (!signal.aborted) this.theirs = given; } catch { /* Your own list is there, and that is enough. */ }
   };
   joins = async (party: string, signal: AbortSignal) => {
     try { const all = await api<PartyChoices>(`planning/choices?party=${party}`, undefined, 'GET', { signal }); if (!signal.aborted) this.around = { of: party, ...all }; } catch { /* The party itself is there, and it is asked again the next time. */ }
@@ -170,12 +176,12 @@ export class Planning {
   asks = (at: string[]) => { const last = at.at(-1)!, party = isStep(last) ? undefined : this.of(last.split(':')[1]!); return !!party && !this.mine(party); };
 
   /** Large once it is yours or you said yes, small while you are asked. */
-  readonly rows = $derived.by((): NoteContent[] => (this.can ? this.parties.map((party) => this.#row(party)) : []));
+  readonly rows = $derived.by((): NoteContent[] => (this.can ? this.open.map((party) => this.#row(party)) : []));
   /** The way to a new one. */
   readonly another = $derived.by((): NoteContent[] => (!this.can ? [] : [{ id: 'plan', icon: 'party', title: 'Plan a party', line: this.draft && !this.draft.of && !this.draft.blank ? 'Where you left off' : undefined, open: () => this.begin() }]));
   #row(party: PlannedParty): NoteContent {
     const { id, host, asked, slots } = party, own = this.own(party), open = () => this.go(`party:${id}`), cover = coverOf(party), art = cover ? shownOf(cover, true).wide || undefined : undefined, base = { id: `planned-${id}`, title: nameOf(party), art, open };
-    if (own && own.answer !== 'yes') return { ...base, line: slots.length ? `${host.name} asks when you can` : `${host.name}, ${amid(says(party.startsAt!))}`, faces: [faceOf(host)],
+    if (own && own.answer !== 'yes') return { ...base, line: slots.length ? `${host.name} asks when you can` : `${party.club?.name ?? host.name}, ${amid(says(party.startsAt!))}`, faces: [faceOf(host)],
       actions: [...(slots.length ? [{ text: 'When?', run: open }] : [{ text: 'I’m in', tone: 'success' as const, run: () => void this.tell(party, { action: 'answer', answer: 'yes' }) }]), { text: 'Can’t go', icon: 'close', tone: 'danger', run: () => void this.tell(party, { action: 'answer', answer: 'no' }) }] };
     const wish = asked.find((one) => one.wish), comes = asked.filter(({ answer }) => answer === 'yes');
     return { ...base, big: true, line: this.mine(party) && wish ? `${wish.name} asks for another time` : whenOf(party), faces: [...(own ? [host] : []), ...(comes.length ? comes : asked)].filter((one) => one.id !== this.me()).map(faceOf) };

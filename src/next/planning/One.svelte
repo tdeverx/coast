@@ -12,7 +12,7 @@
   const mine = $derived(planning.mine(party)), own = $derived(planning.own(party)), art = $derived((party.titles[0] && shownOf(party.titles[0], true).wide) || undefined);
   let more = $state(false), along = $state(false), other = $state(false), days = $state(WEEK);
   // Who else there is to ask is only looked up once someone wants to.
-  $effect(() => { if (!more || planning.friends) return; const gone = new AbortController(); void planning.look([], '', gone.signal); return () => gone.abort(); });
+  $effect(() => { if (!more) return; const gone = new AbortController(); void planning.look([], '', gone.signal, party.club?.id ?? ''); return () => gone.abort(); });
 
   // What someone who comes could say, once they may.
   const lets = $derived(party.lets), id = $derived(party.id);

@@ -6,6 +6,7 @@ import { api } from '#lib/ui/client.js';
 import type { Editing } from '../profile/edit.svelte';
 import { Friends } from './friends.svelte';
 import { Going } from './going.svelte';
+import { Clubs } from '../clubs/all.svelte';
 import { Planning } from '../planning/planning.svelte';
 import { Reports } from '../reports/reports.svelte';
 import { Requests } from '../requests/requests.svelte';
@@ -21,7 +22,7 @@ import type { Someone } from '../makers/leads.svelte';
 import type { Kind } from '../card/badges';
 import type { Talk } from '../together/model';
 
-export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests' | 'reports' | 'planning' | 'list' | 'talk' | 'top' | 'taste';
+export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests' | 'reports' | 'planning' | 'list' | 'talk' | 'top' | 'taste' | 'club';
 /** What whoever looks may see and do. */
 export type May = { social: boolean; /** Has friends in the hub. A profile without an account can have those of its home, and nothing else of `social`. */ friends: boolean; parties: boolean; /** Parties for later, with friends who are asked first. */ planning: boolean; requests: boolean; /** Say that something is wrong with a title. */ reports: boolean; /** Gets to see what others reported, by what the owner left open. */ looks: boolean; admin: boolean; /** An admin who came in with a PIN. They see the way Backstage, and say who they are before it opens. */ locked?: boolean };
 type Kept = { miniSidebar?: boolean; pinnedFriends?: string[] };
@@ -66,8 +67,11 @@ export class Hub {
   friends: Friends;
   editing = $state.raw<Editing>();
   topic = $state.raw<Talk>();
-  talk = (topic: Talk) => {
+  /** The conversation another one was opened from, which is where back leads. */
+  #before?: Talk;
+  talk = (topic: Talk, from?: Talk) => {
     if (!this.may().social && topic.view !== 'outside') return;
+    this.#before = from;
     this.topic = topic;
     this.who = false;
     this.open = true;
@@ -78,6 +82,7 @@ export class Hub {
   requests: Requests;
   reports: Reports;
   planning: Planning;
+  clubs: Clubs;
   /** Got to a friend by way of the page with everyone, so that is where back leads. */
   #through = false;
 
@@ -91,6 +96,7 @@ export class Hub {
     this.requests = new Requests(may, () => void this.going.read());
     this.reports = new Reports(may);
     this.planning = new Planning(may, me, (...at) => this.plan(...at), (id) => { if (this.place === 'planning' && this.at[0] === `party:${id}`) this.home(); });
+    this.clubs = new Clubs(() => may().social, () => this.planning, (at) => this.club(at), (id) => { if (this.place === 'club' && this.at[0]?.endsWith(id) || this.place === 'talk' && this.topic && 'club' in this.topic && this.topic.club.id === id) this.close(); });
     this.going = new Going(may, me, { ...leads, requests: (at) => this.ask(...(at ?? [may().admin ? 'people' : 'list'])) });
     this.going.see = this.party; this.going.ongone = (id) => { if (this.place === 'party' && this.at[0] === id) this.home(); };
     this.friends = new Friends(me, () => this.pins, (pins) => this.#keep({ pinnedFriends: pins }), (id) => this.meet(id),
@@ -205,10 +211,12 @@ export class Hub {
   weigh = (...at: string[]) => { this.open = true; this.who = false; this.place = 'taste'; this.at = at; };
   /** A party for later: the questions it asks, or the page of one everyone is asked to. */
   plan = (...at: string[]) => { this.open = true; this.who = false; this.place = 'planning'; this.at = at; };
+  /** A page of a club: a new one, who is in it and what it is on, or something to suggest. */
+  club = (at: string) => { const inside = this.open && this.place === 'club' && this.at[0] !== at && !this.at.includes(at); this.at = inside ? [...this.at, at] : [at]; this.open = true; this.who = false; this.place = 'club'; };
   /** The list that is being made or changed. */
   list = () => { this.open = true; this.who = false; this.place = 'list'; this.at = []; };
   /** One step out: what is open in its page, the page, then the hub. */
-  out = () => { if (this.place === 'settings' && this.at.length && (this.at.length === this.#least || (this.at.length === 1 && this.#near))) this.home(); else if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' || this.place === 'reports' || this.place === 'planning' || this.place === 'taste' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.under === 'backstage' && this.place !== 'backstage') { this.home(); this.place = 'backstage'; this.at = this.#trail; } else if (this.place) this.home(); else if (this.#beside?.further) this.#beside.further.back(); else if (this.return) this.return(); else this.close(); };
+  out = () => { if (this.place === 'talk' && this.#before) this.talk(this.#before); else if (this.place === 'settings' && this.at.length && (this.at.length === this.#least || (this.at.length === 1 && this.#near))) this.home(); else if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' || this.place === 'reports' || this.place === 'planning' || this.place === 'taste' || this.place === 'club' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.under === 'backstage' && this.place !== 'backstage') { this.home(); this.place = 'backstage'; this.at = this.#trail; } else if (this.place) this.home(); else if (this.#beside?.further) this.#beside.further.back(); else if (this.return) this.return(); else this.close(); };
   /** Reads what is going on for as long as the hub or its strip can be seen. `strip` says whether that is there. Gives back how to stop. */
   #looked = 0;
   /** The side opens: what it shows is read again, unless it just was. Closed, nothing reads it but another page, so it can be half a minute and more behind. */
