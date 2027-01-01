@@ -2,7 +2,7 @@
 import type { Airing, CollectionsAnswer, ComingUpAnswer, Night } from '#lib/recommendations/your-rows.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
-import type { Face, Featured } from 'coastal';
+import type { Face, Featured, IconName } from 'coastal';
 import { long } from '../card/badges';
 import { picturesOf } from '../pictures';
 import { nameOf, screenTopics, shownOf, type Shown } from '../titles';
@@ -22,7 +22,7 @@ export type One = {
 };
 /** Something on television. `at` in minutes since midnight. */
 export type Slot = { id: string; name: string; line?: string; art: string; at: number; minutes: number };
-export type Channel = { name: string; art?: string; href?: string; all: Slot[] };
+export type Channel = { name: string; icon?: IconName; art?: string; href?: string; all: Slot[] };
 export type Pile = { id: string; name: string; line?: string; arts: string[]; href: string;
   /** Its name as a picture. */
   logo?: string;

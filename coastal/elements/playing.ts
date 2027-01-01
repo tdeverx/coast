@@ -26,6 +26,8 @@ export type Playing = {
   length: number;
   /** When it is over if it plays on from here, in the words of the app, like `Over at 23:40`. Where there is no room for it, it is left out. */
   ends?: string;
+  /** It is on like television, from one time of day to another, in the words of the app: those stand where the time and what is left do, and it can be held but not gone along. */
+  live?: { from: string; to: string };
   /** What a song's two steps go to, when that is no song: `chapter` for a book that is read out. */
   one?: string;
   /** Its parts, in order, and where each begins, in seconds. */

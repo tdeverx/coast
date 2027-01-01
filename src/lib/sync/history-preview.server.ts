@@ -16,7 +16,7 @@ async function summary(tx:Tx,c:Connection,provider:Provider){
  const candidates=provider==='trakt'?sql`
    select w.event_id id,w.media_id,w.occurred_at stamp,w.occurred_at_known known,
      l.reference evidence,l.reference is not null matched,true available
-   from (${recordedWatches(c.userId)}) w
+   from (${recordedWatches(c.userId, undefined, 'told')}) w
    join tracking_events e on e.id=w.event_id and e.merged_into is null
    join media m on m.id=w.media_id and not m.catalogue_excluded
    left join watch_provider_links l on l.account_id=${c.syncAccountId} and l.watch_id=w.event_id

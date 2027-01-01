@@ -12,7 +12,7 @@ const owner = crypto.randomUUID();
 const themes = ['heist','lighthouse','robot','baking'];
 type Title = {id:string; kind:'movie'|'show'|'book'; theme:string};
 const titles: Title[] = (['movie','show','book'] as const).flatMap(kind =>
-  Array.from({length:24}, (_, n) => ({id:crypto.randomUUID(), kind, theme:themes[n % 4]})));
+  Array.from({length:28}, (_, n) => ({id:crypto.randomUUID(), kind, theme:themes[n % 4]})));
 const of = (kind:Title['kind']) => titles.filter(title => title.kind === kind);
 
 /** Something happened in this account that says nothing about taste. */
@@ -53,7 +53,7 @@ beforeAll(async () => {
     await db`insert into work_features(work_id,provider,features) values(${id},'fixture',${{tags:[{id:'tag:'+theme,name:theme}]}}::jsonb)
       on conflict do nothing`;
   }
-  for (const kind of ['movie','show'] as const) for (const {id,theme} of of(kind).slice(0,12))
+  for (const kind of ['movie','show'] as const) for (const {id,theme} of of(kind).slice(0,16))
     await db`insert into ratings(user_id,media_id,value) values(${owner},${id},${theme === 'heist' ? 5 : theme === 'baking' ? 1.5 : 3.5})`;
 });
 
@@ -87,7 +87,7 @@ run('a title with other details gets another score, and one that is gone loses i
   const db = getSql();
   await refreshTasteCaches();
   const written = await places();
-  const [changed,watched] = of('movie').slice(12).filter(({theme}) => theme === 'baking');
+  const [changed,watched] = of('movie').slice(16).filter(({theme}) => theme === 'baking');
   await db`update work_features set features=${{tags:[{id:'tag:heist',name:'heist'}]}}::jsonb where work_id=${changed.id}`;
   await db`insert into tracking_state(user_id,media_id,watchlist) values(${owner},${watched.id},true)`;
   await refreshTasteCaches();
@@ -102,7 +102,7 @@ run('a title with other details gets another score, and one that is gone loses i
 run('rows and cards still read the scores that were kept', async () => {
   await refreshTasteCaches();
   const rank = async () => (await recommendationRows(owner,'recommendations',new URL('http://coast.test/?category=screen&kind=movie')));
-  const ids = of('movie').slice(12).map(({id}) => id);
+  const ids = of('movie').slice(16).map(({id}) => id);
   const read = async () => [...await selectedItemMatches(owner,ids)].map(([id,{score,pending}]) => [id,score,pending]);
   const before = await read();
   expect(before.every(([,,pending]) => pending === false)).toBe(true);
@@ -141,4 +141,33 @@ run('a model is worked out again after a week, and what someone says counts at o
   expect((await models()).show).not.toBe(now.show);
   const kept = await result();
   expect(await fromScratch()).toEqual(kept);
+});
+
+run('a few ratings of shows are helped by those of movies, and only then does a movie count for both', async () => {
+  const db = getSql(), lent = async (medium:string) => (await db<{trust:number}[]>`select (vote->>'trust')::float as trust
+    from user_taste_match_models m, jsonb_array_elements(m.evidence->'opinions') vote where user_id=${owner} and fold=-1 and medium=${medium}`).filter(({trust}) => trust < .3);
+  const rate = (title:Title, value:number) => db`insert into ratings(user_id,media_id,value) values(${owner},${title.id},${value})
+    on conflict (user_id,media_id) do update set value=excluded.value`;
+  await db`delete from ratings where user_id=${owner} and media_id=any(${db.array(of('show').slice(5).map(({id}) => id))}::uuid[])`;
+  await refreshTasteCaches();
+  expect((await lent('show')).length).toBeGreaterThan(8);
+  expect(await lent('movie')).toHaveLength(0);
+  let made = await models();
+  await rate(of('movie')[1],2);
+  await refreshTasteCaches();
+  expect((await models()).movie).not.toBe(made.movie);
+  expect((await models()).show).not.toBe(made.show);
+  made = await models();
+  await rate(of('show')[1],2);
+  await refreshTasteCaches();
+  expect((await models()).movie).toBe(made.movie);
+  const kept = await result();
+  expect(await fromScratch()).toEqual(kept);
+  for (const title of of('show').slice(0,16)) await rate(title,title.theme === 'heist' ? 5 : 3);
+  await refreshTasteCaches();
+  expect(await lent('show')).toHaveLength(0);
+  made = await models();
+  await rate(of('movie')[2],4.5);
+  await refreshTasteCaches();
+  expect((await models()).show).toBe(made.show);
 });

@@ -24,7 +24,7 @@ import { keepSubtitleTimes, keptSubtitleTimes, shiftCues, withSubtitleTime } fro
 import { actualPlayedDelta } from '#lib/playback/listening.js';
 import { noCrop, resolveFrameCrop, videoFitStyle } from '#lib/playback/crop.js';
 import { message, capturePlaybackApi } from '#lib/ui/client.js';
-import { createPlaybackReports } from '#lib/playback/reports.js';
+import { createPlaybackReports, insist } from '#lib/playback/reports.js';
 import { createPlaybackStop, PlaybackSavePending, type PlaybackSave } from '#lib/playback/stop.js';
 import { useClient, reportFailure, reportImportFailure } from '#lib/ui/client-context.js';
 import { feedbackForViewer, type Feedback } from '#lib/ui/action-feedback.svelte.js';
@@ -127,7 +127,7 @@ export function createPlaybackEngine(options: {
   let continuationRevision=0;
   let skippedEntry:{sessionId:string;entryId:string}|undefined;
   async function refreshContinuation(signal?:AbortSignal){
-    const session=player.session;if(!session||sharedMode||audioMode)return;
+    const session=player.session;if(!session||sharedMode||audioMode||session.mix)return;
     const revision=++continuationRevision;
     const current=()=>!signal?.aborted&&player.session?.id===session.id&&revision===continuationRevision;
     const cursor=skippedEntry?.sessionId===session.id?'?after='+encodeURIComponent(skippedEntry.entryId):'';
@@ -309,6 +309,8 @@ export function createPlaybackEngine(options: {
   function seek(seconds: number,remote=false) {
     if (switchingVideo || !Number.isFinite(seconds)) return;
     if(partyRoom&&!remote){void syncedCommand('seek',{positionSeconds:seconds});return;}
+    // Their own mix is on like television.
+    if (player.session?.mix && !remote) return;
     if (!media || !Number.isFinite(duration) || duration <= 0) return;
     accountPlayed();
     current = Math.max(0, Math.min(duration, seconds));
@@ -716,6 +718,12 @@ export function createPlaybackEngine(options: {
     await refreshContinuation();
   }
 
+  /** What is over was heard of. Where the server wasn't reached at its end it is told again, as what comes next depends on it. */
+  async function settle() {
+    const id = player.session?.id;
+    return saved || (saved = await insist(() => report('ended'), () => !!id && player.session?.id === id));
+  }
+
   async function loadSequenceNext(after: string) {
     if(!player.session?.sequence)return;
     skippedEntry={sessionId:player.session.id,entryId:after};
@@ -741,6 +749,7 @@ export function createPlaybackEngine(options: {
         subtitleIndex: subtitle,
         continuationId: player.continuationId,
         sequence: session.sequence,
+        mix: session.mix,
       });
     } catch (e) {
       error = message(e);
@@ -1038,7 +1047,7 @@ export function createPlaybackEngine(options: {
   reportImportFailure(()=>startupImportError, 'current-viewer');
   reportFailure(()=>trackingNotice, undefined, 'current-viewer');
   return {
-    player, preview, subtitles, update, metadata, tracePlayback, publishSystemPosition, playing, paused, waiting, seekingStarted, seekingEnded, ended, nativeFailure, videoReady, subtitleOutcome, subtitleAdded, delaySubtitles, updateCaptions, renderCaption, expandCurrent, playContinuation, refreshContinuation, loadSequenceNext, close, seek, toggle, mutePlayback, changeVideo, switchEdition, applySubtitles, fullscreen,
+    player, preview, subtitles, update, metadata, tracePlayback, publishSystemPosition, playing, paused, waiting, seekingStarted, seekingEnded, ended, nativeFailure, videoReady, subtitleOutcome, subtitleAdded, delaySubtitles, updateCaptions, renderCaption, expandCurrent, playContinuation, refreshContinuation, settle, loadSequenceNext, close, seek, toggle, mutePlayback, changeVideo, switchEdition, applySubtitles, fullscreen,
     get audioMode() { return audioMode; },
     get sharedMode() { return sharedMode; },
     get active() { return active; },

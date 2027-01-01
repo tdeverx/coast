@@ -3,6 +3,7 @@ import { effectiveReleaseDate } from '#lib/catalogue/metadata/release-date.serve
 import { activeCheckinSql } from '#lib/social/checkins-query.server.js';
 import { supportsCheckin } from '#lib/social/checkins.js';
 import { historyScope, inside } from '../../core/tracking/history-scope.server';
+import { mixHas } from '#lib/mix/service.server.js';
 import { wholeWorkId } from '../../core/tracking/continue.server';
 import { rewatchFields } from '../../core/tracking/rewatch.server';
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
@@ -148,6 +149,7 @@ export async function mediaActionData(userId: string, mediaId: string): Promise<
   return {
     item,
     wholeWork: wholeWork ?? item,
+    mix: config.features.playback && ['movie', 'show'].includes(item.kind) ? await mixHas(userId, mediaId) : undefined,
     releaseDate: dated?.releaseDate ?? null,
     hasReleaseDate,
     progressTargetIds: progressTargets.map((row) => row.id),

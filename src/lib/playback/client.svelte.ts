@@ -90,6 +90,8 @@ export async function playMedia(
     quality?: import('./quality').PlaybackQuality;
     continuationId?: string;
     sequence?: import('#lib/media/sequence.js').SequenceContext;
+    /** It plays as what is on in their own mix, from where they left that. */
+    mix?: boolean;
   } = {}
 ) {
   if (player.loading) return;
@@ -109,6 +111,7 @@ export async function playMedia(
   if (subtitle) options = { ...options, sourceId: subtitle.availabilityId, subtitleSourceId: subtitle.sourceId, subtitleIndex: subtitle.index };
   if (
     player.session?.mediaId === mediaId &&
+    !!player.session.mix === !!options.mix &&
     player.role === 'playback' &&
     JSON.stringify(options.sequence) === JSON.stringify(player.session.sequence) &&
     !options.fromStart &&

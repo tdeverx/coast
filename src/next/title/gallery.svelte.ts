@@ -8,12 +8,12 @@ import type { Act, Fill, Hands, Spec } from '../page/sheet';
 import { picturedTop, picturesIn, sorts, videosIn, type Picture, type Clips, type Sort, type Uses } from './gallery';
 
 const order: Sort[] = ['scene', 'poster', 'logo'];
-/** Everything here is made with the page. Only the asking waits until its row comes near. */
-function from(of: () => string | undefined, hands: Hands) {
-  let asked = $state.raw<Asked<GalleryData>>();
-  const answer = $derived(asked?.answer), all = $derived(picturesIn(answer?.items ?? [])), own = $derived(answer?.targets.find((one) => one.id === of()));
-  const ask = () => { const id = of(); if (!id) return; asked ??= new Asked<GalleryData>(`media/${id}/gallery`); return asked.once(); };
-  $effect(() => () => untrack(() => asked?.stop()));
+/** Everything here is made with the page. Only the asking waits until its row comes near. `whole`: whoever picks artwork for everyone also gets what Jellyfin has, which takes longer, so it joins what is there already. */
+function from(of: () => string | undefined, hands: Hands, whole = false) {
+  let asked = $state.raw<Asked<GalleryData>>(), more = $state.raw<Asked<GalleryData>>();
+  const answer = $derived(more?.answer ?? asked?.answer), all = $derived(picturesIn(answer?.items ?? [])), own = $derived(answer?.targets.find((one) => one.id === of()));
+  const ask = () => { const id = of(); if (!id) return; asked ??= new Asked<GalleryData>(`media/${id}/gallery`); if (whole && hands.can.titles) { more ??= new Asked<GalleryData>(`media/${id}/gallery?all=true`); void more.once(); } return asked.once(); };
+  $effect(() => () => untrack(() => { asked?.stop(); more?.stop(); }));
   let busy = $state(false);
   async function send(body: object, icon: 'user' | 'image', title: string, one: Picture, line = own?.title) {
     if (busy) return;
@@ -27,7 +27,7 @@ function from(of: () => string | undefined, hands: Hands) {
     put: (one, target, slot) => void send({ action: 'shared', targetId: target.id, slot }, 'image', 'New picture for everyone', one, target.title),
   };
   return {
-    get videos() { return videosIn(answer?.items ?? []); }, ask, get stage() { return asked?.stage ?? 'loading'; }, again: () => void asked?.load(), get all() { return all; }, get own() { return own; }, get uses() { return hands.can.use ? uses : undefined; },
+    get videos() { return videosIn(answer?.items ?? []); }, ask, get stage() { return asked?.stage ?? 'loading'; }, again: () => void asked?.load(), /** Something of Jellyfin's did not come. */ get lacks() { return more?.stage === 'failed' || !!more?.answer?.failures?.includes('Jellyfin'); }, get all() { return all; }, get own() { return own; }, get uses() { return hands.can.use ? uses : undefined; },
     of: (which?: string) => (which ? order.flatMap((sort) => all[sort]).find((one) => one.id === which) : undefined),
   };
 }
@@ -45,13 +45,13 @@ export function gallery(hands: Hands, of: () => string | undefined, here: () => 
 
 /** All of them. One that is pressed comes up to the top, with what can be done with it as its buttons. */
 export const pictured = (id: string): Fill => (hands) => {
-  const mine = from(() => id, hands);
+  const mine = from(() => id, hands, true);
   $effect(() => untrack(() => void mine.ask()));
   let picked = $state<string>();
   const one = $derived(mine.of(picked)), own = $derived(mine.own), all = $derived(mine.all), first = $derived(all.scene[0]);
   const onpick = (which: string) => { picked = picked === which ? undefined : which; hands.up(); };
   const count = $derived(order.reduce((sum, sort) => sum + all[sort].length, 0));
-  const top = $derived({ id, name: own?.title ?? '', art: first && [first.whole, first.art], note: count ? `${count} image${count > 1 ? 's' : ''}` : 'No images yet' });
+  const top = $derived({ id, name: own?.title ?? '', art: first && [first.whole, first.art], note: `${count ? `${count} image${count > 1 ? 's' : ''}` : 'No images yet'}${mine.lacks ? ', some of Jellyfin’s are missing' : ''}` });
   const home = $derived(own?.kind === 'game' ? `/games/${id}` : own?.kind === 'album' || own?.kind === 'artist' ? `/music/work/${id}` : `/media/${id}`);
   const back = $derived<Act>(one ? { icon: 'close', label: 'Back to all images', onclick: () => { picked = undefined; } } : { icon: 'close', label: `Back to ${top.name}`, href: home });
   return {
@@ -63,6 +63,6 @@ export const pictured = (id: string): Fill => (hands) => {
       if (!one || !uses) return { back };
       return { main: [{ icon: 'image', label: 'Set as profile background', disabled: uses.busy, onclick: () => uses.background(one) }], more: [{ icon: 'user', label: 'Set as profile picture', disabled: uses.busy, onclick: () => uses.avatar(one) }], back };
     },
-    get rows(): Spec[] { return order.map((sort) => ({ key: sort, name: sorts[sort].many, as: 'pictures', sort, pictures: all[sort], here: picked, onpick, uses: mine.uses })); },
+    get rows(): Spec[] { return order.map((sort) => ({ key: sort, name: sorts[sort].many, as: 'pictures', sort, pictures: all[sort], here: picked, onpick, uses: mine.uses, sized: hands.can.titles })); },
   };
 };

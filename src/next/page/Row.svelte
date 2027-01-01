@@ -12,6 +12,7 @@
   import { type One } from '../for-you/cards';
   import Places from '../for-you/Places.svelte';
   import ListOf from '../library/ListOf.svelte';
+  import Mix from '../mix/Feature.svelte';
   import Progress from '../progress/Progress.svelte';
   import Episodes from '../title/Episodes.svelte';
   import Stats from '../stats/Stats.svelte';
@@ -92,6 +93,7 @@
     <!-- A small screen has no room for both. There the picture itself opens it. -->
     <Hero place="across" titles={[{ ...heroOf(item, {}, canOf(page.data).all), path: over }]} onopen={learn.onclick}>{#snippet actions()}<Top acts={{ title: shownOf(item), main: acts ?? [learn], more: acts && !screen.narrow ? [learn] : [] }} />{/snippet}</Hero>
   {/if}
+{:else if one.as === 'mix'}<Mix onnear={near} />
 {:else if one.as === 'list'}{@const { list, shown, mark, onfilled: hears, waits } = one}
   {#snippet marked(drawn: import('svelte').Snippet, item: import('#lib/ui/shelves/types.js').ShelfItem, before: import('#lib/ui/shelves/types.js').ShelfItem | undefined)}{@const now = mark!(item)}{#if now && (!before || mark!(before) !== now)}<Rank place={now} art={shownOf(item).wide || shownOf(item).tall}>{@render drawn()}</Rank>{:else}{@render drawn()}{/if}{/snippet}
   <ListOf {list} {known} quiet={!waits} as={shown} one={mark && marked} onnear={near} onfilled={(is, items) => { onfilled?.(is); if (is) hears?.(items); }} />

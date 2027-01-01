@@ -1,7 +1,9 @@
 import {artworkKeys,artworkTypes,type ArtworkImages,type ArtworkType} from '#lib/artwork.js';
 import type {MediaCardPresentation,MediaView} from '#lib/ui/types.js';
 import {gameLogoSource} from '#lib/games/artwork.js';
-export type GalleryAsset={id:string;kind:'image'|'video';image:string;url:string;label:string;artworkType:ArtworkType;source:string;textless?:boolean};
+export type GalleryAsset={id:string;kind:'image'|'video';image:string;url:string;label:string;artworkType:ArtworkType;source:string;textless?:boolean;/** Of the whole picture in pixels, where its source says so. */width?:number;height?:number};
+/** Both, or none of it. */
+export const sizeOf=(one:{width?:number|null;height?:number|null}|undefined)=>one?.width&&one.height&&one.width>0&&one.height>0?{width:one.width,height:one.height}:{};
 export type GalleryTarget={id:string;title:string;kind:string};
 export type GalleryData={items:GalleryAsset[];targets:GalleryTarget[];failures?:string[]};
 export const galleryTypeLabels:Record<ArtworkType,string>=Object.fromEntries(artworkKeys.map(type=>[type,artworkTypes[type].label])) as Record<ArtworkType,string>;
@@ -15,12 +17,13 @@ export function galleryAsset(image:string,artworkType:ArtworkType,label:string,s
 }
 function imageIdentity(image:string){
  return image.replace(/(images\.igdb\.com\/igdb\/image\/upload\/)t_[^/]+\//,'$1t_original/')
+  .replace(/^\/api\/v1\/artwork\/tmdb\/\w+\/([\w.-]+)(?:\?.*)?$/,'https://image.tmdb.org/t/p/original/$1') // Coast's own copy of it.
   .replace(/(image\.tmdb\.org\/t\/p\/)(?:w\d+|h\d+)\//,'$1original/');
 }
 export function uniqueGallery(items:GalleryAsset[]){
  const found=new Map<string,GalleryAsset>();
  for(const item of items){const key=`${item.kind}:${imageIdentity(item.image)}:${item.kind==='video'?item.url:''}`;const previous=found.get(key);
-  if(!previous||item.source!=='Coast')found.set(key,{...item,id:key});}
+  if(!previous||item.source!=='Coast')found.set(key,{...sizeOf(previous),...item,id:key});}
  return [...found.values()];
 }
 /** Provider-declared textless hero images win; logo selection stays independent. */

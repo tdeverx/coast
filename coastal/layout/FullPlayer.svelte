@@ -112,7 +112,9 @@
   // It is made where the small one is, and only then grows.
   let up = $state(false), landed = $state(false), still = $state(untrack(() => fresh)), from = $state.raw<Spot>(), pulled = $state(0), element = $state<HTMLElement>(), before: HTMLElement | undefined;
   onMount(() => {
-    before = (document.activeElement as HTMLElement | null) ?? undefined;
+    // Only who came to it with the keyboard goes back to it. After a click Space is for what plays, not for that button again.
+    const at = document.activeElement as HTMLElement | null;
+    before = at?.matches(':focus-visible') ? at : undefined;
     return () => { flight.open = false; flight.out = 0; flight.large = undefined; };
   });
   $effect(() => {
@@ -179,11 +181,13 @@
     Escape: back, m: () => { if (volume !== undefined) muted = !muted; }, z: () => { whole = !whole; }, f: () => { if (can) flip(); }, p: onaloft,
   });
   const led: Keys = { ' ': () => onplay(), k: () => onplay(), ArrowLeft: () => go(-hops.back), ArrowRight: () => go(hops.on) };
+  /** What is on like television can only be held. */
+  const holds: Keys = { ' ': () => onplay(), k: () => onplay() };
   function key(event: KeyboardEvent) {
     if (!open || covered || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || menu()) return;
     if ((event.target as Element).closest('input, textarea, [contenteditable]')) return;
     wake();
-    pressed(event, host ? free : { ...free, ...led });
+    pressed(event, host ? free : { ...free, ...(playing.live ? holds : led) });
   }
   /** A finger on the picture brings the controls, or sends them away. */
   let last = '', busy = false;

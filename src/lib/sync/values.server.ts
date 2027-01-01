@@ -226,6 +226,8 @@ export async function reconcileProviderValue(
     traktDirection?: 'import'|'export';
     occurredAt?: string;
     confirmedUnwatch?: boolean;
+    /** The other side only repeats what Coast told it, so it is remembered as seen and moves nothing. */
+    echo?: boolean;
     apply?: (tx: Transaction) => Promise<unknown>;
     onReconciled?: (tx: Transaction, decision: 'agree' | 'local' | 'remote' | 'conflict') => Promise<void>;
   } = {}
@@ -303,6 +305,7 @@ export async function reconcileProviderValue(
     // An outbound read can expose divergence, but an import opt-out must still
     // prevent it from silently applying that remote state to Coast.
     if(!importRemote && decision==='remote')decision='conflict';
+    if (options.echo && !pending && decision !== 'agree') decision = 'local';
     if (!previous && decision === 'remote') {
       const actions =
         category === 'history'

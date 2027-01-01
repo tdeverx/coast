@@ -120,9 +120,9 @@ export const moments: Record<string, Look> = {
       t.user_id || ':' || coalesce(e.show_id, t.media_id) || ':' || floor(extract(epoch from t.created_at) / 600)::bigint as key
     from tracking_events t left join episodes e on e.media_id = t.media_id where t.action = 'watch' and t.applied and t.merged_into is null and t.created_at > ${back(now)}
       and t.occurred_at_known and t.occurred_at > t.created_at - interval '1 day') found order by key, at desc limit ${most}`,
-  // The last episode they had left. Watching one of them again finishes nothing.
+  // The last episode they had left. Watching one of them again finishes nothing, and neither does one in their own mix.
   finished: (db, now) => db<Moment[]>`select distinct t.user_id as person, e.show_id as title, t.user_id || ':' || e.show_id || ':' || whole.total_episodes as key
-    from tracking_events t join episodes e on e.media_id = t.media_id join tracking_state one on one.user_id = t.user_id and one.media_id = t.media_id and one.play_count <= 1
+    from tracking_events t join episodes e on e.media_id = t.media_id join tracking_state one on one.user_id = t.user_id and one.media_id = t.media_id and one.play_count <= 1 and t.source <> 'mix'
       join tracking_state whole on whole.user_id = t.user_id and whole.media_id = e.show_id and whole.total_episodes > 0 and whole.completed_episodes >= whole.total_episodes
     where t.action = 'watch' and t.applied and t.merged_into is null and t.created_at > ${back(now)} and t.occurred_at_known and t.occurred_at > t.created_at - interval '1 day' limit ${most}`,
   dropped: (db, now) => db<Moment[]>`select user_id as person, media_id as title, id::text as key from tracking_events

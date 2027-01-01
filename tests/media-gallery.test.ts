@@ -3,6 +3,7 @@ import {galleryAsset,uniqueGallery,gameArtwork,youtubeAsset} from '../src/lib/me
 import {gameLogoSource,gameLogoUrl} from '../src/lib/games/artwork';
 import {igdbGallery} from '../src/lib/providers/igdb/gallery.server';
 import {tmdbGallery} from '../src/lib/providers/tmdb/gallery.server';
+import {offeredAsset} from '../src/lib/providers/jellyfin/gallery.server';
 import {mapSteamGallery} from '../src/lib/providers/steam/gallery.server';
 import {steamLibraryAssets} from '../src/lib/providers/steam/pics.server';
 import {gameCard} from '../src/lib/games/presentation';
@@ -68,4 +69,33 @@ test('game logo crop URLs admit only the intended public image assets',()=>{
  expect(item.logo).toContain('/api/v1/artwork/game-logo?src=');
  expect(cardArtwork(item,'primary','poster').candidates[0]).toBe('poster');
  expect(cardArtwork(item,'backdrop','fanart').candidates[0]).toBe('backdrop');
+});
+
+test('an SVG logo on TMDB is shown as its PNG, and one odd file leaves the other pictures and the videos in place',async()=>{
+ const assets=await tmdbGallery(async path=>path.endsWith('/videos')?{results:[{key:'abcdefghijk',site:'YouTube',name:'Trailer'}]}
+  :{posters:[{file_path:'/poster.jpg'},{file_path:null},{file_path:'/../odd.jpg'}],logos:[{file_path:'/first.png'},{file_path:'/second.svg'},{file_path:'/third.gif'}],backdrops:[{file_path:'/back.jpg'}]},'tv/10');
+ expect(assets.filter(item=>item.artworkType==='logo').map(item=>item.url)).toEqual(['https://image.tmdb.org/t/p/original/first.png','https://image.tmdb.org/t/p/original/second.png']);
+ expect(assets.filter(item=>item.artworkType==='primary')).toHaveLength(1);
+ expect(assets.filter(item=>item.kind==='video')).toHaveLength(1);
+});
+
+test('a picture Jellyfin is offered is shown over https, joins the same one from TMDB, and keeps its small version',()=>{
+ const tmdb=galleryAsset('https://image.tmdb.org/t/p/original/wide.jpg','backdrop','Backdrop 1','TMDB');
+ const same=offeredAsset({type:'backdrop',url:'https://image.tmdb.org/t/p/original/wide.jpg'},'Backdrop')!;
+ expect(uniqueGallery([tmdb,same])).toHaveLength(1);
+ expect(offeredAsset({type:'backdrop',url:'http://assets.fanart.tv/fanart/a.jpg',small:'http://assets.fanart.tv/preview/a.jpg'},'Backdrop')).toMatchObject({image:'https://assets.fanart.tv/preview/a.jpg',url:'https://assets.fanart.tv/fanart/a.jpg'});
+ expect(offeredAsset({type:'logo',url:'https://image.tmdb.org/t/p/original/name.svg'},'Logo')?.url).toBe('https://image.tmdb.org/t/p/original/name.png');
+ for(const url of ['javascript:alert(1)','http://media.local:8080/a.jpg','https://name:word@example.com/a.jpg',''])expect(offeredAsset({type:'primary',url},'Poster')).toBeUndefined();
+});
+
+test('a picture keeps its size when another source has the same one without, and an SVG has none',async()=>{
+ const items=await tmdbGallery(async path=>path.endsWith('/images')?{posters:[{file_path:'/a.jpg',width:2000,height:3000}],logos:[{file_path:'/b.svg',width:53,height:24},{file_path:'/c.png',width:null,height:9}]}:{results:[]},'movie/1');
+ expect(items.map(({width,height})=>[width,height])).toEqual([[2000,3000],[undefined,undefined],[undefined,undefined]]);
+ expect(uniqueGallery([items[0],offeredAsset({type:'primary',url:items[0].url},'Poster')!])).toMatchObject([{source:'Jellyfin',width:2000,height:3000}]);
+});
+
+test('the picture a title has now, handed out by Coast, is the same one TMDB has',()=>{
+ const now=galleryAsset('/api/v1/artwork/tmdb/original/a.jpg?variant=x','primary','Poster','Coast'),one={...galleryAsset('https://image.tmdb.org/t/p/original/a.jpg','primary','Poster 1','TMDB'),width:2000,height:3000};
+ expect(uniqueGallery([now,one])).toMatchObject([{source:'TMDB',width:2000}]);
+ expect(uniqueGallery([now])).toMatchObject([{url:now.url}]);
 });

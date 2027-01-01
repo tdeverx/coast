@@ -10,6 +10,8 @@ export const targetLabel = (item: Pick<MediaView, 'kind'>) =>
 export type MediaActionData = {
   item: MediaView;
   wholeWork: MediaView;
+  /** It is in their own mix, or could be. */
+  mix?: 'in' | 'can';
   releaseDate: string | null;
   hasReleaseDate: boolean;
   progressTargetIds: string[];

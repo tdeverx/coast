@@ -18,7 +18,8 @@ import type {Said, Statement} from './taste-said';
 import {scorePersonalTaste,preparePersonalCatalogue,type PersonalTasteObservation} from './taste-personal';
 import {fitWithTitleAnswers,type TasteV2Catalogue} from './taste-v2';
 import {comparisonDonors,selectedWork,type SelectedDonor,type SelectedWork} from './taste-selected-rules';
-import {detailTasteOn,detailVotes} from './taste-details.server';
+import {ALONE,lentVotes,type DetailVote} from './taste-details';
+import {detailModel,detailTasteOn,detailVotes,opinionsIn} from './taste-details.server';
 import {buildFamilyAliases,familyFold,familyKeys,matchMetadata,packDonor,type FamilyAliases,type MatchEvidence,type MatchMetadata} from './taste-personal-evidence.server';
 
 type Tx=Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -81,7 +82,7 @@ function sourceOf(observations:PersonalTasteObservation[],metadata:Map<string,Ma
 
 /** A target family and a donor family must both be hidden from the model that estimates donor errors. */
 async function prepareMedium(medium:TasteMedium,observations:PersonalTasteObservation[],metadata:Map<string,MatchMetadata>,
-  {aliases,members}:Families,catalogue:TasteV2Catalogue,asOf:number, statements: readonly Statement[]):Promise<StoredModel[]>{
+  {aliases,members}:Families,catalogue:TasteV2Catalogue,asOf:number, statements: readonly Statement[], lent: readonly DetailVote[]):Promise<StoredModel[]>{
   const answers = observations.filter(onlyAnswer);
   const history = answers.length ? observations.filter(row => !onlyAnswer(row)) : observations;
   const foldById=new Map(members.map(m=>[m.id,m.fold]));
@@ -132,7 +133,8 @@ async function prepareMedium(medium:TasteMedium,observations:PersonalTasteObserv
     const score=independent.get(-1)!.get(item.work.id)??null;
     return {...item.work,stars:item.stars,native:score,publicNative:score};
   });
-  const opinions=medium==='movie'||medium==='show'?await detailVotes(observations,metadata,aliases):undefined;
+  const said=medium==='movie'||medium==='show'?await detailVotes(observations,metadata,aliases):undefined;
+  const opinions=said&&[...said,...lent];
   return saved.map(({fold,model})=>{
     const scores=independent.get(fold)!;
     const evidence:MatchEvidence=fold===-1?{families:aliases,donors:comparisonDonors(donors).map(packDonor),...(opinions?.length&&{opinions})}:
@@ -199,9 +201,18 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
     facts.set(medium,metadata);
   }
   const common=JSON.stringify([shortlistScoreFormat,detailTasteOn,config,region,statements]);
+  // A few opinions about shows are helped by those about movies, and the other way around. With enough of its own, a
+  // medium has nothing to do with the other one, and is not worked out again for it.
+  const lenders=new Map<TasteMedium,TasteMedium>();
+  for(const [medium,other] of [['movie','show'],['show','movie']] as const){
+    const own=opinionsIn(history.get(medium)??[]);
+    if(detailTasteOn&&own>0&&own<ALONE&&history.get(other)?.length)lenders.set(medium,other);
+  }
+  const alone=new Map(sources);
   for(const {value:medium} of media){
     // What someone likes elsewhere stands in for a medium they have no history in.
-    const borrowed=sharing&&!tracked.includes(medium)?tracked.map(m=>sources.get(m)):[];
+    const borrowed=sharing&&!tracked.includes(medium)?tracked.map(m=>alone.get(m)):[],lender=lenders.get(medium);
+    if(lender)borrowed.push(alone.get(lender));
     sources.set(medium,createHash('md5').update([common,sources.get(medium),...borrowed].join()).digest('hex'));
   }
   const saved=reuse?await getSql()<{medium:TasteMedium}[]>`
@@ -209,6 +220,11 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
     join user_taste_match_models m on m.user_id=${userId} and m.fold=-1 and m.medium=now.medium and m.evidence->>'source'=now.source
     where m.published_at>now()-interval '7 days' and split_part(m.revision,':',-1)=${personalMatchVersion}`:[];
   const kept=new Set(saved.map(row=>row.medium)),due=media.map(m=>m.value).filter(medium=>!kept.has(medium));
+  const lent=new Map<TasteMedium,DetailVote[]>(),known=lenders.size?await detailModel():null;
+  for(const [medium,other] of lenders)if(known&&!kept.has(medium)){
+    const votes=async(m:TasteMedium)=>await detailVotes(history.get(m)!,facts.get(m)!,families.get(m)!.aliases)??[];
+    lent.set(medium,lentVotes(known,await votes(medium),await votes(other)));
+  }
   const shared = sharing && due.some(medium=>!tracked.includes(medium)) ? sharedTopics() : undefined;
   const counts=await catalogueCounts(userId,nonempty.filter(medium=>!kept.has(medium)),config,region,
     new Map([...history].filter(([medium])=>!kept.has(medium))));
@@ -218,7 +234,7 @@ export async function buildPersonalMatches(userId:string,config:FeatureConfig,re
     const observations=history.get(medium)!,family=families.get(medium)!;
     result.members.push(...family.members);
     if(!kept.has(medium)){
-      const models=await prepareMedium(medium,observations,facts.get(medium)!,family,counts.get(medium)??preparePersonalCatalogue(medium,[]),asOf,statements);
+      const models=await prepareMedium(medium,observations,facts.get(medium)!,family,counts.get(medium)??preparePersonalCatalogue(medium,[]),asOf,statements,lent.get(medium)??[]);
       for(const model of models)if(model.fold===-1)model.evidence.source=sources.get(medium);
       result.models.push(...models);
     }

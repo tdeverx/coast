@@ -30,7 +30,7 @@ export async function handleMedia(context: ApiContext): Promise<Response | undef
  if (path[0] === 'media') {
       if(path.length===3&&path[2]==='gallery'){
         const id=uuid(path[1]);
-        if(method==='GET')return Response.json(await workGallery(uid,id,context.request.signal),{headers:{'Cache-Control':'private, no-store'}});
+        if(method==='GET')return Response.json(await workGallery(uid,id,context.request.signal,url.searchParams.get('all')==='true'),{headers:{'Cache-Control':'private, no-store'}});
         if(method==='POST')return Response.json(await saveGalleryArtwork(uid,id,body,context.request));
         throw new AppError(405,'Method not allowed.');
       }

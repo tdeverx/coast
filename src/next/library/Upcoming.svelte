@@ -11,9 +11,12 @@
   import type { Coming } from '#lib/recommendations/your-rows.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { Known } from '../card/known.svelte';
+  import { canOf } from '../card/menu/can';
   import Title from '../card/Title.svelte';
   import { whileEmpty } from '../empty.svelte';
-  import type { Slot } from '../for-you/cards';
+  import type { Channel, Slot } from '../for-you/cards';
+  import { useHub } from '../hub/hub.svelte';
+  import { own } from '../mix/own.svelte';
   import { clock, weekday } from '../when';
   import { picturesOf } from '../pictures';
   import { planning } from '../planning/opening';
@@ -26,7 +29,7 @@
   import Nothing from './Nothing.svelte';
   import { written } from 'coastal/plain';
   let { known }: { known?: Known } = $props();
-  const bar = useBar();
+  const bar = useBar(), hub = useHub();
   const revision = $derived(contentRevisionKey(page.data, ['tracking'])), ahead = $derived.by(() => { const of = revision; return untrack(() => aheadOf(of)); });
   $effect(() => { const mine = ahead; untrack(() => { if (!mine.known) void mine.more(); }); });
   const first = untrack(() => ahead.first), minuteNow = () => Math.round((Date.now() - first.getTime()) / 60000);
@@ -52,11 +55,18 @@
   });
   /** When a line has something on again, from the hour it opened in. */
   const soon = (all: Slot[]) => Math.min(Infinity, ...all.filter(({ at, minutes }) => at + minutes > begun).map(({ at }) => at));
+  // Their own mix stands first, like a network that only has what they love. While it is off it begins now, and all of it moves along with the clock.
+  const mixed = $derived(canOf(page.data).play);
+  $effect(() => { void revision; if (mixed) untrack(() => void own.read()); });
+  const mine = $derived.by((): (Channel & { later?: undefined })[] => {
+    const all = mixed ? own.times.map(({ on, from }): Slot => { const title = shownOf(on.item, true); return { id: `own ${on.key}`, name: title.name, line: title.line, art: backOf(on.item) ?? '', at: Math.floor((from - first.getTime()) / 60000), minutes: on.minutes }; }) : [];
+    return all.length ? [{ name: 'Your mix', icon: 'antenna', all }] : [];
+  });
   /** What is on soonest first, so the page never opens on empty lines, and what is known later comes in under them. What comes stands on the first line of its network. */
   const channels = $derived.by(() => {
     const on = linesOf(day.airing, first).sort((a, b) => (soon(a.all) === soon(b.all) ? 0 : soon(a.all) - soon(b.all))), rest = new Map<string, Line>(outlook.filter(({ name }) => name !== 'Events').map((line) => [line.name, line]));
     const lines = on.map((line) => { const later = rest.get(line.name)?.later; rest.delete(line.name); return { ...line, later }; });
-    return [...(events.all.length || events.later.length ? [events] : []), ...lines, ...[...rest.values()].sort((a, b) => Number(b.network) - Number(a.network) || a.name.localeCompare(b.name)).map(({ name, network, later }) => ({ name, href: network ? networkAt(name) : undefined, all: [] as Slot[], later }))];
+    return [...mine, ...(events.all.length || events.later.length ? [events] : []), ...lines, ...[...rest.values()].sort((a, b) => Number(b.network) - Number(a.network) || a.name.localeCompare(b.name)).map(({ name, network, later }) => ({ name, href: network ? networkAt(name) : undefined, all: [] as Slot[], later }))];
   });
   const items = $derived(new Map(day.airing.map(({ item }) => [item.id, item])));
   $effect(() => known?.show([...items.keys(), ...[...outs.values()].map(({ out }) => out.id)]));
@@ -69,9 +79,9 @@
   /** by hand: as much as a phone shows. An evening with nothing in it opens where the next thing begins, not on a black page. */
   const SOON = 60;
   const opens = $derived(next === ends ? ends : (next - SOON < now ? now : next) - 15);
-  /** When something begins. What comes after the hours only has its day. Nobody says it before all of a line is known. */
+  /** When something begins. What comes after the hours only has its day. Nobody says it before all of a line is known. Their own mix is on already, so nothing of it waits. */
   const waits = ({ id, at }: Omit<Slot, 'art'>) => {
-    if (!day.known) return;
+    if (!day.known || id.startsWith('own ')) return;
     const later = outs.get(id)?.day ?? (id.startsWith('party ') && at >= ends ? events.later.find((one) => one.id === id)?.day : undefined);
     return `Next, ${later === undefined ? says(at) : small(dayWord(first, later, today))}`;
   };
@@ -99,6 +109,7 @@
   {@const item = items.get(slot.id)}{@const shown = item && shownOf(item, true)}{@const later = item ? undefined : outs.get(slot.id)}
   <!-- Where it stands says when it is on, so its card says no other day. -->
   {#if shown}<Title title={{ ...shown, facts: { ...shown.facts, comes: undefined } }} wide still {picture} {known} />
+  {:else if slot.id.startsWith('own ')}{@const on = slot.id === `own ${own.list[0]?.key}`}<Card shape="wide" name={slot.name} line={slot.line} {picture} action={on ? { icon: 'play', label: 'Tune in', onclick: () => void own.tune() } : undefined} onclick={() => (on ? void own.tune() : hub.mix())} />
   {:else if later}<Title title={cardOn(later.out)} wide still {picture} {known} />
   {:else}<Card shape="wide" name={slot.name} line={slot.line} {picture} onclick={() => planning.see(slot.id.slice(6))} />{/if}
 {/snippet}</Guide>{/if}{/snippet}
