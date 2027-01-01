@@ -4,7 +4,8 @@
   "blanketAcceptance": false,
   "review": [
     "0.14.6: the test that counts new directors holds on New Year's morning.",
-    "0.14.6: movies and shows are matched by what they are made of and how that goes together (assets/taste-details.bin holds words and weights, nothing about single titles)."
+    "0.14.6: movies and shows are matched by what they are made of and how that goes together (assets/taste-details.bin holds words and weights, nothing about single titles).",
+    "Settings says why Discord sent someone back without linking, and the Discord guide names the Social SDK form as required."
   ],
   "files": {
     "Dockerfile": {
@@ -42,6 +43,10 @@
     "src/lib/social/taste-selected.ts": {
       "previous": "964d5396e02b6148d29250e2a1922c6a3b3f46b5c2c4022a96521b217119614c",
       "current": "db956908adb5fc2090e9204381afceed88af96a05f8f91ffbfbd32c1d4ae7bb7"
+    },
+    "src/next/Shell.svelte": {
+      "previous": "0febebdc6088cfbf3d67aae3a977b7dbbbe5bfb84c496208d2c154f1b633a5b9",
+      "current": "2e6e3e4e9459d4d6e9812fdd00764885b2102b74047383efdd45c0cc343d9cb8"
     },
     "src/next/taste/words.ts": {
       "previous": "7aa825148503ef8f0cc41513166c426172ed2de00ca0d9acaa9281afb37a06a6",

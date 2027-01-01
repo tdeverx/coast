@@ -123,7 +123,11 @@ run('an account is linked once, only by the browser that left for it, and starts
 });
 run('stopping at Discord, a used code or a permission left out links nothing', async () => {
   const at = await signedIn('kim'), start = async () => (await at.send('providers/discord/start', { instanceId: instance })).url as string;
-  await at.back(await start(), { error: 'access_denied' });
+  // Discord says why, and so does the page they come back to.
+  const linking = `/settings/connections?service=${instance}`;
+  expect(await at.back(await start(), { error: 'access_denied' })).toBe(`${linking}&discord=no`);
+  expect(await at.back(await start(), { error: 'invalid_scope', error_description: 'The requested scope is invalid, unknown, or malformed.' })).toBe(`${linking}&discord=app`);
+  expect(await at.back(await start(), { error: 'server_error' })).toBe(`${linking}&discord=other`);
   await expect(at.back(await start(), { code: 'used' })).rejects.toMatchObject({ status: 410 });
   discord.scope = 'openid identify';
   await expect(at.back(await start())).rejects.toMatchObject({ status: 400 });

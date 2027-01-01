@@ -50,6 +50,7 @@
   import HubSide from './hub/HubSide.svelte';
   import { History } from './notes/history.svelte';
   import { told } from './notes/told';
+  import { cameBack } from './settings/yours/back.svelte';
   import { player, stopPlayback } from '#lib/playback/client.svelte.js';
   import { actionFeedback } from '#lib/ui/action-feedback.svelte.js';
   import { leaveSynced, pollSynced, restoreSynced, syncedPlayer } from '#lib/playback/synced/client.svelte.js';
@@ -182,6 +183,7 @@
     // Backstage has no page but the canvas of an automation. Everything else in it opens here, for whoever runs the server.
     if (first === 'backstage') { const path = pathname.split('/').slice(2).filter(Boolean).map(decodeURIComponent); if (locked && isCanvas(path)) { hub.proves?.(() => void goto(`/${['backstage', ...path].map(encodeURIComponent).join('/')}`)); return true; } if (!(admin || locked) || restricted || isCanvas(path)) return false; hub.see(addressOf(path)); return true; }
     if (first !== 'settings') return false;
+    cameBack(searchParams.get('discord'));
     hub.set(section === 'notifications' || section === 'playback' ? [section] : section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted || searchParams.get('view') === 'profile' ? ['profile', ...(home && !restricted ? [home] : [])] : ['security']);
     const behind = new URLSearchParams(hash.slice(1)), link = behind.get('confirm'), lets = behind.get('let');
     if (link && user) void safe.read(user.id).then(() => safe.confirm(link));
