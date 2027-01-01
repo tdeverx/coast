@@ -9,7 +9,8 @@
     "Each picture on a title's page of images says how large it is, for admins who may change titles.",
     "Someone's own mix of what they have seen, on like live television",
     "A mix tells Jellyfin nothing halfway, and goes on after a missed report",
-    "Space reaches what plays before it scrolls the page"
+    "Space reaches what plays before it scrolls the page",
+    "Space pauses in the small player after a click on Play"
   ],
   "files": {
     "coastal/elements/Icon.svelte": {
