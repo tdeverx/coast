@@ -155,3 +155,5 @@ export function begin(name: string, who: string[], now: Thing) {
   return clubs[0]!;
 }
 export const everyone = friends.map(({ name }) => name);
+/** What each take looks like, by its address: `1` where clubs live, `1-club` in one. */
+export const shots: Record<string, string> = kept.shots ?? {};
