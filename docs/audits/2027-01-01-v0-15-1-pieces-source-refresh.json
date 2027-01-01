@@ -4,7 +4,8 @@
   "blanketAcceptance": false,
   "review": [
     "The money stat comes off movie pages.",
-    "You and a friend have a page that compares what you both gave stars."
+    "You and a friend have a page that compares what you both gave stars.",
+    "The line over a title sets its parts apart like the facts, without commas."
   ],
   "files": {
     "docs/social.md": {
@@ -27,9 +28,17 @@
       "previous": "a8cb1368691cfd051d3b596a9d865eadd58b60fe8017066ba98c339abbbd9af2",
       "current": "63852f51e79d434cc464e244b7ab97b1fa97440777542a3c8fa9a85adc75c36e"
     },
+    "src/next/reading/words.ts": {
+      "previous": "dab8f114bc53c2e728369716187770f904f17f568a4c350bbbf37b84d6254f18",
+      "current": "4641eac62a2026917d5db164b315c79775208bcb5c1f038e69acf5cfa2ab08f8"
+    },
     "src/next/title/sheet.svelte.ts": {
       "previous": "a69a7902ed913cd990e292cf6273186e7613dcd9c9863d3f3d3b22ad95c86018",
       "current": "a32268f51d2e76fa41af1357a1b50c1e54558a8096c18324a14e74530cf41018"
+    },
+    "src/next/titles.ts": {
+      "previous": "416f2d0745cf82864ed58bd41aa8eb83722a91cfcc770af668ef39e2b8708681",
+      "current": "7ad2b0190c65ab17bcf8e7a2a24f700d374ff6451cfff3a62627b9455517cf8d"
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "76aa2ca97f9dfd0fd1bcbf380aa38d4150c3f59963729866c4cdccab92e9c38b",

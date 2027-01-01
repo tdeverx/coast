@@ -23,8 +23,8 @@ test('Where someone is in a series', () => {
 });
 test('An issue without a name of its own goes by its series', () => {
   const series = { name: 'Tidewatch', all: 14, read: 5 };
-  expect(readingHero('comic', { id: '6', number: '6', card: card('Tidewatch #6') }, series)).toMatchObject({ name: 'Tidewatch', path: 'Issue 6', facts: ['5 of 14 read'] });
-  expect(readingHero('comic', { id: '6', number: '6', card: card('The Lamp') }, series)).toMatchObject({ name: 'The Lamp', path: 'Tidewatch, issue 6' });
+  expect(readingHero('comic', { id: '6', number: '6', card: card('Tidewatch #6') }, series)).toMatchObject({ name: 'Tidewatch', path: ['Issue 6'], facts: ['5 of 14 read'] });
+  expect(readingHero('comic', { id: '6', number: '6', card: card('The Lamp') }, series)).toMatchObject({ name: 'The Lamp', path: ['Tidewatch', 'Issue 6'] });
   expect(readingHero('book', { id: 'a', card: card('Moby-Dick', { kind: 'book' }), by: ['Herman Melville'], pages: 1 })).toMatchObject({ name: 'Moby-Dick', path: 'Herman Melville', facts: ['1 page'] });
 });
 test('The bar has a part for every issue', () => {

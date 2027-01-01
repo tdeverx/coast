@@ -284,7 +284,7 @@
       <div class="words">
         {#if one.loading}<Waiting as="words" label={one.name} />{:else}
         {#if one.face}<div class="face"><Avatar size="fill" {...one.face} /></div>{/if}
-        {#if typeof one.path === 'string'}{#if one.path}<div class="path"><Text as="p" quiet>{one.path}</Text></div>{/if}{:else if one.path?.length}<p class="path">{#each one.path as part, i (factSays(part))}<span>{#if typeof part === 'string'}<Text quiet>{part}</Text>{:else}<Link {...part} bare />{/if}{#if i < one.path.length - 1}<Text quiet>,</Text>{/if}</span>{' '}{/each}</p>{/if}
+        {#if typeof one.path === 'string'}{#if one.path}<div class="path"><Text as="p" quiet>{one.path}</Text></div>{/if}{:else if one.path?.length}<p class="path parts">{#each one.path as part (factSays(part))}<span>{#if typeof part === 'string'}<Text quiet>{part}</Text>{:else}<Link {...part} bare />{/if}</span>{' '}{/each}</p>{/if}
         <Title name={one.name} logo={one.logo} reads={!!one.wall} as={top ? 'h1' : 'h2'} />
         {#if one.part}<Text as="p" role="title" lines={2}>{one.part}</Text>{/if}
         {#if one.facts?.length}<div class="facts" {@attach fits(one.facts)}>{#each one.facts as fact (factSays(fact))}{#if typeof fact === 'string'}<Text quiet>{fact}</Text>{:else}<Link {...fact} bare />{/if}{/each}</div>{/if}
@@ -355,6 +355,8 @@
   .narrow .words { gap: var(--space-nest); }
   /* Over what glows round a logo. What stands under the logo is over that by itself. */
   .path { position: relative; margin: 0; font: var(--text-body); }
+  /* As far apart as the facts under the name. */
+  .parts { display: flex; flex-wrap: wrap; column-gap: var(--space-gap); }
   .path > span { display: inline-flex; max-width: 100%; }
   /* One line, and whatever would start a second one is not there. The room round it is only for a press beside the words. */
   .facts { display: flex; flex-wrap: wrap; gap: var(--space-gap); font: var(--text-body); height: 1lh; box-sizing: content-box; margin-block: calc(-1 * var(--space-tight)); padding-block: var(--space-tight); overflow: hidden; }
