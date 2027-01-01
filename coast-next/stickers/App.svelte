@@ -8,13 +8,13 @@
   import ring from '../collecting/art/ring-road-wide.webp?url';
   import storm from '../collecting/art/black-rock-wide.webp?url';
   import { Stickers } from './scene.js';
-  import { artOf, finishFor, kindOf, kinds, moods, sheetOf, tintOf, type Kind, type Library, type Stuck } from './sheets';
+  import { artOf, chose, eras, finishFor, kindOf, kinds, moods, setIn, sheetOf, tintOf, type Kind, type Library, type Stuck } from './sheets';
   import { bareId } from './layers.js';
   import { sound } from './sound.js';
   import { alone, apart, hold, many as lots, pressed, type Held, type Look } from './stress.js';
 
   const { library }: { library: Library } = $props();
-  const me = people[1]!, key = 'coast-library-heroes-1', older = 'coast-library-stickers-1', tries = 'coast-library-stress-1', { titles, count, times, models } = library, media = [...new Set(titles.map(({ medium }) => medium))];
+  const me = people[1]!, key = 'coast-library-heroes-1', older = 'coast-library-stickers-1', tries = 'coast-library-stress-1', { titles, count, times, models, said } = library, media = [...new Set(titles.map(({ medium }) => medium))];
   // A few are there already, so the first one of yours has something to land on.
   const places = [[-0.12, 0.29, 0.14], [-0.02, 0.17, -0.2], [-0.16, 0.05, -0.12], [-0.03, -0.09, 0.1], [-0.15, -0.2, 0.2], [-0.01, -0.3, 0.05]] as const, wanted: [Kind, string, string?][] = [['thing', 'plain'], ['echo', 'shiny', 'print.medium.own'], ['popout', 'glow'], ['number', 'plain+own+glitter'], ['popout', 'holo+own'], ['shape', 'gold']];
   const narrow = matchMedia('(max-width: 760px)'), low = [[-0.3, 0.0, 0.14], [0.02, 0.01, -0.2], [0.32, 0.0, -0.12], [0.3, 0.15, 0.1], [-0.12, -0.08, 0.2], [0.2, -0.1, 0.05]] as const;
@@ -48,8 +48,8 @@
   const print = () => stickers.print((own) => { const [base, ...more] = own.split('+'), on = finish === 'mixed' ? base! : finish, shines = glitter || (finish === 'mixed' && more.includes('glitter')); return [on, ...(foil === 'own' ? ['own'] : []), ...(shines ? ['glitter'] : [])].join('+'); });
   print();
   // What it is printed as, on top of what it is and under what it is printed on.
-  let printing = $state(false), detail = $state('medium'), inks = $state('own');
-  const details: [string, string][] = [['fine', 'Small dots'], ['medium', 'Medium dots'], ['coarse', 'Big dots']], colourings: [string, string][] = [['own', 'The title’s four'], ['one', 'One colour'], ['grey', 'Grey']];
+  let printing = $state(false), detail = $state('year'), inks = $state('own');
+  const details: [string, string][] = [['year', 'Dots by its year'], ['fine', 'Small dots'], ['medium', 'Medium dots'], ['coarse', 'Big dots']], colourings: [string, string][] = [['own', 'The title’s four'], ['one', 'One colour'], ['grey', 'Grey']];
   const named = (list: [string, string][], value: string) => list.find(([one]) => one === value)?.[1] ?? list[0]![1];
   const relayer = () => { const on = printing ? `~print.${detail}.${inks}` : ''; void stickers.layer((id) => bareId(id) + on); };
   const drawn = artOf(library), show = (id: string) => (canvas: HTMLCanvasElement) => { void drawn(id).then((from) => { canvas.width = canvas.height = from.width; canvas.getContext('2d')!.drawImage(from, 0, 0); }); };
@@ -82,7 +82,7 @@
   /** Stress fills a hero of its own. What is stuck on yours comes back afterwards. */
   const look = (to: string) => { const from = view; view = to; asked = undefined; if (to === from || (to !== 'stress' && from !== 'stress')) return; if (to === 'stress') run(fill(Number(filled))); else { turning = true; void (running ?? Promise.resolve()).then(async () => { if (view !== 'stress') { await stickers.show(on[hero]!); alone(stickers, false); } turning = false; }); } };
 
-  const views = [{ value: 'wall', label: 'Stick' }, { value: 'packs', label: 'Packs' }, { value: 'examples', label: 'Examples' }, { value: 'colours', label: 'Colours' }, { value: 'all', label: 'See all' }, { value: 'stress', label: 'Stress test' }];
+  const views = [{ value: 'wall', label: 'Stick' }, { value: 'rules', label: 'Rules' }, { value: 'packs', label: 'Packs' }, { value: 'examples', label: 'Examples' }, { value: 'colours', label: 'Colours' }, { value: 'all', label: 'See all' }, { value: 'stress', label: 'Stress test' }];
   const foils = [{ value: 'own', label: 'Artwork’s' }, { value: 'rainbow', label: 'Rainbow' }], roles = ['Ground', 'Front', 'Third', 'Light', 'Dark'], sources = { cover: 'Cover', wide: 'Wide', logo: 'Logo', cutout: 'Cutout' };
   const felt = moods.map(([mood, name, says]) => ({ mood, name, says, of: titles.flatMap((title, at) => (title.mood === mood ? [at] : [])) })).filter(({ of }) => of.length), feels = (at: number) => moods.find(([mood]) => mood === titles[at]!.mood)!;
   const shows = (at: number) => (['logo', 'name', 'popout', 'echo', 'thing', 'number', 'colours'] as Kind[]).filter((kind) => titles[at]!.kinds.includes(kind)).slice(0, 5);
@@ -94,7 +94,7 @@
   const { examples } = library, order = kinds.map(([kind]) => kind), made = examples.kinds.toSorted((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)), printedOn: Record<string, [string, string]> = { plain: ['Plain', 'Matt paper'], shiny: ['Shiny', 'Gloss over all of it'], 'holo+own': ['Holo, artwork’s', 'Shines in the title’s own colours'], holo: ['Holo, rainbow', 'Shines in every colour'], gold: ['Gold', 'Metal where it is light'], glow: ['Glow', 'Gives light in the dark'], 'plain+own+glitter': ['Glitter, artwork’s', 'Goes on any of the others too'], 'plain+glitter': ['Glitter, rainbow', 'Goes on any of the others too'] };
   /** A movie or a show with none of these genres falls back on what its medium has. */
   const lead = titles.findIndex(({ name }) => name === examples.kinds[0]!.of), layered: [string, string][] = [['popout~print.medium.own', 'The title’s four'], ['popout~print.fine.own', 'Small dots'], ['popout~print.coarse.own', 'Big dots'], ['popout~print.medium.one', 'One colour'], ['popout~print.medium.grey', 'Grey'], ['logo~print.medium.own', 'Logo'], ['art~print.medium.own', 'Ready-made cutout'], ['shape~print.medium.own', 'Shape'], ['thing~print.medium.own', 'Tape'], ['number~print.medium.own', 'Number']].map(([id, says]) => [`${lead}/${id}`, says!]);
-  const picked = (picks: string[]) => picks.map((one) => ({ Movies: 'any other movie', Shows: 'any other show', Music: 'Music', Books: 'Books' })[one] ?? one).join(', '), lent = 'Shown on a title of another genre';
+  const picked = (picks: string[]) => picks.map((one) => one.startsWith('era:') ? `set in ${eras[one.slice(4)]}` : one.startsWith('theme:') ? examples.themes.find(({ name, key }) => key === one.slice(6))!.name.toLowerCase() : ({ Movies: 'any other movie', Shows: 'any other show', Music: 'Music', Books: 'Books' })[one] ?? one).join(', '), lent = 'Shown on a title that wouldn’t get it';
   const poor = titles.map((title, at) => ({ title, at })).filter(({ title }) => title.poor), done = count.cover + count.wide, seconds = (ms: number) => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(1)} s`);
 </script>
 
@@ -103,6 +103,7 @@
 {#snippet origin(at: number)}{@const title = titles[at]!}
   <Stack gap="nest">
     {#if title.from_.length}<div class="from">{#each title.from_ as from, i (from)}<figure><div class="source" role="img" aria-label={sources[from]} style:background-image="url(from.webp)" style:background-position={`${i * 100 / 3}% ${at * 100 / (titles.length - 1)}%`} style:background-size={`400% ${titles.length * 100}%`}></div><figcaption><Text role="small" quiet>{sources[from]}</Text></figcaption></figure>{/each}</div>{/if}
+    <Text role="small" quiet>{title.when ? `Set in ${title.when}` : 'Nobody says when it’s set'}.{title.about.length ? ` About ${title.about.join(', ').toLowerCase()}.` : ''} Lettering by {chose[title.by].replace(/^W|^I/, (c) => c.toLowerCase())}.</Text>
     {#if title.pulled.length}<div class="pulled" role="img" aria-label={`${title.pulled.length} colours found`}>{#each title.pulled as [colour, share] (colour)}<span style:background={colour} style:flex-grow={share} title={`${colour}, ${share / 10}%`}></span>{/each}</div>{/if}
     <div class="picked">{#each title.picked as colour, i (i)}<figure><div class="swatch" style:background={colour} title={colour}></div><figcaption><Text role="small" quiet>{roles[i]}</Text></figcaption></figure>{/each}<figure><div class="swatch" style:background={`linear-gradient(90deg, ${title.foil.join(', ')})`} title={title.foil.join(', ')}></div><figcaption><Text role="small" quiet>Foil</Text></figcaption></figure></div>
   </Stack>
@@ -140,6 +141,26 @@
       {/each}
     </Page>
   {/if}
+  {#if view === 'rules'}
+    <Page>
+      <Section title="What decides what" list="whole">
+        <Stack gap="gap">
+          <Cells label="What decides what">
+            <Cell label="Its genre" line="The shape. And the lettering, if nothing below has a say." long />
+            <Cell label="Its themes" line="The small drawings and what is behind the figure. A few, like vampires or space, have lettering of their own." long />
+            <Cell label="When it’s set" line="The lettering. If a theme or the genre wants another, this wins." long />
+            <Cell label="The year it came out" line="Only how it’s printed: the older, the more faded the ink and the bigger the dots. From 2000 on it’s a clean print." long />
+          </Cells>
+          <Text as="p" role="read" long>Of all {library.all} titles, {said.set} say when they are set and {said.many} are set in several times. The other {library.all - said.set - said.many} don’t say, so era is skipped and never guessed from the year. {said.about} have a theme that has drawings here. For this demo I looked it up on Wikipedia. Coast already keeps tags from TMDB that could do the same job, and I haven’t tried how many say when something is set.</Text>
+        </Stack>
+      </Section>
+      <Section title="Where they pull apart" mark={String(library.rules.length)} list="whole">
+        <Stack gap="section">{#each library.rules as { at, says }, n (at)}{@const title = titles[at]!}
+          <div class="row"><div class="facts"><Stack gap="nest"><Text as="h3" lines={2}>{title.name}</Text><Text quiet>{says}</Text><Cells label={title.name}><Cell label="Came out" value={String(title.year)} /><Cell label="Set in" value={setIn(title)} /><Cell label="Themes" value={title.about.join(', ') || 'None'} /><Cell label="Genre" value={title.genre ?? 'None'} /><Cell label="Lettering by" value={chose[title.by]} /></Cells></Stack></div>
+            <div class="pieces four">{#each [0, 1, 2, 3] as i (i)}{@render still('rules.webp', title.name, n * 4 + i, 4, library.rules.length * 4)}{/each}</div></div>{/each}</Stack>
+      </Section>
+    </Page>
+  {/if}
   {#if view === 'packs'}
     <Page>
       <Section title="One pack for every title" list="whole">
@@ -165,19 +186,23 @@
   {#if view === 'examples'}
     <Page>
       <Section title="Fonts" mark={String(examples.fonts.length)} list="whole">
-        {#snippet end()}<Text quiet>The genre picks one. It is used for a made logo and for the number. A title that has a logo of its own keeps that, so these made logos are only here to show the font.</Text>{/snippet}
+        {#snippet end()}<Text quiet>When it’s set picks one, else its themes, else its genre. It is used for a made logo and for the number. A title that has a logo of its own keeps that, so these made logos are only here to show the font.</Text>{/snippet}
         <div class="pairs flat">{#each examples.fonts as { name, picks, borrowed, of, at } (name)}<div class="pair"><div class="two">{#each at as i (i)}{@render still('examples.webp', `${name}, ${of[0]}`, i, 10, examples.all)}{/each}</div><Text as="h3">{name}</Text><Text role="small" quiet>{picked(picks)}</Text>{#if borrowed}<Text role="small" quiet>{lent}</Text>{/if}</div>{/each}</div>
       </Section>
       <Section title="Shapes" mark={String(examples.shapes.length)} list="whole">
-        {#snippet end()}<Text quiet>The genre picks this too. On the left the cover cut into it, on the right the pop out, by turns with dots and with rays.</Text>{/snippet}
+        {#snippet end()}<Text quiet>The genre picks this too. On the left the cover cut into it, on the right the pop out, by turns with dots and with rays. Those are for titles without a theme.</Text>{/snippet}
         <div class="pairs">{#each examples.shapes as { name, picks, borrowed, of, at } (name)}<div class="pair"><div class="two">{#each at as i, n (i)}{@render still('examples.webp', `${name}, ${of[n]}`, i, 10, examples.all)}{/each}</div><Text as="h3">{name}</Text><Text role="small" quiet>{picked(picks)}</Text>{#if borrowed.some(Boolean)}<Text role="small" quiet>{borrowed.every(Boolean) ? lent.replace('a title', 'titles') : `${lent}: ${of[borrowed.indexOf(true)]}`}</Text>{/if}</div>{/each}</div>
       </Section>
+      <Section title="Themes" mark={String(examples.themes.length)} list="whole">
+        {#snippet end()}<Text quiet>What a title is about fills the ground behind the figure, and gives two small drawings that sit on its lettering. All on {examples.kinds[0]!.of}, in its own colours.</Text>{/snippet}
+        <div class="pairs">{#each examples.themes as { name, at } (name)}<div class="pair"><div class="two">{#each at as i (i)}{@render still('examples.webp', name, i, 10, examples.all)}{/each}</div><Text as="h3">{name}</Text></div>{/each}</div>
+      </Section>
       <Section title="Types" mark={String(kinds.length)} list="whole">
-        {#snippet end()}<Text quiet>All from {examples.kinds[0]!.of}, so only the way it is made differs. The pop out has three looks, the thing itself six forms and the colours two.</Text>{/snippet}
+        {#snippet end()}<Text quiet>All from {examples.kinds[0]!.of}, so only the way it is made differs. The pop out has four looks, the thing itself six forms and the colours two.</Text>{/snippet}
         <div class="each">{#each made as { kind, name, of, at } (at)}<div class="pair">{@render still('examples.webp', `${called(kind)}, ${of}`, at, 10, examples.all)}<Text as="h3">{name ? `${called(kind)}: ${(name === 'TV' ? name : name.toLowerCase())}` : called(kind)}</Text><Text role="small" quiet>{kinds.find(([k]) => k === kind)![2]}</Text></div>{/each}</div>
       </Section>
       <Section title="Screen print" list="whole">
-        {#snippet end()}<Text quiet>Goes on any sticker and with any finish. How big the dots are and which colours it gets is yours to set, under Stick.</Text>{/snippet}
+        {#snippet end()}<Text quiet>Goes on any sticker and with any finish. The older the title, the bigger the dots, unless you set a size under Stick. So are the colours.</Text>{/snippet}
         <div class="each">{#each layered as [id, says] (id)}<div class="pair"><canvas class="one still" aria-label={says} {@attach show(id)}></canvas><Text as="h3">{says}</Text></div>{/each}</div>
       </Section>
       <Section title="Finishes" mark={String(examples.finishes.length)} list="whole">
@@ -218,7 +243,7 @@
       {/each}
       <Section title="What it would take on your server" list="whole">
         <Stack gap="nest">
-          <Text as="p" role="read" long>Ready-made cutouts cost nothing to find: they are already on your server, from Jellyfin’s Fanart plugin as far as I can tell. The rest is plain drawing: {seconds(Object.values(times).reduce((a, b) => a + b, 0))} for all {kinds.length} kinds of one title, done once and kept. This page’s were drawn in a browser. The app could do the same, or the server with @napi-rs/canvas (MIT). It also needs 15 free typefaces (Open Font License or Apache).</Text>
+          <Text as="p" role="read" long>Ready-made cutouts cost nothing to find: they are already on your server, from Jellyfin’s Fanart plugin as far as I can tell. The rest is plain drawing: {seconds(Object.values(times).reduce((a, b) => a + b, 0))} for all {kinds.length} kinds of one title, done once and kept. This page’s were drawn in a browser. The app could do the same, or the server with @napi-rs/canvas (MIT). It also needs 29 free typefaces (Open Font License or Apache).</Text>
           <Text as="p" role="read" long>Only titles without a ready-made one need cutting: two small models and a program to run them. BiRefNet Lite (MIT, 192 MB) took {models[0].toFixed(1)} s a picture and IS-Net (Apache 2.0, 88 MB) {models[1].toFixed(1)} s, on four cores of the cloud computer I work on. I didn’t try it on your Mac mini. ONNX Runtime runs them (MIT). A third, PaddleOCR (Apache 2.0, 5 MB), finds lettering in a fifth of a second.</Text>
           <Text as="p" role="read" long>A cutout only counts when both models see the same figure, its edge is sharp, no lettering runs across it, and the cover doesn’t cut it off. A few of the {done} that passed still look wrong to me, such as a heart with a piece of lettering on it. They are left in, so you see what the rule really does.</Text>
         </Stack>
@@ -290,6 +315,7 @@
   .row { display: grid; grid-template-columns: var(--size-panel) minmax(0, 1fr); gap: var(--space-section); align-items: center; }
   .facts { min-width: 0; }
   .pieces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-gap); }
+  .pieces.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .pieces.eight { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--space-nest); }
   .versions { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-gap); }
   .pairs, .each { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-section) var(--space-gap); }
@@ -307,5 +333,5 @@
   .one.still { cursor: default; }
   .one:focus-visible { outline: var(--size-line) solid var(--ink); }
   .told { flex: none; text-align: center; }
-  @media (max-width: 760px) { .pairs { grid-template-columns: minmax(0, 1fr); } .each { grid-template-columns: repeat(2, minmax(0, 1fr)); } .versions { grid-template-columns: repeat(8, 45%); overflow-x: auto; scrollbar-width: none; } .pieces.eight { grid-template-columns: repeat(4, minmax(0, 1fr)); } .foot { max-width: calc(100vw - 2 * var(--space-edge)); } .row { grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); } .made { top: calc(3 * var(--space-section) + 4 * var(--size-control)); right: var(--space-edge); width: auto; } .who { top: calc(2 * var(--space-section) + 4 * var(--size-control)); bottom: auto; } .who.low, .made.low { translate: 0 calc(var(--size-control) + var(--space-nest)); } }
+  @media (max-width: 760px) { .pairs { grid-template-columns: minmax(0, 1fr); } .each { grid-template-columns: repeat(2, minmax(0, 1fr)); } .versions { grid-template-columns: repeat(8, 45%); overflow-x: auto; scrollbar-width: none; } .pieces.eight { grid-template-columns: repeat(4, minmax(0, 1fr)); } .pieces.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .foot { max-width: calc(100vw - 2 * var(--space-edge)); } .row { grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); } .made { top: calc(3 * var(--space-section) + 4 * var(--size-control)); right: var(--space-edge); width: auto; } .who { top: calc(2 * var(--space-section) + 4 * var(--size-control)); bottom: auto; } .who.low, .made.low { translate: 0 calc(var(--size-control) + var(--space-nest)); } }
 </style>

@@ -13,13 +13,14 @@ for m in ['Movies','Shows','Games','Comics','Music','Books']:
 poor=[i for i,p in plan.items() if not p.get('art')]
 # those with a ready-made cutout come last, so the numbers before them stay what they were
 PACKS=json.load(open('/tmp/w/packs.json'));R=json.load(open('/tmp/w/ready.json'));late=[i for i,p in plan.items() if p.get('ready') and p['medium']=='Shows' and i not in pick and i not in KEEP];more=[i for i,p in plan.items() if p.get('ready') and i not in pick and i not in KEEP and i not in late];r2=random.Random(31);r2.shuffle(more);more.sort(key=lambda i:not plan[i].get('who'))
+RULES=json.load(open('/tmp/w/rules.json'));on=set(pick+poor+more[:14]+late);also=[i for i,_ in RULES if i not in on];ABOUT=json.load(open('/tmp/w/themes.json'))
 for n,b in KEPT.items(): open(S+n,'wb').write(b)
-shutil.copy('/tmp/w/examples.webp',S)
+shutil.copy('/tmp/w/examples.webp',S);shutil.copy('/tmp/w/rules.webp',S)
 out=[]
-for n,i in enumerate(pick+[i for i in poor if i not in pick]+more[:14]+late):
-    p=plan[i];shutil.copy(f'/tmp/w/out/{i}.webp',f'{S}{n}.webp');out.append(dict(name=p['title'],medium=p['medium'],year=p['year'],kinds=made[i]['names'],pack=PACKS[i],mood=p['mood'],picked=[p[k] for k in('ground','pop','third','light','dark')],foil=p['foil'],pulled=[[c,max(1,round(s*1000))] for c,s in p['pulled']],from_=[k for k,_ in p['sources']],**({'poor':1} if i in poor else {})))
+for n,i in enumerate(pick+[i for i in poor if i not in pick]+more[:14]+late+also):
+    p=plan[i];shutil.copy(f'/tmp/w/out/{i}.webp',f'{S}{n}.webp');out.append(dict(name=p['title'],medium=p['medium'],year=p['year'],kinds=made[i]['names'],age=p['age'],about=[ABOUT[k] for k in p['themes']],by=made[i]['chose'],**({'when':p['when']} if p.get('when') else {}),**({'genre':p['genres'][0]} if p['genres'] else {}),pack=PACKS[i],mood=p['mood'],picked=[p[k] for k in('ground','pop','third','light','dark')],foil=p['foil'],pulled=[[c,max(1,round(s*1000))] for c,s in p['pulled']],from_=[k for k,_ in p['sources']],**({'poor':1} if i in poor else {})))
 # What each was sampled from, small: one line a title, in the order cover, wide, logo, cutout.
-A=Image.new('RGBA',(4*180,120*len(out)));NAMES=['cover','wide','logo','cutout'];order=pick+[i for i in poor if i not in pick]+more[:14]+late
+A=Image.new('RGBA',(4*180,120*len(out)));NAMES=['cover','wide','logo','cutout'];order=pick+[i for i in poor if i not in pick]+more[:14]+late+also
 for n,i in enumerate(order):
     for j,(k,f) in enumerate(plan[i]['sources']):
         im=Image.open(f).convert('RGBA');im=im.crop(im.getbbox() or (0,0,*im.size));im.thumbnail((172,120));A.paste(im,(j*180+(180-im.width)//2,n*120+(120-im.height)//2))
@@ -43,5 +44,6 @@ for m in made.values():
     for k,t in m['took'].items(): took[k].append(t)
 med=lambda l:sorted(l)[len(l)//2]
 times={k:round(med(v)) for k,v in took.items()};ta,tb=json.load(open('/tmp/w/models.json'));q=json.load(open('/tmp/w/alone.json'));times={k:round(q.get(k,v)) for k,v in times.items()}
-json.dump(dict(titles=out,ready=[o['title'] for o in R],who=[o['title'] for o in W2],clean=[plan[i]['title'] for i in clean],failed=[[plan[i]['title'],v['why'][0]] for i,v in some],count=dict(covers=len(V),cover=len(ok),wide=len(wide),tried=sum(1 for _,v,w in V if not v['ok'] and w),why=why.most_common()),times=times,models=[ta,tb],all=len(plan),shows=dict(all=sum(p['medium']=='Shows' for p in plan.values()),full=sum(p['medium']=='Shows' and len(PACKS[i])>6 for i,p in plan.items())),examples=json.load(open('/tmp/w/examples.json')),versions=[dict(at=next(n for n,o in enumerate(out) if o['name']==name),on=['plain','shiny','holo','gold','glow','plain~print','holo~print','gold~print']) for name in json.load(open('/tmp/w/shown.json'))],stickers=sum(len(m['names']) for m in made.values())),open(S+'data.json','w'),ensure_ascii=False,separators=(',',':'))
+chose=collections.Counter(made[i]['chose'] for i in plan)
+json.dump(dict(titles=out,said=dict(set=sum(p.get('set') not in(None,'many') for p in plan.values()),many=sum(p.get('set')=='many' for p in plan.values()),about=sum(bool(p['themes']) for p in plan.values()),**chose),rules=[dict(at=order.index(i),says=s) for i,s in RULES],ready=[o['title'] for o in R],who=[o['title'] for o in W2],clean=[plan[i]['title'] for i in clean],failed=[[plan[i]['title'],v['why'][0]] for i,v in some],count=dict(covers=len(V),cover=len(ok),wide=len(wide),tried=sum(1 for _,v,w in V if not v['ok'] and w),why=why.most_common()),times=times,models=[ta,tb],all=len(plan),shows=dict(all=sum(p['medium']=='Shows' for p in plan.values()),full=sum(p['medium']=='Shows' and len(PACKS[i])>6 for i,p in plan.items())),examples=json.load(open('/tmp/w/examples.json')),versions=[dict(at=next(n for n,o in enumerate(out) if o['name']==name),on=['plain','shiny','holo','gold','glow','plain~print','holo~print','gold~print']) for name in json.load(open('/tmp/w/shown.json'))],stickers=sum(len(m['names']) for m in made.values())),open(S+'data.json','w'),ensure_ascii=False,separators=(',',':'))
 print(len(out),len(ok),len(wide),len(V),why,times,ta,tb,sum(os.path.getsize(f) for f in glob.glob(S+'*'))/1e6)
