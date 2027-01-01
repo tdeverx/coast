@@ -53,7 +53,8 @@
   const address = untrack(() => at), [area, kind = '', id, deeper] = address.split('/'), part = partOf(address, untrack(() => running).about) === address ? (address as PartId) : undefined;
   const { kept, settings, watching } = untrack(() => running), { people, connections, webhooks, joining, splits } = untrack(() => rest);
   // The areas the owner closed for admins are not shown. What an admin may only look at, the server refuses to change and says so.
-  const me = $derived(hub.user()), may = (area: AdminArea) => levelOf(me, me?.areas ?? openAreas, area), there = (address: string) => sees(address, may);
+  // A part can be there for one thing out of another area, so what needs the area itself asks with `open`.
+  const me = $derived(hub.user()), may = (area: AdminArea) => levelOf(me, me?.areas ?? openAreas, area), there = (address: string) => sees(address, may), open = (area: AdminArea) => may(area) !== 'hidden';
 
   // Each page asks for what it shows, and what is known already stays while that is read again.
   const wants = { settings: !!part || ['server', 'services'].includes(area!), kept: area === 'automations' || (part && part !== 'people'), people: area === 'people', services: area === 'services', webhooks: part === 'messages' || kind.startsWith('webhook'), splits: area === 'services' && ['split', 'unmatched'].includes(kind) };
@@ -101,14 +102,14 @@
 
 {#if part === 'requests'}<Stack>
     <Cells title="Requests">
-      {#if hub.may().requests && there('requests')}<Cell icon="ticket" label="All requests" value={hub.going.total ? `${hub.going.total} waiting` : undefined} opens onclick={() => hub.ask('people')} />{/if}
+      {#if hub.may().requests && open('requests')}<Cell icon="ticket" label="All requests" value={hub.going.total ? `${hub.going.total} waiting` : undefined} opens onclick={() => hub.ask('people')} />{/if}
       {#each own as one (one.id)}{@render line(one)}{/each}
     </Cells>
     {#if hub.may().looks}<Cells title="Reports"><Cell icon="flag" label="All reports" value={hub.reports.total ? `${hub.reports.total} waiting` : undefined} opens onclick={() => hub.report('waits')} /></Cells>{/if}
     {@render autos('requests')}
   </Stack>
 {:else if part === 'services'}<Stack>
-    {#if there('services')}<Until stage={connections.stage} what="The services" again={() => void connections.load()}><Cells title="Connected to">
+    {#if open('services')}<Until stage={connections.stage} what="The services" again={() => void connections.load()}><Cells title="Connected to">
       {#each connected as service (service.id)}{@const there = connections.of(service)}
         {#each there as one (one.id)}<Cell icon={service.icon} label={service.name} line={one.name === service.name ? service.for : one.name} long value={one.enabled ? 'Connected' : 'Paused'} opens onclick={() => go(`services/${one.id}`)} />
         {:else}{#if connections.may(service)}<Cell icon={service.icon} label={service.name} line={service.for} long opens onclick={() => go(`services/${service.id}`)} />{/if}{/each}
@@ -122,7 +123,7 @@
 {:else if part === 'playback'}<Stack>{@render sits()}{@render autos('playback')}{@render ways()}</Stack>
 {:else if part === 'messages'}<Stack>
     {@render ways('From you')}
-    {#if there('services')}<Cells title="Webhooks">
+    {#if open('services')}<Cells title="Webhooks">
       {#if webhooks.stage === 'failed'}<Again what="Your webhooks" onretry={() => void webhooks.load()} />
       {:else}
         {#each webhooks.all as one (one.id)}<Cell icon={formatOf(one.format).icon} label={one.name} line={one.host} value={stateOf(one)} opens onclick={() => go(`services/webhook-${one.id}`)} />{/each}
@@ -132,7 +133,7 @@
     {@render sits()}
     {@render autos('messages')}
   </Stack>
-{:else if part === 'automations'}{#if there('automations')}<Until stage={kept.stage} what="Automations" again={() => void kept.load()}><All {kept} onopen={auto} onmake={made}><Works {running} onopen={go} />{@render ways()}</All></Until>{:else}<Stack>{@render ways()}</Stack>{/if}
+{:else if part === 'automations'}{#if open('automations')}<Until stage={kept.stage} what="Automations" again={() => void kept.load()}><All {kept} onopen={auto} onmake={made}><Works {running} onopen={go} />{@render ways()}</All></Until>{:else}<Stack>{@render ways()}</Stack>{/if}
 {:else if part === 'server'}<Stack>{@render ways()}{@render sits()}</Stack>
 {:else if !there(address)}<Trouble stage="closed" />
 {:else if address === 'people/invites'}<Invites {joining} onopen={(id) => toPeople('invites', id)} oninvite={() => toPeople('invite')} />
@@ -164,7 +165,7 @@
     {#if kind === 'mail'}<Mail />
     {:else if kind === 'write'}<Writing ondone={hub.out} />
     {:else if kind === 'worlds'}<Cells label="Worlds"><SettingLine setting={known.get('worlds')!} {settings} back /></Cells>{#if settings.config?.system.worlds}<Worlds />{/if}
-    {:else if kind === 'backup'}<Backups {settings} onauto={there('automations') ? () => auto('backup') : undefined} />
+    {:else if kind === 'backup'}<Backups {settings} onauto={open('automations') ? () => auto('backup') : undefined} />
     {:else}<Until stage={connections.stage} what="The services" again={() => void connections.load()}>
       {#if service && (one || connections.may(service))}<Stack><Connection {service} {one} {connections} still={may('services') !== 'change'} onopen={(id) => instead(`services/${id}`)} onback={hub.out} /></Stack>{:else}{@render gone('service', 'Services', 'services')}{/if}
     </Until>{/if}

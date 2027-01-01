@@ -51,6 +51,9 @@ test('an admin sees the parts with something in them that the owner left open', 
   expect(sees('services/facts', only('services'))).toBe(false);
   expect(sees('services/facts', only('services', 'server'))).toBe(true);
   expect(seen('automations')).toEqual(['requests', 'playback', 'messages', 'automations']);
+  // Jobs stand with the automations, and come with the server alone. The automations themselves don't.
+  expect(seen('server')).toContain('automations');
+  expect(sees('automations/streams', only('server'))).toBe(false);
   expect(sees('server/backup', only('people'))).toBe(false);
   expect(sees('people/person/1', only('people'))).toBe(true);
   expect(sees('nonsense', only('people'))).toBe(false);

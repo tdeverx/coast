@@ -8,7 +8,8 @@
     "The line over a title sets its parts apart like the facts, without commas.",
     "A narrower genre or theme page says which wider one it belongs to.",
     "Backstage is built like the hub, in eight parts, and settings stand in named groups.",
-    "Coast starts without opening every picture copy it keeps."
+    "Coast starts without opening every picture copy it keeps.",
+    "An admin who gets to the server and not to automations still reaches Jobs."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -85,7 +86,7 @@
     },
     "src/next/settings/backstage/Watches.svelte": {
       "previous": "6f7e169f6f573baf87ecafad2afc555d2865b88e52071359958073d9ad3875b0",
-      "current": "bc1f9785772b18fd982e1cd49c89cde068d94bb3f18568ce0ee256a188a0deaa"
+      "current": "d069236a6317dbeef6e3298a0ae9c7f1bf140eeb098a966fce1fec07414d935a"
     },
     "src/next/settings/backstage/running.svelte.ts": {
       "previous": "7a956e176490a469c507debf0b341f1cd9e184102d99e3924bffa0338f8fc72c",
