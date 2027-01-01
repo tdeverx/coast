@@ -3,7 +3,7 @@ import {expect,test} from 'bun:test';
 import {CrowdModel,crowdMatch,starsToMatch,type CrowdMovie,type CrowdVote} from '../src/lib/social/taste-crowd';
 import {crowdVotes} from '../src/lib/social/taste-crowd.server';
 import {measuredReasons} from '../src/lib/social/taste-reasons';
-import type {MatchMetadata} from '../src/lib/social/taste-personal-evidence.server';
+import {buildFamilyAliases,familyKeys,type MatchMetadata} from '../src/lib/social/taste-personal-evidence.server';
 import type {PersonalTasteObservation} from '../src/lib/social/taste-personal';
 
 const model=new CrowdModel(readFileSync('assets/taste-movies.bin'));
@@ -71,6 +71,18 @@ test('stars count in full, an answer by half, a refusal a little, and nothing el
   expect(votes?.map(({root,family,stars,trust})=>[root,family,stars,trust])).toEqual([['a','a',4.5,1],['b','series',5,.5],['c','c',2,.2]]);
   expect(votes![0].movie).toEqual(known(348));
   expect(votes![1].movie.genres).toEqual(['Horror']);
+});
+test('an answer alone is held out with the family of a movie they rated',async()=>{
+  const row=(id:string,more:Partial<PersonalTasteObservation>,rating:number|null)=>({features:{},...more,
+    work:{id,kind:'movie',medium:'movie',rating,implicit:0,explicit:0,consumed:rating!==null,chosen:true,repeated:false}}) as PersonalTasteObservation;
+  const meta=new Map(['first','sequel','apart'].map((id,i)=>[id,{tmdb:[348,679,597][i],year:null,audience:null,collections:id==='apart'?[]:['saga']} as unknown as MatchMetadata]));
+  // Only what someone rated has a place in the saved families.
+  const families=buildFamilyAliases([{id:'first',keys:familyKeys('first',['saga'],{})}]);
+  const votes=await crowdVotes([row('first',{},4),row('sequel',{answer:2},null),row('apart',{answer:-2},null)],meta,families);
+  const [rated,answered,apart]=votes!;
+  expect(answered.family).toBe(rated.family);
+  expect(apart.family).toBe('apart');
+  expect(model.reader(votes!).opinionsWithout(['first',rated.family])).toBe(.5);
 });
 test('the reasons say how much comes from people who rate alike',()=>{
   const reasons=measuredReasons({score:78,native:60,rule:'crowd',signals:[]},[],new Map());

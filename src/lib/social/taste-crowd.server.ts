@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {CrowdModel,type CrowdMovie,type CrowdVote} from './taste-crowd';
-import type {MatchMetadata} from './taste-personal-evidence.server';
+import {familyKeys,type MatchMetadata} from './taste-personal-evidence.server';
 import type {PersonalTasteObservation} from './taste-personal';
 import type {TasteFeatures} from './taste-profile';
 
@@ -36,7 +36,9 @@ export async function crowdVotes(observations:readonly PersonalTasteObservation[
     const [stars,trust]=work.rating!==null?[work.rating,1]:answer?[answerStars[answer],.5]:refused?[2,.2]:[];
     if(stars===undefined||trust===undefined)return [];
     const movie=crowdMovie(features,metadata.get(work.id));
-    return [{root:work.id,family:families[work.id]??work.id,stars,trust,
+    // The families are those of what someone watched or rated. An answer alone joins the one it belongs to.
+    const family=families[work.id]??familyKeys(work.id,metadata.get(work.id)?.collections??[],features).map(key=>families[key]).find(Boolean);
+    return [{root:work.id,family:family??work.id,stars,trust,
       movie:known.knows(movie)?{tmdb:movie.tmdb,genres:[],year:null,audience:null}:movie}];
   });
 }
