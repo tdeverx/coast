@@ -169,14 +169,19 @@ async function begin(tx: Tx, db: Store, viewer: string, club: { id: string; name
   await notifyMany(others.map(({ id }): NotificationInput => ({ userId: id, kind: 'club-news', sourceKey: `club:${track.id}:begins`, title: `${club.name} is on something new`, data: { actorId: viewer, subjectId: club.id, targetId: track.id, trackId: track.id, workId, destination: `/clubs/${club.id}` } })), tx);
 }
 
+/** Someone is in so many clubs at most, however they get into them. One at a time, so two at once can't both be the last. */
+async function roomFor(tx: Tx, viewer: string) {
+  await tx`select pg_advisory_xact_lock(hashtextextended(${`clubs:${viewer}`}, 0))`;
+  const [{ total } = { total: 0 }] = await tx<{ total: number }[]>`select count(*)::int as total from club_members where user_id = ${viewer} and joined_at is not null`;
+  if (total >= most.clubs) throw new AppError(409, 'You are in as many clubs as there can be. Leave one first.');
+}
+
 /** Starts a club with whoever is asked. They are in it once they say so. */
 export async function startClub(viewer: string, raw: unknown) {
   const wanted = v.parse(newSchema, raw);
   const id = await inOne(async (tx, db) => {
     await requireFeature(viewer, 'social', tx);
-    await tx`select pg_advisory_xact_lock(hashtextextended(${`clubs:${viewer}`}, 0))`;
-    const [{ total } = { total: 0 }] = await tx<{ total: number }[]>`select count(*)::int as total from club_members where user_id = ${viewer} and joined_at is not null`;
-    if (total >= most.clubs) throw new AppError(409, 'You are in as many clubs as there can be. Leave one first.');
+    await roomFor(tx, viewer);
     const [club] = await tx<{ id: string; name: string }[]>`insert into clubs(name, owner_id) values (${wanted.name}, ${viewer}) returning id, name`;
     await tx`insert into club_members(club_id, user_id, joined_at) values (${club!.id}, ${viewer}, now())`;
     // A profile that only belongs to a home has no part in this.
@@ -190,6 +195,7 @@ export async function startClub(viewer: string, raw: unknown) {
 
 async function answer(tx: Tx, db: Store, viewer: string, id: string, join: boolean) {
   await requireFeature(viewer, 'social', tx);
+  if (join) await roomFor(tx, viewer);
   await tx`select id from clubs where id = ${id} for update`;
   const [asked] = await tx`select 1 from club_members where club_id = ${id} and user_id = ${viewer} and joined_at is null`;
   if (!asked) throw new AppError(404, 'This invitation is gone.');

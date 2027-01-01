@@ -94,6 +94,9 @@ export class Planning {
       const all = await api<PartyChoices>(`planning/choices?${asks}`, undefined, 'GET', { signal });
       if (signal.aborted) return;
       this.friends = all.friends; this.failed = false;
+      // A club brings everyone in it along, also who has parties or planning turned off. They can’t be asked, and there is nothing to take them out with.
+      const { draft } = this;
+      if (club && draft?.club?.id === club && !draft.of && draft.who.some((id) => !this.named(id))) draft.who = draft.who.filter((id) => this.named(id));
       if (query) this.found = all; else this.shared = all;
     } catch { if (!signal.aborted) this.failed = true; }
   };

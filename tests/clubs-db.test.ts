@@ -2,7 +2,7 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { rate } from '../src/lib/core/ratings/service.server';
 import { chatInClub, clubChat, editChat, unchat } from '../src/lib/clubs/chat.server';
-import type { ClubPage } from '../src/lib/clubs/model';
+import { most, type ClubPage } from '../src/lib/clubs/model';
 import { clubCommand, clubPage, clubsOf, startClub } from '../src/lib/clubs/service.server';
 import { clubWords, editInClub, feelInClub, sayInClub, unsayInClub } from '../src/lib/clubs/words.server';
 import { partyChoices, partyCommand, planParty, plannedParties } from '../src/lib/planning/parties.server';
@@ -79,6 +79,19 @@ run('everyone in it asks their own friends in, also without running it', async (
   await expect(act(ana, id, { action: 'remove', person: cleo })).rejects.toMatchObject({ status: 403 });
   expect((await act(cleo, id, { action: 'answer', join: true })).members.map((one) => one.id)).toEqual([ben, ana, cleo]);
   await act(ben, id, { action: 'end' });
+});
+
+run('nobody is in more clubs than there can be, by joining either', async () => {
+  const db = getSql();
+  await db`delete from clubs`;
+  const { id } = await startClub(ana, { name: 'One more', friends: [ben], titles: [] });
+  const full = await db`insert into clubs(name, owner_id) select 'Full ' || n, ${ben}::uuid from generate_series(1, ${most.clubs}) n returning id`;
+  for (const one of full) await db`insert into club_members(club_id, user_id, joined_at) values (${one.id}, ${ben}, now())`;
+  await expect(act(ben, id, { action: 'answer', join: true })).rejects.toMatchObject({ status: 409 });
+  await db`delete from clubs where id = ${full[0].id}`;
+  const both = await Promise.allSettled([act(ben, id, { action: 'answer', join: true }), startClub(ben, { name: 'At once', friends: [], titles: [] })]);
+  expect(both.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+  await db`delete from clubs where owner_id = ${ben} or id = ${id}`;
 });
 
 run('a club shows the pictures of who is in it, and nothing else of a closed profile', async () => {
