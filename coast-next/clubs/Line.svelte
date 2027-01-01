@@ -2,6 +2,7 @@
 <script lang="ts">
   import { Bubble, Button, Card, Group, Heads, Hero, Named, Page, Section, Stack, Stop, Stops, Stub, Text, screen } from '../../coastal';
   import { app } from './app.svelte';
+  import Chats from './Chats.svelte';
   import { YOU, and, short, face, faces, heroOf, lineOf, mean, month, wideOf, type Club } from './club.svelte';
   import Room from './Room.svelte';
   import Thing from './Thing.svelte';
@@ -13,7 +14,7 @@
 
 {#snippet actions()}
   {#if !club.through}<Button material="clear" icon="check" label={club.single ? 'I’ve seen it' : `I’m at ${club.place(club.mine + 1).toLowerCase()}`} onclick={club.on} />{:else}<Button material="clear" icon="replay" label="Not there yet" onclick={club.back} />{/if}
-  <Button bare material="none" icon="chat" label="Comment" onclick={() => app.talk(club)} /><Button bare material="none" icon="friends" label="Who is in it" onclick={() => { app.beside = 'people'; }} />
+  <Chats {club} /><Button bare material="none" icon="friends" label="Who is in it" onclick={() => { app.beside = 'people'; }} />
 {/snippet}
 <Page>
   <Stops label={`${club.name}, from start to end`} at="now" bind:this={line} bind:away>

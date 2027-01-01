@@ -1,32 +1,35 @@
-// Where someone is in the demo: which take, which club it is tried with, and what is open beside the page. No looks in here.
-import { clubs, type Club } from './club.svelte';
-import { takes, type Way } from './takes';
+// Where someone is in the demo: which take, which club, and what is open beside the page. No looks in here.
+import { clubs, type Club, type Track } from './club.svelte';
+import { joined, looks, takes, type Way } from './takes';
 
 const words = () => location.hash.slice(1).split('-');
-const asked = () => takes.find(({ no }) => no === Number(words()[0])) ?? takes[0]!;
-export type Look = 'feature' | 'wall' | 'picture';
-type Beside = 'hub' | 'talk' | 'new' | 'offer' | 'people';
+const asked = () => takes.find(({ no }) => no === Number(words()[0])) ?? joined;
+type Beside = 'hub' | 'talk' | 'chat' | 'new' | 'offer' | 'people';
 class App {
   take = $state.raw(asked());
   /** All of them at once. That is where it opens. */
-  all = $state(!Number(words()[0]));
-  /** Another way of Home than the one clubs live in. */
-  way = $state<Way>();
+  all = $state(!['friends', 'club'].includes(words()[0]!) && !Number(words()[0]));
+  /** Which way of Home. Clubs begin in Friends, whatever the take. */
+  way = $state<Way>('friends');
   club = $state<Club>(clubs.find(({ id }) => words().includes(id)) ?? clubs[0]!);
-  /** In the club itself, or where clubs live. */
-  inside = $state(words().includes('club'));
+  /** In a club, or in Friends. */
+  inside = $state(words()[0] === 'club' || !!Number(words()[0]));
+  /** How what comes next looks, in the joined one. */
+  look = $state(words()[0] === 'club' && Number(words()[1]) || 1);
+  /** What the comments are about. */
+  track = $state.raw<Track>();
   beside = $state<Beside>();
-  /** How clubs look in Friends, in the first take. */
-  look = $state<Look>('feature');
-  write = () => history.replaceState(null, '', this.all ? '#all' : `#${[this.take.no, this.inside && 'club', this.club.id !== 'show' && this.club.id].filter(Boolean).join('-')}`);
-  /** Where clubs live in this take. The fourth has no page of its own, so there the sidebar is where it all is. */
-  home = () => { this.way = undefined; this.inside = false; this.beside = this.take.side ? 'hub' : undefined; scrollTo(0, 0); this.write(); };
-  show = () => { this.all = true; this.way = undefined; this.inside = false; this.beside = undefined; scrollTo(0, 0); this.write(); };
-  go = (no: number) => { this.all = false; this.take = takes[(no - 1 + takes.length) % takes.length]!; this.home(); };
-  open = (club: Club) => { this.all = false; this.way = undefined; this.club = club; this.inside = true; if (this.take.side) this.beside = 'talk'; else { this.beside = undefined; scrollTo(0, 0); } this.write(); };
-  hear = () => { this.all = !Number(words()[0]); this.way = undefined; this.take = asked(); this.club = clubs.find(({ id }) => words().includes(id)) ?? clubs[0]!; this.inside = words().includes('club'); this.beside = this.take.side ? (this.inside ? 'talk' : 'hub') : undefined; scrollTo(0, 0); };
-  talk = (club = this.club) => { this.club = club; this.beside = 'talk'; };
-  close = () => { this.beside = undefined; if (this.take.side && !this.all) { this.inside = false; this.write(); } };
+  write = () => history.replaceState(null, '', this.all ? '#all' : this.inside ? `#${[this.take.no || 'club', !this.take.no && this.look, this.club.id !== 'show' && this.club.id].filter(Boolean).join('-')}` : '#friends');
+  show = () => { this.all = true; this.inside = false; this.beside = undefined; scrollTo(0, 0); this.write(); };
+  home = () => { this.all = false; this.take = joined; this.way = 'friends'; this.inside = false; this.beside = undefined; scrollTo(0, 0); this.write(); };
+  open = (club: Club) => { this.all = false; this.way = 'friends'; this.club = club; this.inside = true; if (this.take.side) this.chat(club); else this.beside = undefined; scrollTo(0, 0); this.write(); };
+  go = (no: number) => { this.take = takes[(no - 1 + takes.length) % takes.length]!; this.open(this.club); };
+  /** The joined one, with this look of what comes next, and there if it was open. */
+  see = (look: number) => { this.look = (look - 1 + looks.length) % looks.length + 1; if (this.inside && !this.take.no && !this.all) this.write(); else { this.take = joined; this.open(this.club); } setTimeout(() => document.querySelector('[data-stop="next"]')?.scrollIntoView({ behavior: 'smooth' }), 60); };
+  hear = () => { const [first] = words(); if (first === 'friends') this.home(); else if (first === 'club') { this.club = clubs.find(({ id }) => words().includes(id)) ?? clubs[0]!; this.take = joined; this.look = Number(words()[1]) || 1; this.open(this.club); } else if (Number(first)) { this.club = clubs.find(({ id }) => words().includes(id)) ?? clubs[0]!; this.go(Number(first)); } else this.show(); };
+  talk = (track: Track = this.club) => { this.track = track; this.beside = 'talk'; };
+  chat = (club = this.club) => { this.club = club; club.fresh = 0; this.beside = 'chat'; };
+  close = () => { this.beside = undefined; if (this.take.side && this.inside) this.home(); };
 }
 export const app = new App();
-if (app.take.side && !app.all) app.beside = app.inside ? 'talk' : 'hub';
+if (app.take.side && app.inside) app.chat();

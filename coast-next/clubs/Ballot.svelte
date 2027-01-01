@@ -2,6 +2,7 @@
 <script lang="ts">
   import { Bubble, Button, Card, Group, Hero, Page, Section, Stack, Text } from '../../coastal';
   import { app } from './app.svelte';
+  import Chats from './Chats.svelte';
   import { YOU, and, face, faces, heroOf, shapeOf, weekday, wideOf, type Club, type Offer } from './club.svelte';
   import Finished from './Finished.svelte';
   import Round from './Round.svelte';
@@ -16,7 +17,7 @@
 {#snippet hero()}
   {#if first}
     <Hero titles={[heroOf(first.title, { path: `${club.name} is choosing`, facts: [lead ? `Ahead by ${lead}` : 'Level with another one', `${first.votes.length} of ${club.who.length} want it`, still.length ? `${still.length} still to vote` : 'Everyone has voted'], story: first.why && `${first.by}: “${first.why}”` })]}>
-      {#snippet actions()}<Button material="clear" icon="thumbsUp" label="Vote for it" pressed={has(first)} whenOn={{ label: 'You voted for it' }} onclick={() => club.vote(first)} /><Button bare material="none" icon="plus" label="Suggest something" onclick={() => { app.beside = 'offer'; }} /><Button bare material="none" icon="friends" label="Who is in it" onclick={() => { app.beside = 'people'; }} />{/snippet}
+      {#snippet actions()}<Button material="clear" icon="thumbsUp" label="Vote for it" pressed={has(first)} whenOn={{ label: 'You voted for it' }} onclick={() => club.vote(first)} /><Button bare material="none" icon="plus" label="Suggest something" onclick={() => { app.beside = 'offer'; }} /><Chats {club} /><Button bare material="none" icon="friends" label="Who is in it" onclick={() => { app.beside = 'people'; }} />{/snippet}
     </Hero>
   {:else}
     <Hero titles={[heroOf(club.now!, { path: club.name, facts: ['Nothing suggested yet'], story: 'The first thing anyone suggests stands here.' })]}>{#snippet actions()}<Button material="clear" icon="plus" label="Suggest something" onclick={() => { app.beside = 'offer'; }} />{/snippet}</Hero>

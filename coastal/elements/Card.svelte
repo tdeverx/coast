@@ -57,8 +57,8 @@
     line?: string;
     /** Whose doing this card is about, on a line under that. Their name leads to them, the rest of the card to the title. Only with the name under it. */
     by?: By;
-    /** What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. */
-    leads?: { icon: IconName; label: string };
+    /** What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. With an `onclick` of its own it is the first thing to do with it instead, and what opens the card stands in `does`, an `info` as everywhere. `pressed` for one that stays on. */
+    leads?: { icon: IconName; label: string; pressed?: boolean; onclick?: () => void };
     /** A `large` one takes the whole width of what it stands in, at the page's usual distance from its sides: the feature row as a card. For one thing a `Section` is about, with `list="whole"`. */
     across?: boolean;
     /** What was said about it, standing in its foot: a `Bubble` or a few. In one that goes `across` they stand at its far end, as wide as a panel. It is pressed by itself, the rest of the card opens the card. It receives `above` when the two must share a column. Give it just the latest message there. */
@@ -248,7 +248,7 @@
       </div>
     </Themed>{/if}
     {#if nest && place === 'page' && size !== 'small'}<Plane><div class="nest" class:quiets inert={hushed} {@attach quietly} {@attach (node) => { node.style.setProperty('--room', spans && above && room !== undefined ? `${room}px` : '100%'); }}>{@render nest(spans && above)}</div></Plane>{/if}
-    {#if large && leads && picked === undefined && (near || at)}<Plane><div class="leads" class:quiets inert={hushed} {@attach quietly}><Button material="clear" icon={leads.icon} label={leads.label} {href} {onclick} />{@render does?.()}{#if aloud}<div class="aloud">{@render aloud()}</div>{/if}</div></Plane>{/if}
+    {#if large && leads && picked === undefined && (near || at)}<Plane><div class="leads" class:quiets inert={hushed} {@attach quietly}><Button material="clear" icon={leads.icon} label={leads.label} pressed={leads.pressed} href={leads.onclick ? undefined : href} onclick={leads.onclick ?? onclick} />{@render does?.()}{#if aloud}<div class="aloud">{@render aloud()}</div>{/if}</div></Plane>{/if}
     {#if made}<Themed pictured>
       <div class="controls" inert={!here || hushed || slim} {@attach focus(() => here && !hushed && !slim, 'carry', { gone })} {@attach still}>
         {#if action && !does}<div class="middle" {@attach (node) => { node.style.setProperty('--room', large && room !== undefined ? `${room}px` : '100%'); }}><Button bare size="large" material="clear" icon={action.icon} label={action.label} onclick={action.onclick} /></div>{/if}

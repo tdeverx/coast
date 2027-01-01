@@ -2,6 +2,7 @@
 <script lang="ts">
   import { Button, Crowd, Hero, Page, Section, Titled } from '../../coastal';
   import { app } from './app.svelte';
+  import Chats from './Chats.svelte';
   import { YOU, dated, face, heroOf, weekday, type Club } from './club.svelte';
   import Finished from './Finished.svelte';
   import Nights from './Nights.svelte';
@@ -16,8 +17,8 @@
 {#snippet hero()}
   <Hero titles={[heroOf(night?.title ?? club.now!, { path: club.name, part: night?.line, facts: night ? [dated(night.days), night.time, `${night.coming.length} coming`] : [club.rhythm], story: club.line })]}>
     {#snippet actions()}
-      {#if night}<Button material="clear" icon="check" label="I’m coming" pressed={coming} whenOn={{ label: 'You’re coming' }} onclick={() => club.come(night)} />{:else}<Button material="clear" icon="calendar" label="Plan an evening" onclick={() => {}} />{/if}
-      <Button bare material="none" icon="chat" label="Comment" onclick={() => app.talk(club)} /><Button bare material="none" icon="friends" label="Who is in it" onclick={() => { app.beside = 'people'; }} />
+      {#if night}<Button material="clear" icon="check" label="I’m coming" pressed={coming} whenOn={{ label: 'You’re coming' }} onclick={() => club.come(night)} />{:else}<Button material="clear" icon="calendar" label="Plan an evening" onclick={club.plan} />{/if}
+      <Chats {club} /><Button bare material="none" icon="friends" label="Who is in it" onclick={() => { app.beside = 'people'; }} />
     {/snippet}
   </Hero>
 {/snippet}
