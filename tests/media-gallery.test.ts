@@ -3,6 +3,7 @@ import {galleryAsset,uniqueGallery,gameArtwork,youtubeAsset} from '../src/lib/me
 import {gameLogoSource,gameLogoUrl} from '../src/lib/games/artwork';
 import {igdbGallery} from '../src/lib/providers/igdb/gallery.server';
 import {tmdbGallery} from '../src/lib/providers/tmdb/gallery.server';
+import {offeredAsset} from '../src/lib/providers/jellyfin/gallery.server';
 import {mapSteamGallery} from '../src/lib/providers/steam/gallery.server';
 import {steamLibraryAssets} from '../src/lib/providers/steam/pics.server';
 import {gameCard} from '../src/lib/games/presentation';
@@ -76,4 +77,13 @@ test('an SVG logo on TMDB is shown as its PNG, and one odd file leaves the other
  expect(assets.filter(item=>item.artworkType==='logo').map(item=>item.url)).toEqual(['https://image.tmdb.org/t/p/original/first.png','https://image.tmdb.org/t/p/original/second.png']);
  expect(assets.filter(item=>item.artworkType==='primary')).toHaveLength(1);
  expect(assets.filter(item=>item.kind==='video')).toHaveLength(1);
+});
+
+test('a picture Jellyfin is offered is shown over https, joins the same one from TMDB, and keeps its small version',()=>{
+ const tmdb=galleryAsset('https://image.tmdb.org/t/p/original/wide.jpg','backdrop','Backdrop 1','TMDB');
+ const same=offeredAsset({type:'backdrop',url:'https://image.tmdb.org/t/p/original/wide.jpg'},'Backdrop')!;
+ expect(uniqueGallery([tmdb,same])).toHaveLength(1);
+ expect(offeredAsset({type:'backdrop',url:'http://assets.fanart.tv/fanart/a.jpg',small:'http://assets.fanart.tv/preview/a.jpg'},'Backdrop')).toMatchObject({image:'https://assets.fanart.tv/preview/a.jpg',url:'https://assets.fanart.tv/fanart/a.jpg'});
+ expect(offeredAsset({type:'logo',url:'https://image.tmdb.org/t/p/original/name.svg'},'Logo')?.url).toBe('https://image.tmdb.org/t/p/original/name.png');
+ for(const url of ['javascript:alert(1)','http://media.local:8080/a.jpg','https://name:word@example.com/a.jpg',''])expect(offeredAsset({type:'primary',url},'Poster')).toBeUndefined();
 });

@@ -1,7 +1,7 @@
 import { jellyfinBook, jellyfinBooks, jellyfinBookPage } from './reading.server';
 import {companionPageSchema} from './companion';
 import {vrchatDeviceProfile,type VrchatVideoCodec} from '#lib/sharing/vrchat-profile.js';
-import { artworkKeys, artworkTypes } from '#lib/artwork.js';
+import { artworkKeys, artworkTypes, type ArtworkType } from '#lib/artwork.js';
 import { version } from '#lib/version.js';
 import {activeSessionsSchema,streamPresentation} from './streams';
 import {ownTags} from '#lib/social/own-tags.js';
@@ -279,6 +279,27 @@ export class JellyfinAdapter {
       await this.call(`/Users/${encodeURIComponent(userId)}/Items/${encodeURIComponent(itemId)}?Fields=Chapters`,{signal}));
     validateJellyfinItems([item],[itemId]);
     return item.Chapters.map(({StartPositionTicks,Name,ImageTag},index)=>({start:StartPositionTicks/10_000_000,name:Name?.trim()||undefined,tag:ImageTag||undefined,index}));
+  }
+  /** Every picture the server keeps of an item, each under the place it is asked for by. Stills of chapters have a row of their own, see `scenes`. */
+  async pictures(itemId:string,userId:string,signal?:AbortSignal):Promise<{type:ArtworkType;tag:string;index:number}[]>{
+    const item=v.parse(v.object({Id:v.string(),ImageTags:v.nullish(v.record(v.string(),v.string())),BackdropImageTags:v.nullish(v.array(v.string())),ScreenshotImageTags:v.nullish(v.array(v.string()))}),
+      await this.call(`/Users/${encodeURIComponent(userId)}/Items/${encodeURIComponent(itemId)}`,{signal}));
+    validateJellyfinItems([item],[itemId]);
+    return artworkKeys.filter(type=>type!=='chapter').flatMap(type=>{
+      const own=item.ImageTags?.[artworkTypes[type].jellyfin];
+      const tags=type==='backdrop'?item.BackdropImageTags??[]:type==='screenshot'&&item.ScreenshotImageTags?.length?item.ScreenshotImageTags:own?[own]:[];
+      return tags.map((tag,index)=>({type,tag,index}));
+    });
+  }
+  /** Every picture the server's own sources have for an item, in every language. It asks them now, so this can take a while. */
+  async offeredPictures(itemId:string,signal?:AbortSignal):Promise<{type:ArtworkType;url:string;small?:string}[]>{
+    const text=v.nullish(v.string());
+    const {Images}=v.parse(v.object({Images:v.nullish(v.array(v.object({Type:text,Url:text,ThumbnailUrl:text})))}),
+      await this.call(`/Items/${encodeURIComponent(itemId)}/RemoteImages?includeAllLanguages=true`,{signal}));
+    return (Images??[]).flatMap(({Type,Url,ThumbnailUrl})=>{
+      const type=artworkKeys.find(key=>artworkTypes[key].jellyfin===Type);
+      return type&&Url?[{type,url:Url,small:ThumbnailUrl||undefined}]:[];
+    });
   }
   constructor(
     private request: ProviderTransport,
