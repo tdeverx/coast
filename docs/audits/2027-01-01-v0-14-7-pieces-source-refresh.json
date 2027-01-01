@@ -9,7 +9,8 @@
     "Automations ask friends who is in, plan and start parties, and make invites.",
     "A change on the first page of a library counts the whole library anew.",
     "What someone goes back to are the libraries on their own server, and only friends who said yes are asked along.",
-    "Taste works out again only what changed, and everything once a week."
+    "Taste works out again only what changed, and everything once a week.",
+    "Something that failed again, or is open for two weeks, doesn't count as working again."
   ],
   "files": {
     "docs/experimental-features.md": {

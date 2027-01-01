@@ -143,11 +143,15 @@ export const moments: Record<string, Look> = {
   }),
   opened: (db, now) => db<Moment[]>`select work_id as title, id::text as key from playback_shares where claimed_at > ${back(now)} order by claimed_at limit ${most}`,
   lapsed: (db, now) => db<Moment[]>`select subject_id as person, a.id::text as key from account_audit a join users u on u.id = a.subject_id where event = 'account.exception-ended' and a.created_at > ${back(now)} order by a.created_at limit ${most}`,
-  // What an admin was told two weeks ago is forgotten, which doesn't mean that it works.
+  // What an admin was told two weeks ago is forgotten, which doesn't mean that it works. Nor does it when it only failed once more.
   works: async (_db, now, _, { automation }) => {
-    const { openTrouble, troubleWords } = await import('../emails/kinds.server'), open = Array.from(await openTrouble()).filter(({ at }) => Date.parse(at) > now.getTime() - 13 * day);
-    const { gone } = changes(`${automation}:works`, new Map(open.map(({ key, title, body, at }) => [`${key}:${at}`, troubleWords(title, body).title])));
-    return gone.map(([key, title]) => ({ what: title.endsWith(' needs you') ? `${title.slice(0, -' needs you'.length)} works again` : `Solved: ${title}`, key }));
+    const { openTrouble, troubleWords } = await import('../emails/kinds.server'), all = Array.from(await openTrouble()), open = new Set(all.map(({ key }) => key));
+    const recent = all.filter(({ at }) => Date.parse(at) > now.getTime() - 13 * day);
+    const { gone } = changes(`${automation}:works`, new Map(recent.map(({ key, title, body, at }) => [key, JSON.stringify([troubleWords(title, body).title, at])])));
+    return gone.filter(([key]) => !open.has(key)).map(([key, last]) => {
+      const [title, at] = JSON.parse(last) as [string, string];
+      return { what: title.endsWith(' needs you') ? `${title.slice(0, -' needs you'.length)} works again` : `Solved: ${title}`, key: `${key}:${at}` };
+    });
   },
   disagrees: async (db, now, _, { automation }) => {
     const { came } = changes(`${automation}:disagrees`, new Map((await db<{ id: string }[]>`select v.id from sync_values v join provider_connections c on c.id = v.connection_id join provider_instances i on i.id = c.instance_id where v.conflict and i.provider = 'trakt'`).map(({ id }) => [id, ''])));

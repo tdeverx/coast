@@ -341,6 +341,13 @@ run('something that was solved is said, and a friend who is nearly as far', asyn
   await sql`delete from notifications where id = ${trouble.id}`;
   await round(); await round();
   expect(await said(works)).toEqual(['Jellyfin works again']);
+  // One that failed once more, or that is open so long that nobody is told any longer, doesn't work again.
+  const failed = (ago: number) => sql`insert into system_settings(key, value) values('backup-job', ${{ state: 'failed', attemptedAt: new Date(Date.now() - ago * 3_600_000).toISOString() }}::jsonb) on conflict (key) do update set value = excluded.value`;
+  for (const ago of [30, 6, 14 * 24]) { await failed(ago); await round(); }
+  expect(await said(works)).toEqual(['Jellyfin works again']);
+  await failed(5); await round();
+  await sql`delete from system_settings where key = 'backup-job'`; await round();
+  expect(await said(works)).toHaveLength(2);
   const near = await own('nearly', [step('nearly'), note()]);
   await sql`insert into notifications(user_id, kind, title, source_key, data) values(${owner.id}, 'friend-near', 'Near', ${`near:${tag}`}, ${{ actorId: ann, subjectId: show }}::jsonb)`;
   await round(); await round();
