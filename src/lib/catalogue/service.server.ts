@@ -295,7 +295,9 @@ export async function ingestMetadata(metadata: Metadata, options: IngestOptions 
       const [saved] = await tx.select().from(media).where(eq(media.id, mediaId));
       return saved;
     }
-    if(metadata.tasteFeatures!==undefined)await tx.insert(workFeatures).values({workId:mediaId,provider:metadata.provider,features:metadata.tasteFeatures}).onConflictDoUpdate({target:[workFeatures.workId,workFeatures.provider],set:{features:sql`excluded.features`,updatedAt:new Date()}});
+    // Two servers can have different tags for one title.
+    const featureSource=options.instanceId?`${metadata.provider}:${options.instanceId}`:metadata.provider;
+    if(metadata.tasteFeatures!==undefined)await tx.insert(workFeatures).values({workId:mediaId,provider:featureSource,features:metadata.tasteFeatures}).onConflictDoUpdate({target:[workFeatures.workId,workFeatures.provider],set:{features:sql`excluded.features`,updatedAt:new Date()}});
     const language = metadata.language || 'en-US';
     const region = metadata.region || 'GB';
     const snapshotKey = and(

@@ -1,5 +1,5 @@
 import { mapConcurrent } from '#lib/server/utils/async.js';
-import { type VerifiedChild, childEvidence, unresolvedRoots, catalogueIssue, episodePlacement, preparePresentation, linkCataloguePage, lockJellyfinItem, loadPageAncestors, pageParentLookup, saveUnmappedIssues } from './jellyfin-catalogue.server';
+import { type VerifiedChild, childEvidence, unresolvedRoots, catalogueIssue, copiesTags, episodePlacement, preparePresentation, linkCataloguePage, lockJellyfinItem, loadPageAncestors, pageParentLookup, saveUnmappedIssues } from './jellyfin-catalogue.server';
 import { getFeatureConfig, sharedProviderFeatures } from '#lib/server/features.js';
 import { getConfig } from '#lib/server/config.js';
 import {jellyfinItemKey} from '#lib/providers/jellyfin/paging.js';
@@ -598,7 +598,7 @@ async function runJellyfinScan(
       });
       // Store presentation data independently from TMDB identity and episode placement.
       if (scope === 'library' || !known)
-        await ingestMetadata({ ...item.metadata, externalIds: undefined }, { mediaId: saved.id, instanceId: instance.id, identitiesLocked: true }, tx);
+        await ingestMetadata({ ...item.metadata, tasteFeatures: await copiesTags(tx, instance.id, saved.id, item), externalIds: undefined }, { mediaId: saved.id, instanceId: instance.id, identitiesLocked: true }, tx);
       if (match.tmdbTitle) {
         const values = catalogueIssue(instance.id, item, 'episode-title', match.tmdbTitle);
         await tx.insert(jellyfinCatalogueIssues).values(values).onConflictDoUpdate({

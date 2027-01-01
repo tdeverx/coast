@@ -107,6 +107,16 @@ export function preparePresentation(item: AvailableItem, instanceId: string, lib
       .digest('hex');
 }
 
+/** A server can hold a title twice, such as in 4K, with a tag on one copy only. Each copy's tags count. */
+export async function copiesTags(tx: CatalogueTransaction, instanceId: string, mediaId: string, item: AvailableItem) {
+  const own = item.metadata.tasteFeatures;
+  if (!own?.tags) return own;
+  const copies = await tx.execute<{ tags: { id: string; name: string }[] }>(sql`select snapshot->'tasteFeatures'->'tags' as tags from provider_items
+    where instance_id=${instanceId} and media_id=${mediaId} and external_id<>${item.id} and snapshot->'tasteFeatures'->'tags'->0 is not null
+    order by external_id`);
+  return { ...own, tags: [...new Map([...own.tags, ...copies.flatMap(({ tags }) => tags)].map(tag => [tag.id, tag])).values()] };
+}
+
 export function catalogueIssue(instanceId: string, item: AvailableItem, reason: string, tmdbTitle: string | null = null) {
   return {
     instanceId, externalId: item.id, kind: item.kind,
@@ -371,7 +381,7 @@ export async function linkCataloguePage(
     );
     const features = fresh.flatMap(({ item, mediaId }) =>
       item.metadata.tasteFeatures
-        ? [{ workId: mediaId, provider: 'jellyfin', features: item.metadata.tasteFeatures }]
+        ? [{ workId: mediaId, provider, features: item.metadata.tasteFeatures }]
         : []
     );
     if (features.length)

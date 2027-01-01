@@ -108,3 +108,17 @@ test('the reasons say how much comes from the details together',()=>{
   const reasons=measuredReasons({score:78,native:60,rule:'details',signals:[]},[],new Map());
   expect(reasons).toEqual([expect.objectContaining({as:'details',points:18,good:true})]);
 });
+
+test('a tag nobody else uses still tells their favourites apart, and a theme counts under each of its names',()=>{
+  const own=(tag:string)=>({genres:['Drama'],tags:[tag,'paris'],own:[tag]}),plain={genres:['Drama'],tags:['paris']};
+  for(const tag of ['zorblax','comfort watch']){
+    const votes=[...[5,5,4.5,5].map(s=>vote(own(tag),s)),...[2.5,2,2.5,3].map(s=>vote(plain,s))];
+    expect(ask(votes,own(tag))).toBeGreaterThan(ask(votes,plain)+.2);
+    expect(model.reader(votes).proven(model.title(model.details(facts(own(tag)))))).toBeGreaterThanOrEqual(0);
+  }
+  const theme=(tag:string)=>model.traits(model.details(facts({tags:[tag]})));
+  const queer=theme('queer')[0]!;
+  for(const tag of ['lgbtqia+','transgender woman','bisexual','sapphic','nonbinary'])expect(theme(tag)).toContain(queer);
+  expect(theme('drag racing')).not.toContain(queer);
+  expect(model.details(facts({tags:['queer']})).themes).toEqual([]);
+});

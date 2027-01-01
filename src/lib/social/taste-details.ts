@@ -1,9 +1,12 @@
+import { featureTopic, includingParents, type Topic } from '#lib/topics.js';
 import { favouritePattern, PatternEvidence, type TastePatterns } from './taste-patterns';
 
 /** What the model knows a title by. Any of it may be missing. People, studios and series are ids, only ever compared. */
 export type TitleFacts = {
   genres: readonly string[];
   tags: readonly string[];
+  /** Which of these tags someone gave it by hand, on their own server. */
+  own?: readonly string[];
   year: number | null;
   audience: { score: number; scale: number; votes: number } | null;
   directors: readonly string[];
@@ -17,7 +20,10 @@ export type TitleFacts = {
 /** The same facts as numbers of the model's own genres and words, small enough to keep with a publication. */
 export type TitleDetails = {
   genres: number[];
-  words: [word: number, weight: number][];
+  /** A tag of someone's own that has no word for it is its own word. */
+  words: [word: number | string, weight: number][];
+  /** Themes its tags belong to that none of its words say, such as queer for a transgender lead. */
+  themes: number[];
   tags: number;
   year: number;
   audience: [score: number, votes: number] | null;
@@ -47,6 +53,8 @@ const MOST_TAGS = 25, MOST_CAST = 30, LEADS = 5;
 /** What two titles can have in common, in the order the model learned it. */
 const KINDS = ['director', 'writer', 'cast', 'studio', 'series', 'composer', 'words', 'genres', 'genrePairs', 'genresAndIdeas', 'ideas'] as const;
 const RARE = 6, STUDIO = 3;
+/** by hand: how much a tag of someone's own says, which is about as much as a keyword few titles have. */
+const OWN_TAG = 1.5;
 
 function erf(x: number) {
   const t = 1 / (1 + .3275911 * Math.abs(x));
@@ -98,6 +106,8 @@ export class DetailModel {
   #meanings: Int8Array;
   /** Words that say the same thing have the same number. */
   #sense: Int32Array;
+  /** The same themes as on the pages of genres and themes, each as the number of its word. */
+  #themes = new Map<string, number>();
   #temperature: Float32Array;
   #doubt: Float32Array;
   #layers = new Map<string, Layer>();
@@ -144,6 +154,16 @@ export class DetailModel {
     return y;
   }
 
+  /** The first word for a theme that the model knows by itself. */
+  #theme(topic: Topic) {
+    const held = this.#themes.get(topic.trait);
+    if (held !== undefined) return held;
+    const word = topic.words.map(tagWords).find(words => words.length === 1 && this.#words.has(words[0]))?.[0];
+    const at = word === undefined ? -1 : this.#words.get(word)!;
+    this.#themes.set(topic.trait, at);
+    return at;
+  }
+
   /** Turns facts into the model's own genres and words. What it has no word for still counts as a tag. */
   details(facts: TitleFacts): TitleDetails {
     const genres = new Set<number>(), tags: string[] = [];
@@ -156,17 +176,21 @@ export class DetailModel {
       }
     }
     for (const tag of facts.tags) tags.push(tag.trim().toLowerCase());
-    const kept = unique(tags).filter(Boolean).slice(0, MOST_TAGS), words = new Map<number, number>();
+    const kept = unique(tags).filter(Boolean).slice(0, MOST_TAGS), words = new Map<number | string, number>();
+    const own = new Set(facts.own?.map(tag => tag.trim().toLowerCase())), themes = new Set<number>();
     for (const tag of kept) {
-      const parts = tagWords(tag);
-      for (const word of parts) {
-        const at = this.#words.get(word);
-        if (at !== undefined) words.set(at, (words.get(at) ?? 0) + this.#rarity[at] / Math.sqrt(parts.length));
-      }
+      const parts = tagWords(tag), known = parts.flatMap(word => this.#words.get(word) ?? []), topic = featureTopic('tags', tag);
+      for (const at of known) words.set(at, (words.get(at) ?? 0) + this.#rarity[at] / Math.sqrt(parts.length));
+      const wider = topic ? includingParents([topic]).filter(({ trait }) => trait.startsWith('tag:')).map(one => this.#theme(one)).filter(at => at >= 0) : [];
+      for (const at of wider) themes.add(this.#sense[at]);
+      // Without a word of its own a tag says what its theme says. Someone's own tag can mean anything, so it is also itself.
+      if (!known.length && wider.length) words.set(wider[0], (words.get(wider[0]) ?? 0) + this.#rarity[wider[0]]);
+      else if (own.has(tag) && !topic && (!known.length || parts.length > 1)) words.set('own:' + tag, OWN_TAG);
     }
+    for (const word of words.keys()) if (typeof word === 'number') themes.delete(this.#sense[word]);
     const { audience, year } = facts, rated = !!audience && audience.votes > 0 && audience.scale > 0;
     return {
-      genres: [...genres].sort((a, b) => a - b), words: [...words].map(([word, weight]) => [word, +weight.toFixed(4)]), tags: kept.length,
+      genres: [...genres].sort((a, b) => a - b), words: [...words].map(([word, weight]) => [word, +weight.toFixed(4)]), themes: [...themes].sort((a, b) => a - b), tags: kept.length,
       year: year && year > 1800 ? year : 0,
       audience: rated ? [clamp(10 * audience.score / audience.scale, 1, 10), audience.votes] : null,
       directors: unique(facts.directors), writers: unique([...facts.directors, ...facts.writers]),
@@ -180,9 +204,10 @@ export class DetailModel {
     const meaning = new Float32Array(width), genres = new Float32Array(this.#genres.size);
     let length = 0;
     for (const [word, weight] of details.words) {
+      length += weight * weight;
+      if (typeof word === 'string') continue;
       const scale = weight * this.#wordScale[word];
       for (let d = 0, k = word * width; d < width; d++, k++) meaning[d] += scale * this.#meanings[k];
-      length += weight * weight;
     }
     const idea = new Float32Array(width);
     let far = 0;
@@ -204,8 +229,9 @@ export class DetailModel {
   }
 
   /** What a title is about and who made it, as terms that can go together. */
-  traits({ genres, words, directors, writers, cast, studios, series }: TitleDetails) {
-    return unique([...genres.map(genre => 'genre:' + genre), ...words.map(([word]) => 'tag:' + this.#sense[word]),
+  traits({ genres, words, themes, directors, writers, cast, studios, series }: TitleDetails) {
+    return unique([...genres.map(genre => 'genre:' + genre), ...words.map(([word]) => 'tag:' + (typeof word === 'string' ? word : this.#sense[word])),
+      ...themes.map(theme => 'tag:' + theme),
       ...directors.map(id => 'director:' + id), ...writers.map(id => 'writer:' + id), ...cast.slice(0, LEADS).map(([id]) => 'cast:' + id),
       ...studios.map(id => 'studio:' + id), ...series.map(id => 'series:' + id)]);
   }
