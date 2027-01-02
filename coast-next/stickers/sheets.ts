@@ -12,8 +12,8 @@ export type Examples = { all: number; fonts: { name: string; picks: string[]; bo
 /** `versions`: the packs photographed in every finish by `make/versions.cjs`, one line a title in versions.webp. `full`: shows with seven or eight. */
 /** Titles where the rules pull apart, drawn by `make/rules.cjs`: one line each in rules.webp. */
 export type Ruled = { at: number; says: string }[];
-/** Logos for the eight takes: the first `shown` stand for all kinds of shapes, all in logos.webp. */
-export type Logos = { all: { name: string; year?: number; theme: string; picked: string[]; size: [number, number] }[]; shown: number; across: number; cell: [number, number] };
+/** Logos for the takes: the first `shown` stand for all kinds of shapes, all in logos.webp. `also`: its second theme. `was`: the theme it had before `make/about.py` weighed them. `edges`: every border in edges.webp, ten across, `own` is how many titles the rules give it to. */
+export type Logos = { all: { name: string; year?: number; theme?: string; also?: string; genres?: string[]; set?: string; was?: string; picked: string[]; size: [number, number] }[]; shown: number; across: number; cell: [number, number]; edges: { name: string; on: string; own: number }[]; themes: Record<string, string> };
 export type Library = { logos?: Logos; rules: Ruled; said: Record<'set' | 'many' | 'about' | By, number>; titles: Title[]; ready: string[]; who: string[]; clean: string[]; failed: [string, string][]; count: { covers: number; cover: number; wide: number; tried: number; why: [string, number][] }; times: Record<Kind, number>; models: [number, number]; all: number; stickers: number; shows: { all: number; full: number }; versions: { at: number; on: string[] }[]; examples: Examples };
 export type One = { id: string; finish: string };
 export type Sheet = { name: string; line: string; ones: One[]; at: number };
