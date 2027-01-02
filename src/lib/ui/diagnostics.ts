@@ -72,8 +72,9 @@ export function installBrowserDiagnostics() {
   let imageWindowStarted = -Infinity;
   const controller = new AbortController();
   const onError = (event: Event) => {
-    const tag = event.target instanceof Element ? event.target.tagName : '';
-    if (tag === 'IMG') {
+    // A picture drawn inside an SVG calls itself `image`, in small letters.
+    const tag = event.target instanceof Element ? event.target.tagName.toUpperCase() : '';
+    if (tag === 'IMG' || tag === 'IMAGE') {
       // Cards can repeat the same artwork many times. Reserve the error budget
       // for application failures and emit at most one image warning per minute.
       const now = performance.now();
