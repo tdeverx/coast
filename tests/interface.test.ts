@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { arrivalPath, CLAIM_DOOR, classicCookie, inClassic, landing, nextPath } from '../src/lib/interface';
+import { arrivalPath, CLAIM_DOOR, CLASSIC_MARK, classicCookie, inClassic, INTERFACE_COOKIE, landing, nextPath } from '../src/lib/interface';
 
 test('pages keep their address and move under the new shell', () => {
   expect(nextPath('/')).toBe('/next');
@@ -46,4 +46,24 @@ test('the way back lands on the page someone came from, and nowhere outside Coas
   expect(landing('/classic')).toBe('/');
   expect(landing('/next/for-you')).toBe('/');
   expect(landing('/api/v1/interface')).toBe('/');
+});
+
+test('the one classic page carries its cookie while it asks about a page, and only then', async () => {
+  const shell = await Bun.file(new URL('../src/app.html', import.meta.url)).text();
+  const script = shell.match(/<script>\s*\/\/ The one page \/classic led to[\s\S]*?<\/script>/)![0].replace(/<\/?script>/g, '');
+  const run = async (mark: string | null) => {
+    const sent: string[] = [], jar = { now: '' };
+    const document = { documentElement: { getAttribute: (name: string) => name === CLASSIC_MARK ? mark : null }, set cookie(said: string) { jar.now = /Max-Age=0/.test(said) ? '' : said.split(';')[0]; } };
+    const window = { fetch: async (input: string | URL | Request) => { sent.push(`${input instanceof Request ? input.url : input} ${jar.now}`); return new Response(''); } };
+    new Function('document', 'window', 'location', script)(document, window, { href: 'http://coast.test/for-you', origin: 'http://coast.test' });
+    await Promise.all([window.fetch('/search/__data.json?view=watch'), window.fetch(new URL('http://coast.test/library/__data.json'))]);
+    await window.fetch('/api/v1/library/shelf');
+    await window.fetch('/_app/version.json');
+    await window.fetch('https://elsewhere.test/search');
+    return { sent, left: jar.now };
+  };
+  const said = `${INTERFACE_COOKIE}=once`;
+  expect(await run('once')).toEqual({ sent: [`/search/__data.json?view=watch ${said}`, `http://coast.test/library/__data.json ${said}`, '/api/v1/library/shelf ', '/_app/version.json ', 'https://elsewhere.test/search '], left: '' });
+  // Whoever stays classic keeps their own cookie, and a new page has none to carry.
+  for (const mark of ['classic', null]) expect((await run(mark)).sent.every(line => line.endsWith(' '))).toBe(true);
 });
