@@ -4,3 +4,4 @@ export { default as Next } from './Next.svelte';
 export * from './data';
 export type { Now } from './now.svelte';
 export { default as Feed, type FeedCard } from './Feed.svelte';
+export { default as Doors } from './Doors.svelte';

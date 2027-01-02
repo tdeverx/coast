@@ -1,13 +1,14 @@
 <!-- A feed that fills the screen, one thing at a time, and settles on each. A title Coast picked, your stars, a question about your taste, or what a friend said. -->
 <script module lang="ts">
   import type { Friend, Pick } from './data';
-  export type FeedCard = { kind: 'title'; title: Pick; next?: boolean } | { kind: 'rate' } | { kind: 'ask'; question: string; about: string; art: string } | { kind: 'friend'; friend: Friend };
+  export type FeedCard = { kind: 'title'; title: Pick; next?: boolean } | { kind: 'rate' } | { kind: 'doors' } | { kind: 'ask'; question: string; about: string; art: string; answers?: string[]; before?: string; after?: string } | { kind: 'friend'; friend: Friend };
 </script>
 <script lang="ts">
-  import { Avatar, Button, Icon, Rating, Stack, Text, Title } from '../../../coastal';
+  import { Avatar, Button, Icon, Rating, Stack, Surface, Text, Title } from '../../../coastal';
+  import Doors from './Doors.svelte';
   import Back from './Back.svelte';
   import type { Now } from './now.svelte';
-  let { now, cards }: { now: Now; cards: FeedCard[] } = $props();
+  let { now, cards, bar = false }: { now: Now; cards: FeedCard[]; /** Your stars float at the foot of every card, with the way on beside them. */ bar?: boolean } = $props();
   const it = $derived(now.it);
   let at = $state(0), view = $state<HTMLElement>(), kept = $state<Record<string, string>>({});
   const go = (by: number) => view?.scrollTo({ top: (at + by) * view.clientHeight, behavior: 'smooth' });
@@ -15,10 +16,12 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (the arrow keys go through it, as a wheel or a finger does) -->
-<div class="feed" role="group" aria-label="Picked for you" tabindex="0" bind:this={view} onscroll={() => { at = Math.round(view!.scrollTop / view!.clientHeight); }} onkeydown={(event) => { if (event.key === 'ArrowDown') { event.preventDefault(); go(1); } else if (event.key === 'ArrowUp') { event.preventDefault(); go(-1); } }}>
+<div class="feed" class:barred={bar} role="group" aria-label="Picked for you" tabindex="0" bind:this={view} onscroll={() => { at = Math.round(view!.scrollTop / view!.clientHeight); }} onkeydown={(event) => { if (event.key === 'ArrowDown') { event.preventDefault(); go(1); } else if (event.key === 'ArrowUp') { event.preventDefault(); go(-1); } }}>
   {#each cards as card, i (i)}
     <section>
-      {#if card.kind === 'title'}
+      {#if card.kind === 'doors'}
+        <Doors {now} />
+      {:else if card.kind === 'title'}
         {@const one = card.title}
         <Back art={card.next ? it.next.art : one.large!} />
         <div class="words"><Stack gap="gap">
@@ -35,7 +38,7 @@
         <div class="middle"><Stack center gap="section"><Stack center gap="nest"><Text quiet>{it.kind === 'episode' ? `${it.title.name}, ${it.line}` : 'Movie'}</Text><Text as="h2" role="hero">How was {it.name}?</Text></Stack><div class="stars"><Rating label="Your rating" bind:value={now.stars} /></div><Text quiet>{now.stars ? 'Kept. What comes under this follows it' : 'Or just scroll on'}</Text></Stack></div>
       {:else if card.kind === 'ask'}
         <Back art={card.art} soft dark foot={false} />
-        <div class="middle"><Stack center gap="section"><Stack center gap="nest"><Text quiet>{card.about}</Text><Text as="h2" role="hero">{card.question}</Text></Stack><Stack across center gap="gap">{#each ['Yes', 'Sometimes', 'No'] as answer (answer)}<Button size="large" label={answer} pressed={kept[card.question] === answer} onclick={() => keep(card.question, answer)} />{/each}</Stack><Text quiet>{kept[card.question] ? 'Kept in what you love and hate' : 'One answer, and the feed under this changes'}</Text></Stack></div>
+        <div class="middle"><Stack center gap="section"><Stack center gap="nest"><Text quiet>{card.about}</Text><Text as="h2" role="hero">{card.question}</Text></Stack><Stack across center gap="gap">{#each card.answers ?? ['Yes', 'Sometimes', 'No'] as answer (answer)}<Button size="large" label={answer} pressed={kept[card.question] === answer} onclick={() => keep(card.question, answer)} />{/each}</Stack><Text quiet>{kept[card.question] ? (card.after ?? 'Kept in what you love and hate') : (card.before ?? 'One answer, and the feed under this changes')}</Text></Stack></div>
       {:else}
         <Back art={it.still} dark />
         <div class="words"><Stack gap="gap"><Stack across gap="nest"><Avatar name={card.friend.name} art={card.friend.art} /><Stack gap="tight"><Text>{card.friend.name} gave it {card.friend.stars} stars</Text><Text role="small" quiet>{card.friend.ahead ?? 'Watched it last week'}</Text></Stack></Stack><div class="story"><Text as="p" role="hero">“{card.friend.said}”</Text></div><Stack across gap="gap"><Button material="clear" icon="chat" label="Answer" onclick={() => {}} /><Button material="none" icon="party" label="Watch the next one together" onclick={() => {}} /></Stack></Stack></div>
@@ -44,7 +47,8 @@
   {/each}
 </div>
 <div class="dots" aria-hidden="true">{#each cards as _, i (i)}<i class:on={i === at}></i>{/each}</div>
-{#if at < cards.length - 1}<div class="more"><Button bare material="none" icon="down" label="The next one" onclick={() => go(1)} /></div>{/if}
+{#if bar}<div class="bar"><Surface material="glass" shape="round" fit><Text quiet>{now.stars ? `${it.name}, kept` : `How was ${it.name}?`}</Text><Rating label="Your rating" bind:value={now.stars} />{#if at < cards.length - 1}<Button bare size="small" material="none" icon="down" label={at ? 'The next one' : 'More for you'} onclick={() => go(1)} />{/if}</Surface></div>
+{:else if at < cards.length - 1}<div class="more"><Button bare material="none" icon="down" label="The next one" onclick={() => go(1)} /></div>{/if}
 
 <style>
   .feed { position: absolute; inset: 0; overflow: hidden auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; outline: none; }
@@ -58,5 +62,7 @@
   .dots { position: absolute; inset: 0 auto 0 var(--space-nest); display: grid; align-content: center; gap: var(--space-nest); pointer-events: none; }
   .dots i { width: var(--space-tight); height: var(--space-tight); border-radius: var(--radius-round); background: var(--ink); opacity: var(--opacity-off); }
   .dots .on { height: var(--space-gap); opacity: 1; }
+  .barred .words, .barred .rail { bottom: calc(var(--space-edge) + var(--size-control) + var(--space-section)); }
+  .bar { position: absolute; inset: auto 0 var(--space-edge); display: grid; justify-content: center; }
   .more { position: absolute; inset: auto 0 var(--space-nest); display: grid; justify-content: center; }
 </style>
