@@ -3,7 +3,8 @@
   "baseline": "d76ebdeed94bcdebaec4cc0811291973ad03c433",
   "blanketAcceptance": false,
   "review": [
-    "A Collection's shelf and where someone is in it read faster, and missing pictures inside an SVG count as pictures."
+    "A Collection's shelf and where someone is in it read faster, and missing pictures inside an SVG count as pictures.",
+    "The page Classic Coast opens keeps reading as classic."
   ],
   "files": {
     "package.json": {
