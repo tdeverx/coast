@@ -1,11 +1,12 @@
 <!-- A feed that fills the screen, one thing at a time, and settles on each. A title Coast picked, your stars, a question about your taste, or what a friend said. -->
 <script module lang="ts">
   import type { Friend, Pick } from './data';
-  export type FeedCard = { kind: 'title'; title: Pick; next?: boolean } | { kind: 'rate' } | { kind: 'doors' } | { kind: 'ask'; question: string; about: string; art: string; answers?: string[]; before?: string; after?: string } | { kind: 'friend'; friend: Friend };
+  export type FeedCard = { kind: 'title'; title: Pick; next?: boolean } | { kind: 'rate' } | { kind: 'doors' } | { kind: 'numbers' } | { kind: 'ask'; question: string; about: string; art: string; answers?: string[]; before?: string; after?: string } | { kind: 'friend'; friend: Friend };
 </script>
 <script lang="ts">
   import { Avatar, Button, Icon, Rating, Stack, Surface, Text, Title } from '../../../coastal';
   import Doors from './Doors.svelte';
+  import Numbers from './Numbers.svelte';
   import Back from './Back.svelte';
   import type { Now } from './now.svelte';
   let { now, cards, bar = false }: { now: Now; cards: FeedCard[]; /** Your stars float at the foot of every card, with the way on beside them. */ bar?: boolean } = $props();
@@ -21,6 +22,9 @@
     <section>
       {#if card.kind === 'doors'}
         <Doors {now} />
+      {:else if card.kind === 'numbers'}
+        <Back art={it.still} soft dark foot={false} />
+        <div class="sheet"><Numbers {now} /></div>
       {:else if card.kind === 'title'}
         {@const one = card.title}
         <Back art={card.next ? it.next.art : one.large!} />
@@ -56,6 +60,7 @@
   .words { position: absolute; inset: auto var(--space-edge) calc(var(--space-edge) + var(--size-control)); max-width: var(--width-wide); }
   .name { max-width: var(--width-name); }
   .story { max-width: var(--width-read); }
+  .sheet { position: absolute; inset: var(--top) var(--space-edge) calc(var(--space-edge) + var(--size-control) + var(--space-section)); }
   .middle { position: absolute; inset: 0; display: grid; place-content: center; }
   .stars { zoom: 3.2; }
   .rail { position: absolute; inset: auto var(--space-edge) calc(var(--space-edge) + var(--size-control)) auto; display: grid; gap: var(--space-gap); }

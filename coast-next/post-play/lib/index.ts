@@ -5,3 +5,4 @@ export * from './data';
 export type { Now } from './now.svelte';
 export { default as Feed, type FeedCard } from './Feed.svelte';
 export { default as Doors } from './Doors.svelte';
+export { default as Numbers } from './Numbers.svelte';
