@@ -4,13 +4,15 @@
   import type { Attachment } from 'svelte/attachments';
   import { resized } from '../materials/resized';
   import Shade from '../materials/Shade.svelte';
-  let { art, low = false, fill = false, behind, children }: {
+  let { art, low = false, fill = false, page = false, behind, children }: {
     /** A picture behind it. */
     art?: string;
     /** It stands at the foot, where it is when it is used, like subtitles. */
     low?: boolean;
     /** It takes all of it, from edge to edge, and says itself what stands where. */
     fill?: boolean;
+    /** With `fill`: it is the top of a page and as high as the screen, like a `Hero`, so all of it is drawn smaller. */
+    page?: boolean;
     /** What it stands on, in place of a picture. */
     behind?: Snippet;
     children: Snippet;
@@ -25,11 +27,20 @@
       node.style.transform = share < 1 ? `translate(${(node.offsetWidth - across * share) / 2}px, ${(Math.min(high, down) - down * share) / 2}px) scale(${share})` : '';
     }, room, node);
   };
+  /** As high as the screen and as much wider than the room as that makes it, so it still goes from edge to edge once it is drawn smaller. */
+  const screenful: Attachment<HTMLElement> = (node) => {
+    const room = node.parentElement!;
+    return resized(() => {
+      const share = room.clientHeight / node.offsetHeight;
+      node.style.width = `${room.clientWidth / share}px`;
+      node.style.transform = `scale(${share})`;
+    }, room, node);
+  };
 </script>
 
 <div class="preview" data-corner>
   {#if behind}{@render behind()}{:else if art}<img data-cover="out" src={art} alt="" draggable="false" />{#if !low}<Shade />{/if}{/if}
-  {#if fill}<div class="all">{@render children()}</div>{:else if low}<div class="middle low">{@render children()}</div>{:else}<div class="middle"><div class="whole" {@attach whole}>{@render children()}</div></div>{/if}
+  {#if fill && page}<div class="screenful" {@attach screenful}>{@render children()}</div>{:else if fill}<div class="all">{@render children()}</div>{:else if low}<div class="middle low">{@render children()}</div>{:else}<div class="middle"><div class="whole" {@attach whole}>{@render children()}</div></div>{/if}
 </div>
 
 <style>
@@ -38,6 +49,7 @@
   /* What is drawn and the picture lie on each other, and one shows as the other goes. */
   .preview > :global(.swap) { position: absolute; inset: 0; }
   .all { position: absolute; inset: 0; overflow: hidden; }
+  .screenful { position: absolute; top: 0; left: 0; height: 100svh; transform-origin: 0 0; overflow: hidden; }
   .middle { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: safe center; justify-items: center; padding: var(--space-gap); overflow: hidden; }
   .whole { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; width: 100%; transform-origin: 0 0; }
   .low { align-items: end; text-align: center; }

@@ -98,7 +98,7 @@
   <Swap id={shown} what={shown} by="fade">{#snippet children(art)}<img data-cover="out" src={art} alt="" draggable="false" /><Shade />{/snippet}</Swap>
 {/snippet}
 {#snippet thing(small: boolean)}<div class="thing" class:wide class:asked={width !== undefined} {@attach follow('--asked', () => width)}>{@render children(small, moves)}</div>{/snippet}
-{#snippet preview()}<Preview {behind} {fill} {low}>{#if fill}{@render children(true, moves)}{:else}{@render thing(true)}{/if}</Preview>{/snippet}
+{#snippet preview()}<Preview {behind} {fill} page={fill && page} {low}>{#if fill}{@render children(true, moves)}{:else}{@render thing(true)}{/if}</Preview>{/snippet}
 
 {#snippet stage()}
 <section class:full aria-label={title} {@attach share('--beside', () => open && !narrow)}>

@@ -9,6 +9,7 @@ What someone sets up, small, for above its options where the side covers the pag
 | `art` | `string` |  | A picture behind it. |
 | `low` | `boolean` | `false` | It stands at the foot, where it is when it is used, like subtitles. |
 | `fill` | `boolean` | `false` | It takes all of it, from edge to edge, and says itself what stands where. |
+| `page` | `boolean` | `false` | With `fill`: it is the top of a page and as high as the screen, like a `Hero`, so all of it is drawn smaller. |
 | `behind` | `Snippet` |  | What it stands on, in place of a picture. |
 | `children` | `Snippet` | required |  |
 

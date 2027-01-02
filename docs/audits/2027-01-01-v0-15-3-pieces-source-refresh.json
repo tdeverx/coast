@@ -3,7 +3,8 @@
   "baseline": "374611ff8169f691be6728de9944b8cbdc29e3b8",
   "blanketAcceptance": false,
   "review": [
-    "Choosing the artwork of a title on the canvas, several pictures at once, for admins who may change titles."
+    "Choosing the artwork of a title on the canvas, several pictures at once, for admins who may change titles.",
+    "The top of a page is drawn smaller above its options on a narrow screen."
   ],
   "files": {
     "coastal/package.json": {
