@@ -2,8 +2,8 @@
 import { bareId, layered, layerOf } from './layers.js';
 
 export type Kind = 'logo' | 'name' | 'art' | 'cutout' | 'popout' | 'echo' | 'shape' | 'stamp' | 'thing' | 'number' | 'label' | 'colours';
-/** `pack`: the few it gives, chosen once and kept. `picked`: ground, front, third, light, dark. `foil`: the three a holo or glitter one shines in. `pulled`: every colour found, with how much of the artwork it is out of a thousand. */
-export type Title = { name: string; medium: string; year?: number; kinds: Kind[]; pack: Kind[]; poor?: 1; age: number; when?: string; about: string[]; genre?: string; by: By; mood: Mood; picked: string[]; foil: string[]; pulled: [string, number][]; from_: ('cover' | 'wide' | 'logo' | 'cutout')[] };
+/** `family`: this one is a settled pack, and what each thing in it is. `pack`: the few it gives, chosen once and kept. `picked`: ground, front, third, light, dark. `foil`: the three a holo or glitter one shines in. `pulled`: every colour found, with how much of the artwork it is out of a thousand. */
+export type Title = { name: string; medium: string; year?: number; kinds: Kind[]; pack: Kind[]; poor?: 1; family?: string[]; age: number; when?: string; about: string[]; genre?: string; by: By; mood: Mood; picked: string[]; foil: string[]; pulled: [string, number][]; from_: ('cover' | 'wide' | 'logo' | 'cutout')[] };
 /** What picked the lettering. `when`: when it is set, nothing if nobody says so. `age`: how old the print looks, from 0 to 1, by the year it came out and nothing else. */
 export type By = 'era' | 'theme' | 'genre' | 'medium';
 export type Mood = 'vibrant' | 'mixed' | 'one' | 'dark' | 'muted' | 'pale' | 'bw' | 'none';
