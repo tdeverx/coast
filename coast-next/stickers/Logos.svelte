@@ -1,11 +1,19 @@
-<!-- Every border a logo can have, a place to mix them with the rest, and the eight takes. Borders and takes are pictures drawn beforehand; the mix is drawn here, by the same code. -->
+<!-- The logo sticker: five subtle takes, what every theme is made of, a place to mix them, and below that the drawn borders and the eight louder takes from before. Borders and takes are pictures drawn beforehand; the mix is drawn here, by the same code. -->
 <script lang="ts">
   import { Button, Page, Section, Segmented, Stack, Text } from '../../coastal';
   import { byEra, called, edges, moods } from './borders.js';
   import { logo } from './logo.js';
+  import { made, materialOf } from './material.js';
   import type { Library } from './sheets';
 
-  const { logos }: { logos: NonNullable<Library['logos']> } = $props(), { all, shown, across, cell: [w, h], edges: drawnEdges, themes: names } = logos;
+  const { logos }: { logos: NonNullable<Library['logos']> } = $props(), { all, shown, across, cell: [w, h], edges: drawnEdges, themes: names, stuff } = logos;
+  const calm: [string, string, string][] = [
+    ['Material edge', 'One thin, clean edge. The theme picks its colour and what it is made of, and nothing is drawn on it.', 'On a very wide logo the edge is thin, so wood and leather are hard to tell apart.'],
+    ['Fine line', 'Just a hairline inside the plate, in the theme’s colour.', 'So quiet that you have to know it to see it.'],
+    ['Plate in the material', 'No edge at all. The plate behind the letters leans towards the material.', 'The plate gets a little lighter, which costs thin letters some contrast.'],
+    ['Faint pattern', 'The theme’s drawing, barely lighter than the plate.', 'A logo that fills its plate hides nearly all of it.'],
+    ['Soft glow', 'A little light in the theme’s colour behind the letters.', 'It hardly shows on a pale plate.'],
+  ];
   const takes: [string, string, string][] = [
     ['Its own border', 'All of them are at the top of this page.', 'It is thin on a very wide logo, and it is only as good as the theme.'],
     ['A scene behind it', 'What the theme already puts behind a figure, such as a night sky or a grid. It goes dark round the letters.', 'You see little of it, because a logo fills most of its plate. Thin letters lose some of their contrast.'],
@@ -21,8 +29,8 @@
   const themed = Object.entries(edges as Record<string, string[]>).map(([key, three], i) => ({ name: names[key]!, n: i + 1, three: three.map((one, j) => ({ mark: `${i + 1}${'ABC'[j]}`, one })) })), rest = drawnEdges.slice(themed.length * 3).map(({ name }, i) => ({ mark: String(themed.length + 1 + i), one: name, goes: eras[Object.entries(byEra).find(([, one]) => one === name)?.[0] ?? ''] ?? genres[name]! }));
   const better = all.filter((one) => one.was && one.theme), told = better.filter((one) => one.told);
   const feels = [{ value: 'own', label: 'By its genres' }, ...moods.map((value: string) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) }))];
-  const edgeKinds = [{ value: 'line', label: 'Plain line' }, { value: 'theme', label: 'Its own' }], backs = [{ value: 'plate', label: 'Plate' }, { value: 'scene', label: 'Scene' }, { value: 'shape', label: 'Shape' }, { value: 'thing', label: 'Thing' }];
-  let border = $state('theme'), feel = $state('own'), back = $state('plate'), small = $state(true), tall = $state(false), band = $state(false), old = $state(false), every = $state(false);
+  const edgeKinds = [{ value: 'none', label: 'None' }, { value: 'hair', label: 'Fine line' }, { value: 'material', label: 'Material' }, { value: 'theme', label: 'Drawn' }], backs = [{ value: 'plate', label: 'Plain' }, { value: 'grain', label: 'Material' }, { value: 'print', label: 'Pattern' }, { value: 'glow', label: 'Glow' }, { value: 'scene', label: 'Scene' }, { value: 'shape', label: 'Shape' }, { value: 'thing', label: 'Thing' }];
+  let border = $state('material'), feel = $state('own'), back = $state('plate'), small = $state(false), tall = $state(false), band = $state(false), old = $state(false), every = $state(false);
   const take = $derived({ border, feel, back, small, tall, band, old }), list = $derived(every ? all : all.slice(0, shown));
   const borderOf = (one: (typeof all)[number], { border, feel }: { border: string; feel: string }) => (border === 'theme' && feel !== 'own' && one.theme ? (edges as Record<string, string[]>)[one.theme]![moods.indexOf(feel)]! : border);
   let sheet: Promise<HTMLImageElement> | undefined;
@@ -43,18 +51,6 @@
 {/snippet}
 
 <Page>
-  <Section title="Every border" mark={String(drawnEdges.length)} list="whole">
-    {#snippet end()}<Text quiet>A is bold, B is playful, C is serious. The title’s genres decide which one it gets.</Text>{/snippet}
-    <div class="themes">{#each themed as { name, n, three } (name)}<Stack gap="nest"><Text as="h3">{n} {name}</Text><div class="three">{#each three as { mark, one } (one)}{@render edge(mark, one)}{/each}</div></Stack>{/each}</div>
-  </Section>
-  <Section title="Without a theme" mark={String(rest.length)} list="whole">
-    {#snippet end()}<Text quiet>When it is set decides, and if nobody knows, its genre.</Text>{/snippet}
-    <div class="grid">{#each rest as { mark, one, goes } (one)}<div>{@render edge(mark, one)}<Text role="small" quiet>{goes}</Text></div>{/each}</div>
-  </Section>
-  <Section title="Better themes" mark={String(better.length)} list="whole">
-    {#snippet end()}<Text quiet>A title used to get its rarest theme. Now it gets the one most of it is about.</Text>{/snippet}
-    <Stack gap="nest">{#each told as one (one.name)}<Text as="p" role="read">{one.name}: {names[one.theme!]}, was {names[one.was!]}</Text>{/each}</Stack>
-  </Section>
   <Section title="Mix them yourself" mark={String(list.length)} list="whole">
     {#snippet end()}<Text quiet>Drawn here, on your own device, by rules alone. Nothing is picked by hand.</Text>{/snippet}
     <Stack gap="gap">
@@ -67,6 +63,31 @@
       <div class="grid">{#each list as one, i (one.name + i)}<canvas width="400" height="400" aria-label={one.name} use:drawn={{ i, take }}></canvas>{/each}</div>
       <div class="choose"><Button label={every ? 'Only these twelve' : `Try it on all ${all.length}`} onclick={() => (every = !every)} /></div>
     </Stack>
+  </Section>
+  {#each calm as [name, says, breaks], n (name)}
+    <Section title={name} mark={'ABCDE'[n]} list="whole">
+      {#snippet end()}<Text quiet>{says}</Text>{/snippet}
+      <Stack gap="nest">
+        <div class="grid">{#each { length: shown } as _, i (i)}<div class="take calm" role="img" aria-label={all[i]!.name} style:background-image="url(calm.webp)" style:background-position={`${i * 100 / (shown - 1)}% ${n * 100 / 4}%`}></div>{/each}</div>
+        <Text as="p" role="read" long>Where it breaks: {breaks[0]!.toLowerCase() + breaks.slice(1)}</Text>
+      </Stack>
+    </Section>
+  {/each}
+  <Section title="Every material" mark={String(stuff.length)} list="whole">
+    {#snippet end()}<Text quiet>What A to C are made of. Without a theme it is satin in the title’s own colour.</Text>{/snippet}
+    <div class="grid">{#each stuff as { theme, on }, i (i)}<div><div class="pic" role="img" aria-label={on} style:background-image="url(stuff.webp)" style:background-size="600% auto" style:background-position={`${i % 6 * 20}% ${Math.floor(i / 6) * 100 / Math.floor((stuff.length - 1) / 6)}%`}></div><Text as="p" role="small">{theme ? names[theme] : 'No theme'}</Text><Text role="small" quiet>{made[materialOf(theme, '#000000')[0] as keyof typeof made]}</Text></div>{/each}</div>
+  </Section>
+  <Section title="Every border" mark={String(drawnEdges.length)} list="whole">
+    {#snippet end()}<Text quiet>A is bold, B is playful, C is serious. The title’s genres decide which one it gets.</Text>{/snippet}
+    <div class="themes">{#each themed as { name, n, three } (name)}<Stack gap="nest"><Text as="h3">{n} {name}</Text><div class="three">{#each three as { mark, one } (one)}{@render edge(mark, one)}{/each}</div></Stack>{/each}</div>
+  </Section>
+  <Section title="Without a theme" mark={String(rest.length)} list="whole">
+    {#snippet end()}<Text quiet>When it is set decides, and if nobody knows, its genre.</Text>{/snippet}
+    <div class="grid">{#each rest as { mark, one, goes } (one)}<div>{@render edge(mark, one)}<Text role="small" quiet>{goes}</Text></div>{/each}</div>
+  </Section>
+  <Section title="Better themes" mark={String(better.length)} list="whole">
+    {#snippet end()}<Text quiet>A title used to get its rarest theme. Now it gets the one most of it is about.</Text>{/snippet}
+    <Stack gap="nest">{#each told as one (one.name)}<Text as="p" role="read">{one.name}: {names[one.theme!]}, was {names[one.was!]}</Text>{/each}</Stack>
   </Section>
   {#each takes as [name, says, breaks], n (name)}
     <Section title={name} mark={String(n + 1)} list="whole">
@@ -87,5 +108,6 @@
   .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-nest); }
   .pic { width: 100%; aspect-ratio: 1; margin-block: -12%; background-repeat: no-repeat; background-size: 1000% 1000%; }
   .take { background-repeat: no-repeat; background-size: 1200% 900%; }
+  .take.calm { background-size: 1200% 500%; }
   @media (max-width: 760px) { .themes { grid-template-columns: minmax(0, 1fr); } .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--space-nest); } }
 </style>

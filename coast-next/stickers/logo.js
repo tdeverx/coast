@@ -1,7 +1,8 @@
 // A title's own logo as a sticker. The logo itself is never touched: everything that changes is round it, behind it or under it, and its theme decides what. Works for any logo, whatever its shape or colour, because all of it follows the logo's own outline. Nothing in here knows a title by name, and no canvas filters, because Safari has none.
 import { distance, reached } from './layers.js';
 import { grounds, sketch, themes } from './make/themes.js';
-import { borders, bright, dice, edgeOf, lively, mix, rgb, trace } from './borders.js';
+import { borders, bright, dice, edgeOf, hex, lively, mix, rgb, trace } from './borders.js';
+import { materialOf, shade } from './material.js';
 import { shapes } from './make/shapes.js';
 
 const S = 640, C = S / 2, N = 320, Z = S / N, TAU = Math.PI * 2;
@@ -23,6 +24,15 @@ export const looks = { vampire: 'coffin', ghost: 'coffin', witch: 'arch', zombie
 /** The colour a logo can be read on: the title's own darks first, and a pale one only for a dark logo. */
 function ground(px, c) { const l = []; for (let i = 0; i < px.length; i += 4 * 7) if (px[i + 3] > 200) l.push(bright([px[i], px[i + 1], px[i + 2]])); let best; for (const [colour, like] of [[mix(c.main, '#000000', 0.74), 1.15], [c.ink, 1.1], ['#0b0b0e', 1], [mix(c.light, '#ffffff', 0.4), 0.9]]) { const b = bright(rgb(colour)), all = l.map((v) => (Math.max(v, b) + 0.05) / (Math.min(v, b) + 0.05)).sort((x, y) => x - y), low = all[Math.floor(all.length * 0.2)], score = like * Math.min(low, 5) * (low > 2.6 ? 1 : 0.6); if (!best || score > best.score) best = { score, colour, low }; } return best; }
 
+/** Fills what lies between two distances from the logo with a material. `flat`: as one plate, and not as an edge with a light side. */
+function made(g, stuff, outside, from, to, flat) {
+  const it = canvas(), q = it.getContext('2d'), d = q.createImageData(S, S), at = (x, y) => { const u = Math.min(N - 1.001, Math.max(0, x / Z - 0.5)), v = Math.min(N - 1.001, Math.max(0, y / Z - 0.5)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * N + i; return ((outside[k] * (1 - a) + outside[k + 1] * a) * (1 - b) + (outside[k + N] * (1 - a) + outside[k + N + 1] * a) * b) * Z; };
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const about_ = outside[(y >> 1) * N + (x >> 1)] * Z; if (about_ < from - 5 || about_ > to + 5) continue; const far = at(x, y); if (far < from - 1 || far > to + 1) continue; const turn = flat ? 0 : Math.atan2(at(x, y + 7) - at(x, y - 7), at(x + 7, y) - at(x - 7, y)), cover = Math.min(1, Math.max(0, far - from + 0.5)) * Math.min(1, Math.max(0, to - far + 0.5)); d.data.set([...shade(stuff, x, y, turn, (far - from) / (to - from), flat), 255 * cover], (y * S + x) * 4); }
+  q.putImageData(d, 0, 0); g.drawImage(it, -C, -C);
+}
+/** The same colour, light enough to shine on a dark plate. */
+const lift = (c) => { const high = Math.max(...c, 1), k = Math.max(1, 190 / high); return c.map((v) => Math.min(255, v * k + 14)); };
+
 /** Whole letters nobody could read on this plate, such as a black line under a white name, as one flat colour to go round them. Nothing if there are none. */
 function lost(mark, plate) {
   const made = canvas(), g = made.getContext('2d'), p = mark.getContext('2d').getImageData(0, 0, S, S).data, b = bright(rgb(plate)), seen = new Uint8Array(S * S), out = g.createImageData(S, S), tone = b < 0.3 ? [255, 255, 255] : [16, 16, 20]; let any = 0;
@@ -31,10 +41,10 @@ function lost(mark, plate) {
   if (any < 300) return; g.putImageData(out, 0, 0); return made;
 }
 
-/** `image`: the logo. `of`: name, year, theme and the one after it, genres, when it is set, and its five colours. `take`: border ('none', 'theme' for its own, or the name of any), back ('plate', 'scene', 'shape' or 'thing'), small, tall, band, old. */
+/** `image`: the logo. `of`: name, year, theme and the one after it, genres, when it is set, and its five colours. `take`: border ('none', 'theme' for its own, 'material', 'hair' or the name of any), back ('plate', 'grain', 'print', 'glow', 'scene', 'shape' or 'thing'), small, tall, band, old. */
 export function logo(image, of, take = {}) {
   const { name, year, theme, also, picked: [main, front, , light, dark] } = of;
-  const { border = 'line', tall, band, old } = take, about = themes[theme], back = (about && take.back) || 'plate', small = about && take.small, edge = border === 'theme' ? edgeOf(of) : border, wide = edge !== 'line' && edge !== 'none', shape = looks[theme] ?? 'circle', r = dice(name + (theme ?? '')), front2 = back === 'shape' || back === 'thing';
+  const { border = 'line', tall, band, old } = take, about = themes[theme], calm = ['grain', 'glow'].includes(take.back), back = ((about || calm) && take.back) || 'plate', small = about && take.small, edge = border === 'theme' ? edgeOf(of) : border, wide = !['line', 'none', 'material', 'hair'].includes(edge), shape = looks[theme] ?? 'circle', r = dice(name + (theme ?? '')), front2 = back === 'shape' || back === 'thing';
   // Cut to what is really there, then as large as the sticker allows.
   const t = canvas(400, Math.max(1, Math.round(400 * image.height / image.width))), q = t.getContext('2d', { willReadFrequently: true }); q.drawImage(image, 0, 0, t.width, t.height); const a = q.getImageData(0, 0, t.width, t.height).data; let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0; for (let y = 0; y < t.height; y++) for (let x = 0; x < t.width; x++) if (a[(y * t.width + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
   const k0 = image.width / t.width, sw = (x1 - x0) * k0, sh = (y1 - y0) * k0, room = (back === 'thing' ? 470 : wide ? 494 : 520) - (back === 'scene' ? 26 : 0), k = Math.min(room / sw, (front2 ? 250 : band ? 330 : edge === 'drip' ? 390 : 430) / sh), w = sw * k, h = sh * k, up = band ? -34 : edge === 'drip' ? -24 : 0;
@@ -44,7 +54,9 @@ export function logo(image, of, take = {}) {
   // One piece round all the letters: the gaps between them are closed first, as little as it takes.
   const half = canvas(N), hq = half.getContext('2d', { willReadFrequently: true }); hq.drawImage(mark, 0, 0, N, N); const hp = hq.getImageData(0, 0, N, N).data, letters = new Uint8Array(N * N); for (let i = 0; i < letters.length; i++) letters[i] = hp[i * 4 + 3] > 90 ? 1 : 0; const near = distance(letters, N); let body;
   for (const close of [7, 11, 16, 24, 36, 60]) { const fat = Uint8Array.from(near, (d) => (d <= close ? 1 : 0)), out = reached(N, (i) => !fat[i]), back_ = distance(out, N); body = Uint8Array.from(back_, (d) => (d > close ? 1 : 0)); for (let i = 0; i < body.length; i++) if (letters[i]) body[i] = 1; const first = body.indexOf(1), one = new Uint8Array(N * N), todo = [first]; one[first] = 1; let seen = 0, every = 0; while (todo.length) { const i = todo.pop(); seen++; for (const j of [i - 1, i + 1, i - N, i + N]) if (j >= 0 && j < one.length && !one[j] && near[j] <= 9 + (body[j] ? 99 : 0)) { one[j] = 1; todo.push(j); } } for (let i = 0; i < one.length; i++) if (letters[i] && !one[i]) every++; if (!every) break; }
-  const outside = distance(body, N), lines = new Map(), more = back === 'scene' ? 14 : 0, ring = (k_) => { const d = k_ + more; if (!lines.has(d)) lines.set(d, outline(outside, d)); return lines.get(d); };
+  // A hole between letters belongs to the plate.
+  const outside = distance(body, N), open = reached(N, (i) => outside[i] * Z > 22); for (let i = 0; i < outside.length; i++) if (outside[i] * Z > 22 && !open[i]) outside[i] = 0;
+  const lines = new Map(), more = back === 'scene' ? 14 : 0, ring = (k_) => { const d = k_ + more; if (!lines.has(d)) lines.set(d, outline(outside, d)); return lines.get(d); };
 
   const sheet = canvas(), g = sheet.getContext('2d'); g.translate(C, C); g.lineJoin = 'round'; const colours = { back: c.main, tone: mix(c.main, c.ink, 0.28), pop: c.metal, light: c.light, dark: c.ink, ground: c.main };
   if (front2) { const R = 262; if (back === 'shape') { const draw = shapes[shape]; draw(g, R); g.fillStyle = c.ink; g.fill(); draw(g, R - 7); g.fillStyle = c.metal; g.fill(); g.save(); draw(g, R - 13); g.clip(); g.fillStyle = c.main; g.fillRect(-C, -C, S, S); grounds[about.behind](g, R, colours, about.of, r); g.restore(); } else {
@@ -52,8 +64,15 @@ export function logo(image, of, take = {}) {
     const p = ring(40), tops = p.map(([, y]) => y), high = Math.min(...tops), seen = about.of.map((what) => { const t_ = canvas(80), tq = t_.getContext('2d', { willReadFrequently: true }); tq.setTransform(0.125, 0, 0, 0.125, 40, 40); sketch(tq, what, 0, 0, 250, 0, '#fff', '#fff'); const total = () => { const d = tq.getImageData(0, 0, 80, 80).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 99 ? 1 : 0; return n; }, all = total(); tq.globalCompositeOperation = 'destination-out'; trace(tq, p); tq.fill(); return total() * (0.4 + total() / all); }), what = about.of[seen[1] > seen[0] * 1.15 ? 1 : 0], y = (what === 'bat' || what === 'planet') ? Math.max(-130, high + 20) : 0;
     for (let i = 0; i < 32; i++) sketch(g, what, Math.cos(i / 32 * TAU) * 9, y + Math.sin(i / 32 * TAU) * 9, 250, 0, c.ink, c.ink); sketch(g, what, 0, y, 250, 0, c.main, mix(c.main, c.ink, 0.5)); } }
   if (tall) { const deep = 30; for (let d = deep; d > 0; d -= 1) { g.save(); g.translate(d * 0.5, d); trace(g, ring(wide ? 34 : 27)); g.fillStyle = mix(c.main, c.ink, d % 10 < 2 ? 0.75 : 0.3 + d / deep * 0.35); g.fill(); g.restore(); } g.translate(-4, -8); }
-  if (edge !== 'none') borders[edge]({ g, ring, c, r });
+  const stuff = materialOf(theme, main), quiet = edge === 'material' || edge === 'hair';
+  if (edge !== 'none' && !quiet) borders[edge]({ g, ring, c, r });
   trace(g, ring(24)); g.fillStyle = c.plate; g.fill();
+  if (edge === 'material') { trace(g, ring(38)); g.fillStyle = c.ink; g.fill(); made(g, stuff, outside, 26, 36.5); trace(g, ring(25)); g.fillStyle = c.plate; g.fill(); }
+  // The line lies inside the plate, so nothing gets wider.
+  if (edge === 'hair') { trace(g, ring(32)); g.fillStyle = c.plate; g.fill(); made(g, [stuff[0], lift(stuff[1])], outside, 24, 27); }
+  if (back === 'grain') made(g, [stuff[0], rgb(mix(c.plate, hex(stuff[1]), bright(stuff[1]) > 0.25 ? 0.16 : 0.34))], outside, -999, edge === 'hair' ? 23 : 25, true);
+  if (back === 'glow') { const soft = canvas(N), sq = soft.getContext('2d'), d = sq.createImageData(N, N), tone = theme === 'cyber' ? rgb(c.glow) : lift(stuff[1]); for (let i = 0; i < near.length; i++) { const k = outside[i] * Z > 25 ? 0 : Math.max(0, 1 - near[i] * Z / 27) ** 1.6; d.data.set([...tone, 255 * 0.42 * k], i * 4); } sq.putImageData(d, 0, 0); g.drawImage(soft, -C, -C, S, S); }
+  if (back === 'print') { g.save(); trace(g, ring(edge === 'hair' ? 23 : 25)); g.clip(); const dim = bright(rgb(c.plate)) < 0.3, tone = mix(c.plate, dim ? hex(lift(stuff[1])) : '#000000', dim ? 0.2 : 0.07); for (let y = -C, n = 0; y < C; y += 40, n++) for (let x = -C + (n % 2) * 24; x < C; x += 48) sketch(g, about.of[0], x, y, 12, ((n * 5 + x) % 7) * 0.06, tone, c.plate); g.restore(); }
   if (back === 'scene') { g.save(); trace(g, ring(24)); g.clip(); g.fillStyle = c.main; g.fillRect(-C, -C, S, S); grounds[about.behind](g, 250, colours, about.of, r); g.restore();
     // The scene goes dark round the letters, so that they stay readable.
     const soft = canvas(N), sq = soft.getContext('2d'), d = sq.createImageData(N, N), [cr, cg, cb] = rgb(c.plate); for (let i = 0; i < near.length; i++) { d.data[i * 4] = cr; d.data[i * 4 + 1] = cg; d.data[i * 4 + 2] = cb; d.data[i * 4 + 3] = 255 * Math.max(0, Math.min(1, 1.3 - near[i] / 6)) * 0.92; } sq.putImageData(d, 0, 0); g.drawImage(soft, -C, -C, S, S); }
