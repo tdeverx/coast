@@ -10,6 +10,7 @@
   import { Stickers } from './scene.js';
   import { artOf, chose, eras, finishFor, kindOf, kinds, moods, setIn, sheetOf, tintOf, type Kind, type Library, type Stuck } from './sheets';
   import { bareId } from './layers.js';
+  import Logos from './Logos.svelte';
   import { sound } from './sound.js';
   import { alone, apart, hold, many as lots, pressed, type Held, type Look } from './stress.js';
 
@@ -82,7 +83,7 @@
   /** Stress fills a hero of its own. What is stuck on yours comes back afterwards. */
   const look = (to: string) => { const from = view; view = to; asked = undefined; if (to === from || (to !== 'stress' && from !== 'stress')) return; if (to === 'stress') run(fill(Number(filled))); else { turning = true; void (running ?? Promise.resolve()).then(async () => { if (view !== 'stress') { await stickers.show(on[hero]!); alone(stickers, false); } turning = false; }); } };
 
-  const views = [{ value: 'wall', label: 'Stick' }, { value: 'family', label: 'Interview' }, { value: 'rules', label: 'Rules' }, { value: 'packs', label: 'Packs' }, { value: 'examples', label: 'Examples' }, { value: 'colours', label: 'Colours' }, { value: 'all', label: 'See all' }, { value: 'stress', label: 'Stress test' }];
+  const views = [{ value: 'wall', label: 'Stick' }, { value: 'logos', label: 'Logo' }, { value: 'family', label: 'Interview' }, { value: 'rules', label: 'Rules' }, { value: 'packs', label: 'Packs' }, { value: 'examples', label: 'Examples' }, { value: 'colours', label: 'Colours' }, { value: 'all', label: 'See all' }, { value: 'stress', label: 'Stress test' }];
   const foils = [{ value: 'own', label: 'Artwork’s' }, { value: 'rainbow', label: 'Rainbow' }], roles = ['Ground', 'Front', 'Third', 'Light', 'Dark'], sources = { cover: 'Cover', wide: 'Wide', logo: 'Logo', cutout: 'Cutout' };
   const felt = moods.map(([mood, name, says]) => ({ mood, name, says, of: titles.flatMap((title, at) => (title.mood === mood && !title.family ? [at] : [])) })).filter(({ of }) => of.length), feels = (at: number) => moods.find(([mood]) => mood === titles[at]!.mood)!;
   const shows = (at: number) => (['logo', 'name', 'popout', 'echo', 'thing', 'number', 'colours'] as Kind[]).filter((kind) => titles[at]!.kinds.includes(kind)).slice(0, 5);
@@ -142,6 +143,7 @@
       {/each}
     </Page>
   {/if}
+  {#if view === 'logos' && library.logos}<Logos logos={library.logos} />{/if}
   {#if view === 'family' && titles[settled]}{@const pack = titles[settled]!}{@const n = library.versions.findIndex(({ at }) => at === settled)}
     <Page>
       <Section title={pack.name} mark={String(pack.pack.length)} list="whole">
