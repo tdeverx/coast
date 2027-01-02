@@ -1,0 +1,35 @@
+{
+  "epoch": "v0-15-4-pieces-2027-01-02",
+  "baseline": "d76ebdeed94bcdebaec4cc0811291973ad03c433",
+  "blanketAcceptance": false,
+  "review": [
+    "A Collection's shelf and where someone is in it read faster, and missing pictures inside an SVG count as pictures.",
+    "The page Classic Coast opens keeps reading as classic."
+  ],
+  "files": {
+    "package.json": {
+      "previous": "f904242d2bf31e4efd5dffbbaf6c13bcca362aa2d5033a551c14c309bb14a73b",
+      "current": "77b2e67aaa7fe09adf89049284e2982fdd38dd97414b7dec17f40fde14769cbc"
+    },
+    "src/lib/server/queries/screen-pages.server.ts": {
+      "previous": "1605faa658b1eb4c6c29cb4ee4b34ea6e008317a2d52882461238d6f0b88e9ef",
+      "current": "45d0aa70f24038725e00c314b322b190b5a5b849dd54d59f0908fbebbca4656c"
+    },
+    "src/lib/server/queries/shelf.server.ts": {
+      "previous": "98710bd7fe6fc403823220d4d5c031e7c42a45c5b331a04d0a7d1548c9e2cb0b",
+      "current": "1e7a0e4032a9663a875ab20ef00ed2bed9f0086d2aead6891b77947377b27ad8"
+    },
+    "src/lib/server/queries/work-shelves.server.ts": {
+      "previous": "38a59d1016a2ef1dccd1352baee15a0ef67a058cfc2f13b4ac94cc38728b0b20",
+      "current": "ff52a0eeba85c3003436b1f66ef4b087711c17cf7f53f31786dbe90e76682ea3"
+    },
+    "src/lib/ui/diagnostics.ts": {
+      "previous": "b72311a5d331f34a8e039f80e52e23dfcbcc4138757f54eabef76cc53f89ad84",
+      "current": "c5405b5bf1b2e63001b89ae77b0265b193cfc9204d1eb07368e50bdae52c0650"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "70d1c05b6257da594efe2635fd6ac4d16c6738699d43307e724ce1458f0f6b28",
+      "current": "824a3ebd00b82de4f8079b849e05d547d27c634c2ff562c35ba421d660427209"
+    }
+  }
+}

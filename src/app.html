@@ -10,6 +10,20 @@
     <meta name="apple-mobile-web-app-title" content="Coast" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <script>addEventListener('beforeinstallprompt', event => { event.preventDefault(); window.coastInstall = event; });</script>
+    <script>
+      // The one page /classic led to stays classic while it is open, but its cookie went with the page. So what that page asks
+      // about a page of Coast carries the cookie for as long as the asking takes: the server then answers as the classic page.
+      if (document.documentElement.getAttribute('data-ui') === 'once') {
+        const plain = window.fetch, says = age => { document.cookie = `coast_ui=${age ? 'once' : ''}; Path=/; Max-Age=${age}; SameSite=Lax`; };
+        let asking = 0;
+        window.fetch = (input, init) => {
+          const url = new URL(input instanceof Request ? input.url : input, location.href);
+          if (url.origin !== location.origin || /^\/(?:api|_app)\//.test(url.pathname)) return plain(input, init);
+          asking++; says(60);
+          return plain(input, init).finally(() => { if (!--asking) says(0); });
+        };
+      }
+    </script>
     %sveltekit.head%
   </head>
   <body data-sveltekit-preload-data="tap">

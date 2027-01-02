@@ -24,6 +24,8 @@ export const begunBy = (userId: string, type: string) => (type === 'movie' || ty
     union select part.show_id from show_episodes part where part.media_id in (select t.media_id from tracking_state t where t.user_id=${userId} union select q.media_id from up_next q where q.user_id=${userId})`
   : type === 'game' ? sql`select coast_game_root(p.game_id) from game_playthroughs p where p.user_id=${userId}`
   : type === 'book' || type === 'comic' ? sql`select p.work_id from reading_progress p where p.user_id=${userId}` : sql`select null::uuid where false`);
+/** In their Collection or begun by them. One set to look in: as two, each title was held against the whole line of what they began. */
+export const keptOrBegun = (id: SQL, ids: string[], userId: string, type: string) => sql`${id} in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb) union ${begunBy(userId, type)})`;
 /** Marks those that are not in the Collection. */
 export const outOf = (rows: Found[], ids: string[]) => { const all = new Set(ids); return rows.map((row) => (all.has(row.id) ? row : { ...row, out: true })); };
 
