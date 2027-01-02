@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { workGallery } from '../src/lib/media/gallery.server';
+import { artworkChoice, saveArtworkChoice } from '../src/lib/media/artwork-choice.server';
+import { mediaViews } from '../src/lib/server/queries/media';
 import { saveGalleryArtwork } from '../src/lib/media/gallery-actions.server';
 import { getSql } from '../src/lib/server/db';
 import { encryptCredential } from '../src/lib/server/security/credentials';
@@ -54,4 +56,26 @@ run('an admin can use one for everyone, and a member still only gets what Coast 
   await expect(saveGalleryArtwork(member, movie, { ...pick, action: 'background' }, save())).rejects.toMatchObject({ status: 409 });
   await saveGalleryArtwork(admin, movie, pick, save());
   expect((await workGallery(member, movie)).items.map(({ url }) => url).sort()).toEqual([own, fan].sort());
+});
+const go = () => new AbortController().signal;
+run('several are saved at once, and each goes back to automatic by itself', async () => {
+  const { items } = await workGallery(admin, movie, undefined, true), at = (url: string) => items.find((one) => one.url === url)!.id, logo = 'https://image.tmdb.org/t/p/original/name.png';
+  await saveArtworkChoice(admin, movie, { picks: { primary: at(fan), backdrop: at(fan), logo: at(logo), thumb: at(fan) } }, go());
+  const { item, automatic, saved } = await artworkChoice(admin, movie);
+  expect(Object.fromEntries(Object.entries(saved).map(([slot, one]) => [slot, one.url]))).toEqual({ primary: fan, backdrop: fan, logo, thumb: fan });
+  // The same id as in the list, so it is known which one is picked.
+  expect(saved.logo!.id).toBe(at(logo));
+  expect(automatic.primary).toMatchObject({ url: own, id: at(own) });
+  expect([item.poster, item.backdrop, item.logo, item.artwork?.thumb]).toEqual([own, undefined, undefined, undefined]);
+  expect((await mediaViews(member, { ids: [movie] }))[0]).toMatchObject({ poster: fan, artwork: { thumb: fan } });
+  await saveArtworkChoice(admin, movie, { picks: { primary: null, logo: null } }, go());
+  expect(Object.keys((await artworkChoice(admin, movie)).saved)).toEqual(['backdrop', 'thumb']);
+  expect((await mediaViews(member, { ids: [movie] }))[0]).toMatchObject({ poster: own, backdrop: fan });
+});
+run('one that is not there saves none of them, and only an admin who changes titles gets in', async () => {
+  const before = (await artworkChoice(admin, movie)).saved;
+  await expect(saveArtworkChoice(admin, movie, { picks: { thumb: null, backdrop: 'image:https://elsewhere.invalid/x.jpg:' } }, go())).rejects.toMatchObject({ status: 409 });
+  await expect(saveArtworkChoice(member, movie, { picks: { thumb: null } }, go())).rejects.toMatchObject({ status: 403 });
+  await expect(artworkChoice(member, movie)).rejects.toMatchObject({ status: 403 });
+  expect((await artworkChoice(admin, movie)).saved).toEqual(before);
 });

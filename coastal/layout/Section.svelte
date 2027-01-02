@@ -48,7 +48,7 @@
     aside?: boolean;
     /** The title drawn in another way, with what the row is there for in it: a cover, faces, a `Cutout`. `title` is still what a screen reader says. */
     says?: Snippet;
-    /** How high its cards are. `large` is as high as a panel, as a large card is. With `list="cards"` they are as large in a `Side` as they are on a page. */
+    /** How high its cards are. `large` is as high as a panel, as a large card is. In a `Side` a wide one is then as wide as that. With `list="cards"` they are as large in a `Side` as they are on a page. */
     size?: 'normal' | 'large';
     /** A small number after the title, to speak of it by, and its first one is where a link can go. Only for trying things out. */
     mark?: string;
@@ -129,7 +129,7 @@
 {#snippet marked()}{#if mark}<Text role="small" quiet counts>{mark}</Text>{/if}{/snippet}
 {#snippet across(shown: string)}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
-  <div class="row" class:foot data-arrows data-tall={size} data-high={high} role="group" aria-label={title} tabindex="0" onscroll={(event) => { if (sided) gone = event.currentTarget.scrollLeft > 0; }} {@attach start} {@attach ends}>{@render content(shown)}{#if onend}<i class="last" {@attach last(onend)}></i>{/if}</div>
+  <div class="row" class:foot data-arrows data-tall={size} data-sided={sided ? '' : undefined} data-high={high} role="group" aria-label={title} tabindex="0" onscroll={(event) => { if (sided) gone = event.currentTarget.scrollLeft > 0; }} {@attach start} {@attach ends}>{@render content(shown)}{#if onend}<i class="last" {@attach last(onend)}></i>{/if}</div>
 {/snippet}
 
 <section bind:this={whole} id={mark?.split(',')[0]} class:railed={side.rail} aria-label={title} {@attach first} {@attach attend} {@attach share('--beside', () => aside, 'push')}>
@@ -183,6 +183,8 @@
   .last { align-self: stretch; margin-inline-start: calc(-1 * var(--space-gap)); }
   .foot { align-items: end; }
   [data-tall='large'] { --outer-card: var(--size-panel); }
+  /* A side is as wide as a panel, so there a wide one fills it, and it is no higher than on a page. */
+  [data-tall='large'][data-sided] { --outer-card: min(var(--size-card), calc(var(--size-panel) / (var(--shape-wide)))); }
   [data-high='2'], [data-high='4'] { display: grid; grid-auto-flow: column; grid-auto-columns: max-content; justify-content: start; }
   [data-high='2'] { --outer-card: calc((var(--size-card) - var(--space-gap)) / 2); grid-template-rows: repeat(2, auto); }
   [data-high='2'][data-tall='large'] { --outer-card: calc((var(--size-panel) - var(--space-gap)) / 2); }

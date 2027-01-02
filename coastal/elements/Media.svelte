@@ -10,7 +10,7 @@
   import { softened } from '../materials/softer';
   import { again, firstOf, missed } from './missing';
   import Text from './Text.svelte';
-  let { art, name, shape = 'poster', size = 'card', across = false, large = false, icon, says, clear }: {
+  let { art, name, shape = 'poster', size = 'card', across = false, large = false, icon, says, clear, logo }: {
     /** Its picture, or several to try in turn: the next one is only asked for when the one before did not load. */
     art?: string | string[];
     /** Without a picture, a circle shows its first letter. */
@@ -29,6 +29,8 @@
     says?: string;
     /** How near it is, from 0, only its colours, to 1, sharp. Leave it out for one that is there. */
     clear?: number;
+    /** A logo, whole and in the middle of it, for where someone picks one: they see it on what it will stand on. On a title's card it is `logo` of the `Card`. */
+    logo?: string;
   } = $props();
   const all = $derived(typeof art === 'string' ? [art] : art ?? []);
   /** How many of them did not load. One that failed anywhere in the last while is passed over without asking. */
@@ -54,6 +56,7 @@
   {:else if shape === 'circle' && name}<Text role={large ? 'hero' : size === 'card' ? 'title' : 'body'}>{[...name][0].toLocaleUpperCase()}</Text>
   {:else if icon}<span class="none"><Text quiet><Icon name={icon} size={size === 'control' ? 'normal' : 'large'} /></Text></span>
   {:else if says}<span class="none words"><Text role={[...says].length === 1 ? 'title' : 'body'}>{says}</Text></span>{/if}
+  {#if logo}<span class="logo"><img loading="lazy" decoding="async" src={logo} alt="" draggable="false" /></span>{/if}
 </div>
 
 <style>
@@ -65,6 +68,9 @@
   [data-shape='circle'] { display: grid; place-items: center; border-radius: var(--radius-round); }
   /* Where the picture would be, in the middle of the quiet fill. */
   .none { position: absolute; inset: 0; display: grid; place-content: center; }
+  /* Clear of what stands in the corners of a card. */
+  .logo { position: absolute; inset: var(--space-section) var(--space-gap); }
+  .logo > img { display: block; width: 100%; height: 100%; object-fit: contain; }
   .words { padding: var(--space-gap) 0; text-align: center; overflow-wrap: anywhere; }
   /* Never wider than the page has room for. A large one on a phone keeps its height and shows less of its sides. */
   [data-size='card'] { max-width: var(--width-page); }

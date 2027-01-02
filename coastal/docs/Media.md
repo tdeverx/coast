@@ -15,6 +15,7 @@ One picture. As a card it is the same height everywhere, and the shape sets the 
 | `icon` | `IconName` |  | What it is, like a film or a book, drawn where no picture is or none loaded. In a circle only without a name, for someone nobody knows yet. |
 | `says` | `string` |  | Words in its place where it has neither a picture nor an icon: a name, or its first letter. |
 | `clear` | `number` |  | How near it is, from 0, only its colours, to 1, sharp. Leave it out for one that is there. |
+| `logo` | `string` |  | A logo, whole and in the middle of it, for where someone picks one: they see it on what it will stand on. On a title's card it is `logo` of the `Card`. |
 
 <!-- /options -->
 
@@ -33,6 +34,14 @@ softer.of = (src) => [`${src}?size=card`, `${src}?size=tiny`];
 ```
 
 That counts for every picture in the kit, the ones in a `Hero`, a `Stage` or a `Surface` too.
+
+## To pick a logo from
+
+`logo` lays one on the picture, whole and in the middle, so whoever picks one sees whether it can be read there. In a [Card](Card.md) it goes into `picture`.
+
+```svelte
+<Card shape="wide" {name} {badges}>{#snippet picture()}<Media shape="wide" art={background} {logo} {name} />{/snippet}</Card>
+```
 
 ## In black and white
 

@@ -36,6 +36,7 @@ const viewOptionsSchema = v.object({
   yoursFirst: v.optional(v.boolean(), false),
   editionName: v.optional(v.pipe(v.string(),v.minLength(1),v.maxLength(500))),
   airedProgress: v.optional(v.boolean(), false),
+  automaticArtwork: v.optional(v.boolean()),
   progressPresentation: v.optional(v.picklist(['continue', 'next', 'paused', 'saved'])),
   exact: v.optional(v.boolean(), false),
 });
@@ -270,6 +271,8 @@ export async function mediaViews(
     editionName?: string;
     airedProgress?: boolean;
     progressPresentation?: ProgressPresentation;
+    /** Their pictures as they are without what anyone picked. What they belong to keeps its own. */
+    automaticArtwork?: boolean;
     /** Every title as itself, also one that is only shown as a season of another. */
     exact?: boolean;
   } = {},
@@ -484,9 +487,10 @@ export async function mediaViews(
   const stateById = new Map(states.map((row) => [row.mediaId, row]));
   const ratingById = new Map(scores.map((row) => [row.mediaId, row.value]));
   const snapshotById = groupBy(snapshots, (row) => row.mediaId);
-  const overrideById = new Map(overrides.map((row) => [row.mediaId, row]));
+  const untouched = (id: string) => !!options.automaticArtwork && ids.includes(id);
+  const overrideById = new Map(overrides.map((row) => [row.mediaId, untouched(row.mediaId) ? { ...row, artwork: {}, posterPath: null, backdropPath: null } : row]));
   const lockById = groupBy(locks, (row) => row.mediaId);
-  const preferenceById = new Map(preferences.map((row) => [row.mediaId, row]));
+  const preferenceById = new Map(preferences.map((row) => [row.mediaId, untouched(row.mediaId) ? { ...row, posterPath: null, backdropPath: null } : row]));
   const availableById = groupBy(available, (row) => row.mediaId);
   const episodeById = new Map(episodeRows.map((row) => [row.mediaId, row]));
   const episodesByShow = groupBy(memberRows, (row) => row.showId);

@@ -1,6 +1,7 @@
 // The pictures of a title as a row of its page, and all of them on a page of their own. What can be done with one is the same on both. No looks in here.
 import { untrack } from 'svelte';
 import type { GalleryData } from '#lib/media/gallery.js';
+import { artworkHref, choosable } from '../artwork/choose';
 import { change } from '#lib/ui/client.js';
 import { Asked } from '../makers/asked.svelte';
 import { told } from '../notes/told';
@@ -60,6 +61,7 @@ export const pictured = (id: string): Fill => (hands) => {
     get top() { return [one ? picturedTop(top, one) : top]; },
     acts: () => {
       const { uses } = mine;
+      if (!one && hands.can.titles && choosable(own?.kind)) return { main: [{ icon: 'image', label: 'Choose artwork', href: artworkHref(id) }], back };
       if (!one || !uses) return { back };
       return { main: [{ icon: 'image', label: 'Set as profile background', disabled: uses.busy, onclick: () => uses.background(one) }], more: [{ icon: 'user', label: 'Set as profile picture', disabled: uses.busy, onclick: () => uses.avatar(one) }], back };
     },
